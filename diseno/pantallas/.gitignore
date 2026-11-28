@@ -1,0 +1,3 @@
+# Las tipografías se bajan de Google Fonts al generar las imágenes; no se
+# versionan porque son 960 KB y el README dice de dónde salen.
+*.ttf
