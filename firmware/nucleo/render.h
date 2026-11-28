@@ -35,7 +35,32 @@ typedef struct {
 
     const n0_fuente_t *f_titulo;
     const n0_fuente_t *f_cuerpo;
+    // La barra de acciones lleva su propia fuente: cuatro etiquetas en 480 px
+    // no caben al tamaño del cuerpo, y encogerlas es mejor que recortarlas,
+    // porque una etiqueta a medias no dice qué hace el botón.
+    const n0_fuente_t *f_barra;
+    // Fuente del valor de una fila ("Batería" -> "100% (0 mV)"). Es más
+    // pequeña que la de la etiqueta por dos razones que apuntan al mismo
+    // sitio: en 480 px de ancho con la misma fuente no caben los dos y el
+    // valor se recortaba, y la etiqueta es lo que identifica la fila, así que
+    // es la que manda. Si es nula se usa la del cuerpo.
+    const n0_fuente_t *f_valor;
 } n0_maqueta_t;
+
+// Ancho de un hueco de la barra de acciones. Las etiquetas se alinean con los
+// botones físicos, que están a distancias iguales, así que el reparto es a
+// partes iguales y NO proporcional al texto: proporcional desalinearía la
+// etiqueta de su botón.
+int16_t n0_hueco_barra(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones);
+
+// ¿Cabe esta etiqueta en su hueco? Una etiqueta recortada no dice qué hace el
+// botón, así que esto es un defecto de acabado y hay una prueba que lo caza.
+int n0_etiqueta_cabe(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones,
+                     const char *etiqueta);
+
+// Dónde empieza el cuerpo, debajo de la cabecera. Lo necesita quien traduzca
+// una posición a un número de fila.
+int16_t n0_cuerpo_y(const n0_maqueta_t *m);
 
 // Cuántas filas caben con esta maqueta. Es lo que necesita una app para
 // paginar, porque aquí NO se hace scroll: se pagina.

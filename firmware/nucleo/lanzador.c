@@ -170,6 +170,11 @@ n0_err_t n0_abrir(n0_lanzador_t *l, const char *app_id, bool frio) {
 static int inicio_n(const n0_lanzador_t *l) { return l->n_apps; }
 
 static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
+    if (ev->tipo == N0_EV_FILA) {
+        int n = inicio_n(l);
+        if ((int)ev->arg < n) l->sel_inicio = (int16_t)ev->arg;
+        return N0_OK;
+    }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     // Cualquier pulsación descarta el error que se estaba enseñando.
     if (l->error_pendiente) {

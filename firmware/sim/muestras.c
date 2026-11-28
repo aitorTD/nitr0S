@@ -1,0 +1,108 @@
+#include <stddef.h>
+#include "muestras.h"
+
+#include "../nucleo/render.h"
+
+// --- Pantallas de muestra ----------------------------------------------------
+//
+// El contenido es de la app de Listas y de la de Tests. Las apps de verdad
+// todavía no existen: esto construye el MISMO árbol de vista que construirían
+// ellas, que es lo que hace falta para juzgar una maqueta.
+
+static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pags) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Compra");
+    int16_t l = n0_lista(v, p, sel, pag, pags);
+    n0_fila(v, l, "Leche entera", NULL, N0_MARCA_HECHO);
+    n0_fila(v, l, "Pan de centeno", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Pilas AAA", NULL, N0_MARCA_HECHO);
+    n0_fila(v, l, "Bolsas de basura", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Café molido", "2 paquetes", N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Champú", NULL, N0_MARCA_SIN_ENTREGAR);
+    n0_fila(v, l, "Plátanos", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Queso curado", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Papel de aluminio", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Aceite de oliva", "el de 5 L", N0_MARCA_NINGUNA);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Marcar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
+static void pantalla_tests(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Tests");
+    int16_t l = n0_lista(v, p, 1, 0, 1);
+    n0_fila(v, l, "Farmacología, tema 3", "12 vencidas", N0_MARCA_VENCIDO);
+    n0_fila(v, l, "Anatomía, miembro superior", "3 vencidas", N0_MARCA_VENCIDO);
+    n0_fila(v, l, "Bioquímica, ciclo de Krebs", "al día", N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Fisiología, sistema renal", "nuevas: 20", N0_MARCA_PENDIENTE);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Empezar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
+static void pantalla_vacia(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Compra");
+    n0_vacio(v, p, "La lista está vacía.",
+             "Añade cosas desde la consola, o pulsa Añadir.");
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ELEGIR, "Añadir");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
+static void pantalla_error(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Sincronizar");
+    n0_error(v, p, "NET-01", "El servidor no acepta este aparato.",
+             "Vuelve a aprovisionarlo con provision.json en la tarjeta.");
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ELEGIR, "Reintentar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
+static void pantalla_sin_reloj(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Tests");
+    n0_error(v, p, "TIME-02", "El reloj no es de fiar desde el último apagón.",
+             "Los repasos se guardan en orden, pero sin fecha hasta sincronizar.");
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ELEGIR, "Repasar igual");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
+
+
+static void m_compra(n0_vista_t *v) { pantalla_compra(v, 2, 0, 2); }
+
+// La pantalla de Estado: cuatro acciones, que es la barra más apretada que
+// existe hoy. El árbol es el mismo que construye apps/estado.c, y está aquí
+// para que la prueba de etiquetas y el volcado a PBM la vean como las demás.
+static void pantalla_estado(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Estado");
+    int16_t l = n0_lista(v, p, 0, 0, 1);
+    n0_fila(v, l, "Batería", "100% (0 mV)", N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Sincronización", "nunca", N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Reloj", "dudoso desde el último apagón", N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Último fallo", "ninguno (0 reinicios)", N0_MARCA_NINGUNA);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Sincronizar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
+const n0_muestra_t n0_muestras[] = {
+    {"compra", m_compra},
+    {"tests", pantalla_tests},
+    {"vacia", pantalla_vacia},
+    {"error", pantalla_error},
+    {"sin-reloj", pantalla_sin_reloj},
+    {"estado", pantalla_estado},
+};
+const int n0_n_muestras = (int)(sizeof(n0_muestras) / sizeof(n0_muestras[0]));

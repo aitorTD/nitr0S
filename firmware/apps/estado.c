@@ -17,10 +17,10 @@ typedef struct {
 
 static const char *sync_txt(n0_sync_estado_t s) {
     switch (s) {
-        case N0_SYNC_NUNCA: return "nunca se ha sincronizado";
+        case N0_SYNC_NUNCA: return "nunca";
         case N0_SYNC_AL_DIA: return "al día";
         case N0_SYNC_PENDIENTE: return "hay cambios sin subir";
-        case N0_SYNC_FALLANDO: return "fallando; reintentos espaciados";
+        case N0_SYNC_FALLANDO: return "fallando; se reintenta";
     }
     return "?";
 }
@@ -59,6 +59,10 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = (estado_t *)c->estado;
+    if (ev->tipo == N0_EV_FILA) {
+        if ((int)ev->arg < 4) e->sel = (int16_t)ev->arg;
+        return N0_OK;
+    }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     if (ev->accion == N0_ACT_ELEGIR && c->sv->sync_forzar) return c->sv->sync_forzar(c);
     if (ev->accion == N0_ACT_SIGUIENTE) e->sel = (int16_t)((e->sel + 1) % 4);

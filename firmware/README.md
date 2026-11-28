@@ -1,7 +1,7 @@
 # Núcleo y simulador de nitr0S
 
 El núcleo en C que acabará en el aparato, y un simulador de escritorio que lo
-ejecuta tal cual y lo saca a ficheros de 800×480 y 1 bit.
+ejecuta tal cual y lo saca a ficheros de 480×800 y 1 bit.
 
 Que sea **el mismo código** es el punto entero: §12.3 del brief pide revisar las
 propuestas visuales «con el mismo renderizador que acabará en el aparato, no con
@@ -186,7 +186,7 @@ sueltas y saltos de reloj:
 `make wasm` compila **el mismo núcleo** —gfx, árbol de vista, fuentes,
 renderizador, lanzador, árbitro, almacén y las tres apps— a WebAssembly, y
 `wasm/aparato.html` lo hospeda **a pantalla completa y táctil**, sin un solo
-adorno alrededor: lo que se ve es el framebuffer real de 800×480 y 1 bit.
+adorno alrededor: lo que se ve es el framebuffer real de 480×800 y 1 bit.
 
 ### Táctil, pero no una interfaz táctil
 

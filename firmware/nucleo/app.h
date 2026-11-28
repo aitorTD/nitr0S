@@ -49,6 +49,12 @@ typedef enum {
 // --- Eventos -----------------------------------------------------------------
 typedef enum {
     N0_EV_ACCION = 0,       // una acción semántica
+    // Ir a la fila visible N de la lista que haya en pantalla. NO es «táctil»:
+    // es el plan B de SELECCIÓN DIRECTA que el brief dejó escrito para cuando
+    // el panel no tenga refresco parcial —numerar las filas y mapearlas sobre
+    // los botones—. El móvil lo usa con el dedo y el aparato lo usará con los
+    // botones; para la app es el mismo evento.
+    N0_EV_FILA,
     N0_EV_DATOS_CAMBIADOS,  // un conjunto de datos suyo cambió
     N0_EV_BATERIA,
     N0_EV_RELOJ,

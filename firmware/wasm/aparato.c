@@ -11,10 +11,13 @@
 
 #include "../nucleo/almacen.h"
 #include "../nucleo/lanzador.h"
+#include "../nucleo/render.h"
 #include "../nucleo/sinc.h"
 
-#define ANCHO 800
-#define ALTO 480
+#include "../nucleo/panel.h"
+
+#define ANCHO N0_PANEL_ANCHO
+#define ALTO N0_PANEL_ALTO
 
 extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tests;
@@ -256,3 +259,44 @@ __attribute__((export_name("barra_y"))) int barra_y(void) {
     return ALTO - n0_maqueta_densa.margen_y - n0_maqueta_densa.alto_barra;
 }
 __attribute__((export_name("margen_x"))) int margen_x(void) { return n0_maqueta_densa.margen_x; }
+
+// Geometría de las filas, para traducir un toque a un número de fila. La dice
+// el firmware, igual que la barra: así tocar la tercera fila elige la tercera
+// fila, también cuando la maqueta cambie de alturas.
+__attribute__((export_name("fila_y"))) int fila_y(void) { return n0_cuerpo_y(&n0_maqueta_densa); }
+__attribute__((export_name("fila_alto"))) int fila_alto(void) { return n0_maqueta_densa.alto_fila; }
+__attribute__((export_name("filas_por_pagina"))) int filas_por_pagina(void) {
+    return n0_filas_por_pagina(&n0_maqueta_densa, ALTO);
+}
+
+// ¿Hay una lista en la pantalla actual? Si no, tocar el cuerpo no selecciona
+// nada y vale como «elegir».
+__attribute__((export_name("hay_lista"))) int hay_lista(void) {
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int16_t k = 0; k < v->n; k++)
+        if (v->nodos[k].tipo == N0_NODO_LISTA || v->nodos[k].tipo == N0_NODO_PREGUNTA) return 1;
+    return 0;
+}
+
+// Cuántas filas tiene de verdad la lista de la pantalla, para no seleccionar
+// un hueco vacío.
+__attribute__((export_name("filas_visibles"))) int filas_visibles(void) {
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int16_t k = 0; k < v->n; k++) {
+        if (v->nodos[k].tipo != N0_NODO_LISTA && v->nodos[k].tipo != N0_NODO_PREGUNTA) continue;
+        int n = 0;
+        for (int16_t h = v->nodos[k].hijo; h >= 0; h = v->nodos[h].hermano) n++;
+        int fpp = n0_filas_por_pagina(&n0_maqueta_densa, ALTO);
+        return n < fpp ? n : fpp;
+    }
+    return 0;
+}
+
+// Tocar la fila visible N. Es el evento de selección directa, no un invento
+// del navegador.
+__attribute__((export_name("tocar_fila"))) void tocar_fila(int i) {
+    n0_evento_t ev = {N0_EV_FILA, 0, 1, (uint32_t)(i < 0 ? 0 : i)};
+    n0_evento(&LA, &ev);
+    fijar_fpp();
+    pintar();
+}

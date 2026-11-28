@@ -62,6 +62,12 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_DATOS_CAMBIADOS) return releer(c);
+    if (ev->tipo == N0_EV_FILA) {
+        // La fila que llega es la VISIBLE; la absoluta depende de la página.
+        int16_t abs = (int16_t)(e->pagina * e->fpp + (int16_t)ev->arg);
+        if (abs < e->n) e->sel = abs;
+        return N0_OK;
+    }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     if (e->n == 0) return N0_OK;
 

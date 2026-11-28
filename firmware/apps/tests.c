@@ -71,6 +71,14 @@ static void empezar_sesion(estado_t *e) {
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
+    if (ev->tipo == N0_EV_FILA) {
+        if (e->vista == VISTA_BANCOS) {
+            if ((int)ev->arg < 2) e->sel_banco = (int16_t)ev->arg;
+        } else if (e->vista == VISTA_SESION) {
+            if ((int)ev->arg < e->preguntas[e->i].n_opciones) e->sel_op = (int16_t)ev->arg;
+        }
+        return N0_OK;
+    }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
 

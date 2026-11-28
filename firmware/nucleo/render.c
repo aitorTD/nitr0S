@@ -3,6 +3,23 @@
 #include <stdio.h>
 #include <string.h>
 
+int16_t n0_hueco_barra(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones) {
+    if (n_acciones <= 0) return 0;
+    return (int16_t)((ancho_lienzo - 2 * m->margen_x) / n_acciones);
+}
+
+int n0_etiqueta_cabe(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones,
+                     const char *etiqueta) {
+    const n0_fuente_t *fb = m->f_barra ? m->f_barra : m->f_cuerpo;
+    int16_t hueco = n0_hueco_barra(m, ancho_lienzo, n_acciones);
+    return n0_texto_ancho(fb, etiqueta ? etiqueta : "") <= hueco - 6;
+}
+
+int16_t n0_cuerpo_y(const n0_maqueta_t *m) {
+    int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + m->alto_barra) : m->margen_y;
+    return (int16_t)(y_cab + m->alto_cabecera);
+}
+
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo) {
     int16_t util = (int16_t)(alto_lienzo - m->alto_cabecera - m->alto_barra - 2 * m->margen_y);
     if (util <= 0 || m->alto_fila <= 0) return 0;
@@ -45,22 +62,28 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const char *titulo,
 static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                            int16_t barra, int16_t y0) {
     if (barra < 0) return;
+    const n0_fuente_t *fb = m->f_barra ? m->f_barra : m->f_cuerpo;
     int n = 0;
     for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano) n++;
     if (n == 0) return;
 
     int16_t ancho = (int16_t)((l->ancho - 2 * m->margen_x) / n);
-    int16_t base = (int16_t)(y0 + (m->alto_barra + m->f_cuerpo->ascenso) / 2);
+    int16_t base = (int16_t)(y0 + (m->alto_barra + fb->ascenso) / 2);
     if (m->regla_cabecera) n0_hlinea(l, m->margen_x, y0, (int16_t)(l->ancho - 2 * m->margen_x), N0_TINTA);
 
     int k = 0;
     for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano, k++) {
         const char *et = v->nodos[i].a ? v->nodos[i].a : "";
         int16_t cx = (int16_t)(m->margen_x + k * ancho);
-        int16_t w = n0_texto_ancho(m->f_cuerpo, et);
+        int16_t w = n0_texto_ancho(fb, et);
         // Centrado dentro de su hueco: la etiqueta se alinea con su botón, y
-        // cuántos botones hay sigue siendo Q7.
-        n0_texto_pintar(l, m->f_cuerpo, (int16_t)(cx + (ancho - w) / 2), base, et, N0_TINTA);
+        // cuántos botones hay sigue siendo Q7. Si aun así no cabe, se recorta
+        // con elipsis en vez de invadir al vecino.
+        if (w > ancho - 6) {
+            n0_texto_pintar_ancho(l, fb, (int16_t)(cx + 3), base, et, (int16_t)(ancho - 6), N0_TINTA);
+        } else {
+            n0_texto_pintar(l, fb, (int16_t)(cx + (ancho - w) / 2), base, et, N0_TINTA);
+        }
     }
 }
 
@@ -95,15 +118,58 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
             n0_texto_pintar(l, m->f_cuerpo, mx, base, "·", N0_TINTA);
         }
 
-        int16_t ancho_sec = 0;
-        if (f->b && f->b[0]) ancho_sec = (int16_t)(n0_texto_ancho(m->f_cuerpo, f->b) + 12);
+        // El texto secundario va pegado al borde derecho, y el principal se
+        // recorta para no llegar hasta él. La cuenta estaba mal —restaba su
+        // ancho dos veces— y a 800 píxeles de ancho no se notaba; a 480 los
+        // dos textos se montaban uno encima del otro.
+        // Reparto del ancho entre la etiqueta y su valor. En un panel estrecho
+        // los dos no caben enteros a menudo, así que se acota CADA UNO: antes
+        // el valor se pintaba sin recorte y se comía la etiqueta, que es lo
+        // que de verdad identifica la fila.
+        // Se reparte lo que hay, no un porcentaje fijo: cada texto pide lo que
+        // mide y solo se acota si los dos juntos no caben. Un tope fijo le
+        // quitaba sitio al valor aunque la etiqueta fuese corta, y recortaba
+        // textos que cabían enteros.
+        const n0_fuente_t *fv = m->f_valor ? m->f_valor : m->f_cuerpo;
+        const int16_t SEPARACION = 10;
+        int16_t disponible = (int16_t)(fila.w - m->sangria_marca);
+        int16_t w_sec = (f->b && f->b[0]) ? n0_texto_ancho(fv, f->b) : 0;
+        int16_t w_pri = n0_texto_ancho(m->f_cuerpo, f->a ? f->a : "");
+        int16_t hueco_principal = disponible;
+        if (w_sec > 0) {
+            int16_t sobra = (int16_t)(disponible - SEPARACION);
+            if (w_pri + w_sec <= sobra) {
+                // Caben enteros: el valor se pinta tal cual y la etiqueta se
+                // queda con todo lo demás.
+                hueco_principal = (int16_t)(sobra - w_sec);
+            } else {
+                // No caben. A cada uno le toca media fila, PERO el que
+                // necesita menos de su mitad le cede lo que no usa al otro:
+                // repartir media y media a secas recortaba una etiqueta larga
+                // mientras su valor —"3 vencidas"— dejaba la mitad vacía.
+                int16_t mitad = (int16_t)(sobra / 2);
+                if (w_sec <= mitad) {
+                    hueco_principal = (int16_t)(sobra - w_sec);
+                } else if (w_pri <= mitad) {
+                    hueco_principal = w_pri;
+                    w_sec = (int16_t)(sobra - w_pri);
+                } else {
+                    hueco_principal = mitad;
+                    w_sec = (int16_t)(sobra - mitad);
+                }
+            }
+        }
+        if (hueco_principal < 24) hueco_principal = 24;
+        if (w_sec < 0) w_sec = 0;
 
         n0_texto_pintar_ancho(l, m->f_cuerpo, tx, base, f->a ? f->a : "",
-                              (int16_t)(fila.w - m->sangria_marca - ancho_sec - 4), N0_TINTA);
-        if (ancho_sec > 0) {
-            n0_texto_pintar(l, m->f_cuerpo,
-                            (int16_t)(fila.x + fila.w - ancho_sec + 12 - n0_texto_ancho(m->f_cuerpo, f->b)),
-                            base, f->b, N0_TINTA);
+                              hueco_principal, N0_TINTA);
+        if (w_sec > 0) {
+            // El valor se apoya en la MISMA línea base que la etiqueta, no en
+            // el centro de la fila: con dos tamaños distintos, centrar cada uno
+            // por su lado los deja desalineados.
+            n0_texto_pintar_ancho(l, fv, (int16_t)(fila.x + fila.w - w_sec), base,
+                                  f->b, w_sec, N0_TINTA);
         }
         (void)mk;
 

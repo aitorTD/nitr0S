@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include "../nucleo/almacen.h"
+#include "../nucleo/panel.h"
+#include "../sim/muestras.h"
 #include "../nucleo/arbitro.h"
 #include "../nucleo/sinc.h"
 #include "../nucleo/lanzador.h"
@@ -148,21 +150,21 @@ static void test_lienzo(void) {
 // --- Las maquetas -------------------------------------------------------------
 
 static void test_maquetas(void) {
-    static uint8_t bits[(800 / 8) * 480];
+    static uint8_t bits[(N0_PANEL_ANCHO / 8) * N0_PANEL_ALTO];
     n0_lienzo_t l;
     n0_vista_t v;
 
     for (int i = 0; i < n0_n_maquetas; i++) {
         const n0_maqueta_t *m = n0_maquetas[i];
-        int16_t fpp = n0_filas_por_pagina(m, 480);
+        int16_t fpp = n0_filas_por_pagina(m, N0_PANEL_ALTO);
         COMPRUEBA(fpp > 0, "la maqueta %s no deja ni una fila", m->nombre);
 
         // Lo que la maqueta dice que cabe tiene que caber de verdad: el cuerpo
         // no puede desbordar por debajo de la barra de acciones.
         int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + m->alto_barra) : m->margen_y;
         int16_t y_cuerpo = (int16_t)(y_cab + m->alto_cabecera);
-        int16_t fin = m->barra_arriba ? (int16_t)(480 - m->margen_y)
-                                      : (int16_t)(480 - m->margen_y - m->alto_barra);
+        int16_t fin = m->barra_arriba ? (int16_t)(N0_PANEL_ALTO - m->margen_y)
+                                      : (int16_t)(N0_PANEL_ALTO - m->margen_y - m->alto_barra);
         COMPRUEBA(y_cuerpo + fpp * m->alto_fila <= fin,
                   "la maqueta %s dice %d filas pero se sale (%d > %d)",
                   m->nombre, fpp, y_cuerpo + fpp * m->alto_fila, fin);
@@ -173,7 +175,7 @@ static void test_maquetas(void) {
         int16_t li = n0_lista(&v, p, 1, 0, 3);
         for (int k = 0; k < fpp; k++) n0_fila(&v, li, "Aceite de oliva virgen extra", "el de 5 L", N0_MARCA_HECHO);
         barra_minima(&v, p);
-        n0_lienzo_init(&l, bits, 800, 480);
+        n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         COMPRUEBA(n0_render(&l, &v, m) == N0_VISTA_OK, "la maqueta %s no pinta", m->nombre);
     }
 }
@@ -292,7 +294,7 @@ static void test_plazo_es_un_fallo(void) {
 }
 
 static void test_siempre_se_pinta_algo(void) {
-    static uint8_t bits[(800 / 8) * 480];
+    static uint8_t bits[(N0_PANEL_ANCHO / 8) * N0_PANEL_ALTO];
     static char ar[2048];
     n0_lienzo_t lz;
     n0_lanzador_t l;
@@ -300,22 +302,22 @@ static void test_siempre_se_pinta_algo(void) {
     n0_cargar(&l, &APP_MAL_ARBOL, ar, sizeof(ar));
     n0_abrir(&l, "malarbol", true);
 
-    n0_lienzo_init(&lz, bits, 800, 480);
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     n0_pintar(&l, &lz, n0_maquetas[0]);
     // Un árbol inválido no deja la pantalla en blanco: se pinta el error.
     int tinta = 0;
-    for (int16_t y = 0; y < 480 && tinta == 0; y++)
-        for (int16_t x = 0; x < 800; x++)
+    for (int16_t y = 0; y < N0_PANEL_ALTO && tinta == 0; y++)
+        for (int16_t x = 0; x < N0_PANEL_ANCHO; x++)
             if (n0_leer(&lz, x, y)) { tinta = 1; break; }
     COMPRUEBA(tinta, "nunca se devuelve un lienzo sin pintar");
     COMPRUEBA(n0_activa(&l) < 0, "y la app culpable se abandona");
 
     // Con la pila vacía también se pinta algo.
-    n0_lienzo_init(&lz, bits, 800, 480);
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     n0_pintar(&l, &lz, n0_maquetas[0]);
     tinta = 0;
-    for (int16_t y = 0; y < 480 && tinta == 0; y++)
-        for (int16_t x = 0; x < 800; x++)
+    for (int16_t y = 0; y < N0_PANEL_ALTO && tinta == 0; y++)
+        for (int16_t x = 0; x < N0_PANEL_ANCHO; x++)
             if (n0_leer(&lz, x, y)) { tinta = 1; break; }
     COMPRUEBA(tinta, "con la pila vacía se pinta la pantalla de error");
 }
@@ -520,7 +522,7 @@ static void test_presupuesto_de_memoria(void) {
               "el árbol de vista ocupa %zu bytes y el tope son %d",
               sizeof(n0_vista_t), PRESUP_VISTA);
     printf("  memoria: fusión %zu B, lanzador %zu B, vista %zu B, framebuffer %d B\n",
-           sizeof(n0_fusion_t), sizeof(n0_lanzador_t), sizeof(n0_vista_t), (800 / 8) * 480);
+           sizeof(n0_fusion_t), sizeof(n0_lanzador_t), sizeof(n0_vista_t), (N0_PANEL_ANCHO / 8) * N0_PANEL_ALTO);
 }
 
 
@@ -582,6 +584,42 @@ static void test_sobre(void) {
     COMPRUEBA(1, "tocar cualquier byte del cuerpo invalida la firma");
 }
 
+
+// --- Acabado: ninguna etiqueta de botón puede salir recortada -----------------
+//
+// Una etiqueta a medias no dice qué hace el botón, y en un aparato cuyo único
+// canal de respuesta es la pantalla eso es un defecto, no un detalle. Esto
+// convierte una revisión visual —mirar una captura y ver "Sincroni…"— en algo
+// que la compilación caza sola.
+//
+// Se miden las pantallas DE VERDAD, cada una con las acciones que ella tiene:
+// una etiqueta larga cabe de sobra en una barra de dos botones y no cabe en una
+// de cuatro, así que medirlas todas contra el peor caso daría falsos fallos.
+static void test_etiquetas_caben(void) {
+    n0_vista_t v;
+    for (int mi = 0; mi < n0_n_maquetas; mi++) {
+        const n0_maqueta_t *m = n0_maquetas[mi];
+        for (int si = 0; si < n0_n_muestras; si++) {
+            n0_muestras[si].construir(&v);
+            // Cada barra se mide con las acciones que ella tiene: primero se
+            // cuentan, luego se comprueba cada etiqueta contra ese hueco.
+            for (int16_t i = 0; i < v.n; i++) {
+                if (v.nodos[i].tipo != N0_NODO_BARRA) continue;
+                int n_acc = 0;
+                for (int16_t j = v.nodos[i].hijo; j >= 0; j = v.nodos[j].hermano)
+                    if (v.nodos[j].tipo == N0_NODO_ACCION) n_acc++;
+                for (int16_t j = v.nodos[i].hijo; j >= 0; j = v.nodos[j].hermano) {
+                    if (v.nodos[j].tipo != N0_NODO_ACCION) continue;
+                    const char *et = v.nodos[j].a;
+                    COMPRUEBA(n0_etiqueta_cabe(m, N0_PANEL_ANCHO, n_acc, et),
+                              "la etiqueta \"%s\" se recorta en %s/%s (%d acciones)",
+                              et ? et : "(nula)", m->nombre, n0_muestras[si].nombre, n_acc);
+                }
+            }
+        }
+    }
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -600,6 +638,7 @@ int main(void) {
     test_recibidas_no_entran_en_el_registro_propio();
     test_sha256_vectores();
     test_sobre();
+    test_etiquetas_caben();
     test_presupuesto_de_memoria();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;

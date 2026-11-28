@@ -15,12 +15,15 @@
                -webkit-user-select: none; user-select: none; }
   #pantalla { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
               image-rendering: pixelated; background: #fff; }
+  /* El panel es 480x800: en un móvil vertical llena la pantalla casi entera. */
   #aviso { position: absolute; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 8px);
            text-align: center; color: #666; font: 13px system-ui, sans-serif; }
 </style>
 </head>
 <body>
-<canvas id="pantalla" width="800" height="480"></canvas>
+<!-- El tamaño lo fija el firmware al arrancar: aquí no se escribe ninguna
+     resolución, para que cambiarla sea una línea de C y nada más. -->
+<canvas id="pantalla"></canvas>
 <p id="aviso"></p>
 <script>
 'use strict';
@@ -37,6 +40,7 @@ const imports = { env: { js_ahora_us: () => BigInt(Math.round(performance.now() 
 
 function encajar() {
   const W = ap.ancho(), H = ap.alto();
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const dispW = window.innerWidth, dispH = window.innerHeight;
   escala = Math.min(dispW / W, dispH / H);
   cv.style.width = (W * escala) + 'px';
@@ -50,8 +54,9 @@ let mensaje = '';
 function avisar(txt) {
   if (txt !== undefined) mensaje = txt;
   const el = document.getElementById('aviso');
-  const girar = window.innerWidth < window.innerHeight ? 'gira el móvil para verlo más grande' : '';
-  el.textContent = mensaje || girar;
+  // El aparato es VERTICAL (480x800), así que el móvil en vertical es la
+  // orientación natural: no hay nada que girar.
+  el.textContent = mensaje;
 }
 
 // --- Sincronización -----------------------------------------------------------
@@ -177,8 +182,14 @@ function zonaDeToque(clientX, clientY) {
     const a = ap.barra_accion(hueco);
     return a >= 0 ? a : null;
   }
-  // Tocar el cuerpo es «elegir»: la misma acción que el botón, no una
-  // selección directa de la fila tocada.
+  // Tocar el cuerpo elige LA FILA TOCADA, con el evento de selección directa
+  // del núcleo —el mismo que el aparato usará con los botones si el panel no
+  // tiene refresco parcial—. No es una interacción inventada para el móvil.
+  if (ap.hay_lista()) {
+    const y0 = ap.fila_y(), alto = ap.fila_alto();
+    const fila = Math.floor((y - y0) / alto);
+    if (fila >= 0 && fila < ap.filas_visibles()) return { fila };
+  }
   return ACT.ELEGIR;
 }
 
@@ -203,7 +214,17 @@ function arriba(e) {
   const umbral = 24 * escala;
   if (dist < umbral) {
     const a = zonaDeToque(t.clientX, t.clientY);
-    if (a !== null) { ap.pulsar(a, 1); pintar(); trasPulsar(); }
+    if (a === null) return;
+    if (typeof a === 'object') {
+      // Un toque en una fila la elige y la confirma: en un móvil, tocar algo
+      // es activarlo, no solo señalarlo.
+      ap.tocar_fila(a.fila);
+      ap.pulsar(ACT.ELEGIR, 1);
+    } else {
+      ap.pulsar(a, 1);
+    }
+    pintar();
+    trasPulsar();
     return;
   }
   if (Math.abs(dy) > Math.abs(dx)) {

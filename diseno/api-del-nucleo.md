@@ -199,7 +199,7 @@ Y lo que **no** está en la tabla, repetido porque es el error más tentador: **
 | --- | --- | --- |
 | Entidades fusionables, por app | 1 MB y 4096 entidades | Una lista de la compra con 4096 ítems ya es un fallo de otra clase |
 | `append_only`, por app | 8 MB | El registro de repasos crece unos 600 KB al año (ver su documento), así que son más de diez años |
-| Nodos por árbol de vista | 256 | Una pantalla de 800×480 paginada no llega a tanto, y acota la memoria de `render` |
+| Nodos por árbol de vista | 256 | Una pantalla de 480×800 paginada no llega a tanto, y acota la memoria de `render` |
 | Valor de un campo | 4 KB | `text` paginado; lo que no quepa es contenido, y el contenido va por C1 |
 
 Al llegar al tope, `N0_ERR_QUOTA`, y la app tiene que mostrarlo como un `error` con qué hacer. **Lo que no se hace es escribir a medias ni descartar en silencio.**

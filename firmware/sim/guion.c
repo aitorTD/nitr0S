@@ -14,8 +14,10 @@
 #include "../nucleo/lanzador.h"
 #include "pbm.h"
 
-#define ANCHO 800
-#define ALTO 480
+#include "../nucleo/panel.h"
+
+#define ANCHO N0_PANEL_ANCHO
+#define ALTO N0_PANEL_ALTO
 
 extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tests;
