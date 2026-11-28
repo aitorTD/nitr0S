@@ -179,6 +179,10 @@ Y el antirreplay: **`envelope_seq` es un contador monótono por aparato que el s
 
 Un reintento usa un `envelope_seq` nuevo con las mismas operaciones dentro: el antirreplay lo acepta y la idempotencia por `op_id` impide que haga nada dos veces. Las dos propiedades conviven porque viven en campos distintos.
 
+**Y un camino de recuperación que faltaba, encontrado al ejecutarlo de verdad el 28-11-2026.** El contador vive en NVS, así que un aparato que la pierda —reaprovisionamiento, tarjeta nueva, borrado— volvería a empezar por 1 y **quedaría rechazado para siempre, sin forma de arreglarlo desde el aparato**. Es el mismo agujero que el del reloj desviado, en otro campo.
+
+El arreglo es el mismo también: **el cuerpo del `409` lleva `last_envelope_seq`**, el aparato se pone por encima y **reintenta exactamente una vez**. Decirlo no debilita nada, y conviene razonar por qué: ese `409` **solo se contesta a quien ya ha pasado la verificación del HMAC**, porque la firma se comprueba antes que el contador. Quien no tiene el secreto nunca llega a ver ese número.
+
 **Desvío de reloj:** el cuerpo del `401` lleva la hora del servidor, el aparato ajusta su reloj y **reintenta exactamente una vez**. Sin esto, un aparato con el reloj desviado se queda bloqueado para siempre con un mensaje inútil y sin teclado donde arreglarlo.
 
 **Implementado así, con dos precisiones:** *todos* los 401 llevan la hora, y un aparato desconocido y una firma mala dan el **mismo** 401, para no filtrar si el aparato existe. Y `/hello` va **sin autenticar** a propósito: es lo primero que necesita un aparato que ha perdido el reloj, y no entrega nada secreto, porque el autenticador es el HMAC.

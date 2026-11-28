@@ -143,6 +143,15 @@ pone quien llama, y el tope se comprueba en cada ejecución.
 7. Y vuelve a la consola a comprobar que **lo que escribió el aparato aparece
    allí**.
 
+Y después, el **recorrido completo** (`-completo`): las tres apps, el lanzador,
+el árbitro y la sincronización **en una sola ejecución**. El autor abre Listas y
+está vacía; entra en Estado y pulsa Sincronizar; vuelve a Listas y ya están los
+ítems de la consola; marca uno, lo que escribe en el registro de salida; vuelve
+a sincronizar y la marca sube; y al terminar el árbitro decide dormir.
+
+Eso es lo que pide la Puerta 1, y hasta aquí las apps se probaban en un sitio y
+la sincronización en otro.
+
 Es decir: consola → servidor → aparato → servidor → consola, con las dos
 implementaciones hablando por HTTP.
 

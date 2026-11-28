@@ -81,6 +81,17 @@ func (s *Server) deny(w http.ResponseWriter, code, msg string) {
 	})
 }
 
+// failSeq es fail más el último envelope_seq visto, para que el aparato pueda
+// recuperarse de haber perdido su contador.
+func (s *Server) failSeq(w http.ResponseWriter, status int, code, msg string, seq uint64) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"code": code, "message": msg, "server_time": s.cfg.Now().Unix(),
+		"last_envelope_seq": seq,
+	})
+}
+
 func (s *Server) fail(w http.ResponseWriter, status int, code, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -192,8 +203,19 @@ func (s *Server) readEnvelope(w http.ResponseWriter, r *http.Request) (wire.Enve
 			"dataset_id distinto: no se fusiona nada")
 		return wire.Envelope{}, nil, false
 	case errors.Is(err, wire.ErrReplay):
-		s.fail(w, http.StatusConflict, "NET-03",
-			"envelope_seq no es estrictamente mayor que el último visto")
+		// El cuerpo lleva el último envelope_seq visto para que el aparato
+		// pueda ponerse al día y reintentar UNA vez, igual que el 401 lleva la
+		// hora. Sin esto, un aparato que pierde su contador -NVS borrada,
+		// reaprovisionamiento, cambio de tarjeta- se queda rechazado para
+		// siempre y sin forma de arreglarlo desde el aparato.
+		//
+		// Decirlo no debilita el antirreplay: este 409 solo se contesta a
+		// quien YA ha pasado la verificación del HMAC, porque la firma se
+		// comprueba antes que el contador. Quien no tiene el secreto no llega
+		// hasta aquí.
+		visto, _ := s.db.PeerSeq(env.SenderID)
+		s.failSeq(w, http.StatusConflict, "NET-03",
+			"envelope_seq no es estrictamente mayor que el último visto", visto)
 		return wire.Envelope{}, nil, false
 	case err != nil:
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")

@@ -50,6 +50,32 @@ static int hex_a_bytes(const char *h, uint8_t *out, size_t cap, size_t *n) {
 static uint8_t g_log[64 * 1024];
 static uint8_t g_valores[32 * 1024];
 
+// Compartida con el modo completo: leer el provision.json que escribió el
+// servidor es lo mismo en los dos.
+int provision_leer(const char *ruta, uint64_t *device_id, uint8_t *secreto, size_t cap, size_t *n) {
+    FILE *f = fopen(ruta, "rb");
+    if (!f) {
+        fprintf(stderr, "no se pudo abrir %s\n", ruta);
+        return 2;
+    }
+    static char json[4096];
+    size_t k = fread(json, 1, sizeof(json) - 1, f);
+    fclose(f);
+    json[k] = 0;
+    char dev[32], hex[160];
+    if (campo_json(json, "device_id", dev, sizeof(dev)) != 0 ||
+        campo_json(json, "secret_hex", hex, sizeof(hex)) != 0) {
+        fprintf(stderr, "provision.json no tiene device_id o secret_hex\n");
+        return 2;
+    }
+    if (hex_a_bytes(hex, secreto, cap, n) != 0) {
+        fprintf(stderr, "secret_hex ilegible\n");
+        return 2;
+    }
+    *device_id = strtoull(dev, NULL, 10);
+    return 0;
+}
+
 int sincronizar(const char *ruta_provision, const char *host, const char *puerto) {
     FILE *f = fopen(ruta_provision, "rb");
     if (!f) {

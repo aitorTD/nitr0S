@@ -89,7 +89,17 @@ static uint32_t contar(const uint8_t *log, size_t n) {
     return (uint32_t)ops;
 }
 
+static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
+                                     const n0_transporte_t *t, bool reintentado);
+
 n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t *t) {
+    return n0_sinc_ciclo_r(s, a, t, false);
+}
+
+// `reintentado` acota el reintento a UNO: ponerse al día con el contador no
+// puede convertirse en un bucle contra el servidor.
+static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
+                                     const n0_transporte_t *t, bool reintentado) {
     static uint8_t pet[96 * 1024];
     static uint8_t resp[96 * 1024];
 
@@ -133,6 +143,24 @@ n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t
         if (p) s->hora_servidor = (int64_t)strtoll(p + 14, NULL, 10);
         s->fallos_seguidos++;
         return N0_SINC_NO_AUTORIZADO;
+    }
+    if (http == 409) {
+        // Puede ser que hayamos perdido el contador: NVS borrada,
+        // reaprovisionamiento, tarjeta nueva. El servidor dice cuál fue el
+        // último que vio, así que nos ponemos por encima y reintentamos UNA
+        // vez. Sin esto, perder el contador deja el aparato rechazado para
+        // siempre y sin forma de arreglarlo desde el aparato.
+        resp[n_resp < sizeof(resp) ? n_resp : sizeof(resp) - 1] = 0;
+        const char *p = strstr((const char *)resp, "\"last_envelope_seq\":");
+        if (p && !reintentado) {
+            uint64_t visto = strtoull(p + 20, NULL, 10);
+            if (visto >= s->sobre_seq) {
+                s->sobre_seq = visto;  // el ciclo siguiente usará visto + 1
+                return n0_sinc_ciclo_r(s, a, t, true);
+            }
+        }
+        s->fallos_seguidos++;
+        return N0_SINC_RECHAZADO;
     }
     if (http != 200) {
         s->fallos_seguidos++;

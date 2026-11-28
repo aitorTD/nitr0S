@@ -406,3 +406,40 @@ func TestEventosSoloAnadirPorHttp(t *testing.T) {
 		t.Fatalf("debe haber 2 eventos, hay %d", n)
 	}
 }
+
+// Un aparato que pierde su contador -NVS borrada, reaprovisionamiento- tiene
+// que poder volver a sincronizar. El 409 lleva el último seq visto para que
+// pueda ponerse al día; sin eso quedaría rechazado para siempre.
+func TestReplayDiceElUltimoSeqVisto(t *testing.T) {
+	f := nuevo(t)
+	for _, seq := range []uint64{1, 2, 3} {
+		resp := f.post("/v1/sync/ops", sobre(seq, 0), nil, secreto)
+		if resp.StatusCode != 200 {
+			t.Fatalf("seq %d debería aceptarse, salió %d", seq, resp.StatusCode)
+		}
+		resp.Body.Close()
+	}
+	// El aparato "reinicia" y vuelve a empezar por 1.
+	resp := f.post("/v1/sync/ops", sobre(1, 0), nil, secreto)
+	defer resp.Body.Close()
+	if resp.StatusCode != 409 {
+		t.Fatalf("debe rechazarse como replay, salió %d", resp.StatusCode)
+	}
+	var b struct {
+		Code            string `json:"code"`
+		LastEnvelopeSeq uint64 `json:"last_envelope_seq"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&b); err != nil {
+		t.Fatal(err)
+	}
+	if b.LastEnvelopeSeq != 3 {
+		t.Fatalf("el 409 debe decir el último seq visto (3), dijo %d", b.LastEnvelopeSeq)
+	}
+
+	// Y con ese dato, el aparato se pone al día y vuelve a entrar.
+	r2 := f.post("/v1/sync/ops", sobre(b.LastEnvelopeSeq+1, 0), nil, secreto)
+	defer r2.Body.Close()
+	if r2.StatusCode != 200 {
+		t.Fatalf("tras ponerse al día debe aceptarse, salió %d", r2.StatusCode)
+	}
+}

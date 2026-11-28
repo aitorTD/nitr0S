@@ -47,9 +47,14 @@ for t in "Leche entera" "Pan de centeno" "Pilas AAA"; do
 done
 echo "   escritos desde la consola: Leche entera, Pan de centeno, Pilas AAA"
 
-echo "== el aparato sincroniza =="
+echo "== el aparato sincroniza (ciclos sueltos) =="
 cd "$RAIZ/firmware"
 ./nitr0sim . -sinc "$TMP/provision.json" 127.0.0.1 "$PUERTO"
+
+echo
+echo "== y el recorrido COMPLETO: apps, árbitro y sincronización en una ejecución =="
+mkdir -p "$TMP/fotogramas"
+./nitr0sim "$TMP/fotogramas" -completo "$TMP/provision.json" 127.0.0.1 "$PUERTO"
 
 echo
 echo "== y la consola ve lo que escribió el aparato =="

@@ -8,7 +8,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c
 APPS    := apps/listas.c apps/tests.c apps/estado.c
 SIM     := sim/main.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
-           sim/transporte.c sim/sincronizar.c
+           sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c
 
 .PHONY: todo sim pruebas cruzado arbitro e2e limpiar
