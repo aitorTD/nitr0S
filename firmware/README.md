@@ -181,88 +181,86 @@ sueltas y saltos de reloj:
 * **Al quinto fallo seguido de sincronización, espera creciente** acotada a una
   hora, en vez de otro reintento.
 
-## El aparato en el navegador
+## El aparato en el móvil
 
-`make wasm` compila **el mismo núcleo** —gfx, árbol de vista, fuentes,
-renderizador, lanzador, árbitro, almacén y las tres apps— a WebAssembly, y
-`wasm/aparato.html` lo hospeda **a pantalla completa y táctil**, sin un solo
-adorno alrededor: lo que se ve es el framebuffer real de 480×800 y 1 bit.
-
-### Llena la pantalla del móvil
-
-El **ancho** es siempre el del panel (480), para que el texto salga al mismo
-tamaño relativo y el diseño sea el mismo. El **alto** lo dice el móvil al
-arrancar: se estira hasta la proporción de la pantalla, descontando lo que el
-sistema se queda para la isla dinámica y el indicador de inicio. Así no hay
-bandas negras, y lo único que cambia es **cuántas filas caben** — el reparto
-lo calcula el mismo renderizador de siempre, con el mismo
-`n0_filas_por_pagina`.
-
-En apaisado, que no es la orientación del aparato, se queda en los 800 del
-panel y se ve centrado.
-
-### Gestos: la parte que SÍ es del móvil
-
-El Xteink tiene cuatro botones y una barra que dice qué hace cada uno. En el
-móvil no hay botones, así que **no se pinta la barra** (`sin_barra` en la
-maqueta, que las maquetas del aparato dejan siempre en falso) y las acciones
-se hacen sobre lo que se ve:
-
-| Gesto | Acción |
-| --- | --- |
-| Tocar una fila | Elegirla: marcar, abrir, empezar, responder |
-| Tocar el cuerpo | Elegir, en pantallas sin lista (p. ej. «Reintentar») |
-| Mantener pulsado | Elegir largo |
-| Deslizar a la derecha | Atrás |
-| Arrastrar hacia arriba | Página siguiente |
-| Arrastrar hacia abajo | Página anterior, o **actualizar** si ya está en la primera |
-
-Lo que **no** cambia es a dónde van a parar. En todo el proyecto solo existen
-cuatro acciones semánticas —anterior, siguiente, elegir, atrás— y son las
-mismas que el aparato recibirá por sus botones: el gesto es la entrada, la
-acción y lo que hace cada pantalla son idénticas.
-
-Ninguna se queda sin gesto. «Arriba» y «abajo» sobran porque se toca la fila
-directamente, y «dormir» no tiene sentido en un móvil, que se apaga solo: en
-la pantalla de inicio, deslizar hacia atrás no hace nada.
-
-Tocar una fila **no es un invento del móvil**: el núcleo tiene `N0_EV_FILA`
-porque la selección directa ya estaba prevista como plan B, el lanzador y las
-tres apps la tratan igual venga de donde venga, y en el aparato el mismo
-evento lo produce la navegación con los botones.
-
-Y lo que decide si un gesto hace algo lo dice **el firmware, no JavaScript**:
-si esta pantalla tiene «atrás», en qué página va la lista, dónde empieza cada
-fila. Deslizar hacia atrás donde no hay atrás no hace nada porque el firmware
-dice que no lo hay, no porque la página lleve una lista escrita a mano.
-
-**Las zonas de la barra las dice el firmware**, no se inventan en JavaScript:
-la página pregunta al núcleo cuántas acciones tiene la pantalla actual y
-cuáles son. Así tocar donde pone «Marcar» hace lo que pone, y sigue
-cuadrando cuando la maqueta cambie.
-
-Y el arrastre aprovecha una regla que ya existía: el núcleo **agrupa** las
-pulsaciones en vez de descartarlas, así que un arrastre largo es un salto de
-N filas y **un** repintado, igual que cinco pulsaciones rápidas en el aparato.
+`make wasm` compila **el mismo núcleo** —árbol de vista, lanzador, árbitro,
+almacén, sincronización y las tres apps— a WebAssembly, y `wasm/aparato.html`
+lo convierte en una aplicación de móvil: mismas pantallas, mismos textos,
+mismos datos, pero pintadas con HTML y manejadas con el dedo.
 
 No es una reimplementación parecida: **son los mismos ficheros `.c`** que se
 compilan para el simulador y que irán en el Xteink. Si una pantalla cambia en
-el aparato, cambia en el móvil, porque es el mismo código.
+el aparato, cambia en el móvil, porque es el mismo código. Lo único que no
+comparten es quién pinta.
 
-No hace falta Emscripten. El núcleo no toca el sistema operativo —no abre
-ficheros, no reserva memoria, no mira el reloj por su cuenta—, así que lo único
-que le falta en un navegador son unas 200 líneas de `wasm/libc.c` y tres
-cabeceras que declaran exactamente lo que usa. El módulo entero pesa **55 KB**,
-fuentes incluidas.
+### El segundo renderizador: HTML, no píxeles
 
-Lo que entra por la costura, igual que en el aparato entrará por la capa de
-hardware: el reloj lo da JavaScript, y la red la dará `fetch`.
+Esto era un **emulador de píxeles**: el móvil pintaba el framebuffer de un bit
+del e-ink en un lienzo. Se veía igual que el aparato y se usaba fatal — no
+sabías en qué pantalla estabas, ni qué habías seleccionado, ni qué respuesta
+habías marcado.
 
-**El móvil es OTRO aparato, no una copia del mismo.** Tiene su propio
-`device_id` y su propio registro de operaciones, y sincronizará como cualquier
-otro cliente. Dos clientes con el mismo identificador generarían operaciones
-distintas con el mismo `op_id` y corromperían el registro: la duplicación tenía
-que ser de comportamiento, no de identidad.
+El diseño ya decía qué hacer, y decía justo lo contrario de lo que yo había
+hecho: **un esquema de vista declarativo con dos renderizadores**, C para el
+e-ink y HTML para lo demás, y rechaza expresamente el emulador píxel a píxel.
+Copiar en un móvil las limitaciones de un panel de un bit no da fidelidad: da
+una aplicación peor.
+
+Así que el móvil pinta el **mismo árbol de vista** con HTML. El núcleo, el
+lanzador, el árbitro, el almacén, la sincronización y las tres apps siguen
+siendo los mismos ficheros `.c`; lo único que cambia es quién pinta.
+
+Lo que eso trae, que un lienzo de un bit no podía dar:
+
+* **Cabecera con el título, siempre.** «Compra», «Pregunta 2 de 10», «Estado».
+* **Lo elegido se ve elegido**, y la opción marcada de un test se ve marcada
+  antes de confirmarla.
+* **La acción principal es un botón con el nombre que le da la app** —«Marcar»,
+  «Empezar», «Responder», «Sincronizar»—, que es la que en el aparato lleva un
+  botón físico.
+* **Desplazamiento de verdad**: en el aparato una lista se pagina porque un
+  e-ink no se desplaza; aquí la lista entera está en la pantalla.
+* Tipografía del sistema, modo oscuro, zonas de toque de 50 px, roles de
+  accesibilidad.
+
+El árbol se lee nodo a nodo desde el wasm (`v_tipo`, `v_a`, `v_hijo`…) en vez
+de serializarlo: así no hay un formato nuevo que mantener al día ni un segundo
+sitio donde pueda desincronizarse del tipo.
+
+### Casilla o flecha, y quién lo decide
+
+Una fila de la lista de la compra se **marca**; una fila de la pantalla de
+inicio **abre** una app. Son cosas distintas y el renderizador no debe
+adivinarlo, así que ahora lo dice la app: `n0_lista` lleva un modo,
+`N0_LISTA_ABRE` o `N0_LISTA_MARCA`. De ahí sale la casilla o la flecha.
+
+Faltaba en el árbol de vista y es información **semántica**, no visual: no es
+«píntalo así», es «esto es lo que pasa al elegirlo».
+
+Una lista con `sel = -1` es **informativa** y sus filas no son botones. La
+pantalla de Estado lo es: sus cuatro filas son información y «elegir»
+sincroniza mires la que mires, así que tener ahí una selección que no
+seleccionaba nada era ruido — en el aparato movía un recuadro que no cambiaba
+qué hacía el botón, y en el móvil convertía en botones unas filas que no lo
+son.
+
+### Gestos
+
+El Xteink tiene cuatro botones y una barra que dice qué hace cada uno. En el
+móvil no hay botones, así que no hay barra:
+
+| Gesto | Acción |
+| --- | --- |
+| Tocar una fila | Marcarla o abrirla, según lo que diga la lista |
+| Tocar una opción | Elegirla (responder es el botón de abajo) |
+| Botón de abajo | La acción principal, con su nombre |
+| Deslizar a la derecha, o «‹» | Atrás |
+| Tirar hacia abajo, o «↻» | Sincronizar |
+
+En todo el proyecto solo existen **cuatro acciones semánticas** —anterior,
+siguiente, elegir, atrás— y son las mismas que el aparato recibirá por sus
+botones. «Arriba» y «abajo» sobran porque se toca directamente, y «dormir» no
+significa nada en un móvil, que se apaga solo.
 
 ### Sincroniza, y lo hace sin sacar el formato de C
 

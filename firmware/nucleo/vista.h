@@ -39,6 +39,17 @@ typedef enum {
     N0_MARCA_SIN_ENTREGAR,
 } n0_marca_t;
 
+// Qué pasa al elegir una fila de una lista. No es una decisión visual: es lo
+// que la fila SIGNIFICA, y hasta ahora no estaba dicho en ninguna parte, así
+// que cada renderizador tenía que adivinarlo. En el aparato apenas se nota
+// —hay un botón y su etiqueta lo dice—, pero en una pantalla táctil la
+// diferencia entre "esto te lleva a otro sitio" y "esto cambia aquí mismo" es
+// justo lo que el dedo necesita saber ANTES de tocar.
+typedef enum {
+    N0_LISTA_ABRE = 0,   // elegir una fila lleva a otra pantalla
+    N0_LISTA_MARCA,      // elegir una fila cambia su estado sin ir a ningún sitio
+} n0_lista_modo_t;
+
 // Acciones semánticas. Una app nunca ve un código de botón: el número y la
 // posición de los botones están sin confirmar (Q7), y usar códigos crudos
 // congelaría un hecho de hardware sin verificar dentro de la ABI.
@@ -59,7 +70,8 @@ typedef enum {
 
 typedef struct {
     uint8_t tipo;         // n0_nodo_tipo_t
-    uint8_t marca;        // n0_marca_t
+    uint8_t marca;        // n0_marca_t, en N0_NODO_FILA
+    uint8_t modo;         // n0_lista_modo_t, en N0_NODO_LISTA
     uint8_t accion;       // n0_accion_t, en N0_NODO_ACCION
     int16_t hijo;         // índice del primer hijo, -1 si no hay
     int16_t hermano;      // índice del siguiente hermano, -1 si no hay
@@ -81,7 +93,8 @@ void n0_vista_init(n0_vista_t *v);
 
 // Cada constructor devuelve el índice del nodo, o -1 si se desbordó.
 int16_t n0_pantalla(n0_vista_t *v, const char *titulo);
-int16_t n0_lista(n0_vista_t *v, int16_t padre, int16_t sel, int16_t pagina, int16_t paginas);
+int16_t n0_lista(n0_vista_t *v, int16_t padre, int16_t sel, int16_t pagina, int16_t paginas,
+                 n0_lista_modo_t modo);
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m);
 int16_t n0_kv(n0_vista_t *v, int16_t padre, const char *etiqueta, const char *valor);
 int16_t n0_texto(n0_vista_t *v, int16_t padre, const char *contenido, int16_t pagina, int16_t paginas);

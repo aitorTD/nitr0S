@@ -12,7 +12,6 @@ typedef struct {
     char sync[48];
     char reloj[40];
     char fallo[64];
-    int16_t sel;
 } estado_t;
 
 static const char *sync_txt(n0_sync_estado_t s) {
@@ -57,30 +56,26 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     return N0_OK;
 }
 
+// Aquí no hay nada que seleccionar: las cuatro filas son información, y
+// "elegir" sincroniza mires la fila que mires. Tener una selección que no
+// selecciona nada era ruido —en el aparato movía un recuadro que no cambiaba
+// qué hacía el botón, y en el móvil convertía en botones unas filas que no lo
+// son—, así que la lista se declara sin selección y se quitan Arriba y Abajo.
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
-    estado_t *e = (estado_t *)c->estado;
-    if (ev->tipo == N0_EV_FILA) {
-        if ((int)ev->arg < 4) e->sel = (int16_t)ev->arg;
-        return N0_OK;
-    }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     if (ev->accion == N0_ACT_ELEGIR && c->sv->sync_forzar) return c->sv->sync_forzar(c);
-    if (ev->accion == N0_ACT_SIGUIENTE) e->sel = (int16_t)((e->sel + 1) % 4);
-    if (ev->accion == N0_ACT_ANTERIOR) e->sel = (int16_t)((e->sel + 3) % 4);
     return N0_OK;
 }
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = (estado_t *)c->estado;
     int16_t p = n0_pantalla(v, "Estado");
-    int16_t l = n0_lista(v, p, e->sel, 0, 1);
+    int16_t l = n0_lista(v, p, -1, 0, 1, N0_LISTA_ABRE);   // -1: informativa; el modo da igual
     n0_fila(v, l, "Batería", e->bateria, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Sincronización", e->sync, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Reloj", e->reloj, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Último fallo", e->fallo, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, "Sincronizar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

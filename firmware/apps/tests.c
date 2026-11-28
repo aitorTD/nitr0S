@@ -122,7 +122,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
     if (e->vista == VISTA_BANCOS) {
         int16_t p = n0_pantalla(v, "Tests");
-        int16_t l = n0_lista(v, p, e->sel_banco, 0, 1);
+        int16_t l = n0_lista(v, p, e->sel_banco, 0, 1, N0_LISTA_ABRE);
         snprintf(sub[0], sizeof(sub[0]), "%d vencidas", N_BANCO);
         n0_fila(v, l, "Farmacología, tema 3", sub[0], N0_MARCA_VENCIDO);
         n0_fila(v, l, "Anatomía, miembro superior", "al día", N0_MARCA_NINGUNA);
@@ -151,7 +151,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
 
     int16_t p = n0_pantalla(v, "Resultado");
-    int16_t l = n0_lista(v, p, -1, 0, 1);
+    int16_t l = n0_lista(v, p, -1, 0, 1, N0_LISTA_ABRE);
     snprintf(sub[0], sizeof(sub[0]), "%d de %d", e->aciertos, e->n);
     n0_fila(v, l, "Aciertos", sub[0], N0_MARCA_NINGUNA);
     snprintf(sub[1], sizeof(sub[1]), "%d%%", e->n > 0 ? (100 * e->aciertos) / e->n : 0);

@@ -2,120 +2,411 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="nitr0S">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/aparato/manifiesto.json">
 <link rel="apple-touch-icon" href="/aparato/icono-apple.png">
 <link rel="icon" href="/aparato/icono-192.png">
 <title>nitr0S</title>
 <style>
-  /* Sin adornos: la pantalla es el aparato y ocupa todo. Lo único que hay
-     alrededor es negro, para que el panel blanco destaque como destacaría el
-     e-ink en la mano. */
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
-               overscroll-behavior: none; touch-action: none;
-               -webkit-user-select: none; user-select: none; }
-  /* El área de verdad utilizable: todo menos lo que el sistema se queda para
-     la isla dinámica, la barra de estado y el indicador de inicio. El lienzo
-     se encaja AQUÍ dentro, no en la pantalla entera, porque si no las primeras
-     filas quedan debajo del reloj y la última debajo de la barra. Lo que
-     sobra se ve negro, que es lo que el sistema pinta ahí de todas formas. */
-  #hueco { position: fixed;
-           top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px);
-           left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
-  #pantalla { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-              image-rendering: pixelated; background: #fff; }
-  /* El aviso ya no cae en una banda negra, porque ya no hay bandas: el panel
-     llena la pantalla. Así que va flotando por encima, con su propio fondo,
-     que es como se avisa en cualquier aplicación de móvil. Sin texto no se
-     ve nada. */
-  #aviso { position: fixed; left: 50%; transform: translateX(-50%);
-           bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-           max-width: 86%; margin: 0; padding: 8px 14px; border-radius: 999px;
-           background: rgba(0,0,0,.82); color: #fff;
-           font: 13px/1.3 system-ui, sans-serif; text-align: center;
-           pointer-events: none; }
-  #aviso:empty { display: none; }
+/* Esto es la aplicación de MÓVIL. Pinta el MISMO árbol de vista que el
+   aparato, pero con HTML, que es el segundo renderizador que el diseño ya
+   preveía. No imita un panel de un bit: copiar las limitaciones de un e-ink a
+   una pantalla que no las tiene no da fidelidad, da una aplicación peor. */
+:root {
+  --fondo: #fff; --tinta: #111; --tenue: #666; --linea: #e3e3e6;
+  --realce: #0b63ce; --sobre-realce: #fff; --panel: #f6f6f8;
+  --alto-barra: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fondo: #111; --tinta: #f2f2f4; --tenue: #9a9aa2; --linea: #2c2c30;
+          --realce: #4e9bff; --sobre-realce: #06121f; --panel: #1b1b1f; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--fondo); color: var(--tinta);
+  font: 17px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  display: flex; flex-direction: column;
+  overscroll-behavior-y: contain;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+/* Cabecera: SIEMPRE dice en qué pantalla estás. La queja de la que sale todo
+   esto era justamente esa —«no sabes en cuál te has metido»— y en un panel sin
+   desplazamiento el título se iba de la vista. */
+header {
+  flex: 0 0 auto; display: grid; grid-template-columns: 44px 1fr 44px;
+  align-items: center; gap: 4px; padding: 6px 8px;
+  border-bottom: 1px solid var(--linea); background: var(--fondo);
+}
+header h1 { margin: 0; font-size: 17px; font-weight: 600; text-align: center;
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header button {
+  appearance: none; border: 0; background: none; color: var(--realce);
+  font: inherit; font-size: 22px; line-height: 1; height: 44px; width: 44px;
+  border-radius: 10px; cursor: pointer;
+}
+header button:active { background: var(--panel); }
+header button[hidden] { visibility: hidden; display: block; }
+
+main { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+       overscroll-behavior-y: contain; }
+
+/* Listas. Una fila es una fila: alto cómodo para el dedo, lo importante
+   primero, el estado a la vista. */
+ul.lista { list-style: none; margin: 0; padding: 0; }
+li.fila {
+  display: flex; align-items: center; gap: 12px;
+  min-height: var(--alto-barra); padding: 10px 16px;
+  border-bottom: 1px solid var(--linea);
+}
+li.fila.pulsable { cursor: pointer; }
+li.fila.pulsable:active { background: var(--panel); }
+li.fila .marca { flex: 0 0 22px; text-align: center; font-size: 16px; color: var(--tenue); }
+li.fila .marca.hecho { color: var(--realce); }
+li.fila .marca.casilla { width: 22px; height: 22px; border-radius: 6px;
+                         border: 1.5px solid var(--linea); display: grid;
+                         place-items: center; font-size: 14px; line-height: 1; }
+li.fila .marca.casilla.hecho { background: var(--realce); border-color: var(--realce);
+                               color: var(--sobre-realce); }
+li.fila .texto { flex: 1 1 auto; min-width: 0; }
+li.fila .principal { display: block; }
+li.fila .secundario { display: block; font-size: 14px; color: var(--tenue); margin-top: 2px; }
+/* Hecho = tachado, que es lo que todo el mundo espera de una lista de la
+   compra. En el e-ink es una equis, porque tachar en un bit se lee peor. */
+li.fila.hecho .principal { text-decoration: line-through; color: var(--tenue); }
+li.fila.elegida { background: color-mix(in srgb, var(--realce) 12%, transparent); }
+li.fila .flecha { flex: 0 0 auto; color: var(--tenue); font-size: 18px; }
+
+/* Pregunta de test: el enunciado arriba y las opciones como opciones, con la
+   que has elegido marcada. «No sabes qué respuesta has hecho» era esto. */
+.pregunta { padding: 20px 16px 8px; }
+.pregunta .enunciado { margin: 0 0 18px; font-size: 20px; line-height: 1.3; font-weight: 600; }
+ul.opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+li.opcion {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+  border: 1.5px solid var(--linea); border-radius: 12px; cursor: pointer;
+  background: var(--fondo);
+}
+li.opcion:active { background: var(--panel); }
+li.opcion .letra {
+  flex: 0 0 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--linea);
+  display: grid; place-items: center; font-size: 14px; font-weight: 600; color: var(--tenue);
+}
+li.opcion.elegida { border-color: var(--realce);
+                    background: color-mix(in srgb, var(--realce) 10%, transparent); }
+li.opcion.elegida .letra { background: var(--realce); border-color: var(--realce);
+                           color: var(--sobre-realce); }
+
+/* Clave/valor, texto, insignia. */
+dl.kv { margin: 0; }
+dl.kv > div { display: flex; justify-content: space-between; gap: 16px;
+              padding: 12px 16px; border-bottom: 1px solid var(--linea); }
+dl.kv dt { margin: 0; }
+dl.kv dd { margin: 0; color: var(--tenue); text-align: right; }
+p.texto { margin: 0; padding: 16px; }
+.insignia { display: inline-block; margin: 8px 16px; padding: 3px 10px; border-radius: 999px;
+            background: var(--panel); color: var(--tenue); font-size: 13px; }
+
+/* Nada que enseñar, y error. Los dos dicen QUÉ HACER, que es lo que el
+   proyecto exige y lo que de verdad saca a alguien del atasco. */
+.centrado { padding: 48px 28px; text-align: center; color: var(--tenue); }
+.centrado .grande { display: block; font-size: 18px; color: var(--tinta); margin-bottom: 8px; }
+.centrado .codigo { display: block; margin-top: 18px; font-size: 12px; opacity: .7;
+                    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* Pie: la acción principal de la pantalla, con el nombre que le da la app
+   —«Marcar», «Empezar», «Responder», «Sincronizar»—. Es la que en el aparato
+   lleva un botón físico. */
+footer { flex: 0 0 auto; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
+         border-top: 1px solid var(--linea); background: var(--fondo); }
+footer button {
+  appearance: none; width: 100%; min-height: 50px; border: 0; border-radius: 12px;
+  background: var(--realce); color: var(--sobre-realce);
+  font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+}
+footer button:active { filter: brightness(.9); }
+footer[hidden] { display: none; }
+
+/* Aviso flotante, como en cualquier aplicación. Sin texto no se ve. */
+#aviso { position: fixed; left: 50%; transform: translateX(-50%);
+         bottom: calc(env(safe-area-inset-bottom, 0px) + 68px);
+         max-width: 86%; margin: 0; padding: 9px 15px; border-radius: 999px;
+         background: rgba(0,0,0,.85); color: #fff; font-size: 14px;
+         text-align: center; pointer-events: none; z-index: 5; }
+#aviso:empty { display: none; }
+
+/* Tirar para actualizar. */
+#tirador { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 56px); left: 50%;
+           transform: translateX(-50%); color: var(--tenue); font-size: 13px;
+           pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 4; }
+#tirador.visible { opacity: 1; }
 </style>
 </head>
 <body>
-<!-- El tamaño lo fija el firmware al arrancar: aquí no se escribe ninguna
-     resolución, para que cambiarla sea una línea de C y nada más. -->
-<div id="hueco"><canvas id="pantalla"></canvas></div>
+<header>
+  <button id="atras" hidden aria-label="Atrás">&#8249;</button>
+  <h1 id="titulo">nitr0S</h1>
+  <button id="actualizar" aria-label="Actualizar">&#8635;</button>
+</header>
+<main id="cuerpo"></main>
+<footer id="pie" hidden><button id="principal"></button></footer>
 <p id="aviso"></p>
+<div id="tirador">suelta para actualizar</div>
 <script>
 'use strict';
-// El aparato en el navegador. Táctil, pero las acciones son las MISMAS que
-// recibirá el Xteink por sus botones: un toque se traduce a una acción
-// semántica, nunca a un gesto que el aparato no pueda producir.
+// nitr0S en el móvil.
 //
-// Tocar una fila directamente es la excepción, y no es un invento del móvil:
-// el núcleo tiene N0_EV_FILA porque el brief ya la tenía prevista como la
-// selección directa de plan B, y el lanzador y las tres apps la tratan igual
-// vengan de donde vengan. Aquí se usa; en el aparato, con cuatro botones y sin
-// táctil, el mismo evento lo produce la navegación. Las dos cosas acaban en el
-// mismo sitio, que es lo que hace que esto sea el aparato y no una imitación.
-// El mismo nombre que usa sw.js. Son dos ficheros y por eso está dicho en los
-// dos sitios; si dejaran de coincidir, lo único que se pierde es el aviso de
-// versión nueva, no el funcionamiento.
-const CACHE_ARMAZON = 'nitr0s-armazon-v1';
+// El núcleo, el lanzador, el árbitro, el almacén, la sincronización y las tres
+// apps son LOS MISMOS FICHEROS .c que irán en el Xteink, compilados a
+// WebAssembly. Lo único que cambia es quién pinta el árbol de vista: en el
+// aparato lo pinta C sobre un e-ink de un bit; aquí lo pinta esta página con
+// HTML.
+//
+// Eso es lo que el diseño ya preveía —«un esquema de vista declarativo con dos
+// renderizadores»— y es lo contrario de un emulador de píxeles, que el propio
+// brief rechaza: copiar en un móvil las limitaciones de un panel de un bit no
+// da fidelidad, da una aplicación peor. Aquí hay desplazamiento, tipografía
+// del sistema, modo oscuro, zonas de toque de verdad y lo elegido se ve
+// elegido. Las pantallas, los textos y lo que hace cada acción los sigue
+// decidiendo C.
 
+const CACHE_ARMAZON = 'nitr0s-armazon-v1';   // el mismo nombre que usa sw.js
 const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LARGO: 9 };
+// Los tipos de nodo, en el MISMO orden que nucleo/vista.h. Es un conjunto
+// cerrado: si se añadiera uno, aquí habría que pintarlo.
+const NODO = { PANTALLA: 0, LISTA: 1, FILA: 2, KV: 3, TEXTO: 4, PREGUNTA: 5,
+               VACIO: 6, OCUPADO: 7, ERROR: 8, INSIGNIA: 9, BARRA: 10, ACCION: 11 };
+const MARCA = { NINGUNA: 0, HECHO: 1, PENDIENTE: 2, VENCIDO: 3, SIN_ENTREGAR: 4 };
+// Qué pasa al elegir una fila. Lo dice la app en el árbol de vista; el
+// renderizador no lo adivina. De ahí sale si la fila lleva una casilla
+// —cambia aquí mismo— o una flecha —te lleva a otro sitio—, que es lo que el
+// dedo necesita saber ANTES de tocar.
+const LISTA = { ABRE: 0, MARCA: 1 };
 
-let ap, mem, cv, ctx, escala = 1, offX = 0, offY = 0;
+let ap, mem;
 let cred = null, sincronizando = false;
 
 const imports = { env: { js_ahora_us: () => BigInt(Math.round(performance.now() * 1000)) } };
 
-// El alto del panel para esta pantalla. El ANCHO es siempre el del aparato
-// (480), para que el texto salga al mismo tamaño relativo y el diseño sea el
-// mismo; el alto se estira hasta la proporción de la pantalla, de modo que no
-// quedan bandas negras y lo único que cambia es que caben más filas. El
-// firmware lo acota, y en apaisado —que no es la orientación del aparato— se
-// queda en los 800 del panel y sí se ve centrado.
-// El hueco utilizable, ya descontado lo que el sistema se queda.
-function hueco() {
-  const h = document.getElementById('hueco').getBoundingClientRect();
-  return { w: Math.max(1, Math.round(h.width)), h: Math.max(1, Math.round(h.height)),
-           x: h.left, y: h.top };
-}
+const $ = id => document.getElementById(id);
 
-function encajar() {
-  const d = hueco();
-  // El ANCHO es siempre el del aparato (480), para que el texto salga al mismo
-  // tamaño relativo y el diseño sea el mismo. El alto se estira hasta la
-  // proporción del hueco, así que no quedan bandas y lo único que cambia es
-  // cuántas filas caben. El firmware lo acota; en apaisado, que no es la
-  // orientación del aparato, se queda en los 800 del panel y se ve centrado.
-  ap.fijar_alto(Math.round(ap.ancho() * d.h / d.w));
-  const W = ap.ancho(), H = ap.alto();
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  escala = Math.min(d.w / W, d.h / H);
-  cv.style.width = (W * escala) + 'px';
-  cv.style.height = (H * escala) + 'px';
-  offX = d.x + (d.w - W * escala) / 2;
-  offY = d.y + (d.h - H * escala) / 2;
-  avisar();
+// --- Leer el árbol de vista ---------------------------------------------------
+// Los textos viven en la memoria del wasm como cadenas de C.
+function cadena(ptr) {
+  if (!ptr) return '';
+  const b = new Uint8Array(mem.buffer);
+  let fin = ptr;
+  while (b[fin]) fin++;
+  return new TextDecoder('utf-8').decode(b.subarray(ptr, fin));
 }
+const hijos = i => { const r = []; for (let h = ap.v_hijo(i); h >= 0; h = ap.v_hermano(h)) r.push(h); return r; };
 
+// --- Avisos -------------------------------------------------------------------
 let mensaje = '';
 // Un aviso que NO se borra con los mensajes de ir y venir de la
-// sincronización. Solo lo usa el de "hay versión nueva": si "sincronizado" lo
-// tapara, el aviso duraría medio segundo y no se vería nunca.
+// sincronización. Solo lo usa el de "hay versión nueva".
 let mensajeFijo = '';
 function avisar(txt) {
   if (txt !== undefined) mensaje = txt;
-  const el = document.getElementById('aviso');
-  // El aparato es VERTICAL (480x800), así que el móvil en vertical es la
-  // orientación natural: no hay nada que girar.
-  el.textContent = mensajeFijo || mensaje;
+  $('aviso').textContent = mensajeFijo || mensaje;
 }
 
-// --- Sincronización -----------------------------------------------------------
+// --- El renderizador de HTML --------------------------------------------------
+
+const SIMBOLO = {
+  [MARCA.HECHO]: '✓', [MARCA.PENDIENTE]: '•', [MARCA.VENCIDO]: '•',
+  [MARCA.SIN_ENTREGAR]: '↑',
+};
+const NOMBRE_MARCA = {
+  [MARCA.HECHO]: 'hecho', [MARCA.PENDIENTE]: 'pendiente',
+  [MARCA.VENCIDO]: 'vencido', [MARCA.SIN_ENTREGAR]: 'sin entregar',
+};
+
+function elem(tag, clase, texto) {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+// Una fila de lista. `pulsable` dice si tocarla hace algo: una lista con
+// selección (-1 = informativa) es una lista de cosas que se eligen; una sin
+// ella —el estado del aparato, el resultado de un test— es información, y
+// convertirla en botones sería prometer algo que no pasa.
+function pintarFila(idx, n, pulsable, elegida, modo, alElegir) {
+  const li = elem('li', 'fila');
+  const marca = ap.v_marca(idx);
+  const marcable = pulsable && modo === LISTA.MARCA;
+  if (marca === MARCA.HECHO) li.classList.add('hecho');
+  if (elegida) li.classList.add('elegida');
+
+  // En una lista que se marca, la casilla está SIEMPRE, vacía o con su visto:
+  // así se ve de un vistazo qué queda por hacer, y se ve antes de tocar que
+  // tocar marca. En una lista que abre, el hueco queda para el estado.
+  let m;
+  if (marcable) {
+    m = elem('span', 'marca casilla' + (marca === MARCA.HECHO ? ' hecho' : ''),
+             marca === MARCA.HECHO ? '✓' : '');
+    m.setAttribute('role', 'checkbox');
+    m.setAttribute('aria-checked', marca === MARCA.HECHO ? 'true' : 'false');
+  } else {
+    m = elem('span', 'marca', SIMBOLO[marca] || '');
+    if (marca) m.title = NOMBRE_MARCA[marca];
+  }
+  li.appendChild(m);
+
+  const t = elem('span', 'texto');
+  t.appendChild(elem('span', 'principal', cadena(ap.v_a(idx))));
+  const sec = cadena(ap.v_b(idx));
+  if (sec) t.appendChild(elem('span', 'secundario', sec));
+  li.appendChild(t);
+
+  if (pulsable) {
+    li.classList.add('pulsable');
+    li.setAttribute('role', marcable ? 'switch' : 'button');
+    if (marcable) li.setAttribute('aria-checked', marca === MARCA.HECHO ? 'true' : 'false');
+    li.tabIndex = 0;
+    if (!marcable) li.appendChild(elem('span', 'flecha', '›'));
+    li.addEventListener('click', () => alElegir(n));
+  }
+  return li;
+}
+
+function pintarLista(idx, dentro) {
+  const sel = ap.v_sel(idx);
+  const pulsable = sel >= 0;            // -1: lista informativa
+  const modo = ap.v_modo(idx);
+  const ul = elem('ul', 'lista');
+  hijos(idx).forEach((h, n) => {
+    ul.appendChild(pintarFila(h, n, pulsable, n === sel && pulsable, modo, elegirFila));
+  });
+  dentro.appendChild(ul);
+}
+
+// La pregunta de un test. Tocar una opción la ELIGE, no la responde: responder
+// es el botón de abajo, igual que en el aparato es un botón físico. Así se ve
+// qué has marcado antes de confirmarlo, que era justo lo que faltaba.
+function pintarPregunta(idx, dentro) {
+  const caja = elem('div', 'pregunta');
+  caja.appendChild(elem('p', 'enunciado', cadena(ap.v_a(idx))));
+  const sel = ap.v_sel(idx);
+  const ul = elem('ul', 'opciones');
+  hijos(idx).forEach((h, n) => {
+    const li = elem('li', 'opcion' + (n === sel ? ' elegida' : ''));
+    li.setAttribute('role', 'radio');
+    li.setAttribute('aria-checked', n === sel ? 'true' : 'false');
+    li.tabIndex = 0;
+    li.appendChild(elem('span', 'letra', String.fromCharCode(65 + n)));
+    li.appendChild(elem('span', 'texto', cadena(ap.v_a(h))));
+    li.addEventListener('click', () => { ap.tocar_fila(n); refrescar(); });
+    ul.appendChild(li);
+  });
+  ul.setAttribute('role', 'radiogroup');
+  caja.appendChild(ul);
+  dentro.appendChild(caja);
+}
+
+function pintarCentrado(dentro, grande, que_hacer, codigo) {
+  const d = elem('div', 'centrado');
+  if (grande) d.appendChild(elem('span', 'grande', grande));
+  if (que_hacer) d.appendChild(document.createTextNode(que_hacer));
+  if (codigo) d.appendChild(elem('span', 'codigo', codigo));
+  dentro.appendChild(d);
+}
+
+function pintarNodo(idx, dentro) {
+  switch (ap.v_tipo(idx)) {
+    case NODO.LISTA: pintarLista(idx, dentro); break;
+    case NODO.PREGUNTA: pintarPregunta(idx, dentro); break;
+    case NODO.KV: {
+      const dl = elem('dl', 'kv');
+      const fila = elem('div');
+      fila.appendChild(elem('dt', null, cadena(ap.v_a(idx))));
+      fila.appendChild(elem('dd', null, cadena(ap.v_b(idx))));
+      dl.appendChild(fila);
+      dentro.appendChild(dl);
+      break;
+    }
+    case NODO.TEXTO: dentro.appendChild(elem('p', 'texto', cadena(ap.v_a(idx)))); break;
+    case NODO.INSIGNIA: dentro.appendChild(elem('span', 'insignia', cadena(ap.v_a(idx)))); break;
+    // Los tres que tienen que decir QUÉ HACER. El aparato lo exige y aquí
+    // también: un error sin salida es un callejón.
+    case NODO.VACIO: pintarCentrado(dentro, cadena(ap.v_a(idx)), cadena(ap.v_c(idx)), ''); break;
+    case NODO.ERROR: pintarCentrado(dentro, cadena(ap.v_b(idx)), cadena(ap.v_c(idx)),
+                                    cadena(ap.v_a(idx))); break;
+    case NODO.OCUPADO: pintarCentrado(dentro, cadena(ap.v_a(idx)), '', ''); break;
+    default: break;
+  }
+}
+
+// Recorre el árbol y deja la pantalla puesta. Las acciones de la barra NO se
+// pintan como barra: el «atrás» va a la cabecera y la principal al pie, que es
+// donde un móvil las espera.
+function render() {
+  const cuerpo = $('cuerpo');
+  cuerpo.replaceChildren();
+  let titulo = 'nitr0S', principal = null, hayAtras = false;
+
+  for (let i = 0, n = ap.v_n(); i < n; i++) {
+    const t = ap.v_tipo(i);
+    if (t === NODO.PANTALLA) { titulo = cadena(ap.v_a(i)) || titulo; continue; }
+    if (t === NODO.ACCION) {
+      const a = ap.v_accion(i);
+      if (a === ACT.ELEGIR) principal = cadena(ap.v_a(i));
+      if (a === ACT.ATRAS) hayAtras = true;
+      continue;
+    }
+    if (t === NODO.BARRA || t === NODO.FILA) continue;  // las filas las pinta su lista
+    pintarNodo(i, cuerpo);
+  }
+
+  $('titulo').textContent = titulo;
+  document.title = titulo === 'nitr0S' ? 'nitr0S' : titulo + ' · nitr0S';
+  // «Atrás» en la pantalla de inicio es dormir, que en un móvil no significa
+  // nada: lo apaga el propio móvil.
+  $('atras').hidden = !(hayAtras && ap.hay_app());
+  const pie = $('pie');
+  if (principal) { $('principal').textContent = principal; pie.hidden = false; }
+  else pie.hidden = true;
+  avisar();
+}
+
+// Pedirle a C la pantalla de ahora y pintarla. C construye el árbol Y lo
+// valida pasándolo por su propio renderizador, igual que haría en el aparato:
+// así una app que devuelva un árbol imposible falla aquí igual que allí.
+function refrescar() {
+  ap.pintar();
+  render();
+  guardar();
+}
+
+function elegirFila(n) {
+  ap.tocar_fila(n);
+  ap.pulsar(ACT.ELEGIR, 1);
+  refrescar();
+  trasPulsar();
+}
+
+function accion(a) {
+  ap.pulsar(a, 1);
+  refrescar();
+  trasPulsar();
+}
+
+// Si la app pidió sincronizar, la red la pone aquí: «Sincronizar» de la app de
+// Estado funciona igual que funcionará en el aparato.
+function trasPulsar() {
+  if (ap.sinc_pedida()) sincronizar('app');
+}
+
+// --- Credenciales y sincronización -------------------------------------------
 //
 // El ciclo lo lleva C: empaqueta y firma, y verifica y fusiona. JavaScript solo
 // pone el transporte, que es lo único que un navegador hace distinto. Así el
@@ -136,7 +427,11 @@ async function credenciales() {
     err.sinRed = true;
     throw err;
   }
-  if (!r.ok) throw new Error('sin credenciales (HTTP ' + r.status + ')');
+  if (!r.ok) {
+    const err = new Error('sin credenciales (HTTP ' + r.status + ')');
+    err.sinCredenciales = true;
+    throw err;
+  }
   const c = await r.json();
   localStorage.setItem('nitr0s_device_id', String(c.device_id));
   const sec = new Uint8Array(c.secret_hex.length / 2);
@@ -183,26 +478,8 @@ async function sincronizar(motivo) {
     avisar('no se pudo sincronizar');
   } finally {
     sincronizando = false;
-    pintar();
+    refrescar();
   }
-}
-
-function pintar() {
-  const W = ap.ancho(), H = ap.alto(), paso = (W + 7) >> 3;
-  const bits = new Uint8Array(mem.buffer, ap.pantalla(), paso * H);
-  const img = ctx.createImageData(W, H);
-  const d = img.data;
-  for (let y = 0; y < H; y++) {
-    const fila = y * paso;
-    for (let x = 0; x < W; x++) {
-      const v = ((bits[fila + (x >> 3)] >> (7 - (x & 7))) & 1) ? 0 : 255;
-      const o = (y * W + x) << 2;
-      d[o] = d[o + 1] = d[o + 2] = v;
-      d[o + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  guardar();
 }
 
 // --- Persistencia -------------------------------------------------------------
@@ -226,123 +503,6 @@ function restaurar() {
   if (s.length > dst.length) return;
   for (let i = 0; i < s.length; i++) dst[i] = s.charCodeAt(i);
   ap.cargar_registro(s.length);
-}
-
-// --- Gestos -------------------------------------------------------------------
-// Cada gesto es una acción semántica, nunca una selección directa.
-// --- Gestos ------------------------------------------------------------------
-//
-// Esto es LA PARTE DEL MÓVIL. El Xteink no tiene pantalla táctil: tiene cuatro
-// botones y una barra que dice qué hace cada uno. Aquí no hay botones, así que
-// no se pinta la barra y las acciones se hacen sobre lo que se ve, con los
-// gestos que cualquiera ya conoce de cualquier otra aplicación.
-//
-// Lo que NO cambia es a dónde van a parar: las cuatro acciones semánticas que
-// existen en todo el proyecto —anterior, siguiente, elegir, atrás— son las
-// mismas que recibirá el aparato por sus botones. El gesto es la entrada; la
-// acción, y por tanto lo que hace cada pantalla, es idéntica.
-//
-//   Tocar una fila ....... elegirla (marcar, abrir, empezar, responder)
-//   Tocar el cuerpo ...... elegir, en pantallas sin lista (p. ej. reintentar)
-//   Mantener pulsado ..... elegir largo
-//   Deslizar a la derecha  atrás
-//   Arrastrar arriba ..... página siguiente
-//   Arrastrar abajo ...... página anterior, o actualizar si ya está arriba
-//
-// Ninguna acción se queda sin gesto: «arriba» y «abajo» sobran porque se toca
-// la fila directamente, y «dormir» no tiene sentido en un móvil, que se apaga
-// solo.
-
-// ¿Tiene esta pantalla esta acción? Lo dice el firmware, no una lista escrita
-// aquí: deslizar hacia atrás donde no hay atrás no debe hacer nada.
-function tieneAccion(a) {
-  for (let i = 0, n = ap.barra_n(); i < n; i++) if (ap.barra_accion(i) === a) return true;
-  return false;
-}
-
-// Qué fila hay bajo este punto, o null.
-function filaEn(clientX, clientY) {
-  const x = (clientX - offX) / escala;
-  const y = (clientY - offY) / escala;
-  if (x < 0 || y < 0 || x > ap.ancho() || y > ap.alto()) return null;
-  if (!ap.hay_lista()) return null;
-  const fila = Math.floor((y - ap.fila_y()) / ap.fila_alto());
-  return (fila >= 0 && fila < ap.filas_visibles()) ? fila : null;
-}
-
-const UMBRAL = 36;      // píxeles de pantalla, no del panel: es un gesto del dedo
-const LARGO_MS = 500;
-
-let t0 = 0, x0 = 0, y0 = 0, yaTratado = false, largo = null;
-
-function abajo(e) {
-  const t = e.touches ? e.touches[0] : e;
-  t0 = performance.now(); x0 = t.clientX; y0 = t.clientY; yaTratado = false;
-  clearTimeout(largo);
-  largo = setTimeout(() => {
-    if (yaTratado) return;
-    yaTratado = true;
-    const f = filaEn(x0, y0);
-    if (f !== null) ap.tocar_fila(f);
-    ap.pulsar(ACT.ELEGIR_LARGO, 1);
-    pintar();
-    trasPulsar();
-  }, LARGO_MS);
-}
-
-function arriba(e) {
-  clearTimeout(largo);
-  if (yaTratado) return;
-  const t = (e.changedTouches ? e.changedTouches[0] : e);
-  const dx = t.clientX - x0, dy = t.clientY - y0;
-
-  if (Math.hypot(dx, dy) < UMBRAL) { toque(t.clientX, t.clientY); return; }
-  if (Math.abs(dx) > Math.abs(dy)) { if (dx > 0) atras(); return; }
-  if (dy < 0) pagina(+1); else pagina(-1);
-}
-
-function toque(cx, cy) {
-  const f = filaEn(cx, cy);
-  if (f !== null) {
-    // Tocar algo es activarlo, no solo señalarlo: se selecciona la fila y se
-    // confirma en el mismo gesto.
-    ap.tocar_fila(f);
-    ap.pulsar(ACT.ELEGIR, 1);
-  } else if (!ap.hay_lista() && tieneAccion(ACT.ELEGIR)) {
-    // Pantallas sin lista: un error con «Reintentar», un aviso con «Volver».
-    ap.pulsar(ACT.ELEGIR, 1);
-  } else {
-    return;   // tocar el hueco vacío de una lista no hace nada
-  }
-  pintar();
-  trasPulsar();
-}
-
-function atras() {
-  // En la pantalla de inicio «atrás» es dormir, que en un móvil no significa
-  // nada: lo apaga el propio móvil. Así que ahí el gesto no hace nada.
-  if (!ap.hay_app() || !tieneAccion(ACT.ATRAS)) return;
-  ap.pulsar(ACT.ATRAS, 1);
-  pintar();
-  trasPulsar();
-}
-
-function pagina(sentido) {
-  const fpp = ap.filas_por_pagina();
-  // Arrastrar hacia abajo estando ya en la primera página es actualizar, como
-  // en cualquier aplicación de móvil. Si hay páginas por encima, es subir.
-  if (sentido < 0 && ap.pagina() <= 0) { sincronizar('gesto'); return; }
-  if (sentido > 0 && ap.paginas() > 0 && ap.pagina() >= ap.paginas() - 1) return;
-  if (!ap.hay_lista()) { if (sentido < 0) sincronizar('gesto'); return; }
-  ap.pulsar(sentido > 0 ? ACT.SIGUIENTE : ACT.ANTERIOR, fpp);
-  pintar();
-  trasPulsar();
-}
-
-// Si la app pidió sincronizar, la red la pone aquí: el botón «Sincronizar» de
-// la app de Estado funciona igual que funcionará en el aparato.
-function trasPulsar() {
-  if (ap.sinc_pedida()) sincronizar('app');
 }
 
 // Servir de la caché es lo que hace que la app abra sin red, pero también
@@ -370,34 +530,79 @@ async function vigilarVersion(bytesEnUso) {
   }
 }
 
+// --- Tirar para actualizar ----------------------------------------------------
+// El gesto universal, y el único que hace falta además de tocar: en el aparato
+// «Sincronizar» es un botón de la app de Estado; aquí está en todas partes,
+// que es donde la gente lo busca.
+(function tirarParaActualizar() {
+  const main = () => $('cuerpo');
+  const tirador = () => $('tirador');
+  let y0 = null, tirando = false;
+  const LISTO = 70;
+
+  addEventListener('touchstart', e => {
+    if (main().scrollTop > 0 || e.touches.length !== 1) { y0 = null; return; }
+    y0 = e.touches[0].clientY; tirando = false;
+  }, { passive: true });
+
+  addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0;
+    tirando = dy > 20 && main().scrollTop <= 0;
+    tirador().classList.toggle('visible', dy > LISTO);
+  }, { passive: true });
+
+  addEventListener('touchend', e => {
+    const listo = tirador().classList.contains('visible');
+    tirador().classList.remove('visible');
+    y0 = null;
+    if (listo && tirando) sincronizar('gesto');
+  }, { passive: true });
+})();
+
+// Deslizar a la derecha es volver, como en cualquier aplicación. Es lo único
+// que queda de gesto largo: lo demás se toca.
+(function deslizarParaVolver() {
+  let x0 = null, y0 = 0;
+  addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
+  addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - x0, dy = t.clientY - y0;
+    x0 = null;
+    if (dx > 80 && Math.abs(dy) < 50 && !$('atras').hidden) accion(ACT.ATRAS);
+  }, { passive: true });
+})();
+
 (async () => {
-  cv = document.getElementById('pantalla');
-  ctx = cv.getContext('2d', { alpha: false });
   const resp = await fetch('aparato.wasm');
   const bytesEnUso = new Uint8Array(await resp.arrayBuffer());
   const { instance } = await WebAssembly.instantiate(bytesEnUso, imports);
   ap = instance.exports;
   mem = ap.memory;
   // Asa para las pruebas. La página va detrás de la sesión de consola, así que
-  // no expone nada que no tuviera ya quien la está mirando; y sin ella, una
-  // prueba de gestos tendría que adivinar dónde cae cada fila en vez de
-  // preguntárselo al firmware, que es justo lo que no debe hacer.
+  // no expone nada que no tuviera ya quien la está mirando.
   window.__ap = ap;
 
-  // Identidad propia: el móvil es OTRO aparato, no una copia del mismo.
-  // La identidad la da el servidor al pedir credenciales; hasta entonces, una
-  // provisional para poder funcionar sin red desde el primer segundo.
+  // Identidad propia: el móvil es OTRO aparato, no una copia del mismo. La da
+  // el servidor al pedir credenciales; hasta entonces, una provisional para
+  // poder funcionar sin red desde el primer segundo.
   let id = localStorage.getItem('nitr0s_device_id');
   if (!id) { id = String(0x02000000 + Math.floor(Math.random() * 1000000)); }
 
-  // El alto va en el arranque: si se fijara después, la primera pantalla se
-  // repartiría para 800 px y daría un salto nada más abrir.
-  const d0 = hueco();
-  ap.arrancar(Number(id), Math.round(480 * d0.h / d0.w));
+  // El alto del lienzo interno de C ya no decide nada de lo que se ve: aquí
+  // pinta HTML. Se le deja el del panel porque C sigue pasando el árbol por su
+  // propio renderizador para validarlo, igual que hará en el aparato.
+  ap.arrancar(Number(id), 800);
   restaurar();
-  encajar();
-  ap.pintar();
-  pintar();
+  refrescar();
+
+  $('atras').addEventListener('click', () => accion(ACT.ATRAS));
+  $('principal').addEventListener('click', () => accion(ACT.ELEGIR));
+  $('actualizar').addEventListener('click', () => sincronizar('botón'));
 
   // Sincronizar al abrir y al volver a la app: tener las cosas a mano quiere
   // decir que estén al día sin que haya que pedirlo.
@@ -405,9 +610,14 @@ async function vigilarVersion(bytesEnUso) {
     await credenciales();
     await sincronizar('arranque');
   } catch (e) {
-    avisar(e && e.sinRed
-      ? 'sin red; lo guardado sigue aquí y se subirá al volver'
-      : 'sin credenciales: abre la consola y entra');
+    // Cada causa, su mensaje. Antes todo caía en "sin credenciales", y así un
+    // fallo de programación —una función que ya no existía— se disfrazaba de
+    // problema de sesión y mandaba a entrar en la consola, que no era el
+    // problema. Un aviso que señala al sitio equivocado es peor que no tener
+    // aviso.
+    if (e && e.sinRed) avisar('sin red; lo guardado sigue aquí y se subirá al volver');
+    else if (e && e.sinCredenciales) avisar('sin credenciales: abre la consola y entra');
+    else { avisar('fallo al arrancar: ' + (e && e.message ? e.message : e)); throw e; }
   }
   window.__listo = true;
   setInterval(() => sincronizar('periódico'), 120000);
@@ -415,20 +625,6 @@ async function vigilarVersion(bytesEnUso) {
     if (document.visibilityState === 'visible') sincronizar('vuelta');
   });
 
-  // Girar o cambiar de tamaño cambia cuántas filas caben, así que se recalcula
-  // el reparto y se repinta.
-  const reencajar = () => { encajar(); pintar(); };
-  addEventListener('resize', reencajar);
-  addEventListener('orientationchange', () => setTimeout(reencajar, 100));
-  cv.addEventListener('touchstart', e => { e.preventDefault(); abajo(e); }, { passive: false });
-  cv.addEventListener('touchend', e => { e.preventDefault(); arriba(e); }, { passive: false });
-  cv.addEventListener('mousedown', abajo);
-  cv.addEventListener('mouseup', arriba);
-
-  // Que se pueda instalar en la pantalla de inicio y abrir sin red. Va al
-  // FINAL a propósito: si el registro falla —navegador viejo, servido sin
-  // HTTPS— el aparato ya está arrancado y funcionando, y lo único que se
-  // pierde es poder abrirlo sin cobertura.
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/aparato/sw.js', { scope: '/aparato/' })
       .then(() => vigilarVersion(bytesEnUso))

@@ -111,7 +111,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
 
     int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
-    int16_t l = n0_lista(v, p, e->sel, e->pagina, pags);
+    int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
     for (int16_t i = 0; i < e->n; i++)
         n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
 

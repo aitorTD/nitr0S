@@ -115,6 +115,8 @@ El campo `repeat` es la agrupación hecha explícita, y existe por la regla de �
 
 ## 5. El árbol de vista: conjunto cerrado de nodos
 
+**`lista` dice también qué pasa al elegir una fila** (`N0_LISTA_ABRE` o `N0_LISTA_MARCA`). No es una decisión visual: es lo que la fila **significa**. Faltaba, y sin ello cada renderizador tenía que adivinarlo. En el aparato apenas se nota —hay un botón físico y su etiqueta lo dice—, pero en una pantalla táctil la diferencia entre «esto te lleva a otro sitio» y «esto cambia aquí mismo» es justo lo que hace falta saber **antes** de tocar: de ahí sale si la fila lleva una casilla o una flecha. Una lista informativa (`sel = -1`) no se elige, así que su modo da igual.
+
 `render` devuelve una **descripción**, no dibujo. El núcleo la compara con la anterior y de esa comparación sale la diferencia de rectángulos sucios, que es exactamente lo que necesita el refresco parcial. Y al ser un conjunto **cerrado** de tipos de nodo en vez de un conjunto abierto de llamadas de dibujo, la API es un contrato versionable, y el mismo árbol lo pueden pintar **dos renderizadores**: C para el e-ink y HTML para la consola. Eso es lo que responde a «compartir el lenguaje visual sin construir un emulador».
 
 | Nodo | Significa | Campos |

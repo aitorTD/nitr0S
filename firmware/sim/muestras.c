@@ -12,7 +12,7 @@
 static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pags) {
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Compra");
-    int16_t l = n0_lista(v, p, sel, pag, pags);
+    int16_t l = n0_lista(v, p, sel, pag, pags, N0_LISTA_MARCA);
     n0_fila(v, l, "Leche entera", NULL, N0_MARCA_HECHO);
     n0_fila(v, l, "Pan de centeno", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Pilas AAA", NULL, N0_MARCA_HECHO);
@@ -33,7 +33,7 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
 static void pantalla_tests(n0_vista_t *v) {
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Tests");
-    int16_t l = n0_lista(v, p, 1, 0, 1);
+    int16_t l = n0_lista(v, p, 1, 0, 1, N0_LISTA_ABRE);
     n0_fila(v, l, "Farmacología, tema 3", "12 vencidas", N0_MARCA_VENCIDO);
     n0_fila(v, l, "Anatomía, miembro superior", "3 vencidas", N0_MARCA_VENCIDO);
     n0_fila(v, l, "Bioquímica, ciclo de Krebs", "al día", N0_MARCA_NINGUNA);
@@ -85,14 +85,12 @@ static void m_compra(n0_vista_t *v) { pantalla_compra(v, 2, 0, 2); }
 static void pantalla_estado(n0_vista_t *v) {
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Estado");
-    int16_t l = n0_lista(v, p, 0, 0, 1);
+    int16_t l = n0_lista(v, p, -1, 0, 1, N0_LISTA_ABRE);   // informativa
     n0_fila(v, l, "Batería", "100% (0 mV)", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Sincronización", "nunca", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Reloj", "dudoso desde el último apagón", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Último fallo", "ninguno (0 reinicios)", N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, "Sincronizar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }

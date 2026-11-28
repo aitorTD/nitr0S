@@ -199,10 +199,21 @@ __attribute__((export_name("recibir"))) void recibir(int n) {
     }
 }
 
+// Cuántas filas entran en "una página". En el aparato es cuántas caben en el
+// panel, porque un e-ink no se desplaza: pasar de página es un refresco. Un
+// móvil SÍ se desplaza, así que aquí no hay páginas: la lista entera está en
+// la pantalla y el dedo la recorre, que es lo que se espera de una
+// aplicación.
+//
+// El tope no es arbitrario: el árbol de vista tiene N0_MAX_NODOS nodos y si se
+// pasa queda marcado como desbordado y NO se pinta. Así que se deja sitio para
+// la pantalla, la lista, la barra y sus acciones.
+#define FPP_MOVIL (N0_MAX_NODOS - 16)
+
 static void fijar_fpp(void) {
     int a = n0_activa(&LA);
     if (a >= 0 && LA.apps[LA.pila[LA.n_pila - 1]].app == &n0_app_listas)
-        n0_listas_fijar_fpp(&LA.ctx[a], n0_filas_por_pagina(&MAQ_MOVIL, g_alto));
+        n0_listas_fijar_fpp(&LA.ctx[a], FPP_MOVIL);
 }
 
 __attribute__((export_name("pintar"))) void pintar(void) {
@@ -307,6 +318,39 @@ __attribute__((export_name("filas_visibles"))) int filas_visibles(void) {
     }
     return 0;
 }
+
+// --- El árbol de vista, tal cual ---------------------------------------------
+//
+// Aquí está la diferencia entre el móvil y el aparato, y es la que el diseño
+// ya preveía: el MISMO árbol de vista, DOS renderizadores. El aparato lo pinta
+// en C sobre un e-ink de un bit; el móvil lo pinta en HTML, con lo que un
+// móvil sabe hacer —desplazarse, resaltar lo elegido, tipografía del sistema,
+// zonas de toque de verdad—. No es un emulador de píxeles: el brief rechaza
+// expresamente el emulador píxel a píxel, y con razón, porque copiar las
+// limitaciones de un panel de un bit a una pantalla que no las tiene no da
+// fidelidad, da una aplicación peor.
+//
+// Se exponen accesos uno a uno en vez de serializar el árbol: así no hay un
+// formato nuevo que mantener al día ni un segundo sitio donde se pueda
+// desincronizar del tipo.
+static const n0_nodo_t *nodo(int i) {
+    const n0_vista_t *v = n0_ultima_vista();
+    return (i >= 0 && i < v->n) ? &v->nodos[i] : 0;
+}
+
+__attribute__((export_name("v_n"))) int v_n(void) { return n0_ultima_vista()->n; }
+__attribute__((export_name("v_tipo"))) int v_tipo(int i) { const n0_nodo_t *x = nodo(i); return x ? x->tipo : -1; }
+__attribute__((export_name("v_marca"))) int v_marca(int i) { const n0_nodo_t *x = nodo(i); return x ? x->marca : 0; }
+__attribute__((export_name("v_accion"))) int v_accion(int i) { const n0_nodo_t *x = nodo(i); return x ? x->accion : -1; }
+__attribute__((export_name("v_hijo"))) int v_hijo(int i) { const n0_nodo_t *x = nodo(i); return x ? x->hijo : -1; }
+__attribute__((export_name("v_hermano"))) int v_hermano(int i) { const n0_nodo_t *x = nodo(i); return x ? x->hermano : -1; }
+__attribute__((export_name("v_modo"))) int v_modo(int i) { const n0_nodo_t *x = nodo(i); return x ? x->modo : 0; }
+__attribute__((export_name("v_sel"))) int v_sel(int i) { const n0_nodo_t *x = nodo(i); return x ? x->sel : -1; }
+__attribute__((export_name("v_pagina"))) int v_pagina(int i) { const n0_nodo_t *x = nodo(i); return x ? x->pagina : 0; }
+__attribute__((export_name("v_paginas"))) int v_paginas(int i) { const n0_nodo_t *x = nodo(i); return x ? x->paginas : 0; }
+__attribute__((export_name("v_a"))) const char *v_a(int i) { const n0_nodo_t *x = nodo(i); return x ? x->a : 0; }
+__attribute__((export_name("v_b"))) const char *v_b(int i) { const n0_nodo_t *x = nodo(i); return x ? x->b : 0; }
+__attribute__((export_name("v_c"))) const char *v_c(int i) { const n0_nodo_t *x = nodo(i); return x ? x->c : 0; }
 
 // En qué página va la lista de la pantalla, y cuántas hay. Lo necesita el
 // gesto de arrastrar hacia abajo: en la primera página ese gesto es

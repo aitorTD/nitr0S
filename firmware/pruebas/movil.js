@@ -25,6 +25,7 @@ const base = 'http://127.0.0.1:' + P;
   // le quita el enlace externo a la definición y el enlazador tira la
   // exportación EN SILENCIO; pasó una vez y el síntoma fue una página en
   // blanco sin ningún error de compilación.
+  let esperadasN = 0;
   const faltan = await p.evaluate(async (u) => {
     const r = await WebAssembly.instantiate(await (await fetch(u)).arrayBuffer(),
       { env: { js_ahora_us: () => 0n } });
@@ -34,15 +35,20 @@ const base = 'http://127.0.0.1:' + P;
       'sinc_respuesta','sinc_pendiente','sinc_seq','sinc_fijar_seq','sinc_pedida',
       'barra_n','barra_accion','hay_app','memory',
       'fila_y','fila_alto','filas_por_pagina','filas_visibles','hay_lista','tocar_fila',
-      'pagina','paginas','fijar_alto'];
+      'pagina','paginas','fijar_alto',
+      // El árbol de vista, que es lo que pinta el renderizador de HTML.
+      'v_n','v_tipo','v_marca','v_modo','v_accion','v_hijo','v_hermano','v_sel',
+      'v_pagina','v_paginas','v_a','v_b','v_c'];
+    window.__esperadas = esperadas.length;
     return esperadas.filter(n => !(n in r.instance.exports));
   }, base + '/aparato/aparato.wasm');
+  esperadasN = await p.evaluate(() => window.__esperadas);
   if (faltan.length) { console.log('  FALLO: faltan exportaciones:', faltan.join(', ')); process.exit(1); }
-  console.log('  las ' + 37 + ' exportaciones del wasm están');
+  console.log('  las ' + esperadasN + ' exportaciones del wasm están');
 
   await p.goto(base + '/aparato/');
-  await p.waitForFunction(() => window.__listo === true || document.getElementById('aviso'), { timeout: 10000 });
-  await p.waitForTimeout(2500);   // credenciales + primer ciclo
+  await p.waitForFunction(() => window.__listo === true, { timeout: 15000 });
+  await p.waitForTimeout(1500);   // credenciales + primer ciclo
 
   const est = await p.evaluate(() => ({
     aviso: document.getElementById('aviso').textContent,
@@ -52,61 +58,68 @@ const base = 'http://127.0.0.1:' + P;
   console.log('  aviso:', JSON.stringify(est.aviso), '| device_id:', est.id, '| seq:', est.seq);
   if (!est.id || Number(est.id) < 0x01000000) { console.log('  FALLO: no recibió credenciales del servidor'); process.exit(1); }
 
-  // Todo con el dedo y sobre lo que se ve: en el móvil no hay barra de
-  // acciones. La posición de cada fila la dice el firmware, no esta prueba.
-  const puntoDeFila = async n => await p.evaluate(i => {
-    const c = document.getElementById('pantalla');
-    const r = c.getBoundingClientRect();
-    const esc = r.width / c.width;
-    const ap = window.__ap;
-    return { x: r.x + r.width / 2,
-             y: r.y + esc * (ap.fila_y() + (i + 0.5) * ap.fila_alto()) };
-  }, n);
-  const tocarFila = async n => { const q = await puntoDeFila(n); await p.touchscreen.tap(q.x, q.y); };
-  const g = await p.evaluate(() => { const r = document.getElementById('pantalla').getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, h: r.height }; });
-  // Deslizar a la derecha es «atrás», igual que en cualquier aplicación.
-  const volver = async () => {
-    await p.touchscreen.tap(g.x + g.w * 0.2, g.y + g.h * 0.5);  // asegura el foco
-    await p.mouse.move(g.x + g.w * 0.15, g.y + g.h * 0.5);
-    await p.mouse.down();
-    await p.mouse.move(g.x + g.w * 0.85, g.y + g.h * 0.5, { steps: 8 });
-    await p.mouse.up();
-  };
+  // Se comprueba la INTERFAZ, no los píxeles: ahora el móvil pinta HTML, así
+  // que se puede afirmar sobre textos y estados de verdad en vez de contar
+  // puntos negros y confiar en que signifiquen lo que parecen.
+  const pantalla = async () => await p.evaluate(() => ({
+    titulo: document.getElementById('titulo').textContent,
+    atras: !document.getElementById('atras').hidden,
+    principal: document.getElementById('pie').hidden
+      ? null : document.getElementById('principal').textContent,
+    filas: [...document.querySelectorAll('li.fila')].map(li => ({
+      texto: li.querySelector('.principal').textContent,
+      hecho: li.classList.contains('hecho'),
+      pulsable: li.classList.contains('pulsable'),
+    })),
+  }));
 
-  await tocarFila(0);   // Listas
+  const inicio = await pantalla();
+  console.log('  inicio:', inicio.titulo, '|', inicio.filas.map(f => f.texto).join(', '));
+  if (inicio.filas.length !== 3) { console.log('  FALLO: la pantalla de inicio no tiene las tres apps'); process.exit(1); }
+  if (inicio.atras) { console.log('  FALLO: la pantalla de inicio no debe ofrecer "atrás"'); process.exit(1); }
+
+  await p.click('li.fila:nth-child(1)');          // Listas
   await p.waitForTimeout(400);
-  await p.screenshot({ path: 'movil-sinc-listas.png' });
+  const lista = await pantalla();
+  console.log('  lista:', lista.titulo, '| acción:', JSON.stringify(lista.principal),
+              '|', lista.filas.map(f => f.texto).join(', '));
+  if (!lista.atras) { console.log('  FALLO: dentro de una app tiene que haber "atrás"'); process.exit(1); }
 
-  // ¿Bajó lo de la consola? Se mira en los píxeles, que es lo que ve el autor.
-  const tinta = await p.evaluate(() => {
-    const c = document.getElementById('pantalla');
-    const d = c.getContext('2d').getImageData(0, 90, c.width, 200).data;
-    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++;
-    return n;
-  });
-  console.log('  píxeles de tinta en la zona de la lista:', tinta);
-  if (tinta < 500) { console.log('  FALLO: la lista parece vacía; no bajó nada'); process.exit(1); }
+  // ¿Bajó lo que escribió la consola? Se mira por su NOMBRE.
+  const esperados = ['Leche entera', 'Pan de centeno', 'Pilas AAA'];
+  const faltantes = esperados.filter(t => !lista.filas.some(f => f.texto === t));
+  if (faltantes.length) {
+    console.log('  FALLO: no bajaron de la consola:', faltantes.join(', '));
+    process.exit(1);
+  }
+  console.log('  los tres ítems de la consola están en el móvil, por su nombre');
 
   // Marcar el primero tocándolo, que es lo que haría cualquiera.
-  await tocarFila(0);
-  await p.waitForTimeout(300);
-  // Tocar la fila tiene que haber producido una operación pendiente de subir.
-  // Se calculaba y no se comprobaba, así que un gesto que no hiciera nada
-  // habría pasado la prueba.
-  const pend = await p.evaluate(() => window.__ap.sinc_pendiente());
-  console.log('  bytes de registro sin subir tras marcar con el dedo:', pend);
-  if (!(pend > 0)) { console.log('  FALLO: tocar la fila no marcó nada'); process.exit(1); }
-  await p.screenshot({ path: 'movil-sinc-marcado.png' });
-
-  // Sincronizar desde la app de Estado: volver atrás y tocar su fila.
-  await volver();
-  await p.waitForTimeout(300);
-  await tocarFila(2);                                       // Estado
+  if (lista.filas[0].hecho) { console.log('  FALLO: el primer ítem ya venía marcado'); process.exit(1); }
+  await p.click('li.fila:nth-child(1)');
   await p.waitForTimeout(400);
-  await tocarFila(0);                                       // elegir = Sincronizar
+  const marcada = await pantalla();
+  if (!marcada.filas[0].hecho) {
+    console.log('  FALLO: tocar la fila no la marcó');
+    process.exit(1);
+  }
+  console.log('  tocar la fila la marca, y se ve marcada:', marcada.filas[0].texto);
+
+  // La pantalla de Estado: informativa, con su acción en el botón.
+  await p.evaluate(() => { const b = document.getElementById('atras');
+                           while (!b.hidden) b.click(); });
+  await p.waitForTimeout(300);
+  await p.click('li.fila:nth-child(3)');
+  await p.waitForTimeout(400);
+  const estadoApp = await pantalla();
+  console.log('  estado:', estadoApp.titulo, '| acción:', JSON.stringify(estadoApp.principal));
+  if (estadoApp.principal !== 'Sincronizar') { console.log('  FALLO: Estado tiene que ofrecer Sincronizar'); process.exit(1); }
+  if (estadoApp.filas.some(f => f.pulsable)) {
+    console.log('  FALLO: las filas de Estado son información, no botones');
+    process.exit(1);
+  }
+  await p.click('#principal');
   await p.waitForTimeout(1500);
-  await p.screenshot({ path: 'movil-sinc-estado.png' });
 
   console.log('  aviso final:', JSON.stringify(await p.textContent('#aviso')));
   console.log(err.length ? '  ERRORES:\n   ' + err.join('\n   ') : '  sin errores de JavaScript');

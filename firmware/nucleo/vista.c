@@ -38,12 +38,14 @@ int16_t n0_pantalla(n0_vista_t *v, const char *titulo) {
     return i;
 }
 
-int16_t n0_lista(n0_vista_t *v, int16_t padre, int16_t sel, int16_t pagina, int16_t paginas) {
+int16_t n0_lista(n0_vista_t *v, int16_t padre, int16_t sel, int16_t pagina, int16_t paginas,
+                 n0_lista_modo_t modo) {
     int16_t i = nuevo(v, padre, N0_NODO_LISTA);
     if (i >= 0) {
         v->nodos[i].sel = sel;
         v->nodos[i].pagina = pagina;
         v->nodos[i].paginas = paginas;
+        v->nodos[i].modo = (uint8_t)modo;
     }
     return i;
 }

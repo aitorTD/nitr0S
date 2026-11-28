@@ -68,7 +68,7 @@ static void test_validacion(void) {
     // Ninguna pantalla puede presentar cero acciones posibles.
     n0_vista_init(&v);
     p = n0_pantalla(&v, "Compra");
-    n0_lista(&v, p, 0, 0, 1);
+    n0_lista(&v, p, 0, 0, 1, N0_LISTA_ABRE);
     COMPRUEBA(n0_vista_validar(&v) == N0_VISTA_SIN_ACCIONES,
               "una pantalla sin acciones tiene que rechazarse");
 
@@ -83,7 +83,7 @@ static void test_validacion(void) {
     // El árbol tiene tope, y pasarse se detecta en vez de corromper memoria.
     n0_vista_init(&v);
     p = n0_pantalla(&v, "Compra");
-    int16_t l = n0_lista(&v, p, 0, 0, 1);
+    int16_t l = n0_lista(&v, p, 0, 0, 1, N0_LISTA_ABRE);
     for (int i = 0; i < N0_MAX_NODOS + 10; i++) n0_fila(&v, l, "x", NULL, N0_MARCA_NINGUNA);
     COMPRUEBA(v.desbordado, "pasarse del tope tiene que marcarse");
     COMPRUEBA(v.n <= N0_MAX_NODOS, "nunca se escriben más de N0_MAX_NODOS nodos, hay %d", v.n);
@@ -172,7 +172,7 @@ static void test_maquetas(void) {
         // Y una pantalla llena se pinta sin que el renderizador la rechace.
         n0_vista_init(&v);
         int16_t p = n0_pantalla(&v, "Compra");
-        int16_t li = n0_lista(&v, p, 1, 0, 3);
+        int16_t li = n0_lista(&v, p, 1, 0, 3, N0_LISTA_ABRE);
         for (int k = 0; k < fpp; k++) n0_fila(&v, li, "Aceite de oliva virgen extra", "el de 5 L", N0_MARCA_HECHO);
         barra_minima(&v, p);
         n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
@@ -190,7 +190,7 @@ static n0_err_t ok_arrancar(n0_ctx_t *c, bool frio) { (void)c; (void)frio; retur
 static n0_err_t ok_pintar(n0_ctx_t *c, n0_vista_t *v) {
     (void)c;
     int16_t p = n0_pantalla(v, "Buena");
-    int16_t l = n0_lista(v, p, 0, 0, 1);
+    int16_t l = n0_lista(v, p, 0, 0, 1, N0_LISTA_ABRE);
     n0_fila(v, l, "una fila", NULL, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, "Elegir");

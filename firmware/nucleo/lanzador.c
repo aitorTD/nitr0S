@@ -304,7 +304,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     } else {
         if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
         if (l->sel_inicio < 0) l->sel_inicio = 0;
-        int16_t li = n0_lista(v, p, l->sel_inicio, 0, 1);
+        int16_t li = n0_lista(v, p, l->sel_inicio, 0, 1, N0_LISTA_ABRE);
         for (int i = 0; i < n; i++) {
             const n0_ranura_t *r = &l->apps[i];
             n0_fila(v, li, r->app->nombre ? r->app->nombre : r->app->id,
