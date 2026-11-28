@@ -26,12 +26,17 @@ CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="${GOARM:-}" \
     go build -trimpath -ldflags="-s -w" -o "/tmp/nitr0sd-$SUF" ./cmd/nitr0sd
 ls -lh "/tmp/nitr0sd-$SUF" | awk '{print $5, $NF}'
 
-echo "== compilando el aparato para el móvil =="
-if command -v clang >/dev/null 2>&1; then
-    (cd "$RAIZ/firmware" && make wasm >/dev/null) && echo "  wasm recompilado"
+echo "== el aparato para el móvil =="
+# Se intenta recompilar, pero NO se da por fallado el despliegue si no se
+# puede: el .wasm está versionado precisamente para esto. El clang de Apple,
+# por ejemplo, no trae el objetivo wasm32, así que en un Mac esto no compila y
+# no pasa nada.
+if (cd "$RAIZ/firmware" && make wasm) >/dev/null 2>&1; then
+    echo "  wasm recompilado"
 else
-    echo "  sin clang: se usa el wasm que viene en el repositorio"
+    echo "  no se pudo recompilar aquí; se usa el del repositorio"
 fi
+[ -f "$RAIZ/firmware/wasm/aparato.wasm" ] || { echo "falta firmware/wasm/aparato.wasm" >&2; exit 1; }
 
 echo "== copiando =="
 scp "/tmp/nitr0sd-$SUF" "$RAIZ/despliegue/nitr0sd.service" "$RAIZ/despliegue/instalar.sh" "$DESTINO:~/"
