@@ -1,5 +1,9 @@
 # Desplegar nitr0sd en la Raspberry Pi
 
+> **Probado de verdad el 28-11-2026**: Raspberry Pi 3 con Raspberry Pi OS Lite
+> de 64 bits (`aarch64`), desplegado desde Windows con `desplegar.ps1`.
+> El servicio arrancó a la primera y la consola respondió por un túnel SSH.
+
 > **¿Tarjeta en blanco?** Ve a [primera-vez.md](primera-vez.md): el camino
 > completo en orden, de grabar la tarjeta a tener la consola abierta, con una
 > comprobación por paso.
