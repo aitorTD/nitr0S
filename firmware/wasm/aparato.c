@@ -16,8 +16,25 @@
 
 #include "../nucleo/panel.h"
 
+// El ANCHO es el del panel: así el texto sale al mismo tamaño relativo que en
+// el aparato y el diseño es el mismo. El ALTO, en cambio, lo dice el móvil al
+// arrancar, porque una pantalla de móvil es más larga que el panel y dejar
+// bandas negras arriba y abajo no es usar el móvil, es enseñarle una foto del
+// aparato. Lo único que cambia es que caben más filas; el reparto lo calcula
+// el mismo renderizador de siempre.
 #define ANCHO N0_PANEL_ANCHO
-#define ALTO N0_PANEL_ALTO
+#define ALTO_MAX 2048
+
+static int16_t g_alto = N0_PANEL_ALTO;
+
+// La maqueta del móvil: la misma que la del aparato, SIN la barra de
+// acciones. En el Xteink la barra es lo que dice qué hace cada uno de los
+// cuatro botones y sin ella el aparato sería inusable; en un móvil las
+// acciones se hacen con gestos sobre lo que se ve, y una fila de etiquetas
+// que no se pueden pulsar solo ocupa sitio. El resto —tipos, alturas,
+// márgenes, reglas, selección invertida— es idéntico, que es lo que hace que
+// esto siga siendo el mismo aparato.
+static n0_maqueta_t MAQ_MOVIL;
 
 extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tests;
@@ -29,7 +46,7 @@ void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 // su cuenta a nadie.
 extern uint64_t js_ahora_us(void);
 
-static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
+static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO_MAX];
 static uint8_t g_log[32 * 1024];
 static uint8_t g_valores[16 * 1024];
 static char g_arena[3][4096];
@@ -105,10 +122,10 @@ static n0_err_t sv_diag(n0_ctx_t *c, const char **ultimo, uint32_t *reinicios) {
 // --- Lo que ve JavaScript ----------------------------------------------------
 
 __attribute__((export_name("ancho"))) int ancho(void) { return ANCHO; }
-__attribute__((export_name("alto"))) int alto(void) { return ALTO; }
+__attribute__((export_name("alto"))) int alto(void) { return g_alto; }
 __attribute__((export_name("pantalla"))) uint8_t *pantalla(void) { return g_bits; }
 __attribute__((export_name("pantalla_bytes"))) int pantalla_bytes(void) {
-    return ((ANCHO + 7) / 8) * ALTO;
+    return ((ANCHO + 7) / 8) * g_alto;
 }
 
 // El registro de salida, para que JS lo suba al servidor.
@@ -185,15 +202,20 @@ __attribute__((export_name("recibir"))) void recibir(int n) {
 static void fijar_fpp(void) {
     int a = n0_activa(&LA);
     if (a >= 0 && LA.apps[LA.pila[LA.n_pila - 1]].app == &n0_app_listas)
-        n0_listas_fijar_fpp(&LA.ctx[a], n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+        n0_listas_fijar_fpp(&LA.ctx[a], n0_filas_por_pagina(&MAQ_MOVIL, g_alto));
 }
 
 __attribute__((export_name("pintar"))) void pintar(void) {
-    n0_lienzo_init(&LZ, g_bits, ANCHO, ALTO);
-    n0_pintar(&LA, &LZ, &n0_maqueta_densa);
+    n0_lienzo_init(&LZ, g_bits, ANCHO, g_alto);
+    n0_pintar(&LA, &LZ, &MAQ_MOVIL);
 }
 
-__attribute__((export_name("arrancar"))) void arrancar(uint32_t device_id) {
+__attribute__((export_name("arrancar"))) void arrancar(uint32_t device_id, int alto_px) {
+    MAQ_MOVIL = n0_maqueta_densa;
+    MAQ_MOVIL.sin_barra = true;
+    g_alto = (int16_t)(alto_px < N0_PANEL_ALTO ? N0_PANEL_ALTO
+                                               : (alto_px > ALTO_MAX ? ALTO_MAX : alto_px));
+
     n0_almacen_init(&AL, g_log, sizeof(g_log), device_id, dueno, g_valores, sizeof(g_valores));
     n0_almacen_activar(&AL);
 
@@ -231,10 +253,10 @@ __attribute__((export_name("pulsar"))) void pulsar(int accion, int repeticiones)
 
 __attribute__((export_name("hay_app"))) int hay_app(void) { return n0_activa(&LA) >= 0; }
 
-// La barra de acciones de la pantalla ACTUAL, sea de una app o del inicio.
-// El táctil la necesita para que tocar una etiqueta haga lo que la etiqueta
-// dice: las zonas las dice el FIRMWARE, no se inventan en JavaScript, así que
-// siguen cuadrando cuando la maqueta cambie.
+// Qué acciones tiene la pantalla ACTUAL. En el móvil no se pinta ninguna
+// etiqueta, pero los gestos sí necesitan saber si esta pantalla tiene un
+// "elegir" o un "atrás": deslizar hacia atrás donde no hay atrás no debe
+// hacer nada, y eso lo dice el FIRMWARE, no una lista escrita en JavaScript.
 __attribute__((export_name("barra_n"))) int barra_n(void) {
     const n0_vista_t *v = n0_ultima_vista();
     int n = 0;
@@ -254,19 +276,13 @@ __attribute__((export_name("barra_accion"))) int barra_accion(int hueco) {
     return -1;
 }
 
-// Dónde empieza la barra en píxeles, para que el táctil sepa qué franja es.
-__attribute__((export_name("barra_y"))) int barra_y(void) {
-    return ALTO - n0_maqueta_densa.margen_y - n0_maqueta_densa.alto_barra;
-}
-__attribute__((export_name("margen_x"))) int margen_x(void) { return n0_maqueta_densa.margen_x; }
-
 // Geometría de las filas, para traducir un toque a un número de fila. La dice
 // el firmware, igual que la barra: así tocar la tercera fila elige la tercera
 // fila, también cuando la maqueta cambie de alturas.
-__attribute__((export_name("fila_y"))) int fila_y(void) { return n0_cuerpo_y(&n0_maqueta_densa); }
-__attribute__((export_name("fila_alto"))) int fila_alto(void) { return n0_maqueta_densa.alto_fila; }
+__attribute__((export_name("fila_y"))) int fila_y(void) { return n0_cuerpo_y(&MAQ_MOVIL); }
+__attribute__((export_name("fila_alto"))) int fila_alto(void) { return MAQ_MOVIL.alto_fila; }
 __attribute__((export_name("filas_por_pagina"))) int filas_por_pagina(void) {
-    return n0_filas_por_pagina(&n0_maqueta_densa, ALTO);
+    return n0_filas_por_pagina(&MAQ_MOVIL, g_alto);
 }
 
 // ¿Hay una lista en la pantalla actual? Si no, tocar el cuerpo no selecciona
@@ -286,10 +302,42 @@ __attribute__((export_name("filas_visibles"))) int filas_visibles(void) {
         if (v->nodos[k].tipo != N0_NODO_LISTA && v->nodos[k].tipo != N0_NODO_PREGUNTA) continue;
         int n = 0;
         for (int16_t h = v->nodos[k].hijo; h >= 0; h = v->nodos[h].hermano) n++;
-        int fpp = n0_filas_por_pagina(&n0_maqueta_densa, ALTO);
+        int fpp = n0_filas_por_pagina(&MAQ_MOVIL, g_alto);
         return n < fpp ? n : fpp;
     }
     return 0;
+}
+
+// En qué página va la lista de la pantalla, y cuántas hay. Lo necesita el
+// gesto de arrastrar hacia abajo: en la primera página ese gesto es
+// "actualizar", como en cualquier aplicación de móvil, y en las demás es
+// "página anterior". Cuál de las dos cosas es depende del estado de la lista,
+// que lo sabe el firmware y no JavaScript.
+__attribute__((export_name("pagina"))) int pagina(void) {
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int16_t k = 0; k < v->n; k++)
+        if (v->nodos[k].tipo == N0_NODO_LISTA || v->nodos[k].tipo == N0_NODO_PREGUNTA)
+            return v->nodos[k].pagina;
+    return 0;
+}
+__attribute__((export_name("paginas"))) int paginas(void) {
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int16_t k = 0; k < v->n; k++)
+        if (v->nodos[k].tipo == N0_NODO_LISTA || v->nodos[k].tipo == N0_NODO_PREGUNTA)
+            return v->nodos[k].paginas;
+    return 0;
+}
+
+// Cambiar de alto sin reiniciar: el móvil gira, o el navegador cambia de
+// tamaño, y entonces caben otras tantas filas. Se recalcula el reparto y se
+// repinta; no se pierde en qué pantalla estaba.
+__attribute__((export_name("fijar_alto"))) void fijar_alto(int alto_px) {
+    int16_t nuevo = (int16_t)(alto_px < N0_PANEL_ALTO ? N0_PANEL_ALTO
+                                                      : (alto_px > ALTO_MAX ? ALTO_MAX : alto_px));
+    if (nuevo == g_alto) return;
+    g_alto = nuevo;
+    fijar_fpp();
+    pintar();
 }
 
 // Tocar la fila visible N. Es el evento de selección directa, no un invento

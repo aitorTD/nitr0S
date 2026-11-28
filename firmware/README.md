@@ -188,26 +188,53 @@ renderizador, lanzador, árbitro, almacén y las tres apps— a WebAssembly, y
 `wasm/aparato.html` lo hospeda **a pantalla completa y táctil**, sin un solo
 adorno alrededor: lo que se ve es el framebuffer real de 480×800 y 1 bit.
 
-### Táctil, con las acciones del aparato
+### Llena la pantalla del móvil
 
-El Xteink **no tiene pantalla táctil**: tiene botones. Así que los gestos no
-se inventan, se traducen a las **mismas acciones semánticas** que el aparato
-recibirá por los suyos:
+El **ancho** es siempre el del panel (480), para que el texto salga al mismo
+tamaño relativo y el diseño sea el mismo. El **alto** lo dice el móvil al
+arrancar: se estira hasta la proporción de la pantalla, descontando lo que el
+sistema se queda para la isla dinámica y el indicador de inicio. Así no hay
+bandas negras, y lo único que cambia es **cuántas filas caben** — el reparto
+lo calcula el mismo renderizador de siempre, con el mismo
+`n0_filas_por_pagina`.
+
+En apaisado, que no es la orientación del aparato, se queda en los 800 del
+panel y se ve centrado.
+
+### Gestos: la parte que SÍ es del móvil
+
+El Xteink tiene cuatro botones y una barra que dice qué hace cada uno. En el
+móvil no hay botones, así que **no se pinta la barra** (`sin_barra` en la
+maqueta, que las maquetas del aparato dejan siempre en falso) y las acciones
+se hacen sobre lo que se ve:
 
 | Gesto | Acción |
 | --- | --- |
-| Tocar una etiqueta de la barra inferior | Esa acción |
-| Tocar una fila | Seleccionarla y elegirla (`N0_EV_FILA`) |
-| Arrastrar arriba o abajo | Siguiente o anterior, **tantas filas como dé el arrastre** |
-| Deslizar a la derecha | Atrás |
+| Tocar una fila | Elegirla: marcar, abrir, empezar, responder |
+| Tocar el cuerpo | Elegir, en pantallas sin lista (p. ej. «Reintentar») |
 | Mantener pulsado | Elegir largo |
+| Deslizar a la derecha | Atrás |
+| Arrastrar hacia arriba | Página siguiente |
+| Arrastrar hacia abajo | Página anterior, o **actualizar** si ya está en la primera |
 
-Tocar una fila directamente es la única que no sale de un botón, y **no es un
-invento del móvil**: el núcleo tiene `N0_EV_FILA` porque la selección directa
-ya estaba prevista como plan B, el lanzador y las tres apps la tratan igual
-venga de donde venga, y en el aparato el mismo evento lo produce la
-navegación con los cuatro botones. Las dos entradas acaban en el mismo sitio,
-que es lo que hace que esto sea el aparato y no una imitación.
+Lo que **no** cambia es a dónde van a parar. En todo el proyecto solo existen
+cuatro acciones semánticas —anterior, siguiente, elegir, atrás— y son las
+mismas que el aparato recibirá por sus botones: el gesto es la entrada, la
+acción y lo que hace cada pantalla son idénticas.
+
+Ninguna se queda sin gesto. «Arriba» y «abajo» sobran porque se toca la fila
+directamente, y «dormir» no tiene sentido en un móvil, que se apaga solo: en
+la pantalla de inicio, deslizar hacia atrás no hace nada.
+
+Tocar una fila **no es un invento del móvil**: el núcleo tiene `N0_EV_FILA`
+porque la selección directa ya estaba prevista como plan B, el lanzador y las
+tres apps la tratan igual venga de donde venga, y en el aparato el mismo
+evento lo produce la navegación con los botones.
+
+Y lo que decide si un gesto hace algo lo dice **el firmware, no JavaScript**:
+si esta pantalla tiene «atrás», en qué página va la lista, dónde empieza cada
+fila. Deslizar hacia atrás donde no hay atrás no hace nada porque el firmware
+dice que no lo hay, no porque la página lleve una lista escrita a mano.
 
 **Las zonas de la barra las dice el firmware**, no se inventan en JavaScript:
 la página pregunta al núcleo cuántas acciones tiene la pantalla actual y

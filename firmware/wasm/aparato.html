@@ -19,17 +19,33 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
                overscroll-behavior: none; touch-action: none;
                -webkit-user-select: none; user-select: none; }
+  /* El área de verdad utilizable: todo menos lo que el sistema se queda para
+     la isla dinámica, la barra de estado y el indicador de inicio. El lienzo
+     se encaja AQUÍ dentro, no en la pantalla entera, porque si no las primeras
+     filas quedan debajo del reloj y la última debajo de la barra. Lo que
+     sobra se ve negro, que es lo que el sistema pinta ahí de todas formas. */
+  #hueco { position: fixed;
+           top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px);
+           left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
   #pantalla { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
               image-rendering: pixelated; background: #fff; }
-  /* El panel es 480x800: en un móvil vertical llena la pantalla casi entera. */
-  #aviso { position: absolute; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 8px);
-           text-align: center; color: #666; font: 13px system-ui, sans-serif; }
+  /* El aviso ya no cae en una banda negra, porque ya no hay bandas: el panel
+     llena la pantalla. Así que va flotando por encima, con su propio fondo,
+     que es como se avisa en cualquier aplicación de móvil. Sin texto no se
+     ve nada. */
+  #aviso { position: fixed; left: 50%; transform: translateX(-50%);
+           bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+           max-width: 86%; margin: 0; padding: 8px 14px; border-radius: 999px;
+           background: rgba(0,0,0,.82); color: #fff;
+           font: 13px/1.3 system-ui, sans-serif; text-align: center;
+           pointer-events: none; }
+  #aviso:empty { display: none; }
 </style>
 </head>
 <body>
 <!-- El tamaño lo fija el firmware al arrancar: aquí no se escribe ninguna
      resolución, para que cambiarla sea una línea de C y nada más. -->
-<canvas id="pantalla"></canvas>
+<div id="hueco"><canvas id="pantalla"></canvas></div>
 <p id="aviso"></p>
 <script>
 'use strict';
@@ -55,15 +71,34 @@ let cred = null, sincronizando = false;
 
 const imports = { env: { js_ahora_us: () => BigInt(Math.round(performance.now() * 1000)) } };
 
+// El alto del panel para esta pantalla. El ANCHO es siempre el del aparato
+// (480), para que el texto salga al mismo tamaño relativo y el diseño sea el
+// mismo; el alto se estira hasta la proporción de la pantalla, de modo que no
+// quedan bandas negras y lo único que cambia es que caben más filas. El
+// firmware lo acota, y en apaisado —que no es la orientación del aparato— se
+// queda en los 800 del panel y sí se ve centrado.
+// El hueco utilizable, ya descontado lo que el sistema se queda.
+function hueco() {
+  const h = document.getElementById('hueco').getBoundingClientRect();
+  return { w: Math.max(1, Math.round(h.width)), h: Math.max(1, Math.round(h.height)),
+           x: h.left, y: h.top };
+}
+
 function encajar() {
+  const d = hueco();
+  // El ANCHO es siempre el del aparato (480), para que el texto salga al mismo
+  // tamaño relativo y el diseño sea el mismo. El alto se estira hasta la
+  // proporción del hueco, así que no quedan bandas y lo único que cambia es
+  // cuántas filas caben. El firmware lo acota; en apaisado, que no es la
+  // orientación del aparato, se queda en los 800 del panel y se ve centrado.
+  ap.fijar_alto(Math.round(ap.ancho() * d.h / d.w));
   const W = ap.ancho(), H = ap.alto();
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const dispW = window.innerWidth, dispH = window.innerHeight;
-  escala = Math.min(dispW / W, dispH / H);
+  escala = Math.min(d.w / W, d.h / H);
   cv.style.width = (W * escala) + 'px';
   cv.style.height = (H * escala) + 'px';
-  offX = (dispW - W * escala) / 2;
-  offY = (dispH - H * escala) / 2;
+  offX = d.x + (d.w - W * escala) / 2;
+  offY = d.y + (d.h - H * escala) / 2;
   avisar();
 }
 
@@ -195,81 +230,111 @@ function restaurar() {
 
 // --- Gestos -------------------------------------------------------------------
 // Cada gesto es una acción semántica, nunca una selección directa.
-function zonaDeToque(clientX, clientY) {
-  const W = ap.ancho();
-  const x = (clientX - offX) / escala;
-  const y = (clientY - offY) / escala;
-  if (x < 0 || y < 0 || x > W || y > ap.alto()) return null;
+// --- Gestos ------------------------------------------------------------------
+//
+// Esto es LA PARTE DEL MÓVIL. El Xteink no tiene pantalla táctil: tiene cuatro
+// botones y una barra que dice qué hace cada uno. Aquí no hay botones, así que
+// no se pinta la barra y las acciones se hacen sobre lo que se ve, con los
+// gestos que cualquiera ya conoce de cualquier otra aplicación.
+//
+// Lo que NO cambia es a dónde van a parar: las cuatro acciones semánticas que
+// existen en todo el proyecto —anterior, siguiente, elegir, atrás— son las
+// mismas que recibirá el aparato por sus botones. El gesto es la entrada; la
+// acción, y por tanto lo que hace cada pantalla, es idéntica.
+//
+//   Tocar una fila ....... elegirla (marcar, abrir, empezar, responder)
+//   Tocar el cuerpo ...... elegir, en pantallas sin lista (p. ej. reintentar)
+//   Mantener pulsado ..... elegir largo
+//   Deslizar a la derecha  atrás
+//   Arrastrar arriba ..... página siguiente
+//   Arrastrar abajo ...... página anterior, o actualizar si ya está arriba
+//
+// Ninguna acción se queda sin gesto: «arriba» y «abajo» sobran porque se toca
+// la fila directamente, y «dormir» no tiene sentido en un móvil, que se apaga
+// solo.
 
-  // La franja de la barra de acciones la dice el FIRMWARE, igual que sus
-  // etiquetas: tocar donde pone «Marcar» hace lo que pone, siempre.
-  if (y >= ap.barra_y()) {
-    const n = ap.barra_n();
-    if (n <= 0) return null;
-    const mx = ap.margen_x();
-    const ancho = (W - 2 * mx) / n;
-    let hueco = Math.floor((x - mx) / ancho);
-    if (hueco < 0) hueco = 0;
-    if (hueco >= n) hueco = n - 1;
-    const a = ap.barra_accion(hueco);
-    return a >= 0 ? a : null;
-  }
-  // Tocar el cuerpo elige LA FILA TOCADA, con el evento de selección directa
-  // del núcleo —el mismo que el aparato usará con los botones si el panel no
-  // tiene refresco parcial—. No es una interacción inventada para el móvil.
-  if (ap.hay_lista()) {
-    const y0 = ap.fila_y(), alto = ap.fila_alto();
-    const fila = Math.floor((y - y0) / alto);
-    if (fila >= 0 && fila < ap.filas_visibles()) return { fila };
-  }
-  return ACT.ELEGIR;
+// ¿Tiene esta pantalla esta acción? Lo dice el firmware, no una lista escrita
+// aquí: deslizar hacia atrás donde no hay atrás no debe hacer nada.
+function tieneAccion(a) {
+  for (let i = 0, n = ap.barra_n(); i < n; i++) if (ap.barra_accion(i) === a) return true;
+  return false;
 }
 
-let t0 = 0, x0 = 0, y0 = 0, movido = false, largo = null;
+// Qué fila hay bajo este punto, o null.
+function filaEn(clientX, clientY) {
+  const x = (clientX - offX) / escala;
+  const y = (clientY - offY) / escala;
+  if (x < 0 || y < 0 || x > ap.ancho() || y > ap.alto()) return null;
+  if (!ap.hay_lista()) return null;
+  const fila = Math.floor((y - ap.fila_y()) / ap.fila_alto());
+  return (fila >= 0 && fila < ap.filas_visibles()) ? fila : null;
+}
+
+const UMBRAL = 36;      // píxeles de pantalla, no del panel: es un gesto del dedo
+const LARGO_MS = 500;
+
+let t0 = 0, x0 = 0, y0 = 0, yaTratado = false, largo = null;
 
 function abajo(e) {
   const t = e.touches ? e.touches[0] : e;
-  t0 = performance.now(); x0 = t.clientX; y0 = t.clientY; movido = false;
+  t0 = performance.now(); x0 = t.clientX; y0 = t.clientY; yaTratado = false;
   clearTimeout(largo);
   largo = setTimeout(() => {
-    if (!movido) { ap.pulsar(ACT.ELEGIR_LARGO, 1); pintar(); movido = true; }
-  }, 600);
+    if (yaTratado) return;
+    yaTratado = true;
+    const f = filaEn(x0, y0);
+    if (f !== null) ap.tocar_fila(f);
+    ap.pulsar(ACT.ELEGIR_LARGO, 1);
+    pintar();
+    trasPulsar();
+  }, LARGO_MS);
 }
 
 function arriba(e) {
   clearTimeout(largo);
+  if (yaTratado) return;
   const t = (e.changedTouches ? e.changedTouches[0] : e);
   const dx = t.clientX - x0, dy = t.clientY - y0;
-  const dist = Math.hypot(dx, dy);
-  if (movido && dist < 24) return;  // ya lo trató la pulsación larga
 
-  const umbral = 24 * escala;
-  if (dist < umbral) {
-    const a = zonaDeToque(t.clientX, t.clientY);
-    if (a === null) return;
-    if (typeof a === 'object') {
-      // Un toque en una fila la elige y la confirma: en un móvil, tocar algo
-      // es activarlo, no solo señalarlo.
-      ap.tocar_fila(a.fila);
-      ap.pulsar(ACT.ELEGIR, 1);
-    } else {
-      ap.pulsar(a, 1);
-    }
-    pintar();
-    trasPulsar();
-    return;
-  }
-  if (Math.abs(dy) > Math.abs(dx)) {
-    // Arrastrar mueve varias filas de una vez. El núcleo AGRUPA las
-    // pulsaciones en vez de descartarlas, así que un arrastre largo es un
-    // salto de N filas y UN repintado, igual que cinco pulsaciones rápidas.
-    const filas = Math.max(1, Math.min(12, Math.round(Math.abs(dy) / (44 * escala))));
-    ap.pulsar(dy > 0 ? ACT.ANTERIOR : ACT.SIGUIENTE, filas);
-  } else if (dx > 0) {
-    ap.pulsar(ACT.ATRAS, 1);   // deslizar a la derecha es volver
-  } else {
+  if (Math.hypot(dx, dy) < UMBRAL) { toque(t.clientX, t.clientY); return; }
+  if (Math.abs(dx) > Math.abs(dy)) { if (dx > 0) atras(); return; }
+  if (dy < 0) pagina(+1); else pagina(-1);
+}
+
+function toque(cx, cy) {
+  const f = filaEn(cx, cy);
+  if (f !== null) {
+    // Tocar algo es activarlo, no solo señalarlo: se selecciona la fila y se
+    // confirma en el mismo gesto.
+    ap.tocar_fila(f);
     ap.pulsar(ACT.ELEGIR, 1);
+  } else if (!ap.hay_lista() && tieneAccion(ACT.ELEGIR)) {
+    // Pantallas sin lista: un error con «Reintentar», un aviso con «Volver».
+    ap.pulsar(ACT.ELEGIR, 1);
+  } else {
+    return;   // tocar el hueco vacío de una lista no hace nada
   }
+  pintar();
+  trasPulsar();
+}
+
+function atras() {
+  // En la pantalla de inicio «atrás» es dormir, que en un móvil no significa
+  // nada: lo apaga el propio móvil. Así que ahí el gesto no hace nada.
+  if (!ap.hay_app() || !tieneAccion(ACT.ATRAS)) return;
+  ap.pulsar(ACT.ATRAS, 1);
+  pintar();
+  trasPulsar();
+}
+
+function pagina(sentido) {
+  const fpp = ap.filas_por_pagina();
+  // Arrastrar hacia abajo estando ya en la primera página es actualizar, como
+  // en cualquier aplicación de móvil. Si hay páginas por encima, es subir.
+  if (sentido < 0 && ap.pagina() <= 0) { sincronizar('gesto'); return; }
+  if (sentido > 0 && ap.paginas() > 0 && ap.pagina() >= ap.paginas() - 1) return;
+  if (!ap.hay_lista()) { if (sentido < 0) sincronizar('gesto'); return; }
+  ap.pulsar(sentido > 0 ? ACT.SIGUIENTE : ACT.ANTERIOR, fpp);
   pintar();
   trasPulsar();
 }
@@ -313,6 +378,11 @@ async function vigilarVersion(bytesEnUso) {
   const { instance } = await WebAssembly.instantiate(bytesEnUso, imports);
   ap = instance.exports;
   mem = ap.memory;
+  // Asa para las pruebas. La página va detrás de la sesión de consola, así que
+  // no expone nada que no tuviera ya quien la está mirando; y sin ella, una
+  // prueba de gestos tendría que adivinar dónde cae cada fila en vez de
+  // preguntárselo al firmware, que es justo lo que no debe hacer.
+  window.__ap = ap;
 
   // Identidad propia: el móvil es OTRO aparato, no una copia del mismo.
   // La identidad la da el servidor al pedir credenciales; hasta entonces, una
@@ -320,10 +390,13 @@ async function vigilarVersion(bytesEnUso) {
   let id = localStorage.getItem('nitr0s_device_id');
   if (!id) { id = String(0x02000000 + Math.floor(Math.random() * 1000000)); }
 
-  ap.arrancar(Number(id));
+  // El alto va en el arranque: si se fijara después, la primera pantalla se
+  // repartiría para 800 px y daría un salto nada más abrir.
+  const d0 = hueco();
+  ap.arrancar(Number(id), Math.round(480 * d0.h / d0.w));
   restaurar();
-  ap.pintar();
   encajar();
+  ap.pintar();
   pintar();
 
   // Sincronizar al abrir y al volver a la app: tener las cosas a mano quiere
@@ -336,13 +409,17 @@ async function vigilarVersion(bytesEnUso) {
       ? 'sin red; lo guardado sigue aquí y se subirá al volver'
       : 'sin credenciales: abre la consola y entra');
   }
+  window.__listo = true;
   setInterval(() => sincronizar('periódico'), 120000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') sincronizar('vuelta');
   });
 
-  addEventListener('resize', () => { encajar(); });
-  addEventListener('orientationchange', () => setTimeout(encajar, 100));
+  // Girar o cambiar de tamaño cambia cuántas filas caben, así que se recalcula
+  // el reparto y se repinta.
+  const reencajar = () => { encajar(); pintar(); };
+  addEventListener('resize', reencajar);
+  addEventListener('orientationchange', () => setTimeout(reencajar, 100));
   cv.addEventListener('touchstart', e => { e.preventDefault(); abajo(e); }, { passive: false });
   cv.addEventListener('touchend', e => { e.preventDefault(); arriba(e); }, { passive: false });
   cv.addEventListener('mousedown', abajo);

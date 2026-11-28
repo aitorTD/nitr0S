@@ -585,6 +585,65 @@ static void test_sobre(void) {
 }
 
 
+// --- El modo sin barra (el del móvil) ----------------------------------------
+//
+// El Xteink tiene cuatro botones y la barra es lo que dice cuál hace qué: sin
+// ella sería inusable, así que las maquetas del aparato la llevan siempre. En
+// un móvil no hay botones, las acciones se hacen con gestos sobre lo que se
+// ve, y una fila de etiquetas que no se pueden pulsar solo ocupa sitio.
+//
+// Lo que se comprueba aquí es que esconderla DE VERDAD le da su sitio al
+// cuerpo, y no deja un hueco muerto abajo.
+static void test_modo_sin_barra(void) {
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_t l;
+    n0_vista_t v;
+    for (int mi = 0; mi < n0_n_maquetas; mi++) {
+        const n0_maqueta_t *con = n0_maquetas[mi];
+        n0_maqueta_t sin = *con;
+        sin.sin_barra = true;
+
+        COMPRUEBA(!con->sin_barra, "la maqueta %s del aparato no puede venir sin barra",
+                  con->nombre);
+
+        // El hueco liberado va al cuerpo. En filas no siempre se nota —si la
+        // maqueta tiene las filas altas, lo que se libera puede no dar para
+        // una entera—, así que nunca puede haber MENOS, y además se comprueba
+        // donde la cuenta es exacta: en las maquetas con la barra arriba, el
+        // cuerpo tiene que empezar justo alto_barra más arriba.
+        int16_t fpp_con = n0_filas_por_pagina(con, N0_PANEL_ALTO);
+        int16_t fpp_sin = n0_filas_por_pagina(&sin, N0_PANEL_ALTO);
+        COMPRUEBA(fpp_sin >= fpp_con,
+                  "%s: sin barra caben %d filas y con barra %d; se ha perdido sitio",
+                  con->nombre, fpp_sin, fpp_con);
+        if (con->barra_arriba) {
+            COMPRUEBA(n0_cuerpo_y(con) - n0_cuerpo_y(&sin) == con->alto_barra,
+                      "%s: el cuerpo sube %d y la barra medía %d",
+                      con->nombre, n0_cuerpo_y(con) - n0_cuerpo_y(&sin), con->alto_barra);
+        }
+
+        // Y no se pinta ninguna etiqueta donde estaba la barra.
+        for (int si = 0; si < n0_n_muestras; si++) {
+            n0_muestras[si].construir(&v);
+            n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            COMPRUEBA(n0_render(&l, &v, &sin) == N0_VISTA_OK, "%s/%s sin barra no pinta",
+                      con->nombre, n0_muestras[si].nombre);
+        }
+        // La franja de abajo, con una pantalla que no llena el cuerpo, tiene
+        // que quedar limpia: es el sitio que ocupaba la barra.
+        n0_muestras[0].construir(&v);
+        n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_render(&l, &v, &sin);
+        int tinta = 0;
+        for (int16_t y = (int16_t)(N0_PANEL_ALTO - sin.margen_y - sin.alto_barra);
+             y < N0_PANEL_ALTO; y++)
+            for (int16_t x = 0; x < N0_PANEL_ANCHO; x++)
+                if (n0_leer(&l, x, y)) tinta++;
+        COMPRUEBA(tinta == 0, "%s: sin barra quedan %d píxeles pintados donde iba la barra",
+                  con->nombre, tinta);
+    }
+}
+
 // --- Acabado: ningún texto se sale del panel ---------------------------------
 //
 // Las pantallas de "no hay nada" y de error llevan FRASES, no etiquetas, y en
@@ -679,6 +738,7 @@ int main(void) {
     test_sobre();
     test_etiquetas_caben();
     test_el_texto_no_se_sale();
+    test_modo_sin_barra();
     test_presupuesto_de_memoria();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;

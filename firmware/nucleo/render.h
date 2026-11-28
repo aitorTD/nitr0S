@@ -26,6 +26,14 @@ typedef struct {
     int16_t alto_cabecera;  // alto reservado al título
     int16_t alto_fila;      // alto de una fila de lista
     int16_t alto_barra;     // alto de la barra de acciones
+    // No pintar la barra de acciones, y dar su sitio al cuerpo.
+    //
+    // Es PARA EL MÓVIL, no para el aparato. El Xteink tiene cuatro botones
+    // físicos y la barra es lo que dice cuál hace qué: sin ella el aparato
+    // sería inusable. En un móvil pasa lo contrario, porque las acciones se
+    // hacen con gestos sobre lo que se ve y una fila de etiquetas que no se
+    // pueden pulsar sobra. Las maquetas del aparato lo dejan en falso.
+    bool sin_barra;
     int16_t sangria_marca;  // hueco a la izquierda para la marca de estado
 
     int regla_cabecera;  // línea bajo la cabecera

@@ -15,13 +15,20 @@ int n0_etiqueta_cabe(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones
     return n0_texto_ancho(fb, etiqueta ? etiqueta : "") <= hueco - 6;
 }
 
+// El alto que la barra ocupa DE VERDAD en esta maqueta. Todo el reparto
+// vertical pasa por aquí, para que esconder la barra no deje un hueco muerto
+// ni haya que repetir la condición en cinco sitios.
+static int16_t alto_barra(const n0_maqueta_t *m) {
+    return m->sin_barra ? 0 : m->alto_barra;
+}
+
 int16_t n0_cuerpo_y(const n0_maqueta_t *m) {
-    int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + m->alto_barra) : m->margen_y;
+    int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + alto_barra(m)) : m->margen_y;
     return (int16_t)(y_cab + m->alto_cabecera);
 }
 
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo) {
-    int16_t util = (int16_t)(alto_lienzo - m->alto_cabecera - m->alto_barra - 2 * m->margen_y);
+    int16_t util = (int16_t)(alto_lienzo - m->alto_cabecera - alto_barra(m) - 2 * m->margen_y);
     if (util <= 0 || m->alto_fila <= 0) return 0;
     return (int16_t)(util / m->alto_fila);
 }
@@ -283,7 +290,7 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
     n0_limpiar(l);
     const n0_nodo_t *p = &v->nodos[0];
 
-    int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + m->alto_barra) : m->margen_y;
+    int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + alto_barra(m)) : m->margen_y;
     int16_t y_barra = m->barra_arriba ? m->margen_y : (int16_t)(l->alto - m->margen_y - m->alto_barra);
     int16_t y_cuerpo = (int16_t)(y_cab + m->alto_cabecera);
     // La barra ocupa UNA franja, arriba o abajo, no las dos. Restarla siempre
@@ -354,6 +361,6 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 break;
         }
     }
-    barra_acciones(l, v, m, barra, y_barra);
+    if (!m->sin_barra) barra_acciones(l, v, m, barra, y_barra);
     return N0_VISTA_OK;
 }
