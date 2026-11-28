@@ -1,10 +1,13 @@
 # Pantalla 01 — Arranque
 
-**Estado: propuesta.** Diseñada a partir del boceto del 28-11-2026 y **no
-aplicada a nada**: no toca el firmware, ni la app del móvil, ni las maquetas.
-Las imágenes de esta carpeta están renderizadas con las tipografías reales a
-la resolución real del panel, así que son lo que se verá, no una idea de lo
-que se vería.
+**Estado: diseño cerrado, sin aplicar.** Del boceto del 28-11-2026, con las
+dos decisiones del autor de ese mismo día: **el logo es `nitr0S`, con cero**, y
+**la línea de aviso entra**. Sigue **sin aplicarse a nada**: no toca el
+firmware, ni la app del móvil, ni las maquetas.
+
+Las imágenes están renderizadas con las tipografías reales, a la resolución
+real del panel y umbralizadas a un bit, que es lo que hace el e-ink: son lo
+que se verá, no una idea de lo que se vería.
 
 ---
 
@@ -69,29 +72,52 @@ es justo lo que pide el boceto— los puntos se cierran y forman un trazo
 sólido.** Dicho de otro modo: esta fuente está pensada para lo que aquí se va a
 hacer con ella, y se vería peor al revés.
 
-Efecto secundario que hay que saber: **el cero sale barrado**, así que el logo
-se lee `nitrØS`. Queda bien y es coherente con un aparato, pero es una decisión
-que conviene tomar a sabiendas.
+Efecto secundario, aceptado a sabiendas: **el cero sale barrado**, así que el
+logo se lee `nitrØS`. El nombre es `nitr0S` con cero —como en todo el
+proyecto— y en esta tipografía el cero se dibuja así.
 
 ---
 
-## Variantes
-
-### Con algo que decir
+## La línea de aviso
 
 ![Con aviso](arranque-aparato-aviso.png)
 
-El arranque de este aparato puede tardar y puede ir mal: no hay tarjeta, no
-está aprovisionado, el reloj se perdió. El §13 del brief dice que ninguna
-pantalla puede dejarte sin saber qué pasa, así que la propuesta **reserva una
-línea abajo** que normalmente está vacía y que solo aparece cuando hay algo
-que decir.
+El arranque puede tardar, y el §13 del brief dice que ninguna pantalla puede
+dejarte sin saber qué pasa. Así que la pantalla **reserva una línea abajo**,
+normalmente vacía: en el arranque normal no se ve nada y queda exactamente la
+del boceto.
 
-Es una franja, no un texto fijo: en el arranque normal no se ve nada y la
-pantalla es exactamente la del boceto.
+### Qué puede decir, y qué no
 
-Caben unos **22 caracteres** en Michroma a 20 px, así que el texto tiene que
-ser corto: «LEYENDO LA TARJETA», «SIN TARJETA», «SIN APROVISIONAR».
+La línea dice **qué está pasando**, nunca un error. Un error necesita código,
+frase humana y **qué hacer**, y eso no cabe en una línea: para eso está la
+pantalla de error, que ya existe y ya exige las tres cosas. Si algo falla, el
+arranque entrega a esa pantalla; no intenta resumirlo aquí.
+
+El conjunto es **cerrado**:
+
+| | |
+| --- | --- |
+| *(vacía)* | arranque normal |
+| `LEYENDO LA TARJETA` | el paso lento, el único que se nota |
+| `APROVISIONANDO` | primera vez: se está importando `provision.json` |
+| `INSTALANDO` | se está instalando o actualizando una app desde la tarjeta |
+
+![Avisos](arranque-avisos.png)
+
+Cerrado **a propósito**, y aquí está lo bueno: siendo cuatro, cada uno puede
+ir **pre-renderizado en flash** como una tira de 480 × 28, igual que el fondo.
+Entonces el arranque puede decir qué está haciendo **sin tener levantado el
+renderizador de texto**, que es justo el momento en que todavía no lo está.
+Un conjunto abierto obligaría a lo contrario.
+
+Medido sobre los 456 px útiles: a 20 px en Michroma y en mayúsculas caben unos
+**24 caracteres**. Los cuatro mensajes entran con holgura — el más largo,
+`LEYENDO LA TARJETA`, mide 315 px.
+
+---
+
+## Variante descartada
 
 ### Con regla bajo el logo
 
@@ -139,22 +165,25 @@ decidirlo junto con esta pantalla y no después.
 
 ---
 
+## Decidido
+
+* **El logo es `nitr0S`, con cero.** En Geist Pixel el cero va barrado y se
+  lee `nitrØS`; se acepta.
+* **La línea de aviso entra**, con el conjunto cerrado de cuatro estados de
+  arriba.
+
 ## Lo que queda abierto
 
-1. **`nitr0S` o `NitrOS`.** El boceto escribe `NitrOS`; el proyecto entero
-   —repositorio, documentos, código, la propia consola— escribe `nitr0S`, con
-   cero. En Geist Pixel la diferencia se ve, porque el cero va barrado.
+1. **¿Esta pantalla es también la de apagado?** Un e-ink conserva la imagen sin
+   corriente, así que lo último que se pinte se queda ahí. Conviene decidirlo
+   junto con esta pantalla y no después.
 
-   ![Nombre](arranque-nombre.png)
+2. **Michroma es ancha, y eso condiciona las pantallas de lista.** Medido sobre
+   456 px útiles: a 26 px y en minúsculas caben **27** caracteres en Michroma
+   frente a **33** en Cantata One. Para títulos cortos —«Compra», «Pregunta 3
+   de 10»— sobra sitio; para textos secundarios largos —«nunca se ha
+   sincronizado»— va justa y obligará a acortarlos o a bajarla a 20–22 px. No
+   impide nada, pero hay que tenerlo delante al diseñar las listas.
 
-2. **¿La línea de aviso entra o no?** Si no entra, hay que decidir qué ve
-   alguien cuando el arranque se atasca.
-
-3. **¿Esta pantalla es también la de apagado?**
-
-4. **Michroma es ancha.** Medido sobre 456 px útiles: a 26 px caben **27**
-   caracteres en Michroma frente a **33** en Cantata One. Para títulos cortos
-   —«Compra», «Pregunta 3 de 10»— sobra sitio; para textos secundarios largos
-   —«nunca se ha sincronizado»— va justa y obligará a textos más cortos o a
-   bajarla a 20–22 px. No es un impedimento, es una restricción que conviene
-   tener presente al diseñar las pantallas de lista.
+   (En **mayúsculas** rinde bastante mejor —unos 24 caracteres a 20 px—, que es
+   por lo que la línea de aviso va en mayúsculas y entra sin apreturas.)

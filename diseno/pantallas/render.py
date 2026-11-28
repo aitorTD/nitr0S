@@ -23,6 +23,21 @@ LOGO_PX = 112                   # medido: 336 px de ancho, el 70 % del panel
 LOGO_Y = 0.46                   # centro óptico, no el geométrico
 AVISO_PX, AVISO_BASE = 20, 742
 
+# Conjunto CERRADO de lo que la línea de aviso puede decir. Cerrado a
+# propósito: así cada mensaje puede ir pre-renderizado en flash como una tira
+# de 480 x 28, y el arranque no necesita el renderizador de texto levantado
+# para decir qué está haciendo.
+#
+# Solo dice QUÉ ESTÁ PASANDO, nunca un error. Un error necesita un código, una
+# frase y qué hacer, y eso no cabe en una línea: para eso está la pantalla de
+# error, que ya existe y ya exige las tres cosas.
+AVISOS = (
+    None,                    # arranque normal: la línea no se ve
+    'LEYENDO LA TARJETA',
+    'APROVISIONANDO',
+    'INSTALANDO',
+)
+
 fuente = lambda n, px: ImageFont.truetype(os.path.join(AQUI, n), px)
 salida = lambda n: os.path.join(AQUI, n)
 
@@ -78,27 +93,26 @@ def movil(escala=2):
     return im
 
 
-def nombre():
-    """`nitr0S` contra `NitrOS`: en Geist Pixel el cero va barrado."""
-    im = Image.new('L', (ANCHO, 520), 0)
+def avisos():
+    """El conjunto cerrado de mensajes, cada uno en su tira, a tamaño real."""
+    usados = [a for a in AVISOS if a]
+    alto = 34
+    im = Image.new('L', (ANCHO, alto * len(usados) + 10), 0)
     d = ImageDraw.Draw(im)
-    f, fl = fuente('GeistPixel.ttf', 96), ImageFont.load_default()
-    for k, (txt, pie) in enumerate((('nitr0S', 'con cero, como en todo el proyecto'),
-                                    ('NitrOS', 'como en el boceto, con O'))):
-        y = 60 + k * 230
-        centrado(d, f, txt, ANCHO, y + 60, 255)
-        d.text(((ANCHO - fl.getlength(pie)) / 2, y + 140), pie, font=fl, fill=255)
+    f = fuente('Michroma.ttf', AVISO_PX)
+    for k, txt in enumerate(usados):
+        d.text(((ANCHO - f.getlength(txt)) / 2, 8 + k * alto), txt, font=f, fill=255)
     return un_bit(im)
 
 
 if __name__ == '__main__':
     for nombre_fichero, imagen in (
         ('arranque-aparato.png', arranque()),
-        ('arranque-aparato-aviso.png', arranque(aviso='LEYENDO LA TARJETA')),
+        ('arranque-aparato-aviso.png', arranque(aviso=AVISOS[1])),
         ('arranque-aparato-regla.png', arranque(regla=True)),
         ('arranque-tamanos.png', tamanos()),
         ('arranque-movil.png', movil()),
-        ('arranque-nombre.png', nombre()),
+        ('arranque-avisos.png', avisos()),
     ):
         imagen.save(salida(nombre_fichero))
         print(nombre_fichero)
