@@ -36,11 +36,18 @@ arbitro: nucleo/arbitro.c pruebas/test_arbitro.c
 # No necesita Emscripten, solo clang, porque el núcleo no toca el sistema
 # operativo y la libc que le falta son 200 líneas en wasm/libc.c.
 WASM_SRC := $(NUCLEO) $(APPS) wasm/libc.c wasm/aparato.c
+#
+# Se compila a un TEMPORAL y solo se mueve encima del bueno si salió bien.
+# Compilar directamente sobre wasm/aparato.wasm lo dejaba destruido cuando el
+# compilador no sabía apuntar a wasm32 —el clang de Apple, por ejemplo—, y
+# como ese fichero está versionado para poder desplegar sin compilador, el
+# resultado era un despliegue roto en una máquina que no tenía culpa de nada.
 wasm:
 	clang --target=wasm32 -nostdlib -O2 -Wall -Wextra -Werror -Iwasm/include \
 	  -Wl,--no-entry -Wl,--export-memory -Wl,--allow-undefined \
-	  -Wl,--initial-memory=4194304 -o wasm/aparato.wasm $(WASM_SRC)
-	@echo "wasm/aparato.wasm: $$(stat -c%s wasm/aparato.wasm) bytes"
+	  -Wl,--initial-memory=4194304 -o wasm/aparato.wasm.nuevo $(WASM_SRC)
+	mv wasm/aparato.wasm.nuevo wasm/aparato.wasm
+	@echo "wasm/aparato.wasm: $$(wc -c < wasm/aparato.wasm) bytes"
 
 # Levanta un servidor de verdad y sincroniza contra él. Necesita Go.
 e2e: sim

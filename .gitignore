@@ -14,3 +14,4 @@ provision.json
 *.pbm
 *.o
 /firmware/*.png
+/firmware/wasm/aparato.wasm.nuevo
