@@ -10,6 +10,7 @@
 #define NITR0S_LANZADOR_H
 
 #include "app.h"
+#include "arbitro.h"
 #include "render.h"
 
 #define N0_MAX_APPS 8
@@ -46,7 +47,11 @@ typedef struct {
     const char *ultima_app;
     const char *ultimo_gancho;
 
-    uint32_t cerrojos_vigilia;  // los posee el SISTEMA, nunca la app
+    // Los cerrojos de vigilia los posee el SISTEMA, nunca la app: el árbitro
+    // es su dueño y el lanzador se los quita al abandonarla. Sin árbitro
+    // conectado el lanzador sigue funcionando, que es lo que permite probarlo
+    // aislado.
+    n0_arbitro_t *arbitro;
     const n0_servicios_t *sv;
     uint64_t (*ahora_us)(void);
 } n0_lanzador_t;
@@ -62,6 +67,11 @@ typedef enum {
 const char *n0_carga_str(n0_carga_t c);
 
 void n0_lanzador_init(n0_lanzador_t *l, const n0_servicios_t *sv, uint64_t (*ahora_us)(void));
+
+// Conecta el árbitro. A partir de aquí, abandonar una app le quita sus
+// cerrojos de vigilia, que es lo que hace cierto que un fallo de app NUNCA
+// pueda impedir dormir.
+void n0_lanzador_arbitro(n0_lanzador_t *l, n0_arbitro_t *a);
 
 // Carga una app. Comprueba api_required contra el rango y que no pida
 // capacidades que no existen: se RECHAZA al cargar, no al llamar.

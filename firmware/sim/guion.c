@@ -36,6 +36,8 @@ static uint64_t ahora_us(void) {
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
 static char g_arena[3][4096];
 static uint8_t g_log[64 * 1024];
+static n0_contabilidad_t g_contab;
+static n0_arbitro_t g_arbitro;
 static uint8_t g_valores[32 * 1024];
 static n0_almacen_t g_almacen;
 
@@ -106,6 +108,13 @@ int guion_ejecutar(const char *dir) {
     static n0_servicios_t sv;
     sv = componer();
     n0_lanzador_init(&l, &sv, ahora_us);
+
+    // El árbitro es el único autorizado a dormir, y el lanzador le quita a
+    // cada app sus cerrojos al abandonarla.
+    memset(&g_contab, 0, sizeof(g_contab));
+    n0_arbitro_init(&g_arbitro, &g_contab, ahora_us);
+    n0_lanzador_arbitro(&l, &g_arbitro);
+    n0_arbitro_despertar(&g_arbitro, N0_DESPERTAR_BOTON);
     const n0_app_t *apps[3] = {&n0_app_listas, &n0_app_tests, &n0_app_estado};
     for (int i = 0; i < 3; i++) {
         n0_carga_t c = n0_cargar(&l, apps[i], g_arena[i], sizeof(g_arena[i]));
@@ -174,11 +183,22 @@ int guion_ejecutar(const char *dir) {
     }
     printf("\n");
 
-    // Y el invariante que manda: desenrollar no pregunta y deja la pila vacía.
+    // Y el invariante que manda: desenrollar no pregunta, y el árbitro queda
+    // en condiciones de dormir.
     n0_desenrollar(&l);
-    if (l.n_pila != 0 || l.cerrojos_vigilia != 0) {
+    if (l.n_pila != 0 || n0_cerrojos_vivos(&g_arbitro) != 0) {
         fprintf(stderr, "desenrollar no dejó el sistema listo para dormir\n");
         return 1;
     }
+    n0_decision_t d = n0_arbitro_evaluar(&g_arbitro);
+    printf("al terminar, el árbitro decide: %s\n", n0_decision_str(d));
+    if (d == N0_SEGUIR) {
+        fprintf(stderr, "el árbitro no puede dormir al terminar\n");
+        return 1;
+    }
+    n0_arbitro_dormir(&g_arbitro, d);
+    printf("contabilidad: %u despertares por botón, %u ms despierto, %u sueños forzados\n",
+           g_contab.despertares[N0_DESPERTAR_BOTON], g_contab.ms_despierto_total,
+           g_contab.suenos_forzados);
     return 0;
 }

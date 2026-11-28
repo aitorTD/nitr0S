@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../nucleo/almacen.h"
+#include "../nucleo/arbitro.h"
 #include "../nucleo/sinc.h"
 #include "../nucleo/lanzador.h"
 #include "../nucleo/render.h"
@@ -324,14 +325,50 @@ static void test_desenrollar_siempre_gana(void) {
     n0_lanzador_t l;
     n0_lanzador_init(&l, NULL, reloj_falso);
     n0_cargar(&l, &APP_BUENA, ar, sizeof(ar));
+    // Con el árbitro conectado: los cerrojos de la app son del sistema.
+    static n0_contabilidad_t cont;
+    static n0_arbitro_t arb;
+    memset(&cont, 0, sizeof(cont));
+    n0_arbitro_init(&arb, &cont, reloj_falso);
+    n0_lanzador_arbitro(&l, &arb);
+    n0_arbitro_despertar(&arb, N0_DESPERTAR_BOTON);
+
     for (int i = 0; i < 3; i++) n0_abrir(&l, "buena", true);
     COMPRUEBA(l.n_pila == 3, "la pila crece");
-    l.cerrojos_vigilia = 5;
+    n0_cerrojo_pedir(&arb, "buena", 10000);
+    n0_cerrojo_pedir(&arb, "buena", 10000);
+    COMPRUEBA(n0_cerrojos_vivos(&arb) == 2, "la app tiene dos cerrojos pedidos");
+
     n0_desenrollar(&l);
     // El invariante que manda sobre todos: siempre se puede volver a dormir.
     COMPRUEBA(l.n_pila == 0, "desenrollar vacía la pila sin preguntar");
-    COMPRUEBA(l.cerrojos_vigilia == 0,
-              "y libera los cerrojos: un fallo de app NUNCA debe impedir dormir");
+    COMPRUEBA(n0_cerrojos_vivos(&arb) == 0,
+              "y le quita los cerrojos: un fallo de app NUNCA debe impedir dormir");
+    COMPRUEBA(n0_arbitro_evaluar(&arb) != N0_SEGUIR, "y el árbitro ya puede dormir");
+}
+
+static void test_una_app_que_falla_no_retiene_vigilia(void) {
+    static char ar[2048];
+    static n0_contabilidad_t cont;
+    static n0_arbitro_t arb;
+    n0_lanzador_t l;
+    memset(&cont, 0, sizeof(cont));
+    n0_arbitro_init(&arb, &cont, reloj_falso);
+    n0_lanzador_init(&l, NULL, reloj_falso);
+    n0_lanzador_arbitro(&l, &arb);
+    n0_cargar(&l, &APP_FALLONA, ar, sizeof(ar));
+    n0_arbitro_despertar(&arb, N0_DESPERTAR_BOTON);
+
+    n0_abrir(&l, "fallona", true);
+    n0_cerrojo_pedir(&arb, "fallona", 30000);
+    COMPRUEBA(n0_arbitro_evaluar(&arb) == N0_SEGUIR, "con el cerrojo pedido, se sigue despierto");
+
+    n0_evento_t ev = {N0_EV_ACCION, N0_ACT_ELEGIR, 1, 0};
+    COMPRUEBA(n0_evento(&l, &ev) != N0_OK, "la app falla");
+    COMPRUEBA(n0_cerrojos_vivos(&arb) == 0,
+              "y al abandonarla se le quita el cerrojo, sin esperar a que caduque");
+    COMPRUEBA(n0_arbitro_evaluar(&arb) == N0_DORMIR_PROFUNDO,
+              "así que el sistema puede dormir enseguida");
 }
 
 static void test_arena_es_del_sistema(void) {
@@ -556,6 +593,7 @@ int main(void) {
     test_plazo_es_un_fallo();
     test_siempre_se_pinta_algo();
     test_desenrollar_siempre_gana();
+    test_una_app_que_falla_no_retiene_vigilia();
     test_arena_es_del_sistema();
     test_almacen();
     test_almacen_lleno();

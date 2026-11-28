@@ -1,0 +1,247 @@
+// Pruebas del árbitro de sueño.
+//
+// La Puerta 1 del brief pide «las pruebas exhaustivas de la máquina de estados
+// del árbitro de sueño pasando». Exhaustivas quiere decir esto: no una lista
+// de casos bonitos, sino miles de secuencias aleatorias de eventos en las que
+// se comprueba que el invariante SIEMPRE se cumple.
+//
+// El invariante: pase lo que pase, el aparato acaba durmiendo dentro del
+// techo. Ni un cerrojo colgado, ni una app que no suelta, ni una ráfaga del
+// IMU pueden impedirlo.
+#include <stdio.h>
+#include <string.h>
+
+#include "../nucleo/arbitro.h"
+
+static int fallos = 0;
+static int hechas = 0;
+
+#define COMPRUEBA(cond, ...)                               \
+    do {                                                   \
+        hechas++;                                          \
+        if (!(cond)) {                                     \
+            fallos++;                                      \
+            printf("  FALLO %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__);                           \
+            printf("\n");                                  \
+        }                                                  \
+    } while (0)
+
+// Reloj falso: avanza solo cuando la prueba lo dice, así que no hay carreras
+// ni pruebas que fallan un día de cada cien.
+static uint64_t g_us;
+static uint64_t reloj(void) { return g_us; }
+static void avanzar_ms(uint32_t ms) { g_us += (uint64_t)ms * 1000u; }
+
+// PRNG determinista: una prueba aleatoria que no se puede repetir no sirve.
+static uint32_t g_sem = 12345;
+static uint32_t azar(uint32_t n) {
+    g_sem = g_sem * 1664525u + 1013904223u;
+    return (g_sem >> 16) % n;
+}
+
+static void test_cerrojo_no_impide_dormir(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+    int h = n0_cerrojo_pedir(&a, "listas", 60000);  // pide más que el techo
+    COMPRUEBA(h >= 0, "el cerrojo se concede");
+    COMPRUEBA(n0_arbitro_evaluar(&a) == N0_SEGUIR, "con cerrojo vivo se sigue despierto");
+
+    // Y aquí está el invariante: pasado el techo, se duerme IGUAL.
+    avanzar_ms(N0_TECHO_DESPERTAR_MS + 1);
+    n0_decision_t d = n0_arbitro_evaluar(&a);
+    COMPRUEBA(d == N0_DORMIR_A_LA_FUERZA, "pasado el techo se duerme a la fuerza, salió %s",
+              n0_decision_str(d));
+    n0_arbitro_dormir(&a, d);
+    COMPRUEBA(c.suenos_forzados == 1, "y queda contado");
+    COMPRUEBA(strcmp(c.ultimo_culpable, "listas") == 0,
+              "con el culpable CON NOMBRE, salió \"%s\"", c.ultimo_culpable);
+    COMPRUEBA(n0_cerrojos_vivos(&a) == 0, "al dormir no queda ningún cerrojo");
+}
+
+static void test_caducidad(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+
+    n0_cerrojo_pedir(&a, "sinc", 500);
+    COMPRUEBA(n0_cerrojos_vivos(&a) == 1, "vivo mientras no caduca");
+    avanzar_ms(600);
+    COMPRUEBA(n0_cerrojos_vivos(&a) == 0, "un cerrojo caducado se suelta solo");
+    COMPRUEBA(n0_arbitro_evaluar(&a) == N0_DORMIR_PROFUNDO,
+              "y entonces se puede dormir sin forzar nada");
+}
+
+static void test_soltar_por_dueno(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+
+    n0_cerrojo_pedir(&a, "listas", 5000);
+    n0_cerrojo_pedir(&a, "listas", 5000);
+    n0_cerrojo_pedir(&a, "sinc", 5000);
+    COMPRUEBA(n0_cerrojos_vivos(&a) == 3, "tres cerrojos");
+
+    // Esto es lo que hace el lanzador al abandonar una app: los cerrojos
+    // pedidos en su nombre son del SISTEMA, no de la app.
+    n0_cerrojos_soltar_de(&a, "listas");
+    COMPRUEBA(n0_cerrojos_vivos(&a) == 1, "se sueltan los de esa app y solo los de esa app");
+}
+
+static void test_movimiento_racionado(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+
+    int atendidos = 0;
+    for (int i = 0; i < N0_MOVIMIENTO_MAX * 3; i++) {
+        if (n0_arbitro_despertar(&a, N0_DESPERTAR_MOVIMIENTO)) atendidos++;
+        n0_arbitro_dormir(&a, N0_DORMIR_PROFUNDO);
+        avanzar_ms(100);
+    }
+    COMPRUEBA(atendidos == N0_MOVIMIENTO_MAX,
+              "el IMU está racionado: %d atendidos de %d, tope %d",
+              atendidos, N0_MOVIMIENTO_MAX * 3, N0_MOVIMIENTO_MAX);
+
+    // Pasada la ventana, vuelve a atenderse: no es un corte permanente.
+    avanzar_ms(N0_MOVIMIENTO_VENTANA_MS + 1000);
+    COMPRUEBA(n0_arbitro_despertar(&a, N0_DESPERTAR_MOVIMIENTO),
+              "pasada la ventana se vuelve a atender");
+    n0_arbitro_dormir(&a, N0_DORMIR_PROFUNDO);
+
+    // Y un botón nunca se raciona: una pulsación ignorada es indistinguible de
+    // un aparato muerto.
+    for (int i = 0; i < 50; i++) {
+        COMPRUEBA(n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON), "el botón nunca se raciona");
+        n0_arbitro_dormir(&a, N0_DORMIR_PROFUNDO);
+    }
+}
+
+static void test_suelo_de_bateria_y_espera(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_TEMPORIZADOR);
+
+    a.bateria_pct = 50;
+    COMPRUEBA(n0_arbitro_puede_sincronizar(&a), "con batería de sobra, se sincroniza");
+    a.bateria_pct = 15;
+    COMPRUEBA(!n0_arbitro_puede_sincronizar(&a),
+              "por debajo del suelo no se enciende la radio: hay que reservar para "
+              "pintar una pantalla y dormir");
+
+    // Cargando el suelo baja: el riesgo de quedarse sin batería es otro.
+    n0_arbitro_despertar(&a, N0_DESPERTAR_CARGA);
+    COMPRUEBA(n0_arbitro_puede_sincronizar(&a), "cargando, el suelo baja");
+
+    a.bateria_pct = 100;
+    n0_arbitro_despertar(&a, N0_DESPERTAR_TEMPORIZADOR);
+    for (int i = 0; i < N0_FALLOS_ANTES_DE_ESPERA; i++) n0_arbitro_sinc_resultado(&a, false);
+    COMPRUEBA(!n0_arbitro_puede_sincronizar(&a),
+              "al quinto fallo seguido se para, no se reintenta otra vez");
+    COMPRUEBA(n0_arbitro_espera_ms(&a) > 0, "y hay espera creciente");
+
+    uint32_t antes = n0_arbitro_espera_ms(&a);
+    n0_arbitro_sinc_resultado(&a, false);
+    COMPRUEBA(n0_arbitro_espera_ms(&a) > antes, "la espera crece");
+    for (int i = 0; i < 40; i++) n0_arbitro_sinc_resultado(&a, false);
+    COMPRUEBA(n0_arbitro_espera_ms(&a) <= 3600000u, "pero está acotada a una hora");
+
+    n0_arbitro_sinc_resultado(&a, true);
+    COMPRUEBA(n0_arbitro_espera_ms(&a) == 0, "un éxito borra la racha");
+    COMPRUEBA(n0_arbitro_puede_sincronizar(&a), "y se vuelve a sincronizar");
+}
+
+// --- La prueba exhaustiva ----------------------------------------------------
+//
+// Miles de secuencias aleatorias de eventos. El invariante tiene que
+// cumplirse en TODAS: el aparato acaba durmiendo, y nunca despierto más del
+// techo.
+static void test_exhaustiva(void) {
+    int secuencias = 0, forzados = 0, sobre_techo = 0;
+    uint32_t peor_ms = 0;
+
+    for (int it = 0; it < 4000; it++) {
+        n0_contabilidad_t c;
+        memset(&c, 0, sizeof(c));
+        n0_arbitro_t a;
+        n0_arbitro_init(&a, &c, reloj);
+        a.bateria_pct = (int)azar(101);
+
+        n0_causa_t causa = (n0_causa_t)azar(N0_DESPERTAR__MAX);
+        if (!n0_arbitro_despertar(&a, causa)) {
+            // Racionado: vuelve a dormir sin hacer nada, que también cuenta.
+            n0_arbitro_dormir(&a, N0_DORMIR_PROFUNDO);
+            COMPRUEBA(a.estado == N0_ENERGIA_PROFUNDO, "racionado: duerme igual");
+            secuencias++;
+            continue;
+        }
+
+        // Una secuencia aleatoria de peticiones, sueltas y pasos de tiempo.
+        int pasos = (int)azar(30) + 1;
+        for (int p = 0; p < pasos; p++) {
+            switch (azar(5)) {
+                case 0: n0_cerrojo_pedir(&a, "listas", azar(40000) + 1); break;
+                case 1: n0_cerrojo_pedir(&a, "sinc", azar(40000) + 1); break;
+                case 2: n0_cerrojo_soltar(&a, (int)azar(N0_MAX_CERROJOS)); break;
+                case 3: n0_cerrojos_soltar_de(&a, azar(2) ? "listas" : "sinc"); break;
+                default: avanzar_ms(azar(6000)); break;
+            }
+            n0_decision_t d = n0_arbitro_evaluar(&a);
+            if (d != N0_SEGUIR) break;
+        }
+
+        // Pase lo que pase, se insiste hasta que duerma. Y tiene que dormir.
+        int vueltas = 0;
+        n0_decision_t d;
+        while ((d = n0_arbitro_evaluar(&a)) == N0_SEGUIR) {
+            avanzar_ms(1000);
+            if (++vueltas > 100) break;
+        }
+        COMPRUEBA(d != N0_SEGUIR, "iteración %d: el árbitro no llegó a dormir nunca", it);
+
+        uint32_t ms = (uint32_t)((g_us - a.despierto_desde_us) / 1000u);
+        if (ms > peor_ms) peor_ms = ms;
+        n0_arbitro_dormir(&a, d);
+
+        COMPRUEBA(a.estado != N0_ENERGIA_ACTIVO, "iteración %d: quedó activo tras dormir", it);
+        COMPRUEBA(n0_cerrojos_vivos(&a) == 0,
+                  "iteración %d: quedaron cerrojos tras dormir", it);
+        if (d == N0_DORMIR_A_LA_FUERZA) {
+            forzados++;
+            COMPRUEBA(c.ultimo_culpable[0] != 0,
+                      "iteración %d: sueño forzado sin culpable con nombre", it);
+        }
+        if (ms >= N0_TECHO_DESPERTAR_MS) sobre_techo++;
+        secuencias++;
+        avanzar_ms(azar(1000));
+    }
+
+    printf("  exhaustiva: %d secuencias, %d sueños forzados, %d sobre el techo, peor %u ms\n",
+           secuencias, forzados, sobre_techo, peor_ms);
+    // El techo es un techo: nadie puede pasarse de él más de un paso de reloj.
+    COMPRUEBA(peor_ms <= N0_TECHO_DESPERTAR_MS + 6000,
+              "nadie se pasa del techo más de un paso de reloj: peor %u ms", peor_ms);
+}
+
+int main(void) {
+    printf("pruebas del árbitro de sueño\n");
+    test_cerrojo_no_impide_dormir();
+    test_caducidad();
+    test_soltar_por_dueno();
+    test_movimiento_racionado();
+    test_suelo_de_bateria_y_espera();
+    test_exhaustiva();
+    printf("%d comprobaciones, %d fallos\n", hechas, fallos);
+    return fallos == 0 ? 0 : 1;
+}

@@ -91,11 +91,20 @@ int n0_activa(const n0_lanzador_t *l) {
 // anotar_fallo deja la app, cuenta el fallo y aplica la cuarentena. Libera
 // además los cerrojos de vigilia pedidos en su nombre: los posee el sistema,
 // así que un fallo de app no puede impedir dormir.
+void n0_lanzador_arbitro(n0_lanzador_t *l, n0_arbitro_t *a) { l->arbitro = a; }
+
+// soltar_vigilia le quita a una app TODOS sus cerrojos. Se llama siempre que
+// se la abandona, por fallo o por cierre: los cerrojos pedidos en su nombre
+// son del sistema y se liberan cuando el lanzador la deja.
+static void soltar_vigilia(n0_lanzador_t *l, int idx) {
+    if (l->arbitro) n0_cerrojos_soltar_de(l->arbitro, l->apps[idx].app->id);
+}
+
 static void anotar_fallo(n0_lanzador_t *l, int idx, n0_err_t e, const char *gancho) {
     l->ultimo_err = e;
     l->ultima_app = l->apps[idx].app->id;
     l->ultimo_gancho = gancho;
-    l->cerrojos_vigilia = 0;
+    soltar_vigilia(l, idx);
     l->ctx[idx].arena_usada = 0;
     l->ctx[idx].estado = NULL;
     if (l->apps[idx].fallos_seguidos < 255) l->apps[idx].fallos_seguidos++;
@@ -192,7 +201,7 @@ n0_err_t n0_cerrar(n0_lanzador_t *l) {
     // Se abandona pase lo que pase: cerrar descriptores y tirar la arena.
     l->ctx[i].arena_usada = 0;
     l->ctx[i].estado = NULL;
-    l->cerrojos_vigilia = 0;
+    soltar_vigilia(l, i);
     if (l->n_pila > 0) l->n_pila--;
     if (e != N0_OK) {
         l->ultimo_err = e;
@@ -220,11 +229,11 @@ void n0_desenrollar(n0_lanzador_t *l) {
             uint64_t t0 = ahora(l);
             (void)medido(l, i, 4, N0_PRESUP_PARAR_US, l->apps[i].app->al_parar(&l->ctx[i]), t0);
         }
+        soltar_vigilia(l, i);
         l->ctx[i].arena_usada = 0;
         l->ctx[i].estado = NULL;
         l->n_pila--;
     }
-    l->cerrojos_vigilia = 0;
 }
 
 // Pantalla de error del sistema. La construye el NÚCLEO, no la app culpable:

@@ -20,7 +20,7 @@ una maqueta que luego no se parece».
 | `nucleo/lanzador.c` — pila de pantallas, presupuestos, cuarentena, arena | hecho |
 | `apps/` — **las tres apps de v1**: Listas, Tests y Estado | hechas contra un almacén de mentira |
 | `sim/guion.c` — ejecuta el lanzador con un guion de pulsaciones | hecho |
-| `pruebas/` — 91 comprobaciones, más la cruzada y la de extremo a extremo | en verde |
+| `pruebas/` — 97 del núcleo y 12.710 del árbitro, más la cruzada y la de extremo a extremo | en verde |
 | `nucleo/opfmt.c` — codificación canónica, **los mismos bytes que el servidor** | hecha |
 | `nucleo/fusion.c` — motor de fusión con las mismas reglas que el servidor | hecho |
 | **Prueba cruzada**: C y Go fusionan el mismo registro y convergen | **en verde** |
@@ -29,7 +29,8 @@ una maqueta que luego no se parece».
 | `nucleo/sha256.c` — SHA-256 y HMAC, contra los vectores de FIPS y RFC 4231 | hecho |
 | `nucleo/sinc.c` — el sobre y el ciclo de sincronización | hecho |
 | **Sincronización de extremo a extremo contra el servidor de verdad** | **en verde** |
-| Árbitro de sueño | pendiente |
+| `nucleo/arbitro.c` — el único autorizado a dormir | hecho |
+| **Pruebas exhaustivas de la máquina de estados del árbitro** | **en verde** |
 | Capa de abstracción de hardware, panel | pendiente, necesita el aparato |
 | Capa de abstracción de hardware, panel, sueño | pendiente, necesita el aparato |
 
@@ -37,6 +38,7 @@ una maqueta que luego no se parece».
 
 ```sh
 make                     # compila todo y pasa las pruebas y la cruzada
+make arbitro             # 4000 secuencias aleatorias contra el invariante de sueño
 make e2e                 # levanta un servidor de verdad y sincroniza contra él
 ./nitr0sim .             # un .pbm por maqueta y pantalla, para la fase visual
 ./nitr0sim . -guion      # ejecuta las apps de verdad con un guion de pulsaciones
@@ -143,3 +145,29 @@ pone quien llama, y el tope se comprueba en cada ejecución.
 
 Es decir: consola → servidor → aparato → servidor → consola, con las dos
 implementaciones hablando por HTTP.
+
+## El árbitro de sueño
+
+Es el **único componente autorizado a dormir**. Nada más en el sistema llama a
+dormir: todo lo demás **pide estar despierto, con nombre y con caducidad**.
+
+No existe forma de pedir un cerrojo eterno. Un cerrojo sin caducidad es un
+aparato que no duerme, y «el aparato se quedó sin batería porque nunca durmió»
+es el modo de fallo que el brief señala como más probable.
+
+Lo que garantiza, comprobado con **4000 secuencias aleatorias** de peticiones,
+sueltas y saltos de reloj:
+
+* **Pasado el techo del despertar se duerme a la fuerza**, haya los cerrojos
+  que haya. Esa línea es el invariante.
+* **Un sueño forzado siempre nombra a un culpable.** Si no queda ningún cerrojo
+  vivo, se culpa a quien dejó caducar el suyo: soltar un cerrojo es devolverlo,
+  dejarlo caducar es que el sistema tuvo que quitárselo.
+* **Abandonar una app le quita sus cerrojos**, sin esperar a que caduquen. Es
+  lo que hace cierto que un fallo de app nunca pueda impedir dormir.
+* **El IMU está racionado** y el botón nunca: una pulsación ignorada es
+  indistinguible de un aparato muerto.
+* **Por debajo del suelo de batería no se enciende la radio**, y cargando el
+  suelo baja.
+* **Al quinto fallo seguido de sincronización, espera creciente** acotada a una
+  hora, en vez de otro reintento.
