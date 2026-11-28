@@ -11,6 +11,7 @@
 
 #include "../nucleo/almacen.h"
 #include "../nucleo/lanzador.h"
+#include "../nucleo/sinc.h"
 
 #define ANCHO 800
 #define ALTO 480
@@ -31,11 +32,18 @@ static uint8_t g_valores[16 * 1024];
 static char g_arena[3][4096];
 
 static n0_almacen_t AL;
+static n0_sinc_t SI;
 static n0_lanzador_t LA;
 static n0_arbitro_t AR;
 static n0_contabilidad_t CO;
 static n0_lienzo_t LZ;
 static n0_servicios_t SV;
+
+// Declarada por delante porque sinc_respuesta la usa. SIN `static`: una
+// declaración estática le quitaría el enlace externo a la definición de abajo
+// y el enlazador tiraría la exportación en silencio, que es exactamente lo que
+// pasó la primera vez.
+void pintar(void);
 
 static n0_dueno_t dueno(uint16_t t) {
     (void)t;
@@ -49,6 +57,39 @@ static n0_err_t sv_bateria(n0_ctx_t *c, int *pct, int *mv) {
     *pct = 100;
     *mv = 0;
     return N0_OK;
+}
+
+// Lo que la app de Estado enseña es el estado REAL de la sincronización, no
+// uno fijo: si dice «al día» tiene que serlo.
+static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
+    if (!(c->capacidades & N0_CAP_SYNC_STATUS)) return N0_ERR_SIN_CAP;
+    if (SI.sobre_seq == 0) {
+        *out = N0_SYNC_NUNCA;
+    } else if (SI.fallos_seguidos > 0) {
+        *out = N0_SYNC_FALLANDO;
+    } else if (SI.enviado_bytes < AL.n) {
+        *out = N0_SYNC_PENDIENTE;
+    } else {
+        *out = N0_SYNC_AL_DIA;
+    }
+    return N0_OK;
+}
+
+// La app de Estado pide sincronizar; la red la pone JavaScript, que es
+// asíncrona. Así que aquí solo se levanta una bandera y quien llama la
+// atiende: la app no sabe nada de sobres, de HMAC ni de fetch.
+static int g_pide_sinc;
+
+static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
+    if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
+    g_pide_sinc = 1;
+    return N0_OK;
+}
+
+__attribute__((export_name("sinc_pedida"))) int sinc_pedida(void) {
+    int v = g_pide_sinc;
+    g_pide_sinc = 0;
+    return v;
 }
 
 static n0_err_t sv_diag(n0_ctx_t *c, const char **ultimo, uint32_t *reinicios) {
@@ -76,6 +117,50 @@ __attribute__((export_name("entidades"))) int entidades(void) { return AL.fus.n;
 static uint8_t g_entrada[64 * 1024];
 __attribute__((export_name("entrada"))) uint8_t *entrada(void) { return g_entrada; }
 __attribute__((export_name("entrada_cap"))) int entrada_cap(void) { return (int)sizeof(g_entrada); }
+
+// --- Sincronización ----------------------------------------------------------
+//
+// El ciclo va PARTIDO por el transporte: C empaqueta y firma, JavaScript manda
+// con fetch, y C verifica y fusiona. Así el formato del sobre y el HMAC siguen
+// estando solo en C, sin una segunda implementación que pueda derivar.
+
+static uint8_t g_salida[64 * 1024];
+static uint8_t g_secreto[64];
+
+__attribute__((export_name("salida"))) uint8_t *salida(void) { return g_salida; }
+__attribute__((export_name("secreto"))) uint8_t *secreto_buf(void) { return g_secreto; }
+
+// JS deja el secreto en secreto_buf() y llama aquí. El aparato del móvil tiene
+// su propia identidad, igual que cualquier otro cliente.
+__attribute__((export_name("credenciales"))) void credenciales(uint32_t device_id, int n_sec,
+                                                               uint32_t dataset) {
+    if (n_sec < 0 || (unsigned)n_sec > sizeof(g_secreto)) return;
+    n0_sinc_init(&SI, device_id, dataset, g_secreto, (size_t)n_sec);
+}
+
+// Deja el sobre firmado en salida() y devuelve su tamaño.
+__attribute__((export_name("sinc_preparar"))) int sinc_preparar(void) {
+    return (int)n0_sinc_preparar(&SI, &AL, g_salida, sizeof(g_salida));
+}
+
+// JS deja la respuesta en entrada() y llama aquí con su tamaño y el código
+// HTTP. Devuelve el n0_sinc_res_t.
+__attribute__((export_name("sinc_respuesta"))) int sinc_respuesta(int n, int http) {
+    if (n < 0 || (unsigned)n > sizeof(g_entrada)) n = 0;
+    n0_sinc_res_t r = n0_sinc_respuesta(&SI, &AL, g_entrada, (size_t)n, http);
+    n0_fusion_ordenar(&AL.fus);
+    pintar();
+    return (int)r;
+}
+
+__attribute__((export_name("sinc_pendiente"))) int sinc_pendiente(void) {
+    return (int)(AL.n - (SI.enviado_bytes <= AL.n ? SI.enviado_bytes : 0));
+}
+__attribute__((export_name("sinc_seq"))) int sinc_seq(void) { return (int)SI.sobre_seq; }
+__attribute__((export_name("sinc_fijar_seq"))) void sinc_fijar_seq(int v) {
+    if (v >= 0) SI.sobre_seq = (uint64_t)v;
+}
+
 
 // Restaurar el registro propio al recargar la página. Sin esto, el móvil
 // perdería lo que hubiera escrito sin sincronizar, que es justo lo que un
@@ -112,6 +197,8 @@ __attribute__((export_name("arrancar"))) void arrancar(uint32_t device_id) {
     SV = N0_SERVICIOS_ALMACEN;
     SV.bateria = sv_bateria;
     SV.diag = sv_diag;
+    SV.sync_estado = sv_sync_estado;
+    SV.sync_forzar = sv_sync_forzar;
 
     n0_lanzador_init(&LA, &SV, js_ahora_us);
     n0_arbitro_init(&AR, &CO, js_ahora_us);

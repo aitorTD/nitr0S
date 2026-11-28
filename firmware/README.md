@@ -231,10 +231,31 @@ otro cliente. Dos clientes con el mismo identificador generarían operaciones
 distintas con el mismo `op_id` y corromperían el registro: la duplicación tenía
 que ser de comportamiento, no de identidad.
 
-### Lo que todavía no hace
+### Sincroniza, y lo hace sin sacar el formato de C
 
-Sincronizar. El ciclo de `nucleo/sinc.c` es síncrono y `fetch` es asíncrono, así
-que la costura correcta es partirlo por el transporte: C empaqueta y firma el
-sobre, JavaScript lo manda y trae la respuesta, y C la verifica y la fusiona.
-Así el formato y el HMAC siguen estando **solo en C**, sin una segunda
-implementación en JavaScript que pueda derivar.
+El ciclo de `nucleo/sinc.c` es síncrono y `fetch` no lo es, así que el ciclo va
+**partido por el transporte**: `n0_sinc_preparar` deja el sobre firmado,
+JavaScript lo manda, y `n0_sinc_respuesta` lo verifica y lo fusiona. El formato
+del sobre y el HMAC siguen estando **solo en C**, y el ciclo síncrono del
+simulador es ahora esas dos mitades con el transporte en medio: no hay dos
+copias que puedan separarse.
+
+El móvil se sirve desde la Pi en `/aparato/`, **detrás de la misma sesión de
+consola**, y pide sus credenciales a `/aparato/credenciales`. Quien puede
+entrar en la consola puede dar de alta un cliente, que en un sistema de un solo
+usuario es exactamente el criterio correcto.
+
+Sincroniza al abrir, cada dos minutos, al volver a la pestaña, y cuando se
+pulsa «Sincronizar» en la app de Estado: la app levanta una bandera, JavaScript
+pone la red. La app no sabe nada de sobres ni de `fetch`.
+
+`pruebas/e2e_movil.sh` lo comprueba entero: levanta un servidor limpio, escribe
+tres ítems desde la consola web, carga el móvil, y verifica **en los píxeles**
+que la lista llegó.
+
+### El `.wasm` está en el repositorio a propósito
+
+Es salida de compilación, que normalmente no se versiona. Está porque el
+despliegue a la Pi lo copia tal cual y así **no hace falta un compilador de C
+en la máquina desde la que se despliega** — que en Windows no lo hay. `make
+wasm` lo regenera, y `desplegar.sh` lo recompila solo si encuentra `clang`.

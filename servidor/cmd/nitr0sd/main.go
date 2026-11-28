@@ -53,6 +53,7 @@ func main() {
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
 		deviceID  = flag.Uint64("device-id", 1, "aparato cuyos estados de entrega muestra la consola")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
+		webDir    = flag.String("web-dir", "/var/lib/nitr0s/web", "directorio con aparato.html y aparato.wasm")
 	)
 	flag.Parse()
 
@@ -60,6 +61,7 @@ func main() {
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
 		statusOnly: *status, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
+		webDir: *webDir,
 	}
 	if err := run(o); err != nil {
 		fmt.Fprintf(os.Stderr, "nitr0sd: %v\n", err)
@@ -68,9 +70,9 @@ func main() {
 }
 
 type opciones struct {
-	dbPath, listen, outDir, serverURL, addUser  string
-	serverID, datasetID, provisionDev, deviceID uint64
-	statusOnly, secureCookie                    bool
+	dbPath, listen, outDir, serverURL, addUser, webDir string
+	serverID, datasetID, provisionDev, deviceID        uint64
+	statusOnly, secureCookie                           bool
 }
 
 func run(o opciones) error {
@@ -107,6 +109,9 @@ func run(o opciones) error {
 		return err
 	}
 	cons.Rutas(mux)
+	// El aparato del móvil: la misma página de wasm servida desde la Pi, con
+	// credenciales propias. Va detrás de la sesión de consola.
+	cons.RutasAparato(mux, o.webDir, o.datasetID)
 
 	srv := &http.Server{
 		Addr:    o.listen,

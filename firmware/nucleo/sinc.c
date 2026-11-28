@@ -83,26 +83,27 @@ const char *n0_sinc_str(n0_sinc_res_t r) {
 }
 
 // Cuenta cuántas operaciones hay en un trozo de registro.
+// Saca un entero detrás de una clave de un JSON plano. No es un analizador de
+// JSON: los cuerpos de error los escribe nuestro propio servidor.
+static int64_t leer_num(const char *txt, size_t n, const char *clave) {
+    static char buf[512];
+    size_t k = n < sizeof(buf) - 1 ? n : sizeof(buf) - 1;
+    memcpy(buf, txt, k);
+    buf[k] = 0;
+    const char *p = strstr(buf, clave);
+    if (!p) return 0;
+    return (int64_t)strtoll(p + strlen(clave), NULL, 10);
+}
+
 static uint32_t contar(const uint8_t *log, size_t n) {
     int ops = 0;
     n0_op_recuperar(log, n, &ops, NULL);
     return (uint32_t)ops;
 }
 
-static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
-                                     const n0_transporte_t *t, bool reintentado);
+// --- El ciclo, partido por el transporte -------------------------------------
 
-n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t *t) {
-    return n0_sinc_ciclo_r(s, a, t, false);
-}
-
-// `reintentado` acota el reintento a UNO: ponerse al día con el contador no
-// puede convertirse en un bucle contra el servidor.
-static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
-                                     const n0_transporte_t *t, bool reintentado) {
-    static uint8_t pet[96 * 1024];
-    static uint8_t resp[96 * 1024];
-
+size_t n0_sinc_preparar(n0_sinc_t *s, n0_almacen_t *a, uint8_t *dst, size_t cap) {
     // Lo pendiente de subir: la cola del registro propio que el servidor
     // todavía no ha aceptado. Es un desplazamiento, así que reenviar desde ahí
     // siempre es seguro y un corte a mitad no necesita lógica especial.
@@ -121,44 +122,27 @@ static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
     sob.sobre_seq = ++s->sobre_seq;
     sob.n_ops = contar(pendiente, n_pend);
     sob.confirmado_hasta = s->recibido_hasta;
+    s->ultimo_envio = a->n;  // hasta dónde cubre ESTE sobre
 
-    size_t n_pet = n0_sobre_empaquetar(pet, sizeof(pet), &sob, pendiente, n_pend,
-                                       s->secreto, s->n_secreto);
-    if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;
+    return n0_sobre_empaquetar(dst, cap, &sob, pendiente, n_pend, s->secreto, s->n_secreto);
+}
 
-    size_t n_resp = 0;
-    int http = 0;
-    if (t->post(t->ctx, "/v1/sync/ops", pet, n_pet, resp, sizeof(resp), &n_resp, &http) != 0) {
-        s->fallos_seguidos++;
-        return N0_SINC_SIN_RED;
-    }
+n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
+                                const uint8_t *resp, size_t n, int http) {
     s->ultimo_http = http;
 
     if (http == 401) {
         // El cuerpo lleva la hora del servidor: el aparato ajusta su reloj y
-        // reintenta EXACTAMENTE una vez. Sin esto, un reloj desviado deja el
-        // aparato bloqueado para siempre y sin teclado donde arreglarlo.
-        resp[n_resp < sizeof(resp) ? n_resp : sizeof(resp) - 1] = 0;
-        const char *p = strstr((const char *)resp, "\"server_time\":");
-        if (p) s->hora_servidor = (int64_t)strtoll(p + 14, NULL, 10);
+        // reintenta exactamente una vez.
+        s->hora_servidor = leer_num((const char *)resp, n, "\"server_time\":");
         s->fallos_seguidos++;
         return N0_SINC_NO_AUTORIZADO;
     }
     if (http == 409) {
-        // Puede ser que hayamos perdido el contador: NVS borrada,
-        // reaprovisionamiento, tarjeta nueva. El servidor dice cuál fue el
-        // último que vio, así que nos ponemos por encima y reintentamos UNA
-        // vez. Sin esto, perder el contador deja el aparato rechazado para
-        // siempre y sin forma de arreglarlo desde el aparato.
-        resp[n_resp < sizeof(resp) ? n_resp : sizeof(resp) - 1] = 0;
-        const char *p = strstr((const char *)resp, "\"last_envelope_seq\":");
-        if (p && !reintentado) {
-            uint64_t visto = strtoull(p + 20, NULL, 10);
-            if (visto >= s->sobre_seq) {
-                s->sobre_seq = visto;  // el ciclo siguiente usará visto + 1
-                return n0_sinc_ciclo_r(s, a, t, true);
-            }
-        }
+        // Puede que hayamos perdido el contador. El servidor dice cuál fue el
+        // último que vio, y quien llama decide si reintenta.
+        int64_t visto = leer_num((const char *)resp, n, "\"last_envelope_seq\":");
+        if (visto > 0 && (uint64_t)visto >= s->sobre_seq) s->sobre_seq = (uint64_t)visto;
         s->fallos_seguidos++;
         return N0_SINC_RECHAZADO;
     }
@@ -170,8 +154,7 @@ static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
     const uint8_t *ops = NULL;
     size_t n_ops = 0;
     n0_sobre_t rsob;
-    if (n0_sobre_desempaquetar(resp, n_resp, &rsob, &ops, &n_ops,
-                               s->secreto, s->n_secreto) != N0_SOBRE_OK) {
+    if (n0_sobre_desempaquetar(resp, n, &rsob, &ops, &n_ops, s->secreto, s->n_secreto) != N0_SOBRE_OK) {
         s->fallos_seguidos++;
         return N0_SINC_RESPUESTA_MALA;
     }
@@ -180,8 +163,6 @@ static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
     // salida: cada lado es dueño de su propio registro.
     n0_almacen_recibir(a, ops, n_ops);
 
-    // Marca de agua del flujo del servidor: el lamport contiguo más alto que
-    // ya tenemos.
     size_t off = 0;
     static n0_op_t op;
     while (off < n_ops) {
@@ -191,7 +172,39 @@ static n0_sinc_res_t n0_sinc_ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
         off += k;
     }
 
-    s->enviado_bytes = a->n;
+    s->enviado_bytes = s->ultimo_envio;
     s->fallos_seguidos = 0;
     return N0_SINC_OK;
+}
+
+// El ciclo síncrono es ahora las dos mitades más el transporte en medio. Así
+// no hay dos copias de la misma lógica que puedan separarse: lo que corre en
+// el simulador y lo que correrá en el navegador comparten TODO menos el
+// transporte.
+//
+// `reintentado` acota a UNO el reintento por contador perdido: ponerse al día
+// no puede convertirse en un bucle contra el servidor.
+static n0_sinc_res_t ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
+                             const n0_transporte_t *t, bool reintentado) {
+    static uint8_t pet[96 * 1024];
+    static uint8_t resp[96 * 1024];
+
+    size_t n_pet = n0_sinc_preparar(s, a, pet, sizeof(pet));
+    if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;
+
+    size_t n_resp = 0;
+    int http = 0;
+    if (t->post(t->ctx, "/v1/sync/ops", pet, n_pet, resp, sizeof(resp), &n_resp, &http) != 0) {
+        s->fallos_seguidos++;
+        return N0_SINC_SIN_RED;
+    }
+
+    n0_sinc_res_t r = n0_sinc_respuesta(s, a, resp, n_resp, http);
+    // Un 409 con el contador ya puesto al día merece exactamente un reintento.
+    if (r == N0_SINC_RECHAZADO && http == 409 && !reintentado) return ciclo_r(s, a, t, true);
+    return r;
+}
+
+n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t *t) {
+    return ciclo_r(s, a, t, false);
 }

@@ -62,6 +62,7 @@ typedef struct {
 
     uint64_t sobre_seq;       // antirreplay: estrictamente creciente, se persiste
     size_t enviado_bytes;     // cuánto del registro propio ha aceptado el servidor
+    size_t ultimo_envio;      // hasta dónde cubría el sobre que está en vuelo
     uint64_t recibido_hasta;  // lamport del flujo DEL SERVIDOR que ya tenemos
 
     // Diagnóstico, que es lo que la app de Estado enseña.
@@ -85,5 +86,22 @@ const char *n0_sinc_str(n0_sinc_res_t r);
 
 // Un ciclo: sube lo pendiente, baja lo que falte y lo fusiona.
 n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t *t);
+
+// --- El ciclo partido por el transporte --------------------------------------
+//
+// Para quien no pueda llamar a la red de forma síncrona, que es el caso del
+// navegador: `fetch` es asíncrono y el ciclo de arriba no lo es.
+//
+// La partición va EXACTAMENTE por el transporte, y no más adentro, para que el
+// formato del sobre y el HMAC sigan estando SOLO en C. Una segunda
+// implementación en JavaScript sería una que puede derivar, y el proyecto ya
+// tiene una prueba cruzada precisamente para no permitirse eso.
+//
+//   1. n0_sinc_preparar  → deja el sobre firmado en dst, devuelve su tamaño
+//   2. quien llama lo manda y trae la respuesta
+//   3. n0_sinc_respuesta → la verifica, la fusiona y mueve las marcas de agua
+size_t n0_sinc_preparar(n0_sinc_t *s, n0_almacen_t *a, uint8_t *dst, size_t cap);
+n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
+                                const uint8_t *resp, size_t n, int http);
 
 #endif

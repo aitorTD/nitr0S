@@ -1,0 +1,125 @@
+package consola
+
+// El aparato servido desde la Pi: la misma página de wasm, y un extremo que le
+// da credenciales propias.
+//
+// Por qué credenciales PROPIAS y no las del Xteink: dos clientes con el mismo
+// device_id generarían operaciones distintas con el mismo op_id y corromperían
+// el registro. El móvil es otro aparato, no una copia.
+//
+// Quién puede pedirlas: cualquiera con sesión de consola abierta. En un sistema
+// de un solo usuario eso es exactamente el criterio correcto —quien puede
+// escribir en la consola ya puede escribir en los datos—, y evita inventar un
+// segundo mecanismo de aprovisionamiento para el navegador.
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+)
+
+type credenciales struct {
+	DeviceID  uint64 `json:"device_id"`
+	SecretHex string `json:"secret_hex"`
+	DatasetID uint64 `json:"dataset_id"`
+	Nuevo     bool   `json:"nuevo"`
+}
+
+// RutasAparato las registra aparte porque necesitan el directorio donde viven
+// la página y el .wasm, que el servidor recibe por bandera.
+func (c *Consola) RutasAparato(mux *http.ServeMux, dir string, datasetID uint64) {
+	c.webDir = dir
+	c.datasetID = datasetID
+
+	mux.HandleFunc("GET /aparato/credenciales", c.proteger(c.credenciales))
+	mux.HandleFunc("GET /aparato/{fichero...}", c.proteger(c.estatico))
+	mux.HandleFunc("GET /aparato", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/aparato/", http.StatusSeeOther)
+	})
+}
+
+func (c *Consola) credenciales(w http.ResponseWriter, r *http.Request) {
+	var id uint64
+	nuevo := false
+	if v := r.URL.Query().Get("device_id"); v != "" {
+		id, _ = strconv.ParseUint(v, 10, 64)
+	}
+	if id != 0 {
+		secs, err := c.db.Secrets(id)
+		if err == nil && len(secs) > 0 {
+			escribirJSON(w, credenciales{id, hex.EncodeToString(secs[0]), c.datasetID, false})
+			return
+		}
+		// Pidió un identificador que no existe o fue revocado: se le da uno
+		// nuevo en vez de dejarlo sin poder sincronizar nunca.
+		id = 0
+	}
+	if id == 0 {
+		// Identificador alto y aleatorio para no chocar nunca con el del
+		// Xteink, que se da de alta a mano con números bajos.
+		var b [6]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			c.fallo(w, err)
+			return
+		}
+		id = 0x01000000 | (uint64(b[0])<<16 | uint64(b[1])<<8 | uint64(b[2]))
+		nuevo = true
+	}
+	sec := make([]byte, 32)
+	if _, err := rand.Read(sec); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	if err := c.db.AddSecret(id, sec); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	escribirJSON(w, credenciales{id, hex.EncodeToString(sec), c.datasetID, nuevo})
+}
+
+func escribirJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// estatico sirve la página y el .wasm. Va detrás de la sesión igual que el
+// resto de la consola: no hay motivo para que el aparato del móvil sea más
+// accesible que las listas que muestra.
+func (c *Consola) estatico(w http.ResponseWriter, r *http.Request) {
+	if c.webDir == "" {
+		c.fallo2(w, http.StatusNotFound, "SYS-06",
+			"el servidor no se arrancó con -web-dir, así que no hay página del aparato")
+		return
+	}
+	nombre := r.PathValue("fichero")
+	if nombre == "" {
+		nombre = "aparato.html"
+	}
+	// filepath.Base corta cualquier intento de salirse del directorio.
+	ruta := filepath.Join(c.webDir, filepath.Base(nombre))
+	datos, err := os.ReadFile(ruta)
+	if err != nil {
+		c.fallo2(w, http.StatusNotFound, "SYS-07", "no está "+filepath.Base(nombre))
+		return
+	}
+	switch filepath.Ext(ruta) {
+	case ".wasm":
+		w.Header().Set("Content-Type", "application/wasm")
+	case ".html":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	case ".json":
+		w.Header().Set("Content-Type", "application/manifest+json")
+	}
+	_, _ = w.Write(datos)
+}
+
+func (c *Consola) fallo2(w http.ResponseWriter, status int, code, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": msg})
+}

@@ -66,7 +66,11 @@ Write-Host "$Salida  $MB MB"
 Write-Host "== copiando ==" -ForegroundColor Cyan
 $Unidad = Join-Path $Raiz 'despliegue\nitr0sd.service'
 $Inst   = Join-Path $Raiz 'despliegue\instalar.sh'
-scp $Salida $Unidad $Inst "${Destino}:~/"
+# El aparato para el móvil viaja con el servidor: el .wasm está en el
+# repositorio para que no haga falta un compilador de C en Windows.
+$Html   = Join-Path $Raiz 'firmware\wasm\aparato.html'
+$Wasm   = Join-Path $Raiz 'firmware\wasm\aparato.wasm'
+scp $Salida $Unidad $Inst $Html $Wasm "${Destino}:~/"
 if ($LASTEXITCODE -ne 0) { throw "la copia falló" }
 
 Write-Host "== instalando ==" -ForegroundColor Cyan

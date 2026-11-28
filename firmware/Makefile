@@ -35,7 +35,7 @@ arbitro: nucleo/arbitro.c pruebas/test_arbitro.c
 # El MISMO núcleo compilado a WebAssembly: el aparato dentro del navegador.
 # No necesita Emscripten, solo clang, porque el núcleo no toca el sistema
 # operativo y la libc que le falta son 200 líneas en wasm/libc.c.
-WASM_SRC := $(filter-out nucleo/sinc.c,$(NUCLEO)) $(APPS) wasm/libc.c wasm/aparato.c
+WASM_SRC := $(NUCLEO) $(APPS) wasm/libc.c wasm/aparato.c
 wasm:
 	clang --target=wasm32 -nostdlib -O2 -Wall -Wextra -Werror -Iwasm/include \
 	  -Wl,--no-entry -Wl,--export-memory -Wl,--allow-undefined \

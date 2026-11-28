@@ -24,6 +24,13 @@ esac
 id -u nitr0s >/dev/null 2>&1 || useradd --system --home /var/lib/nitr0s --shell /usr/sbin/nologin nitr0s
 install -d -o nitr0s -g nitr0s -m 0750 /var/lib/nitr0s
 install -m 0755 "$BIN" /usr/local/bin/nitr0sd
+
+# La página del aparato para el móvil, si vino en la copia.
+if [ -f aparato.html ] && [ -f aparato.wasm ]; then
+    install -d -o nitr0s -g nitr0s -m 0755 /var/lib/nitr0s/web
+    install -m 0644 aparato.html aparato.wasm /var/lib/nitr0s/web/
+    echo "aparato del móvil instalado en /var/lib/nitr0s/web"
+fi
 install -m 0644 nitr0sd.service /etc/systemd/system/nitr0sd.service
 
 systemctl daemon-reload

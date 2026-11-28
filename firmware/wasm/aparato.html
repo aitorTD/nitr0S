@@ -31,6 +31,7 @@
 const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LARGO: 9 };
 
 let ap, mem, cv, ctx, escala = 1, offX = 0, offY = 0;
+let cred = null, sincronizando = false;
 
 const imports = { env: { js_ahora_us: () => BigInt(Math.round(performance.now() * 1000)) } };
 
@@ -42,8 +43,76 @@ function encajar() {
   cv.style.height = (H * escala) + 'px';
   offX = (dispW - W * escala) / 2;
   offY = (dispH - H * escala) / 2;
-  document.getElementById('aviso').textContent =
-    dispW < dispH ? 'gira el móvil para verlo más grande' : '';
+  avisar();
+}
+
+let mensaje = '';
+function avisar(txt) {
+  if (txt !== undefined) mensaje = txt;
+  const el = document.getElementById('aviso');
+  const girar = window.innerWidth < window.innerHeight ? 'gira el móvil para verlo más grande' : '';
+  el.textContent = mensaje || girar;
+}
+
+// --- Sincronización -----------------------------------------------------------
+//
+// El ciclo lo lleva C: empaqueta y firma, y verifica y fusiona. JavaScript solo
+// pone el transporte, que es lo único que un navegador hace distinto. Así el
+// formato del sobre y el HMAC no tienen una segunda implementación que pueda
+// derivar del aparato.
+async function credenciales() {
+  const id = localStorage.getItem('nitr0s_device_id') || '';
+  const r = await fetch('/aparato/credenciales' + (id ? '?device_id=' + id : ''),
+                        { credentials: 'same-origin' });
+  if (!r.ok) throw new Error('sin credenciales (HTTP ' + r.status + ')');
+  const c = await r.json();
+  localStorage.setItem('nitr0s_device_id', String(c.device_id));
+  const sec = new Uint8Array(c.secret_hex.length / 2);
+  for (let i = 0; i < sec.length; i++) sec[i] = parseInt(c.secret_hex.substr(i * 2, 2), 16);
+  new Uint8Array(mem.buffer, ap.secreto(), sec.length).set(sec);
+  ap.credenciales(c.device_id, sec.length, c.dataset_id);
+  // El contador del antirreplay sobrevive a recargar: si no, cada recarga
+  // costaría un rechazo y su reintento.
+  const seq = Number(localStorage.getItem('nitr0s_seq') || '0');
+  if (seq > 0) ap.sinc_fijar_seq(seq);
+  cred = c;
+}
+
+async function sincronizar(motivo) {
+  if (sincronizando || !cred) return;
+  sincronizando = true;
+  avisar('sincronizando…');
+  try {
+    for (let intento = 0; intento < 2; intento++) {
+      const n = ap.sinc_preparar();
+      if (n <= 0) break;
+      const cuerpo = new Uint8Array(mem.buffer, ap.salida(), n).slice();
+      localStorage.setItem('nitr0s_seq', String(ap.sinc_seq()));
+      let resp;
+      try {
+        resp = await fetch('/v1/sync/ops', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/octet-stream' }, body: cuerpo,
+        });
+      } catch (e) {
+        avisar('sin red'); return;   // sin conexión NO es un error: es el modo normal
+      }
+      const datos = new Uint8Array(await resp.arrayBuffer());
+      const dst = new Uint8Array(mem.buffer, ap.entrada(), ap.entrada_cap());
+      if (datos.length > dst.length) { avisar('respuesta demasiado grande'); return; }
+      dst.set(datos);
+      const r = ap.sinc_respuesta(datos.length, resp.status);
+      localStorage.setItem('nitr0s_seq', String(ap.sinc_seq()));
+      guardar();
+      if (r === 0) { avisar(''); return; }
+      // Un 409 ya ha puesto el contador al día dentro de C: merece un reintento.
+      if (resp.status !== 409) { avisar('no se pudo sincronizar (HTTP ' + resp.status + ')'); return; }
+    }
+    avisar('no se pudo sincronizar');
+  } finally {
+    sincronizando = false;
+    pintar();
+  }
 }
 
 function pintar() {
@@ -134,7 +203,7 @@ function arriba(e) {
   const umbral = 24 * escala;
   if (dist < umbral) {
     const a = zonaDeToque(t.clientX, t.clientY);
-    if (a !== null) { ap.pulsar(a, 1); pintar(); }
+    if (a !== null) { ap.pulsar(a, 1); pintar(); trasPulsar(); }
     return;
   }
   if (Math.abs(dy) > Math.abs(dx)) {
@@ -149,6 +218,13 @@ function arriba(e) {
     ap.pulsar(ACT.ELEGIR, 1);
   }
   pintar();
+  trasPulsar();
+}
+
+// Si la app pidió sincronizar, la red la pone aquí: el botón «Sincronizar» de
+// la app de Estado funciona igual que funcionará en el aparato.
+function trasPulsar() {
+  if (ap.sinc_pedida()) sincronizar('app');
 }
 
 (async () => {
@@ -160,14 +236,29 @@ function arriba(e) {
   mem = ap.memory;
 
   // Identidad propia: el móvil es OTRO aparato, no una copia del mismo.
+  // La identidad la da el servidor al pedir credenciales; hasta entonces, una
+  // provisional para poder funcionar sin red desde el primer segundo.
   let id = localStorage.getItem('nitr0s_device_id');
-  if (!id) { id = String(2 + Math.floor(Math.random() * 1000000)); localStorage.setItem('nitr0s_device_id', id); }
+  if (!id) { id = String(0x02000000 + Math.floor(Math.random() * 1000000)); }
 
   ap.arrancar(Number(id));
   restaurar();
   ap.pintar();
   encajar();
   pintar();
+
+  // Sincronizar al abrir y al volver a la app: tener las cosas a mano quiere
+  // decir que estén al día sin que haya que pedirlo.
+  try {
+    await credenciales();
+    await sincronizar('arranque');
+  } catch (e) {
+    avisar('sin credenciales: abre la consola y entra');
+  }
+  setInterval(() => sincronizar('periódico'), 120000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') sincronizar('vuelta');
+  });
 
   addEventListener('resize', () => { encajar(); });
   addEventListener('orientationchange', () => setTimeout(encajar, 100));

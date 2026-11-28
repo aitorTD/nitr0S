@@ -53,9 +53,11 @@ type Config struct {
 }
 
 type Consola struct {
-	cfg  Config
-	db   *store.DB
-	tmpl *template.Template
+	cfg       Config
+	db        *store.DB
+	tmpl      *template.Template
+	webDir    string
+	datasetID uint64
 }
 
 func New(db *store.DB, cfg Config) (*Consola, error) {
