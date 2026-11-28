@@ -26,9 +26,21 @@ o el botón que pregunta si quieres personalizar) y deja configurado:
 | Usuario y contraseña | el que quieras; apúntalo |
 | WiFi | tu SSID, su clave, y **el país correcto** (`ES`) |
 | Zona horaria y teclado | las tuyas |
-| **Activar SSH** | sí, con contraseña o con clave pública |
+| **Activar SSH** | sí, **con clave pública** (ver abajo) |
 
 > El país del WiFi no es un detalle: sin él, la radio puede no levantar.
+
+**SSH con clave pública, y además contraseña de usuario.** La clave, porque
+`desplegar.sh` hace `ssh`, `scp` y otro `ssh` en cada despliegue: con
+contraseña te la pediría tres veces cada vez. Y la contraseña igualmente,
+porque `instalar.sh` hace `sudo` y puede pedírtela; sin ninguna puesta te
+quedarías a medias y sin consola donde arreglarlo.
+
+```sh
+ls ~/.ssh/id_ed25519.pub          # ¿ya tienes una?
+ssh-keygen -t ed25519 -C "nitr0s" # si no
+cat ~/.ssh/id_ed25519.pub         # esto es lo que pega en Imager
+```
 
 **No he podido verificar esta pantalla contra la documentación oficial**, porque
 el sitio de Raspberry Pi bloquea la lectura automática. Los nombres de los
