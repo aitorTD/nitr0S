@@ -105,7 +105,7 @@ def avisos():
     return un_bit(im)
 
 
-if __name__ == '__main__':
+def generar():
     for nombre_fichero, imagen in (
         ('arranque-aparato.png', arranque()),
         ('arranque-aparato-aviso.png', arranque(aviso=AVISOS[1])),
@@ -115,4 +115,8 @@ if __name__ == '__main__':
         ('arranque-avisos.png', avisos()),
     ):
         imagen.save(salida(nombre_fichero))
-        print(nombre_fichero)
+        print('   ', nombre_fichero)
+
+
+if __name__ == '__main__':
+    generar()
