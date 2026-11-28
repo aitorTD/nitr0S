@@ -114,6 +114,17 @@ func (c *Consola) estatico(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	case ".json":
 		w.Header().Set("Content-Type", "application/manifest+json")
+	case ".js":
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	case ".png":
+		w.Header().Set("Content-Type", "image/png")
+	}
+	// El trabajador de servicio se sirve SIN caché del navegador. Si se
+	// quedara guardado, una versión nueva del aparato no llegaría nunca al
+	// móvil: el trabajador viejo seguiría sirviendo el armazón viejo de su
+	// propia caché, y desplegar no cambiaría nada de lo que se ve.
+	if filepath.Base(ruta) == "sw.js" {
+		w.Header().Set("Cache-Control", "no-cache")
 	}
 	_, _ = w.Write(datos)
 }

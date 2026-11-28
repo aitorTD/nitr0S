@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="nitr0S">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/aparato/manifiesto.json">
+<link rel="apple-touch-icon" href="/aparato/icono-apple.png">
+<link rel="icon" href="/aparato/icono-192.png">
 <title>nitr0S</title>
 <style>
   /* Sin adornos: la pantalla es el aparato y ocupa todo. Lo único que hay
@@ -27,10 +33,21 @@
 <p id="aviso"></p>
 <script>
 'use strict';
-// El aparato en el navegador. Táctil, pero NO una interfaz táctil: los gestos
-// se traducen a las MISMAS acciones semánticas que recibirá el Xteink por sus
-// botones. Si aquí se pudiera tocar una fila para elegirla, estaríamos
-// probando una interacción que el aparato nunca va a tener.
+// El aparato en el navegador. Táctil, pero las acciones son las MISMAS que
+// recibirá el Xteink por sus botones: un toque se traduce a una acción
+// semántica, nunca a un gesto que el aparato no pueda producir.
+//
+// Tocar una fila directamente es la excepción, y no es un invento del móvil:
+// el núcleo tiene N0_EV_FILA porque el brief ya la tenía prevista como la
+// selección directa de plan B, y el lanzador y las tres apps la tratan igual
+// vengan de donde vengan. Aquí se usa; en el aparato, con cuatro botones y sin
+// táctil, el mismo evento lo produce la navegación. Las dos cosas acaban en el
+// mismo sitio, que es lo que hace que esto sea el aparato y no una imitación.
+// El mismo nombre que usa sw.js. Son dos ficheros y por eso está dicho en los
+// dos sitios; si dejaran de coincidir, lo único que se pierde es el aviso de
+// versión nueva, no el funcionamiento.
+const CACHE_ARMAZON = 'nitr0s-armazon-v1';
+
 const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LARGO: 9 };
 
 let ap, mem, cv, ctx, escala = 1, offX = 0, offY = 0;
@@ -51,12 +68,16 @@ function encajar() {
 }
 
 let mensaje = '';
+// Un aviso que NO se borra con los mensajes de ir y venir de la
+// sincronización. Solo lo usa el de "hay versión nueva": si "sincronizado" lo
+// tapara, el aviso duraría medio segundo y no se vería nunca.
+let mensajeFijo = '';
 function avisar(txt) {
   if (txt !== undefined) mensaje = txt;
   const el = document.getElementById('aviso');
   // El aparato es VERTICAL (480x800), así que el móvil en vertical es la
   // orientación natural: no hay nada que girar.
-  el.textContent = mensaje;
+  el.textContent = mensajeFijo || mensaje;
 }
 
 // --- Sincronización -----------------------------------------------------------
@@ -67,8 +88,19 @@ function avisar(txt) {
 // derivar del aparato.
 async function credenciales() {
   const id = localStorage.getItem('nitr0s_device_id') || '';
-  const r = await fetch('/aparato/credenciales' + (id ? '?device_id=' + id : ''),
-                        { credentials: 'same-origin' });
+  let r;
+  try {
+    r = await fetch('/aparato/credenciales' + (id ? '?device_id=' + id : ''),
+                    { credentials: 'same-origin' });
+  } catch (e) {
+    // No hay red. Es distinto de "el servidor dice que no", y el aviso tiene
+    // que decir cuál de las dos cosas pasó: si no, al abrir sin cobertura la
+    // app acusa de un problema de credenciales que no existe y manda a entrar
+    // en la consola, que tampoco se puede abrir sin red.
+    const err = new Error('sin red');
+    err.sinRed = true;
+    throw err;
+  }
   if (!r.ok) throw new Error('sin credenciales (HTTP ' + r.status + ')');
   const c = await r.json();
   localStorage.setItem('nitr0s_device_id', String(c.device_id));
@@ -248,11 +280,37 @@ function trasPulsar() {
   if (ap.sinc_pedida()) sincronizar('app');
 }
 
+// Servir de la caché es lo que hace que la app abra sin red, pero también
+// quiere decir que un despliegue nuevo no se usa hasta la siguiente apertura.
+// Que eso pase en silencio sería estar usando una versión vieja sin saberlo,
+// así que se dice. No se recarga solo: podría pasar en mitad de un test a
+// medio responder.
+async function vigilarVersion(bytesEnUso) {
+  if (!('caches' in window)) return;
+  for (let intento = 0; intento < 6; intento++) {
+    await new Promise(r => setTimeout(r, 2000));
+    try {
+      const c = await caches.open(CACHE_ARMAZON);
+      const r = await c.match('/aparato/aparato.wasm');
+      if (!r) continue;
+      const b = new Uint8Array(await r.arrayBuffer());
+      let igual = b.length === bytesEnUso.length;
+      for (let i = 0; igual && i < b.length; i++) if (b[i] !== bytesEnUso[i]) igual = false;
+      if (!igual) {
+        mensajeFijo = 'hay una versión nueva; ciérrala y vuelve a abrirla';
+        avisar();
+        return;
+      }
+    } catch (e) { return; }
+  }
+}
+
 (async () => {
   cv = document.getElementById('pantalla');
   ctx = cv.getContext('2d', { alpha: false });
   const resp = await fetch('aparato.wasm');
-  const { instance } = await WebAssembly.instantiate(await resp.arrayBuffer(), imports);
+  const bytesEnUso = new Uint8Array(await resp.arrayBuffer());
+  const { instance } = await WebAssembly.instantiate(bytesEnUso, imports);
   ap = instance.exports;
   mem = ap.memory;
 
@@ -274,7 +332,9 @@ function trasPulsar() {
     await credenciales();
     await sincronizar('arranque');
   } catch (e) {
-    avisar('sin credenciales: abre la consola y entra');
+    avisar(e && e.sinRed
+      ? 'sin red; lo guardado sigue aquí y se subirá al volver'
+      : 'sin credenciales: abre la consola y entra');
   }
   setInterval(() => sincronizar('periódico'), 120000);
   document.addEventListener('visibilitychange', () => {
@@ -287,6 +347,16 @@ function trasPulsar() {
   cv.addEventListener('touchend', e => { e.preventDefault(); arriba(e); }, { passive: false });
   cv.addEventListener('mousedown', abajo);
   cv.addEventListener('mouseup', arriba);
+
+  // Que se pueda instalar en la pantalla de inicio y abrir sin red. Va al
+  // FINAL a propósito: si el registro falla —navegador viejo, servido sin
+  // HTTPS— el aparato ya está arrancado y funcionando, y lo único que se
+  // pierde es poder abrirlo sin cobertura.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/aparato/sw.js', { scope: '/aparato/' })
+      .then(() => vigilarVersion(bytesEnUso))
+      .catch(() => avisar('no se pudo preparar el uso sin red'));
+  }
 })();
 </script>
 </body>

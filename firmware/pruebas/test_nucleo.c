@@ -585,6 +585,45 @@ static void test_sobre(void) {
 }
 
 
+// --- Acabado: ningún texto se sale del panel ---------------------------------
+//
+// Las pantallas de "no hay nada" y de error llevan FRASES, no etiquetas, y en
+// 480 px de ancho no caben de una línea. Antes se pintaban centradas a su
+// ancho natural, o sea saliéndose por los dos lados a la vez: "Añade cosas
+// desde la consola de la Pi" aparecía cortada al principio Y al final.
+//
+// Se comprueba en las pantallas que son solo texto. En una lista no valdría:
+// la barra de selección invertida pinta hasta el borde a propósito.
+static void test_el_texto_no_se_sale(void) {
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    static const char *SOLO_TEXTO[] = {"vacia", "error", "sin-reloj"};
+    n0_lienzo_t l;
+    n0_vista_t v;
+    for (int mi = 0; mi < n0_n_maquetas; mi++) {
+        const n0_maqueta_t *m = n0_maquetas[mi];
+        for (int si = 0; si < n0_n_muestras; si++) {
+            int interesa = 0;
+            for (size_t k = 0; k < sizeof(SOLO_TEXTO) / sizeof(SOLO_TEXTO[0]); k++)
+                if (strcmp(n0_muestras[si].nombre, SOLO_TEXTO[k]) == 0) interesa = 1;
+            if (!interesa) continue;
+
+            n0_muestras[si].construir(&v);
+            n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            COMPRUEBA(n0_render(&l, &v, m) == N0_VISTA_OK, "%s/%s no se pudo pintar",
+                      m->nombre, n0_muestras[si].nombre);
+            int fuera = 0;
+            for (int16_t y = 0; y < N0_PANEL_ALTO; y++) {
+                for (int16_t x = 0; x < m->margen_x; x++) {
+                    if (n0_leer(&l, x, y)) fuera++;
+                    if (n0_leer(&l, (int16_t)(N0_PANEL_ANCHO - 1 - x), y)) fuera++;
+                }
+            }
+            COMPRUEBA(fuera == 0, "%s/%s pinta %d píxeles en el margen: algo se sale",
+                      m->nombre, n0_muestras[si].nombre, fuera);
+        }
+    }
+}
+
 // --- Acabado: ninguna etiqueta de botón puede salir recortada -----------------
 //
 // Una etiqueta a medias no dice qué hace el botón, y en un aparato cuyo único
@@ -639,6 +678,7 @@ int main(void) {
     test_sha256_vectores();
     test_sobre();
     test_etiquetas_caben();
+    test_el_texto_no_se_sale();
     test_presupuesto_de_memoria();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;

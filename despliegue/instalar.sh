@@ -29,6 +29,17 @@ install -m 0755 "$BIN" /usr/local/bin/nitr0sd
 if [ -f aparato.html ] && [ -f aparato.wasm ]; then
     install -d -o nitr0s -g nitr0s -m 0755 /var/lib/nitr0s/web
     install -m 0644 aparato.html aparato.wasm /var/lib/nitr0s/web/
+    # El resto del armazón: el trabajador de servicio y los iconos, que son lo
+    # que hace que se pueda instalar en la pantalla de inicio y abrir sin red.
+    # Si faltan, el aparato sigue funcionando dentro del navegador, así que no
+    # se aborta la instalación por ellos; se dice y punto.
+    for f in sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png; do
+        if [ -f "$f" ]; then
+            install -m 0644 "$f" /var/lib/nitr0s/web/
+        else
+            echo "AVISO: no llegó $f; no se podrá instalar en la pantalla de inicio"
+        fi
+    done
     echo "aparato del móvil instalado en /var/lib/nitr0s/web"
 fi
 install -m 0644 nitr0sd.service /etc/systemd/system/nitr0sd.service

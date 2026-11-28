@@ -191,19 +191,88 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
 
 }
 
+// Parte un texto en líneas que quepan en ancho_max y las pinta centradas, o
+// solo las cuenta si lienzo es nulo. Devuelve cuántas líneas salen.
+//
+// Hace falta porque los textos de "no hay nada" y de error son FRASES, no
+// etiquetas: "Añade cosas desde la consola de la Pi" no cabe en 480 px, y
+// antes se pintaba centrada a su ancho natural, o sea saliéndose por los dos
+// lados a la vez. Recortarla con puntos suspensivos tampoco valdría: es justo
+// el texto que dice QUÉ HACER, que el brief exige que esté entero.
+//
+// El corte es por espacios. En UTF-8 un 0x20 no puede aparecer dentro de un
+// carácter de varios bytes, así que partir ahí nunca parte un carácter.
+static int lineas_envueltas(n0_lienzo_t *lienzo, const n0_fuente_t *f, int16_t y,
+                            int16_t ancho_max, const char *txt) {
+    if (!txt || !txt[0]) return 0;
+    char linea[192];
+    size_t n_linea = 0;
+    int lineas = 0;
+    const char *p = txt;
+    while (*p) {
+        // Siguiente palabra, con el espacio que la precede.
+        const char *ini = p;
+        if (*p == ' ') p++;
+        while (*p && *p != ' ') p++;
+        size_t n_pal = (size_t)(p - ini);
+        if (n_pal == 0) break;
+
+        if (n_linea + n_pal < sizeof(linea)) {
+            char prueba[192];
+            for (size_t i = 0; i < n_linea; i++) prueba[i] = linea[i];
+            for (size_t i = 0; i < n_pal; i++) prueba[n_linea + i] = ini[i];
+            prueba[n_linea + n_pal] = 0;
+            // Una palabra sola que no quepa se deja igualmente: partirla por
+            // la mitad sería peor que dejar que se recorte al pintarla.
+            if (n_linea == 0 || n0_texto_ancho(f, prueba) <= ancho_max) {
+                for (size_t i = 0; i < n_pal; i++) linea[n_linea + i] = ini[i];
+                n_linea += n_pal;
+                linea[n_linea] = 0;
+                continue;
+            }
+        }
+        // No cabe: se cierra la línea y la palabra abre la siguiente.
+        linea[n_linea] = 0;
+        if (lienzo) {
+            int16_t w = n0_texto_ancho(f, linea);
+            n0_texto_pintar_ancho(lienzo, f, (int16_t)((lienzo->ancho - w) / 2), y,
+                                  linea, ancho_max, N0_TINTA);
+        }
+        y = (int16_t)(y + f->alto_linea);
+        lineas++;
+        n_linea = 0;
+        while (*ini == ' ') ini++;   // la nueva línea no empieza por espacio
+        n_pal = (size_t)(p - ini);
+        if (n_pal >= sizeof(linea)) n_pal = sizeof(linea) - 1;
+        for (size_t i = 0; i < n_pal; i++) linea[i] = ini[i];
+        n_linea = n_pal;
+        linea[n_linea] = 0;
+    }
+    if (n_linea > 0) {
+        linea[n_linea] = 0;
+        if (lienzo) {
+            int16_t w = n0_texto_ancho(f, linea);
+            n0_texto_pintar_ancho(lienzo, f, (int16_t)((lienzo->ancho - w) / 2), y,
+                                  linea, ancho_max, N0_TINTA);
+        }
+        lineas++;
+    }
+    return lineas;
+}
+
 static void bloque_centrado(n0_lienzo_t *l, const n0_maqueta_t *m, int16_t y0, int16_t alto,
                             const char *l1, const char *l2, const char *l3) {
     const char *ls[3] = {l1, l2, l3};
+    const int16_t ancho_max = (int16_t)(l->ancho - 2 * m->margen_x);
+    // Primero se cuenta cuántas líneas salen de verdad, para poder centrar el
+    // bloque entero en vertical; luego se pintan.
     int n = 0;
-    for (int i = 0; i < 3; i++)
-        if (ls[i] && ls[i][0]) n++;
+    for (int i = 0; i < 3; i++) n += lineas_envueltas(NULL, m->f_cuerpo, 0, ancho_max, ls[i]);
     int16_t h = (int16_t)(n * m->f_cuerpo->alto_linea);
     int16_t y = (int16_t)(y0 + (alto - h) / 2 + m->f_cuerpo->ascenso);
     for (int i = 0; i < 3; i++) {
-        if (!ls[i] || !ls[i][0]) continue;
-        int16_t w = n0_texto_ancho(m->f_cuerpo, ls[i]);
-        n0_texto_pintar(l, m->f_cuerpo, (int16_t)((l->ancho - w) / 2), y, ls[i], N0_TINTA);
-        y = (int16_t)(y + m->f_cuerpo->alto_linea);
+        int usadas = lineas_envueltas(l, m->f_cuerpo, y, ancho_max, ls[i]);
+        y = (int16_t)(y + usadas * m->f_cuerpo->alto_linea);
     }
 }
 

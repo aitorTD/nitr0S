@@ -188,20 +188,26 @@ renderizador, lanzador, árbitro, almacén y las tres apps— a WebAssembly, y
 `wasm/aparato.html` lo hospeda **a pantalla completa y táctil**, sin un solo
 adorno alrededor: lo que se ve es el framebuffer real de 480×800 y 1 bit.
 
-### Táctil, pero no una interfaz táctil
+### Táctil, con las acciones del aparato
 
-El Xteink **no tiene pantalla táctil**, así que si aquí se pudiera tocar una
-fila para elegirla estaríamos probando una interacción que el aparato nunca va
-a tener. Los gestos se traducen a las **mismas acciones semánticas** que
-recibirá por sus botones:
+El Xteink **no tiene pantalla táctil**: tiene botones. Así que los gestos no
+se inventan, se traducen a las **mismas acciones semánticas** que el aparato
+recibirá por los suyos:
 
 | Gesto | Acción |
 | --- | --- |
 | Tocar una etiqueta de la barra inferior | Esa acción |
-| Tocar el cuerpo | Elegir |
+| Tocar una fila | Seleccionarla y elegirla (`N0_EV_FILA`) |
 | Arrastrar arriba o abajo | Siguiente o anterior, **tantas filas como dé el arrastre** |
 | Deslizar a la derecha | Atrás |
 | Mantener pulsado | Elegir largo |
+
+Tocar una fila directamente es la única que no sale de un botón, y **no es un
+invento del móvil**: el núcleo tiene `N0_EV_FILA` porque la selección directa
+ya estaba prevista como plan B, el lanzador y las tres apps la tratan igual
+venga de donde venga, y en el aparato el mismo evento lo produce la
+navegación con los cuatro botones. Las dos entradas acaban en el mismo sitio,
+que es lo que hace que esto sea el aparato y no una imitación.
 
 **Las zonas de la barra las dice el firmware**, no se inventan en JavaScript:
 la página pregunta al núcleo cuántas acciones tiene la pantalla actual y
@@ -219,7 +225,7 @@ el aparato, cambia en el móvil, porque es el mismo código.
 No hace falta Emscripten. El núcleo no toca el sistema operativo —no abre
 ficheros, no reserva memoria, no mira el reloj por su cuenta—, así que lo único
 que le falta en un navegador son unas 200 líneas de `wasm/libc.c` y tres
-cabeceras que declaran exactamente lo que usa. El módulo entero pesa **37 KB**,
+cabeceras que declaran exactamente lo que usa. El módulo entero pesa **55 KB**,
 fuentes incluidas.
 
 Lo que entra por la costura, igual que en el aparato entrará por la capa de
@@ -252,6 +258,39 @@ pone la red. La app no sabe nada de sobres ni de `fetch`.
 `pruebas/e2e_movil.sh` lo comprueba entero: levanta un servidor limpio, escribe
 tres ítems desde la consola web, carga el móvil, y verifica **en los píxeles**
 que la lista llegó.
+
+### Se instala en la pantalla de inicio y abre sin red
+
+El aparato de verdad es offline-first: guarda en su tarjeta y sincroniza
+cuando puede. Una versión web que se quedara en blanco sin cobertura no sería
+el mismo aparato, sería una página que lo imita cuando hay wifi. Así que
+`/aparato/` trae **manifiesto, iconos y trabajador de servicio**: se añade a
+la pantalla de inicio, abre a pantalla completa sin barra de navegador, y
+arranca sin red con lo último que tenía.
+
+La regla del trabajador es corta: el armazón —página, `.wasm`, iconos— se
+sirve de la caché y se refresca por detrás; **todo lo que sean datos o
+identidad va siempre a la red y no se guarda nunca**. Servir operaciones
+viejas como si fueran de ahora sería mentir sobre el estado de la
+sincronización, que es justo lo que la app de Estado existe para no hacer.
+
+Servir de la caché tiene una consecuencia que hay que decir: **un despliegue
+nuevo no se usa hasta la siguiente apertura**. Que eso pasara en silencio
+sería estar usando una versión vieja sin saberlo, así que al arrancar la
+página compara los bytes con los que arrancó con los que haya quedado en la
+caché y, si no coinciden, avisa: «hay una versión nueva; ciérrala y vuelve a
+abrirla». No se recarga sola, que podría pasar en mitad de un test a medio
+responder.
+
+El icono es el propio aparato —un panel vertical con sus filas y su barra de
+selección invertida— y no un logotipo: la fase visual está sin hacer, y
+dibujar una marca ahora sería decidirla por la puerta de atrás.
+
+Las pruebas de `servidor/internal/consola/aparato_test.go` comprueban contra
+el directorio de verdad que **el armazón entero se sirve**, con sus tipos de
+contenido, que el trabajador se sirve sin caché de navegador —si se guardara,
+un despliegue no llegaría nunca al móvil—, que todo lo que el manifiesto y el
+trabajador prometen existe, y que nada de ello se sirve sin sesión.
 
 ### El `.wasm` está en el repositorio a propósito
 

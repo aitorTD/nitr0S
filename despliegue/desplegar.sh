@@ -38,9 +38,20 @@ else
 fi
 [ -f "$RAIZ/firmware/wasm/aparato.wasm" ] || { echo "falta firmware/wasm/aparato.wasm" >&2; exit 1; }
 
+# Todo lo que sirve /aparato/. Se listan uno a uno y se comprueba que estén:
+# un glob silencioso dejaría el móvil sin icono o sin el trabajador de
+# servicio y el fallo solo se vería al instalarlo en la pantalla de inicio.
+WEB="aparato.html aparato.wasm sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png"
+RUTAS_WEB=""
+for f in $WEB; do
+    [ -f "$RAIZ/firmware/wasm/$f" ] || { echo "falta firmware/wasm/$f" >&2; exit 1; }
+    RUTAS_WEB="$RUTAS_WEB $RAIZ/firmware/wasm/$f"
+done
+
 echo "== copiando =="
 scp "/tmp/nitr0sd-$SUF" "$RAIZ/despliegue/nitr0sd.service" "$RAIZ/despliegue/instalar.sh" "$DESTINO:~/"
-scp "$RAIZ/firmware/wasm/aparato.html" "$RAIZ/firmware/wasm/aparato.wasm" "$DESTINO:~/"
+# shellcheck disable=SC2086
+scp $RUTAS_WEB "$DESTINO:~/"
 
 echo "== instalando =="
 ssh -t "$DESTINO" "chmod +x ~/instalar.sh && sudo ~/instalar.sh ~/nitr0sd-$SUF"

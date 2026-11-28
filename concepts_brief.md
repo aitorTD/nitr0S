@@ -484,6 +484,26 @@ Lo que sí hace es **confirmar la corrección 2 desde fuera**: el precedente má
 
 ---
 
+### 15. El aparato en el móvil (decidido el 28-11-2026)
+
+**15.1. Qué es.** El mismo núcleo en C —gfx, árbol de vista, fuentes, renderizador, lanzador, árbitro, almacén, sincronización y las tres apps de v1— compilado a WebAssembly y servido desde la Pi en `/aparato/`. No es una reimplementación parecida ni una maqueta: **son los mismos ficheros `.c`** que irán en el Xteink. Si una pantalla cambia en el aparato, cambia en el móvil, porque es el mismo código.
+
+**15.2. Por qué no contradice el objetivo del proyecto.** El objetivo es *dejar el móvil en el coche*, no prohibirlo. Lo que nitr0S no quiere es **depender** del móvil: para aprovisionar, para funcionar o para que la app de tests exista. Nada de eso cambia. Esto es la misma herramienta en un sitio más, para los ratos en que el aparato no está encima, igual que la consola de la Pi ya lo era desde el escritorio. Lo que sí hace es dar un sitio donde probar todas las pantallas a diario, con el aparato todavía sin llegar.
+
+**15.3. Es OTRO aparato, no una copia del mismo.** Tiene su propio `device_id` y su propio registro de operaciones, y sincroniza como un cliente más. Dos clientes con el mismo identificador generarían operaciones distintas con el mismo `op_id` y corromperían el registro: **la duplicación tenía que ser de comportamiento, no de identidad.**
+
+**15.4. Táctil, con las acciones del aparato.** El Xteink no tiene pantalla táctil: tiene cuatro botones. Los gestos se traducen a las mismas acciones semánticas que el aparato recibirá por los suyos. La única entrada que no sale de un botón es **tocar una fila**, y no es un invento del móvil: es la selección directa que este documento ya tenía prevista como plan B. El núcleo la expone como `N0_EV_FILA`, el lanzador y las tres apps la tratan igual venga de donde venga, y en el aparato el mismo evento lo produce la navegación con los botones. Las dos entradas acaban en el mismo sitio.
+
+**15.5. Offline-first también aquí.** El aparato de verdad guarda en su tarjeta y sincroniza cuando puede. Una versión web que se quedara en blanco sin cobertura no sería el mismo aparato, sería una página que lo imita cuando hay wifi. Por eso `/aparato/` se instala en la pantalla de inicio y arranca sin red. La regla es corta: **el armazón se sirve de la caché; los datos y la identidad van siempre a la red y no se guardan nunca.** Servir operaciones viejas como si fueran de ahora sería mentir sobre el estado de la sincronización, que es justo lo que la app de Estado existe para no hacer.
+
+**15.6. Lo que esto obliga a decir en voz alta.** Servir de la caché significa que **un despliegue nuevo no se usa hasta la siguiente apertura**. Que eso pasara en silencio sería estar usando una versión vieja sin saberlo, así que la página compara los bytes con los que arrancó contra los que quedaron en la caché y avisa cuando difieren. Es el mismo criterio del §13: el aparato no finge saber lo que no sabe, y tampoco finge estar al día cuando no lo está.
+
+**15.7. Autorización.** Va detrás de la **misma sesión de consola**, y pide sus credenciales a `/aparato/credenciales`. Quien puede entrar en la consola puede dar de alta un cliente, que en un sistema de un solo usuario es exactamente el criterio correcto. Tener el enlace no basta.
+
+**15.8. Lo que NO es.** No es un sustituto del aparato ni una vía de aprovisionamiento: el canal de entrada del Xteink sigue siendo la tarjeta microSD y solo la tarjeta. No es tampoco una interfaz táctil de diseño propio: si alguna vez necesitara gestos que el aparato no puede producir, dejaría de ser el mismo sistema y habría que decidirlo aquí, no en el JavaScript.
+
+---
+
 ## Objetivos y no objetivos
 
 ### Objetivos de v1
