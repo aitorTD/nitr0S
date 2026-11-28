@@ -88,20 +88,43 @@ investigar: grabar son cinco minutos.
 
 ```sh
 sudo apt update && sudo apt full-upgrade -y
-
-# Menos escrituras en la tarjeta, que es lo que mata a las Pi.
-sudo apt install -y log2ram || true     # si no está en los repos, no pasa nada
 sudo systemctl disable --now triggerhappy 2>/dev/null || true
-
-# Swap fuera: con 1 GB y SQLite en la tarjeta, hace más daño que bien.
-sudo dphys-swapfile swapoff && sudo systemctl disable --now dphys-swapfile
 ```
 
-Las dos últimas salen del punto **B11** del brief, sobre que ninguno de los dos
-lados tiene copia de seguridad y el lado con el almacenamiento más débil es el
-que manda.
+### La swap: mirar antes de tocar
 
-**Comprobación:** `free -h` ya no muestra swap.
+El objetivo es **reducir escrituras en la microSD**, que es lo que mata a las
+Pi, y sale del punto **B11** del brief: ninguno de los dos lados tiene copia de
+seguridad, y el lado con el almacenamiento más débil es el que manda.
+
+Pero eso solo aplica si la swap vive **en la tarjeta**. Mira primero qué tienes:
+
+```sh
+swapon --show
+```
+
+| Lo que ves | Qué es | Qué hacer |
+| --- | --- | --- |
+| `/dev/zram0` | **RAM comprimida.** No toca la tarjeta nunca | **Déjalo.** Quitarlo solo resta memoria efectiva |
+| Un fichero (`/var/swap`, `/swapfile`) | Swap en la microSD | Apagarlo |
+| Nada | No hay swap | Nada que hacer |
+
+Si es un fichero, y según la imagen:
+
+```sh
+# Imágenes con dphys-swapfile (las clásicas):
+sudo dphys-swapfile swapoff && sudo systemctl disable --now dphys-swapfile
+
+# Si ese comando no existe, es un swapfile de systemd:
+sudo swapoff -a
+sudo systemctl mask swap.target 2>/dev/null || true
+```
+
+> Una pista para distinguirlas sin mirar: una swap de un tamaño parecido al de
+> la RAM es casi siempre **zram**. `dphys-swapfile` ponía por defecto bastante
+> menos.
+
+**Comprobación:** `swapon --show` muestra lo que esperabas, y nada más.
 
 ---
 
