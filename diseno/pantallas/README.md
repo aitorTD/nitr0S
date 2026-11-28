@@ -74,42 +74,117 @@ eso se debe el aire de panel de instrumentos, sin añadir ni un adorno.
 números que son el dato de la pantalla. Un número grande con gracias se lee de
 lejos mejor que uno geométrico.
 
-## Iconos: una retícula de 16 × 16
+## Iconos: dibujados, no pixelados
 
-Todos los iconos se dibujan en **16 × 16 puntos** y se pintan a ×4 (64 px en el
-panel). No es nostalgia: el logo es matricial, y un icono vectorial suavizado
-al lado cantaría. Todo el aparato habla el mismo idioma de puntos.
+Todos los iconos se dibujan sobre una **retícula de 64 unidades**, con **un
+solo grosor de trazo —4 de 64— para los seis**. Se componen a ×6 y se reducen
+antes de umbralizar, así que las curvas son curvas.
 
-A 217 PPI un punto mide 0,47 mm y el icono entero 7,5 mm: se distingue de un
-vistazo y de lejos, que es como se mira algo que llevas en el bolsillo.
+Antes se escribían como una matriz de **16 × 16 ampliada ×4**. Esa decisión
+venía del logo, que es Geist Pixel y sí es matricial, y arrastraba al inicio
+entero a una estética de hace treinta años. No hacía falta: el panel tiene
+217 PPI, así que un trazo de 1 px mide 0,12 mm y una diagonal se escalona eso
+mismo, que no se ve. **Un panel de un bit no obliga a dibujar en píxeles
+gordos; solo obliga a que cada punto acabe en negro o en blanco.**
 
-Están en `iconos.py`, como 16 cadenas de 16 caracteres, para poder cambiarlos
-sin herramientas. El manifiesto de app ya reserva el campo `icon` apuntando a
-un `.1bpp` (§ del documento de manifiesto); **lo que faltaba era el tamaño, y
-esta es la propuesta: 16 × 16.**
+El logo sigue siendo matricial y sigue estando bien: es otra pantalla, dura dos
+segundos y el grano es ahí el efecto que se busca.
+
+Un solo grosor de trazo no es un detalle: es lo que hace que una fila de iconos
+se lea como un juego y no como seis dibujos sueltos.
+
+Están en `iconos.py`, uno por función. El manifiesto de app ya reserva el campo
+`icon` apuntando a un `.1bpp` (§ del documento de manifiesto); **lo que faltaba
+era el tamaño, y esta es la propuesta: 64 × 64.**
+
+## Pesos de tinta
+
+No hay paleta, así que lo que ordena una pantalla son los **pesos**, y hay tres:
+
+| Peso | Cuánto | Dónde |
+| --- | --- | --- |
+| pelo | 1 px | las reglas |
+| trazo | 4 de 64 | los iconos, todos el mismo |
+| macizo | relleno | **solo** el foco de la rejilla |
+
+Tres pesos usados siempre igual es lo que separa un bitonal diseñado de uno
+barato. Si algo pide un cuarto peso, casi siempre lo que pide es menos cosas.
+
+## Dos columnas, nunca una tercera
+
+| Borde | x | Qué se alinea ahí |
+| --- | --- | --- |
+| **Estructura** | 20 / 460 | las reglas y el ancho que ocupa la rejilla |
+| **Columna** | 32 / 448 | toda la tinta que se lee: hora, carga, fecha, tiempo, viñetas, y las tabletas de los extremos de la rejilla |
+
+Son dos y hacen cosas distintas: la columna dice **dónde empieza lo que se
+lee**, la estructura dice **dónde acaba la banda**. Si midieran lo mismo, la
+regla dejaría de separar y pasaría a subrayar.
+
+La pantalla 02 tenía cuatro bordes izquierdos —24, 26, 32 y 108— y ninguno a
+propósito. Eso no se ve de uno en uno: se ve todo junto, y es lo que hace que
+una pantalla parezca hecha a ojo.
+
+**Los iconos se alinean por su tinta, no por su retícula.** Cada forma deja un
+aire distinto dentro de sus 64 unidades: la nube ocupa de la 11 a la 59, el sol
+de la 6 a la 58, la campana de la 12 a la 52. Pegadas por la esquina de la
+retícula, sus bordes visibles caen en sitios distintos y la columna se descuadra
+sin que se vea por qué. Es el margen óptico de toda la vida, aplicado a dibujos.
+
+## Bandas
+
+Una pantalla se divide en bandas separadas por reglas, y **el aire que sobra
+vive dentro de una banda, nunca entre dos**. Un hueco dentro de una banda se
+lee por lo que es —sitio reservado para lo que hoy no hay—; el mismo hueco
+suelto entre dos bloques se lee como descuido.
+
+## Los dos filos del marco
+
+**El marco lleva las lecturas de máquina; el área de dentro lleva el
+contenido.** Es la división que de verdad ordena la pantalla: lo que el aparato
+sabe de sí mismo —hora, carga, cuándo sincronizó— no es del día, y no debería
+ocupar sitio en el día.
+
+| Filo | y | Qué lleva |
+| --- | --- | --- |
+| Arriba | 13 | hora tras el corchete izquierdo, carga antes del derecho |
+| Abajo | 787 | la línea de sincronización, centrada entre los dos corchetes |
+
+Las dos van **a la altura de los corchetes**, no flotando por encima o por
+debajo. Así dejan de ser texto suelto y pasan a ser parte del marco: placas,
+como las de un instrumento. El sitio ya dice lo que son.
+
+**Dos lecturas en los extremos de la misma línea miden lo mismo.** El cuerpo de
+la cápsula de la batería se calcula a partir del alto de los guarismos del
+reloj, no a ojo: si una de las dos pesara más, parecería más importante sin
+serlo.
 
 ## Motivos
 
-**El marco de esquinas.** Corchetes en las cuatro esquinas y dos tics en los
-laterales. Es el único adorno y hace dos cosas de verdad: dice dónde acaba el
-área útil —en un panel sin bisel visible eso no es evidente— y le da al aparato
-una cara propia que no cuesta ni un gramo de legibilidad.
+**El marco de esquinas.** Corchetes en las cuatro esquinas, y nada más. Es el
+único adorno y hace dos cosas de verdad: dice dónde acaba el área útil —en un
+panel sin bisel visible eso no es evidente— y le da al aparato una cara propia
+que no cuesta ni un gramo de legibilidad. Llevaba además dos tics a media
+altura en los costados; se han quitado, porque con los corchetes el área ya
+está dicha y repetirlo era el adorno de más.
 
 **La inversión es el acuse de recibo.** Lo que tiene el foco se pinta en
 negativo. Es lo más barato que admite un e-ink y ya es el idioma del aparato en
 las listas.
 
-**El aire es silencio, no falta.** Un bloque pegado a un borde deja un agujero
-en el centro y parte la pantalla en dos; centrado en el espacio libre, el mismo
-hueco se lee como calma. Las pantallas de este archivo centran sus bloques.
+**El aire es silencio, pero solo si es uno.** Un hueco grande se lee como
+calma; dos huecos, uno encima y otro debajo del mismo bloque, se leen como
+descuido. Así que el aire sobrante **no se reparte**: se junta en un solo
+silencio y se pone donde separa dos cosas distintas.
 
 ## Reglas que no se negocian
 
 Salen del §13 del brief y son las que separan una pantalla bonita de una buena:
 
 1. **Ninguna pantalla te deja sin saber qué pasa.** Si el aparato sabe algo
-   —que el reloj no está ajustado, que el tiempo es de hace seis horas, que
-   lleva un día sin sincronizar—, lo dice.
+   —que el tiempo es de hace seis horas, que lleva un día sin sincronizar—, lo
+   dice. **Una vez.** Decir lo mismo en dos sitios de la misma pantalla no es
+   el doble de honrado; es ruido, y el ruido acaba tapando lo que sí es nuevo.
 2. **Nada se recorta en silencio.** Si un texto no cabe, se arregla el reparto
    o se acorta el texto; no se tapa con puntos suspensivos.
 3. **Un vocabulario.** Lo mismo se llama igual en el aparato y en la consola.
@@ -205,7 +280,7 @@ queda ahí.
 
 # 02 — Inicio
 
-**Propuesta.** Del boceto del 28-11-2026.
+**Propuesta.** Del boceto del 28-11-2026, rehecha el 29-11-2026.
 
 ![Inicio](inicio-aparato.png)
 
@@ -214,51 +289,135 @@ clima de Granada, fecha actual, lista de recordatorios —no la de la compra—,
 rejilla de iconos de apps donde el foco invierte los colores, y abajo la
 sincronización.
 
+## Por qué se rehízo
+
+Van dos pasadas sobre el boceto. La **primera** arregló por qué la pantalla
+parecía de hace treinta años; la **segunda** se llevó la máquina al marco,
+rehízo el bloque de fecha y tiempo y volvió a dibujar los tres iconos del
+tiempo. Cada decisión está abajo con su motivo.
+
+Lo que fallaba en la primera propuesta no era una cosa, eran seis, y ninguna
+era cuestión de gusto:
+
+1. **Los seis iconos eran matrices de 16 × 16 ampliadas ×4.** Es el motivo más
+   ruidoso de los seis, y está contado arriba, en el sistema.
+2. **Cuatro cajas idénticas de 2 px** alrededor de cuatro iconos. Si todo pesa
+   lo mismo, no manda nada.
+3. **La batería medía 46 × 22, con pared de 2, borne de 5 y las esquinas en
+   ángulo recto.** Eso es una batería de barra de tareas de los noventa.
+4. **Cinco cadenas en versalitas espaciadas en una sola pantalla**: condición,
+   vacío de recordatorios, nombre del foco, pie y `SIN AJUSTAR`. Una pantalla
+   así no parece un aparato, parece una plantilla.
+5. **Arriba iba todo apretado en 250 px y abajo sobraba aire**, repartido en
+   dos huecos en vez de uno.
+6. **Cuatro bordes izquierdos distintos** —24, 26, 32 y 108— y ninguno a
+   propósito. Es el que menos se ve de uno en uno y el que más se nota todo
+   junto.
+
 ## El reparto
+
+Dos columnas (32 / 448 para la tinta, 20 / 460 para la estructura), los dos
+filos del marco para la máquina, y cuatro bandas separadas por dos reglas.
 
 | Zona | Dónde | Qué lleva |
 | --- | --- | --- |
-| Marco | todo el borde | corchetes de 34 × 3 px a 12 px del borde, tics laterales alineados con la rejilla |
-| Hora y batería | y 44–80 | hora en Michroma 30; medidor de batería arriba a la derecha |
-| Tiempo | y 112–190 | icono 64 px, temperatura en Cantata One 62, condición en Michroma 17 espaciada |
-| Fecha | y 212 | Cantata One 27 |
-| Regla | y 262 | 1 px de margen a margen |
-| Recordatorios | y 284–400 | hasta tres pendientes, Cantata One 25, viñeta de 14 px |
-| Rejilla | centrada en lo que queda | 4 columnas de 101 px, hueco de 12 |
-| Nombre del foco | bajo la rejilla | Michroma 18 espaciada |
-| Sincronización | y 742 | Michroma 15 espaciada, centrada |
+| Marco | las cuatro esquinas | corchetes de 30 × 2 px a 12 px del borde |
+| Hora | filo de arriba, y 13, desde x 50 | Michroma 16, 24 h |
+| Carga | filo de arriba, y 13, hasta x 430 | cápsula del alto de los guarismos del reloj, número en Michroma 16 |
+| Fecha | centro en y 100 | Cantata One 28 |
+| Tiempo | centro en y 180 | icono de 64 px y temperatura en Cantata One 60, apoyados en 32; condición en Michroma 14 y antigüedad en Michroma 12, apoyadas en 448; las cuatro sobre la línea base de la cifra |
+| Regla | y 252 | 1 px, de 20 a 460 |
+| Recordatorios | y 278, paso 42 | hasta tres pendientes, Cantata One 25, viñeta de 12 px |
+| Regla | y 562 | cierra la banda de recordatorios por su pie |
+| Rejilla | tabletas de 78 px, de 32 a 448 | anclada abajo, pie en y 716 |
+| Nombre del foco | centro en y 700 | Cantata One 22, caja baja |
+| Sincronización | filo de abajo, y 787 | Michroma 11 espaciada, centrada |
 
 ## Decisiones, y por qué
 
-### La batería es un medidor, no un «%»
+### La fecha va encima del tiempo
+
+Lo que te orienta al encender es **qué día es**; el tiempo es una consulta.
+Antes la fecha caía debajo del tiempo, entre él y la regla, y acababa siendo lo
+último que se leía de las tres cosas de arriba.
+
+### La hora y la carga se van al filo de arriba
+
+Estaban dentro del área de contenido, la hora en Michroma 28 y el medidor a su
+derecha, ocupando los primeros 80 px de la pantalla. Ahora van **a la altura de
+los corchetes de arriba**: la hora justo después del corchete izquierdo, la
+carga justo antes del derecho, **y las dos del mismo tamaño** —el cuerpo de la
+cápsula sale del alto de los guarismos del reloj, no de un número a ojo—.
+
+Es la misma idea que la línea de sincronización de abajo, y ahora el marco
+tiene una regla entera: **lleva las lecturas de máquina, y el área de dentro
+lleva el contenido**. Un dato que no es del día deja de ocupar sitio en el día.
+
+Lo que se pierde: la hora baja de 28 a 16. Es un reloj que se consulta, no el
+dato principal de la pantalla; a 16 px en Michroma sobre 217 PPI se lee de
+sobra a distancia de bolsillo.
+
+**Sigue siendo 24 h y con el cero delante:** `03:07`, no `3:07`. En un aparato
+sin am/pm «3:07» obliga a adivinar, y además el bloque baila de ancho cada vez
+que el reloj cruza las diez, que en una barra fija se nota.
+
+**Y ya no lleva asterisco.** La propuesta original marcaba el reloj dudoso con
+un `*` y un `SIN AJUSTAR` debajo: dos elementos más en la esquina más leída de
+la pantalla, para un estado que **ya se dice abajo**. Si el reloj no está
+ajustado es porque no se ha sincronizado, y eso es exactamente lo que pone el
+pie: `SIN SINCRONIZAR DESDE AYER`. Sigue cumpliéndose la regla de «si el
+aparato sabe algo, lo dice»; lo que se quita es decirlo dos veces.
+
+### La batería es un medidor, y cuando está baja se invierte de verdad
 
 ![Degradado](inicio-degradado.png)
 
-Dos razones, las dos medidas. El signo de porcentaje de Michroma es un glifo de
-quebrado: mide 28 px a cuerpo 15, casi el doble que un dígito, y a ese tamaño
-se lee «⁰/o». Y un medidor dice de un vistazo lo que un número obliga a leer.
-El número se queda al lado, porque el boceto lo pide y porque «queda poca» no
-es lo mismo que «queda un 11».
+Sigue siendo un medidor y no un «%», por lo de siempre: el signo de porcentaje
+de Michroma es un glifo de quebrado que mide 28 px a cuerpo 15 —casi el doble
+que un dígito— y a ese tamaño se lee «⁰/o». El número se queda al lado, porque
+«queda poca» no es lo mismo que «queda un 11».
 
-**Por debajo del 15 % el cuerpo se invierte.** Una batería baja que se ve igual
-que una llena es un aviso que no avisa.
+La forma pasa a **cápsula de 38 × 17**, con las esquinas redondeadas y el borne
+apenas insinuado.
 
-### El reloj dice cuándo no es de fiar
-
-El boceto pide un reloj que se ajusta al sincronizar. Eso implica que **entre
-sincronizaciones puede no estar ajustado**, y el aparato ya lo sabe: tiene un
-estado de reloj dudoso desde el último apagón.
-
-Esconder la hora sería peor —el aparato sabe algo y no lo dice— y enseñarla
-como si tal cosa sería mentir. Así que se enseña **marcada**: un asterisco y
-`SIN AJUSTAR` debajo, que es la forma más barata de decir la verdad donde no
-cabe una frase.
+Y se corrige un fallo de la versión anterior. Rellenaba el cuerpo de negro por
+debajo del 15 %, **y un cuerpo negro es justo lo que se ve con la batería
+llena**: el aviso se parecía a lo contrario de lo que avisaba. Ahora se
+invierte de verdad —cápsula maciza y la carga sacada en blanco— y no se parece
+a ningún otro estado del medidor.
 
 ### El tiempo siempre lleva su edad cuando es viejo
 
 El tiempo llega de la Pi al sincronizar, así que **siempre es una copia de hace
 un rato**. Si tiene más de dos horas, la condición lo dice: `LLUVIA · HACE 6 H`.
 Un aparato que enseña 4° sin matizar está afirmando algo que no sabe.
+
+### El tiempo: el dato a un lado, la etiqueta al otro
+
+Era una ele —icono a la izquierda, temperatura arriba a la derecha, condición
+debajo de la temperatura—. Esa forma dejaba un agujero bajo el icono, metía un
+cuarto borde izquierdo y dejaba media pantalla vacía justo donde sobra sitio.
+
+Ahora la fila va **de borde a borde de la columna**: icono y temperatura
+apoyados en 32, condición y antigüedad apoyadas en 448, las cuatro piezas sobre
+**la línea base de la cifra**. Es el reparto de un panel de instrumentos: la
+medida a un lado, de qué es al otro. La etiqueta apoyada en la base y no
+centrada es el recurso clásico de dato grande con unidad pequeña; centrada, se
+queda flotando a media altura de una cifra que la triplica.
+
+**La antigüedad baja a su propia línea y pierde el punto medio.** `LLUVIA ·
+HACE 6 H` en una sola línea no cabía: con `NUBLADO · HACE 12 H` se iba **78 px
+fuera** de la columna. Y encadenar dos datos con un separador es lo que se hace
+cuando no se ha decidido la jerarquía. Aquí está decidida: la condición es lo
+que pasa, la antigüedad es cuánto hay que fiarse.
+
+### La fecha la mide el día más largo del año, no el de la maqueta
+
+Iba en Cantata One 31, y a ese cuerpo **«miércoles 24 de septiembre» mide 444
+px de los 416 que tiene la columna**: se salía, y en la maqueta no se veía
+porque diciembre y viernes son cortos. A 28 el peor día del año mide 401 y
+quedan 15 px. El renderizador avisa por consola si alguna vez no cabe, porque
+la regla dice que nada se recorta en silencio.
 
 ### Los recordatorios son los pendientes
 
@@ -268,36 +427,115 @@ Se muestran hasta tres **pendientes**, y cuántos quedan fuera. Uno ya hecho le
 quita el sitio a uno que falta, y esta pantalla se mira de pasada para saber
 qué queda, no para repasar lo cumplido.
 
-Y hay **dos vacíos distintos**, porque son dos cosas distintas: `NADA PENDIENTE
-HOY` cuando no había nada, y `TODO HECHO HOY` cuando lo había y está hecho.
+Y hay **dos vacíos distintos**, porque son dos cosas distintas: «Nada pendiente
+hoy» cuando no había nada, y «Todo hecho hoy» cuando lo había y está hecho.
 Resolver las dos con el mismo texto sería cómodo y sería mentira.
 
-### La rejilla no lleva nombre en cada celda; lo lleva el foco
+Los dos vacíos y el «y 2 más» iban en versalitas espaciadas; ahora van en
+Cantata de caja baja, como todo lo que en esta pantalla es lengua. Las
+versalitas espaciadas bajan de cinco sitios a dos, y los dos que quedan
+—condición y pie— son lecturas de máquina.
+
+### La rejilla no lleva cajas: lleva una tableta bajo el foco
 
 ![Foco](inicio-foco.png)
 
-El boceto dibuja cuadrados pelados. Al intentar ponerle nombre a cada uno salió
-un conflicto real y medible: la celda de cuatro columnas deja **93 px** de
-hueco y `RECORDATORIOS` mide **167 px** al cuerpo más pequeño que todavía se
-lee. Las salidas eran recortarlo —una etiqueta a medias no dice qué app es— o
-rebautizar la app solo en esta pantalla, que es justo lo que prohíbe la regla
-del vocabulario único.
+Antes los cuatro iconos iban dentro de cuatro cajas iguales de 2 px y el foco
+se resolvía rellenando la suya. Cuatro cajas idénticas es el kit de tarjetas de
+cualquier panel: todo pesa lo mismo, así que no manda nada. Ahora **las cajas
+desaparecen** y la única mancha de tinta maciza de la pantalla es el foco: una
+tableta de 78 px. Menos tinta que la celda entera de la versión anterior, que
+en e-ink es menos refresco y menos fantasma. Manda una cosa y el resto calla.
 
-También se probó a **dos columnas**: ahí el nombre cabe, pero el bloque mide
-504 px de alto y **no entra** bajo el resto de la pantalla.
+**La fila se mide por las tabletas, no por celdas.** La primera empieza en 32 y
+la última acaba en 448, así que la fila de iconos ocupa exactamente la misma
+columna que la fecha y las viñetas. Antes los iconos iban centrados en celdas
+de 101 px y la fila quedaba metida hacia dentro respecto del texto, sin que
+nada lo pidiera.
 
-Así que el nombre sale de la celda y se pone **una vez, el del foco**, a cuerpo
-legible. La rejilla queda como la dibujaste, no hay recortes, no hay dos
-vocabularios, y se gana lo que una cuadrícula de iconos nunca da sola: saber con
-certeza qué es lo que estás mirando.
+El nombre va **una vez, el del foco**, y en Cantata de caja baja: «Listas», no
+`L I S T A S`. El boceto dibuja cuadrados pelados; al intentar ponerle nombre a
+cada uno salió un conflicto real y medible: la celda de cuatro columnas deja
+**93 px** de hueco y `RECORDATORIOS` mide **167 px** al cuerpo más pequeño que
+todavía se lee. Las salidas eran recortarlo —una etiqueta a medias no dice qué
+app es— o rebautizar la app solo en esta pantalla, que es justo lo que prohíbe
+la regla del vocabulario único. También se probó a **dos columnas**: ahí el
+nombre cabe, pero el bloque mide 504 px de alto y **no entra**.
 
-El bloque se alinea por el centro del espacio libre, así que pasar de una fila a
-dos no mueve el pie ni descoloca nada.
+**El bloque se ancla por abajo y crece hacia arriba**, con el pie en y 716. Así
+el nombre del foco no se mueve aunque la rejilla pase a dos filas.
 
-### La sincronización se dice en claro
+### «Estado» deja de ser una batería y pasa a ser un cuadrante
+
+La batería ya está arriba a la derecha. Dos dibujos de la misma cosa en la
+misma pantalla es una pista falsa: invita a pensar que la app es *la batería*.
+Un cuadrante con su aguja dice «cómo va el aparato», que es lo que la app
+enseña, y habla el mismo idioma de panel de instrumentos que el marco.
+
+### Los iconos del tiempo, dibujados pieza a pieza
+
+Eran tres formas planas: un anillo con ocho palos iguales, una mancha con borde
+y la misma mancha con tres rayas inclinadas debajo.
+
+* **El sol.** Ocho palos de grosor constante alrededor de un anillo no es un
+  sol: es una rueda de bicicleta. Los rayos pasan a **cuña** —anchos donde
+  nacen, afilados donde acaban—, que es lo que le da dirección hacia afuera y
+  hace que se lea como luz.
+* **La nube.** Un contorno pelado dice «nube» y nada más. Lo que hace que una
+  nube parezca dibujada y no recortada son **las líneas de dentro**, donde un
+  lóbulo monta sobre otro. No están dibujadas a mano: se contornea cada lóbulo
+  por separado y se deja solo el trozo que cae dentro del interior de la
+  silueta y por encima de la base. Lo que queda es exactamente el arco por el
+  que ese lóbulo asoma sobre los demás.
+* **La lluvia.** Tres rayas inclinadas son el símbolo de viento tanto como el
+  de lluvia. Con **punta arriba y panza abajo** no hay duda de qué cae.
+
+### El tiempo y Tests comparten trazo con las apps
+
+Sol, nube y lluvia se dibujan con el mismo grosor que los iconos de las apps,
+así que el bloque de arriba y la rejilla de abajo pertenecen al mismo juego.
+
+La interrogación de Tests **se queda** —es la del aparato— pero metida en una
+ficha y **compuesta en Cantata One**. Un icono dibujado con la letra del
+aparato pertenece al aparato; el `?` de antes, trazado a mano en una matriz de
+16 × 16, no se parecía a nada más de la pantalla.
+
+### Dos reglas, no una: el aire sobrante vive DENTRO de una banda
+
+Con una sola regla, los recordatorios quedaban abiertos por abajo y el aire que
+sobra cuando hay pocos —y casi siempre hay pocos— se quedaba suelto en mitad de
+la pantalla. Un hueco suelto entre dos bloques se lee como descuido.
+
+La segunda regla cierra la banda por su pie. El mismo hueco, encerrado, se lee
+por lo que es: **el sitio reservado para los recordatorios que hoy no hay**. No
+es un truco de maqueta, es información.
+
+Por eso el vacío va en la **línea del primer recordatorio** y no centrado en la
+banda. Centrado a lo alto se quedaba flotando en mitad del hueco, que es justo
+lo que se quería evitar; en la primera línea dice «la lista empieza aquí y hoy
+no tiene nada».
+
+### El grado se dibuja, no se compone
+
+El `°` de Cantata One a cuerpo 64 es un anillo de 20 px colgado por encima del
+ojo mayúsculo. Al lado de dos cifras **pesa como una tercera**, y arrastra la
+vista arriba y a la derecha, que es justo donde no está el dato. Dibujado mide
+15, lleva el mismo trazo que los iconos y cuelga de la altura de mayúsculas,
+que es donde la vista lo espera.
+
+Es el tipo de detalle que no se ve si está bien y hace que la pantalla parezca
+de aficionado si está mal.
+
+### La sincronización se dice en claro, y en voz baja
 
 `SINCRONIZADO A LAS 12:30`, no «Sync 12:30»: se lee de corrido y dice si es lo
 último que pasó. Cuando hace mucho, cambia de tono: `SIN SINCRONIZAR DESDE AYER`.
+
+Baja de Michroma 15 a **11** y se va **a la altura de los corchetes de abajo**,
+centrada entre los dos. Antes flotaba a 31 px por encima del marco, y eso la
+dejaba en tierra de nadie: ni contenido ni marco. Puesta en el filo pasa a ser
+parte del marco, como la placa de un instrumento, y el sitio ya dice lo que es:
+está para consultarla, no para leerla cada vez.
 
 ## Lo que esta pantalla necesita y todavía no existe
 
@@ -313,7 +551,9 @@ aplicarla:
    propiedad del brief —compartidos, gana el aparato—, pero no existe ni la app
    ni su conjunto de datos.
 3. **No hay iconos en ninguna app.** El manifiesto ya reserva `icon`, pero sin
-   tamaño; la propuesta de 16 × 16 de este archivo lo cierra.
+   tamaño; la propuesta de 64 × 64 de este archivo lo cierra. Hay que decidir
+   además si el `.1bpp` del paquete guarda el icono ya rasterizado o la forma,
+   porque un icono rasterizado a 64 no se puede reusar a otro tamaño.
 4. **El inicio actual es una lista, no una rejilla.** Hoy el lanzador pinta un
    `N0_NODO_LISTA`. Una rejilla de iconos es una decisión de maqueta sobre esa
    misma lista, no un nodo nuevo; pero las zonas de arriba —hora, tiempo, fecha,
@@ -322,8 +562,9 @@ aplicarla:
 ## Abierto
 
 1. **¿Sigue teniendo sentido la app «Estado»?** Batería, reloj y sincronización
-   están ya en esta pantalla. Quizá Estado se quede para diagnóstico y fallos, o
-   quizá sobre.
+   están ya en esta pantalla. El icono nuevo apuesta por que Estado se quede
+   para diagnóstico y fallos —de ahí el cuadrante y no la batería—, pero la
+   pregunta sigue abierta: puede que sobre.
 2. **¿Qué pasa al pulsar sobre los recordatorios?** Ahora mismo son solo
    lectura; podrían llevar a la app, o marcarse desde aquí.
 3. **¿La fecha lleva el año?** El boceto pone «12 diciembre 2026»; la propuesta
