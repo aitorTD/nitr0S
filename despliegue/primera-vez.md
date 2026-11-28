@@ -36,10 +36,19 @@ contraseña te la pediría tres veces cada vez. Y la contraseña igualmente,
 porque `instalar.sh` hace `sudo` y puede pedírtela; sin ninguna puesta te
 quedarías a medias y sin consola donde arreglarlo.
 
+**En Windows** (PowerShell; el cliente OpenSSH viene de serie en Windows 10 y 11):
+
+```powershell
+type $env:USERPROFILE\.ssh\id_ed25519.pub        # ¿ya tienes una?
+ssh-keygen -t ed25519 -C "nitr0s"                 # si no; Enter a todo
+Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | Set-Clipboard
+```
+
+**En macOS o Linux:**
+
 ```sh
-ls ~/.ssh/id_ed25519.pub          # ¿ya tienes una?
-ssh-keygen -t ed25519 -C "nitr0s" # si no
-cat ~/.ssh/id_ed25519.pub         # esto es lo que pega en Imager
+cat ~/.ssh/id_ed25519.pub          # ¿ya tienes una?
+ssh-keygen -t ed25519 -C "nitr0s"  # si no
 ```
 
 **No he podido verificar esta pantalla contra la documentación oficial**, porque
@@ -119,6 +128,14 @@ alcanzable desde fuera de casa sin abrir ni un puerto del router.
 
 Desde tu ordenador, en la raíz del repositorio:
 
+**En Windows** (PowerShell):
+
+```powershell
+.\despliegue\desplegar.ps1 <usuario>@nitr0s.local
+```
+
+**En macOS o Linux:**
+
 ```sh
 ./despliegue/desplegar.sh <usuario>@nitr0s.local
 ```
@@ -140,6 +157,9 @@ Tiene que decir algo así:
 ssh <usuario>@nitr0s.local
 sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user aitor
 ```
+
+> Los pasos 3, 4, 6 y 7 se ejecutan **dentro de la Pi**, así que son los mismos
+> vengas de Windows o de donde sea: lo único distinto es cómo llegas hasta ahí.
 
 Pide la contraseña por la entrada estándar, así que no queda en el historial.
 Mínimo diez caracteres.

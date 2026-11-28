@@ -51,8 +51,12 @@ tarjeta.
 
 Con la Pi encendida y en red, desde tu ordenador y en la raíz del repositorio:
 
+```powershell
+.\despliegue\desplegar.ps1 pi@nitr0s.local   # Windows
+```
+
 ```sh
-./despliegue/desplegar.sh pi@nitr0s.local
+./despliegue/desplegar.sh pi@nitr0s.local     # macOS o Linux
 ```
 
 Detecta la arquitectura, compila cruzado con `CGO_ENABLED=0`, copia el binario
