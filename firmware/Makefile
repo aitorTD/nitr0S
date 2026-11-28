@@ -11,7 +11,7 @@ SIM     := sim/main.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c
 
-.PHONY: todo sim pruebas cruzado arbitro e2e limpiar
+.PHONY: todo sim pruebas cruzado arbitro e2e wasm limpiar
 todo: sim pruebas arbitro cruzado
 
 sim: $(NUCLEO) $(APPS) $(SIM)
@@ -31,6 +31,16 @@ cruzado: $(NUCLEO) pruebas/test_cruzado.c
 arbitro: nucleo/arbitro.c pruebas/test_arbitro.c
 	$(CC) $(CFLAGS) -o nitr0arbitro nucleo/arbitro.c pruebas/test_arbitro.c
 	./nitr0arbitro
+
+# El MISMO núcleo compilado a WebAssembly: el aparato dentro del navegador.
+# No necesita Emscripten, solo clang, porque el núcleo no toca el sistema
+# operativo y la libc que le falta son 200 líneas en wasm/libc.c.
+WASM_SRC := $(filter-out nucleo/sinc.c,$(NUCLEO)) $(APPS) wasm/libc.c wasm/aparato.c
+wasm:
+	clang --target=wasm32 -nostdlib -O2 -Wall -Wextra -Werror -Iwasm/include \
+	  -Wl,--no-entry -Wl,--export-memory -Wl,--allow-undefined \
+	  -Wl,--initial-memory=4194304 -o wasm/aparato.wasm $(WASM_SRC)
+	@echo "wasm/aparato.wasm: $$(stat -c%s wasm/aparato.wasm) bytes"
 
 # Levanta un servidor de verdad y sincroniza contra él. Necesita Go.
 e2e: sim

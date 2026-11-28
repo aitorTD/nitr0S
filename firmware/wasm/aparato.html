@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>nitr0S — aparato</title>
+<style>
+/* Lo mínimo para que se pueda usar con el pulgar. El ASPECTO del aparato son
+   los píxeles del canvas, que los pinta el firmware; esto de alrededor es solo
+   el soporte, y queda provisional hasta la fase visual. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; padding: 8px; font: 16px system-ui, sans-serif; background: #222; color: #ddd; }
+#pantalla { width: 100%; height: auto; display: block; image-rendering: pixelated;
+            background: #fff; border: 1px solid #000; }
+.fila { display: flex; gap: 6px; margin-top: 8px; }
+button { flex: 1; min-height: 56px; font-size: 15px; font-family: inherit;
+         border: 1px solid #555; background: #333; color: #eee; border-radius: 6px; }
+button:active { background: #666; }
+.apps button { min-height: 44px; }
+#pie { margin-top: 8px; font-size: 13px; color: #999; }
+</style>
+</head>
+<body>
+<canvas id="pantalla" width="800" height="480"></canvas>
+
+<div class="fila apps">
+  <button data-app="0">Listas</button>
+  <button data-app="1">Tests</button>
+  <button data-app="2">Estado</button>
+</div>
+<div class="fila">
+  <button data-act="1">Arriba</button>
+  <button data-act="0">Abajo</button>
+  <button data-act="2">Elegir</button>
+  <button data-act="3">Atrás</button>
+</div>
+<p id="pie">cargando…</p>
+
+<script>
+// Las acciones son las SEMÁNTICAS del núcleo, no códigos de botón: 0 siguiente,
+// 1 anterior, 2 elegir, 3 atrás. Las mismas que recibiría el aparato.
+const t0 = performance.now();
+let w, mem, ap;
+
+const imports = {
+  env: {
+    // El reloj lo pone el navegador: el núcleo no se lo pide a nadie por su
+    // cuenta, igual que en el aparato se lo da la capa de hardware.
+    js_ahora_us: () => BigInt(Math.round((performance.now() - 0) * 1000)),
+  },
+};
+
+function pintar() {
+  const ancho = ap.ancho(), alto = ap.alto();
+  const base = ap.pantalla();
+  const paso = (ancho + 7) >> 3;
+  const bits = new Uint8Array(mem.buffer, base, paso * alto);
+  const cv = document.getElementById('pantalla');
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(ancho, alto);
+  for (let y = 0; y < alto; y++) {
+    for (let x = 0; x < ancho; x++) {
+      // 1 = tinta = negro, igual que en el lienzo del núcleo.
+      const tinta = (bits[y * paso + (x >> 3)] >> (7 - (x & 7))) & 1;
+      const v = tinta ? 0 : 255;
+      const o = (y * ancho + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v;
+      img.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  document.getElementById('pie').textContent =
+    `${ap.entidades()} ítems · registro ${ap.registro_n()} B · wasm ${(w.byteLength / 1024) | 0} KB`;
+}
+
+(async () => {
+  const resp = await fetch('aparato.wasm');
+  w = await resp.arrayBuffer();
+  const { instance } = await WebAssembly.instantiate(w, imports);
+  ap = instance.exports;
+  mem = ap.memory;
+
+  // Identidad propia: el móvil es OTRO aparato, no una copia del mismo. Dos
+  // clientes con el mismo device_id generarían operaciones distintas con el
+  // mismo identificador y corromperían el registro.
+  let id = localStorage.getItem('nitr0s_device_id');
+  if (!id) { id = String(2 + Math.floor(Math.random() * 1000000)); localStorage.setItem('nitr0s_device_id', id); }
+  ap.arrancar(Number(id));
+  ap.abrir(0);
+  pintar();
+
+  document.querySelectorAll('[data-act]').forEach(b =>
+    b.addEventListener('click', () => { ap.pulsar(Number(b.dataset.act), 1); pintar(); }));
+  document.querySelectorAll('[data-app]').forEach(b =>
+    b.addEventListener('click', () => { ap.abrir(Number(b.dataset.app)); pintar(); }));
+
+  console.log('arrancado en', Math.round(performance.now() - t0), 'ms');
+})();
+</script>
+</body>
+</html>

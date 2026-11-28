@@ -180,3 +180,37 @@ sueltas y saltos de reloj:
   suelo baja.
 * **Al quinto fallo seguido de sincronización, espera creciente** acotada a una
   hora, en vez de otro reintento.
+
+## El aparato en el navegador
+
+`make wasm` compila **el mismo núcleo** —gfx, árbol de vista, fuentes,
+renderizador, lanzador, árbitro, almacén y las tres apps— a WebAssembly, y
+`wasm/aparato.html` lo hospeda: un canvas de 800×480 que enseña el framebuffer
+real de 1 bit, y botones que mandan las mismas acciones semánticas.
+
+No es una reimplementación parecida: **son los mismos ficheros `.c`** que se
+compilan para el simulador y que irán en el Xteink. Si una pantalla cambia en
+el aparato, cambia en el móvil, porque es el mismo código.
+
+No hace falta Emscripten. El núcleo no toca el sistema operativo —no abre
+ficheros, no reserva memoria, no mira el reloj por su cuenta—, así que lo único
+que le falta en un navegador son unas 200 líneas de `wasm/libc.c` y tres
+cabeceras que declaran exactamente lo que usa. El módulo entero pesa **37 KB**,
+fuentes incluidas.
+
+Lo que entra por la costura, igual que en el aparato entrará por la capa de
+hardware: el reloj lo da JavaScript, y la red la dará `fetch`.
+
+**El móvil es OTRO aparato, no una copia del mismo.** Tiene su propio
+`device_id` y su propio registro de operaciones, y sincronizará como cualquier
+otro cliente. Dos clientes con el mismo identificador generarían operaciones
+distintas con el mismo `op_id` y corromperían el registro: la duplicación tenía
+que ser de comportamiento, no de identidad.
+
+### Lo que todavía no hace
+
+Sincronizar. El ciclo de `nucleo/sinc.c` es síncrono y `fetch` es asíncrono, así
+que la costura correcta es partirlo por el transporte: C empaqueta y firma el
+sobre, JavaScript lo manda y trae la respuesta, y C la verifica y la fusiona.
+Así el formato y el HMAC siguen estando **solo en C**, sin una segunda
+implementación en JavaScript que pueda derivar.
