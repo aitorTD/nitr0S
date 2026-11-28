@@ -77,6 +77,16 @@ static uint8_t g_entrada[64 * 1024];
 __attribute__((export_name("entrada"))) uint8_t *entrada(void) { return g_entrada; }
 __attribute__((export_name("entrada_cap"))) int entrada_cap(void) { return (int)sizeof(g_entrada); }
 
+// Restaurar el registro propio al recargar la página. Sin esto, el móvil
+// perdería lo que hubiera escrito sin sincronizar, que es justo lo que un
+// aparato offline no puede permitirse.
+__attribute__((export_name("cargar_registro"))) int cargar_registro(int n) {
+    if (n <= 0 || (unsigned)n > sizeof(g_entrada)) return 0;
+    size_t valido = n0_almacen_cargar(&AL, g_entrada, (size_t)n);
+    n0_fusion_ordenar(&AL.fus);
+    return (int)valido;
+}
+
 __attribute__((export_name("recibir"))) void recibir(int n) {
     if (n > 0 && (unsigned)n <= sizeof(g_entrada)) {
         n0_almacen_recibir(&AL, g_entrada, (size_t)n);
@@ -110,7 +120,7 @@ __attribute__((export_name("arrancar"))) void arrancar(uint32_t device_id) {
 
     const n0_app_t *apps[3] = {&n0_app_listas, &n0_app_tests, &n0_app_estado};
     for (int i = 0; i < 3; i++) n0_cargar(&LA, apps[i], g_arena[i], sizeof(g_arena[i]));
-    pintar();
+    pintar();  // arranca en la pantalla de inicio del lanzador
 }
 
 // 0 listas, 1 tests, 2 estado
@@ -124,13 +134,38 @@ __attribute__((export_name("abrir"))) void abrir(int cual) {
 
 __attribute__((export_name("pulsar"))) void pulsar(int accion, int repeticiones) {
     n0_evento_t ev = {N0_EV_ACCION, (uint8_t)accion, (uint8_t)(repeticiones > 0 ? repeticiones : 1), 0};
-    if ((accion == N0_ACT_ATRAS || accion == N0_ACT_ATRAS_LARGO) && LA.n_pila <= 1) {
-        n0_cerrar(&LA);
-    } else {
-        n0_evento(&LA, &ev);
-    }
+    n0_evento(&LA, &ev);
     fijar_fpp();
     pintar();
 }
 
 __attribute__((export_name("hay_app"))) int hay_app(void) { return n0_activa(&LA) >= 0; }
+
+// La barra de acciones de la pantalla ACTUAL, sea de una app o del inicio.
+// El táctil la necesita para que tocar una etiqueta haga lo que la etiqueta
+// dice: las zonas las dice el FIRMWARE, no se inventan en JavaScript, así que
+// siguen cuadrando cuando la maqueta cambie.
+__attribute__((export_name("barra_n"))) int barra_n(void) {
+    const n0_vista_t *v = n0_ultima_vista();
+    int n = 0;
+    for (int16_t k = 0; k < v->n; k++)
+        if (v->nodos[k].tipo == N0_NODO_ACCION) n++;
+    return n;
+}
+
+__attribute__((export_name("barra_accion"))) int barra_accion(int hueco) {
+    const n0_vista_t *v = n0_ultima_vista();
+    int n = 0;
+    for (int16_t k = 0; k < v->n; k++) {
+        if (v->nodos[k].tipo != N0_NODO_ACCION) continue;
+        if (n == hueco) return v->nodos[k].accion;
+        n++;
+    }
+    return -1;
+}
+
+// Dónde empieza la barra en píxeles, para que el táctil sepa qué franja es.
+__attribute__((export_name("barra_y"))) int barra_y(void) {
+    return ALTO - n0_maqueta_densa.margen_y - n0_maqueta_densa.alto_barra;
+}
+__attribute__((export_name("margen_x"))) int margen_x(void) { return n0_maqueta_densa.margen_x; }

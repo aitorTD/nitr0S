@@ -100,6 +100,8 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         }
 
         case VISTA_RESULTADO:
+            // Volver a la lista de bancos es navegación INTERNA de la app, así
+            // que va en «elegir», no en «atrás»: atrás es del shell.
             if (ev->accion == N0_ACT_ELEGIR) e->vista = VISTA_BANCOS;
             break;
     }

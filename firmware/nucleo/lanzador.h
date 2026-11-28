@@ -53,6 +53,12 @@ typedef struct {
     // aislado.
     n0_arbitro_t *arbitro;
     const n0_servicios_t *sv;
+
+    // La pantalla de inicio es del LANZADOR, no una app. Con la pila vacía es
+    // lo que se pinta y lo que recibe los eventos, así que «atrás» desde una
+    // app lleva a un sitio con sentido en vez de a una pantalla de error.
+    int16_t sel_inicio;
+    bool error_pendiente;  // se enseña una vez y se descarta al pulsar
     uint64_t (*ahora_us)(void);
 } n0_lanzador_t;
 
@@ -90,5 +96,11 @@ void n0_desenrollar(n0_lanzador_t *l);
 void n0_pintar(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m);
 
 int n0_activa(const n0_lanzador_t *l);  // índice de app activa, -1 si ninguna
+
+// El último árbol que se pintó, sea de una app o de la pantalla de inicio.
+// Lo usa el táctil para saber dónde están las acciones: las zonas las dice el
+// FIRMWARE, no se inventan fuera. Así tocar una etiqueta hace lo que la
+// etiqueta dice, también cuando la maqueta cambie.
+const n0_vista_t *n0_ultima_vista(void);
 
 #endif

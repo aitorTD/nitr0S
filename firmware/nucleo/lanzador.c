@@ -102,6 +102,7 @@ static void soltar_vigilia(n0_lanzador_t *l, int idx) {
 
 static void anotar_fallo(n0_lanzador_t *l, int idx, n0_err_t e, const char *gancho) {
     l->ultimo_err = e;
+    l->error_pendiente = true;
     l->ultima_app = l->apps[idx].app->id;
     l->ultimo_gancho = gancho;
     soltar_vigilia(l, idx);
@@ -163,14 +164,49 @@ n0_err_t n0_abrir(n0_lanzador_t *l, const char *app_id, bool frio) {
     return N0_OK;
 }
 
+// Cuántas apps se pueden abrir ahora mismo. Una en cuarentena sigue en la
+// lista, pero se muestra como no disponible: esconderla haría que el autor no
+// supiera por qué le falta algo.
+static int inicio_n(const n0_lanzador_t *l) { return l->n_apps; }
+
+static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
+    if (ev->tipo != N0_EV_ACCION) return N0_OK;
+    // Cualquier pulsación descarta el error que se estaba enseñando.
+    if (l->error_pendiente) {
+        l->error_pendiente = false;
+        return N0_OK;
+    }
+    int n = inicio_n(l);
+    if (n == 0) return N0_OK;
+    int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
+    switch (ev->accion) {
+        case N0_ACT_SIGUIENTE:
+            l->sel_inicio = (int16_t)(l->sel_inicio + paso);
+            if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
+            break;
+        case N0_ACT_ANTERIOR:
+            l->sel_inicio = (int16_t)(l->sel_inicio - paso);
+            if (l->sel_inicio < 0) l->sel_inicio = 0;
+            break;
+        case N0_ACT_ELEGIR:
+            return n0_abrir(l, l->apps[l->sel_inicio].app->id, true);
+        default:
+            break;
+    }
+    return N0_OK;
+}
+
 n0_err_t n0_evento(n0_lanzador_t *l, const n0_evento_t *ev) {
     int i = n0_activa(l);
-    if (i < 0) return N0_ERR_ESTADO;
+    if (i < 0) return evento_inicio(l, ev);
     const n0_app_t *a = l->apps[i].app;
 
-    // Atrás con una app que no maneja eventos es volver al lanzador.
+    // ATRÁS lo maneja SIEMPRE el shell, antes que la app: «siempre hay vuelta
+    // atrás» (sección 13 del brief) no puede depender de que cada app se
+    // acuerde de implementarlo. Una app que necesite navegación interna usa
+    // otra acción, no secuestra la vuelta atrás.
     if (ev->tipo == N0_EV_ACCION &&
-        (ev->accion == N0_ACT_ATRAS || ev->accion == N0_ACT_ATRAS_LARGO) && !a->al_evento) {
+        (ev->accion == N0_ACT_ATRAS || ev->accion == N0_ACT_ATRAS_LARGO)) {
         return n0_cerrar(l);
     }
     if (!a->al_evento) return N0_OK;
@@ -250,17 +286,51 @@ static void vista_error(n0_vista_t *v, const char *codigo, const char *app, cons
     n0_accion(v, b, N0_ACT_ATRAS, "Al menú");
 }
 
+// La pantalla de inicio. La construye el lanzador y cumple las mismas reglas
+// que exige a las apps: tiene acciones, tiene vuelta atrás y, si no hubiera
+// ninguna app, tendría un estado vacío que dice qué hacer.
+static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "nitr0S");
+    int n = inicio_n(l);
+    if (n == 0) {
+        n0_vacio(v, p, "No hay ninguna app instalada.",
+                 "Copia sus carpetas a /nitr0s/apps en la tarjeta.");
+    } else {
+        if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
+        if (l->sel_inicio < 0) l->sel_inicio = 0;
+        int16_t li = n0_lista(v, p, l->sel_inicio, 0, 1);
+        for (int i = 0; i < n; i++) {
+            const n0_ranura_t *r = &l->apps[i];
+            n0_fila(v, li, r->app->nombre ? r->app->nombre : r->app->id,
+                    r->en_cuarentena ? "desactivada tras fallar" : NULL,
+                    r->en_cuarentena ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA);
+        }
+    }
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
+    // «Atrás» desde el inicio es dormir: el aparato no tiene a dónde volver.
+    n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
+}
+
+static n0_vista_t g_ultima;
+const n0_vista_t *n0_ultima_vista(void) { return &g_ultima; }
+
 void n0_pintar(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m) {
-    static n0_vista_t v;
+    // Se pinta siempre sobre g_ultima para que n0_ultima_vista() devuelva lo
+    // que hay EN LA PANTALLA, sea de una app o de la pantalla de inicio.
+    n0_vista_t *v = &g_ultima;
     int i = n0_activa(l);
 
     if (i >= 0) {
-        n0_vista_init(&v);
+        n0_vista_init(v);
         uint64_t t0 = ahora(l);
-        n0_err_t e = medido(l, i, 5, N0_PRESUP_PINTAR_US, l->apps[i].app->pintar(&l->ctx[i], &v), t0);
+        n0_err_t e = medido(l, i, 5, N0_PRESUP_PINTAR_US, l->apps[i].app->pintar(&l->ctx[i], v), t0);
 
         if (e == N0_OK) {
-            n0_vista_err_t ve = n0_render(lz, &v, m);
+            n0_vista_err_t ve = n0_render(lz, v, m);
             if (ve == N0_VISTA_OK) return;
             // Un árbol inválido es un fallo de la app, no una pantalla a medias.
             e = N0_ERR_ESQUEMA;
@@ -268,8 +338,14 @@ void n0_pintar(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m) {
         anotar_fallo(l, i, e, "pintar");
     }
 
+    // Con la pila vacía: primero el error si lo hay, y si no, el inicio.
     // Nunca se devuelve un lienzo sin pintar.
-    vista_error(&v, n0_err_codigo(l->ultimo_err ? l->ultimo_err : N0_ERR_INTERNO),
-                l->ultima_app, l->ultimo_gancho);
-    (void)n0_render(lz, &v, m);
+    if (l->error_pendiente) {
+        vista_error(v, n0_err_codigo(l->ultimo_err ? l->ultimo_err : N0_ERR_INTERNO),
+                    l->ultima_app, l->ultimo_gancho);
+        (void)n0_render(lz, v, m);
+        return;
+    }
+    vista_inicio(l, v);
+    (void)n0_render(lz, v, m);
 }

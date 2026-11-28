@@ -185,8 +185,32 @@ sueltas y saltos de reloj:
 
 `make wasm` compila **el mismo núcleo** —gfx, árbol de vista, fuentes,
 renderizador, lanzador, árbitro, almacén y las tres apps— a WebAssembly, y
-`wasm/aparato.html` lo hospeda: un canvas de 800×480 que enseña el framebuffer
-real de 1 bit, y botones que mandan las mismas acciones semánticas.
+`wasm/aparato.html` lo hospeda **a pantalla completa y táctil**, sin un solo
+adorno alrededor: lo que se ve es el framebuffer real de 800×480 y 1 bit.
+
+### Táctil, pero no una interfaz táctil
+
+El Xteink **no tiene pantalla táctil**, así que si aquí se pudiera tocar una
+fila para elegirla estaríamos probando una interacción que el aparato nunca va
+a tener. Los gestos se traducen a las **mismas acciones semánticas** que
+recibirá por sus botones:
+
+| Gesto | Acción |
+| --- | --- |
+| Tocar una etiqueta de la barra inferior | Esa acción |
+| Tocar el cuerpo | Elegir |
+| Arrastrar arriba o abajo | Siguiente o anterior, **tantas filas como dé el arrastre** |
+| Deslizar a la derecha | Atrás |
+| Mantener pulsado | Elegir largo |
+
+**Las zonas de la barra las dice el firmware**, no se inventan en JavaScript:
+la página pregunta al núcleo cuántas acciones tiene la pantalla actual y
+cuáles son. Así tocar donde pone «Marcar» hace lo que pone, y sigue
+cuadrando cuando la maqueta cambie.
+
+Y el arrastre aprovecha una regla que ya existía: el núcleo **agrupa** las
+pulsaciones en vez de descartarlas, así que un arrastre largo es un salto de
+N filas y **un** repintado, igual que cinco pulsaciones rápidas en el aparato.
 
 No es una reimplementación parecida: **son los mismos ficheros `.c`** que se
 compilan para el simulador y que irán en el Xteink. Si una pantalla cambia en
