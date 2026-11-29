@@ -64,7 +64,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent;
     border-radius: 0 !important; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; max-width: 100%; overflow-x: hidden; }
 body {
   background: var(--lienzo); color: var(--tinta);
   font: 16px/1.35 var(--sans);
@@ -123,7 +123,8 @@ header button[hidden] { visibility: hidden; display: grid; }
 .pila .borne { width: 2px; height: 6px; background: var(--tinta); margin-left: 1px; }
 .pila[hidden] { display: none; }
 
-main { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+main { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+       -webkit-overflow-scrolling: touch;
        overscroll-behavior-y: contain; padding: 0 16px; }
 
 /* --- Portada -------------------------------------------------------------- */
@@ -228,6 +229,10 @@ li.fila .marca { flex: 0 0 auto; width: 30px; height: 30px; border: 2px solid va
                  display: grid; place-items: center; font-size: 19px; line-height: 1; }
 li.fila .marca.vacia { border: 0; }
 li.fila .texto { flex: 1 1 auto; min-width: 0; }
+/* Un ítem larguísimo y sin espacios parte por donde haga falta. La regla es
+   que nada se recorta en silencio: se envuelve, no se corta con puntos
+   suspensivos ni se deja salir de la pantalla arrastrando la página entera. */
+li.fila .principal, li.fila .secundario { overflow-wrap: anywhere; }
 li.fila .principal { display: block; font-family: var(--rotulo); font-size: 17px;
                      font-weight: 700; letter-spacing: .01em; text-transform: uppercase; }
 li.fila .secundario { display: block; margin-top: 3px; font-family: var(--mono);
@@ -237,7 +242,11 @@ li.fila.hecho { background: var(--tinta); color: var(--papel); }
 li.fila.hecho .marca { border-color: var(--papel); }
 li.fila.hecho .principal { text-decoration: line-through; }
 li.fila.hecho .secundario { color: var(--papel-oscuro); }
-li.fila.elegida { outline: 2px solid var(--tinta); outline-offset: 3px; }
+/* El foco NO se pinta. En el aparato es un concepto de verdad —hay cuatro
+   botones y uno de los sitios está señalado—, pero en una pantalla táctil no
+   existe: se toca lo que se quiere. C sigue llevando su `sel`, y aquí se
+   ignora; dibujar un marco alrededor de una fila que nadie ha elegido es
+   señalar algo que no significa nada. */
 li.fila .flecha { flex: 0 0 auto; font-family: var(--mono); font-size: 19px;
                   font-weight: 900; line-height: 1; }
 
@@ -547,9 +556,22 @@ let mensaje = '';
 // Un aviso que NO se borra con los mensajes de ir y venir de la
 // sincronización. Solo lo usa el de "hay versión nueva".
 let mensajeFijo = '';
+// Cuánto se queda un aviso en pantalla. Se va SOLO: un aviso que no se borra
+// deja de ser un aviso y pasa a ser parte del decorado, y al rato nadie sabe
+// si habla de lo que acaba de pasar o de algo de hace diez minutos.
+const AVISO_MS = 4000;
+let avisoReloj = 0;
+
 function avisar(txt) {
   if (txt !== undefined) mensaje = txt;
   $('aviso').textContent = mensajeFijo || mensaje;
+  clearTimeout(avisoReloj);
+  // El fijo es la única excepción, y lo es porque no cuenta algo que pasó:
+  // dice que lo que estás usando ya no es lo último, y eso sigue siendo
+  // verdad hasta que cierras y vuelves a abrir.
+  if (mensaje && !mensajeFijo) {
+    avisoReloj = setTimeout(() => { mensaje = ''; avisar(); }, AVISO_MS);
+  }
 }
 
 // --- El renderizador de HTML --------------------------------------------------
@@ -648,7 +670,7 @@ function pintarLista(idx, dentro) {
   const ul = elem('ul', 'lista');
   ns.slice(desde, desde + FILAS_POR_PAGINA).forEach((h, k) => {
     const n = desde + k;              // el índice que entiende C
-    ul.appendChild(pintarFila(h, n, pulsable, n === sel && pulsable, modo, elegirFila));
+    ul.appendChild(pintarFila(h, n, pulsable, false, modo, elegirFila));
   });
   dentro.appendChild(ul);
   listaPaginada = pulsable ? paginas : 0;
@@ -1137,7 +1159,7 @@ async function sincronizar(motivo) {
       }
       const datos = new Uint8Array(await resp.arrayBuffer());
       const dst = new Uint8Array(mem.buffer, ap.entrada(), ap.entrada_cap());
-      if (datos.length > dst.length) { avisar('respuesta demasiado grande'); return; }
+      if (datos.length > dst.length) { avisar('respuesta muy grande'); return; }
       dst.set(datos);
       const r = ap.sinc_respuesta(datos.length, resp.status);
       localStorage.setItem('nitr0s_seq', String(ap.sinc_seq()));
@@ -1149,7 +1171,7 @@ async function sincronizar(motivo) {
         return;
       }
       // Un 409 ya ha puesto el contador al día dentro de C: merece un reintento.
-      if (resp.status !== 409) { avisar('no se pudo sincronizar (HTTP ' + resp.status + ')'); return; }
+      if (resp.status !== 409) { avisar('sin sincronizar · HTTP ' + resp.status); return; }
     }
     avisar('no se pudo sincronizar');
   } finally {
@@ -1326,7 +1348,7 @@ async function armazonDistinto(c) {
   $('aj-apagar').addEventListener('click', () => {
     guardar();
     $('ajustes').hidden = true;
-    avisar('un navegador no puede apagar el móvil; lo guardado ya está a salvo');
+    avisar('guardado · apágalo tú');
   });
   // La hora de la portada se repinta cada medio minuto: un reloj parado en un
   // aparato que sí sabe la hora es peor que no tener reloj.
@@ -1350,11 +1372,15 @@ async function armazonDistinto(c) {
     // problema de sesión y mandaba a entrar en la consola, que no era el
     // problema. Un aviso que señala al sitio equivocado es peor que no tener
     // aviso.
-    if (e && e.sinRed) avisar('sin red; lo guardado sigue aquí y se subirá al volver');
-    else if (e && e.sinCredenciales) avisar('sin credenciales: abre la consola y entra');
+    if (e && e.sinRed) avisar('sin red · se subirá luego');
+    else if (e && e.sinCredenciales) avisar('entra en la consola');
     else {
       $('reinicio').hidden = true;
-      avisar('fallo al arrancar: ' + (e && e.message ? e.message : e));
+      // El aviso es corto porque cabe en una tira de dos líneas; el detalle
+      // no se pierde, se escribe en la consola del navegador, que es donde se
+      // mira cuando hay que arreglarlo.
+      console.error('nitr0S: fallo al arrancar', e);
+      avisar('fallo al arrancar');
       throw e;
     }
   }
@@ -1367,7 +1393,7 @@ async function armazonDistinto(c) {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/aparato/sw.js', { scope: '/aparato/' })
       .then(() => vigilarVersion(bytesEnUso))
-      .catch(() => avisar('no se pudo preparar el uso sin red'));
+      .catch(() => avisar('sin copia para usar sin red'));
   }
 })();
 </script>
