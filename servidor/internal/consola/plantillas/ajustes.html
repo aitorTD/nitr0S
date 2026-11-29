@@ -68,7 +68,66 @@
 
   <div class="marco">
     <header>
-      <span class="et cuadro">[04] Sesión</span>
+      <span class="et cuadro">[04] Escritores de fuera</span>
+      <span class="et tenue">Agentes</span>
+    </header>
+    <div class="dentro">
+      {{if .ErrorAgente}}<p class="aviso malo" role="alert">{{.ErrorAgente}}</p>{{end}}
+
+      {{if .TokenNuevo}}
+      <div class="pozo">
+        <div class="cab">
+          <span class="et">Token de «{{.AgenteNuevo}}»</span>
+          <span class="et tenue">Se enseña una sola vez</span>
+        </div>
+        <p class="token" role="status">{{.TokenNuevo}}</p>
+        <p class="et tenue" style="margin:0">Cópialo ahora. De él solo se guarda una
+          huella, así que si lo pierdes no hay forma de recuperarlo: habría que hacer
+          otro y revocar este.</p>
+      </div>
+      {{end}}
+
+      <p class="et tenue">Un agente escribe por <code>/v1/agente/</code> con su token, y lo
+        hace con <strong>identificador propio</strong>: lo que escriba se sabrá suyo dentro
+        de un año. En la lista de la compra manda el aparato, así que un choque con él
+        acaba en el registro de conflictos, no encima de lo suyo.</p>
+
+      {{if .Agentes}}
+      <ul class="articulos">
+        {{range .Agentes}}
+        <li class="articulo">
+          <span class="estado" aria-hidden="true">{{if .Revocado}}&times;{{else}}&bull;{{end}}</span>
+          <span class="nombre">{{.Nombre}}</span>
+          <span class="et tenue">#{{.AuthorID}} ·
+            {{if .UsadoEn.IsZero}}no ha entrado nunca{{else}}visto {{.UsadoEn.Format "2006-01-02 15:04"}}{{end}}</span>
+          {{if .Revocado}}<span class="entrega no">Revocado</span>
+          {{else}}
+          <form class="quitar" method="post" action="/agentes/revocar">
+            <input type="hidden" name="id" value="{{.AuthorID}}">
+            <button class="icono" type="submit" title="Revocar el token de {{.Nombre}}">Revocar</button>
+          </form>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="et tenue">Todavía no hay ninguno.</p>
+      {{end}}
+
+      <form class="anadir" method="post" action="/agentes/crear" style="margin-top:12px">
+        <div class="caja">
+          <span class="prefijo" aria-hidden="true">+</span>
+          <input name="nombre" required placeholder="Nombre del agente, p. ej. Instinct"
+                 aria-label="Nombre del agente">
+        </div>
+        <button class="fuerte" type="submit">Dar de alta</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="marco">
+    <header>
+      <span class="et cuadro">[05] Sesión</span>
       <span class="et tenue">Consola</span>
     </header>
     <div class="dentro">

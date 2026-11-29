@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/agente"
 	"github.com/aitorTD/nitr0S/servidor/internal/api"
 	"github.com/aitorTD/nitr0S/servidor/internal/consola"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
@@ -116,6 +117,10 @@ func run(o opciones) error {
 		return err
 	}
 	cons.Rutas(mux)
+	// La puerta de los escritores de fuera: Instinct, hoy. Va aparte del
+	// protocolo del aparato a propósito —token en vez de HMAC— y no es una
+	// dependencia de nada: si no se monta, todo lo demás sigue igual.
+	agente.New(h, agente.Config{Schema: esquemaV1}).Rutas(mux)
 	// El aparato del móvil: la misma página de wasm servida desde la Pi, con
 	// credenciales propias. Va detrás de la sesión de consola.
 	cons.RutasAparato(mux, o.webDir, o.datasetID, tiempo.Nuevo())

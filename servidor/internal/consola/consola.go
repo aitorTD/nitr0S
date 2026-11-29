@@ -29,9 +29,11 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
@@ -111,6 +113,8 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
+	mux.HandleFunc("POST /agentes/crear", c.proteger(c.crearAgente))
+	mux.HandleFunc("POST /agentes/revocar", c.proteger(c.revocarAgente))
 	mux.HandleFunc("GET /bancos", c.proteger(c.bancosForm))
 	mux.HandleFunc("POST /bancos", c.proteger(c.bancosPublicar))
 }
@@ -211,11 +215,53 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		c.fallo(w, err)
 		return
 	}
+	agentes, err := c.db.Agentes()
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
 	c.render(w, r, "ajustes.html", map[string]any{
 		"Pendientes":   pendientes,
 		"AckedThrough": acked,
 		"TamanoDB":     c.tamanoDB(),
+		"Agentes":      agentes,
+		// El token EN CLARO solo viaja aquí, una vez, justo después de
+		// crearlo. De él solo se guarda una huella, así que si se pierde no
+		// hay forma de recuperarlo: hay que hacer otro.
+		"TokenNuevo":  r.URL.Query().Get("token"),
+		"AgenteNuevo": r.URL.Query().Get("agente"),
+		"ErrorAgente": r.URL.Query().Get("error"),
 	})
+}
+
+// crearAgente da de alta un escritor de fuera y enseña su token UNA vez.
+func (c *Consola) crearAgente(w http.ResponseWriter, r *http.Request) {
+	nombre := strings.TrimSpace(r.FormValue("nombre"))
+	if nombre == "" {
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape("ponle nombre: hace falta para saber a quién revocas"),
+			http.StatusSeeOther)
+		return
+	}
+	_, token, err := c.db.CrearAgente(nombre)
+	if err != nil {
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/ajustes?agente="+url.QueryEscape(nombre)+"&token="+url.QueryEscape(token),
+		http.StatusSeeOther)
+}
+
+func (c *Consola) revocarAgente(w http.ResponseWriter, r *http.Request) {
+	var id uint64
+	if _, err := fmt.Sscanf(r.FormValue("id"), "%d", &id); err != nil {
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape("identificador no válido"), http.StatusSeeOther)
+		return
+	}
+	if err := c.db.RevocarAgente(id); err != nil {
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/ajustes", http.StatusSeeOther)
 }
 
 // sinEntregar cuenta lo que el servidor ha escrito y el aparato todavía no ha
