@@ -42,6 +42,10 @@ fi
 # un glob silencioso dejaría el móvil sin icono o sin el trabajador de
 # servicio y el fallo solo se vería al instalarlo en la pantalla de inicio.
 WEB="aparato.html aparato.wasm sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png"
+# Las tipografías y el relieve del fondo. Van aquí y no en un glob por la
+# misma razón que el resto: si falta una, el móvil se abre con la letra del
+# sistema y PARECE que el despliegue no ha aplicado el estilo.
+WEB="$WEB Inter.woff2 JetBrainsMono.woff2 PixelifySans.woff2 Michroma.woff2 SpaceGrotesk.woff2 SpaceMono.woff2 relieve.jpg"
 RUTAS_WEB=""
 for f in $WEB; do
     [ -f "$RAIZ/firmware/wasm/$f" ] || { echo "falta firmware/wasm/$f" >&2; exit 1; }

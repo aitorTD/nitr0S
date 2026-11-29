@@ -385,6 +385,39 @@ contenido, que el trabajador se sirve sin caché de navegador —si se guardara,
 un despliegue no llegaría nunca al móvil—, que todo lo que el manifiesto y el
 trabajador prometen existe, y que nada de ello se sirve sin sesión.
 
+### Por qué un despliegue se ve, y qué hay que subir para que se vea
+
+Tres cosas tenían que estar bien a la vez, y las tres fallaron la primera vez
+que se desplegó el estilo nuevo:
+
+**1. La lista de lo que viaja.** `desplegar.sh` e `instalar.sh` enumeran los
+ficheros del armazón uno a uno, a propósito: un glob silencioso dejaría el
+móvil sin icono y el fallo solo se vería al instalarlo en la pantalla de
+inicio. El precio es que **un fichero nuevo hay que añadirlo a las dos
+listas**. Las tipografías y el relieve no estaban, así que nunca llegaban a
+`/var/lib/nitr0s/web` y el móvil se abría con la letra del sistema: la
+disposición nueva y la tipografía vieja, que es justo lo que parece «el estilo
+no se ha aplicado».
+
+**2. La página va primero a la red.** Antes TODO el armazón iba primero a la
+caché y se refrescaba por detrás. Al abrir después de desplegar se servía la
+página vieja y la nueva se guardaba para la próxima: el estilo no aparecía
+hasta la **segunda** vez que se abría, y nadie tenía forma de saberlo. Ahora
+la página pide la red primero y cae a la copia guardada si no hay; el resto
+del armazón —wasm, tipografías, iconos, relieve— sigue yendo primero a la
+caché, que es lo que de verdad hace que abra sin cobertura.
+
+**3. El vigilante miraba solo el `.wasm`.** Un despliegue que cambia el estilo
+o el JavaScript no mueve un byte del wasm, así que el aviso de «hay una
+versión nueva» no saltaba nunca. Ahora mira también la marca `ARMAZON_VER` de
+la página.
+
+**`ARMAZON_VER` sube en cada despliegue que toca el armazón, y hay que subirlo
+en `aparato.html` y en `sw.js`.** Si no coinciden, la página abre una caché
+que no existe y el vigilante deja de avisar en silencio. Al subirlo,
+`activate` borra la caché anterior entera, que es lo único que garantiza que
+no quede nada viejo sirviéndose por detrás.
+
 ### El `.wasm` está en el repositorio a propósito
 
 Es salida de compilación, que normalmente no se versiona. Está porque el

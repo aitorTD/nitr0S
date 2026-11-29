@@ -33,11 +33,12 @@ if [ -f aparato.html ] && [ -f aparato.wasm ]; then
     # que hace que se pueda instalar en la pantalla de inicio y abrir sin red.
     # Si faltan, el aparato sigue funcionando dentro del navegador, así que no
     # se aborta la instalación por ellos; se dice y punto.
-    for f in sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png; do
+    for f in sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png \
+             Inter.woff2 JetBrainsMono.woff2 PixelifySans.woff2 Michroma.woff2 SpaceGrotesk.woff2 SpaceMono.woff2 relieve.jpg; do
         if [ -f "$f" ]; then
             install -m 0644 "$f" /var/lib/nitr0s/web/
         else
-            echo "AVISO: no llegó $f; no se podrá instalar en la pantalla de inicio"
+            echo "AVISO: no llegó $f; el móvil funcionará, pero sin esto no se ve igual"
         fi
     done
     echo "aparato del móvil instalado en /var/lib/nitr0s/web"

@@ -9,7 +9,11 @@
 // La regla es corta: el armazón (página, wasm, iconos) se sirve de la caché y
 // se refresca por detrás; todo lo que sea datos o identidad va SIEMPRE a la
 // red y no se guarda nunca.
-const CACHE = 'nitr0s-armazon-v1';
+// La versión sube CADA VEZ que cambia el armazón. Al subirla, `activate`
+// borra la caché anterior entera, que es lo único que garantiza que no quede
+// nada viejo servido por detrás.
+const VER = '2';
+const CACHE = 'nitr0s-armazon-v' + VER;
 const ARMAZON = [
   '/aparato/',
   '/aparato/aparato.html',
@@ -60,18 +64,50 @@ self.addEventListener('fetch', e => {
 
   if (!u.pathname.startsWith('/aparato')) return;
 
+  // La PÁGINA va primero a la red; el resto del armazón, primero a la caché.
+  //
+  // Esta diferencia es el motivo de que un despliegue se vea. Con todo a
+  // caché primero, al abrir después de desplegar se servía la página VIEJA y
+  // la nueva se guardaba por detrás: el estilo nuevo no aparecía hasta la
+  // segunda vez que se abría, y nadie tenía forma de saberlo. La página pesa
+  // unas decenas de kilobytes y es lo único que cambia en cada despliegue;
+  // pedirla a la red cuesta poco y quita toda esa clase de dudas.
+  //
+  // La promesa de abrir sin cobertura se mantiene: si la red falla, se sirve
+  // la copia guardada. Primero la red no es solo la red.
+  const esPagina = e.request.mode === 'navigate' ||
+                   u.pathname === '/aparato' || u.pathname === '/aparato/' ||
+                   u.pathname === '/aparato/aparato.html';
+
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
+
+    if (esPagina) {
+      let r = null;
+      try { r = await fetch(e.request); } catch (_) { r = null; }
+      // Una redirección a la pantalla de entrada de la consola (sesión
+      // caducada) no se guarda NI se sirve: se deja pasar el armazón
+      // guardado, que sabe decir «sin credenciales: abre la consola y entra».
+      // Soltar al usuario en un formulario de contraseña sin contexto es peor
+      // que el propio aviso de la aplicación.
+      if (r && r.ok && r.type === 'basic' && !r.redirected) {
+        c.put(e.request, r.clone());
+        return r;
+      }
+      const guardado = await c.match(e.request, { ignoreSearch: true });
+      if (guardado) return guardado;
+      if (r) return r;
+      return new Response('nitr0S: sin red y sin copia guardada todavía.',
+                          { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
+
     const guardado = await c.match(e.request, { ignoreSearch: true });
     const red = fetch(e.request).then(r => {
-      // Una redirección a la pantalla de entrada de la consola (sesión
-      // caducada) NO se guarda: si se guardara, el armazón quedaría sustituido
-      // por un formulario de contraseña y la app no volvería a abrir sola.
       // Se guarda lo que llegue. Que haya cambiado respecto a lo que se está
       // usando lo mira la PÁGINA, no el trabajador: desde aquí el aviso se
       // mandaba mientras la página aún se cargaba, o sea antes de que hubiera
       // nadie escuchando, y se perdía siempre.
-      if (r.ok && r.type === 'basic') c.put(e.request, r.clone());
+      if (r.ok && r.type === 'basic' && !r.redirected) c.put(e.request, r.clone());
       return r;
     }).catch(() => null);
     if (guardado) { red.catch(() => {}); return guardado; }

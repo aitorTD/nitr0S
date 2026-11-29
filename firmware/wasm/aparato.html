@@ -439,7 +439,11 @@ footer[hidden] { display: none; }
 // elegido. Las pantallas, los textos y lo que hace cada acción los sigue
 // decidiendo C.
 
-const CACHE_ARMAZON = 'nitr0s-armazon-v1';   // el mismo nombre que usa sw.js
+// El mismo número que usa sw.js. Sube cada vez que cambia el armazón, y hay
+// que subirlo en LOS DOS ficheros: si no coinciden, la página abre una caché
+// que no existe y el vigilante de versión deja de avisar en silencio.
+const ARMAZON_VER = '2';
+const CACHE_ARMAZON = 'nitr0s-armazon-v' + ARMAZON_VER;
 const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LARGO: 9 };
 // Los tipos de nodo, en el MISMO orden que nucleo/vista.h. Es un conjunto
 // cerrado: si se añadiera uno, aquí habría que pintarlo.
@@ -1046,24 +1050,45 @@ function restaurar() {
 // Que eso pase en silencio sería estar usando una versión vieja sin saberlo,
 // así que se dice. No se recarga solo: podría pasar en mitad de un test a
 // medio responder.
+// ¿Lo que hay guardado es distinto de lo que se está ejecutando?
+//
+// Mira DOS cosas, y la segunda se añadió por un fallo concreto: vigilaba solo
+// el .wasm, así que un despliegue que cambiara únicamente el estilo o el
+// JavaScript —que es la mayoría— no movía un byte del wasm y no avisaba
+// nunca. Desde fuera se veía como que desplegar no servía de nada.
 async function vigilarVersion(bytesEnUso) {
   if (!('caches' in window)) return;
   for (let intento = 0; intento < 6; intento++) {
     await new Promise(r => setTimeout(r, 2000));
     try {
       const c = await caches.open(CACHE_ARMAZON);
-      const r = await c.match('/aparato/aparato.wasm');
-      if (!r) continue;
-      const b = new Uint8Array(await r.arrayBuffer());
-      let igual = b.length === bytesEnUso.length;
-      for (let i = 0; igual && i < b.length; i++) if (b[i] !== bytesEnUso[i]) igual = false;
-      if (!igual) {
+      if (await distinto(c, '/aparato/aparato.wasm', bytesEnUso) ||
+          await armazonDistinto(c)) {
         mensajeFijo = 'hay una versión nueva; ciérrala y vuelve a abrirla';
         avisar();
         return;
       }
     } catch (e) { return; }
   }
+}
+
+async function distinto(c, ruta, bytesEnUso) {
+  const r = await c.match(ruta);
+  if (!r) return false;
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (b.length !== bytesEnUso.length) return true;
+  for (let i = 0; i < b.length; i++) if (b[i] !== bytesEnUso[i]) return true;
+  return false;
+}
+
+// La página no se puede comparar consigo misma —el DOM ya no es el fichero—,
+// así que se compara su MARCA de armazón, que es la que sube en cada
+// despliegue que toca la página.
+async function armazonDistinto(c) {
+  const r = await c.match('/aparato/aparato.html');
+  if (!r) return false;
+  const m = (await r.text()).match(/ARMAZON_VER\s*=\s*'([^']+)'/);
+  return !!m && m[1] !== ARMAZON_VER;
 }
 
 // --- Tirar para actualizar ----------------------------------------------------
