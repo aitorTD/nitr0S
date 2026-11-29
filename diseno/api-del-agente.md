@@ -43,9 +43,41 @@ inventarse una versión.
 
 ---
 
+## Ámbitos
+
+Al dar de alta un agente se elige **hasta dónde llega**. Lista cerrada, como
+las capacidades del manifiesto de app: un conjunto abierto no se puede revisar
+de un vistazo, y lo que no se puede revisar no protege de nada.
+
+| Ámbito | Qué alcanza |
+| --- | --- |
+| `leer` | Ver la lista y `salud`. |
+| `escribir` | Y añadir y cambiar. |
+| `borrar` | Y borrar. |
+
+Se **acumulan**: cada uno incluye al anterior. Las combinaciones sueltas
+—borrar sin poder leer— no significan nada y solo dan sitio a equivocarse al
+darlo de alta.
+
+Cada ruta dice qué ámbito pide, en la tabla de rutas y no escondido dentro de
+cada función, para que se lea de un vistazo qué puede hacer un token.
+
+Quedarse corto es **403, no 401**: el token vale, lo que no alcanza es el
+permiso. Dicho así, al otro lado se sabe que reintentar no sirve y que lo que
+hace falta es otro token.
+
+```json
+{"error": {"codigo": "SIN-AMBITO",
+           "mensaje": "este token es de ámbito «escribir» y esto pide «borrar»",
+           "ayuda": "se cambia dando de alta otro agente en Ajustes de la consola"}}
+```
+
+Y `salud` enseña **lo que este token puede**, no la lista de rutas que existen:
+un asistente que lee una ruta que luego le dan con un 403 la intentará igual.
+
 ## El token
 
-Se da de alta en **Ajustes › Escritores de fuera**, con un nombre. El token se
+Se da de alta en **Ajustes › Escritores de fuera**, con un nombre y un ámbito. El token se
 enseña **una sola vez**: de él solo se guarda un SHA-256, así que si se pierde
 no hay forma de recuperarlo y hay que hacer otro.
 
@@ -145,6 +177,29 @@ no pasó nada.
 | Escribir ajustes del aparato | Son suyos (`owner: device`). Lo que escribiera un agente lo pisaría el aparato en la siguiente sincronización, así que ofrecerlo sería prometer algo que no pasa. |
 | Recordatorios | No existe el conjunto de datos ni la app, aunque sean objetivo de v1. |
 | Crear listas | El tipo de entidad «lista» está en la tabla de propiedad pero no lo usa nadie todavía; hoy un artículo lleva el nombre de su lista en un campo. |
+
+---
+
+## Auditoría
+
+**Consola › Agentes** enseña cada escritura: cuándo, quién, qué hizo, sobre qué
+artículo y qué escribió. Se puede filtrar por agente.
+
+Sale del **registro de operaciones**, que es lo único que escribe en este
+sistema: no es un diario aparte que alguien pueda olvidarse de rellenar, y no
+puede desincronizarse de lo que de verdad pasó.
+
+La acción se enseña en palabras —«cambió el texto», «lo marcó como hecho»— y no
+como números. Una pantalla que ponga `kind=2 field=2 value=01` no la lee nadie,
+y lo que no se lee no se revisa.
+
+Y dice también **qué fue de ello**. En la lista de la compra manda el aparato,
+así que parte de lo que escriba un agente puede haber perdido; esos apuntes
+salen marcados, con el valor que se quedó el sistema. Enseñar lo escrito sin
+decir que perdió sería media verdad.
+
+Un agente revocado sigue apareciendo: lo que escribió lleva su identificador y
+hace falta poder decir de quién era.
 
 ---
 

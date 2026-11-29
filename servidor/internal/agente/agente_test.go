@@ -32,14 +32,16 @@ type fix struct {
 	id    uint64
 }
 
-func nuevo(t *testing.T) *fix {
+func nuevo(t *testing.T) *fix { return conAmbito(t, store.AmbitoBorrar) }
+
+func conAmbito(t *testing.T, amb store.Ambito) *fix {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "a.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	id, token, err := db.CrearAgente("Instinct")
+	id, token, err := db.CrearAgente("Instinct", amb)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,4 +330,143 @@ func TestSiChocaConElAparatoGanaElAparatoYQuedaConstancia(t *testing.T) {
 // fmtSscan parsea «creador-número», que es como viaja la clave de un artículo.
 func fmtSscan(s string, e *opfmt.EntityID) (int, error) {
 	return fmt.Sscanf(s, "%d-%d", &e.CreatorID, &e.CreatorSeq)
+}
+
+// --- Ámbitos ------------------------------------------------------------------
+//
+// El brief pide que el contrato de la API lleve «sus ámbitos». Un ámbito que
+// no se comprueba en cada ruta no es un ámbito: es una etiqueta.
+func TestElAmbitoAcotaDeVerdad(t *testing.T) {
+	casos := []struct {
+		ambito store.Ambito
+		crear  int // lo que debe devolver POST /items
+		borrar int // y DELETE
+	}{
+		{store.AmbitoLeer, http.StatusForbidden, http.StatusForbidden},
+		{store.AmbitoEscribir, http.StatusCreated, http.StatusForbidden},
+		{store.AmbitoBorrar, http.StatusCreated, http.StatusOK},
+	}
+	for _, c := range casos {
+		f := conAmbito(t, c.ambito)
+		// Leer lo puede cualquiera de los tres: es el escalón de abajo.
+		if cod, _ := f.pide("GET", "/v1/agente/items", "", f.token); cod != http.StatusOK {
+			t.Errorf("ámbito %s: leer devolvió %d", c.ambito, cod)
+		}
+		cod, out := f.pide("POST", "/v1/agente/items", `{"texto":"pan"}`, f.token)
+		if cod != c.crear {
+			t.Errorf("ámbito %s: crear devolvió %d y se esperaba %d (%v)", c.ambito, cod, c.crear, out)
+		}
+		clave := "1-1"
+		if cod == http.StatusCreated {
+			clave, _ = out["clave"].(string)
+		}
+		if cod, _ := f.pide("DELETE", "/v1/agente/items/"+clave, "", f.token); cod != c.borrar {
+			t.Errorf("ámbito %s: borrar devolvió %d y se esperaba %d", c.ambito, cod, c.borrar)
+		}
+	}
+}
+
+// Quedarse corto de ámbito es 403 y no 401: el token vale, lo que no alcanza
+// es el permiso. Dicho así, al otro lado se sabe que reintentar no sirve.
+func TestFaltarAmbitoNoEsFaltarToken(t *testing.T) {
+	f := conAmbito(t, store.AmbitoLeer)
+	cod, out := f.pide("POST", "/v1/agente/items", `{"texto":"pan"}`, f.token)
+	if cod != http.StatusForbidden {
+		t.Fatalf("devolvió %d, debería ser 403", cod)
+	}
+	e, _ := out["error"].(map[string]any)
+	if e["codigo"] != "SIN-AMBITO" {
+		t.Fatalf("el código debe decir que es el ámbito: %v", out)
+	}
+	// Y no ha escrito nada.
+	if ops, _ := f.db.Ops(); len(ops) != 0 {
+		t.Fatalf("un rechazo por ámbito no puede escribir, y hay %d operaciones", len(ops))
+	}
+}
+
+// salud tiene que enseñar lo que ESTE token puede, no la lista de rutas que
+// existen: un asistente que lee una ruta que luego le dan con un 403 la
+// intentará igual.
+func TestSaludSoloEnseñaLoQueEsteTokenPuede(t *testing.T) {
+	f := conAmbito(t, store.AmbitoEscribir)
+	out := f.ok("GET", "/v1/agente/salud", "")
+	if out["ambito"] != string(store.AmbitoEscribir) {
+		t.Errorf("salud debe decir el ámbito: %v", out["ambito"])
+	}
+	puedo, _ := out["puedo"].([]any)
+	for _, r := range puedo {
+		if strings.HasPrefix(r.(string), "DELETE") {
+			t.Errorf("con ámbito «escribir», borrar no debe salir en «puedo»: %v", puedo)
+		}
+	}
+	vedadas, _ := out["no_puedo_por_ambito"].([]any)
+	if len(vedadas) != 1 {
+		t.Errorf("debería decir que borrar le está vedado: %v", vedadas)
+	}
+}
+
+// --- Auditoría ----------------------------------------------------------------
+//
+// La otra mitad de lo que el brief pide. El dato ya estaba en el registro; lo
+// que hacía falta era poder mirarlo, y que dijera también qué fue de ello.
+func TestLaAuditoriaCuentaQueEscribioYQuePerdio(t *testing.T) {
+	f := nuevo(t)
+	clave := f.ok("POST", "/v1/agente/items", `{"texto":"detergente"}`)["clave"].(string)
+
+	ap, err := f.db.Auditoria(0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ap) != 2 {
+		t.Fatalf("crear son dos operaciones y la auditoría trae %d", len(ap))
+	}
+	var vioTexto bool
+	for _, a := range ap {
+		if a.Agente != "Instinct" {
+			t.Errorf("el apunte debe decir de quién es, y dice %q", a.Agente)
+		}
+		if a.Accion == "cambió el texto" && a.Valor == "detergente" {
+			vioTexto = true
+		}
+		if a.Perdio {
+			t.Errorf("todavía no ha perdido nada: %v", a)
+		}
+	}
+	if !vioTexto {
+		t.Fatalf("la auditoría debe decir qué escribió, en palabras: %v", ap)
+	}
+
+	// Ahora el aparato le pisa el texto, y la auditoría tiene que decirlo.
+	var ent opfmt.EntityID
+	if _, err := fmtSscan(clave, &ent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.PutOps([]opfmt.Op{{
+		Schema: opfmt.SchemaVersion, Kind: opfmt.OpSetField, AuthorID: devID,
+		AuthorKind: opfmt.AuthorDevice, Lamport: 2, EntityType: agente.TipoItem,
+		Entity: ent, FieldID: agente.CampoTexto, FieldVersion: 1, Value: []byte("lavavajillas"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	// La fusión es la que anota el conflicto, así que hay que pasar por ella.
+	set := merge.New(esquema)
+	todas, _ := f.db.Ops()
+	set.ApplyAll(todas)
+	if err := f.db.PutConflicts(set.Conflicts); err != nil {
+		t.Fatal(err)
+	}
+
+	ap, _ = f.db.Auditoria(0, 50)
+	var vioPerdida bool
+	for _, a := range ap {
+		if a.Perdio {
+			vioPerdida = true
+			if a.GanoOtro != "lavavajillas" {
+				t.Errorf("debe decir con qué se quedó el sistema, y dice %q", a.GanoOtro)
+			}
+		}
+	}
+	if !vioPerdida {
+		t.Fatal("lo que perdió contra el aparato tiene que verse en la auditoría")
+	}
 }

@@ -1,0 +1,69 @@
+{{template "cabeza" .}}
+
+<div class="marco">
+  <header>
+    <span class="et cuadro">Qué han escrito los de fuera</span>
+    <span class="et tenue">
+      {{len .Apuntes}} apuntes{{if .Perdidos}} · {{.Perdidos}} perdieron un conflicto{{end}}
+    </span>
+  </header>
+  <div class="dentro">
+    <p class="et tenue">Cada escritura de un agente, con su autor y su hora. Lo que
+      perdió contra el aparato se marca: en la lista de la compra manda él, así que
+      enseñar lo escrito sin decir qué fue de ello sería media verdad.</p>
+
+    {{if .Agentes}}
+    <nav class="paginas" style="justify-content:flex-start;border:0;padding:0;gap:8px;flex-wrap:wrap">
+      {{if .SoloID}}<a class="et" href="/agentes">Todos</a>
+      {{else}}<span class="et inerte">Todos</span>{{end}}
+      {{range .Agentes}}
+        {{if eq $.SoloID .AuthorID}}<span class="et inerte">{{.Nombre}}</span>
+        {{else}}<a class="et" href="/agentes?agente={{.AuthorID}}">{{.Nombre}}</a>{{end}}
+      {{end}}
+    </nav>
+    {{end}}
+  </div>
+
+  {{if .Apuntes}}
+  <table>
+    <thead>
+      <tr><th>Cuándo</th><th>Quién</th><th>Qué hizo</th><th>Artículo</th><th>Qué escribió</th></tr>
+    </thead>
+    <tbody>
+      {{range .Apuntes}}
+      <tr>
+        <td class="tenue">{{.Cuando.Format "2006-01-02 15:04"}}</td>
+        <td>{{.Agente}}</td>
+        <td>{{.Accion}}</td>
+        <td class="tenue">{{.Clave}}</td>
+        <td>
+          {{if .Valor}}{{.Valor}}{{else}}<span class="tenue">&mdash;</span>{{end}}
+          {{if .Perdio}}
+            <span class="entrega no" title="Lo pisó el aparato">Perdió</span>
+            <span class="et tenue">quedó «{{.GanoOtro}}»</span>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <div class="dentro">
+    <p class="tenue" style="margin:0">
+      {{if .Agentes}}Ninguno ha escrito todavía.
+      {{else}}Todavía no hay ningún escritor de fuera. Se dan de alta en
+        <a href="/ajustes">Ajustes</a>.{{end}}
+    </p>
+  </div>
+  {{end}}
+</div>
+
+<div class="marco">
+  <div class="dentro">
+    <p class="et tenue" style="margin:0">Esto sale del registro de operaciones, que es
+      lo único que escribe en este sistema: no es un diario aparte que alguien pueda
+      olvidarse de rellenar. Un agente revocado sigue apareciendo aquí, porque lo que
+      escribió lleva su identificador y hace falta poder decir de quién era.</p>
+  </div>
+</div>
+{{template "pie" .}}

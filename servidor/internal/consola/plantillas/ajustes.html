@@ -93,11 +93,13 @@
         acaba en el registro de conflictos, no encima de lo suyo.</p>
 
       {{if .Agentes}}
+      <p class="et tenue"><a href="/agentes">Ver qué han escrito &rsaquo;</a></p>
       <ul class="articulos">
         {{range .Agentes}}
         <li class="articulo">
           <span class="estado" aria-hidden="true">{{if .Revocado}}&times;{{else}}&bull;{{end}}</span>
           <span class="nombre">{{.Nombre}}</span>
+          <span class="entrega">{{.Ambito}}</span>
           <span class="et tenue">#{{.AuthorID}} ·
             {{if .UsadoEn.IsZero}}no ha entrado nunca{{else}}visto {{.UsadoEn.Format "2006-01-02 15:04"}}{{end}}</span>
           {{if .Revocado}}<span class="entrega no">Revocado</span>
@@ -114,13 +116,26 @@
       <p class="et tenue">Todavía no hay ninguno.</p>
       {{end}}
 
-      <form class="anadir" method="post" action="/agentes/crear" style="margin-top:12px">
-        <div class="caja">
-          <span class="prefijo" aria-hidden="true">+</span>
-          <input name="nombre" required placeholder="Nombre del agente, p. ej. Instinct"
-                 aria-label="Nombre del agente">
+      <form method="post" action="/agentes/crear" style="margin-top:12px">
+        <div class="anadir" style="margin-bottom:10px">
+          <div class="caja">
+            <span class="prefijo" aria-hidden="true">+</span>
+            <input name="nombre" required placeholder="Nombre del agente, p. ej. Instinct"
+                   aria-label="Nombre del agente">
+          </div>
+          <button class="fuerte" type="submit">Dar de alta</button>
         </div>
-        <button class="fuerte" type="submit">Dar de alta</button>
+        <fieldset class="ambitos">
+          <legend class="et tenue">Hasta dónde llega</legend>
+          {{range $i, $a := .Ambitos}}
+          <label class="et">
+            <input type="radio" name="ambito" value="{{$a}}" {{if eq $i 0}}checked{{end}}>
+            {{if eq $a "leer"}}Leer — solo mirar la lista
+            {{else if eq $a "escribir"}}Escribir — y añadir y cambiar
+            {{else}}Borrar — y borrar{{end}}
+          </label>
+          {{end}}
+        </fieldset>
       </form>
     </div>
   </div>

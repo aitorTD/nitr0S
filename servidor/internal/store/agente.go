@@ -27,11 +27,44 @@ CREATE TABLE IF NOT EXISTS agentes (
   author_id    INTEGER PRIMARY KEY,
   nombre       TEXT NOT NULL,
   hash         BLOB NOT NULL,
+  ambitos      TEXT NOT NULL DEFAULT 'leer',
   creado_en    INTEGER NOT NULL,
   usado_en     INTEGER,
   revocado_en  INTEGER
 );
 `
+
+// --- Ámbitos ------------------------------------------------------------------
+//
+// Lista CERRADA, como las capacidades del manifiesto de app: un conjunto
+// abierto no se puede revisar de un vistazo, y lo que no se puede revisar no
+// protege de nada.
+//
+// Se acumulan de menos a más y cada uno incluye al anterior, porque las
+// combinaciones sueltas —borrar sin poder leer— no significan nada y solo dan
+// sitio a equivocarse al darlo de alta.
+type Ambito string
+
+const (
+	AmbitoLeer     Ambito = "leer"     // ver la lista
+	AmbitoEscribir Ambito = "escribir" // y añadir y cambiar
+	AmbitoBorrar   Ambito = "borrar"   // y borrar
+)
+
+// Ambitos es el orden en que se acumulan. El índice ES el nivel.
+var Ambitos = []Ambito{AmbitoLeer, AmbitoEscribir, AmbitoBorrar}
+
+func nivel(a Ambito) int {
+	for i, x := range Ambitos {
+		if x == a {
+			return i
+		}
+	}
+	return -1
+}
+
+// AmbitoValido dice si el texto es uno de los tres.
+func AmbitoValido(s string) bool { return nivel(Ambito(s)) >= 0 }
 
 // BaseAgentes es donde empiezan los author_id de los agentes.
 //
@@ -46,10 +79,18 @@ const BaseAgentes uint64 = 0x0A000000
 type Agente struct {
 	AuthorID   uint64
 	Nombre     string
+	Ambito     Ambito
 	CreadoEn   time.Time
 	UsadoEn    time.Time // cero si no ha entrado nunca
 	Revocado   bool
 	RevocadoEn time.Time
+}
+
+// Puede dice si este agente alcanza el ámbito pedido. Un agente con «borrar»
+// puede escribir y leer; uno con «leer» no puede nada más.
+func (a Agente) Puede(pide Ambito) bool {
+	n, p := nivel(a.Ambito), nivel(pide)
+	return n >= 0 && p >= 0 && n >= p
 }
 
 // huella es SHA-256 del token, sin sal y sin estirar.
@@ -66,9 +107,12 @@ func huella(token string) []byte {
 }
 
 // CrearAgente da de alta un agente y devuelve su token EN CLARO, una vez.
-func (d *DB) CrearAgente(nombre string) (uint64, string, error) {
+func (d *DB) CrearAgente(nombre string, ambito Ambito) (uint64, string, error) {
 	if nombre == "" {
 		return 0, "", errors.New("un agente necesita un nombre, para poder revocarlo a sabiendas")
+	}
+	if nivel(ambito) < 0 {
+		return 0, "", fmt.Errorf("«%s» no es un ámbito; son leer, escribir o borrar", ambito)
 	}
 	bruto := make([]byte, 32)
 	if _, err := rand.Read(bruto); err != nil {
@@ -85,8 +129,8 @@ func (d *DB) CrearAgente(nombre string) (uint64, string, error) {
 		id = *max + 1
 	}
 	if _, err := d.sql.Exec(
-		`INSERT INTO agentes (author_id,nombre,hash,creado_en) VALUES (?,?,?,?)`,
-		id, nombre, huella(token), time.Now().Unix()); err != nil {
+		`INSERT INTO agentes (author_id,nombre,hash,ambitos,creado_en) VALUES (?,?,?,?,?)`,
+		id, nombre, huella(token), string(ambito), time.Now().Unix()); err != nil {
 		return 0, "", err
 	}
 	return id, token, nil
@@ -103,7 +147,7 @@ func (d *DB) AgentePorToken(token string) (Agente, bool) {
 	}
 	h := huella(token)
 	rows, err := d.sql.Query(
-		`SELECT author_id,nombre,hash,creado_en,usado_en,revocado_en FROM agentes`)
+		`SELECT author_id,nombre,hash,ambitos,creado_en,usado_en,revocado_en FROM agentes`)
 	if err != nil {
 		return Agente{}, false
 	}
@@ -113,7 +157,8 @@ func (d *DB) AgentePorToken(token string) (Agente, bool) {
 		var hash []byte
 		var creado int64
 		var usado, revocado *int64
-		if err := rows.Scan(&a.AuthorID, &a.Nombre, &hash, &creado, &usado, &revocado); err != nil {
+		var amb string
+		if err := rows.Scan(&a.AuthorID, &a.Nombre, &hash, &amb, &creado, &usado, &revocado); err != nil {
 			continue
 		}
 		if subtle.ConstantTimeCompare(hash, h) != 1 {
@@ -122,6 +167,7 @@ func (d *DB) AgentePorToken(token string) (Agente, bool) {
 		if revocado != nil {
 			return Agente{}, false
 		}
+		a.Ambito = Ambito(amb)
 		a.CreadoEn = time.Unix(creado, 0)
 		if usado != nil {
 			a.UsadoEn = time.Unix(*usado, 0)
@@ -138,7 +184,7 @@ func (d *DB) AgentePorToken(token string) (Agente, bool) {
 // revocados dejaría operaciones sin dueño conocido.
 func (d *DB) Agentes() ([]Agente, error) {
 	rows, err := d.sql.Query(
-		`SELECT author_id,nombre,creado_en,usado_en,revocado_en FROM agentes ORDER BY author_id`)
+		`SELECT author_id,nombre,ambitos,creado_en,usado_en,revocado_en FROM agentes ORDER BY author_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -148,9 +194,11 @@ func (d *DB) Agentes() ([]Agente, error) {
 		var a Agente
 		var creado int64
 		var usado, revocado *int64
-		if err := rows.Scan(&a.AuthorID, &a.Nombre, &creado, &usado, &revocado); err != nil {
+		var amb string
+		if err := rows.Scan(&a.AuthorID, &a.Nombre, &amb, &creado, &usado, &revocado); err != nil {
 			return nil, err
 		}
+		a.Ambito = Ambito(amb)
 		a.CreadoEn = time.Unix(creado, 0)
 		if usado != nil {
 			a.UsadoEn = time.Unix(*usado, 0)

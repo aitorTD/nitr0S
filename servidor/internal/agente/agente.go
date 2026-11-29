@@ -68,11 +68,14 @@ func New(db *store.DB, cfg Config) *Servidor {
 }
 
 func (s *Servidor) Rutas(mux *http.ServeMux) {
-	mux.HandleFunc("GET /v1/agente/salud", s.conToken(s.salud))
-	mux.HandleFunc("GET /v1/agente/items", s.conToken(s.listar))
-	mux.HandleFunc("POST /v1/agente/items", s.conToken(s.crear))
-	mux.HandleFunc("PATCH /v1/agente/items/{clave}", s.conToken(s.editar))
-	mux.HandleFunc("DELETE /v1/agente/items/{clave}", s.conToken(s.borrar))
+	// Cada ruta dice QUÉ ámbito pide. Escrito aquí, en la tabla de rutas, y
+	// no escondido dentro de cada función: así se lee de un vistazo qué puede
+	// hacer un token, que es lo único que hace útil un ámbito.
+	mux.HandleFunc("GET /v1/agente/salud", s.con(store.AmbitoLeer, s.salud))
+	mux.HandleFunc("GET /v1/agente/items", s.con(store.AmbitoLeer, s.listar))
+	mux.HandleFunc("POST /v1/agente/items", s.con(store.AmbitoEscribir, s.crear))
+	mux.HandleFunc("PATCH /v1/agente/items/{clave}", s.con(store.AmbitoEscribir, s.editar))
+	mux.HandleFunc("DELETE /v1/agente/items/{clave}", s.con(store.AmbitoBorrar, s.borrar))
 }
 
 // --- Entrada ------------------------------------------------------------------
@@ -81,7 +84,8 @@ type ctxAgente struct {
 	store.Agente
 }
 
-func (s *Servidor) conToken(h func(http.ResponseWriter, *http.Request, ctxAgente)) http.HandlerFunc {
+func (s *Servidor) con(pide store.Ambito,
+	h func(http.ResponseWriter, *http.Request, ctxAgente)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		cab := r.Header.Get("Authorization")
 		token, ok := strings.CutPrefix(cab, "Bearer ")
@@ -96,6 +100,15 @@ func (s *Servidor) conToken(h func(http.ResponseWriter, *http.Request, ctxAgente
 		if !vale {
 			s.fallo(w, http.StatusUnauthorized, "TOKEN-NO-VALE",
 				"ese token no existe o está revocado; pide uno nuevo en Ajustes de la consola")
+			return
+		}
+		if !a.Puede(pide) {
+			// 403 y no 401: el token vale, lo que no alcanza es el permiso.
+			// Dicho así, al otro lado se sabe que reintentar no sirve y que
+			// lo que hace falta es otro token.
+			s.fallo(w, http.StatusForbidden, "SIN-AMBITO",
+				fmt.Sprintf("este token es de ámbito «%s» y esto pide «%s»", a.Ambito, pide),
+				"se cambia dando de alta otro agente en Ajustes de la consola")
 			return
 		}
 		h(w, r, ctxAgente{a})
@@ -145,12 +158,12 @@ func (s *Servidor) salud(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 	escribirJSON(w, http.StatusOK, map[string]any{
 		"agente":    a.Nombre,
 		"author_id": a.AuthorID,
-		"puedo": []string{
-			"GET    /v1/agente/items",
-			"POST   /v1/agente/items",
-			"PATCH  /v1/agente/items/{clave}",
-			"DELETE /v1/agente/items/{clave}",
-		},
+		"ambito":    a.Ambito,
+		// «puedo» es lo que ESTE token puede, no la lista de rutas que
+		// existen. Un asistente que lee una ruta que luego le dan con un 403
+		// la intentará igual; enseñarle solo lo suyo evita ese viaje.
+		"puedo":               s.rutasDe(a),
+		"no_puedo_por_ambito": s.rutasVedadas(a),
 		"no_puedo": map[string]string{
 			"bancos de preguntas": "nadie puede publicarlos todavía: el canal de contenido no existe",
 			"ajustes del aparato": "son del aparato; lo que escribiera aquí lo pisaría él en la siguiente sincronización",
@@ -159,6 +172,37 @@ func (s *Servidor) salud(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 			"En la lista de la compra manda el aparato: si los dos tocáis el mismo " +
 			"campo, gana él y lo tuyo queda en el registro de conflictos.",
 	})
+}
+
+// rutasDe y rutasVedadas parten la tabla de rutas por el ámbito del token.
+func (s *Servidor) rutasDe(a ctxAgente) []string {
+	var ok []string
+	for _, r := range tablaRutas {
+		if a.Puede(r.ambito) {
+			ok = append(ok, r.ruta)
+		}
+	}
+	return ok
+}
+
+func (s *Servidor) rutasVedadas(a ctxAgente) []string {
+	var no []string
+	for _, r := range tablaRutas {
+		if !a.Puede(r.ambito) {
+			no = append(no, r.ruta+"  (pide «"+string(r.ambito)+"»)")
+		}
+	}
+	return no
+}
+
+var tablaRutas = []struct {
+	ruta   string
+	ambito store.Ambito
+}{
+	{"GET    /v1/agente/items", store.AmbitoLeer},
+	{"POST   /v1/agente/items", store.AmbitoEscribir},
+	{"PATCH  /v1/agente/items/{clave}", store.AmbitoEscribir},
+	{"DELETE /v1/agente/items/{clave}", store.AmbitoBorrar},
 }
 
 // --- Leer ---------------------------------------------------------------------

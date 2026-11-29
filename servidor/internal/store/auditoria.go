@@ -1,0 +1,151 @@
+package store
+
+import (
+	"time"
+
+	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
+)
+
+// --- Auditoría de los escritores de fuera -------------------------------------
+//
+// El brief pide que el contrato de la API de integración tenga «sus ámbitos y
+// su auditoría». El DATO ya estaba: toda operación lleva autor, reloj lógico y
+// hora de pared, y cada agente tiene identificador propio, así que se puede
+// saber qué escribió. Lo que faltaba era poder MIRARLO: un registro que solo
+// se puede leer a mano con SQL no es una auditoría, es una esperanza.
+//
+// Y se junta con el registro de conflictos a propósito. Saber qué escribió un
+// agente sirve a medias si no se sabe qué fue de ello: en la lista de la
+// compra manda el aparato, así que una parte de lo que escriba puede haber
+// perdido. Enseñar lo escrito sin decir que perdió sería enseñar media verdad.
+
+// Apunte es una operación de un agente, ya legible.
+type Apunte struct {
+	Agente   string
+	AuthorID uint64
+	Cuando   time.Time
+	Accion   string // creó, cambió el texto, marcó, desmarcó, borró
+	Clave    string // la entidad, «creador-número»
+	Valor    string // lo que escribió, cuando se puede enseñar
+	Perdio   bool   // lo pisó otro y está en el registro de conflictos
+	GanoOtro string // con qué se quedó el sistema, si perdió
+}
+
+// Auditoria devuelve lo último que han escrito los agentes, lo más nuevo
+// primero. Si authorID es 0, son todos.
+func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
+	if limite <= 0 {
+		limite = 100
+	}
+	nombres := map[uint64]string{}
+	ags, err := d.Agentes()
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range ags {
+		nombres[a.AuthorID] = a.Nombre
+	}
+	if len(nombres) == 0 {
+		return nil, nil
+	}
+
+	q := `SELECT author_id,lamport,wall_clock,kind,entity_creator,entity_seq,field_id,value
+	      FROM ops WHERE author_kind=?`
+	args := []any{int(opfmt.AuthorAgent)}
+	if authorID != 0 {
+		q += ` AND author_id=?`
+		args = append(args, authorID)
+	}
+	q += ` ORDER BY wall_clock DESC, lamport DESC LIMIT ?`
+	args = append(args, limite)
+
+	rows, err := d.sql.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []Apunte
+	for rows.Next() {
+		var (
+			autor, lam, creador, seq uint64
+			wall                     int64
+			kind, field              int
+			valor                    []byte
+		)
+		if err := rows.Scan(&autor, &lam, &wall, &kind, &creador, &seq, &field, &valor); err != nil {
+			return nil, err
+		}
+		ap := Apunte{
+			Agente: nombres[autor], AuthorID: autor,
+			Cuando: time.Unix(wall, 0),
+			Clave:  claveDe(creador, seq),
+			Accion: accionDe(opfmt.OpKind(kind), uint16(field), valor),
+		}
+		if opfmt.OpKind(kind) == opfmt.OpSetField && field == 1 {
+			ap.Valor = string(valor)
+		}
+		ap.Perdio, ap.GanoOtro = d.perdio(creador, seq, uint16(field), autor, valor)
+		out = append(out, ap)
+	}
+	return out, rows.Err()
+}
+
+// perdio busca en el registro de conflictos si ESTA escritura es la que
+// perdió. Se compara por entidad, campo, autor y valor: el mismo agente puede
+// haber escrito el mismo campo varias veces y solo una de ellas haber perdido.
+func (d *DB) perdio(creador, seq uint64, field uint16, autor uint64, valor []byte) (bool, string) {
+	var ganador []byte
+	err := d.sql.QueryRow(
+		`SELECT winner_value FROM conflicts
+		 WHERE entity_creator=? AND entity_seq=? AND field_id=? AND loser_author=? AND loser_value=?
+		 ORDER BY id DESC LIMIT 1`,
+		creador, seq, field, autor, valor).Scan(&ganador)
+	if err != nil {
+		return false, ""
+	}
+	return true, string(ganador)
+}
+
+func claveDe(creador, seq uint64) string {
+	return itoa(creador) + "-" + itoa(seq)
+}
+
+func itoa(v uint64) string {
+	if v == 0 {
+		return "0"
+	}
+	var b [20]byte
+	i := len(b)
+	for v > 0 {
+		i--
+		b[i] = byte('0' + v%10)
+		v /= 10
+	}
+	return string(b[i:])
+}
+
+// accionDe traduce una operación a lo que una persona diría que pasó. El
+// registro guarda números; una pantalla de auditoría que enseñe «kind=2
+// field=2 value=01» no la lee nadie, y lo que no se lee no se revisa.
+func accionDe(kind opfmt.OpKind, field uint16, valor []byte) string {
+	switch kind {
+	case opfmt.OpCreate:
+		return "creó el artículo"
+	case opfmt.OpDelete:
+		return "lo borró"
+	case opfmt.OpSetField:
+		switch field {
+		case 1:
+			return "cambió el texto"
+		case 2:
+			if len(valor) > 0 && valor[0] == 1 {
+				return "lo marcó como hecho"
+			}
+			return "lo desmarcó"
+		case 3:
+			return "lo movió de lista"
+		}
+	}
+	return "escribió algo que esta pantalla no sabe nombrar"
+}

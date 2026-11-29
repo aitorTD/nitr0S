@@ -115,6 +115,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
 	mux.HandleFunc("POST /agentes/crear", c.proteger(c.crearAgente))
 	mux.HandleFunc("POST /agentes/revocar", c.proteger(c.revocarAgente))
+	mux.HandleFunc("GET /agentes", c.proteger(c.auditoria))
 	mux.HandleFunc("GET /bancos", c.proteger(c.bancosForm))
 	mux.HandleFunc("POST /bancos", c.proteger(c.bancosPublicar))
 }
@@ -225,6 +226,7 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		"AckedThrough": acked,
 		"TamanoDB":     c.tamanoDB(),
 		"Agentes":      agentes,
+		"Ambitos":      store.Ambitos,
 		// El token EN CLARO solo viaja aquí, una vez, justo después de
 		// crearlo. De él solo se guarda una huella, así que si se pierde no
 		// hay forma de recuperarlo: hay que hacer otro.
@@ -242,13 +244,51 @@ func (c *Consola) crearAgente(w http.ResponseWriter, r *http.Request) {
 			http.StatusSeeOther)
 		return
 	}
-	_, token, err := c.db.CrearAgente(nombre)
+	ambito := r.FormValue("ambito")
+	if !store.AmbitoValido(ambito) {
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape("elige un ámbito: leer, escribir o borrar"),
+			http.StatusSeeOther)
+		return
+	}
+	_, token, err := c.db.CrearAgente(nombre, store.Ambito(ambito))
 	if err != nil {
 		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/ajustes?agente="+url.QueryEscape(nombre)+"&token="+url.QueryEscape(token),
 		http.StatusSeeOther)
+}
+
+// auditoria enseña qué han escrito los escritores de fuera y qué fue de ello.
+//
+// Lo segundo no es un adorno: en la lista de la compra manda el aparato, así
+// que parte de lo que escriba un agente puede haber perdido. Enseñar lo
+// escrito sin decir que perdió sería enseñar media verdad.
+func (c *Consola) auditoria(w http.ResponseWriter, r *http.Request) {
+	var soloID uint64
+	if v := r.URL.Query().Get("agente"); v != "" {
+		_, _ = fmt.Sscanf(v, "%d", &soloID)
+	}
+	apuntes, err := c.db.Auditoria(soloID, 200)
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	agentes, err := c.db.Agentes()
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	perdidos := 0
+	for _, a := range apuntes {
+		if a.Perdio {
+			perdidos++
+		}
+	}
+	c.render(w, r, "agentes.html", map[string]any{
+		"Apuntes": apuntes, "Agentes": agentes,
+		"Perdidos": perdidos, "SoloID": soloID,
+	})
 }
 
 func (c *Consola) revocarAgente(w http.ResponseWriter, r *http.Request) {
@@ -578,6 +618,7 @@ var titulos = map[string]string{
 	"conflictos.html": "Conflictos",
 	"bancos.html":     "Bancos",
 	"ajustes.html":    "Ajustes",
+	"agentes.html":    "Agentes",
 }
 
 // render pinta una página. Mete en TODAS la versión y el host, que son de la
