@@ -227,6 +227,74 @@ El árbol se lee nodo a nodo desde el wasm (`v_tipo`, `v_a`, `v_hijo`…) en vez
 de serializarlo: así no hay un formato nuevo que mantener al día ni un segundo
 sitio donde pueda desincronizarse del tipo.
 
+### El estilo viene del aparato; la técnica, del móvil
+
+Papel, tinta, ángulos rectos, versalitas monoespaciadas, sombra dura sin
+difuminar y acuse de recibo por inversión. El móvil no se parece a un e-ink
+por limitación —aquí hay millones de colores— sino **por familia**: es el
+mismo aparato.
+
+Lo que no se trae es la técnica. Los iconos no son manchas de un bit
+ampliadas: `diseno/pantallas/svg.py` los emite como trazos de SVG de verdad a
+partir de **la misma geometría de 64 unidades** con la que el aparato los
+compone. Del Xteink al móvil se comparte el dibujo, no los píxeles.
+
+**Nada de esta página sale a la red para pintarse.** Ni tipografías de un CDN
+ni imágenes de fondo: la aplicación promete abrirse sin cobertura, y una
+promesa que depende de `fonts.googleapis.com` no es una promesa. Las letras
+son las del sistema y el relieve del fondo son degradados repetidos.
+
+### La portada, y qué pinta el armazón
+
+La portada es lo único que pinta el armazón y no el árbol de vista, y la
+frontera es la que tiene que ser: **solo lo que C no puede saber**. La hora la
+da el móvil, la carga la da el móvil y el clima lo sirve la Pi.
+
+Las aplicaciones de la rejilla **sí** salen del árbol: son la lista del
+lanzador con otra forma. Tocar un icono hace exactamente lo que hacía tocar su
+fila, y si mañana hay una app más aparece sola.
+
+El medidor de carga es el del móvil y **solo se enseña donde el navegador lo
+da** —Chrome en Android sí, Safari no—. Un medidor inventado sería peor que no
+tener medidor.
+
+La línea de «sincronizado a las 12:30» **es** el botón de sincronizar. Un
+elemento con dos trabajos que son el mismo trabajo: ni hay que explicar cuál
+es el botón, ni hay dos sitios que puedan discrepar.
+
+En la portada no se pinta el botón de «Abrir» del pie. En el aparato esa
+acción lleva un botón físico; aquí el botón físico es el propio icono, y
+repetirla sería decir dos veces lo que el dedo acaba de hacer.
+
+### Ajustes y el reinicio simulado
+
+Ajustes es **del armazón, no del árbol de vista**, y la frontera es nítida:
+ahí solo entra lo que trata de esta copia en el navegador —su identidad, su
+conexión, su caché—. Nada que sea un dato del aparato: eso lo decide C y se ve
+en sus pantallas. Si algún día hace falta un ajuste del aparato, su sitio es
+una app, no este panel.
+
+**Reiniciar enseña la pantalla de arranque y después recarga de verdad.** No
+es una animación: el wasm vuelve a arrancar, el árbol se reconstruye y el
+registro se restaura del almacenamiento, que es exactamente lo que pasa cuando
+el Xteink se reinicia. Un botón que solo pintara el logo y volviera estaría
+mintiendo sobre lo que hace.
+
+Lo que **no** hace es borrar nada: ni el registro, ni las credenciales, ni la
+caché. Reiniciar un aparato no es formatearlo. Y lo guardado se escribe antes
+de recargar, así que un reinicio no pierde ni lo que se marcó hace un segundo.
+
+### El clima lo baja la Pi
+
+`GET /aparato/tiempo`, detrás de la misma sesión de consola que el resto. Lo
+baja el servidor y no el navegador porque el Xteink solo sabe hablar con la
+Pi, y de paso el origen ve una petición cada media hora en vez de una por cada
+vez que alguien abre la portada. Está en `servidor/internal/tiempo`.
+
+La portada dice la edad del dato en cuanto pasa de dos horas. El clima
+**siempre** es una copia de hace un rato, y enseñar 13° sin matizar es afirmar
+algo que no se sabe.
+
 ### Casilla o flecha, y quién lo decide
 
 Una fila de la lista de la compra se **marca**; una fila de la pantalla de

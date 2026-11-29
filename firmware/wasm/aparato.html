@@ -17,46 +17,141 @@
 /* Esto es la aplicación de MÓVIL. Pinta el MISMO árbol de vista que el
    aparato, pero con HTML, que es el segundo renderizador que el diseño ya
    preveía. No imita un panel de un bit: copiar las limitaciones de un e-ink a
-   una pantalla que no las tiene no da fidelidad, da una aplicación peor. */
+   una pantalla que no las tiene no da fidelidad, da una aplicación peor.
+
+   Lo que SÍ se trae del aparato es el estilo: papel, tinta, ángulos rectos,
+   versalitas monoespaciadas y el acuse de recibo por inversión. El móvil no
+   se parece a un e-ink por limitación, se parece por familia.
+
+   Nada de este fichero sale a la red para pintarse. Ni tipografías de un CDN
+   ni imágenes de fondo: la aplicación promete abrirse sin cobertura, y una
+   promesa que depende de fonts.googleapis.com no es una promesa. */
 :root {
-  --fondo: #fff; --tinta: #111; --tenue: #666; --linea: #e3e3e6;
-  --realce: #0b63ce; --sobre-realce: #fff; --panel: #f6f6f8;
+  --papel: #faf9f5;        /* la hoja */
+  --lienzo: #ece9e2;       /* el fondo de alrededor */
+  --tinta: #111111;
+  --media: #555555;
+  --tenue: #8e8d8a;
+  --linea: #22222233;
+  --sobre-tinta: #faf9f5;
+  --sombra: 3px 3px 0 var(--tinta);
   --alto-barra: 52px;
+  --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
+/* En oscuro no se cambia de idioma: se invierte la hoja. El papel pasa a ser
+   tinta y la tinta a ser papel, y todo lo demás —los ángulos, las versalitas,
+   la sombra dura— se queda igual. */
 @media (prefers-color-scheme: dark) {
-  :root { --fondo: #111; --tinta: #f2f2f4; --tenue: #9a9aa2; --linea: #2c2c30;
-          --realce: #4e9bff; --sobre-realce: #06121f; --panel: #1b1b1f; }
+  :root { --papel: #14140f; --lienzo: #0b0b08; --tinta: #f2f0e9;
+          --media: #a8a69d; --tenue: #76746c; --linea: #f2f0e92e;
+          --sobre-tinta: #14140f; }
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent;
+    border-radius: 0 !important; }
 html, body { margin: 0; height: 100%; }
 body {
-  background: var(--fondo); color: var(--tinta);
-  font: 17px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--papel); color: var(--tinta);
+  font: 16px/1.4 var(--sans);
   display: flex; flex-direction: column;
   overscroll-behavior-y: contain;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  position: relative;
 }
+/* El relieve de fondo. En el boceto es una imagen de curvas de nivel; aquí se
+   compone con degradados repetidos, que no pesan nada y no hay que bajar. */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  opacity: .22;
+  background:
+    repeating-radial-gradient(circle at 14% 8%, transparent 0 29px, var(--linea) 29px 30px),
+    repeating-radial-gradient(circle at 88% 42%, transparent 0 37px, var(--linea) 37px 38px),
+    repeating-radial-gradient(circle at 32% 92%, transparent 0 46px, var(--linea) 46px 47px);
+}
+body > * { position: relative; z-index: 1; }
+
+/* Tipos de letra con un papel cada uno: el monoespaciado es la voz de la
+   máquina —telemetría, etiquetas, horas— y el de texto es la de la lengua. */
+.cod { font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em;
+       font-size: 11px; font-weight: 700; color: var(--media); }
+.cod.marcada::before { content: '\25a0'; margin-right: 7px; color: var(--tinta); }
 
 /* Cabecera: SIEMPRE dice en qué pantalla estás. La queja de la que sale todo
    esto era justamente esa —«no sabes en cuál te has metido»— y en un panel sin
    desplazamiento el título se iba de la vista. */
 header {
-  flex: 0 0 auto; display: grid; grid-template-columns: 44px 1fr 44px;
-  align-items: center; gap: 4px; padding: 6px 8px;
-  border-bottom: 1px solid var(--linea); background: var(--fondo);
+  flex: 0 0 auto; display: grid; grid-template-columns: 44px 1fr 44px 44px;
+  align-items: center; gap: 2px; padding: 6px 8px;
+  border-bottom: 2px solid var(--tinta); background: var(--papel);
 }
-header h1 { margin: 0; font-size: 17px; font-weight: 600; text-align: center;
-             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header h1 { margin: 0; font-family: var(--mono); font-size: 15px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: .08em; text-align: center;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 header button {
-  appearance: none; border: 0; background: none; color: var(--realce);
-  font: inherit; font-size: 22px; line-height: 1; height: 44px; width: 44px;
-  border-radius: 10px; cursor: pointer;
+  appearance: none; border: 0; background: none; color: var(--tinta);
+  font: inherit; font-size: 19px; line-height: 1; height: 44px; width: 44px;
+  cursor: pointer;
 }
-header button:active { background: var(--panel); }
+header button:active { background: var(--tinta); color: var(--sobre-tinta); }
 header button[hidden] { visibility: hidden; display: block; }
 
 main { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
        overscroll-behavior-y: contain; }
+
+/* --- La portada: lo que el aparato enseña antes de entrar en ninguna app --- */
+#portada { padding: 14px 16px 0; }
+#portada[hidden] { display: none; }
+.telemetria { display: flex; align-items: center; justify-content: space-between; }
+.marca { font-family: var(--mono); font-size: 13px; letter-spacing: .06em; }
+.marca span { font-size: 10px; letter-spacing: .1em; color: var(--media); }
+.pila { display: flex; align-items: center; gap: 6px; font-family: var(--mono);
+        font-size: 11px; font-weight: 700; }
+.pila .celdas { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--tinta); }
+.pila i { display: block; width: 5px; height: 10px; background: var(--tinta); }
+.pila i.vacia { background: none; }
+.pila[hidden] { display: none; }
+
+/* El bloque de arriba, asimétrico: la hora manda a la izquierda y el tiempo
+   con la fecha se apoyan a la derecha. */
+.encabezado { display: grid; grid-template-columns: 1fr auto; align-items: end;
+              column-gap: 12px; row-gap: 9px;
+              padding: 8px 0 11px; border-bottom: 2px solid var(--tinta); }
+.hora { font-family: var(--mono); font-size: 44px; font-weight: 700;
+        letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.lugar { display: block; margin-top: 6px; }
+.clima { text-align: right; }
+.grados { display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+          font-family: var(--mono); font-size: 27px; font-weight: 700; line-height: 1;
+          font-variant-numeric: tabular-nums; }
+.grados .icono { width: 26px; height: 26px; flex: 0 0 auto; }
+.condicion { display: block; margin-top: 5px; white-space: nowrap; }
+.fecha { grid-column: 1 / -1; font-family: var(--mono); font-size: 13px;
+         text-align: right; color: var(--tinta);
+         border-top: 1px solid var(--linea); padding-top: 8px; }
+
+/* Tarjeta de recordatorios: borde discontinuo, como en el boceto. El
+   discontinuo no es un adorno, distingue: lo que está encuadrado con trazo
+   continuo se toca, lo discontinuo se lee. */
+.tarjeta { margin-top: 14px; border: 1.5px dashed var(--tinta); padding: 11px 13px; }
+.tarjeta header, .tarjeta .cabeza {
+  display: flex; align-items: center; justify-content: space-between;
+  border: 0; padding: 0 0 8px; background: none;
+  border-bottom: 1px solid var(--linea);
+}
+
+/* Rejilla de aplicaciones. El acuse de recibo del aparato es la inversión, y
+   aquí también: lo que se toca se pone negro mientras dura el toque. */
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
+        padding: 14px 16px 4px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px;
+       padding: 11px 4px 9px; border: 1.5px solid var(--tinta);
+       background: var(--papel); cursor: pointer; text-align: center; }
+.app .icono { width: 28px; height: 28px; }
+.app span { font-family: var(--mono); font-size: 9px; font-weight: 700;
+            letter-spacing: .04em; text-transform: uppercase;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            max-width: 100%; }
+.app:active, .app.elegida { background: var(--tinta); color: var(--sobre-tinta); }
 
 /* Listas. Una fila es una fila: alto cómodo para el dedo, lo importante
    primero, el estado a la vista. */
@@ -67,96 +162,231 @@ li.fila {
   border-bottom: 1px solid var(--linea);
 }
 li.fila.pulsable { cursor: pointer; }
-li.fila.pulsable:active { background: var(--panel); }
-li.fila .marca { flex: 0 0 22px; text-align: center; font-size: 16px; color: var(--tenue); }
-li.fila .marca.hecho { color: var(--realce); }
-li.fila .marca.casilla { width: 22px; height: 22px; border-radius: 6px;
-                         border: 1.5px solid var(--linea); display: grid;
-                         place-items: center; font-size: 14px; line-height: 1; }
-li.fila .marca.casilla.hecho { background: var(--realce); border-color: var(--realce);
-                               color: var(--sobre-realce); }
+li.fila.pulsable:active { background: var(--tinta); color: var(--sobre-tinta); }
+li.fila .marca { flex: 0 0 22px; text-align: center; font-size: 15px; color: var(--media); }
+li.fila .marca.casilla { width: 16px; height: 16px; border: 1.5px solid var(--tinta);
+                         display: grid; place-items: center; font-size: 0; }
+li.fila .marca.casilla.hecho::after { content: ''; width: 8px; height: 8px;
+                                      background: var(--tinta); }
+li.fila.pulsable:active .marca.casilla { border-color: var(--sobre-tinta); }
+li.fila.pulsable:active .marca.casilla.hecho::after { background: var(--sobre-tinta); }
 li.fila .texto { flex: 1 1 auto; min-width: 0; }
 li.fila .principal { display: block; }
-li.fila .secundario { display: block; font-size: 14px; color: var(--tenue); margin-top: 2px; }
+li.fila .secundario { display: block; font-family: var(--mono); font-size: 12px;
+                      color: var(--media); margin-top: 3px; }
 /* Hecho = tachado, que es lo que todo el mundo espera de una lista de la
    compra. En el e-ink es una equis, porque tachar en un bit se lee peor. */
-li.fila.hecho .principal { text-decoration: line-through; color: var(--tenue); }
-li.fila.elegida { background: color-mix(in srgb, var(--realce) 12%, transparent); }
-li.fila .flecha { flex: 0 0 auto; color: var(--tenue); font-size: 18px; }
+li.fila.hecho .principal { text-decoration: line-through; color: var(--media); }
+li.fila.elegida { box-shadow: inset 3px 0 0 var(--tinta); }
+li.fila .flecha { flex: 0 0 auto; color: var(--media); font-family: var(--mono);
+                  font-weight: 700; }
 
 /* Pregunta de test: el enunciado arriba y las opciones como opciones, con la
    que has elegido marcada. «No sabes qué respuesta has hecho» era esto. */
 .pregunta { padding: 20px 16px 8px; }
-.pregunta .enunciado { margin: 0 0 18px; font-size: 20px; line-height: 1.3; font-weight: 600; }
+.pregunta .enunciado { margin: 0 0 18px; font-size: 19px; line-height: 1.35; font-weight: 600; }
 ul.opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 li.opcion {
-  display: flex; align-items: center; gap: 12px; padding: 14px 16px;
-  border: 1.5px solid var(--linea); border-radius: 12px; cursor: pointer;
-  background: var(--fondo);
+  display: flex; align-items: center; gap: 12px; padding: 13px 15px;
+  border: 1.5px solid var(--tinta); cursor: pointer; background: var(--papel);
 }
-li.opcion:active { background: var(--panel); }
+li.opcion:active { box-shadow: var(--sombra); }
 li.opcion .letra {
-  flex: 0 0 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--linea);
-  display: grid; place-items: center; font-size: 14px; font-weight: 600; color: var(--tenue);
+  flex: 0 0 26px; height: 26px; border: 1.5px solid var(--tinta);
+  display: grid; place-items: center; font-family: var(--mono);
+  font-size: 13px; font-weight: 700;
 }
-li.opcion.elegida { border-color: var(--realce);
-                    background: color-mix(in srgb, var(--realce) 10%, transparent); }
-li.opcion.elegida .letra { background: var(--realce); border-color: var(--realce);
-                           color: var(--sobre-realce); }
+li.opcion.elegida { background: var(--tinta); color: var(--sobre-tinta); }
+li.opcion.elegida .letra { border-color: var(--sobre-tinta); }
 
 /* Clave/valor, texto, insignia. */
 dl.kv { margin: 0; }
 dl.kv > div { display: flex; justify-content: space-between; gap: 16px;
               padding: 12px 16px; border-bottom: 1px solid var(--linea); }
 dl.kv dt { margin: 0; }
-dl.kv dd { margin: 0; color: var(--tenue); text-align: right; }
+dl.kv dd { margin: 0; font-family: var(--mono); font-size: 14px; color: var(--media);
+           text-align: right; }
 p.texto { margin: 0; padding: 16px; }
-.insignia { display: inline-block; margin: 8px 16px; padding: 3px 10px; border-radius: 999px;
-            background: var(--panel); color: var(--tenue); font-size: 13px; }
+.insignia { display: inline-block; margin: 10px 16px; padding: 3px 9px;
+            border: 1px solid var(--tinta); font-family: var(--mono);
+            font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.insignia::before { content: '[ '; }
+.insignia::after { content: ' ]'; }
 
 /* Nada que enseñar, y error. Los dos dicen QUÉ HACER, que es lo que el
    proyecto exige y lo que de verdad saca a alguien del atasco. */
-.centrado { padding: 48px 28px; text-align: center; color: var(--tenue); }
+.centrado { padding: 44px 28px; text-align: center; color: var(--media); }
 .centrado .grande { display: block; font-size: 18px; color: var(--tinta); margin-bottom: 8px; }
-.centrado .codigo { display: block; margin-top: 18px; font-size: 12px; opacity: .7;
-                    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.centrado .codigo { display: block; margin-top: 18px; font-family: var(--mono);
+                    font-size: 11px; letter-spacing: .1em; color: var(--tenue); }
+
+/* El pie de sincronización de la portada, al filo de abajo, como en el
+   aparato: el marco lleva las lecturas de máquina. */
+#sinc { width: 100%; appearance: none; border: 0; background: none; cursor: pointer;
+        display: block; padding: 13px 16px calc(env(safe-area-inset-bottom, 0px) + 13px);
+        border-top: 1px solid var(--tinta); text-align: center; }
+#sinc:active { background: var(--tinta); }
+#sinc:active .cod { color: var(--sobre-tinta); }
+#sinc[hidden] { display: none; }
 
 /* Pie: la acción principal de la pantalla, con el nombre que le da la app
    —«Marcar», «Empezar», «Responder», «Sincronizar»—. Es la que en el aparato
    lleva un botón físico. */
 footer { flex: 0 0 auto; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
-         border-top: 1px solid var(--linea); background: var(--fondo); }
+         border-top: 2px solid var(--tinta); background: var(--papel); }
 footer button {
-  appearance: none; width: 100%; min-height: 50px; border: 0; border-radius: 12px;
-  background: var(--realce); color: var(--sobre-realce);
-  font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+  appearance: none; width: 100%; min-height: 48px; border: 1.5px solid var(--tinta);
+  background: var(--tinta); color: var(--sobre-tinta); box-shadow: var(--sombra);
+  font-family: var(--mono); font-size: 14px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
 }
-footer button:active { filter: brightness(.9); }
+footer button:active { box-shadow: none; transform: translate(3px, 3px); }
 footer[hidden] { display: none; }
+
+/* --- Ajustes ---------------------------------------------------------------
+   Es del ARMAZÓN, no del árbol de vista: trata de esta copia en el navegador
+   —su identidad, su caché, su conexión—, no de los datos del aparato. Por eso
+   no viene de C y por eso no es una app de la rejilla. */
+#ajustes { position: fixed; inset: 0; z-index: 10; background: var(--papel);
+           display: flex; flex-direction: column;
+           padding: env(safe-area-inset-top) 0 0; }
+#ajustes[hidden] { display: none; }
+#ajustes .lomo { flex: 1 1 auto; overflow-y: auto; padding: 16px; }
+.opcion-ajuste {
+  display: flex; align-items: center; gap: 13px; width: 100%; text-align: left;
+  appearance: none; background: var(--papel); color: var(--tinta);
+  border: 2px solid var(--tinta); box-shadow: var(--sombra);
+  padding: 12px 13px; margin-bottom: 15px; cursor: pointer; font: inherit;
+}
+.opcion-ajuste:active { box-shadow: none; transform: translate(3px, 3px); }
+.opcion-ajuste .glifo { flex: 0 0 40px; height: 40px; border: 1.5px solid var(--tinta);
+                        display: grid; place-items: center; font-size: 19px; }
+.opcion-ajuste .cuerpo { flex: 1 1 auto; min-width: 0; }
+.opcion-ajuste .titulo { display: block; font-family: var(--mono); font-size: 19px;
+                         font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.opcion-ajuste .pie-op { display: block; margin-top: 3px; font-family: var(--mono);
+                         font-size: 12px; color: var(--media); }
+.opcion-ajuste .mas { flex: 0 0 auto; font-family: var(--mono); font-weight: 700;
+                      font-size: 19px; }
+#ajustes .version { padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+                    border-top: 1px solid var(--tinta); text-align: center; }
+
+/* El reinicio simulado: la pantalla de arranque del aparato, tal cual —logo en
+   blanco sobre negro—, y después la página se recarga de verdad. */
+#reinicio { position: fixed; inset: 0; z-index: 20; background: #000; color: #fff;
+            display: grid; place-items: center; text-align: center; }
+#reinicio[hidden] { display: none; }
+#reinicio .logo { font-family: var(--mono); font-size: 46px; font-weight: 700;
+                  letter-spacing: .04em; }
+#reinicio .linea { margin-top: 26px; font-family: var(--mono); font-size: 12px;
+                   letter-spacing: .22em; text-transform: uppercase; opacity: .75; }
 
 /* Aviso flotante, como en cualquier aplicación. Sin texto no se ve. */
 #aviso { position: fixed; left: 50%; transform: translateX(-50%);
-         bottom: calc(env(safe-area-inset-bottom, 0px) + 68px);
-         max-width: 86%; margin: 0; padding: 9px 15px; border-radius: 999px;
-         background: rgba(0,0,0,.85); color: #fff; font-size: 14px;
-         text-align: center; pointer-events: none; z-index: 5; }
+         bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
+         max-width: 86%; margin: 0; padding: 9px 14px;
+         border: 1.5px solid var(--sobre-tinta);
+         background: var(--tinta); color: var(--sobre-tinta);
+         font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
+         text-align: center; pointer-events: none; z-index: 30; }
 #aviso:empty { display: none; }
 
 /* Tirar para actualizar. */
-#tirador { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 56px); left: 50%;
-           transform: translateX(-50%); color: var(--tenue); font-size: 13px;
+#tirador { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 58px); left: 50%;
+           transform: translateX(-50%); font-family: var(--mono); font-size: 11px;
+           letter-spacing: .1em; text-transform: uppercase; color: var(--media);
            pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 4; }
 #tirador.visible { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
 </style>
 </head>
 <body>
+<!-- Los iconos. Los genera diseno/pantallas/svg.py a partir de la MISMA
+     geometría de 64 unidades con la que el aparato los compone en un bit: del
+     Xteink al móvil se comparte el dibujo, no los píxeles. -->
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="i-listas" viewBox="0 0 64 64"><rect x="10" y="14" width="7" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="16" width="31" height="4" rx="2" fill="currentColor"/><rect x="10" y="28" width="7" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="30" width="31" height="4" rx="2" fill="currentColor"/><rect x="10" y="42" width="7" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="44" width="31" height="4" rx="2" fill="currentColor"/></symbol><symbol id="i-tests" viewBox="0 0 64 64"><rect x="9" y="13" width="46" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><text x="32" y="32" text-anchor="middle" dominant-baseline="central" font-family="Georgia, 'Times New Roman', serif" font-size="26" fill="currentColor">?</text></symbol><symbol id="i-recordatorios" viewBox="0 0 64 64"><path d="M18.00 26.00L18.08 24.33L18.31 22.67L18.69 21.06L19.21 19.49L19.88 18.00L20.67 16.60L21.60 15.29L22.63 14.11L23.77 13.06L25.00 12.14L26.31 11.38L27.67 10.78L29.09 10.35L30.54 10.09L32.00 10.00L33.46 10.09L34.91 10.35L36.33 10.78L37.69 11.38L39.00 12.14L40.23 13.06L41.37 14.11L42.40 15.29L43.33 16.60L44.12 18.00L44.79 19.49L45.31 21.06L45.69 22.67L45.92 24.33L46.00 26.00L46.00 38.00L52.00 46.00L12.00 46.00L18.00 38.00Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="7" r="3.5" fill="currentColor"/><path d="M27 46A5 5 0 0 0 37 46Z" fill="currentColor"/></symbol><symbol id="i-estado" viewBox="0 0 64 64"><path d="M9.00 43.00A23.00 23.00 0 0 1 55.00 43.00" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M32.00 43.00L43.18 26.42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="43" r="4" fill="currentColor"/></symbol><symbol id="i-sol" viewBox="0 0 64 64"><circle cx="32" cy="32" r="13" fill="none" stroke="currentColor" stroke-width="4"/><path d="M49.50 35.00L60.00 33.00L60.00 31.00L49.50 29.00ZM42.25 46.50L51.09 52.51L52.51 51.09L46.50 42.25ZM29.00 49.50L31.00 60.00L33.00 60.00L35.00 49.50ZM17.50 42.25L11.49 51.09L12.91 52.51L21.75 46.50ZM14.50 29.00L4.00 31.00L4.00 33.00L14.50 35.00ZM21.75 17.50L12.91 11.49L11.49 12.91L17.50 21.75ZM35.00 14.50L33.00 4.00L31.00 4.00L29.00 14.50ZM46.50 21.75L52.51 12.91L51.09 11.49L42.25 17.50Z" fill="currentColor"/></symbol><symbol id="i-nube" viewBox="0 0 64 64"><path d="M11.36 38.90A12.00 12.00 0 0 1 20.81 24.20M20.72 24.26A16.00 16.00 0 0 1 51.96 27.81M49.01 48.95A11.00 11.00 0 0 1 46.95 48.95M51.94 27.73A11.00 11.00 0 0 1 58.84 39.86M59.00 41.00L59.00 42.00M52.00 49.00L18.00 49.00M11.00 42.00L11.00 41.00M58.85 39.54A7.00 7.00 0 0 1 59.00 40.97M59.00 42.00A7.00 7.00 0 0 1 52.03 49.00M18.00 49.00A7.00 7.00 0 0 1 11.00 42.03M11.00 41.00A7.00 7.00 0 0 1 11.36 38.78M20.81 24.20A12.00 12.00 0 0 1 34.83 33.97M20.78 33.94A16.00 16.00 0 0 1 20.70 24.32M51.96 27.81A16.00 16.00 0 0 1 51.22 33.94M37.77 33.97A11.00 11.00 0 0 1 51.90 27.71" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol><symbol id="i-lluvia" viewBox="0 0 64 64"><path d="M11.36 28.90A12.00 12.00 0 0 1 20.81 14.20M20.72 14.26A16.00 16.00 0 0 1 51.96 17.81M49.01 38.95A11.00 11.00 0 0 1 46.95 38.95M51.94 17.73A11.00 11.00 0 0 1 58.84 29.86M59.00 31.00L59.00 32.00M52.00 39.00L18.00 39.00M11.00 32.00L11.00 31.00M58.85 29.54A7.00 7.00 0 0 1 59.00 30.97M59.00 32.00A7.00 7.00 0 0 1 52.03 39.00M18.00 39.00A7.00 7.00 0 0 1 11.00 32.03M11.00 31.00A7.00 7.00 0 0 1 11.36 28.78M20.81 14.20A12.00 12.00 0 0 1 34.83 23.97M20.78 23.94A16.00 16.00 0 0 1 20.70 14.32M51.96 17.81A16.00 16.00 0 0 1 51.22 23.94M37.77 23.97A11.00 11.00 0 0 1 51.90 17.71" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M20.00 45.00C24.08 50.40 24.08 52.92 24.08 52.92A4.08 4.08 0 1 1 15.92 52.92C15.92 52.92 15.92 50.40 20.00 45.00Z" fill="currentColor"/><path d="M32.00 50.00C36.08 55.40 36.08 57.92 36.08 57.92A4.08 4.08 0 1 1 27.92 57.92C27.92 57.92 27.92 55.40 32.00 50.00Z" fill="currentColor"/><path d="M44.00 45.00C48.08 50.40 48.08 52.92 48.08 52.92A4.08 4.08 0 1 1 39.92 52.92C39.92 52.92 39.92 50.40 44.00 45.00Z" fill="currentColor"/></symbol></svg>
 <header>
   <button id="atras" hidden aria-label="Atrás">&#8249;</button>
   <h1 id="titulo">nitr0S</h1>
+  <button id="abrir-ajustes" aria-label="Ajustes">&#9881;</button>
   <button id="actualizar" aria-label="Actualizar">&#8635;</button>
 </header>
-<main id="cuerpo"></main>
+<main id="cuerpo">
+  <!-- La portada. Es lo único que pinta el armazón y no el árbol de vista, y
+       solo porque son datos que C no tiene: la hora la da el móvil, la carga
+       la da el móvil y el clima lo da la Pi. Las aplicaciones de abajo SÍ
+       salen del árbol: son la lista del lanzador, pintada como rejilla. -->
+  <section id="portada" hidden>
+    <div class="telemetria">
+      <span class="marca">nitr0S<span id="salud"> · OK</span></span>
+      <span class="pila" id="pila" hidden><span id="carga-pct">100%</span>
+        <span class="celdas" id="celdas"></span></span>
+    </div>
+    <div class="encabezado">
+      <div>
+        <span class="hora" id="hora">--:--</span>
+        <span class="lugar cod" id="lugar">Granada</span>
+      </div>
+      <div class="clima" id="clima" hidden>
+        <span class="grados"><svg class="icono" id="icono-clima"><use href="#i-nube"/></svg>
+          <span id="grados">--&deg;C</span></span>
+        <span class="condicion cod" id="condicion"></span>
+      </div>
+      <span class="fecha" id="fecha"></span>
+    </div>
+  </section>
+  <div id="arbol"></div>
+</main>
+<button id="sinc" hidden><span class="cod" id="sinc-txt">sin sincronizar</span></button>
 <footer id="pie" hidden><button id="principal"></button></footer>
+
+<!-- Ajustes. Son del armazón: identidad de esta copia, conexión y caché. -->
+<section id="ajustes" hidden aria-label="Ajustes">
+  <header>
+    <button id="cerrar-ajustes" aria-label="Volver">&#8249;</button>
+    <h1>Ajustes</h1>
+    <span></span><span></span>
+  </header>
+  <div class="lomo">
+    <button class="opcion-ajuste" id="aj-sinc">
+      <span class="glifo">&#8635;</span>
+      <span class="cuerpo"><span class="titulo">Sincronizar</span>
+        <span class="pie-op" id="aj-sinc-pie">nunca</span></span>
+      <span class="mas">&gt;</span>
+    </button>
+    <button class="opcion-ajuste" id="aj-red">
+      <span class="glifo">&#9680;</span>
+      <span class="cuerpo"><span class="titulo">Conectividad</span>
+        <span class="pie-op" id="aj-red-pie">&mdash;</span></span>
+      <span class="mas">&gt;</span>
+    </button>
+    <button class="opcion-ajuste" id="aj-sistema">
+      <span class="glifo">&#9638;</span>
+      <span class="cuerpo"><span class="titulo">Sistema</span>
+        <span class="pie-op" id="aj-sistema-pie">&mdash;</span></span>
+      <span class="mas">&gt;</span>
+    </button>
+    <button class="opcion-ajuste" id="aj-reinicio">
+      <span class="glifo">&#9679;</span>
+      <span class="cuerpo"><span class="titulo">Reiniciar</span>
+        <span class="pie-op">Simula el arranque del aparato</span></span>
+      <span class="mas">&gt;</span>
+    </button>
+  </div>
+  <p class="version cod" id="aj-version">nitr0S</p>
+</section>
+
+<!-- El arranque simulado: la pantalla 01 tal cual, logo blanco sobre negro. -->
+<div id="reinicio" hidden role="status" aria-live="polite">
+  <div>
+    <div class="logo">nitr0S</div>
+    <div class="linea" id="reinicio-linea">iniciando</div>
+  </div>
+</div>
+
 <p id="aviso"></p>
 <div id="tirador">suelta para actualizar</div>
 <script>
@@ -350,9 +580,10 @@ function pintarNodo(idx, dentro) {
 // pintan como barra: el «atrás» va a la cabecera y la principal al pie, que es
 // donde un móvil las espera.
 function render() {
-  const cuerpo = $('cuerpo');
+  const cuerpo = $('arbol');
   cuerpo.replaceChildren();
   let titulo = 'nitr0S', principal = null, hayAtras = false;
+  const enPortada = !ap.hay_app();
 
   for (let i = 0, n = ap.v_n(); i < n; i++) {
     const t = ap.v_tipo(i);
@@ -364,8 +595,16 @@ function render() {
       continue;
     }
     if (t === NODO.BARRA || t === NODO.FILA) continue;  // las filas las pinta su lista
-    pintarNodo(i, cuerpo);
+    // En la portada, la lista del lanzador se pinta como rejilla de apps. No
+    // es otra pantalla: es la MISMA lista del árbol, con otra forma. Tocar un
+    // icono hace exactamente lo que hacía tocar su fila.
+    if (enPortada && t === NODO.LISTA && ap.v_sel(i) >= 0) pintarApps(i, cuerpo);
+    else pintarNodo(i, cuerpo);
   }
+
+  $('portada').hidden = !enPortada;
+  $('sinc').hidden = !enPortada;
+  if (enPortada) portada();
 
   $('titulo').textContent = titulo;
   document.title = titulo === 'nitr0S' ? 'nitr0S' : titulo + ' · nitr0S';
@@ -373,9 +612,131 @@ function render() {
   // nada: lo apaga el propio móvil.
   $('atras').hidden = !(hayAtras && ap.hay_app());
   const pie = $('pie');
-  if (principal) { $('principal').textContent = principal; pie.hidden = false; }
+  if (principal && !enPortada) { $('principal').textContent = principal; pie.hidden = false; }
   else pie.hidden = true;
   avisar();
+}
+
+// --- La portada ---------------------------------------------------------------
+//
+// Lo que pinta el armazón y no C, porque son datos que C no tiene: la hora y
+// la carga las sabe el móvil, y el clima lo sirve la Pi. El resto de la
+// pantalla sigue saliendo del árbol de vista.
+
+// Qué icono le toca a cada app. Se busca por el nombre que la app se da a sí
+// misma en el árbol, que es el mismo que usa la consola: la regla del
+// vocabulario único también vale para los dibujos.
+const ICONO_APP = {
+  listas: 'listas', compra: 'listas', tests: 'tests',
+  recordatorios: 'recordatorios', estado: 'estado',
+};
+
+function iconoDe(nombre) {
+  const clave = nombre.trim().toLowerCase().split(/\s+/)[0]
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return ICONO_APP[clave] || 'estado';
+}
+
+function simbolo(nombre) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'icono');
+  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('aria-hidden', 'true');
+  const uso = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  uso.setAttribute('href', '#i-' + nombre);
+  svg.appendChild(uso);
+  return svg;
+}
+
+function pintarApps(idx, dentro) {
+  const sel = ap.v_sel(idx);
+  const rejilla = elem('nav', 'apps');
+  rejilla.setAttribute('aria-label', 'Aplicaciones');
+  hijos(idx).forEach((h, n) => {
+    const nombre = cadena(ap.v_a(h));
+    const b = elem('button', 'app' + (n === sel ? ' elegida' : ''));
+    b.type = 'button';
+    b.appendChild(simbolo(iconoDe(nombre)));
+    b.appendChild(elem('span', null, nombre));
+    b.addEventListener('click', () => elegirFila(n));
+    rejilla.appendChild(b);
+  });
+  dentro.appendChild(rejilla);
+}
+
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+               'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+// 24 h y con el cero delante, igual que en el aparato: sin am/pm, «3:07»
+// obliga a adivinar, y además el bloque baila de ancho al cruzar las diez.
+const dosCifras = n => String(n).padStart(2, '0');
+
+function portada() {
+  const t = new Date();
+  $('hora').textContent = dosCifras(t.getHours()) + ':' + dosCifras(t.getMinutes());
+  const fecha = DIAS[t.getDay()] + ', ' + t.getDate() + ' de ' + MESES[t.getMonth()];
+  $('fecha').textContent = fecha;
+  $('salud').textContent = navigator.onLine ? ' · OK' : ' · SIN RED';
+  pintarClima();
+}
+
+// La carga del MÓVIL, no la del Xteink. Solo donde el navegador la da:
+// Chrome en Android sí, Safari no, y un medidor inventado sería peor que no
+// tener medidor.
+async function pintarCarga() {
+  if (!navigator.getBattery) return;
+  try {
+    const b = await navigator.getBattery();
+    const dibujar = () => {
+      const pct = Math.round(b.level * 100);
+      $('carga-pct').textContent = pct + '%';
+      const celdas = $('celdas');
+      celdas.replaceChildren();
+      for (let k = 0; k < 4; k++) {
+        const i = document.createElement('i');
+        if (pct <= k * 25) i.className = 'vacia';
+        celdas.appendChild(i);
+      }
+      $('pila').hidden = false;
+    };
+    dibujar();
+    b.addEventListener('levelchange', dibujar);
+  } catch (_) { /* sin medidor: no se enseña ninguno */ }
+}
+
+// El clima lo sirve la Pi, no el navegador: el Xteink solo habla con la Pi y
+// el origen ve una petición cada media hora en vez de una por visita.
+let clima = null;
+
+async function pedirClima() {
+  try {
+    const r = await fetch('/aparato/tiempo', { cache: 'no-store' });
+    if (!r.ok) return;
+    clima = await r.json();
+    if (!$('portada').hidden) pintarClima();
+  } catch (_) { /* sin red se queda el de antes, con su edad a la vista */ }
+}
+
+// La edad SIEMPRE que pase de dos horas. El clima llega de la Pi, así que
+// siempre es una copia de hace un rato; enseñar 13° sin matizar es afirmar
+// algo que no se sabe.
+function edad(medidoEn) {
+  const h = Math.floor((Date.now() / 1000 - medidoEn) / 3600);
+  if (h < 2) return '';
+  if (h < 24) return ' · hace ' + h + ' h';
+  const d = Math.floor(h / 24);
+  return d === 1 ? ' · de ayer' : ' · hace ' + d + ' días';
+}
+
+function pintarClima() {
+  const hay = clima && typeof clima.grados === 'number';
+  $('clima').hidden = !hay;
+  if (!hay) return;
+  $('grados').textContent = clima.grados + '\u00b0C';
+  $('condicion').textContent = clima.condicion + edad(clima.medido_en);
+  $('icono-clima').firstElementChild.setAttribute('href', '#i-' + clima.icono);
+  if (clima.ciudad) $('lugar').textContent = clima.ciudad;
 }
 
 // Pedirle a C la pantalla de ahora y pintarla. C construye el árbol Y lo
@@ -404,6 +765,71 @@ function accion(a) {
 // Estado funciona igual que funcionará en el aparato.
 function trasPulsar() {
   if (ap.sinc_pedida()) sincronizar('app');
+}
+
+// El pie de la portada: cuándo se sincronizó, y tocarlo sincroniza.
+//
+// La línea que dice cuándo fue la última vez ES el botón de volver a hacerlo.
+// Un elemento con dos trabajos que son el mismo trabajo: ni hace falta
+// explicar qué botón sincroniza, ni hay dos sitios que puedan discrepar.
+function pintarSinc() {
+  const t = Number(localStorage.getItem('nitr0s_sinc') || '0');
+  const e = $('sinc-txt');
+  if (!t) { e.textContent = 'sin sincronizar todavía'; return; }
+  const d = new Date(t);
+  const hoy = new Date();
+  const mismoDia = d.toDateString() === hoy.toDateString();
+  const hora = dosCifras(d.getHours()) + ':' + dosCifras(d.getMinutes());
+  e.textContent = mismoDia
+    ? 'sincronizado a las ' + hora
+    : 'sin sincronizar desde ' + DIAS[d.getDay()];
+}
+
+// --- Ajustes ------------------------------------------------------------------
+//
+// Son del ARMAZÓN y no del árbol de vista, y la frontera es nítida: aquí solo
+// entra lo que trata de ESTA copia en el navegador —su identidad, su conexión,
+// su caché—. Nada que sea un dato del aparato: eso lo decide C y se ve en sus
+// pantallas. Si algún día hiciera falta un ajuste del aparato, su sitio es una
+// app, no este panel.
+function abrirAjustes() {
+  $('aj-sinc-pie').textContent = $('sinc-txt').textContent;
+  $('aj-red-pie').textContent = navigator.onLine ? 'en línea' : 'sin red';
+  $('aj-sistema-pie').textContent =
+    'id ' + (localStorage.getItem('nitr0s_device_id') || '—') +
+    ' · seq ' + (localStorage.getItem('nitr0s_seq') || '0');
+  $('aj-version').textContent = 'nitr0S · ' + CACHE_ARMAZON;
+  $('ajustes').hidden = false;
+}
+
+// Reinicio simulado.
+//
+// No es una animación: enseña la pantalla de arranque del aparato y DESPUÉS
+// recarga de verdad, así que el wasm vuelve a arrancar, el árbol se reconstruye
+// y el registro se restaura del almacenamiento, que es exactamente lo que pasa
+// cuando el Xteink se reinicia. Un botón que solo pintara el logo y volviera
+// estaría mintiendo sobre lo que hace.
+//
+// Lo que NO hace es borrar nada: ni el registro, ni las credenciales, ni la
+// caché. Reiniciar un aparato no es formatearlo, y un botón de reinicio que se
+// llevara los datos por delante sería una trampa.
+async function reiniciar() {
+  $('ajustes').hidden = true;
+  // Durante el arranque no se ve nada más. Un aviso flotando encima del logo
+  // rompe justo lo que este botón enseña: cómo arranca el aparato.
+  mensajeFijo = '';
+  avisar('');
+  $('reinicio').hidden = false;
+  const linea = $('reinicio-linea');
+  // Lo guardado se escribe ANTES de recargar: un reinicio no puede perder lo
+  // que estaba hecho, ni siquiera lo que se marcó hace un segundo.
+  try { guardar(); } catch (_) { /* si no se puede, se recarga igual */ }
+  const pasos = ['apagando', 'leyendo la tarjeta', 'iniciando'];
+  for (const p of pasos) {
+    linea.textContent = p;
+    await new Promise(r => setTimeout(r, 420));
+  }
+  location.reload();
 }
 
 // --- Credenciales y sincronización -------------------------------------------
@@ -471,7 +897,12 @@ async function sincronizar(motivo) {
       const r = ap.sinc_respuesta(datos.length, resp.status);
       localStorage.setItem('nitr0s_seq', String(ap.sinc_seq()));
       guardar();
-      if (r === 0) { avisar(''); return; }
+      if (r === 0) {
+        localStorage.setItem('nitr0s_sinc', String(Date.now()));
+        pintarSinc();
+        avisar('');
+        return;
+      }
       // Un 409 ya ha puesto el contador al día dentro de C: merece un reintento.
       if (resp.status !== 409) { avisar('no se pudo sincronizar (HTTP ' + resp.status + ')'); return; }
     }
@@ -603,6 +1034,29 @@ async function vigilarVersion(bytesEnUso) {
   $('atras').addEventListener('click', () => accion(ACT.ATRAS));
   $('principal').addEventListener('click', () => accion(ACT.ELEGIR));
   $('actualizar').addEventListener('click', () => sincronizar('botón'));
+  $('sinc').addEventListener('click', () => sincronizar('pie'));
+  $('abrir-ajustes').addEventListener('click', abrirAjustes);
+  $('cerrar-ajustes').addEventListener('click', () => { $('ajustes').hidden = true; });
+  $('aj-sinc').addEventListener('click', () => {
+    $('ajustes').hidden = true; sincronizar('ajustes');
+  });
+  $('aj-red').addEventListener('click', () => {
+    avisar(navigator.onLine ? 'en línea' : 'sin red; lo guardado sigue aquí');
+    $('ajustes').hidden = true;
+  });
+  $('aj-sistema').addEventListener('click', () => {
+    avisar($('aj-sistema-pie').textContent); $('ajustes').hidden = true;
+  });
+  $('aj-reinicio').addEventListener('click', reiniciar);
+  // La hora de la portada se repinta cada medio minuto: un reloj parado en un
+  // aparato que sí sabe la hora es peor que no tener reloj.
+  setInterval(() => { if (!$('portada').hidden) portada(); }, 30000);
+  window.addEventListener('online', () => { if (!$('portada').hidden) portada(); });
+  window.addEventListener('offline', () => { if (!$('portada').hidden) portada(); });
+  pintarSinc();
+  pintarCarga();
+  pedirClima();
+  setInterval(pedirClima, 900000);
 
   // Sincronizar al abrir y al volver a la app: tener las cosas a mano quiere
   // decir que estén al día sin que haya que pedirlo.

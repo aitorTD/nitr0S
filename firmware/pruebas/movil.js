@@ -71,14 +71,28 @@ const base = 'http://127.0.0.1:' + P;
       hecho: li.classList.contains('hecho'),
       pulsable: li.classList.contains('pulsable'),
     })),
+    // En la portada, la lista del lanzador se pinta como rejilla de iconos.
+    // Es la MISMA lista del árbol de vista con otra forma, así que se
+    // comprueba igual: por el nombre de cada app.
+    apps: [...document.querySelectorAll('nav.apps .app')]
+      .map(b => b.querySelector('span').textContent),
+    clima: document.getElementById('clima').hidden
+      ? null : document.getElementById('grados').textContent,
+    sinc: document.getElementById('sinc').hidden
+      ? null : document.getElementById('sinc-txt').textContent,
   }));
 
   const inicio = await pantalla();
-  console.log('  inicio:', inicio.titulo, '|', inicio.filas.map(f => f.texto).join(', '));
-  if (inicio.filas.length !== 3) { console.log('  FALLO: la pantalla de inicio no tiene las tres apps'); process.exit(1); }
+  console.log('  inicio:', inicio.titulo, '|', inicio.apps.join(', '));
+  if (inicio.apps.length !== 3) { console.log('  FALLO: la portada no tiene las tres apps'); process.exit(1); }
   if (inicio.atras) { console.log('  FALLO: la pantalla de inicio no debe ofrecer "atrás"'); process.exit(1); }
+  // La portada enseña el clima que sirve la Pi y cuándo se sincronizó. Si
+  // alguna de las dos cosas desaparece, la pantalla deja de decir lo que el
+  // diseño exige que diga.
+  if (inicio.sinc === null) { console.log('  FALLO: la portada no dice cuándo sincronizó'); process.exit(1); }
+  console.log('  portada: clima', JSON.stringify(inicio.clima), '| sinc', JSON.stringify(inicio.sinc));
 
-  await p.click('li.fila:nth-child(1)');          // Listas
+  await p.click('nav.apps .app:nth-child(1)');    // Listas
   await p.waitForTimeout(400);
   const lista = await pantalla();
   console.log('  lista:', lista.titulo, '| acción:', JSON.stringify(lista.principal),
@@ -109,7 +123,7 @@ const base = 'http://127.0.0.1:' + P;
   await p.evaluate(() => { const b = document.getElementById('atras');
                            while (!b.hidden) b.click(); });
   await p.waitForTimeout(300);
-  await p.click('li.fila:nth-child(3)');
+  await p.click('nav.apps .app:nth-child(3)');
   await p.waitForTimeout(400);
   const estadoApp = await pantalla();
   console.log('  estado:', estadoApp.titulo, '| acción:', JSON.stringify(estadoApp.principal));
@@ -120,6 +134,32 @@ const base = 'http://127.0.0.1:' + P;
   }
   await p.click('#principal');
   await p.waitForTimeout(1500);
+
+  // Ajustes y el reinicio simulado. Son del ARMAZÓN —no salen del árbol de
+  // vista—, así que esta es la única prueba que los ve.
+  await p.evaluate(() => { const b = document.getElementById('atras');
+                           while (!b.hidden) b.click(); });
+  await p.waitForTimeout(300);
+  await p.click('#abrir-ajustes');
+  await p.waitForTimeout(200);
+  if (await p.evaluate(() => document.getElementById('ajustes').hidden)) {
+    console.log('  FALLO: no se abrieron los ajustes'); process.exit(1);
+  }
+  await p.click('#aj-reinicio');
+  await p.waitForTimeout(250);
+  if (await p.evaluate(() => document.getElementById('reinicio').hidden)) {
+    console.log('  FALLO: reiniciar no enseñó la pantalla de arranque'); process.exit(1);
+  }
+  console.log('  ajustes abren y reiniciar enseña el arranque');
+  // Y recarga de verdad: lo que importa del botón es que el wasm vuelva a
+  // arrancar, no que se vea un logo. Si solo pintara, esto fallaría.
+  await p.waitForTimeout(2200);
+  await p.waitForFunction(() => window.__listo === true, null, { timeout: 15000 });
+  const tras = await pantalla();
+  if (tras.apps.length !== 3) {
+    console.log('  FALLO: tras el reinicio no se volvió a la portada'); process.exit(1);
+  }
+  console.log('  tras el reinicio, el aparato vuelve a su portada');
 
   console.log('  aviso final:', JSON.stringify(await p.textContent('#aviso')));
   console.log(err.length ? '  ERRORES:\n   ' + err.join('\n   ') : '  sin errores de JavaScript');
