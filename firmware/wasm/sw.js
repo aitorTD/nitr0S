@@ -27,7 +27,7 @@ const ARMAZON = [
   // habría roto la única promesa que justifica este trabajador de servicio.
   '/aparato/Inter.woff2',
   '/aparato/JetBrainsMono.woff2',
-  '/aparato/PixelifySans.woff2',
+  '/aparato/GeistPixel.woff2',
   '/aparato/Michroma.woff2',
   '/aparato/SpaceGrotesk.woff2',
   '/aparato/SpaceMono.woff2',

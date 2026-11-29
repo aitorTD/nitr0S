@@ -20,8 +20,9 @@
    de recibo por inversión.
 
    Las tipografías y el relieve se sirven DESDE LA PI, no de un CDN. Son las
-   mismas de la maqueta —Inter, JetBrains Mono, Pixelify Sans, Michroma,
-   Space Grotesk, Space Mono, todas OFL— y van en el armazón que cachea el
+   mismas de la maqueta —Inter, JetBrains Mono, Michroma, Space Grotesk y
+   Space Mono— más Geist Pixel, que es la del logo del proyecto. Todas OFL, y
+   van en el armazón que cachea el
    trabajador de servicio, porque la aplicación promete abrirse sin cobertura.
 
    No hay modo oscuro: la maqueta es de papel, y un e-ink no se invierte. */
@@ -29,8 +30,16 @@
              font-weight: 300 700; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono'; src: url(/aparato/JetBrainsMono.woff2) format('woff2');
              font-weight: 400 700; font-display: swap; }
-@font-face { font-family: 'Pixelify Sans'; src: url(/aparato/PixelifySans.woff2) format('woff2');
-             font-weight: 400 700; font-display: swap; }
+/* Geist Pixel es LA letra del logo. Donde ponga «nitr0S», va en esta y en
+   ninguna otra: arranque, portada, cabecera y pie de ajustes.
+
+   Es matricial —sus trazos son puntos cuadrados separados—, así que en
+   negativo los puntos se cierran y forman trazo sólido, y en positivo se ve
+   como un contorno punteado. Por eso el logo del arranque va en blanco sobre
+   negro. Y su cero sale barrado: el logo se lee «nitrØS», aceptado a
+   sabiendas. */
+@font-face { font-family: 'Geist Pixel'; src: url(/aparato/GeistPixel.woff2) format('woff2');
+             font-display: swap; }
 @font-face { font-family: Michroma; src: url(/aparato/Michroma.woff2) format('woff2');
              font-display: swap; }
 @font-face { font-family: 'Space Grotesk'; src: url(/aparato/SpaceGrotesk.woff2) format('woff2');
@@ -51,6 +60,7 @@
   --mono: "JetBrains Mono", "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --tec: Michroma, "Space Grotesk", var(--sans);
   --rotulo: "Space Grotesk", var(--sans);
+  --logo: "Geist Pixel", "Space Mono", monospace;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent;
     border-radius: 0 !important; }
@@ -89,6 +99,7 @@ header {
   background: var(--papel);
 }
 header .izq { display: flex; align-items: center; gap: 12px; min-width: 0; }
+header h1.marca-logo { font-family: var(--logo); font-weight: 400; letter-spacing: .06em; }
 header h1 { margin: 0; font-family: var(--tec); font-size: 16px; font-weight: 700;
             letter-spacing: .04em; text-transform: uppercase; line-height: 1;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -122,7 +133,7 @@ main { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
 .cabecera { padding: 14px 0 12px; border-bottom: 2px solid var(--tinta); }
 .cabecera .fila1 { display: flex; align-items: center; justify-content: space-between;
                    padding-bottom: 4px; }
-.logotipo { font-family: 'Pixelify Sans', var(--mono); font-size: 13px;
+.logotipo { font-family: var(--logo); font-size: 13px;
             letter-spacing: .05em; line-height: 1; }
 .logotipo span { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; }
 .heroe { display: flex; align-items: flex-end; justify-content: space-between;
@@ -320,8 +331,8 @@ footer[hidden] { display: none; }
 #ajustes .energia { padding-top: 6px; }
 #ajustes .version { margin: 0; padding: 9px 16px calc(env(safe-area-inset-bottom, 0px) + 9px);
                     border-top: 2px solid var(--tinta); background: var(--papel);
-                    text-align: center; font-family: var(--mono); font-size: 12px;
-                    letter-spacing: .08em; }
+                    text-align: center; font-family: var(--logo); font-size: 13px;
+                    letter-spacing: .06em; }
 
 /* La pantalla de arranque, portada de la maqueta 01.
 
@@ -332,7 +343,7 @@ footer[hidden] { display: none; }
             display: flex; flex-direction: column; justify-content: space-between; }
 #reinicio[hidden] { display: none; }
 #reinicio .centro { flex: 1 1 auto; display: grid; place-items: center; }
-#reinicio .logo { margin: 0; font-family: 'Pixelify Sans', Silkscreen, var(--mono);
+#reinicio .logo { margin: 0; font-family: var(--logo);
                   font-size: 60px; font-weight: 400; letter-spacing: .15em;
                   image-rendering: pixelated; display: inline-flex; align-items: center; }
 #reinicio .logo .cero { display: inline-block; margin: 0 2px; }
@@ -732,6 +743,7 @@ function render() {
   if (enPortada) portada();
 
   $('titulo').textContent = titulo;
+  $('titulo').classList.toggle('marca-logo', titulo === 'nitr0S');
   document.title = titulo === 'nitr0S' ? 'nitr0S' : titulo + ' · nitr0S';
   // «Atrás» en la pantalla de inicio es dormir, que en un móvil no significa
   // nada: lo apaga el propio móvil.
