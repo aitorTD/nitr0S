@@ -148,6 +148,10 @@ func (c *Consola) estatico(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	case ".png":
 		w.Header().Set("Content-Type", "image/png")
+	case ".jpg":
+		w.Header().Set("Content-Type", "image/jpeg")
+	case ".woff2":
+		w.Header().Set("Content-Type", "font/woff2")
 	}
 	// El trabajador de servicio se sirve SIN caché del navegador. Si se
 	// quedara guardado, una versión nueva del aparato no llegaría nunca al

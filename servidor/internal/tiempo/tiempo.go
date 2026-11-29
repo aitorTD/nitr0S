@@ -64,6 +64,7 @@ const (
 type Dato struct {
 	Grados    int    `json:"grados"`
 	Condicion string `json:"condicion"` // «Despejado», «Nublado», «Lluvia»
+	Humedad   int    `json:"humedad"`   // %, el segundo dato que enseña la portada
 	Icono     string `json:"icono"`     // sol | nube | lluvia
 	Ciudad    string `json:"ciudad"`
 	MedidoEn  int64  `json:"medido_en"` // unix, UTC, de la MEDIDA
@@ -102,7 +103,8 @@ func Nuevo() *Servicio {
 		cliente: &http.Client{Timeout: Espera},
 		origen: fmt.Sprintf(
 			"https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"+
-				"&current=temperature_2m,weather_code&timezone=UTC", Lat, Lon),
+				"&current=temperature_2m,relative_humidity_2m,weather_code&timezone=UTC",
+			Lat, Lon),
 		ahora: time.Now,
 	}
 }
@@ -137,6 +139,7 @@ type respuesta struct {
 	Current struct {
 		Time        string  `json:"time"`
 		Temperature float64 `json:"temperature_2m"`
+		Humidity    float64 `json:"relative_humidity_2m"`
 		Code        int     `json:"weather_code"`
 	} `json:"current"`
 }
@@ -179,6 +182,7 @@ func (s *Servicio) leer(ctx context.Context) (Dato, error) {
 	return Dato{
 		Grados:    redondear(r.Current.Temperature),
 		Condicion: nombre,
+		Humedad:   redondear(r.Current.Humidity),
 		Icono:     icono,
 		Ciudad:    Ciudad,
 		MedidoEn:  medido.UTC().Unix(),

@@ -14,372 +14,404 @@
 <link rel="icon" href="/aparato/icono-192.png">
 <title>nitr0S</title>
 <style>
-/* Esto es la aplicación de MÓVIL. Pinta el MISMO árbol de vista que el
-   aparato, pero con HTML, que es el segundo renderizador que el diseño ya
-   preveía. No imita un panel de un bit: copiar las limitaciones de un e-ink a
-   una pantalla que no las tiene no da fidelidad, da una aplicación peor.
+/* El estilo es el de las maquetas de Stitch, portado tal cual: papel
+   #FAF9F5 sobre lienzo #ECE9E2, tinta #111, ángulos rectos, bordes de 2 px,
+   sombra dura de 3 px sin difuminar, relieve topográfico al 30 % y el acuse
+   de recibo por inversión.
 
-   Lo que SÍ se trae del aparato es el estilo: papel, tinta, ángulos rectos,
-   versalitas monoespaciadas y el acuse de recibo por inversión. El móvil no
-   se parece a un e-ink por limitación, se parece por familia.
+   Las tipografías y el relieve se sirven DESDE LA PI, no de un CDN. Son las
+   mismas de la maqueta —Inter, JetBrains Mono, Pixelify Sans, Michroma,
+   Space Grotesk, Space Mono, todas OFL— y van en el armazón que cachea el
+   trabajador de servicio, porque la aplicación promete abrirse sin cobertura.
 
-   Nada de este fichero sale a la red para pintarse. Ni tipografías de un CDN
-   ni imágenes de fondo: la aplicación promete abrirse sin cobertura, y una
-   promesa que depende de fonts.googleapis.com no es una promesa. */
+   No hay modo oscuro: la maqueta es de papel, y un e-ink no se invierte. */
+@font-face { font-family: Inter; src: url(/aparato/Inter.woff2) format('woff2');
+             font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url(/aparato/JetBrainsMono.woff2) format('woff2');
+             font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Pixelify Sans'; src: url(/aparato/PixelifySans.woff2) format('woff2');
+             font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Michroma; src: url(/aparato/Michroma.woff2) format('woff2');
+             font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url(/aparato/SpaceGrotesk.woff2) format('woff2');
+             font-weight: 500 700; font-display: swap; }
+@font-face { font-family: 'Space Mono'; src: url(/aparato/SpaceMono.woff2) format('woff2');
+             font-weight: 400 700; font-display: swap; }
+
 :root {
-  --papel: #faf9f5;        /* la hoja */
-  --lienzo: #ece9e2;       /* el fondo de alrededor */
+  --papel: #faf9f5;
+  --papel-oscuro: #efece6;
+  --lienzo: #ece9e2;
   --tinta: #111111;
-  --media: #555555;
-  --tenue: #8e8d8a;
-  --linea: #22222233;
-  --sobre-tinta: #faf9f5;
+  --tinta-media: #555555;
+  --tinta-debil: #8e8d8a;
+  --borde: #222222;
   --sombra: 3px 3px 0 var(--tinta);
-  --alto-barra: 52px;
-  --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-}
-/* En oscuro no se cambia de idioma: se invierte la hoja. El papel pasa a ser
-   tinta y la tinta a ser papel, y todo lo demás —los ángulos, las versalitas,
-   la sombra dura— se queda igual. */
-@media (prefers-color-scheme: dark) {
-  :root { --papel: #14140f; --lienzo: #0b0b08; --tinta: #f2f0e9;
-          --media: #a8a69d; --tenue: #76746c; --linea: #f2f0e92e;
-          --sobre-tinta: #14140f; }
+  --mono: "JetBrains Mono", "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --tec: Michroma, "Space Grotesk", var(--sans);
+  --rotulo: "Space Grotesk", var(--sans);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent;
     border-radius: 0 !important; }
 html, body { margin: 0; height: 100%; }
 body {
-  background: var(--papel); color: var(--tinta);
-  font: 16px/1.4 var(--sans);
+  background: var(--lienzo); color: var(--tinta);
+  font: 16px/1.35 var(--sans);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   display: flex; flex-direction: column;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: contain; position: relative;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  position: relative;
 }
-/* El relieve de fondo. En el boceto es una imagen de curvas de nivel; aquí se
-   compone con degradados repetidos, que no pesan nada y no hay que bajar. */
+/* El relieve: la misma imagen de la maqueta, al 30 % y en multiply. */
 body::before {
   content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  opacity: .22;
-  background:
-    repeating-radial-gradient(circle at 14% 8%, transparent 0 29px, var(--linea) 29px 30px),
-    repeating-radial-gradient(circle at 88% 42%, transparent 0 37px, var(--linea) 37px 38px),
-    repeating-radial-gradient(circle at 32% 92%, transparent 0 46px, var(--linea) 46px 47px);
+  background: var(--papel) url(/aparato/relieve.jpg) repeat center top / 520px auto;
+  background-blend-mode: multiply; opacity: .3;
+}
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: var(--papel); opacity: .4;
 }
 body > * { position: relative; z-index: 1; }
 
-/* Tipos de letra con un papel cada uno: el monoespaciado es la voz de la
-   máquina —telemetría, etiquetas, horas— y el de texto es la de la lengua. */
-.cod { font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em;
-       font-size: 11px; font-weight: 700; color: var(--media); }
-.cod.marcada::before { content: '\25a0'; margin-right: 7px; color: var(--tinta); }
+/* Marcas de los cuatro trazos del costado, como en la maqueta. */
+#tics { position: fixed; left: 4px; top: 50%; transform: translateY(-50%);
+        display: flex; flex-direction: column; gap: 4px; opacity: .4;
+        pointer-events: none; z-index: 1; }
+#tics i { display: block; height: 1px; background: var(--tinta); }
 
-/* Cabecera: SIEMPRE dice en qué pantalla estás. La queja de la que sale todo
-   esto era justamente esa —«no sabes en cuál te has metido»— y en un panel sin
-   desplazamiento el título se iba de la vista. */
+/* Cabecera: «← ■ TÍTULO» a la izquierda y la carga a la derecha. */
+header[hidden] { display: none; }
 header {
-  flex: 0 0 auto; display: grid; grid-template-columns: 44px 1fr 44px 44px;
-  align-items: center; gap: 2px; padding: 6px 8px;
-  border-bottom: 2px solid var(--tinta); background: var(--papel);
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 10px 14px; border-bottom: 2px solid var(--tinta);
+  background: var(--papel);
 }
-header h1 { margin: 0; font-family: var(--mono); font-size: 15px; font-weight: 700;
-            text-transform: uppercase; letter-spacing: .08em; text-align: center;
+header .izq { display: flex; align-items: center; gap: 12px; min-width: 0; }
+header h1 { margin: 0; font-family: var(--tec); font-size: 16px; font-weight: 700;
+            letter-spacing: .04em; text-transform: uppercase; line-height: 1;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header .cuadro { width: 10px; height: 10px; background: var(--tinta); flex: 0 0 auto; }
 header button {
-  appearance: none; border: 0; background: none; color: var(--tinta);
-  font: inherit; font-size: 19px; line-height: 1; height: 44px; width: 44px;
-  cursor: pointer;
+  appearance: none; width: 32px; height: 32px; flex: 0 0 auto;
+  border: 2px solid var(--tinta); background: var(--papel); color: var(--tinta);
+  font-family: var(--mono); font-size: 17px; font-weight: 700; line-height: 1;
+  cursor: pointer; display: grid; place-items: center;
 }
-header button:active { background: var(--tinta); color: var(--sobre-tinta); }
-header button[hidden] { visibility: hidden; display: block; }
+header button:active { background: var(--tinta); color: var(--papel); }
+header button[hidden] { visibility: hidden; display: grid; }
 
-main { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
-       overscroll-behavior-y: contain; }
-
-/* --- La portada: lo que el aparato enseña antes de entrar en ninguna app --- */
-#portada { padding: 14px 16px 0; }
-#portada[hidden] { display: none; }
-.telemetria { display: flex; align-items: center; justify-content: space-between; }
-.marca { font-family: var(--mono); font-size: 13px; letter-spacing: .06em; }
-.marca span { font-size: 10px; letter-spacing: .1em; color: var(--media); }
-.pila { display: flex; align-items: center; gap: 6px; font-family: var(--mono);
-        font-size: 11px; font-weight: 700; }
-.pila .celdas { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--tinta); }
-.pila i { display: block; width: 5px; height: 10px; background: var(--tinta); }
+/* El medidor de carga de la maqueta: «100%» y cuatro celdas con su borne. */
+.pila { display: flex; align-items: center; gap: 7px; font-family: var(--mono);
+        font-size: 12px; font-weight: 700; letter-spacing: -.02em; }
+.pila .celdas { display: flex; align-items: center; gap: 2px; height: 14px;
+                padding: 2px; border: 1px solid var(--tinta); background: var(--papel); }
+.pila i { display: block; width: 4px; height: 100%; background: var(--tinta); }
 .pila i.vacia { background: none; }
+.pila .borne { width: 2px; height: 6px; background: var(--tinta); margin-left: 1px; }
 .pila[hidden] { display: none; }
 
-/* El bloque de arriba, asimétrico: la hora manda a la izquierda y el tiempo
-   con la fecha se apoyan a la derecha. */
-.encabezado { display: grid; grid-template-columns: 1fr auto; align-items: end;
-              column-gap: 12px; row-gap: 9px;
-              padding: 8px 0 11px; border-bottom: 2px solid var(--tinta); }
-.hora { font-family: var(--mono); font-size: 44px; font-weight: 700;
-        letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.lugar { display: block; margin-top: 6px; }
-.clima { text-align: right; }
-.grados { display: flex; align-items: center; justify-content: flex-end; gap: 8px;
-          font-family: var(--mono); font-size: 27px; font-weight: 700; line-height: 1;
-          font-variant-numeric: tabular-nums; }
-.grados .icono { width: 26px; height: 26px; flex: 0 0 auto; }
-.condicion { display: block; margin-top: 5px; white-space: nowrap; }
-.fecha { grid-column: 1 / -1; font-family: var(--mono); font-size: 13px;
-         text-align: right; color: var(--tinta);
-         border-top: 1px solid var(--linea); padding-top: 8px; }
+main { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+       overscroll-behavior-y: contain; padding: 0 16px; }
 
-/* Tarjeta de recordatorios: borde discontinuo, como en el boceto. El
-   discontinuo no es un adorno, distingue: lo que está encuadrado con trazo
-   continuo se toca, lo discontinuo se lee. */
-.tarjeta { margin-top: 14px; border: 1.5px dashed var(--tinta); padding: 11px 13px; }
-.tarjeta header, .tarjeta .cabeza {
-  display: flex; align-items: center; justify-content: space-between;
-  border: 0; padding: 0 0 8px; background: none;
-  border-bottom: 1px solid var(--linea);
-}
+/* --- Portada -------------------------------------------------------------- */
+#portada { display: flex; flex-direction: column; min-height: 100%; }
+#portada[hidden] { display: none; }
+.apps-sec { margin: auto 0; }
+.cabecera { padding: 14px 0 12px; border-bottom: 2px solid var(--tinta); }
+.cabecera .fila1 { display: flex; align-items: center; justify-content: space-between;
+                   padding-bottom: 4px; }
+.logotipo { font-family: 'Pixelify Sans', var(--mono); font-size: 13px;
+            letter-spacing: .05em; line-height: 1; }
+.logotipo span { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; }
+.heroe { display: flex; align-items: flex-end; justify-content: space-between;
+         gap: 10px; padding-top: 4px; }
+.reloj { display: block; font-family: var(--mono); font-size: 44px; font-weight: 700;
+         letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.lugar { display: block; margin-top: 6px; font-family: var(--mono); font-size: 9px;
+         letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-media); }
+.clima { display: flex; flex-direction: column; align-items: flex-end; text-align: right;
+         min-width: 0; }
+.clima .grados { display: flex; align-items: center; gap: 6px; }
+.clima .grados svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.clima .grados span { font-family: var(--mono); font-size: 24px; font-weight: 700;
+                      line-height: 1; font-variant-numeric: tabular-nums; }
+.clima .cond { margin-top: 4px; font-family: var(--mono); font-size: 10px;
+               font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.clima .dia { margin-top: 2px; font-family: var(--mono); font-size: 11px;
+              font-weight: 500; color: var(--tinta-media); }
 
-/* Rejilla de aplicaciones. El acuse de recibo del aparato es la inversión, y
-   aquí también: lo que se toca se pone negro mientras dura el toque. */
-.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
-        padding: 14px 16px 4px; }
-.app { display: flex; flex-direction: column; align-items: center; gap: 7px;
-       padding: 11px 4px 9px; border: 1.5px solid var(--tinta);
-       background: var(--papel); cursor: pointer; text-align: center; }
-.app .icono { width: 28px; height: 28px; }
-.app span { font-family: var(--mono); font-size: 9px; font-weight: 700;
-            letter-spacing: .04em; text-transform: uppercase;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            max-width: 100%; }
-.app:active, .app.elegida { background: var(--tinta); color: var(--sobre-tinta); }
+/* Tarjeta de recordatorios, con su borde discontinuo. */
+.ficha { margin-top: 10px; border: 1.5px dashed var(--borde); background: var(--papel);
+         padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ficha .cabeza, .ficha .pie { display: flex; align-items: center;
+                              justify-content: space-between; }
+.ficha .cabeza { border-bottom: 1px solid #11111133; padding-bottom: 4px; }
+.ficha .pie { border-top: 1px solid #1111111a; padding-top: 4px;
+              font-family: var(--mono); font-size: 9px; color: var(--tinta-media); }
+.rotulo { display: flex; align-items: center; gap: 6px; font-family: var(--mono);
+          font-size: 10px; font-weight: 700; letter-spacing: .15em;
+          text-transform: uppercase; }
+.rotulo::before { content: ''; width: 8px; height: 8px; background: var(--tinta); }
+.contador { font-family: var(--mono); font-size: 9px; letter-spacing: .08em;
+            text-transform: uppercase; color: var(--tinta-media); }
+.ficha ul { list-style: none; margin: 0; padding: 2px 0 0; display: flex;
+            flex-direction: column; gap: 8px; font-family: var(--mono); }
+.ficha li { display: flex; align-items: center; justify-content: space-between;
+            gap: 10px; border-bottom: 1px solid #1111111a; padding-bottom: 4px; }
+.ficha li:last-child { border-bottom: 0; }
+.ficha li .izq { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ficha .casilla { width: 10px; height: 10px; border: 1px solid var(--tinta);
+                  flex: 0 0 auto; display: grid; place-items: center; }
+.ficha .casilla.hecho::after { content: ''; width: 4px; height: 4px; background: var(--tinta); }
+.ficha li .que { font-size: 12px; font-weight: 700; letter-spacing: -.01em;
+                 overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ficha li.pendiente .que { font-weight: 400; }
+.ficha li .hora { font-family: var(--mono); font-size: 10px; font-weight: 700;
+                  padding: 2px 6px; background: var(--papel-oscuro); flex: 0 0 auto; }
+.ficha .vacio { font-family: var(--mono); font-size: 11px; color: var(--tinta-media);
+                padding: 6px 0; }
 
-/* Listas. Una fila es una fila: alto cómodo para el dedo, lo importante
-   primero, el estado a la vista. */
-ul.lista { list-style: none; margin: 0; padding: 0; }
-li.fila {
-  display: flex; align-items: center; gap: 12px;
-  min-height: var(--alto-barra); padding: 10px 16px;
-  border-bottom: 1px solid var(--linea);
-}
+/* Rejilla de aplicaciones: cuadradas, y el foco se invierte. */
+.apps-sec { padding: 14px 0 8px; }
+main:has(#portada:not([hidden])) { display: flex; flex-direction: column; }
+main:has(#portada:not([hidden])) > #portada { flex: 1 1 auto; }
+.apps-sec .cabeza { display: flex; align-items: center; justify-content: space-between;
+                    margin-bottom: 9px; }
+nav.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.app { aspect-ratio: 1 / 1; display: flex; flex-direction: column;
+       align-items: center; justify-content: center; gap: 5px; padding: 4px;
+       border: 1px solid var(--tinta); background: var(--papel); color: var(--tinta);
+       cursor: pointer; font: inherit; }
+.app svg { width: 24px; height: 24px; }
+.app span { font-family: var(--mono); font-size: 9px; font-weight: 600;
+            letter-spacing: -.01em; line-height: 1.1; text-align: center;
+            text-transform: uppercase; }
+.app.elegida { background: var(--tinta); color: var(--papel); }
+.app.elegida span { font-weight: 700; }
+.app:active { transform: scale(.95); }
+
+/* Pie de la portada. */
+#sinc { width: 100%; appearance: none; border: 0; border-top: 1px solid #11111133;
+        background: none; cursor: pointer; display: block; padding: 10px 0 14px;
+        font-family: var(--mono); font-size: 9px; letter-spacing: .1em;
+        text-transform: uppercase; color: var(--tinta-media); text-align: center; }
+#sinc[hidden] { display: none; }
+
+/* --- Listas, al estilo de la pantalla 03 ---------------------------------- */
+.seccion { display: flex; align-items: center; justify-content: space-between;
+           padding: 14px 0 8px; border-bottom: 2px solid var(--tinta); margin-bottom: 12px; }
+.seccion .rotulo { background: var(--tinta); color: var(--papel); padding: 4px 9px; }
+.seccion .rotulo::before { background: var(--papel); }
+.seccion .contador { font-family: var(--mono); font-size: 11px; font-weight: 700;
+                     letter-spacing: .06em; color: var(--tinta); }
+ul.lista { list-style: none; margin: 0 0 14px; padding: 0;
+           display: flex; flex-direction: column; gap: 10px; }
+li.fila { display: flex; align-items: center; gap: 14px; padding: 13px 14px;
+          border: 2px solid var(--tinta); background: var(--papel);
+          box-shadow: var(--sombra); min-height: 56px; }
 li.fila.pulsable { cursor: pointer; }
-li.fila.pulsable:active { background: var(--tinta); color: var(--sobre-tinta); }
-li.fila .marca { flex: 0 0 22px; text-align: center; font-size: 15px; color: var(--media); }
-li.fila .marca.casilla { width: 16px; height: 16px; border: 1.5px solid var(--tinta);
-                         display: grid; place-items: center; font-size: 0; }
-li.fila .marca.casilla.hecho::after { content: ''; width: 8px; height: 8px;
-                                      background: var(--tinta); }
-li.fila.pulsable:active .marca.casilla { border-color: var(--sobre-tinta); }
-li.fila.pulsable:active .marca.casilla.hecho::after { background: var(--sobre-tinta); }
+li.fila.pulsable:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
+li.fila .marca { flex: 0 0 auto; width: 22px; height: 22px; border: 2px solid var(--tinta);
+                 display: grid; place-items: center; font-size: 14px; line-height: 1; }
+li.fila .marca.vacia { border: 0; }
 li.fila .texto { flex: 1 1 auto; min-width: 0; }
-li.fila .principal { display: block; }
-li.fila .secundario { display: block; font-family: var(--mono); font-size: 12px;
-                      color: var(--media); margin-top: 3px; }
-/* Hecho = tachado, que es lo que todo el mundo espera de una lista de la
-   compra. En el e-ink es una equis, porque tachar en un bit se lee peor. */
-li.fila.hecho .principal { text-decoration: line-through; color: var(--media); }
-li.fila.elegida { box-shadow: inset 3px 0 0 var(--tinta); }
-li.fila .flecha { flex: 0 0 auto; color: var(--media); font-family: var(--mono);
-                  font-weight: 700; }
+li.fila .principal { display: block; font-family: var(--rotulo); font-size: 16px;
+                     font-weight: 700; letter-spacing: .01em; text-transform: uppercase; }
+li.fila .secundario { display: block; margin-top: 3px; font-family: var(--mono);
+                      font-size: 11px; color: var(--tinta-media); }
+/* Hecho: la fila entera se invierte y el texto se tacha, como en la maqueta. */
+li.fila.hecho { background: var(--tinta); color: var(--papel); }
+li.fila.hecho .marca { border-color: var(--papel); }
+li.fila.hecho .principal { text-decoration: line-through; }
+li.fila.hecho .secundario { color: var(--papel-oscuro); }
+li.fila.elegida { outline: 2px solid var(--tinta); outline-offset: 3px; }
+li.fila .flecha { flex: 0 0 auto; font-family: var(--mono); font-size: 19px;
+                  font-weight: 900; line-height: 1; }
 
-/* Pregunta de test: el enunciado arriba y las opciones como opciones, con la
-   que has elegido marcada. «No sabes qué respuesta has hecho» era esto. */
-.pregunta { padding: 20px 16px 8px; }
-.pregunta .enunciado { margin: 0 0 18px; font-size: 19px; line-height: 1.35; font-weight: 600; }
-ul.opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-li.opcion {
-  display: flex; align-items: center; gap: 12px; padding: 13px 15px;
-  border: 1.5px solid var(--tinta); cursor: pointer; background: var(--papel);
-}
-li.opcion:active { box-shadow: var(--sombra); }
-li.opcion .letra {
-  flex: 0 0 26px; height: 26px; border: 1.5px solid var(--tinta);
-  display: grid; place-items: center; font-family: var(--mono);
-  font-size: 13px; font-weight: 700;
-}
-li.opcion.elegida { background: var(--tinta); color: var(--sobre-tinta); }
-li.opcion.elegida .letra { border-color: var(--sobre-tinta); }
+/* Pregunta de test. */
+.pregunta { padding: 16px 0 8px; }
+.pregunta .enunciado { margin: 0 0 16px; font-family: var(--rotulo); font-size: 19px;
+                       font-weight: 700; line-height: 1.3; }
+ul.opciones { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+li.opcion { display: flex; align-items: center; gap: 12px; padding: 13px 14px;
+            border: 2px solid var(--tinta); background: var(--papel);
+            box-shadow: var(--sombra); cursor: pointer; }
+li.opcion:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
+li.opcion .letra { flex: 0 0 26px; height: 26px; border: 2px solid var(--tinta);
+                   display: grid; place-items: center; font-family: var(--mono);
+                   font-size: 13px; font-weight: 700; }
+li.opcion.elegida { background: var(--tinta); color: var(--papel); }
+li.opcion.elegida .letra { border-color: var(--papel); }
 
-/* Clave/valor, texto, insignia. */
-dl.kv { margin: 0; }
+dl.kv { margin: 0 0 14px; }
 dl.kv > div { display: flex; justify-content: space-between; gap: 16px;
-              padding: 12px 16px; border-bottom: 1px solid var(--linea); }
-dl.kv dt { margin: 0; }
-dl.kv dd { margin: 0; font-family: var(--mono); font-size: 14px; color: var(--media);
-           text-align: right; }
-p.texto { margin: 0; padding: 16px; }
-.insignia { display: inline-block; margin: 10px 16px; padding: 3px 9px;
-            border: 1px solid var(--tinta); font-family: var(--mono);
-            font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+              padding: 12px 0; border-bottom: 1px solid #11111133; }
+dl.kv dt { margin: 0; font-family: var(--rotulo); font-weight: 500; }
+dl.kv dd { margin: 0; font-family: var(--mono); font-size: 13px; text-align: right; }
+p.texto { margin: 0; padding: 14px 0; }
+.insignia { display: inline-block; margin: 10px 0; padding: 4px 9px;
+            border: 2px solid var(--tinta); font-family: var(--mono); font-size: 10px;
+            font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .insignia::before { content: '[ '; }
 .insignia::after { content: ' ]'; }
 
-/* Nada que enseñar, y error. Los dos dicen QUÉ HACER, que es lo que el
-   proyecto exige y lo que de verdad saca a alguien del atasco. */
-.centrado { padding: 44px 28px; text-align: center; color: var(--media); }
-.centrado .grande { display: block; font-size: 18px; color: var(--tinta); margin-bottom: 8px; }
+.centrado { padding: 44px 16px; text-align: center; color: var(--tinta-media); }
+.centrado .grande { display: block; font-family: var(--rotulo); font-size: 18px;
+                    font-weight: 700; color: var(--tinta); margin-bottom: 8px;
+                    text-transform: uppercase; }
 .centrado .codigo { display: block; margin-top: 18px; font-family: var(--mono);
-                    font-size: 11px; letter-spacing: .1em; color: var(--tenue); }
+                    font-size: 11px; letter-spacing: .1em; color: var(--tinta-debil); }
 
-/* El pie de sincronización de la portada, al filo de abajo, como en el
-   aparato: el marco lleva las lecturas de máquina. */
-#sinc { width: 100%; appearance: none; border: 0; background: none; cursor: pointer;
-        display: block; padding: 13px 16px calc(env(safe-area-inset-bottom, 0px) + 13px);
-        border-top: 1px solid var(--tinta); text-align: center; }
-#sinc:active { background: var(--tinta); }
-#sinc:active .cod { color: var(--sobre-tinta); }
-#sinc[hidden] { display: none; }
-
-/* Pie: la acción principal de la pantalla, con el nombre que le da la app
-   —«Marcar», «Empezar», «Responder», «Sincronizar»—. Es la que en el aparato
-   lleva un botón físico. */
+/* Pie: la acción principal de la pantalla. */
 footer { flex: 0 0 auto; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
          border-top: 2px solid var(--tinta); background: var(--papel); }
-footer button {
-  appearance: none; width: 100%; min-height: 48px; border: 1.5px solid var(--tinta);
-  background: var(--tinta); color: var(--sobre-tinta); box-shadow: var(--sombra);
-  font-family: var(--mono); font-size: 14px; font-weight: 700;
-  letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
-}
-footer button:active { box-shadow: none; transform: translate(3px, 3px); }
+footer button { appearance: none; width: 100%; min-height: 48px;
+                border: 2px solid var(--tinta); background: var(--tinta); color: var(--papel);
+                box-shadow: var(--sombra); font-family: var(--tec); font-size: 14px;
+                font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+                cursor: pointer; }
+footer button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
 footer[hidden] { display: none; }
 
-/* --- Ajustes ---------------------------------------------------------------
-   Es del ARMAZÓN, no del árbol de vista: trata de esta copia en el navegador
-   —su identidad, su caché, su conexión—, no de los datos del aparato. Por eso
-   no viene de C y por eso no es una app de la rejilla. */
+/* --- Ajustes, portado de la pantalla 04 ----------------------------------- */
 #ajustes { position: fixed; inset: 0; z-index: 10; background: var(--papel);
-           display: flex; flex-direction: column;
-           padding: env(safe-area-inset-top) 0 0; }
+           display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 0; }
 #ajustes[hidden] { display: none; }
-#ajustes .lomo { flex: 1 1 auto; overflow-y: auto; padding: 16px; }
-.opcion-ajuste {
-  display: flex; align-items: center; gap: 13px; width: 100%; text-align: left;
-  appearance: none; background: var(--papel); color: var(--tinta);
-  border: 2px solid var(--tinta); box-shadow: var(--sombra);
-  padding: 12px 13px; margin-bottom: 15px; cursor: pointer; font: inherit;
-}
-.opcion-ajuste:active { box-shadow: none; transform: translate(3px, 3px); }
-.opcion-ajuste .glifo { flex: 0 0 40px; height: 40px; border: 1.5px solid var(--tinta);
-                        display: grid; place-items: center; font-size: 19px; }
-.opcion-ajuste .cuerpo { flex: 1 1 auto; min-width: 0; }
-.opcion-ajuste .titulo { display: block; font-family: var(--mono); font-size: 19px;
-                         font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
-.opcion-ajuste .pie-op { display: block; margin-top: 3px; font-family: var(--mono);
-                         font-size: 12px; color: var(--media); }
-.opcion-ajuste .mas { flex: 0 0 auto; font-family: var(--mono); font-weight: 700;
-                      font-size: 19px; }
-#ajustes .version { padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
-                    border-top: 1px solid var(--tinta); text-align: center; }
+#ajustes .lomo { flex: 1 1 auto; overflow-y: auto; padding: 14px 16px; }
+.tarjeta-menu { display: flex; align-items: center; justify-content: space-between;
+                gap: 8px; width: 100%; text-align: left; appearance: none;
+                background: var(--papel); color: var(--tinta);
+                border: 2px solid var(--tinta); box-shadow: var(--sombra);
+                padding: 12px; margin-bottom: 10px; cursor: pointer; font: inherit; }
+.tarjeta-menu:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--tinta); }
+.tarjeta-menu .izq { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tarjeta-menu .glifo { flex: 0 0 32px; width: 32px; height: 32px;
+                       border: 2px solid var(--tinta); background: var(--papel);
+                       display: grid; place-items: center; }
+.tarjeta-menu .glifo svg { width: 16px; height: 16px; }
+.tarjeta-menu .titulo { display: block; font-family: var(--tec); font-size: 14px;
+                        font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tarjeta-menu .sub { display: block; margin-top: 2px; font-family: var(--mono);
+                     font-size: 11px; font-weight: 600; }
+.tarjeta-menu .sub u { text-decoration: underline; }
+.tarjeta-menu .mas { flex: 0 0 auto; font-family: var(--mono); font-size: 24px;
+                     font-weight: 900; line-height: 1; margin-left: 8px; }
+#ajustes .energia { padding-top: 6px; }
+#ajustes .version { margin: 0; padding: 9px 16px calc(env(safe-area-inset-bottom, 0px) + 9px);
+                    border-top: 2px solid var(--tinta); background: var(--papel);
+                    text-align: center; font-family: var(--mono); font-size: 12px;
+                    letter-spacing: .08em; }
 
-/* El reinicio simulado: la pantalla de arranque del aparato, tal cual —logo en
-   blanco sobre negro—, y después la página se recarga de verdad. */
+/* El arranque simulado: la pantalla 01, logo en blanco sobre negro. */
 #reinicio { position: fixed; inset: 0; z-index: 20; background: #000; color: #fff;
             display: grid; place-items: center; text-align: center; }
 #reinicio[hidden] { display: none; }
-#reinicio .logo { font-family: var(--mono); font-size: 46px; font-weight: 700;
-                  letter-spacing: .04em; }
-#reinicio .linea { margin-top: 26px; font-family: var(--mono); font-size: 12px;
-                   letter-spacing: .22em; text-transform: uppercase; opacity: .75; }
+#reinicio .logo { font-family: 'Pixelify Sans', var(--mono); font-size: 52px;
+                  font-weight: 700; letter-spacing: .04em; }
+#reinicio .linea { margin-top: 26px; font-family: Michroma, var(--mono); font-size: 11px;
+                   letter-spacing: .22em; text-transform: uppercase; opacity: .8; }
 
-/* Aviso flotante, como en cualquier aplicación. Sin texto no se ve. */
 #aviso { position: fixed; left: 50%; transform: translateX(-50%);
          bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
          max-width: 86%; margin: 0; padding: 9px 14px;
-         border: 1.5px solid var(--sobre-tinta);
-         background: var(--tinta); color: var(--sobre-tinta);
-         font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
+         border: 2px solid var(--papel); background: var(--tinta); color: var(--papel);
+         font-family: var(--mono); font-size: 11px; letter-spacing: .04em;
          text-align: center; pointer-events: none; z-index: 30; }
 #aviso:empty { display: none; }
 
-/* Tirar para actualizar. */
-#tirador { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 58px); left: 50%;
-           transform: translateX(-50%); font-family: var(--mono); font-size: 11px;
-           letter-spacing: .1em; text-transform: uppercase; color: var(--media);
+#tirador { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%;
+           transform: translateX(-50%); font-family: var(--mono); font-size: 10px;
+           letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-media);
            pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 4; }
 #tirador.visible { opacity: 1; }
 
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
-}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<!-- Los iconos. Los genera diseno/pantallas/svg.py a partir de la MISMA
-     geometría de 64 unidades con la que el aparato los compone en un bit: del
-     Xteink al móvil se comparte el dibujo, no los píxeles. -->
-<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="i-listas" viewBox="0 0 64 64"><rect x="10" y="14" width="7" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="16" width="31" height="4" rx="2" fill="currentColor"/><rect x="10" y="28" width="7" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="30" width="31" height="4" rx="2" fill="currentColor"/><rect x="10" y="42" width="7" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="44" width="31" height="4" rx="2" fill="currentColor"/></symbol><symbol id="i-tests" viewBox="0 0 64 64"><rect x="9" y="13" width="46" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><text x="32" y="32" text-anchor="middle" dominant-baseline="central" font-family="Georgia, 'Times New Roman', serif" font-size="26" fill="currentColor">?</text></symbol><symbol id="i-recordatorios" viewBox="0 0 64 64"><path d="M18.00 26.00L18.08 24.33L18.31 22.67L18.69 21.06L19.21 19.49L19.88 18.00L20.67 16.60L21.60 15.29L22.63 14.11L23.77 13.06L25.00 12.14L26.31 11.38L27.67 10.78L29.09 10.35L30.54 10.09L32.00 10.00L33.46 10.09L34.91 10.35L36.33 10.78L37.69 11.38L39.00 12.14L40.23 13.06L41.37 14.11L42.40 15.29L43.33 16.60L44.12 18.00L44.79 19.49L45.31 21.06L45.69 22.67L45.92 24.33L46.00 26.00L46.00 38.00L52.00 46.00L12.00 46.00L18.00 38.00Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="7" r="3.5" fill="currentColor"/><path d="M27 46A5 5 0 0 0 37 46Z" fill="currentColor"/></symbol><symbol id="i-estado" viewBox="0 0 64 64"><path d="M9.00 43.00A23.00 23.00 0 0 1 55.00 43.00" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M32.00 43.00L43.18 26.42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="43" r="4" fill="currentColor"/></symbol><symbol id="i-sol" viewBox="0 0 64 64"><circle cx="32" cy="32" r="13" fill="none" stroke="currentColor" stroke-width="4"/><path d="M49.50 35.00L60.00 33.00L60.00 31.00L49.50 29.00ZM42.25 46.50L51.09 52.51L52.51 51.09L46.50 42.25ZM29.00 49.50L31.00 60.00L33.00 60.00L35.00 49.50ZM17.50 42.25L11.49 51.09L12.91 52.51L21.75 46.50ZM14.50 29.00L4.00 31.00L4.00 33.00L14.50 35.00ZM21.75 17.50L12.91 11.49L11.49 12.91L17.50 21.75ZM35.00 14.50L33.00 4.00L31.00 4.00L29.00 14.50ZM46.50 21.75L52.51 12.91L51.09 11.49L42.25 17.50Z" fill="currentColor"/></symbol><symbol id="i-nube" viewBox="0 0 64 64"><path d="M11.36 38.90A12.00 12.00 0 0 1 20.81 24.20M20.72 24.26A16.00 16.00 0 0 1 51.96 27.81M49.01 48.95A11.00 11.00 0 0 1 46.95 48.95M51.94 27.73A11.00 11.00 0 0 1 58.84 39.86M59.00 41.00L59.00 42.00M52.00 49.00L18.00 49.00M11.00 42.00L11.00 41.00M58.85 39.54A7.00 7.00 0 0 1 59.00 40.97M59.00 42.00A7.00 7.00 0 0 1 52.03 49.00M18.00 49.00A7.00 7.00 0 0 1 11.00 42.03M11.00 41.00A7.00 7.00 0 0 1 11.36 38.78M20.81 24.20A12.00 12.00 0 0 1 34.83 33.97M20.78 33.94A16.00 16.00 0 0 1 20.70 24.32M51.96 27.81A16.00 16.00 0 0 1 51.22 33.94M37.77 33.97A11.00 11.00 0 0 1 51.90 27.71" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol><symbol id="i-lluvia" viewBox="0 0 64 64"><path d="M11.36 28.90A12.00 12.00 0 0 1 20.81 14.20M20.72 14.26A16.00 16.00 0 0 1 51.96 17.81M49.01 38.95A11.00 11.00 0 0 1 46.95 38.95M51.94 17.73A11.00 11.00 0 0 1 58.84 29.86M59.00 31.00L59.00 32.00M52.00 39.00L18.00 39.00M11.00 32.00L11.00 31.00M58.85 29.54A7.00 7.00 0 0 1 59.00 30.97M59.00 32.00A7.00 7.00 0 0 1 52.03 39.00M18.00 39.00A7.00 7.00 0 0 1 11.00 32.03M11.00 31.00A7.00 7.00 0 0 1 11.36 28.78M20.81 14.20A12.00 12.00 0 0 1 34.83 23.97M20.78 23.94A16.00 16.00 0 0 1 20.70 14.32M51.96 17.81A16.00 16.00 0 0 1 51.22 23.94M37.77 23.97A11.00 11.00 0 0 1 51.90 17.71" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M20.00 45.00C24.08 50.40 24.08 52.92 24.08 52.92A4.08 4.08 0 1 1 15.92 52.92C15.92 52.92 15.92 50.40 20.00 45.00Z" fill="currentColor"/><path d="M32.00 50.00C36.08 55.40 36.08 57.92 36.08 57.92A4.08 4.08 0 1 1 27.92 57.92C27.92 57.92 27.92 55.40 32.00 50.00Z" fill="currentColor"/><path d="M44.00 45.00C48.08 50.40 48.08 52.92 48.08 52.92A4.08 4.08 0 1 1 39.92 52.92C39.92 52.92 39.92 50.40 44.00 45.00Z" fill="currentColor"/></symbol></svg>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="a-tests" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M2 8l10-5 10 5-10 5z"/><path d="M6 10.5v6c0 0 3 2.5 6 2.5s6-2.5 6-2.5v-6"/><line x1="22" x2="22" y1="8" y2="14"/></symbol><symbol id="a-listas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><circle cx="8" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3.5l2 11h11.5l2-8H6"/></symbol><symbol id="a-tareas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><rect height="16" width="16" x="4" y="4"/><path d="M8 12l2.5 2.5 5.5-5.5"/></symbol><symbol id="a-lectura" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 4h14v16H4z"/><line x1="8" x2="14" y1="8" y2="8"/><line x1="8" x2="14" y1="12" y2="12"/><line x1="8" x2="11" y1="16" y2="16"/></symbol><symbol id="a-notas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M17 3l4 4L7 21H3v-4L17 3z"/><line x1="14" x2="18" y1="6" y2="10"/></symbol><symbol id="a-clima" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="4"/><line x1="12" x2="12" y1="2" y2="4"/><line x1="12" x2="12" y1="20" y2="22"/><line x1="2" x2="4" y1="12" y2="12"/><line x1="20" x2="22" y1="12" y2="12"/></symbol><symbol id="a-ajustes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><line x1="4" x2="4" y1="20" y2="14"/><line x1="4" x2="4" y1="10" y2="4"/><line x1="12" x2="12" y1="20" y2="12"/><line x1="12" x2="12" y1="8" y2="4"/><line x1="20" x2="20" y1="20" y2="16"/><line x1="20" x2="20" y1="12" y2="4"/><rect height="4" width="4" x="2" y="10"/><rect height="4" width="4" x="10" y="8"/><rect height="4" width="4" x="18" y="12"/></symbol><symbol id="a-estado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><rect height="12" width="18" x="3" y="4"/><line x1="7" x2="17" y1="20" y2="20"/><line x1="12" x2="12" y1="16" y2="20"/><line x1="7" x2="10" y1="10" y2="10"/></symbol><symbol id="t-nube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol><symbol id="t-sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><line x1="12" x2="12" y1="1.5" y2="4"/><line x1="12" x2="12" y1="20" y2="22.5"/><line x1="1.5" x2="4" y1="12" y2="12"/><line x1="20" x2="22.5" y1="12" y2="12"/><line x1="4.6" x2="6.4" y1="4.6" y2="6.4"/><line x1="17.6" x2="19.4" y1="17.6" y2="19.4"/><line x1="4.6" x2="6.4" y1="19.4" y2="17.6"/><line x1="17.6" x2="19.4" y1="6.4" y2="4.6"/></symbol><symbol id="t-lluvia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 15H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><line x1="8" x2="7" y1="18" y2="21"/><line x1="12" x2="11" y1="18" y2="21"/><line x1="16" x2="15" y1="18" y2="21"/></symbol></svg>
+<div id="tics" aria-hidden="true"><i style="width:6px"></i><i style="width:4px"></i><i style="width:4px"></i><i style="width:8px"></i><i style="width:4px"></i><i style="width:4px"></i><i style="width:6px"></i></div>
 <header>
-  <button id="atras" hidden aria-label="Atrás">&#8249;</button>
-  <h1 id="titulo">nitr0S</h1>
-  <button id="abrir-ajustes" aria-label="Ajustes">&#9881;</button>
-  <button id="actualizar" aria-label="Actualizar">&#8635;</button>
+  <div class="izq">
+    <button id="atras" hidden aria-label="Volver atrás">&#8592;</button>
+    <span class="cuadro" aria-hidden="true"></span>
+    <h1 id="titulo">nitr0S</h1>
+  </div>
+  <span class="pila" id="pila" hidden><span id="carga-pct">100%</span>
+    <span class="celdas" id="celdas"></span><span class="borne"></span></span>
 </header>
 <main id="cuerpo">
-  <!-- La portada. Es lo único que pinta el armazón y no el árbol de vista, y
-       solo porque son datos que C no tiene: la hora la da el móvil, la carga
-       la da el móvil y el clima lo da la Pi. Las aplicaciones de abajo SÍ
-       salen del árbol: son la lista del lanzador, pintada como rejilla. -->
   <section id="portada" hidden>
-    <div class="telemetria">
-      <span class="marca">nitr0S<span id="salud"> · OK</span></span>
-      <span class="pila" id="pila" hidden><span id="carga-pct">100%</span>
-        <span class="celdas" id="celdas"></span></span>
-    </div>
-    <div class="encabezado">
-      <div>
-        <span class="hora" id="hora">--:--</span>
-        <span class="lugar cod" id="lugar">Granada</span>
+    <div class="cabecera">
+      <div class="fila1">
+        <span class="logotipo">nitr0S<span id="salud"> &middot; OK</span></span>
       </div>
-      <div class="clima" id="clima" hidden>
-        <span class="grados"><svg class="icono" id="icono-clima"><use href="#i-nube"/></svg>
-          <span id="grados">--&deg;C</span></span>
-        <span class="condicion cod" id="condicion"></span>
+      <div class="heroe">
+        <div>
+          <span class="reloj" id="hora">--:--</span>
+          <span class="lugar" id="lugar">Granada &middot; Estación central</span>
+        </div>
+        <div class="clima" id="clima">
+          <span class="grados"><svg id="icono-clima"><use href="#t-nube"/></svg>
+            <span id="grados">--&deg;C</span></span>
+          <span class="cond" id="condicion">&mdash;</span>
+          <span class="dia" id="fecha"></span>
+        </div>
       </div>
-      <span class="fecha" id="fecha"></span>
     </div>
+
+    <section class="ficha">
+      <div class="cabeza">
+        <span class="rotulo">Recordatorios</span>
+        <span class="contador" id="rec-contador">0 pendientes</span>
+      </div>
+      <ul id="rec-lista"></ul>
+      <p class="vacio" id="rec-vacio">Todavía no hay app de recordatorios.</p>
+      <div class="pie">
+        <span id="rec-prioridad">[SIN PENDIENTES]</span>
+        <span id="rec-sync">Sync &mdash;</span>
+      </div>
+    </section>
+
+    <section class="apps-sec">
+      <div class="cabeza">
+        <span class="rotulo">Aplicaciones</span>
+        <span class="contador" id="apps-slots">[00 SLOTS]</span>
+      </div>
+      <div id="apps-hueco"></div>
+    </section>
   </section>
   <div id="arbol"></div>
 </main>
-<button id="sinc" hidden><span class="cod" id="sinc-txt">sin sincronizar</span></button>
+<button id="sinc" hidden>Sin sincronizar</button>
 <footer id="pie" hidden><button id="principal"></button></footer>
 
-<!-- Ajustes. Son del armazón: identidad de esta copia, conexión y caché. -->
 <section id="ajustes" hidden aria-label="Ajustes">
   <header>
-    <button id="cerrar-ajustes" aria-label="Volver">&#8249;</button>
-    <h1>Ajustes</h1>
-    <span></span><span></span>
+    <div class="izq">
+      <button id="cerrar-ajustes" aria-label="Volver atrás">&#8592;</button>
+      <span class="cuadro" aria-hidden="true"></span>
+      <h1>Ajustes</h1>
+    </div>
+    <span class="pila" id="pila-aj" hidden><span id="carga-pct-aj">100%</span>
+      <span class="celdas" id="celdas-aj"></span><span class="borne"></span></span>
   </header>
-  <div class="lomo">
-    <button class="opcion-ajuste" id="aj-sinc">
-      <span class="glifo">&#8635;</span>
-      <span class="cuerpo"><span class="titulo">Sincronizar</span>
-        <span class="pie-op" id="aj-sinc-pie">nunca</span></span>
-      <span class="mas">&gt;</span>
-    </button>
-    <button class="opcion-ajuste" id="aj-red">
-      <span class="glifo">&#9680;</span>
-      <span class="cuerpo"><span class="titulo">Conectividad</span>
-        <span class="pie-op" id="aj-red-pie">&mdash;</span></span>
-      <span class="mas">&gt;</span>
-    </button>
-    <button class="opcion-ajuste" id="aj-sistema">
-      <span class="glifo">&#9638;</span>
-      <span class="cuerpo"><span class="titulo">Sistema</span>
-        <span class="pie-op" id="aj-sistema-pie">&mdash;</span></span>
-      <span class="mas">&gt;</span>
-    </button>
-    <button class="opcion-ajuste" id="aj-reinicio">
-      <span class="glifo">&#9679;</span>
-      <span class="cuerpo"><span class="titulo">Reiniciar</span>
-        <span class="pie-op">Simula el arranque del aparato</span></span>
-      <span class="mas">&gt;</span>
-    </button>
-  </div>
-  <p class="version cod" id="aj-version">nitr0S</p>
+  <nav class="lomo" aria-label="Menú de ajustes">
+<button class="tarjeta-menu" id="aj-sinc" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></span><span><span class="titulo">Sincronizar</span><span class="sub" id="aj-sinc-sub">&mdash;</span></span></span><span class="mas">&gt;</span></button>
+<button class="tarjeta-menu" id="aj-red" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.393 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg></span><span><span class="titulo">Conectividad</span><span class="sub" id="aj-red-sub">&mdash;</span></span></span><span class="mas">&gt;</span></button>
+<button class="tarjeta-menu" id="aj-temas" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect height="18" width="18" x="3" y="3"/><path d="M3 21L21 3"/><path d="M14 3v7h7" fill="currentColor"/></svg></span><span><span class="titulo">Temas</span><span class="sub" id="aj-temas-sub">&mdash;</span></span></span><span class="mas">&gt;</span></button>
+<button class="tarjeta-menu" id="aj-pantalla" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg></span><span><span class="titulo">Pantalla</span><span class="sub" id="aj-pantalla-sub">&mdash;</span></span></span><span class="mas">&gt;</span></button>
+<button class="tarjeta-menu" id="aj-sistema" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M9 3H4v18h16V8l-5-5H9z"/><path d="M9 3v4h6V3"/></svg></span><span><span class="titulo">Sistema</span><span class="sub" id="aj-sistema-sub">&mdash;</span></span></span><span class="mas">&gt;</span></button>
+    <div class="energia">
+<button class="tarjeta-menu" id="aj-reinicio" type="button"><span class="izq"><span class="glifo"><span style="width:12px;height:12px;background:currentColor;border:1px solid currentColor;display:block"></span></span><span><span class="titulo">Reiniciar</span><span class="sub" id="aj-reinicio-sub">REBOOT OS</span></span></span><span class="mas">&gt;</span></button>
+<button class="tarjeta-menu" id="aj-apagar" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg></span><span><span class="titulo">Apagar</span><span class="sub" id="aj-apagar-sub">POWER OFF</span></span></span><span class="mas">&gt;</span></button>
+    </div>
+  </nav>
+  <p class="version" id="aj-version">nitr0S&nbsp;v.1.0</p>
 </section>
 
-<!-- El arranque simulado: la pantalla 01 tal cual, logo blanco sobre negro. -->
 <div id="reinicio" hidden role="status" aria-live="polite">
   <div>
     <div class="logo">nitr0S</div>
@@ -598,12 +630,16 @@ function render() {
     // En la portada, la lista del lanzador se pinta como rejilla de apps. No
     // es otra pantalla: es la MISMA lista del árbol, con otra forma. Tocar un
     // icono hace exactamente lo que hacía tocar su fila.
-    if (enPortada && t === NODO.LISTA && ap.v_sel(i) >= 0) pintarApps(i, cuerpo);
+    if (enPortada && t === NODO.LISTA && ap.v_sel(i) >= 0) pintarApps(i);
     else pintarNodo(i, cuerpo);
   }
 
   $('portada').hidden = !enPortada;
   $('sinc').hidden = !enPortada;
+  // La maqueta de inicio no tiene barra de cabecera: la pantalla empieza en
+  // «nitr0S · OK». La barra es de las pantallas de dentro, donde hace falta
+  // saber en cuál te has metido y cómo volver.
+  document.querySelector('header').hidden = enPortada;
   if (enPortada) portada();
 
   $('titulo').textContent = titulo;
@@ -627,8 +663,9 @@ function render() {
 // misma en el árbol, que es el mismo que usa la consola: la regla del
 // vocabulario único también vale para los dibujos.
 const ICONO_APP = {
-  listas: 'listas', compra: 'listas', tests: 'tests',
-  recordatorios: 'recordatorios', estado: 'estado',
+  listas: 'listas', compra: 'listas', tests: 'tests', tareas: 'tareas',
+  recordatorios: 'tareas', lectura: 'lectura', notas: 'notas',
+  clima: 'clima', ajustes: 'ajustes', estado: 'estado',
 };
 
 function iconoDe(nombre) {
@@ -637,36 +674,55 @@ function iconoDe(nombre) {
   return ICONO_APP[clave] || 'estado';
 }
 
-function simbolo(nombre) {
+function simbolo(prefijo, nombre) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'icono');
-  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   const uso = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  uso.setAttribute('href', '#i-' + nombre);
+  uso.setAttribute('href', '#' + prefijo + '-' + nombre);
   svg.appendChild(uso);
   return svg;
 }
 
-function pintarApps(idx, dentro) {
+function pintarApps(idx) {
   const sel = ap.v_sel(idx);
   const rejilla = elem('nav', 'apps');
-  rejilla.setAttribute('aria-label', 'Aplicaciones');
-  hijos(idx).forEach((h, n) => {
+  rejilla.setAttribute('aria-label', 'Aplicaciones principales');
+  const ns = hijos(idx);
+  ns.forEach((h, n) => {
     const nombre = cadena(ap.v_a(h));
     const b = elem('button', 'app' + (n === sel ? ' elegida' : ''));
     b.type = 'button';
-    b.appendChild(simbolo(iconoDe(nombre)));
+    b.setAttribute('aria-label', nombre + (n === sel ? ' - Seleccionado' : ''));
+    b.appendChild(simbolo('a', iconoDe(nombre)));
     b.appendChild(elem('span', null, nombre));
     b.addEventListener('click', () => elegirFila(n));
     rejilla.appendChild(b);
   });
-  dentro.appendChild(rejilla);
+  // Ajustes es una baldosa más, como en la maqueta. No sale del árbol de
+  // vista —es del armazón— pero se entra por donde se entra a todo lo demás,
+  // que es lo que hace que la rejilla sea la rejilla de TODO.
+  const aj = elem('button', 'app');
+  aj.type = 'button';
+  aj.setAttribute('aria-label', 'Ajustes');
+  aj.appendChild(simbolo('a', 'ajustes'));
+  aj.appendChild(elem('span', null, 'Ajustes'));
+  aj.addEventListener('click', abrirAjustes);
+  rejilla.appendChild(aj);
+  // «[08 SLOTS]» en la maqueta son ocho huecos de ejemplo. Aquí se cuenta lo
+  // que de verdad hay: poner 08 con tres apps instaladas sería un número
+  // inventado en una pantalla que no inventa ninguno.
+  $('apps-slots').textContent =
+    '[' + String(ns.length + 1).padStart(2, '0') + ' SLOTS]';
+  $('apps-hueco').replaceChildren(rejilla);
 }
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
                'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// La maqueta escribe «Sábado, 12 dic 2026»: mes abreviado y con año.
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul',
+                      'ago', 'sep', 'oct', 'nov', 'dic'];
 
 // 24 h y con el cero delante, igual que en el aparato: sin am/pm, «3:07»
 // obliga a adivinar, y además el bloque baila de ancho al cruzar las diez.
@@ -675,10 +731,12 @@ const dosCifras = n => String(n).padStart(2, '0');
 function portada() {
   const t = new Date();
   $('hora').textContent = dosCifras(t.getHours()) + ':' + dosCifras(t.getMinutes());
-  const fecha = DIAS[t.getDay()] + ', ' + t.getDate() + ' de ' + MESES[t.getMonth()];
-  $('fecha').textContent = fecha;
+  const dia = DIAS[t.getDay()];
+  $('fecha').textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' +
+    t.getDate() + ' ' + MESES_CORTOS[t.getMonth()] + ' ' + t.getFullYear();
   $('salud').textContent = navigator.onLine ? ' · OK' : ' · SIN RED';
   pintarClima();
+  pintarRecordatorios();
 }
 
 // La carga del MÓVIL, no la del Xteink. Solo donde el navegador la da:
@@ -690,15 +748,18 @@ async function pintarCarga() {
     const b = await navigator.getBattery();
     const dibujar = () => {
       const pct = Math.round(b.level * 100);
-      $('carga-pct').textContent = pct + '%';
-      const celdas = $('celdas');
-      celdas.replaceChildren();
-      for (let k = 0; k < 4; k++) {
-        const i = document.createElement('i');
-        if (pct <= k * 25) i.className = 'vacia';
-        celdas.appendChild(i);
+      for (const [t, c, caja] of [['carga-pct', 'celdas', 'pila'],
+                                  ['carga-pct-aj', 'celdas-aj', 'pila-aj']]) {
+        $(t).textContent = pct + '%';
+        const celdas = $(c);
+        celdas.replaceChildren();
+        for (let k = 0; k < 4; k++) {
+          const i = document.createElement('i');
+          if (pct <= k * 25) i.className = 'vacia';
+          celdas.appendChild(i);
+        }
+        $(caja).hidden = false;
       }
-      $('pila').hidden = false;
     };
     dibujar();
     b.addEventListener('levelchange', dibujar);
@@ -724,9 +785,9 @@ async function pedirClima() {
 function edad(medidoEn) {
   const h = Math.floor((Date.now() / 1000 - medidoEn) / 3600);
   if (h < 2) return '';
-  if (h < 24) return ' · hace ' + h + ' h';
+  if (h < 24) return ' \u00b7 hace ' + h + ' h';
   const d = Math.floor(h / 24);
-  return d === 1 ? ' · de ayer' : ' · hace ' + d + ' días';
+  return d === 1 ? ' \u00b7 de ayer' : ' \u00b7 hace ' + d + ' días';
 }
 
 function pintarClima() {
@@ -734,9 +795,17 @@ function pintarClima() {
   $('clima').hidden = !hay;
   if (!hay) return;
   $('grados').textContent = clima.grados + '\u00b0C';
-  $('condicion').textContent = clima.condicion + edad(clima.medido_en);
-  $('icono-clima').firstElementChild.setAttribute('href', '#i-' + clima.icono);
-  if (clima.ciudad) $('lugar').textContent = clima.ciudad;
+  // «Nublado · 84 %» en la maqueta es condición y humedad. Cuando el dato
+  // tiene más de dos horas, ese segundo hueco lo ocupa su edad: saber de
+  // cuándo es importa más que la humedad.
+  const vieja = edad(clima.medido_en);
+  const segundo = vieja ? vieja
+    : (typeof clima.humedad === 'number' ? ' \u00b7 ' + clima.humedad + '%' : '');
+  $('condicion').textContent = clima.condicion + segundo;
+  $('icono-clima').firstElementChild.setAttribute('href', '#t-' + clima.icono);
+  if (clima.ciudad) {
+    $('lugar').textContent = clima.ciudad + ' \u00b7 Estación central';
+  }
 }
 
 // Pedirle a C la pantalla de ahora y pintarla. C construye el árbol Y lo
@@ -772,9 +841,37 @@ function trasPulsar() {
 // La línea que dice cuándo fue la última vez ES el botón de volver a hacerlo.
 // Un elemento con dos trabajos que son el mismo trabajo: ni hace falta
 // explicar qué botón sincroniza, ni hay dos sitios que puedan discrepar.
+function pintarRecordatorios() {
+  // La maqueta enseña dos recordatorios de ejemplo. Aquí la tarjeta está pero
+  // va vacía: todavía no hay app de recordatorios ni conjunto de datos, y
+  // pintar dos inventados sería enseñar como pendiente algo que nadie ha
+  // apuntado. Cuando la app exista, sus pendientes entran por aquí.
+  const items = [];
+  const lista = $('rec-lista');
+  lista.replaceChildren();
+  for (const r of items) {
+    const li = elem('li', r.hecho ? '' : 'pendiente');
+    const izq = elem('span', 'izq');
+    izq.appendChild(elem('span', 'casilla' + (r.hecho ? ' hecho' : '')));
+    izq.appendChild(elem('span', 'que', r.texto));
+    li.appendChild(izq);
+    li.appendChild(elem('span', 'hora', r.hora));
+    lista.appendChild(li);
+  }
+  const n = items.filter(r => !r.hecho).length;
+  $('rec-contador').textContent = n + (n === 1 ? ' pendiente' : ' pendientes');
+  $('rec-vacio').hidden = items.length > 0;
+  $('rec-prioridad').textContent = n ? '[PRIORIDAD: ALTA]' : '[SIN PENDIENTES]';
+  const t = Number(localStorage.getItem('nitr0s_sinc') || '0');
+  $('rec-sync').textContent = t
+    ? 'Sync a las ' + dosCifras(new Date(t).getHours()) + ':' +
+      dosCifras(new Date(t).getMinutes())
+    : 'Sync \u2014';
+}
+
 function pintarSinc() {
   const t = Number(localStorage.getItem('nitr0s_sinc') || '0');
-  const e = $('sinc-txt');
+  const e = $('sinc');
   if (!t) { e.textContent = 'sin sincronizar todavía'; return; }
   const d = new Date(t);
   const hoy = new Date();
@@ -783,6 +880,7 @@ function pintarSinc() {
   e.textContent = mismoDia
     ? 'sincronizado a las ' + hora
     : 'sin sincronizar desde ' + DIAS[d.getDay()];
+  $('aj-sinc-sub').textContent = e.textContent;
 }
 
 // --- Ajustes ------------------------------------------------------------------
@@ -793,12 +891,19 @@ function pintarSinc() {
 // pantallas. Si algún día hiciera falta un ajuste del aparato, su sitio es una
 // app, no este panel.
 function abrirAjustes() {
-  $('aj-sinc-pie').textContent = $('sinc-txt').textContent;
-  $('aj-red-pie').textContent = navigator.onLine ? 'en línea' : 'sin red';
-  $('aj-sistema-pie').textContent =
-    'id ' + (localStorage.getItem('nitr0s_device_id') || '—') +
+  // Cada subtítulo dice lo que ESTA copia sabe de sí misma. La maqueta pone
+  // «Wi-Fi: CASA_5G · BT Activo» y «MicroSD: 24.8 GB libres»; un navegador no
+  // sabe ni el nombre de la red ni el Bluetooth, y escribirlos de adorno
+  // sería poner datos falsos en la pantalla que los consulta.
+  $('aj-sinc-sub').textContent = $('sinc').textContent;
+  $('aj-red-sub').textContent = navigator.onLine ? 'En línea · servido por la Pi'
+                                                 : 'Sin red · lo guardado sigue aquí';
+  $('aj-temas-sub').textContent = 'Estilo e-ink: Cartografía (1-bit)';
+  $('aj-pantalla-sub').textContent = 'Pantalla del móvil · sin refresco parcial';
+  $('aj-sistema-sub').textContent =
+    'ID ' + (localStorage.getItem('nitr0s_device_id') || '—') +
     ' · seq ' + (localStorage.getItem('nitr0s_seq') || '0');
-  $('aj-version').textContent = 'nitr0S · ' + CACHE_ARMAZON;
+  $('aj-version').textContent = 'nitr0S\u00a0v.1.0';
   $('ajustes').hidden = false;
 }
 
@@ -1033,21 +1138,29 @@ async function vigilarVersion(bytesEnUso) {
 
   $('atras').addEventListener('click', () => accion(ACT.ATRAS));
   $('principal').addEventListener('click', () => accion(ACT.ELEGIR));
-  $('actualizar').addEventListener('click', () => sincronizar('botón'));
   $('sinc').addEventListener('click', () => sincronizar('pie'));
-  $('abrir-ajustes').addEventListener('click', abrirAjustes);
   $('cerrar-ajustes').addEventListener('click', () => { $('ajustes').hidden = true; });
   $('aj-sinc').addEventListener('click', () => {
     $('ajustes').hidden = true; sincronizar('ajustes');
   });
   $('aj-red').addEventListener('click', () => {
-    avisar(navigator.onLine ? 'en línea' : 'sin red; lo guardado sigue aquí');
-    $('ajustes').hidden = true;
+    avisar($('aj-red-sub').textContent); $('ajustes').hidden = true;
   });
   $('aj-sistema').addEventListener('click', () => {
-    avisar($('aj-sistema-pie').textContent); $('ajustes').hidden = true;
+    avisar($('aj-sistema-sub').textContent); $('ajustes').hidden = true;
   });
+  for (const id of ['aj-temas', 'aj-pantalla']) {
+    $(id).addEventListener('click', () => avisar('todavía no se puede cambiar'));
+  }
   $('aj-reinicio').addEventListener('click', reiniciar);
+  // Apagar un móvil no lo decide una página web, y fingir que se apaga sería
+  // mentir sobre lo que ha pasado. Lo que sí es verdad: dejar lo guardado en
+  // su sitio y cerrarse, que es lo que hace cerrar la aplicación.
+  $('aj-apagar').addEventListener('click', () => {
+    guardar();
+    $('ajustes').hidden = true;
+    avisar('un navegador no puede apagar el móvil; lo guardado ya está a salvo');
+  });
   // La hora de la portada se repinta cada medio minuto: un reloj parado en un
   // aparato que sí sabe la hora es peor que no tener reloj.
   setInterval(() => { if (!$('portada').hidden) portada(); }, 30000);

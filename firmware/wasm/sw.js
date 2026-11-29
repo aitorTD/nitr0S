@@ -17,6 +17,17 @@ const ARMAZON = [
   '/aparato/manifiesto.json',
   '/aparato/icono-192.png',
   '/aparato/icono-512.png',
+  // Las tipografías y el relieve del fondo van en el ARMAZÓN, no en la red.
+  // Vienen de Google Fonts y son OFL, así que se pueden empotrar; servidas
+  // desde la Pi, la aplicación se ve igual sin cobertura. Cargarlas de un CDN
+  // habría roto la única promesa que justifica este trabajador de servicio.
+  '/aparato/Inter.woff2',
+  '/aparato/JetBrainsMono.woff2',
+  '/aparato/PixelifySans.woff2',
+  '/aparato/Michroma.woff2',
+  '/aparato/SpaceGrotesk.woff2',
+  '/aparato/SpaceMono.woff2',
+  '/aparato/relieve.jpg',
 ];
 
 self.addEventListener('install', e => {

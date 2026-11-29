@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const cuerpoOK = `{"current":{"time":"2026-12-12T10:00","temperature_2m":13.4,"weather_code":3}}`
+const cuerpoOK = `{"current":{"time":"2026-12-12T10:00","temperature_2m":13.4,"relative_humidity_2m":84,"weather_code":3}}`
 
 func servicioContra(t *testing.T, h http.HandlerFunc) (*Servicio, *httptest.Server) {
 	t.Helper()
@@ -30,6 +30,9 @@ func TestLeeYClasifica(t *testing.T) {
 	}
 	if d.Grados != 13 {
 		t.Errorf("grados = %d, quería 13", d.Grados)
+	}
+	if d.Humedad != 84 {
+		t.Errorf("humedad = %d, quería 84", d.Humedad)
 	}
 	if d.Icono != Nube || d.Condicion != "Nublado" {
 		t.Errorf("condición = %s/%s, quería nube/Nublado", d.Icono, d.Condicion)
