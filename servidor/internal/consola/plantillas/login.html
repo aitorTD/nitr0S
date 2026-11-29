@@ -1,13 +1,40 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entrar — nitr0S</title></head>
-<body>
-<h1>nitr0S</h1>
-{{if .Error}}<p role="alert"><strong>Usuario o contraseña incorrectos.</strong></p>{{end}}
-<form method="post" action="/login">
-  <p><label>Usuario <input name="usuario" autocomplete="username" required autofocus></label></p>
-  <p><label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label></p>
-  <p><button type="submit">Entrar</button></p>
-</form>
-</body></html>
+{{template "cabeza" .}}
+{{template "marca" .}}
+
+<div class="bastidor">
+  <header>
+    <span class="rotulo"><i class="marca-viva"></i> [ Consola nitr0S · Acceso ]</span>
+    <span class="dato">Proto:v1</span>
+  </header>
+  <form class="cuerpo" method="post" action="/login">
+    {{if .Error}}<p class="aviso malo" role="alert">Usuario o contraseña incorrectos.</p>{{end}}
+
+    <div class="campo">
+      <div class="linea">
+        <label for="usuario">01 // Usuario de consola</label>
+        <span class="dato">[Texto]</span>
+      </div>
+      <div class="caja">
+        <span class="prefijo" aria-hidden="true">@</span>
+        <input id="usuario" name="usuario" autocomplete="username" required autofocus>
+      </div>
+    </div>
+
+    <div class="campo">
+      <div class="linea">
+        <label for="clave">02 // Contraseña</label>
+        <span class="dato">[Oculta]</span>
+      </div>
+      <div class="caja">
+        <span class="prefijo" aria-hidden="true">&gt;</span>
+        <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+      </div>
+    </div>
+
+    <button class="principal" type="submit">
+      <span class="izq"><i></i> Iniciar sesión</span>
+      <span>&gt;</span>
+    </button>
+  </form>
+</div>
+{{template "pie" .}}

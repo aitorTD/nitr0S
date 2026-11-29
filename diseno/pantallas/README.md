@@ -187,6 +187,24 @@ calma; dos huecos, uno encima y otro debajo del mismo bloque, se leen como
 descuido. Así que el aire sobrante **no se reparte**: se junta en un solo
 silencio y se pone donde separa dos cosas distintas.
 
+## La consola es el reverso: el aparato es papel, la consola es terminal
+
+El aparato se lleva encima y está **impreso**: papel, tinta, relieve, letra con
+gracias para los datos. La consola se abre desde un ordenador para administrar
+y es una **terminal**: blanco sobre negro, ángulos rectos, bordes de 2 px,
+sombra dura sin difuminar y rótulos monoespaciados en versalitas.
+
+No son dos estilos, son las dos caras del mismo: los mismos ángulos rectos, la
+misma sombra dura, el mismo acuse de recibo por inversión y el mismo `nitr0S`
+en Geist Pixel. Lo que cambia es de qué lado está la tinta.
+
+Su estilo va **empotrado en la propia página**, no en un fichero aparte. La
+consola se abre muchas veces desde fuera de casa y con mala cobertura, y una
+hoja de estilo que no llega deja la pantalla de entrada irreconocible. Las
+tipografías las sirve la misma Pi, nunca un CDN: además de que sin red no
+llegarían, no hay motivo para que un tercero sepa cuándo alguien administra
+este aparato.
+
 ## La versión es un dato, no un adorno
 
 Donde una pantalla enseña la versión del sistema, lo que pone es **lo que está

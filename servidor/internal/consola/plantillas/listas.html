@@ -1,48 +1,69 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Listas — nitr0S</title></head>
-<body>
+{{template "cabeza" .}}
 {{template "nav.html" .}}
 <h1>Listas</h1>
-{{if .Error}}<p role="alert"><strong>{{.Error}}</strong></p>{{end}}
+{{if .Error}}<p class="aviso malo" role="alert">{{.Error}}</p>{{end}}
 
-<form method="post" action="/listas/crear">
-  <label>Añadir <input name="texto" required></label>
-  <button type="submit">Añadir</button>
-</form>
+<div class="bastidor">
+  <header>
+    <span class="rotulo"><i class="marca-viva"></i> [ Añadir ítem ]</span>
+    <span class="dato">Escribe</span>
+  </header>
+  <form class="cuerpo" method="post" action="/listas/crear">
+    <div class="campo" style="margin-bottom:14px">
+      <div class="linea">
+        <label for="texto">01 // Texto del ítem</label>
+        <span class="dato">[Texto]</span>
+      </div>
+      <div class="caja">
+        <span class="prefijo" aria-hidden="true">+</span>
+        <input id="texto" name="texto" required>
+      </div>
+    </div>
+    <button class="principal" type="submit">
+      <span class="izq"><i></i> Añadir</span>
+      <span>&gt;</span>
+    </button>
+  </form>
+</div>
 
 {{if .Filas}}
-<table>
-  <caption>Ítems. «Entregado» quiere decir que el aparato ya lo tiene.</caption>
-  <thead><tr><th>Texto<th>Hecho<th>Entregado<th>Acciones</tr></thead>
-  <tbody>
-  {{range .Filas}}
-    <tr{{if .Borrado}} aria-disabled="true"{{end}}>
-      <td>
-        {{if .Borrado}}<del>{{.Texto}}</del>{{else}}
-        <form method="post" action="/listas/editar">
-          <input type="hidden" name="id" value="{{.Clave}}">
-          <input name="texto" value="{{.Texto}}" aria-label="Texto del ítem">
-          <button type="submit">Guardar</button>
-        </form>
-        {{end}}
-      </td>
-      <td>{{if .Hecho}}sí{{else}}no{{end}}</td>
-      <td>{{if .Entregado}}sí{{else}}<strong>no</strong>{{end}}</td>
-      <td>
-        {{if not .Borrado}}
-        <form method="post" action="/listas/borrar">
-          <input type="hidden" name="id" value="{{.Clave}}">
-          <button type="submit">Borrar</button>
-        </form>
-        {{else}}borrado{{end}}
-      </td>
-    </tr>
-  {{end}}
-  </tbody>
-</table>
+<div class="bastidor">
+  <header>
+    <span class="rotulo"><i class="marca-viva"></i> [ Ítems ]</span>
+    <span class="dato">Entregado = el aparato lo tiene</span>
+  </header>
+  <div class="cuerpo">
+    <table>
+      <thead><tr><th>Texto<th>Hecho<th>Entregado<th>Acciones</tr></thead>
+      <tbody>
+      {{range .Filas}}
+        <tr{{if .Borrado}} aria-disabled="true"{{end}}>
+          <td>
+            {{if .Borrado}}<del>{{.Texto}}</del>{{else}}
+            <form method="post" action="/listas/editar">
+              <input type="hidden" name="id" value="{{.Clave}}">
+              <input name="texto" value="{{.Texto}}" aria-label="Texto del ítem">
+              <button type="submit">Guardar</button>
+            </form>
+            {{end}}
+          </td>
+          <td>{{if .Hecho}}sí{{else}}no{{end}}</td>
+          <td>{{if .Entregado}}sí{{else}}<strong>no</strong>{{end}}</td>
+          <td>
+            {{if not .Borrado}}
+            <form method="post" action="/listas/borrar">
+              <input type="hidden" name="id" value="{{.Clave}}">
+              <button type="submit">Borrar</button>
+            </form>
+            {{else}}borrado{{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
 {{else}}
-<p>Todavía no hay ningún ítem. Añade el primero con el campo de arriba.</p>
+<p class="aviso">Todavía no hay ningún ítem. Añade el primero con el campo de arriba.</p>
 {{end}}
-</body></html>
+{{template "pie" .}}

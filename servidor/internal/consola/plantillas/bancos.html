@@ -1,26 +1,38 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bancos — nitr0S</title></head>
-<body>
+{{template "cabeza" .}}
 {{template "nav.html" .}}
 <h1>Bancos de preguntas</h1>
 
-{{if .Ok}}<p role="status"><strong>{{.Ok}}</strong></p>{{end}}
+{{if .Ok}}<p class="aviso" role="status">{{.Ok}}</p>{{end}}
 {{if .Errores}}
-<p role="alert"><strong>El banco no es válido. Se listan todos los problemas, no solo el primero:</strong></p>
-<ul>{{range .Errores}}<li>{{.}}</li>{{end}}</ul>
+<div class="aviso malo" role="alert">
+  El banco no es válido. Se listan todos los problemas, no solo el primero:
+  <ul>{{range .Errores}}<li>{{.}}</li>{{end}}</ul>
+</div>
 {{end}}
 
-<p>Pega el JSON del banco y valídalo. El validador es deliberadamente estricto:
-como gana el dispositivo, un dato que esta pantalla aceptara y el aparato
-rechazara se perdería en silencio en el lado que manda.</p>
+<p class="nota">El validador es deliberadamente estricto: como gana el dispositivo, un
+dato que esta pantalla aceptara y el aparato rechazara se perdería en silencio en el
+lado que manda.</p>
 
-<form method="post" action="/bancos">
-  <p><label for="json">JSON del banco</label></p>
-  <textarea id="json" name="json" rows="20" cols="80" required>{{.JSON}}</textarea>
-  <p><button type="submit">Validar</button></p>
-</form>
+<div class="bastidor">
+  <header>
+    <span class="rotulo"><i class="marca-viva"></i> [ Validar banco ]</span>
+    <span class="dato">[JSON]</span>
+  </header>
+  <form class="cuerpo" method="post" action="/bancos">
+    <div class="campo" style="margin-bottom:14px">
+      <div class="linea">
+        <label for="json">01 // JSON del banco</label>
+        <span class="dato">[Estricto]</span>
+      </div>
+      <textarea id="json" name="json" rows="18" required>{{.JSON}}</textarea>
+    </div>
+    <button class="principal" type="submit">
+      <span class="izq"><i></i> Validar</span>
+      <span>&gt;</span>
+    </button>
+  </form>
+</div>
 
 <details>
   <summary>Formato</summary>
@@ -37,7 +49,8 @@ rechazara se perdería en silencio en el lado que manda.</p>
     }
   ]
 }</pre>
-  <p>El <code>question_id</code> es estable para siempre y <strong>no se reutiliza nunca</strong>,
-  ni después de borrar la pregunta: el progreso de repetición espaciada va atado a él.</p>
+  <p class="nota">El <code>question_id</code> es estable para siempre y <strong>no se
+  reutiliza nunca</strong>, ni después de borrar la pregunta: el progreso de repetición
+  espaciada va atado a él.</p>
 </details>
-</body></html>
+{{template "pie" .}}

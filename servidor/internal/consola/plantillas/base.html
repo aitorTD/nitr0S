@@ -1,0 +1,188 @@
+{{define "cabeza"}}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>{{.Titulo}} — nitr0S</title>
+<style>
+/* La consola es un TERMINAL: blanco sobre negro, ángulos rectos, bordes de
+   2 px, sombra dura sin difuminar y rótulos monoespaciados. Es el reverso
+   exacto del aparato, que es papel. Las dos caras del mismo sistema: lo que
+   se lleva encima está impreso, lo que lo administra es una terminal.
+
+   Las tipografías las sirve la misma Pi, en /aparato/, detrás de esta misma
+   sesión. No se bajan de ningún CDN: la consola se abre muchas veces con mala
+   cobertura y desde fuera de casa, y además no hay motivo para que un tercero
+   sepa cuándo alguien administra este aparato. Si no llegaran, las de reserva
+   del sistema mantienen la pantalla legible. */
+@font-face { font-family: 'Geist Pixel'; src: url(/aparato/GeistPixel.woff2) format('woff2');
+             font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url(/aparato/SpaceGrotesk.woff2) format('woff2');
+             font-weight: 500 700; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url(/aparato/JetBrainsMono.woff2) format('woff2');
+             font-weight: 400 700; font-display: swap; }
+
+:root {
+  --fondo: #000;
+  --tinta: #fff;
+  --apagado: #a3a3a3;
+  --sombra: 4px 4px 0 var(--tinta);
+  --sombra-boton: 3px 3px 0 rgba(255, 255, 255, .4);
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --texto: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --logo: 'Geist Pixel', var(--mono);
+}
+* { box-sizing: border-box; border-radius: 0 !important; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--fondo); color: var(--tinta); font: 15px/1.5 var(--texto);
+       -webkit-font-smoothing: antialiased; }
+main { max-width: 940px; margin: 0 auto; padding: 24px 16px 48px; }
+body.entrar { display: grid; place-items: center; min-height: 100vh; }
+body.entrar main { max-width: 490px; width: 100%; padding: 24px 16px; }
+
+a { color: var(--tinta); }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
+summary:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+/* La marca. «nitr0S» va en Geist Pixel dondequiera que salga, y la S en
+   negativo, como en la maqueta. */
+.marca { text-align: center; margin-bottom: 32px; }
+.marca .tira { display: flex; align-items: center; justify-content: center; gap: 8px;
+               margin-bottom: 8px; }
+.marca .tira i { width: 8px; height: 8px; background: var(--tinta); display: block; }
+.logotipo { margin: 0; font-family: var(--logo); font-size: 38px; font-weight: 700;
+            letter-spacing: -.02em; line-height: 1; }
+.logotipo b { display: inline-block; background: var(--tinta); color: var(--fondo);
+              padding: 0 5px; margin-left: 2px; font-weight: inherit; }
+.lema { margin: 8px 0 0; font-family: var(--mono); font-size: 12px; font-weight: 700;
+        letter-spacing: .18em; text-transform: uppercase; }
+
+/* Rótulo monoespaciado, el que lleva la cuadradito delante. */
+.rotulo { font-family: var(--mono); font-size: 11px; font-weight: 700;
+          letter-spacing: .12em; text-transform: uppercase; }
+.dato { font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
+        text-transform: uppercase; color: var(--apagado); }
+
+/* El bastidor: un panel con su cabecera invertida. */
+.bastidor { border: 2px solid var(--tinta); box-shadow: var(--sombra);
+            background: var(--fondo); margin-bottom: 28px; }
+.bastidor > header { display: flex; align-items: center; justify-content: space-between;
+                     gap: 12px; padding: 8px 12px; background: var(--tinta);
+                     color: var(--fondo); }
+.bastidor > header .rotulo, .bastidor > header .dato { color: var(--fondo); }
+.bastidor > header .marca-viva { width: 8px; height: 8px; background: var(--fondo);
+                                 display: inline-block; animation: latir 1.2s steps(1) infinite; }
+@keyframes latir { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.bastidor .cuerpo { padding: 18px; }
+.bastidor .cuerpo > :first-child { margin-top: 0; }
+.bastidor .cuerpo > :last-child { margin-bottom: 0; }
+
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 18px; }
+h2 { font-size: 17px; font-weight: 700; margin: 0 0 12px; }
+p { margin: 0 0 14px; }
+p.nota { color: var(--apagado); font-size: 14px; }
+
+/* Campos. Prefijo a la izquierda y pista a la derecha, como en la maqueta. */
+.campo { margin-bottom: 20px; }
+.campo .linea { display: flex; align-items: center; justify-content: space-between;
+                gap: 12px; margin-bottom: 6px; }
+.campo label { font-family: var(--mono); font-size: 11px; font-weight: 700;
+               letter-spacing: .08em; text-transform: uppercase; }
+.caja { position: relative; display: flex; align-items: center; }
+.caja .prefijo { position: absolute; left: 10px; font-family: var(--mono);
+                 font-size: 14px; pointer-events: none; }
+input[type=text], input[type=password], input:not([type]), textarea {
+  width: 100%; padding: 9px 12px; background: var(--fondo); color: var(--tinta);
+  border: 2px solid var(--tinta); font: 15px/1.4 var(--mono); }
+.caja input { padding-left: 30px; }
+textarea { font-size: 13px; resize: vertical; }
+
+/* Botones: macizo para el principal, contorno para el resto. */
+button, .boton {
+  font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; padding: 9px 14px; cursor: pointer;
+  background: var(--fondo); color: var(--tinta); border: 2px solid var(--tinta); }
+button:active { transform: translate(2px, 2px); }
+button.principal {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 13px 16px; background: var(--tinta); color: var(--fondo);
+  box-shadow: var(--sombra-boton); }
+button.principal:active { box-shadow: none; }
+button.principal .izq { display: flex; align-items: center; gap: 10px; }
+button.principal i { width: 8px; height: 8px; background: var(--fondo); display: block; }
+
+/* Navegación: pestañas de terminal, y la de ahora en negativo. */
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      border-bottom: 2px solid var(--tinta); padding-bottom: 14px; margin-bottom: 24px; }
+nav a { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .1em;
+        text-transform: uppercase; text-decoration: none; padding: 7px 11px;
+        border: 2px solid var(--tinta); }
+nav a[aria-current=page] { background: var(--tinta); color: var(--fondo); }
+nav .hueco { flex: 1 1 auto; }
+
+/* Datos en pares. La etiqueta es de máquina, el valor es el dato. */
+dl.pares { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 0; }
+dl.pares dt, dl.pares dd { margin: 0; padding: 11px 0; border-bottom: 1px solid #ffffff33; }
+dl.pares dt { font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
+              text-transform: uppercase; color: var(--apagado); padding-right: 16px; }
+dl.pares dd { font-family: var(--mono); font-size: 15px; font-weight: 700; text-align: right; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+caption { text-align: left; color: var(--apagado); font-size: 13px; padding-bottom: 10px; }
+th { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .1em;
+     text-transform: uppercase; text-align: left; padding: 9px 10px;
+     background: var(--tinta); color: var(--fondo); }
+td { padding: 9px 10px; border-bottom: 1px solid #ffffff33; vertical-align: top; }
+td form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+td input { min-width: 0; }
+tr[aria-disabled=true] td { color: var(--apagado); }
+/* «No entregado» se ve como lo que es: el aparato NO lo tiene. Los dos
+   estados de entrega son distintos a propósito, y si se vieran igual la
+   pantalla dejaría de decir lo único que tiene que decir. */
+td strong { display: inline-block; background: var(--tinta); color: var(--fondo);
+            padding: 1px 7px; font-family: var(--mono); font-size: 12px; }
+
+/* Avisos. El de error no es rojo: aquí no hay color, hay inversión. */
+.aviso { border: 2px solid var(--tinta); padding: 11px 14px; margin: 0 0 20px;
+         font-family: var(--mono); font-size: 13px; }
+.aviso.malo { background: var(--tinta); color: var(--fondo); font-weight: 700; }
+.aviso ul { margin: 8px 0 0; padding-left: 20px; }
+
+details { border: 2px solid var(--tinta); padding: 12px 14px; }
+summary { font-family: var(--mono); font-size: 12px; font-weight: 700;
+          letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+pre { overflow-x: auto; font-family: var(--mono); font-size: 12px;
+      border: 1px solid #ffffff4d; padding: 12px; }
+code { font-family: var(--mono); }
+del { color: var(--apagado); }
+
+.pie { margin-top: 32px; text-align: center; font-family: var(--mono); font-size: 11px;
+       font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+/* La versión NO se pasa a mayúsculas: lleva el commit, y un identificador
+   transformado deja de poder compararse con lo que dice `git log`. */
+.pie .ver { text-transform: none; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body{{if .Entrar}} class="entrar"{{end}}>
+<main>
+{{end}}
+
+{{define "marca"}}
+<div class="marca">
+  <div class="tira">
+    <i></i><span class="rotulo">Terminal :: {{.Host}}</span><i></i>
+  </div>
+  <h1 class="logotipo">nitr0<b>S</b></h1>
+  <p class="lema">Dumb phone custom firmware</p>
+</div>
+{{end}}
+
+{{define "pie"}}
+<p class="pie">nitr0S <span class="ver">{{.Version}}</span> · Aitor Trillo Díaz</p>
+</main>
+</body>
+</html>
+{{end}}

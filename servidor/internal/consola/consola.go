@@ -1,13 +1,22 @@
 // Package consola es la web de la Pi.
 //
-// NOTA SOBRE SU ASPECTO, y es deliberada: estas plantillas son HTML semántico
-// SIN NINGUNA HOJA DE ESTILO. No es descuido ni provisionalidad perezosa: la
-// sección 12.3 del brief fija el orden de la fase visual —primero el inventario
-// de pantallas, después dos o tres propuestas de la pantalla de lista del
-// aparato, y "la consola se hace después, tomando los mismos tokens"—. Inventar
-// aquí una tipografía, unos espaciados o unos colores sería decidir por omisión
-// lo que la corrección 8 reserva explícitamente al autor. Así que la consola
-// funciona entera y se ve como la ve el navegador, hasta que existan los tokens.
+// SOBRE SU ASPECTO: durante mucho tiempo estas plantillas fueron HTML
+// semántico sin ninguna hoja de estilo, y era a propósito. La sección 12.3 del
+// brief fija el orden de la fase visual —primero el inventario de pantallas,
+// después la pantalla del aparato, y "la consola se hace después, tomando los
+// mismos tokens"—, así que inventar aquí una tipografía o unos espaciados
+// habría sido decidir por omisión lo que el autor se reservaba.
+//
+// Ya hay tokens, y son los suyos: la consola es un TERMINAL —blanco sobre
+// negro, ángulos rectos, bordes de 2 px, sombra dura y rótulos
+// monoespaciados—, que es el reverso exacto del aparato, que es papel. Las
+// dos caras del mismo sistema: lo que se lleva encima está impreso, lo que lo
+// administra es una terminal.
+//
+// El estilo va EMPOTRADO en la propia página, no en un fichero aparte. La
+// consola se abre desde la Pi, muchas veces desde fuera de casa y con mala
+// cobertura, y una hoja de estilo que no llega deja la pantalla de entrada
+// irreconocible. Son unos kilobytes y se acabó la petición de más.
 //
 // La web es un cliente de la MISMA API, con las mismas reglas y los mismos
 // datos: todo lo que escribe pasa por el registro de operaciones.
@@ -46,6 +55,11 @@ const (
 )
 
 type Config struct {
+	// Version es la del sistema, la que estampa el despliegue. La consola la
+	// enseña en el pie, y es la de verdad: ver una versión en pantalla sirve
+	// para saber qué tienes delante cuando algo falla, y un número escrito a
+	// mano deja de servir para eso en cuanto envejece.
+	Version      string
 	ServerID     uint64
 	Schema       merge.Schema
 	DeviceID     uint64 // el aparato cuyos estados de entrega se muestran
@@ -119,7 +133,7 @@ func (c *Consola) proteger(h http.HandlerFunc) http.HandlerFunc {
 }
 
 func (c *Consola) loginForm(w http.ResponseWriter, r *http.Request) {
-	c.render(w, "login.html", map[string]any{"Error": r.URL.Query().Get("error")})
+	c.render(w, r, "login.html", map[string]any{"Error": r.URL.Query().Get("error")})
 }
 
 func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +186,7 @@ func (c *Consola) panel(w http.ResponseWriter, r *http.Request) {
 			pendientes++
 		}
 	}
-	c.render(w, "panel.html", map[string]any{
+	c.render(w, r, "panel.html", map[string]any{
 		"Operaciones":  len(ops),
 		"Conflictos":   len(conf),
 		"Eventos":      ev,
@@ -235,7 +249,7 @@ func (c *Consola) listas(w http.ResponseWriter, r *http.Request) {
 		}
 		filas = append(filas, f)
 	}
-	c.render(w, "listas.html", map[string]any{
+	c.render(w, r, "listas.html", map[string]any{
 		"Filas": filas, "Error": r.URL.Query().Get("error"),
 	})
 }
@@ -339,7 +353,7 @@ func (c *Consola) conflictos(w http.ResponseWriter, r *http.Request) {
 		c.fallo(w, err)
 		return
 	}
-	c.render(w, "conflictos.html", map[string]any{"Conflictos": cs})
+	c.render(w, r, "conflictos.html", map[string]any{"Conflictos": cs})
 }
 
 func (c *Consola) conflictoVisto(w http.ResponseWriter, r *http.Request) {
@@ -358,17 +372,17 @@ func (c *Consola) conflictoVisto(w http.ResponseWriter, r *http.Request) {
 // --- Bancos -------------------------------------------------------------------
 
 func (c *Consola) bancosForm(w http.ResponseWriter, r *http.Request) {
-	c.render(w, "bancos.html", map[string]any{})
+	c.render(w, r, "bancos.html", map[string]any{})
 }
 
 func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	crudo := []byte(r.FormValue("json"))
 	b, errs := Validar(crudo, nil)
 	if errs != nil {
-		c.render(w, "bancos.html", map[string]any{"Errores": errs, "JSON": string(crudo)})
+		c.render(w, r, "bancos.html", map[string]any{"Errores": errs, "JSON": string(crudo)})
 		return
 	}
-	c.render(w, "bancos.html", map[string]any{
+	c.render(w, r, "bancos.html", map[string]any{
 		"Ok": fmt.Sprintf("banco %d (%s) válido: %d preguntas. La publicación al canal de contenido todavía no existe.",
 			b.BankID, b.Nombre, len(b.Preguntas)),
 	})
@@ -376,7 +390,29 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 
 // --- Utilidades ---------------------------------------------------------------
 
-func (c *Consola) render(w http.ResponseWriter, nombre string, datos map[string]any) {
+// El título de cada página, en un sitio: lo usan la pestaña del navegador y
+// la pestaña marcada de la navegación, y si cada plantilla llevara el suyo
+// las dos podrían acabar diciendo cosas distintas.
+var titulos = map[string]string{
+	"login.html":      "Entrar",
+	"panel.html":      "Panel",
+	"listas.html":     "Listas",
+	"conflictos.html": "Conflictos",
+	"bancos.html":     "Bancos",
+}
+
+// render pinta una página. Mete en TODAS la versión y el host, que son de la
+// cabecera y del pie y no de ninguna pantalla en concreto: si cada handler
+// tuviera que acordarse de pasarlos, antes o después uno se olvidaría y esa
+// página mentiría sobre qué versión está corriendo.
+func (c *Consola) render(w http.ResponseWriter, r *http.Request, nombre string, datos map[string]any) {
+	if datos == nil {
+		datos = map[string]any{}
+	}
+	datos["Version"] = c.cfg.Version
+	datos["Host"] = r.Host
+	datos["Titulo"] = titulos[nombre]
+	datos["Entrar"] = nombre == "login.html" // la entrada se centra, no lleva nav
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := c.tmpl.ExecuteTemplate(w, nombre, datos); err != nil {
 		http.Error(w, "no se pudo pintar la página", http.StatusInternalServerError)

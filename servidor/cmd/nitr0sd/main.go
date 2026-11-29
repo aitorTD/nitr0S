@@ -108,6 +108,7 @@ func run(o opciones) error {
 		ServerID: o.serverID, DatasetID: o.datasetID, Schema: esquemaV1,
 	}).Routes()
 	cons, err := consola.New(h, consola.Config{
+		Version:  version,
 		ServerID: o.serverID, Schema: esquemaV1, DeviceID: o.deviceID,
 		SecureCookie: o.secureCookie,
 	})
