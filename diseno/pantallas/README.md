@@ -58,6 +58,16 @@ puntos se cierran y forman trazo sólido**. Por eso el logo va en blanco sobre
 negro y no al revés. El cero sale **barrado**: el logo se lee `nitrØS`,
 aceptado a sabiendas.
 
+**Geist Pixel es solo para la palabra `nitr0S`**, y para todas sus
+apariciones. No se usa para nada más, y el nombre no se escribe en nada más.
+La palabra es el logo: escribirla en la letra de al lado la convierte en texto
+corriente y el aparato pierde su firma en la única cadena que la lleva.
+
+Dos consecuencias suyas, aceptadas a sabiendas: es matricial, así que **en
+negativo los puntos se cierran y dan trazo sólido, y en positivo se ve como un
+contorno punteado** —por eso el logo del arranque va en blanco sobre negro—; y
+**su cero sale barrado**, o sea que el logo se lee `nitrØS`.
+
 **Michroma es ancha.** Medido sobre los 456 px útiles:
 
 | | a 20 px | a 26 px |
@@ -177,6 +187,24 @@ calma; dos huecos, uno encima y otro debajo del mismo bloque, se leen como
 descuido. Así que el aire sobrante **no se reparte**: se junta en un solo
 silencio y se pone donde separa dos cosas distintas.
 
+## La versión es un dato, no un adorno
+
+Donde una pantalla enseña la versión del sistema, lo que pone es **lo que está
+corriendo**. No un número bonito.
+
+Sale de un sitio, el fichero `VERSION` de la raíz, y `despliegue/desplegar.sh`
+la estampa junto al commit que se despliega: `0.1.0+715dc3b`. Si el árbol
+tenía cambios sin commitear, lo dice —`0.1.0+715dc3b-sucio`—, porque entonces
+lo que hay en la Pi no está en ningún otro sitio. La misma cadena va al
+binario del servidor y a la página del móvil, así que los dos dicen lo mismo.
+
+Abierta sin desplegar, la página pone `0.0.0+sin-desplegar`. Eso **es** la
+verdad en ese caso, y se prefiere a fingir un número.
+
+Esta regla nació de un fallo concreto: la maqueta ponía `v1.04` en el arranque
+y `nitr0S v.1.0` en ajustes, dos versiones distintas del mismo sistema en la
+misma aplicación, y ninguna de las dos correspondía a nada.
+
 ## Reglas que no se negocian
 
 Salen del §13 del brief y son las que separan una pantalla bonita de una buena:
@@ -191,6 +219,13 @@ Salen del §13 del brief y son las que separan una pantalla bonita de una buena:
    Si un nombre no cabe en una celda, el problema es de la celda.
 4. **Un error necesita código, frase y qué hacer.** Lo que no cabe en una
    línea no se resume: se entrega a la pantalla de error.
+5. **`nitr0S` se escribe SIEMPRE en Geist Pixel.** La palabra es el logo,
+   dondequiera que salga: el arranque, la portada, una cabecera, un pie. No
+   hay una versión del nombre para los sitios pequeños.
+6. **Un número en pantalla sale de donde se mide.** Una versión, una carga,
+   una temperatura o un contador que estén escritos a mano son adorno, y un
+   adorno con forma de dato miente en cuanto el mundo cambia y nadie se
+   entera.
 
 ---
 

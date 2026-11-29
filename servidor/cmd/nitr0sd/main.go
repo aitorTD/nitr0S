@@ -41,6 +41,11 @@ var esquemaV1 = merge.MapSchema{
 	30: merge.OwnerDevice, // ajustes del aparato
 }
 
+// version la estampa despliegue/desplegar.sh con -ldflags, a partir del
+// fichero VERSION y del commit. Sin estampar vale lo de abajo, que dice la
+// verdad: este binario no salió de un despliegue.
+var version = "0.0.0+sin-desplegar"
+
 func main() {
 	var (
 		db        = flag.String("db", "nitr0s.db", "ruta del fichero SQLite")
@@ -130,7 +135,8 @@ func run(o opciones) error {
 
 	errc := make(chan error, 1)
 	go func() {
-		fmt.Printf("nitr0sd — %s/%s, go %s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
+		fmt.Printf("nitr0sd %s — %s/%s, go %s\n",
+			version, runtime.GOOS, runtime.GOARCH, runtime.Version())
 		fmt.Printf("protocolo v%d (se aceptan %v), dataset %d, autor del servidor %d\n",
 			wire.ProtoVersion, wire.SupportedVersions(), o.datasetID, o.serverID)
 		fmt.Printf("escuchando en http://%s (el TLS lo pone Funnel por delante)\n", o.listen)

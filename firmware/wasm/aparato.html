@@ -355,6 +355,9 @@ footer[hidden] { display: none; }
 @keyframes latido-eink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 #reinicio .aviso-arranque { font-family: 'Space Mono', var(--mono); font-size: 11px;
                             letter-spacing: .1em; text-transform: uppercase; color: #fff; }
+/* La versión NO se pasa a mayúsculas: lleva el commit, y un identificador que
+   se transforma deja de poder compararse con lo que dice `git log`. */
+#reinicio .aviso-arranque .ver { text-transform: none; }
 
 #aviso { position: fixed; left: 50%; transform: translateX(-50%);
          bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
@@ -468,7 +471,8 @@ footer[hidden] { display: none; }
   </div>
   <div class="pie-arranque" role="status" aria-live="polite">
     <span class="latido" aria-hidden="true"></span>
-    <span class="aviso-arranque" id="reinicio-linea">v1.04 &middot; Iniciando sistema</span>
+      <span class="aviso-arranque"><span class="ver" id="reinicio-ver">0.0.0+sin-desplegar</span>
+      <span id="reinicio-linea">&middot; Iniciando sistema</span></span>
   </div>
 </div>
 
@@ -495,10 +499,17 @@ footer[hidden] { display: none; }
 // El mismo número que usa sw.js. Sube cada vez que cambia el armazón, y hay
 // que subirlo en LOS DOS ficheros: si no coinciden, la página abre una caché
 // que no existe y el vigilante de versión deja de avisar en silencio.
-// La versión del aparato, en UN sitio. La maqueta pone «v1.04» en el arranque
-// y «nitr0S v.1.0» en ajustes; son la misma cosa y no pueden discrepar, así
-// que las dos pantallas leen de aquí.
-const VERSION = 'v1.04';
+// La versión del sistema. NO es un adorno: donde la pantalla la enseña, lo
+// que pone es lo que está corriendo.
+//
+// La estampa `despliegue/desplegar.sh` en una copia de este fichero, a partir
+// de VERSION y del commit que se despliega. Lo que hay escrito aquí es lo que
+// se ve cuando la página se abre SIN desplegar —desde el repositorio o en una
+// prueba—, y lo dice con todas las letras en vez de fingir un número.
+//
+// La línea de abajo la busca el desplegador por su forma exacta; si cambia de
+// forma, el despliegue falla en vez de subir una versión falsa.
+const VERSION = '0.0.0+sin-desplegar';
 const ARMAZON_VER = '2';
 const CACHE_ARMAZON = 'nitr0s-armazon-v' + ARMAZON_VER;
 const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LARGO: 9 };
@@ -1050,6 +1061,7 @@ async function reiniciar() {
   avisar('');
   $('reinicio').hidden = false;
   const linea = $('reinicio-linea');
+  $('reinicio-ver').textContent = VERSION;
   // Lo guardado se escribe ANTES de recargar: un reinicio no puede perder lo
   // que estaba hecho, ni siquiera lo que se marcó hace un segundo.
   try { guardar(); } catch (_) { /* si no se puede, se recarga igual */ }
@@ -1059,7 +1071,7 @@ async function reiniciar() {
   // está haciendo. Y dice QUÉ ESTÁ PASANDO, nunca un error: un error necesita
   // código, frase y qué hacer, y para eso está la pantalla de error.
   for (const p of ['Iniciando sistema', 'Leyendo la tarjeta']) {
-    linea.textContent = VERSION + ' \u00b7 ' + p;
+    linea.textContent = '\u00b7 ' + p;
     await new Promise(r => setTimeout(r, 620));
   }
   location.reload();
@@ -1282,7 +1294,7 @@ async function armazonDistinto(c) {
   // pinta HTML. Se le deja el del panel porque C sigue pasando el árbol por su
   // propio renderizador para validarlo, igual que hará en el aparato.
   ap.arrancar(Number(id), 800);
-  $('reinicio-linea').textContent = VERSION + ' \u00b7 Leyendo la tarjeta';
+  $('reinicio-linea').textContent = '\u00b7 Leyendo la tarjeta';
   restaurar();
   refrescar();
   // Hasta aquí se ha visto la pantalla de arranque, que es lo que el aparato
@@ -1321,6 +1333,7 @@ async function armazonDistinto(c) {
   setInterval(() => { if (!$('portada').hidden) portada(); }, 30000);
   window.addEventListener('online', () => { if (!$('portada').hidden) portada(); });
   window.addEventListener('offline', () => { if (!$('portada').hidden) portada(); });
+  $('reinicio-ver').textContent = VERSION;
   pintarSinc();
   pintarCarga();
   pedirClima();
