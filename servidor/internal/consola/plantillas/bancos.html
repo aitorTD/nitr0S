@@ -45,4 +45,30 @@
   reutiliza nunca</b>, ni después de borrar la pregunta: el progreso de repetición
   espaciada va atado a él.</p>
 </details>
+{{if .Publicados}}
+<div class="marco">
+  <header>
+    <span class="et cuadro">Publicados</span>
+    <span class="et tenue">{{len .Publicados}} · clase C1, por hash</span>
+  </header>
+  <div class="dentro">
+    <p class="et tenue">Un banco se guarda ENTERO y se identifica por el resumen de
+      su contenido, no por un número de versión: publicar lo mismo dos veces es el
+      mismo objeto, y el aparato puede comprobar que lo que se bajó es lo que pidió.</p>
+  </div>
+  <table>
+    <thead><tr><th>Nombre</th><th>Hash</th><th>Tamaño</th><th>Publicado</th></tr></thead>
+    <tbody>
+      {{range .Publicados}}
+      <tr>
+        <td>{{.Nombre}}</td>
+        <td class="tenue"><a href="/v1/content/{{.Hash}}">{{slice .Hash 0 16}}…</a></td>
+        <td class="tenue">{{.Tamano}} B</td>
+        <td class="tenue">{{.CreadoEn.Format "2006-01-02 15:04"}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
 {{template "pie" .}}

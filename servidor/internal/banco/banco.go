@@ -1,4 +1,4 @@
-package consola
+package banco
 
 // Validación de bancos de preguntas.
 //

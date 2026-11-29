@@ -40,10 +40,12 @@ import (
 // viven en las dos partes porque la tabla de propiedad del estado es del
 // diseño, no de un paquete.
 const (
-	TipoItem   uint16 = 10
-	CampoTexto uint16 = 1
-	CampoHecho uint16 = 2
-	CampoLista uint16 = 3
+	TipoItem         uint16 = 10
+	TipoRecordatorio uint16 = 12
+	CampoTexto       uint16 = 1
+	CampoHecho       uint16 = 2
+	CampoLista       uint16 = 3
+	CampoCuando      uint16 = 4
 )
 
 // MaxTexto acota lo que cabe en un ítem. No es una manía: el valor viaja en
@@ -51,8 +53,9 @@ const (
 const MaxTexto = 512
 
 type Config struct {
-	Schema merge.Schema
-	Now    func() time.Time
+	Schema   merge.Schema
+	ServerID uint64 // de quién son las entidades del servidor, como los bancos
+	Now      func() time.Time
 }
 
 type Servidor struct {
@@ -64,6 +67,9 @@ func New(db *store.DB, cfg Config) *Servidor {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.ServerID == 0 {
+		cfg.ServerID = 1
+	}
 	return &Servidor{db: db, cfg: cfg}
 }
 
@@ -72,10 +78,16 @@ func (s *Servidor) Rutas(mux *http.ServeMux) {
 	// no escondido dentro de cada función: así se lee de un vistazo qué puede
 	// hacer un token, que es lo único que hace útil un ámbito.
 	mux.HandleFunc("GET /v1/agente/salud", s.con(store.AmbitoLeer, s.salud))
-	mux.HandleFunc("GET /v1/agente/items", s.con(store.AmbitoLeer, s.listar))
-	mux.HandleFunc("POST /v1/agente/items", s.con(store.AmbitoEscribir, s.crear))
-	mux.HandleFunc("PATCH /v1/agente/items/{clave}", s.con(store.AmbitoEscribir, s.editar))
-	mux.HandleFunc("DELETE /v1/agente/items/{clave}", s.con(store.AmbitoBorrar, s.borrar))
+	for _, r := range recursos {
+		base := "/v1/agente/" + r.ruta
+		mux.HandleFunc("GET "+base, s.con(store.AmbitoLeer, s.listar))
+		mux.HandleFunc("POST "+base, s.con(store.AmbitoEscribir, s.crear))
+		mux.HandleFunc("PATCH "+base+"/{clave}", s.con(store.AmbitoEscribir, s.editar))
+		mux.HandleFunc("DELETE "+base+"/{clave}", s.con(store.AmbitoBorrar, s.borrar))
+	}
+	// Los bancos van aparte: son clase C1 y no se fusionan, así que no
+	// encajan en el CRUD de los demás.
+	s.rutasBancos(mux)
 }
 
 // --- Entrada ------------------------------------------------------------------
@@ -137,18 +149,6 @@ func escribirJSON(w http.ResponseWriter, estado int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// leer decodifica el cuerpo con el rigor que el resto del proyecto aplica a lo
-// que entra: campo desconocido es un error, no algo que se traga en silencio.
-// Un asistente que se equivoca de nombre de campo tiene que enterarse.
-func leer(r *http.Request, dst any) error {
-	d := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
-	d.DisallowUnknownFields()
-	if err := d.Decode(dst); err != nil {
-		return err
-	}
-	return nil
-}
-
 // --- Qué puedo hacer ----------------------------------------------------------
 
 // salud es el punto de entrada para un asistente: dice quién es, qué sabe
@@ -165,7 +165,6 @@ func (s *Servidor) salud(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 		"puedo":               s.rutasDe(a),
 		"no_puedo_por_ambito": s.rutasVedadas(a),
 		"no_puedo": map[string]string{
-			"bancos de preguntas": "nadie puede publicarlos todavía: el canal de contenido no existe",
 			"ajustes del aparato": "son del aparato; lo que escribiera aquí lo pisaría él en la siguiente sincronización",
 		},
 		"ojo": "lo que escribas vive en la Pi hasta que el aparato sincronice. " +
@@ -195,25 +194,44 @@ func (s *Servidor) rutasVedadas(a ctxAgente) []string {
 	return no
 }
 
-var tablaRutas = []struct {
+type entradaRuta struct {
 	ruta   string
 	ambito store.Ambito
-}{
-	{"GET    /v1/agente/items", store.AmbitoLeer},
-	{"POST   /v1/agente/items", store.AmbitoEscribir},
-	{"PATCH  /v1/agente/items/{clave}", store.AmbitoEscribir},
-	{"DELETE /v1/agente/items/{clave}", store.AmbitoBorrar},
+}
+
+var tablaRutas = func() []entradaRuta {
+	var t []entradaRuta
+	for _, r := range recursos {
+		b := "/v1/agente/" + r.ruta
+		t = append(t,
+			entradaRuta{"GET    " + b, store.AmbitoLeer},
+			entradaRuta{"POST   " + b, store.AmbitoEscribir},
+			entradaRuta{"PATCH  " + b + "/{clave}", store.AmbitoEscribir},
+			entradaRuta{"DELETE " + b + "/{clave}", store.AmbitoBorrar},
+		)
+	}
+	return t
+}()
+
+// deRuta saca el recurso de la URL. Las rutas se montan desde la misma tabla,
+// así que esto no puede fallar salvo que alguien añada una a mano.
+func (s *Servidor) deRuta(r *http.Request) (recurso, bool) {
+	p := strings.TrimPrefix(r.URL.Path, "/v1/agente/")
+	if i := strings.IndexByte(p, '/'); i >= 0 {
+		p = p[:i]
+	}
+	return recursoDe(p)
 }
 
 // --- Leer ---------------------------------------------------------------------
 
-type itemJSON struct {
-	Clave   string `json:"clave"`
-	Texto   string `json:"texto"`
-	Hecho   bool   `json:"hecho"`
-	Lista   string `json:"lista,omitempty"`
-	Mio     bool   `json:"mio"`
-	Borrado bool   `json:"borrado,omitempty"`
+// Un elemento ya legible. Los campos propios van en «campos» y no sueltos en
+// la raíz: así añadir una app no cambia la forma de la respuesta de las otras.
+type elementoJSON struct {
+	Clave   string         `json:"clave"`
+	Campos  map[string]any `json:"campos"`
+	Mio     bool           `json:"mio"`
+	Borrado bool           `json:"borrado,omitempty"`
 }
 
 func (s *Servidor) estado() (*merge.Set, error) {
@@ -227,6 +245,11 @@ func (s *Servidor) estado() (*merge.Set, error) {
 }
 
 func (s *Servidor) listar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
+	rec, ok := s.deRuta(r)
+	if !ok {
+		s.fallo(w, http.StatusNotFound, "NO-HAY", "esa aplicación no existe")
+		return
+	}
 	set, err := s.estado()
 	if err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
@@ -235,55 +258,47 @@ func (s *Servidor) listar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 	verBorrados := r.URL.Query().Get("borrados") == "1"
 	soloPendientes := r.URL.Query().Get("pendientes") == "1"
 
-	items := []itemJSON{}
+	elems := []elementoJSON{}
 	for _, e := range set.Entities() {
-		if e.Type != TipoItem {
+		if e.Type != rec.tipo {
 			continue
 		}
-		it := itemJSON{Clave: clave(e.ID), Borrado: e.Deleted(),
-			Mio: e.ID.CreatorID == a.AuthorID}
-		if v, ok := e.Field(CampoTexto); ok {
-			it.Texto = string(v)
+		el := elementoJSON{Clave: clave(e.ID), Borrado: e.Deleted(),
+			Mio: e.ID.CreatorID == a.AuthorID, Campos: map[string]any{}}
+		for _, c := range rec.campos {
+			if v, ok := e.Field(c.id); ok {
+				if leido := c.leer(v); leido != nil {
+					el.Campos[c.nombre] = leido
+				}
+			}
 		}
-		if v, ok := e.Field(CampoHecho); ok && len(v) > 0 && v[0] == 1 {
-			it.Hecho = true
-		}
-		if v, ok := e.Field(CampoLista); ok {
-			it.Lista = string(v)
-		}
-		if it.Borrado && !verBorrados {
+		if el.Borrado && !verBorrados {
 			continue
 		}
-		if soloPendientes && (it.Hecho || it.Borrado) {
+		if soloPendientes && (el.Borrado || el.Campos["hecho"] == true) {
 			continue
 		}
-		items = append(items, it)
+		elems = append(elems, el)
 	}
-	escribirJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
-}
-
-// --- Escribir -----------------------------------------------------------------
-
-type crearJSON struct {
-	Texto string `json:"texto"`
-	Lista string `json:"lista,omitempty"`
+	escribirJSON(w, http.StatusOK, map[string]any{
+		"aplicacion": rec.ruta, "elementos": elems, "total": len(elems)})
 }
 
 func (s *Servidor) crear(w http.ResponseWriter, r *http.Request, a ctxAgente) {
-	var in crearJSON
-	if err := leer(r, &in); err != nil {
-		s.fallo(w, http.StatusBadRequest, "JSON", "no se entiende el cuerpo: "+err.Error(),
-			`se espera {"texto": "...", "lista": "..." (opcional)}`)
+	rec, ok := s.deRuta(r)
+	if !ok {
+		s.fallo(w, http.StatusNotFound, "NO-HAY", "esa aplicación no existe")
 		return
 	}
-	texto := strings.TrimSpace(in.Texto)
-	if texto == "" {
-		s.fallo(w, http.StatusBadRequest, "SIN-TEXTO", "un artículo sin texto no es un artículo")
+	in, err := s.leerCampos(r, rec)
+	if err != nil {
+		s.fallo(w, http.StatusBadRequest, "CUERPO", err.Error(), s.formaDe(rec))
 		return
 	}
-	if len(texto) > MaxTexto {
-		s.fallo(w, http.StatusBadRequest, "TEXTO-LARGO",
-			fmt.Sprintf("el texto son %d bytes y el tope es %d", len(texto), MaxTexto))
+	texto, _ := in["texto"].(string)
+	if strings.TrimSpace(texto) == "" {
+		s.fallo(w, http.StatusBadRequest, "SIN-TEXTO",
+			"un "+rec.uno+" sin texto no es un "+rec.uno)
 		return
 	}
 
@@ -295,115 +310,67 @@ func (s *Servidor) crear(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 		return
 	}
 	e := opfmt.EntityID{CreatorID: a.AuthorID, CreatorSeq: seq}
-	if err := s.emitir(a, opfmt.OpCreate, e, 0, nil); err != nil {
+	if err := s.emitir(a, rec, opfmt.OpCreate, e, 0, nil); err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
-	if err := s.emitir(a, opfmt.OpSetField, e, CampoTexto, []byte(texto)); err != nil {
+	if err := s.aplicar(a, rec, e, in); err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
-	}
-	if l := strings.TrimSpace(in.Lista); l != "" {
-		if err := s.emitir(a, opfmt.OpSetField, e, CampoLista, []byte(l)); err != nil {
-			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-			return
-		}
 	}
 	escribirJSON(w, http.StatusCreated, map[string]any{
-		"clave": clave(e), "texto": texto, "lista": in.Lista,
+		"aplicacion": rec.ruta, "clave": clave(e), "campos": in,
 		"nota": "guardado en la Pi; el aparato lo tendrá en su próxima sincronización",
 	})
 }
 
-type editarJSON struct {
-	Texto *string `json:"texto,omitempty"`
-	Hecho *bool   `json:"hecho,omitempty"`
-	Lista *string `json:"lista,omitempty"`
-}
-
 func (s *Servidor) editar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
-	e, err := parseClave(r.PathValue("clave"))
+	rec, e, listo := s.recursoYClave(w, r)
+	if !listo {
+		return
+	}
+	in, err := s.leerCampos(r, rec)
 	if err != nil {
-		s.fallo(w, http.StatusBadRequest, "CLAVE", "la clave de un artículo es «creador-número», como «1-7»")
+		s.fallo(w, http.StatusBadRequest, "CUERPO", err.Error(), s.formaDe(rec))
 		return
 	}
-	var in editarJSON
-	if err := leer(r, &in); err != nil {
-		s.fallo(w, http.StatusBadRequest, "JSON", "no se entiende el cuerpo: "+err.Error(),
-			`se espera {"texto": "..."} y/o {"hecho": true} y/o {"lista": "..."}`)
-		return
-	}
-	if in.Texto == nil && in.Hecho == nil && in.Lista == nil {
+	if len(in) == 0 {
 		s.fallo(w, http.StatusBadRequest, "SIN-CAMBIOS", "no has pedido cambiar nada")
 		return
 	}
-	existe, borrado, err := s.existe(e)
-	if err != nil {
+	if t, hay := in["texto"]; hay {
+		if ts, _ := t.(string); strings.TrimSpace(ts) == "" {
+			s.fallo(w, http.StatusBadRequest, "SIN-TEXTO",
+				"un "+rec.uno+" sin texto no es un "+rec.uno)
+			return
+		}
+	}
+	if !s.vive(w, rec, e) {
+		return
+	}
+	if err := s.aplicar(a, rec, e, in); err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
-	if !existe {
-		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún artículo con esa clave")
-		return
-	}
-	if borrado {
-		s.fallo(w, http.StatusConflict, "BORRADO",
-			"ese artículo está borrado; crea otro en vez de resucitarlo")
-		return
-	}
-
-	if in.Texto != nil {
-		t := strings.TrimSpace(*in.Texto)
-		if t == "" {
-			s.fallo(w, http.StatusBadRequest, "SIN-TEXTO", "un artículo sin texto no es un artículo")
-			return
-		}
-		if len(t) > MaxTexto {
-			s.fallo(w, http.StatusBadRequest, "TEXTO-LARGO",
-				fmt.Sprintf("el texto son %d bytes y el tope es %d", len(t), MaxTexto))
-			return
-		}
-		if err := s.emitir(a, opfmt.OpSetField, e, CampoTexto, []byte(t)); err != nil {
-			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-			return
-		}
-	}
-	if in.Hecho != nil {
-		v := byte(0)
-		if *in.Hecho {
-			v = 1
-		}
-		if err := s.emitir(a, opfmt.OpSetField, e, CampoHecho, []byte{v}); err != nil {
-			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-			return
-		}
-	}
-	if in.Lista != nil {
-		if err := s.emitir(a, opfmt.OpSetField, e, CampoLista, []byte(strings.TrimSpace(*in.Lista))); err != nil {
-			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-			return
-		}
-	}
 	escribirJSON(w, http.StatusOK, map[string]any{
-		"clave": clave(e),
-		"nota": "en la lista de la compra manda el aparato: si él tocó lo mismo, " +
-			"gana lo suyo y esto queda en el registro de conflictos",
+		"aplicacion": rec.ruta, "clave": clave(e), "campos": in,
+		"nota": "manda el aparato: si él tocó lo mismo, gana lo suyo y esto " +
+			"queda en el registro de conflictos",
 	})
 }
 
 func (s *Servidor) borrar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
-	e, err := parseClave(r.PathValue("clave"))
-	if err != nil {
-		s.fallo(w, http.StatusBadRequest, "CLAVE", "la clave de un artículo es «creador-número», como «1-7»")
+	rec, e, listo := s.recursoYClave(w, r)
+	if !listo {
 		return
 	}
-	existe, borrado, err := s.existe(e)
+	existe, borrado, err := s.existe(rec, e)
 	if err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
 	if !existe {
-		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún artículo con esa clave")
+		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún "+rec.uno+" con esa clave")
 		return
 	}
 	if borrado {
@@ -413,22 +380,120 @@ func (s *Servidor) borrar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 	}
 	// Un borrado es un VALOR, no una ausencia: por eso es una operación más y
 	// se queda en el registro para siempre.
-	if err := s.emitir(a, opfmt.OpDelete, e, opfmt.FieldDeleted, []byte{1}); err != nil {
+	if err := s.emitir(a, rec, opfmt.OpDelete, e, opfmt.FieldDeleted, []byte{1}); err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
 	escribirJSON(w, http.StatusOK, map[string]any{"clave": clave(e), "borrado": true})
 }
 
+// entidad busca una entidad por su clave, sea del tipo que sea.
+func (s *Servidor) entidad(e opfmt.EntityID) (merge.Entity, bool, error) {
+	set, err := s.estado()
+	if err != nil {
+		return merge.Entity{}, false, err
+	}
+	en, ok := set.Entity(e)
+	if !ok {
+		return merge.Entity{}, false, nil
+	}
+	return *en, true, nil
+}
+
+// --- Lo común entre recursos --------------------------------------------------
+
+func (s *Servidor) recursoYClave(w http.ResponseWriter, r *http.Request) (recurso, opfmt.EntityID, bool) {
+	rec, ok := s.deRuta(r)
+	if !ok {
+		s.fallo(w, http.StatusNotFound, "NO-HAY", "esa aplicación no existe")
+		return rec, opfmt.EntityID{}, false
+	}
+	e, err := parseClave(r.PathValue("clave"))
+	if err != nil {
+		s.fallo(w, http.StatusBadRequest, "CLAVE",
+			"la clave es «creador-número», como «1-7»")
+		return rec, e, false
+	}
+	return rec, e, true
+}
+
+func (s *Servidor) vive(w http.ResponseWriter, rec recurso, e opfmt.EntityID) bool {
+	existe, borrado, err := s.existe(rec, e)
+	if err != nil {
+		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
+		return false
+	}
+	if !existe {
+		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún "+rec.uno+" con esa clave")
+		return false
+	}
+	if borrado {
+		s.fallo(w, http.StatusConflict, "BORRADO",
+			"ese "+rec.uno+" está borrado; crea otro en vez de resucitarlo")
+		return false
+	}
+	return true
+}
+
+// leerCampos decodifica el cuerpo y acepta SOLO los campos del recurso. Un
+// nombre que no existe es un error y no algo que se traga en silencio: al otro
+// lado hay un asistente que no puede preguntar por qué no pasó nada.
+func (s *Servidor) leerCampos(r *http.Request, rec recurso) (map[string]any, error) {
+	var crudo map[string]any
+	d := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
+	if err := d.Decode(&crudo); err != nil {
+		return nil, errCampo("no se entiende el cuerpo: " + err.Error())
+	}
+	out := map[string]any{}
+	for k, v := range crudo {
+		c, ok := rec.campo(k)
+		if !ok {
+			return nil, errCampo("«" + k + "» no es un campo de un " + rec.uno)
+		}
+		if _, err := c.meter(v); err != nil {
+			return nil, errCampo("«" + k + "»: " + err.Error())
+		}
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (s *Servidor) formaDe(rec recurso) string {
+	nombres := make([]string, 0, len(rec.campos))
+	for _, c := range rec.campos {
+		nombres = append(nombres, "«"+c.nombre+"»")
+	}
+	return "un " + rec.uno + " tiene " + strings.Join(nombres, ", ")
+}
+
+// aplicar escribe los campos pedidos, en el orden del recurso para que el
+// registro salga siempre igual ante la misma petición.
+func (s *Servidor) aplicar(a ctxAgente, rec recurso, e opfmt.EntityID, in map[string]any) error {
+	for _, c := range rec.campos {
+		v, hay := in[c.nombre]
+		if !hay {
+			continue
+		}
+		b, err := c.meter(v)
+		if err != nil {
+			return err
+		}
+		if err := s.emitir(a, rec, opfmt.OpSetField, e, c.id, b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // --- Lo común -----------------------------------------------------------------
 
-func (s *Servidor) existe(e opfmt.EntityID) (existe, borrado bool, err error) {
+func (s *Servidor) existe(rec recurso, e opfmt.EntityID) (existe, borrado bool, err error) {
 	set, err := s.estado()
 	if err != nil {
 		return false, false, err
 	}
 	en, ok := set.Entity(e)
-	if !ok {
+	if !ok || en.Type != rec.tipo {
 		return false, false, nil
 	}
 	return true, en.Deleted(), nil
@@ -437,7 +502,7 @@ func (s *Servidor) existe(e opfmt.EntityID) (existe, borrado bool, err error) {
 // emitir escribe UNA operación del agente. Es el único camino: esto no acepta
 // operaciones ya hechas, las compone, y el autor y el reloj lógico los pone el
 // servidor para que un agente no pueda firmar por otro.
-func (s *Servidor) emitir(a ctxAgente, kind opfmt.OpKind, e opfmt.EntityID,
+func (s *Servidor) emitir(a ctxAgente, rec recurso, kind opfmt.OpKind, e opfmt.EntityID,
 	field uint16, valor []byte) error {
 	if a.AuthorID == 0 {
 		return errors.New("un agente sin identificador no puede escribir")
@@ -450,7 +515,7 @@ func (s *Servidor) emitir(a ctxAgente, kind opfmt.OpKind, e opfmt.EntityID,
 		Schema: opfmt.SchemaVersion, Kind: kind,
 		AuthorID: a.AuthorID, AuthorKind: opfmt.AuthorAgent,
 		Lamport: lam, WallClock: s.cfg.Now().Unix(),
-		EntityType: TipoItem, Entity: e, FieldID: field, Value: valor,
+		EntityType: rec.tipo, Entity: e, FieldID: field, Value: valor,
 	}
 	if kind != opfmt.OpCreate {
 		f := field

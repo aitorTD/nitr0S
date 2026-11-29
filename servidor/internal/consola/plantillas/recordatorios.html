@@ -1,0 +1,37 @@
+{{template "cabeza" .}}
+
+<div class="marco">
+  <header>
+    <span class="et cuadro">Recordatorios</span>
+    <span class="et tenue">{{.Pendientes}} pendientes de {{.Total}}</span>
+  </header>
+  {{if .Filas}}
+  <div class="dentro">
+    <ul class="articulos">
+      {{range .Filas}}
+      <li class="articulo{{if .Hecho}} hecho{{end}}">
+        <span class="estado" aria-hidden="true">{{if .Hecho}}&#10003;{{else}}&#9633;{{end}}</span>
+        <span class="nombre">{{.Texto}}</span>
+        {{if .Cuando}}<span class="et tenue">{{.Cuando}}</span>{{end}}
+        {{if .DeAgente}}<span class="entrega">de un agente</span>{{end}}
+      </li>
+      {{end}}
+    </ul>
+  </div>
+  {{else}}
+  <div class="dentro">
+    <p class="tenue" style="margin:0">Todavía no hay ninguno. Los escribe un agente
+      por <code>/v1/agente/recordatorios</code>; esta consola aún no tiene formulario.</p>
+  </div>
+  {{end}}
+</div>
+
+<div class="marco">
+  <div class="dentro">
+    <p class="et tenue" style="margin:0">El aparato todavía no sabe pintarlos: la
+      tarjeta de la portada está hecha pero su app no existe. Esto se ve aquí desde el
+      primer día a propósito, porque dejar que un agente escriba en un sitio que nadie
+      puede mirar sería escribir a ciegas.</p>
+  </div>
+</div>
+{{template "pie" .}}

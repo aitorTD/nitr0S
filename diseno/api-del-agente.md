@@ -119,22 +119,39 @@ Lo primero que debería llamar un asistente. Dice quién es, qué puede hacer y
 }
 ```
 
-### `GET /items`
+Las aplicaciones que se escriben igual —compra y recordatorios— comparten
+rutas y forma. Lo que cambia es la ruta y los campos:
+
+| Aplicación | Ruta | Campos |
+| --- | --- | --- |
+| Lista de la compra | `/items` | `texto`, `hecho`, `lista` |
+| Recordatorios | `/recordatorios` | `texto`, `hecho`, `cuando` |
+
+Los campos propios van agrupados en `campos`, no sueltos en la raíz, para que
+añadir una app no cambie la forma de la respuesta de las otras.
+
+`cuando` es una hora en RFC 3339. Viaja por dentro como **entero** de ocho
+bytes, porque el documento del planificador fija que la aritmética con fechas
+sea entera para que el C del aparato y el Go del servidor den el mismo
+resultado; dos parseadores de texto distintos acaban discrepando en el borde.
+
+### `GET /{aplicación}`
 
 Parámetros: `?pendientes=1` para dejar fuera lo hecho, `?borrados=1` para
 incluir lo borrado. Cada artículo trae `mio`, que dice si lo escribió este
 agente.
 
-### `POST /items`
+### `POST /{aplicación}`
 
 ```json
 {"texto": "pilas AAA", "lista": "Compra"}
+{"texto": "Medicamento", "cuando": "2026-12-24T09:00:00Z"}
 ```
 
 `lista` es opcional. Devuelve `201` con la `clave` del artículo, que es
 `creador-número` y es lo que hace falta para editarlo después.
 
-### `PATCH /items/{clave}`
+### `PATCH /{aplicación}/{clave}`
 
 ```json
 {"texto": "pilas AAA recargables", "hecho": true}
@@ -143,11 +160,40 @@ agente.
 Los tres campos —`texto`, `hecho`, `lista`— son opcionales, pero hay que pedir
 al menos uno.
 
-### `DELETE /items/{clave}`
+### `DELETE /{aplicación}/{clave}`
 
 Un borrado es un **valor**, no una ausencia: se queda en el registro para
 siempre, porque sin él los dos lados no convergen. Borrar lo ya borrado
 devuelve `200`: el resultado es el que se pedía.
+
+### `POST /bancos` y `GET /bancos`
+
+Los bancos de preguntas **no van por las rutas de arriba**, y no es un
+capricho: el documento de sincronización los pone en otra clase. Son
+«versionado, direccionado por hash, se reemplaza entero, **sin fusión**».
+Fusionar dos versiones campo a campo daría un banco que nadie escribió, con la
+pregunta 3 de una y la 7 de otra.
+
+Así que se parte en dos: los **bytes** van al almacén de contenido y se
+identifican por su hash; el **puntero** va al registro de operaciones y dice
+«el banco 1001 está ahora en el hash H». Eso sí se fusiona bien, porque es un
+solo campo.
+
+El cuerpo de `POST /bancos` es el JSON del banco **tal cual** — el mismo
+fichero que se pega en la consola, para que no haya dos formatos que mantener
+de acuerdo. Antes de publicarse pasa por el validador, y si no pasa se
+devuelve `422` con **todos** los errores, no el primero: quien tiene que
+arreglar un banco de doscientas preguntas no puede hacerlo de uno en uno.
+
+La regla es la del manifiesto §6.4 y vale igual para un agente que para la
+consola: **nunca aceptar datos que el aparato rechazaría**. El banco es del
+servidor, así que un dato que aquí pasara y allí no se quedaría publicado y
+roto, que es peor que no publicarlo.
+
+Publicar lo mismo dos veces da el mismo hash y no duplica: el contenido **es**
+la identidad. Y los bytes se bajan en `GET /v1/content/{hash}`, sin firma,
+porque el hash es la comprobación: quien se lo baja puede verificar que lo que
+recibió es lo que pidió.
 
 ---
 
@@ -173,9 +219,8 @@ no pasó nada.
 
 | | |
 | --- | --- |
-| Publicar bancos de preguntas | **Nadie** puede: el canal de contenido no existe todavía. Ni el agente ni la consola, que solo valida el JSON. |
 | Escribir ajustes del aparato | Son suyos (`owner: device`). Lo que escribiera un agente lo pisaría el aparato en la siguiente sincronización, así que ofrecerlo sería prometer algo que no pasa. |
-| Recordatorios | No existe el conjunto de datos ni la app, aunque sean objetivo de v1. |
+| Ver los recordatorios en el aparato | Se pueden escribir y se ven en la consola, pero el aparato todavía no sabe pintarlos: la tarjeta de la portada está hecha y su app no existe. |
 | Crear listas | El tipo de entidad «lista» está en la tabla de propiedad pero no lo usa nadie todavía; hoy un artículo lleva el nombre de su lista en un campo. |
 
 ---

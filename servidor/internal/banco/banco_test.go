@@ -1,10 +1,10 @@
-package consola_test
+package banco_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/aitorTD/nitr0S/servidor/internal/consola"
+	"github.com/aitorTD/nitr0S/servidor/internal/banco"
 )
 
 const bancoBueno = `{
@@ -17,7 +17,7 @@ const bancoBueno = `{
 }`
 
 func TestBancoValido(t *testing.T) {
-	b, errs := consola.Validar([]byte(bancoBueno), nil)
+	b, errs := banco.Validar([]byte(bancoBueno), nil)
 	if errs != nil {
 		t.Fatalf("debería ser válido: %v", errs)
 	}
@@ -54,7 +54,7 @@ func TestElValidadorEsConservador(t *testing.T) {
 	}
 	for _, c := range casos {
 		t.Run(c.nombre, func(t *testing.T) {
-			b, errs := consola.Validar([]byte(c.json), nil)
+			b, errs := banco.Validar([]byte(c.json), nil)
 			if errs == nil {
 				t.Fatalf("debería rechazarse, pero salió %+v", b)
 			}
@@ -68,7 +68,7 @@ func TestElValidadorEsConservador(t *testing.T) {
 // Un question_id ya usado no se puede reutilizar NUNCA, ni tras borrar la
 // pregunta: el progreso de repetición espaciada va atado a él.
 func TestNoSeReutilizaUnQuestionId(t *testing.T) {
-	_, errs := consola.Validar([]byte(bancoBueno), map[uint64]bool{1001: true})
+	_, errs := banco.Validar([]byte(bancoBueno), map[uint64]bool{1001: true})
 	if errs == nil {
 		t.Fatal("debería rechazar un question_id ya usado")
 	}
@@ -82,7 +82,7 @@ func TestNoSeReutilizaUnQuestionId(t *testing.T) {
 func TestSeListanTodosLosProblemas(t *testing.T) {
 	malo := `{"bank_id":0,"nombre":"","preguntas":[
 		{"question_id":0,"bank_id":9,"enunciado":"","opciones":["a"],"correcta":9}]}`
-	_, errs := consola.Validar([]byte(malo), nil)
+	_, errs := banco.Validar([]byte(malo), nil)
 	if len(errs) < 5 {
 		t.Fatalf("se esperaban al menos 5 problemas listados, salieron %d: %v", len(errs), errs)
 	}

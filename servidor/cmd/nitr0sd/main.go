@@ -38,6 +38,7 @@ import (
 var esquemaV1 = merge.MapSchema{
 	10: merge.OwnerShared, // ítem de lista: "hecho" quiere autoridad del aparato
 	11: merge.OwnerShared, // lista: "se llama así" quiere autoridad de la consola
+	12: merge.OwnerShared, // recordatorio: igual que la compra, gana el aparato
 	20: merge.OwnerServer, // banco de preguntas
 	30: merge.OwnerDevice, // ajustes del aparato
 }
@@ -120,7 +121,7 @@ func run(o opciones) error {
 	// La puerta de los escritores de fuera: Instinct, hoy. Va aparte del
 	// protocolo del aparato a propósito —token en vez de HMAC— y no es una
 	// dependencia de nada: si no se monta, todo lo demás sigue igual.
-	agente.New(h, agente.Config{Schema: esquemaV1}).Rutas(mux)
+	agente.New(h, agente.Config{Schema: esquemaV1, ServerID: o.serverID}).Rutas(mux)
 	// El aparato del móvil: la misma página de wasm servida desde la Pi, con
 	// credenciales propias. Va detrás de la sesión de consola.
 	cons.RutasAparato(mux, o.webDir, o.datasetID, tiempo.Nuevo())

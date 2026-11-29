@@ -22,7 +22,19 @@ const (
 	devID    uint64 = 0xD0
 )
 
-var esquema = merge.MapSchema{agente.TipoItem: merge.OwnerShared}
+var esquema = merge.MapSchema{
+	agente.TipoItem:         merge.OwnerShared,
+	agente.TipoRecordatorio: merge.OwnerShared,
+	agente.TipoBanco:        merge.OwnerServer,
+}
+
+const bancoBueno = `{
+  "bank_id": 1001,
+  "nombre": "Farmacología, tema 3",
+  "preguntas": [
+    {"question_id": 1, "bank_id": 1001, "enunciado": "¿Vida media?", "opciones": ["2 h","6 h"], "correcta": 1}
+  ]
+}`
 
 type fix struct {
 	t     *testing.T
@@ -153,12 +165,13 @@ func TestInstinctEscribeConSuPropioIdentificador(t *testing.T) {
 	}
 	// Y se lee de vuelta, marcado como suyo.
 	lista := f.ok("GET", "/v1/agente/items", "")
-	items, _ := lista["items"].([]any)
-	if len(items) != 1 {
-		t.Fatalf("debería verse un artículo, hay %d", len(items))
+	elems, _ := lista["elementos"].([]any)
+	if len(elems) != 1 {
+		t.Fatalf("debería verse un artículo, hay %d", len(elems))
 	}
-	it, _ := items[0].(map[string]any)
-	if it["texto"] != "pilas AAA" || it["mio"] != true {
+	it, _ := elems[0].(map[string]any)
+	campos, _ := it["campos"].(map[string]any)
+	if campos["texto"] != "pilas AAA" || it["mio"] != true {
 		t.Fatalf("el artículo leído no cuadra: %v", it)
 	}
 }
@@ -168,18 +181,18 @@ func TestEditarMarcarYBorrar(t *testing.T) {
 	clave := f.ok("POST", "/v1/agente/items", `{"texto":"pan"}`)["clave"].(string)
 
 	f.ok("PATCH", "/v1/agente/items/"+clave, `{"texto":"pan de centeno","hecho":true}`)
-	it := primerItem(t, f.ok("GET", "/v1/agente/items", ""))
-	if it["texto"] != "pan de centeno" || it["hecho"] != true {
-		t.Fatalf("la edición no se ve: %v", it)
+	c := campos(t, f.ok("GET", "/v1/agente/items", ""))
+	if c["texto"] != "pan de centeno" || c["hecho"] != true {
+		t.Fatalf("la edición no se ve: %v", c)
 	}
 
 	f.ok("DELETE", "/v1/agente/items/"+clave, "")
-	if n := len(f.ok("GET", "/v1/agente/items", "")["items"].([]any)); n != 0 {
+	if n := len(f.ok("GET", "/v1/agente/items", "")["elementos"].([]any)); n != 0 {
 		t.Fatalf("el borrado debe salir de la lista, siguen %d", n)
 	}
 	// Pero el borrado es un valor: sigue estando si se pide.
 	con := f.ok("GET", "/v1/agente/items?borrados=1", "")
-	if n := len(con["items"].([]any)); n != 1 {
+	if n := len(con["elementos"].([]any)); n != 1 {
 		t.Fatalf("el borrado debe seguir ahí al pedirlo, hay %d", n)
 	}
 	// Y borrar dos veces no es un error: el resultado es el que se pedía.
@@ -188,14 +201,15 @@ func TestEditarMarcarYBorrar(t *testing.T) {
 	}
 }
 
-func primerItem(t *testing.T, out map[string]any) map[string]any {
+func campos(t *testing.T, out map[string]any) map[string]any {
 	t.Helper()
-	items, _ := out["items"].([]any)
-	if len(items) == 0 {
-		t.Fatal("no hay ningún artículo")
+	elems, _ := out["elementos"].([]any)
+	if len(elems) == 0 {
+		t.Fatal("no hay ningún elemento")
 	}
-	m, _ := items[0].(map[string]any)
-	return m
+	m, _ := elems[0].(map[string]any)
+	c, _ := m["campos"].(map[string]any)
+	return c
 }
 
 // --- Lo que NO puede hacer ----------------------------------------------------
@@ -211,6 +225,8 @@ func TestNoSeTraganLasPeticionesMalas(t *testing.T) {
 			`{"texto":"` + strings.Repeat("x", agente.MaxTexto+1) + `"}`, http.StatusBadRequest},
 		{"campo que no existe", "POST", "/v1/agente/items",
 			`{"texto":"pan","prioridad":3}`, http.StatusBadRequest},
+		{"campo de otra app", "POST", "/v1/agente/items",
+			`{"texto":"pan","cuando":"2026-12-24T09:00:00Z"}`, http.StatusBadRequest},
 		{"clave inventada", "PATCH", "/v1/agente/items/9-9", `{"texto":"x"}`, http.StatusNotFound},
 		{"clave con mala forma", "PATCH", "/v1/agente/items/abc", `{"texto":"x"}`, http.StatusBadRequest},
 		{"editar sin pedir nada", "PATCH", "/v1/agente/items/1-1", `{}`, http.StatusBadRequest},
@@ -400,8 +416,13 @@ func TestSaludSoloEnseñaLoQueEsteTokenPuede(t *testing.T) {
 		}
 	}
 	vedadas, _ := out["no_puedo_por_ambito"].([]any)
-	if len(vedadas) != 1 {
-		t.Errorf("debería decir que borrar le está vedado: %v", vedadas)
+	if len(vedadas) == 0 {
+		t.Error("debería decir que borrar le está vedado")
+	}
+	for _, v := range vedadas {
+		if !strings.HasPrefix(v.(string), "DELETE") {
+			t.Errorf("con ámbito «escribir» lo único vedado es borrar, y sale %q", v)
+		}
 	}
 }
 
@@ -468,5 +489,187 @@ func TestLaAuditoriaCuentaQueEscribioYQuePerdio(t *testing.T) {
 	}
 	if !vioPerdida {
 		t.Fatal("lo que perdió contra el aparato tiene que verse en la auditoría")
+	}
+}
+
+// --- Recordatorios ------------------------------------------------------------
+//
+// La segunda app que el agente sabe escribir. Son objetivo de v1 desde la
+// primera línea del brief y hasta ahora no existían: la portada del móvil
+// decía literalmente «todavía no hay app de recordatorios».
+func TestRecordatoriosConHora(t *testing.T) {
+	f := nuevo(t)
+	out := f.ok("POST", "/v1/agente/recordatorios",
+		`{"texto":"Medicamento","cuando":"2026-12-24T09:00:00Z"}`)
+	clave, _ := out["clave"].(string)
+	if clave == "" {
+		t.Fatalf("crear debe devolver la clave: %v", out)
+	}
+
+	c := campos(t, f.ok("GET", "/v1/agente/recordatorios", ""))
+	if c["texto"] != "Medicamento" {
+		t.Fatalf("el texto no cuadra: %v", c)
+	}
+	if c["cuando"] != "2026-12-24T09:00:00Z" {
+		t.Fatalf("la hora tiene que volver tal cual se puso, y vuelve %v", c["cuando"])
+	}
+
+	// Y viaja como ENTERO, no como texto: el documento del planificador fija
+	// que la aritmética con fechas sea entera para que el C del aparato y el
+	// Go del servidor den el mismo resultado.
+	ops, _ := f.db.Ops()
+	var vioHora bool
+	for _, op := range ops {
+		if op.FieldID == agente.CampoCuando {
+			vioHora = true
+			if len(op.Value) != 8 {
+				t.Errorf("la hora debe ocupar 8 bytes y ocupa %d", len(op.Value))
+			}
+			if op.EntityType != agente.TipoRecordatorio {
+				t.Errorf("tipo de entidad %d, debería ser recordatorio", op.EntityType)
+			}
+		}
+	}
+	if !vioHora {
+		t.Fatal("no se escribió la hora")
+	}
+}
+
+// Una hora mal escrita se rechaza y no escribe nada. Un recordatorio con una
+// fecha inventada es peor que un recordatorio sin fecha.
+func TestUnaHoraMalPuestaNoPasa(t *testing.T) {
+	f := nuevo(t)
+	cod, out := f.pide("POST", "/v1/agente/recordatorios",
+		`{"texto":"Médico","cuando":"el martes que viene"}`, f.token)
+	if cod != http.StatusBadRequest {
+		t.Fatalf("devolvió %d, debería ser 400", cod)
+	}
+	e, _ := out["error"].(map[string]any)
+	if !strings.Contains(e["mensaje"].(string), "cuando") {
+		t.Errorf("el error debe señalar el campo: %v", e)
+	}
+	if ops, _ := f.db.Ops(); len(ops) != 0 {
+		t.Fatalf("una hora mal puesta no puede escribir nada, y hay %d operaciones", len(ops))
+	}
+}
+
+// Las apps no se mezclan: un artículo no sale listado entre los recordatorios
+// aunque las dos cosas vivan en el mismo registro.
+func TestCadaAppVeLoSuyo(t *testing.T) {
+	f := nuevo(t)
+	f.ok("POST", "/v1/agente/items", `{"texto":"leche"}`)
+	f.ok("POST", "/v1/agente/recordatorios", `{"texto":"Medicamento"}`)
+
+	for _, c := range []struct{ ruta, espera string }{
+		{"items", "leche"}, {"recordatorios", "Medicamento"},
+	} {
+		out := f.ok("GET", "/v1/agente/"+c.ruta, "")
+		elems, _ := out["elementos"].([]any)
+		if len(elems) != 1 {
+			t.Fatalf("%s: debería verse uno y hay %d", c.ruta, len(elems))
+		}
+		m, _ := elems[0].(map[string]any)
+		cam, _ := m["campos"].(map[string]any)
+		if cam["texto"] != c.espera {
+			t.Errorf("%s: se ve %v y debería ser %q", c.ruta, cam["texto"], c.espera)
+		}
+	}
+}
+
+// --- Bancos de preguntas: la clase C1 -----------------------------------------
+//
+// Hasta hoy no los publicaba NADIE: la consola solo validaba y /v1/content era
+// un 404 escrito a mano. Aquí se comprueba el camino entero.
+func TestPublicarUnBancoYBajarloPorSuHash(t *testing.T) {
+	f := nuevo(t)
+	out := f.ok("POST", "/v1/agente/bancos", bancoBueno)
+	hash, _ := out["hash"].(string)
+	if len(hash) != 64 {
+		t.Fatalf("un hash sha-256 son 64 caracteres y salió %q", hash)
+	}
+	if out["preguntas"] != float64(1) {
+		t.Errorf("debería decir cuántas preguntas tiene: %v", out)
+	}
+
+	// Los BYTES no van al registro: van al almacén de contenido. Lo que va al
+	// registro es el puntero, y eso son tres operaciones como mucho.
+	datos, tipo, ok := f.db.Bajar(hash)
+	if !ok || tipo != "banco" {
+		t.Fatal("el banco tiene que estar en el almacén de contenido")
+	}
+	if string(datos) != bancoBueno {
+		t.Error("tiene que guardarse TAL CUAL: el hash es de lo que se publicó")
+	}
+
+	// Y el puntero está en el registro, con el nombre y el hash.
+	set := merge.New(esquema)
+	todas, _ := f.db.Ops()
+	set.ApplyAll(todas)
+	var vioPuntero bool
+	for _, e := range set.Entities() {
+		if e.Type != agente.TipoBanco {
+			continue
+		}
+		vioPuntero = true
+		if v, _ := e.Field(agente.CampoHash); string(v) != hash {
+			t.Errorf("el puntero debe apuntar al hash publicado, y apunta a %q", v)
+		}
+		if e.ID.CreatorSeq != 1001 {
+			t.Errorf("la entidad del banco la identifica su bank_id, y es %d", e.ID.CreatorSeq)
+		}
+	}
+	if !vioPuntero {
+		t.Fatal("tiene que quedar un puntero en el registro para que el aparato se entere")
+	}
+}
+
+// Publicar lo mismo dos veces es el mismo objeto: el contenido ES la
+// identidad. Y la segunda no crea otra entidad, sustituye a la primera, que es
+// lo que «se reemplaza entero» quiere decir.
+func TestPublicarDosVecesNoDuplica(t *testing.T) {
+	f := nuevo(t)
+	h1 := f.ok("POST", "/v1/agente/bancos", bancoBueno)["hash"].(string)
+	h2 := f.ok("POST", "/v1/agente/bancos", bancoBueno)["hash"].(string)
+	if h1 != h2 {
+		t.Fatalf("el mismo contenido debe dar el mismo hash: %s vs %s", h1, h2)
+	}
+	pub, _ := f.db.Publicados("banco")
+	if len(pub) != 1 {
+		t.Fatalf("no debe duplicarse, y hay %d", len(pub))
+	}
+	set := merge.New(esquema)
+	todas, _ := f.db.Ops()
+	set.ApplyAll(todas)
+	n := 0
+	for _, e := range set.Entities() {
+		if e.Type == agente.TipoBanco {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("el mismo banco es UNA entidad, y hay %d", n)
+	}
+}
+
+// Un banco que el aparato rechazaría no se publica. La regla del manifiesto
+// §6.4 vale igual para un agente que para la consola: publicarlo roto es peor
+// que no publicarlo, porque se queda publicado.
+func TestUnBancoInvalidoNoSePublica(t *testing.T) {
+	f := nuevo(t)
+	malo := `{"bank_id":1,"nombre":"Malo","preguntas":[
+	  {"question_id":1,"bank_id":1,"enunciado":"¿?","opciones":["sola"],"correcta":0}]}`
+	cod, out := f.pide("POST", "/v1/agente/bancos", malo, f.token)
+	if cod != http.StatusUnprocessableEntity {
+		t.Fatalf("devolvió %d, debería ser 422", cod)
+	}
+	errores, _ := out["errores"].([]any)
+	if len(errores) == 0 {
+		t.Fatal("tiene que decir QUÉ está mal, no solo que está mal")
+	}
+	if pub, _ := f.db.Publicados("banco"); len(pub) != 0 {
+		t.Fatal("un banco inválido no puede quedar publicado")
+	}
+	if ops, _ := f.db.Ops(); len(ops) != 0 {
+		t.Fatal("ni dejar puntero en el registro")
 	}
 }

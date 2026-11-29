@@ -24,6 +24,7 @@ package consola
 
 import (
 	"embed"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/banco"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
@@ -50,7 +52,13 @@ const (
 	sesionTTL    = 30 * 24 * time.Hour
 
 	// Tipos de entidad, de la tabla de propiedad del estado.
-	TipoItem uint16 = 10
+	TipoItem         uint16 = 10
+	TipoRecordatorio uint16 = 12
+	CampoCuando      uint16 = 4
+	TipoBanco        uint16 = 20
+	// Campos del puntero de un banco: dónde están sus bytes y cómo se llama.
+	CampoHash   uint16 = 1
+	CampoNombre uint16 = 2
 	// Campos del ítem de lista.
 	CampoTexto   uint16 = 1
 	CampoHecho   uint16 = 2
@@ -110,6 +118,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /listas/crear", c.proteger(c.crearItem))
 	mux.HandleFunc("POST /listas/editar", c.proteger(c.editarItem))
 	mux.HandleFunc("POST /listas/borrar", c.proteger(c.borrarItem))
+	mux.HandleFunc("GET /recordatorios", c.proteger(c.recordatorios))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
@@ -565,6 +574,50 @@ func (c *Consola) borrarItem(w http.ResponseWriter, r *http.Request) {
 
 // --- Conflictos ---------------------------------------------------------------
 
+// recordatorios: lo que hay apuntado, con su hora si la tiene.
+//
+// Existe desde el minuto en que un agente pudo escribirlos. Dejar que Instinct
+// escriba en un sitio que nadie puede mirar sería un agujero: lo escrito
+// tendría que existir en algún lado visible desde el principio, aunque el
+// aparato todavía no sepa pintarlos.
+func (c *Consola) recordatorios(w http.ResponseWriter, r *http.Request) {
+	set, _, err := c.estado(r)
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	type recordatorio struct {
+		Clave, Texto, Cuando string
+		Hecho                bool
+		DeAgente             bool
+	}
+	var filas []recordatorio
+	pendientes := 0
+	for _, e := range set.Entities() {
+		if e.Type != TipoRecordatorio || e.Deleted() {
+			continue
+		}
+		f := recordatorio{Clave: clave(e.ID), DeAgente: e.ID.CreatorID >= store.BaseAgentes}
+		if v, ok := e.Field(CampoTexto); ok {
+			f.Texto = string(v)
+		}
+		if v, ok := e.Field(CampoHecho); ok && len(v) > 0 && v[0] == 1 {
+			f.Hecho = true
+		}
+		if v, ok := e.Field(CampoCuando); ok && len(v) == 8 {
+			f.Cuando = time.Unix(int64(binary.BigEndian.Uint64(v)), 0).Local().
+				Format("2006-01-02 15:04")
+		}
+		if !f.Hecho {
+			pendientes++
+		}
+		filas = append(filas, f)
+	}
+	c.render(w, r, "recordatorios.html", map[string]any{
+		"Filas": filas, "Pendientes": pendientes, "Total": len(filas),
+	})
+}
+
 func (c *Consola) conflictos(w http.ResponseWriter, r *http.Request) {
 	cs, err := c.db.Conflicts(200)
 	if err != nil {
@@ -590,20 +643,62 @@ func (c *Consola) conflictoVisto(w http.ResponseWriter, r *http.Request) {
 // --- Bancos -------------------------------------------------------------------
 
 func (c *Consola) bancosForm(w http.ResponseWriter, r *http.Request) {
-	c.render(w, r, "bancos.html", map[string]any{})
+	c.render(w, r, "bancos.html", map[string]any{"Publicados": c.publicados()})
 }
 
 func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	crudo := []byte(r.FormValue("json"))
-	b, errs := Validar(crudo, nil)
+	b, errs := banco.Validar(crudo, nil)
 	if errs != nil {
 		c.render(w, r, "bancos.html", map[string]any{"Errores": errs, "JSON": string(crudo)})
 		return
 	}
+	// Publicar de verdad, no solo validar. Los BYTES van al almacén de
+	// contenido —clase C1, direccionada por hash y sin fusión— y lo que va al
+	// registro es el puntero que le dice al aparato dónde buscarlos.
+	hash, err := c.db.Publicar("banco", b.Nombre, crudo, c.cfg.ServerID)
+	if err != nil {
+		c.render(w, r, "bancos.html", map[string]any{
+			"Errores": []string{err.Error()}, "JSON": string(crudo),
+			"Publicados": c.publicados()})
+		return
+	}
+	e := opfmt.EntityID{CreatorID: c.cfg.ServerID, CreatorSeq: uint64(b.BankID)}
+	if _, ok := c.entidad(e); !ok {
+		if err := c.emitir(opfmt.OpCreate, e, TipoBanco, 0, nil); err != nil {
+			c.fallo(w, err)
+			return
+		}
+	}
+	if err := c.emitir(opfmt.OpSetField, e, TipoBanco, CampoHash, []byte(hash)); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	if err := c.emitir(opfmt.OpSetField, e, TipoBanco, CampoNombre, []byte(b.Nombre)); err != nil {
+		c.fallo(w, err)
+		return
+	}
 	c.render(w, r, "bancos.html", map[string]any{
-		"Ok": fmt.Sprintf("banco %d (%s) válido: %d preguntas. La publicación al canal de contenido todavía no existe.",
-			b.BankID, b.Nombre, len(b.Preguntas)),
+		"Ok": fmt.Sprintf("banco %d («%s») publicado: %d preguntas, hash %s…",
+			b.BankID, b.Nombre, len(b.Preguntas), hash[:12]),
+		"Publicados": c.publicados(),
 	})
+}
+
+func (c *Consola) publicados() []store.Contenido {
+	p, err := c.db.Publicados("banco")
+	if err != nil {
+		return nil
+	}
+	return p
+}
+
+func (c *Consola) entidad(e opfmt.EntityID) (*merge.Entity, bool) {
+	set, _, err := c.estado(nil)
+	if err != nil {
+		return nil, false
+	}
+	return set.Entity(e)
 }
 
 // --- Utilidades ---------------------------------------------------------------
@@ -612,13 +707,14 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 // la pestaña marcada de la navegación, y si cada plantilla llevara el suyo
 // las dos podrían acabar diciendo cosas distintas.
 var titulos = map[string]string{
-	"login.html":      "Entrar",
-	"panel.html":      "Inicio",
-	"listas.html":     "Lista de la compra",
-	"conflictos.html": "Conflictos",
-	"bancos.html":     "Bancos",
-	"ajustes.html":    "Ajustes",
-	"agentes.html":    "Agentes",
+	"login.html":         "Entrar",
+	"panel.html":         "Inicio",
+	"listas.html":        "Lista de la compra",
+	"conflictos.html":    "Conflictos",
+	"bancos.html":        "Bancos",
+	"ajustes.html":       "Ajustes",
+	"recordatorios.html": "Recordatorios",
+	"agentes.html":       "Agentes",
 }
 
 // render pinta una página. Mete en TODAS la versión y el host, que son de la

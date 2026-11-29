@@ -131,9 +131,26 @@ func (s *Server) update(w http.ResponseWriter, r *http.Request) {
 
 // --- C1: contenido ----------------------------------------------------------
 
+// content sirve un objeto de clase C1 por su hash. Es lo que se baja el
+// aparato cuando un puntero del registro le dice que hay un banco nuevo.
+//
+// Va sin firma a propósito: el hash ES la comprobación. Quien se lo baja puede
+// verificar que lo que recibió es lo que pidió, y un objeto equivocado no se
+// puede colar porque no daría el mismo resumen.
 func (s *Server) content(w http.ResponseWriter, r *http.Request) {
-	s.fail(w, http.StatusNotFound, "SYS-02",
-		fmt.Sprintf("el almacén de contenido direccionado por hash todavía no existe (%s)", r.PathValue("hash")))
+	hash := r.PathValue("hash")
+	datos, tipo, ok := s.db.Bajar(hash)
+	if !ok {
+		s.fail(w, http.StatusNotFound, "SYS-02",
+			fmt.Sprintf("no hay ningún contenido con el hash %s", hash))
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("X-nitr0S-Tipo", tipo)
+	// El contenido es inmutable: su nombre ES su resumen, así que puede
+	// guardarse para siempre sin preguntar.
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	_, _ = w.Write(datos)
 }
 
 // --- Autenticación del aparato ----------------------------------------------

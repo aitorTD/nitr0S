@@ -1,0 +1,167 @@
+package agente
+
+import (
+	"encoding/binary"
+	"strconv"
+	"time"
+)
+
+// --- Qué sabe escribir un agente ----------------------------------------------
+//
+// Una sola descripción por tipo de entidad, y todas las rutas salen de aquí.
+// La alternativa era un manejador copiado por cada app, y con tres apps ya se
+// ve cómo acaba eso: la validación de una se arregla y la de la otra no.
+//
+// Lo que NO se generaliza es la propiedad. Quién gana un conflicto lo decide
+// la tabla del brief, no este fichero: aquí solo se dice qué campos existen y
+// cómo se escriben.
+
+type campo struct {
+	id     uint16
+	nombre string           // como viaja en el JSON
+	leer   func([]byte) any // del registro al JSON
+	meter  func(any) ([]byte, error)
+}
+
+type recurso struct {
+	tipo   uint16
+	ruta   string // el trozo de URL: «items», «recordatorios»
+	uno    string // cómo se llama uno, para los mensajes
+	campos []campo
+}
+
+// texto es el campo que casi todo tiene: lo que la cosa dice que es.
+//
+// El tope no es una manía: el valor viaja dentro de una operación y el aparato
+// la recibe en un buffer de tamaño fijo. Vive aquí, en la definición del
+// campo, y no en el manejador de una app: así vale para todas, que es justo lo
+// que se perdió la primera vez que esto se escribió app por app.
+func campoTexto(id uint16) campo {
+	return campo{id: id, nombre: "texto",
+		leer: func(b []byte) any { return string(b) },
+		meter: func(v any) ([]byte, error) {
+			s, err := comoTexto(v)
+			if err != nil {
+				return nil, err
+			}
+			if len(s) > MaxTexto {
+				return nil, errCampo(strconv.Itoa(len(s)) + " bytes, y el tope son " +
+					strconv.Itoa(MaxTexto))
+			}
+			return []byte(s), nil
+		}}
+}
+
+// hecho es un byte y no un texto: lo escribe el aparato, que no tiene por qué
+// cargar con un parseador para decir que sí.
+func campoHecho(id uint16) campo {
+	return campo{id: id, nombre: "hecho",
+		leer: func(b []byte) any { return len(b) > 0 && b[0] == 1 },
+		meter: func(v any) ([]byte, error) {
+			b, ok := v.(bool)
+			if !ok {
+				return nil, errCampo("«hecho» es verdadero o falso")
+			}
+			if b {
+				return []byte{1}, nil
+			}
+			return []byte{0}, nil
+		}}
+}
+
+// cuando es una hora, en segundos desde la época y en ocho bytes.
+//
+// Entero y no texto a propósito: el documento del planificador fija que la
+// aritmética con fechas sea entera para que el C del aparato y el Go del
+// servidor den el MISMO resultado. Un «2026-12-24T09:00» obliga a los dos a
+// parsear, y dos parseadores distintos acaban discrepando en el borde.
+func campoCuando(id uint16) campo {
+	return campo{id: id, nombre: "cuando",
+		leer: func(b []byte) any {
+			if len(b) != 8 {
+				return nil
+			}
+			return time.Unix(int64(binary.BigEndian.Uint64(b)), 0).UTC().Format(time.RFC3339)
+		},
+		meter: func(v any) ([]byte, error) {
+			s, err := comoTexto(v)
+			if err != nil {
+				return nil, err
+			}
+			if s == "" {
+				return nil, nil // sin hora: se quita
+			}
+			t, err := time.Parse(time.RFC3339, s)
+			if err != nil {
+				return nil, errCampo("«cuando» es una hora en RFC 3339, como 2026-12-24T09:00:00Z")
+			}
+			var b [8]byte
+			binary.BigEndian.PutUint64(b[:], uint64(t.Unix()))
+			return b[:], nil
+		}}
+}
+
+// lista es a qué lista pertenece un artículo. Texto porque todavía no existe
+// la entidad «lista»: hoy un artículo lleva el nombre escrito.
+func campoLista(id uint16) campo {
+	return campo{id: id, nombre: "lista",
+		leer: func(b []byte) any { return string(b) },
+		meter: func(v any) ([]byte, error) {
+			s, err := comoTexto(v)
+			return []byte(s), err
+		}}
+}
+
+// Los recursos de v1. Los números de tipo salen de la tabla de propiedad del
+// estado del brief y no se eligen aquí.
+var recursos = []recurso{
+	{
+		tipo: TipoItem, ruta: "items", uno: "artículo",
+		campos: []campo{campoTexto(1), campoHecho(2), campoLista(3)},
+	},
+	{
+		// Recordatorios: compartidos y gana el aparato, igual que la compra.
+		// Son objetivo de v1 desde la primera línea del brief, y hasta ahora
+		// la portada del móvil decía literalmente que no existían.
+		tipo: TipoRecordatorio, ruta: "recordatorios", uno: "recordatorio",
+		campos: []campo{campoTexto(1), campoHecho(2), campoCuando(4)},
+	},
+}
+
+func recursoDe(ruta string) (recurso, bool) {
+	for _, r := range recursos {
+		if r.ruta == ruta {
+			return r, true
+		}
+	}
+	return recurso{}, false
+}
+
+func (r recurso) campo(nombre string) (campo, bool) {
+	for _, c := range r.campos {
+		if c.nombre == nombre {
+			return c, true
+		}
+	}
+	return campo{}, false
+}
+
+type errorCampo string
+
+func (e errorCampo) Error() string { return string(e) }
+func errCampo(s string) error      { return errorCampo(s) }
+
+func comoTexto(v any) (string, error) {
+	switch t := v.(type) {
+	case string:
+		return t, nil
+	case nil:
+		return "", nil
+	case float64:
+		// Un número donde se espera texto se acepta y se escribe como tal: un
+		// recordatorio que diga «2» es raro, pero rechazarlo sería peor que
+		// guardarlo.
+		return strconv.FormatFloat(t, 'f', -1, 64), nil
+	}
+	return "", errCampo("se esperaba texto")
+}
