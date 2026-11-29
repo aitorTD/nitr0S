@@ -235,9 +235,10 @@ por limitación —aquí hay millones de colores— sino **por familia**: es el
 mismo aparato.
 
 Lo que no se trae es la técnica. Los iconos no son manchas de un bit
-ampliadas: `diseno/pantallas/svg.py` los emite como trazos de SVG de verdad a
-partir de **la misma geometría de 64 unidades** con la que el aparato los
-compone. Del Xteink al móvil se comparte el dibujo, no los píxeles.
+ampliadas: son **trazos de SVG** escritos para esta pantalla, en una retícula
+de 24 con grosor 1,8 y remates cuadrados, y viven dentro de `aparato.html`
+como `<symbol>`. Cuando exista el Xteink habrá que componer los suyos a un
+bit; entonces lo que se comparta será el dibujo, no los píxeles.
 
 **Nada de esta página sale a la red para pintarse.** Ni tipografías de un CDN
 ni imágenes de fondo: la aplicación promete abrirse sin cobertura, y una
