@@ -64,8 +64,12 @@ const base = 'http://127.0.0.1:' + P;
   const pantalla = async () => await p.evaluate(() => ({
     titulo: document.getElementById('titulo').textContent,
     atras: !document.getElementById('atras').hidden,
-    principal: document.getElementById('pie').hidden
+    principal: document.getElementById('pie').hidden ||
+               document.getElementById('principal').hidden
       ? null : document.getElementById('principal').textContent,
+    // El pie de una lista es el paginador, no un botón de acción.
+    pagina: document.getElementById('paginador').hidden
+      ? null : document.getElementById('pag-cuenta').textContent,
     filas: [...document.querySelectorAll('li.fila')].map(li => ({
       texto: li.querySelector('.principal').textContent,
       hecho: li.classList.contains('hecho'),
@@ -84,7 +88,10 @@ const base = 'http://127.0.0.1:' + P;
 
   const inicio = await pantalla();
   console.log('  inicio:', inicio.titulo, '|', inicio.apps.join(', '));
-  if (inicio.apps.length !== 3) { console.log('  FALLO: la portada no tiene las tres apps'); process.exit(1); }
+  // Tres apps del árbol de vista más la baldosa de Ajustes, que la pone el
+  // armazón: en la maqueta Ajustes es una baldosa más de la rejilla.
+  if (inicio.apps.length !== 4) { console.log('  FALLO: la portada no tiene las tres apps y Ajustes'); process.exit(1); }
+  if (inicio.apps[3] !== 'Ajustes') { console.log('  FALLO: falta la baldosa de Ajustes'); process.exit(1); }
   if (inicio.atras) { console.log('  FALLO: la pantalla de inicio no debe ofrecer "atrás"'); process.exit(1); }
   // La portada enseña el clima que sirve la Pi y cuándo se sincronizó. Si
   // alguna de las dos cosas desaparece, la pantalla deja de decir lo que el
@@ -98,6 +105,15 @@ const base = 'http://127.0.0.1:' + P;
   console.log('  lista:', lista.titulo, '| acción:', JSON.stringify(lista.principal),
               '|', lista.filas.map(f => f.texto).join(', '));
   if (!lista.atras) { console.log('  FALLO: dentro de una app tiene que haber "atrás"'); process.exit(1); }
+  // En una lista no hay botón de acción: se marca tocando la fila, y el pie
+  // lo ocupa el paginador. Un «Marcar» ahí repetiría el gesto que ya hace el
+  // dedo, y no está en la maqueta.
+  if (lista.principal !== null) {
+    console.log('  FALLO: la lista no debe llevar botón de acción, lleva', lista.principal);
+    process.exit(1);
+  }
+  if (lista.pagina === null) { console.log('  FALLO: la lista no enseña el paginador'); process.exit(1); }
+  console.log('  lista paginada:', lista.pagina, '| sin botón de acción');
 
   // ¿Bajó lo que escribió la consola? Se mira por su NOMBRE.
   const esperados = ['Leche entera', 'Pan de centeno', 'Pilas AAA'];

@@ -208,16 +208,16 @@ nav.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
                      letter-spacing: .06em; color: var(--tinta); }
 ul.lista { list-style: none; margin: 0 0 14px; padding: 0;
            display: flex; flex-direction: column; gap: 10px; }
-li.fila { display: flex; align-items: center; gap: 14px; padding: 13px 14px;
+li.fila { display: flex; align-items: center; gap: 16px; padding: 14px 16px;
           border: 2px solid var(--tinta); background: var(--papel);
-          box-shadow: var(--sombra); min-height: 56px; }
+          box-shadow: var(--sombra); min-height: 64px; }
 li.fila.pulsable { cursor: pointer; }
 li.fila.pulsable:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
-li.fila .marca { flex: 0 0 auto; width: 22px; height: 22px; border: 2px solid var(--tinta);
-                 display: grid; place-items: center; font-size: 14px; line-height: 1; }
+li.fila .marca { flex: 0 0 auto; width: 30px; height: 30px; border: 2px solid var(--tinta);
+                 display: grid; place-items: center; font-size: 19px; line-height: 1; }
 li.fila .marca.vacia { border: 0; }
 li.fila .texto { flex: 1 1 auto; min-width: 0; }
-li.fila .principal { display: block; font-family: var(--rotulo); font-size: 16px;
+li.fila .principal { display: block; font-family: var(--rotulo); font-size: 17px;
                      font-weight: 700; letter-spacing: .01em; text-transform: uppercase; }
 li.fila .secundario { display: block; margin-top: 3px; font-family: var(--mono);
                       font-size: 11px; color: var(--tinta-media); }
@@ -264,15 +264,34 @@ p.texto { margin: 0; padding: 14px 0; }
 .centrado .codigo { display: block; margin-top: 18px; font-family: var(--mono);
                     font-size: 11px; letter-spacing: .1em; color: var(--tinta-debil); }
 
+/* El paginador de la maqueta: «◄ ANT · PÁGINA 1 / 2 · SIG ►». */
+#paginador { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#paginador[hidden] { display: none; }
+#paginador .cuenta { flex: 0 0 auto; white-space: nowrap; font-family: var(--mono);
+                     font-size: 12px; font-weight: 700; letter-spacing: .06em;
+                     text-transform: uppercase; }
+#paginador button { appearance: none; flex: 0 0 auto; min-width: 76px; min-height: 40px;
+                    padding: 0 10px;
+                    border: 2px solid var(--tinta); background: var(--papel);
+                    color: var(--tinta); box-shadow: var(--sombra);
+                    font-family: var(--mono); font-size: 12px; font-weight: 700;
+                    letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+#paginador button:active:not(:disabled) { transform: translate(3px, 3px);
+                                          box-shadow: 1px 1px 0 var(--tinta); }
+/* El extremo de la lista no se esconde: se enseña gastado. Quitar el botón
+   movería los otros dos de sitio en cada página. */
+#paginador button:disabled { border-color: var(--tinta-debil); color: var(--tinta-debil);
+                             box-shadow: none; cursor: default; }
+
 /* Pie: la acción principal de la pantalla. */
 footer { flex: 0 0 auto; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
          border-top: 2px solid var(--tinta); background: var(--papel); }
-footer button { appearance: none; width: 100%; min-height: 48px;
+footer > button { appearance: none; width: 100%; min-height: 48px;
                 border: 2px solid var(--tinta); background: var(--tinta); color: var(--papel);
                 box-shadow: var(--sombra); font-family: var(--tec); font-size: 14px;
                 font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
                 cursor: pointer; }
-footer button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
+footer > button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
 footer[hidden] { display: none; }
 
 /* --- Ajustes, portado de la pantalla 04 ----------------------------------- */
@@ -386,7 +405,14 @@ footer[hidden] { display: none; }
   <div id="arbol"></div>
 </main>
 <button id="sinc" hidden>Sin sincronizar</button>
-<footer id="pie" hidden><button id="principal"></button></footer>
+<footer id="pie" hidden>
+  <div id="paginador" hidden>
+    <button id="pag-ant" type="button">&#9668; Ant</button>
+    <span class="cuenta" id="pag-cuenta">Página 1 / 1</span>
+    <button id="pag-sig" type="button">Sig &#9658;</button>
+  </div>
+  <button id="principal"></button>
+</footer>
 
 <section id="ajustes" hidden aria-label="Ajustes">
   <header>
@@ -523,7 +549,9 @@ function pintarFila(idx, n, pulsable, elegida, modo, alElegir) {
     m.setAttribute('role', 'checkbox');
     m.setAttribute('aria-checked', marca === MARCA.HECHO ? 'true' : 'false');
   } else {
-    m = elem('span', 'marca', SIMBOLO[marca] || '');
+    // Sin marca no se dibuja caja: una casilla vacía en una fila que no se
+    // marca promete que tocarla hace algo, y no hace nada.
+    m = elem('span', 'marca' + (marca ? '' : ' vacia'), SIMBOLO[marca] || '');
     if (marca) m.title = NOMBRE_MARCA[marca];
   }
   li.appendChild(m);
@@ -545,15 +573,51 @@ function pintarFila(idx, n, pulsable, elegida, modo, alElegir) {
   return li;
 }
 
+// Cuántas filas entran en una página. Es el número de la maqueta: siete
+// tarjetas y el paginador debajo.
+//
+// La paginación la hace el ARMAZÓN, no C. En el aparato la hace C —`v_pagina`
+// y `v_paginas` vienen del árbol de vista—, pero el wasm del móvil fija a
+// propósito un `FPP_MOVIL` enorme para que la lista entera venga en una sola
+// página y el dedo la recorra. Cambiar eso es tocar C y recompilar el wasm,
+// que el despliegue no siempre puede hacer. Las páginas de aquí son reales:
+// parten la lista de verdad y marcar sigue yendo a C por el índice ABSOLUTO.
+const FILAS_POR_PAGINA = 7;
+let paginaLista = 0;
+
 function pintarLista(idx, dentro) {
   const sel = ap.v_sel(idx);
   const pulsable = sel >= 0;            // -1: lista informativa
   const modo = ap.v_modo(idx);
+  const ns = hijos(idx);
+  const paginas = Math.max(1, Math.ceil(ns.length / FILAS_POR_PAGINA));
+  if (paginaLista >= paginas) paginaLista = paginas - 1;
+
+  if (modo === LISTA.MARCA) {
+    const hechas = ns.filter(h => ap.v_marca(h) === MARCA.HECHO).length;
+    const barra = elem('div', 'seccion');
+    barra.appendChild(elem('span', 'rotulo', 'Artículos'));
+    barra.appendChild(elem('span', 'contador',
+      '[PENDIENTES: ' + (ns.length - hechas) + '/' + ns.length + ']'));
+    dentro.appendChild(barra);
+  }
+
+  const desde = paginaLista * FILAS_POR_PAGINA;
   const ul = elem('ul', 'lista');
-  hijos(idx).forEach((h, n) => {
+  ns.slice(desde, desde + FILAS_POR_PAGINA).forEach((h, k) => {
+    const n = desde + k;              // el índice que entiende C
     ul.appendChild(pintarFila(h, n, pulsable, n === sel && pulsable, modo, elegirFila));
   });
   dentro.appendChild(ul);
+  listaPaginada = pulsable ? paginas : 0;
+}
+
+let listaPaginada = 0;
+
+function irPagina(d) {
+  paginaLista += d;
+  refrescar();
+  $('cuerpo').scrollTop = 0;
 }
 
 // La pregunta de un test. Tocar una opción la ELIGE, no la responde: responder
@@ -620,6 +684,7 @@ function render() {
   cuerpo.replaceChildren();
   let titulo = 'nitr0S', principal = null, hayAtras = false;
   const enPortada = !ap.hay_app();
+  listaPaginada = 0;
 
   for (let i = 0, n = ap.v_n(); i < n; i++) {
     const t = ap.v_tipo(i);
@@ -651,9 +716,29 @@ function render() {
   // «Atrás» en la pantalla de inicio es dormir, que en un móvil no significa
   // nada: lo apaga el propio móvil.
   $('atras').hidden = !(hayAtras && ap.hay_app());
+  // En una lista, el pie es el PAGINADOR, no un botón de acción.
+  //
+  // C ofrece «Marcar» ahí porque en el aparato esa acción lleva un botón
+  // físico: sin él no habría forma de marcar nada. Aquí se marca tocando la
+  // casilla de la fila, que es lo que dibuja la maqueta, así que el botón
+  // repetía con un segundo gesto lo que el dedo ya hace con el primero.
   const pie = $('pie');
-  if (principal && !enPortada) { $('principal').textContent = principal; pie.hidden = false; }
-  else pie.hidden = true;
+  const pag = $('paginador');
+  if (listaPaginada > 0 && !enPortada) {
+    $('pag-cuenta').textContent = 'Página ' + (paginaLista + 1) + ' / ' + listaPaginada;
+    $('pag-ant').disabled = paginaLista === 0;
+    $('pag-sig').disabled = paginaLista >= listaPaginada - 1;
+    pag.hidden = false;
+    $('principal').hidden = true;
+    pie.hidden = false;
+  } else if (principal && !enPortada) {
+    pag.hidden = true;
+    $('principal').hidden = false;
+    $('principal').textContent = principal;
+    pie.hidden = false;
+  } else {
+    pie.hidden = true;
+  }
   avisar();
 }
 
@@ -822,14 +907,17 @@ function refrescar() {
 }
 
 function elegirFila(n) {
+  const antes = ap.hay_app();
   ap.tocar_fila(n);
   ap.pulsar(ACT.ELEGIR, 1);
+  if (antes !== ap.hay_app()) paginaLista = 0;   // otra pantalla, otra lista
   refrescar();
   trasPulsar();
 }
 
 function accion(a) {
   ap.pulsar(a, 1);
+  if (a === ACT.ATRAS) paginaLista = 0;
   refrescar();
   trasPulsar();
 }
@@ -1164,6 +1252,8 @@ async function armazonDistinto(c) {
   $('atras').addEventListener('click', () => accion(ACT.ATRAS));
   $('principal').addEventListener('click', () => accion(ACT.ELEGIR));
   $('sinc').addEventListener('click', () => sincronizar('pie'));
+  $('pag-ant').addEventListener('click', () => irPagina(-1));
+  $('pag-sig').addEventListener('click', () => irPagina(1));
   $('cerrar-ajustes').addEventListener('click', () => { $('ajustes').hidden = true; });
   $('aj-sinc').addEventListener('click', () => {
     $('ajustes').hidden = true; sincronizar('ajustes');
