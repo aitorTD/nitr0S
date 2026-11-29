@@ -39,7 +39,7 @@ func nuevoAparato(t *testing.T) *fix {
 	}
 	mux := http.NewServeMux()
 	c.Rutas(mux)
-	c.RutasAparato(mux, dirWeb, 2001)
+	c.RutasAparato(mux, dirWeb, 2001, nil)
 	srv := httptest.NewServer(mux)
 	jar, _ := cookiejar.New(nil)
 	t.Cleanup(func() { srv.Close(); db.Close() })

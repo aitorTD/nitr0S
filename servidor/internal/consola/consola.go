@@ -26,6 +26,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
+	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
 )
 
 //go:embed plantillas/*.html
@@ -58,6 +59,7 @@ type Consola struct {
 	tmpl      *template.Template
 	webDir    string
 	datasetID uint64
+	tiempoSrv *tiempo.Servicio
 }
 
 func New(db *store.DB, cfg Config) (*Consola, error) {

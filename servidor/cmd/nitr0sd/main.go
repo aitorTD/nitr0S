@@ -28,6 +28,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/consola"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
+	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
 	"github.com/aitorTD/nitr0S/servidor/internal/wire"
 )
 
@@ -111,7 +112,7 @@ func run(o opciones) error {
 	cons.Rutas(mux)
 	// El aparato del móvil: la misma página de wasm servida desde la Pi, con
 	// credenciales propias. Va detrás de la sesión de consola.
-	cons.RutasAparato(mux, o.webDir, o.datasetID)
+	cons.RutasAparato(mux, o.webDir, o.datasetID, tiempo.Nuevo())
 
 	srv := &http.Server{
 		Addr:    o.listen,

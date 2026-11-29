@@ -20,6 +20,8 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+
+	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
 )
 
 type credenciales struct {
@@ -31,11 +33,13 @@ type credenciales struct {
 
 // RutasAparato las registra aparte porque necesitan el directorio donde viven
 // la página y el .wasm, que el servidor recibe por bandera.
-func (c *Consola) RutasAparato(mux *http.ServeMux, dir string, datasetID uint64) {
+func (c *Consola) RutasAparato(mux *http.ServeMux, dir string, datasetID uint64, clima *tiempo.Servicio) {
 	c.webDir = dir
 	c.datasetID = datasetID
+	c.tiempoSrv = clima
 
 	mux.HandleFunc("GET /aparato/credenciales", c.proteger(c.credenciales))
+	mux.HandleFunc("GET /aparato/tiempo", c.proteger(c.tiempo))
 	mux.HandleFunc("GET /aparato/{fichero...}", c.proteger(c.estatico))
 	mux.HandleFunc("GET /aparato", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/aparato/", http.StatusSeeOther)
@@ -79,6 +83,32 @@ func (c *Consola) credenciales(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	escribirJSON(w, credenciales{id, hex.EncodeToString(sec), c.datasetID, nuevo})
+}
+
+// tiempo da el clima de Granada que la Pi tiene guardado.
+//
+// Es el único extremo del aparato que habla con un tercero, y lo hace desde
+// AQUÍ y no desde el navegador por dos motivos: el Xteink no puede —solo sabe
+// hablar con la Pi—, y si lo pidiera cada móvil, el origen vería una petición
+// por cada vez que alguien abre la pantalla de inicio en vez de una cada
+// media hora.
+//
+// Un fallo del origen no es un 500: si hay una medida vieja se devuelve, y
+// la pantalla ya sabe decir su edad. Solo cuando no se ha podido bajar nada
+// nunca se responde con un error, porque enseñar 0 °C sería mentir.
+func (c *Consola) tiempo(w http.ResponseWriter, r *http.Request) {
+	if c.tiempoSrv == nil {
+		c.fallo2(w, http.StatusNotFound, "SYS-08",
+			"el servidor se arrancó sin servicio de clima")
+		return
+	}
+	d, err := c.tiempoSrv.Actual(r.Context())
+	if err != nil {
+		c.fallo2(w, http.StatusServiceUnavailable, "NET-05",
+			"todavía no se ha podido bajar el clima")
+		return
+	}
+	escribirJSON(w, d)
 }
 
 func escribirJSON(w http.ResponseWriter, v any) {
