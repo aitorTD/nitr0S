@@ -323,14 +323,27 @@ footer[hidden] { display: none; }
                     text-align: center; font-family: var(--mono); font-size: 12px;
                     letter-spacing: .08em; }
 
-/* El arranque simulado: la pantalla 01, logo en blanco sobre negro. */
+/* La pantalla de arranque, portada de la maqueta 01.
+
+   Negro, el logo centrado en lo que sobra y el pie abajo a la IZQUIERDA con
+   el cuadradito que parpadea. En la maqueta no hay nada más: el texto va
+   abajo, no debajo del logo. */
 #reinicio { position: fixed; inset: 0; z-index: 20; background: #000; color: #fff;
-            display: grid; place-items: center; text-align: center; }
+            display: flex; flex-direction: column; justify-content: space-between; }
 #reinicio[hidden] { display: none; }
-#reinicio .logo { font-family: 'Pixelify Sans', var(--mono); font-size: 52px;
-                  font-weight: 700; letter-spacing: .04em; }
-#reinicio .linea { margin-top: 26px; font-family: Michroma, var(--mono); font-size: 11px;
-                   letter-spacing: .22em; text-transform: uppercase; opacity: .8; }
+#reinicio .centro { flex: 1 1 auto; display: grid; place-items: center; }
+#reinicio .logo { margin: 0; font-family: 'Pixelify Sans', Silkscreen, var(--mono);
+                  font-size: 60px; font-weight: 400; letter-spacing: .15em;
+                  image-rendering: pixelated; display: inline-flex; align-items: center; }
+#reinicio .logo .cero { display: inline-block; margin: 0 2px; }
+#reinicio .pie-arranque { display: flex; align-items: center; gap: 8px;
+                          padding: 0 32px 32px; }
+/* El cuadrito late a saltos, sin degradado: un e-ink no sabe atenuar. */
+#reinicio .latido { display: inline-block; width: 6px; height: 6px; background: #fff;
+                    animation: latido-eink 1.2s steps(1) infinite; }
+@keyframes latido-eink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+#reinicio .aviso-arranque { font-family: 'Space Mono', var(--mono); font-size: 11px;
+                            letter-spacing: .1em; text-transform: uppercase; color: #fff; }
 
 #aviso { position: fixed; left: 50%; transform: translateX(-50%);
          bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
@@ -435,13 +448,16 @@ footer[hidden] { display: none; }
 <button class="tarjeta-menu" id="aj-apagar" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg></span><span><span class="titulo">Apagar</span><span class="sub" id="aj-apagar-sub">POWER OFF</span></span></span><span class="mas">&gt;</span></button>
     </div>
   </nav>
-  <p class="version" id="aj-version">nitr0S&nbsp;v.1.0</p>
+  <p class="version" id="aj-version">nitr0S&nbsp;v1.04</p>
 </section>
 
-<div id="reinicio" hidden role="status" aria-live="polite">
-  <div>
-    <div class="logo">nitr0S</div>
-    <div class="linea" id="reinicio-linea">iniciando</div>
+<div id="reinicio">
+  <div class="centro">
+    <h1 class="logo"><span>nitr</span><span class="cero">0</span><span>S</span></h1>
+  </div>
+  <div class="pie-arranque" role="status" aria-live="polite">
+    <span class="latido" aria-hidden="true"></span>
+    <span class="aviso-arranque" id="reinicio-linea">v1.04 &middot; Iniciando sistema</span>
   </div>
 </div>
 
@@ -468,6 +484,10 @@ footer[hidden] { display: none; }
 // El mismo número que usa sw.js. Sube cada vez que cambia el armazón, y hay
 // que subirlo en LOS DOS ficheros: si no coinciden, la página abre una caché
 // que no existe y el vigilante de versión deja de avisar en silencio.
+// La versión del aparato, en UN sitio. La maqueta pone «v1.04» en el arranque
+// y «nitr0S v.1.0» en ajustes; son la misma cosa y no pueden discrepar, así
+// que las dos pantallas leen de aquí.
+const VERSION = 'v1.04';
 const ARMAZON_VER = '2';
 const CACHE_ARMAZON = 'nitr0s-armazon-v' + ARMAZON_VER;
 const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LARGO: 9 };
@@ -995,7 +1015,7 @@ function abrirAjustes() {
   $('aj-sistema-sub').textContent =
     'ID ' + (localStorage.getItem('nitr0s_device_id') || '—') +
     ' · seq ' + (localStorage.getItem('nitr0s_seq') || '0');
-  $('aj-version').textContent = 'nitr0S\u00a0v.1.0';
+  $('aj-version').textContent = 'nitr0S\u00a0' + VERSION;
   $('ajustes').hidden = false;
 }
 
@@ -1021,10 +1041,14 @@ async function reiniciar() {
   // Lo guardado se escribe ANTES de recargar: un reinicio no puede perder lo
   // que estaba hecho, ni siquiera lo que se marcó hace un segundo.
   try { guardar(); } catch (_) { /* si no se puede, se recarga igual */ }
-  const pasos = ['apagando', 'leyendo la tarjeta', 'iniciando'];
-  for (const p of pasos) {
-    linea.textContent = p;
-    await new Promise(r => setTimeout(r, 420));
+  // El conjunto CERRADO de lo que la línea de arranque puede decir. Cerrado a
+  // propósito: en el aparato cada mensaje va pre-renderizado en flash, así que
+  // arrancar no necesita el renderizador de texto levantado para decir qué
+  // está haciendo. Y dice QUÉ ESTÁ PASANDO, nunca un error: un error necesita
+  // código, frase y qué hacer, y para eso está la pantalla de error.
+  for (const p of ['Iniciando sistema', 'Leyendo la tarjeta']) {
+    linea.textContent = VERSION + ' \u00b7 ' + p;
+    await new Promise(r => setTimeout(r, 620));
   }
   location.reload();
 }
@@ -1246,8 +1270,12 @@ async function armazonDistinto(c) {
   // pinta HTML. Se le deja el del panel porque C sigue pasando el árbol por su
   // propio renderizador para validarlo, igual que hará en el aparato.
   ap.arrancar(Number(id), 800);
+  $('reinicio-linea').textContent = VERSION + ' \u00b7 Leyendo la tarjeta';
   restaurar();
   refrescar();
+  // Hasta aquí se ha visto la pantalla de arranque, que es lo que el aparato
+  // enseña mientras levanta. A partir de ahora hay algo que mirar.
+  $('reinicio').hidden = true;
 
   $('atras').addEventListener('click', () => accion(ACT.ATRAS));
   $('principal').addEventListener('click', () => accion(ACT.ELEGIR));
@@ -1299,7 +1327,11 @@ async function armazonDistinto(c) {
     // aviso.
     if (e && e.sinRed) avisar('sin red; lo guardado sigue aquí y se subirá al volver');
     else if (e && e.sinCredenciales) avisar('sin credenciales: abre la consola y entra');
-    else { avisar('fallo al arrancar: ' + (e && e.message ? e.message : e)); throw e; }
+    else {
+      $('reinicio').hidden = true;
+      avisar('fallo al arrancar: ' + (e && e.message ? e.message : e));
+      throw e;
+    }
   }
   window.__listo = true;
   setInterval(() => sincronizar('periódico'), 120000);
