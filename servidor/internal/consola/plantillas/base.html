@@ -3,196 +3,294 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
 <title>{{.Titulo}} — nitr0S</title>
+<script>
+// El tema se decide ANTES de pintar. Decidido al final, la página saldría un
+// instante en claro y saltaría a oscuro, que es el parpadeo más feo que puede
+// hacer una consola.
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('nitr0s_tema'); } catch (e) {}
+  if (t !== 'claro' && t !== 'oscuro') {
+    t = matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+  }
+  document.documentElement.dataset.tema = t;
+})();
+</script>
 <style>
-/* La consola es un TERMINAL: blanco sobre negro, ángulos rectos, bordes de
-   2 px, sombra dura sin difuminar y rótulos monoespaciados. Es el reverso
-   exacto del aparato, que es papel. Las dos caras del mismo sistema: lo que
-   se lleva encima está impreso, lo que lo administra es una terminal.
+/* La consola de administración. Papel y tinta, ángulos rectos, bordes de
+   2 px, sombra dura sin difuminar y rótulos monoespaciados: el mismo idioma
+   que el aparato, en una pantalla que sí tiene sitio.
 
-   Las tipografías las sirve la misma Pi, en /letra/, que es el ÚNICO sitio
-   de la consola que va sin sesión. Tiene que serlo: la pantalla de entrada
-   las necesita para pintarse y ahí todavía no hay sesión. Detrás de la
-   cookie, el navegador pedía la letra, le contestaba una redirección al
-   formulario y la consola se dibujaba con la del sistema.
-
-   No se bajan de ningún CDN: la consola se abre muchas veces con mala
-   cobertura y desde fuera de casa, y además no hay motivo para que un tercero
-   sepa cuándo alguien administra este aparato. Si no llegaran, las de reserva
-   del sistema mantienen la pantalla legible. */
+   Las tipografías las sirve la propia Pi en /letra/, que es el único sitio
+   sin sesión y tiene que serlo: la pantalla de entrada las necesita para
+   pintarse y ahí todavía no hay sesión. De ningún CDN: la consola se abre con
+   mala cobertura y desde fuera de casa, y no hay motivo para que un tercero
+   sepa cuándo alguien administra este aparato. */
 @font-face { font-family: 'Geist Pixel'; src: url(/letra/GeistPixel.woff2) format('woff2');
              font-display: swap; }
+@font-face { font-family: Geist; src: url(/letra/Geist.woff2) format('woff2');
+             font-weight: 400 700; font-display: swap; }
 @font-face { font-family: 'Space Grotesk'; src: url(/letra/SpaceGrotesk.woff2) format('woff2');
              font-weight: 500 700; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono'; src: url(/letra/JetBrainsMono.woff2) format('woff2');
              font-weight: 400 700; font-display: swap; }
 
+/* Dos temas, UNA definición. Lo que cambia es de qué lado está la tinta; no
+   hay un color de más en ningún sitio, así que invertir es sano. */
+:root[data-tema=claro] {
+  --papel: #f9f9f7; --base: #fff; --pozo: #e8e8e6; --raya: #e2e3e1;
+  --tinta: #000; --tenue: #5f5e5a; --sombra-col: #000;
+}
+:root[data-tema=oscuro] {
+  --papel: #0b0b0a; --base: #000; --pozo: #161715; --raya: #2a2b28;
+  --tinta: #f1f1ef; --tenue: #8d8c87; --sombra-col: #f1f1ef;
+}
 :root {
-  --fondo: #000;
-  --tinta: #fff;
-  --apagado: #a3a3a3;
-  --sombra: 4px 4px 0 var(--tinta);
-  --sombra-boton: 3px 3px 0 rgba(255, 255, 255, .4);
+  --sombra: 3px 3px 0 var(--sombra-col);
+  --sombra-s: 2px 2px 0 var(--sombra-col);
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --texto: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --titulo: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --etiqueta: Geist, var(--titulo);
   --logo: 'Geist Pixel', var(--mono);
 }
 * { box-sizing: border-box; border-radius: 0 !important; }
 html, body { margin: 0; padding: 0; }
-body { background: var(--fondo); color: var(--tinta); font: 15px/1.5 var(--texto);
+body { background: var(--papel); color: var(--tinta); font: 400 14px/1.45 var(--mono);
        -webkit-font-smoothing: antialiased; }
-main { max-width: 940px; margin: 0 auto; padding: 24px 16px 48px; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+/* `.et` es la etiqueta de máquina; `.marca` es el nombre, que va SIEMPRE en
+   Geist Pixel y en caja baja, dondequiera que salga. */
+.et { font-family: var(--etiqueta); font-size: 10px; font-weight: 600;
+      letter-spacing: .08em; text-transform: uppercase; }
+.marca { font-family: var(--logo); text-transform: none; letter-spacing: .02em; }
+.tenue { color: var(--tenue); }
+.cuadro::before { content: '\25a0'; margin-right: 7px; }
+.hueco { flex: 1 1 auto; }
+
+/* --- Barra superior ------------------------------------------------------- */
+.barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+         padding: 10px 20px; border-bottom: 3px solid var(--tinta); background: var(--base); }
+.barra .logo { font-family: var(--logo); font-size: 21px; line-height: 1; }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px;
+        border: 2px solid var(--tinta); background: var(--base);
+        font-family: var(--etiqueta); font-size: 10px; font-weight: 600;
+        letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.chip b { font-family: var(--mono); font-weight: 700; letter-spacing: 0; text-transform: none; }
+.chip.negativo { background: var(--tinta); color: var(--papel); }
+.barra nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.barra nav a { padding: 8px 12px; border: 2px solid var(--tinta); text-decoration: none;
+               font-family: var(--titulo); font-size: 13px; font-weight: 600;
+               letter-spacing: .02em; text-transform: uppercase; background: var(--base); }
+.barra nav a[aria-current=page] { background: var(--tinta); color: var(--papel);
+                                  box-shadow: var(--sombra-s); }
+.barra form { margin: 0; }
+button.chip { cursor: pointer; }
+button.chip:active { transform: translate(1px, 1px); }
+
+.tira { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        padding: 9px 20px; border-bottom: 2px solid var(--tinta); }
+.tira .sep { color: var(--tenue); }
+
+main { padding: 20px; }
+h1 { font-family: var(--titulo); font-size: 24px; font-weight: 700;
+     letter-spacing: -.01em; margin: 0 0 16px; }
+p { margin: 0 0 12px; }
+
+/* --- Bastidores ----------------------------------------------------------- */
+.rejilla { display: grid; gap: 16px; align-items: start; }
+.rejilla.tres { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.rejilla.dos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .rejilla.tres { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) { .rejilla.dos { grid-template-columns: minmax(0, 1fr); } }
+
+.marco { border: 2px solid var(--tinta); box-shadow: var(--sombra);
+         background: var(--base); margin-bottom: 16px; }
+.marco > header { display: flex; align-items: center; justify-content: space-between;
+                  gap: 12px; padding: 7px 12px; border-bottom: 2px solid var(--tinta); }
+.marco > header .et { font-family: var(--titulo); font-size: 13px; font-weight: 700;
+                      letter-spacing: .04em; }
+.marco .dentro { padding: 14px; }
+.marco .dentro > :last-child { margin-bottom: 0; }
+
+.pozo { border: 2px solid var(--tinta); background: var(--pozo); padding: 11px 12px;
+        margin-bottom: 11px; }
+.pozo:last-child { margin-bottom: 0; }
+.pozo .cab { display: flex; align-items: center; justify-content: space-between;
+             gap: 10px; margin-bottom: 5px; }
+.pozo .valor { font-family: var(--titulo); font-size: 19px; font-weight: 600; }
+
+dl.pares { margin: 0; }
+dl.pares > div { display: flex; align-items: baseline; justify-content: space-between;
+                 gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--raya); }
+dl.pares > div:last-child { border-bottom: 0; }
+dl.pares dt, dl.pares dd { margin: 0; }
+dl.pares dt { font-family: var(--etiqueta); font-size: 10px; font-weight: 600;
+              letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+dl.pares dd { font-family: var(--mono); font-size: 14px; font-weight: 700; text-align: right; }
+
+.medidor { height: 12px; border: 2px solid var(--tinta); background: var(--base); }
+.medidor i { display: block; height: 100%; background: var(--tinta); }
+
+/* El reloj y el tiempo de la portada. */
+.reloj { font-family: var(--titulo); font-size: 62px; font-weight: 700;
+         letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.grados { display: flex; align-items: center; gap: 12px; }
+.grados svg { width: 44px; height: 44px; flex: 0 0 auto; }
+.grados .num { font-family: var(--titulo); font-size: 32px; font-weight: 700; line-height: 1; }
+
+/* --- Campos y botones ----------------------------------------------------- */
+label.et { display: block; margin-bottom: 5px; }
+input[type=text], input[type=password], input:not([type]), textarea {
+  width: 100%; padding: 9px 11px; background: var(--base); color: var(--tinta);
+  border: 2px solid var(--tinta); font: 400 14px/1.4 var(--mono); }
+textarea { font-size: 13px; resize: vertical; }
+.caja { position: relative; display: flex; align-items: center; }
+.caja .prefijo { position: absolute; left: 10px; font-family: var(--mono); font-size: 14px;
+                 pointer-events: none; }
+.caja input { padding-left: 29px; }
+
+button { font-family: var(--etiqueta); font-size: 11px; font-weight: 600;
+         letter-spacing: .08em; text-transform: uppercase; padding: 9px 13px;
+         cursor: pointer; background: var(--base); color: var(--tinta);
+         border: 2px solid var(--tinta); }
+button:active { transform: translate(2px, 2px); }
+button.fuerte { background: var(--tinta); color: var(--papel); box-shadow: var(--sombra); }
+button.fuerte:active { box-shadow: none; }
+button.ancho { width: 100%; display: flex; align-items: center;
+               justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: 13px; }
+button.icono { padding: 6px 9px; font-size: 13px; line-height: 1; }
+
+/* --- Artículos ------------------------------------------------------------ */
+ul.articulos { list-style: none; margin: 0; padding: 0; }
+li.articulo { display: flex; align-items: center; gap: 12px; padding: 11px 12px;
+              border: 2px solid var(--tinta); box-shadow: var(--sombra-s);
+              background: var(--base); margin-bottom: 10px; }
+li.articulo:last-child { margin-bottom: 0; }
+li.articulo .cuerpo { flex: 1 1 auto; min-width: 0; }
+li.articulo .nombre { font-family: var(--titulo); font-size: 17px; font-weight: 700;
+                      text-transform: uppercase; overflow-wrap: anywhere; }
+li.articulo .acciones { display: flex; gap: 6px; flex: 0 0 auto; }
+li.articulo .acciones form { margin: 0; }
+li.articulo.hecho { background: var(--tinta); color: var(--papel); }
+li.articulo.hecho .nombre { text-decoration: line-through; }
+li.articulo.hecho button { background: var(--tinta); color: var(--papel);
+                           border-color: var(--papel); }
+li.articulo.hecho .tenue { color: var(--papel); opacity: .75; }
+li.articulo .editar { display: flex; gap: 8px; align-items: center; flex: 1 1 auto;
+                      margin: 0; min-width: 0; }
+
+/* El estado de entrega, que es lo que de verdad importa en esta consola. */
+.entrega { display: inline-block; padding: 2px 7px; border: 2px solid var(--tinta);
+           font-family: var(--etiqueta); font-size: 9px; font-weight: 600;
+           letter-spacing: .1em; text-transform: uppercase; }
+.entrega.no { background: var(--tinta); color: var(--papel); }
+li.articulo.hecho .entrega { border-color: var(--papel); }
+li.articulo.hecho .entrega.no { background: var(--papel); color: var(--tinta); }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { font-family: var(--etiqueta); font-size: 10px; font-weight: 600; letter-spacing: .1em;
+     text-transform: uppercase; text-align: left; padding: 9px 10px;
+     background: var(--tinta); color: var(--papel); }
+td { padding: 9px 10px; border-bottom: 1px solid var(--raya); vertical-align: top;
+     overflow-wrap: anywhere; }
+
+.aviso { border: 2px solid var(--tinta); padding: 10px 13px; margin: 0 0 16px;
+         font-size: 13px; background: var(--base); }
+.aviso.malo { background: var(--tinta); color: var(--papel); font-weight: 700; }
+.aviso ul { margin: 7px 0 0; padding-left: 20px; }
+
+details { border: 2px solid var(--tinta); padding: 11px 13px; background: var(--base); }
+summary { font-family: var(--etiqueta); font-size: 11px; font-weight: 600;
+          letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+pre { overflow-x: auto; font-family: var(--mono); font-size: 12px;
+      border: 1px solid var(--raya); padding: 11px; background: var(--pozo); }
+code { font-family: var(--mono); }
+del { opacity: .6; }
+
+.pie-pagina { display: flex; align-items: center; justify-content: space-between;
+              gap: 14px; flex-wrap: wrap; padding: 12px 20px;
+              border-top: 3px solid var(--tinta); }
+/* La versión, el host y el identificador NO se pasan a mayúsculas: uno
+   transformado deja de poder compararse con lo que dice `git log`. */
+.lit { text-transform: none; font-family: var(--mono); }
+
+/* --- Entrada -------------------------------------------------------------- */
 body.entrar { display: grid; place-items: center; min-height: 100vh; }
-body.entrar main { max-width: 490px; width: 100%; padding: 24px 16px; }
-
-a { color: var(--tinta); }
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
-summary:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
-
-/* La marca. «nitr0S» va en Geist Pixel dondequiera que salga, y la S en
-   negativo, como en la maqueta. */
-.marca { text-align: center; margin-bottom: 32px; }
-.marca .tira { display: flex; align-items: center; justify-content: center; gap: 8px;
-               margin-bottom: 8px; }
-.marca .tira i { width: 8px; height: 8px; background: var(--tinta); display: block; }
-.logotipo { margin: 0; font-family: var(--logo); font-size: 38px; font-weight: 700;
-            letter-spacing: -.02em; line-height: 1; }
-.logotipo b { display: inline-block; background: var(--tinta); color: var(--fondo);
-              padding: 0 5px; margin-left: 2px; font-weight: inherit; }
-/* La marca, dentro de un rótulo en versalitas. Va en Geist Pixel y NO se pasa
-   a mayúsculas: la palabra es «nitr0S», no «NITR0S». La regla vale
-   dondequiera que salga, también en medio de una línea de máquina. */
-.nombre { font-family: var(--logo); text-transform: none; letter-spacing: .02em;
-          font-weight: 700; }
-.lema { margin: 8px 0 0; font-family: var(--mono); font-size: 12px; font-weight: 700;
-        letter-spacing: .18em; text-transform: uppercase; }
-
-/* Rótulo monoespaciado, el que lleva la cuadradito delante. */
-.rotulo { font-family: var(--mono); font-size: 11px; font-weight: 700;
-          letter-spacing: .12em; text-transform: uppercase; }
-.dato { font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
-        text-transform: uppercase; color: var(--apagado); }
-
-/* El bastidor: un panel con su cabecera invertida. */
-.bastidor { border: 2px solid var(--tinta); box-shadow: var(--sombra);
-            background: var(--fondo); margin-bottom: 28px; }
-.bastidor > header { display: flex; align-items: center; justify-content: space-between;
-                     gap: 12px; padding: 8px 12px; background: var(--tinta);
-                     color: var(--fondo); }
-.bastidor > header .rotulo, .bastidor > header .dato { color: var(--fondo); }
-.bastidor > header .marca-viva { width: 8px; height: 8px; background: var(--fondo);
-                                 display: inline-block; animation: latir 1.2s steps(1) infinite; }
-@keyframes latir { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-.bastidor .cuerpo { padding: 18px; }
-.bastidor .cuerpo > :first-child { margin-top: 0; }
-.bastidor .cuerpo > :last-child { margin-bottom: 0; }
-
-h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 18px; }
-h2 { font-size: 17px; font-weight: 700; margin: 0 0 12px; }
-p { margin: 0 0 14px; }
-p.nota { color: var(--apagado); font-size: 14px; }
-
-/* Campos. Prefijo a la izquierda y pista a la derecha, como en la maqueta. */
-.campo { margin-bottom: 20px; }
+body.entrar main { max-width: 500px; width: 100%; }
+.portada { text-align: center; margin-bottom: 26px; }
+.portada .logo { font-family: var(--logo); font-size: 38px; font-weight: 700;
+                 letter-spacing: -.02em; line-height: 1; margin: 10px 0 8px; }
+.portada .logo b { display: inline-block; background: var(--tinta); color: var(--papel);
+                   padding: 0 5px; margin-left: 2px; font-weight: inherit; }
+.campo { margin-bottom: 18px; }
 .campo .linea { display: flex; align-items: center; justify-content: space-between;
                 gap: 12px; margin-bottom: 6px; }
-.campo label { font-family: var(--mono); font-size: 11px; font-weight: 700;
-               letter-spacing: .08em; text-transform: uppercase; }
-.caja { position: relative; display: flex; align-items: center; }
-.caja .prefijo { position: absolute; left: 10px; font-family: var(--mono);
-                 font-size: 14px; pointer-events: none; }
-input[type=text], input[type=password], input:not([type]), textarea {
-  width: 100%; padding: 9px 12px; background: var(--fondo); color: var(--tinta);
-  border: 2px solid var(--tinta); font: 15px/1.4 var(--mono); }
-.caja input { padding-left: 30px; }
-textarea { font-size: 13px; resize: vertical; }
-
-/* Botones: macizo para el principal, contorno para el resto. */
-button, .boton {
-  font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .1em;
-  text-transform: uppercase; padding: 9px 14px; cursor: pointer;
-  background: var(--fondo); color: var(--tinta); border: 2px solid var(--tinta); }
-button:active { transform: translate(2px, 2px); }
-button.principal {
-  width: 100%; display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 13px 16px; background: var(--tinta); color: var(--fondo);
-  box-shadow: var(--sombra-boton); }
-button.principal:active { box-shadow: none; }
-button.principal .izq { display: flex; align-items: center; gap: 10px; }
-button.principal i { width: 8px; height: 8px; background: var(--fondo); display: block; }
-
-/* Navegación: pestañas de terminal, y la de ahora en negativo. */
-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      border-bottom: 2px solid var(--tinta); padding-bottom: 14px; margin-bottom: 24px; }
-nav a { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .1em;
-        text-transform: uppercase; text-decoration: none; padding: 7px 11px;
-        border: 2px solid var(--tinta); }
-nav a[aria-current=page] { background: var(--tinta); color: var(--fondo); }
-nav .hueco { flex: 1 1 auto; }
-
-/* Datos en pares. La etiqueta es de máquina, el valor es el dato. */
-dl.pares { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 0; }
-dl.pares dt, dl.pares dd { margin: 0; padding: 11px 0; border-bottom: 1px solid #ffffff33; }
-dl.pares dt { font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
-              text-transform: uppercase; color: var(--apagado); padding-right: 16px; }
-dl.pares dd { font-family: var(--mono); font-size: 15px; font-weight: 700; text-align: right; }
-
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-caption { text-align: left; color: var(--apagado); font-size: 13px; padding-bottom: 10px; }
-th { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .1em;
-     text-transform: uppercase; text-align: left; padding: 9px 10px;
-     background: var(--tinta); color: var(--fondo); }
-td { padding: 9px 10px; border-bottom: 1px solid #ffffff33; vertical-align: top; }
-td form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-td input { min-width: 0; }
-tr[aria-disabled=true] td { color: var(--apagado); }
-/* «No entregado» se ve como lo que es: el aparato NO lo tiene. Los dos
-   estados de entrega son distintos a propósito, y si se vieran igual la
-   pantalla dejaría de decir lo único que tiene que decir. */
-td strong { display: inline-block; background: var(--tinta); color: var(--fondo);
-            padding: 1px 7px; font-family: var(--mono); font-size: 12px; }
-
-/* Avisos. El de error no es rojo: aquí no hay color, hay inversión. */
-.aviso { border: 2px solid var(--tinta); padding: 11px 14px; margin: 0 0 20px;
-         font-family: var(--mono); font-size: 13px; }
-.aviso.malo { background: var(--tinta); color: var(--fondo); font-weight: 700; }
-.aviso ul { margin: 8px 0 0; padding-left: 20px; }
-
-details { border: 2px solid var(--tinta); padding: 12px 14px; }
-summary { font-family: var(--mono); font-size: 12px; font-weight: 700;
-          letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
-pre { overflow-x: auto; font-family: var(--mono); font-size: 12px;
-      border: 1px solid #ffffff4d; padding: 12px; }
-code { font-family: var(--mono); }
-del { color: var(--apagado); }
-
-.pie { margin-top: 32px; text-align: center; font-family: var(--mono); font-size: 11px;
-       font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
-/* La versión NO se pasa a mayúsculas: lleva el commit, y un identificador
-   transformado deja de poder compararse con lo que dice `git log`. */
-.pie .ver { text-transform: none; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
 <body{{if .Entrar}} class="entrar"{{end}}>
+{{if not .Entrar}}
+<div class="barra">
+  <span class="logo">nitr0s</span>
+  <span class="chip"><span class="cuadro"></span><span class="lit">{{.Host}}</span></span>
+  <nav>
+    <a href="/"{{if eq .Titulo "Inicio"}} aria-current="page"{{end}}>Inicio</a>
+    <a href="/listas"{{if eq .Titulo "Lista de la compra"}} aria-current="page"{{end}}>Lista de la compra</a>
+    <a href="/conflictos"{{if eq .Titulo "Conflictos"}} aria-current="page"{{end}}>Conflictos</a>
+    <a href="/bancos"{{if eq .Titulo "Bancos"}} aria-current="page"{{end}}>Bancos</a>
+    <a href="/ajustes"{{if eq .Titulo "Ajustes"}} aria-current="page"{{end}}>Ajustes</a>
+  </nav>
+  <span class="hueco"></span>
+  <span class="chip">Última sinc. <b>{{fecha .UltimaSync}}</b></span>
+  <span class="chip negativo">Xteink · <span class="lit">{{.DeviceID}}</span></span>
+  <button class="chip" id="tema" type="button" aria-pressed="false">Tema</button>
+  <form method="post" action="/logout"><button class="chip" type="submit">Salir</button></form>
+</div>
+<div class="tira">
+  <span class="et cuadro">{{.Titulo}}</span>
+  <span class="sep">/</span>
+  <span class="et tenue">Dataset: <span class="lit">{{.DatasetID}}</span></span>
+  <span class="sep">/</span>
+  <span class="et tenue">Protocolo: v1</span>
+  <span class="hueco"></span>
+  <span class="et tenue">Panel del aparato: 480 × 800 · 1 bit</span>
+</div>
+{{end}}
 <main>
 {{end}}
 
-{{define "marca"}}
-<div class="marca">
-  <div class="tira">
-    <i></i><span class="rotulo">Terminal :: {{.Host}}</span><i></i>
-  </div>
-  <h1 class="logotipo">nitr0<b>S</b></h1>
-  <p class="lema">Dumb phone custom firmware</p>
+{{define "pie"}}
+</main>
+{{if not .Entrar}}
+<div class="pie-pagina">
+  <span class="et"><span class="marca">nitr0S</span> · consola
+    <span class="lit tenue">{{.Version}}</span></span>
+  <span class="et tenue">Arquitectura: <span class="lit">{{.Arch}}</span></span>
 </div>
 {{end}}
-
-{{define "pie"}}
-<p class="pie"><span class="nombre">nitr0S</span> <span class="ver">{{.Version}}</span> · Aitor Trillo Díaz</p>
-</main>
+<script>
+// El interruptor del tema. Guarda la elección: sin guardarla, cada página
+// volvería a lo que diga el sistema y el cambio duraría lo que dura un clic.
+(function () {
+  var b = document.getElementById('tema');
+  if (!b) return;
+  var pon = function (t) {
+    document.documentElement.dataset.tema = t;
+    b.textContent = t === 'oscuro' ? 'Claro' : 'Oscuro';
+    b.setAttribute('aria-pressed', t === 'oscuro' ? 'true' : 'false');
+  };
+  pon(document.documentElement.dataset.tema);
+  b.addEventListener('click', function () {
+    var t = document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';
+    try { localStorage.setItem('nitr0s_tema', t); } catch (e) {}
+    pon(t);
+  });
+})();
+</script>
 </body>
 </html>
 {{end}}

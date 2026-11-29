@@ -1,69 +1,74 @@
 {{template "cabeza" .}}
-{{template "nav.html" .}}
-<h1>Listas</h1>
 {{if .Error}}<p class="aviso malo" role="alert">{{.Error}}</p>{{end}}
 
-<div class="bastidor">
+<div class="marco">
   <header>
-    <span class="rotulo"><i class="marca-viva"></i> [ Añadir ítem ]</span>
-    <span class="dato">Escribe</span>
+    <span class="et cuadro">Lista de la compra</span>
+    <span class="et tenue">[Pendientes: {{.Pendientes}} / {{.Total}}]</span>
   </header>
-  <form class="cuerpo" method="post" action="/listas/crear">
-    <div class="campo" style="margin-bottom:14px">
-      <div class="linea">
-        <label for="texto">01 // Texto del ítem</label>
-        <span class="dato">[Texto]</span>
-      </div>
-      <div class="caja">
-        <span class="prefijo" aria-hidden="true">+</span>
-        <input id="texto" name="texto" required>
-      </div>
+  <form class="dentro" method="post" action="/listas/crear"
+        style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div class="caja" style="flex:1 1 280px">
+      <span class="prefijo" aria-hidden="true">+</span>
+      <input name="texto" required placeholder="Añadir artículo a la lista…"
+             aria-label="Artículo nuevo">
     </div>
-    <button class="principal" type="submit">
-      <span class="izq"><i></i> Añadir</span>
-      <span>&gt;</span>
-    </button>
+    <button class="fuerte" type="submit">Añadir a la lista</button>
   </form>
 </div>
 
 {{if .Filas}}
-<div class="bastidor">
-  <header>
-    <span class="rotulo"><i class="marca-viva"></i> [ Ítems ]</span>
-    <span class="dato">Entregado = el aparato lo tiene</span>
-  </header>
-  <div class="cuerpo">
-    <table>
-      <thead><tr><th>Texto<th>Hecho<th>Entregado<th>Acciones</tr></thead>
-      <tbody>
-      {{range .Filas}}
-        <tr{{if .Borrado}} aria-disabled="true"{{end}}>
-          <td>
-            {{if .Borrado}}<del>{{.Texto}}</del>{{else}}
-            <form method="post" action="/listas/editar">
-              <input type="hidden" name="id" value="{{.Clave}}">
-              <input name="texto" value="{{.Texto}}" aria-label="Texto del ítem">
-              <button type="submit">Guardar</button>
-            </form>
+<div class="rejilla dos">
+  {{range $col := .Columnas}}
+  <div class="marco">
+    <header>
+      <span class="et cuadro">{{$col.Nombre}}</span>
+      <span class="et tenue">{{len $col.Filas}} artículos</span>
+    </header>
+    <div class="dentro">
+      <ul class="articulos">
+        {{range $col.Filas}}
+        <li class="articulo{{if .Hecho}} hecho{{end}}">
+          <form class="editar" method="post" action="/listas/editar">
+            <input type="hidden" name="id" value="{{.Clave}}">
+            {{if .Borrado}}
+              <span class="cuerpo"><span class="nombre"><del>{{.Texto}}</del></span>
+                <span class="et tenue">Borrado</span></span>
+            {{else}}
+              <span class="cuerpo">
+                <input name="texto" value="{{.Texto}}" aria-label="Texto del artículo">
+                <span class="et tenue" style="display:block;margin-top:6px">
+                  {{if .Hecho}}Hecho{{else}}Pendiente{{end}} ·
+                  <span class="entrega{{if not .Entregado}} no{{end}}">{{if .Entregado}}Entregado{{else}}Sin entregar{{end}}</span>
+                </span>
+              </span>
+              <button class="icono" type="submit" title="Guardar el texto">Guardar</button>
             {{end}}
-          </td>
-          <td>{{if .Hecho}}sí{{else}}no{{end}}</td>
-          <td>{{if .Entregado}}sí{{else}}<strong>no</strong>{{end}}</td>
-          <td>
-            {{if not .Borrado}}
+          </form>
+          {{if not .Borrado}}
+          <div class="acciones">
             <form method="post" action="/listas/borrar">
               <input type="hidden" name="id" value="{{.Clave}}">
-              <button type="submit">Borrar</button>
+              <button class="icono" type="submit" title="Borrar el artículo">Borrar</button>
             </form>
-            {{else}}borrado{{end}}
-          </td>
-        </tr>
-      {{end}}
-      </tbody>
-    </table>
+          </div>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+    </div>
+  </div>
+  {{end}}
+</div>
+
+<div class="marco">
+  <div class="dentro">
+    <p class="et tenue" style="margin:0">Lo que cambies aquí llega al Xteink en la
+      próxima sincronización, no antes. Hasta entonces vive solo en la Pi, y por eso
+      cada artículo dice si está entregado.</p>
   </div>
 </div>
 {{else}}
-<p class="aviso">Todavía no hay ningún ítem. Añade el primero con el campo de arriba.</p>
+<p class="aviso">Todavía no hay ningún artículo. Añade el primero con el campo de arriba.</p>
 {{end}}
 {{template "pie" .}}

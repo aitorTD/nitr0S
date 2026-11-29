@@ -201,9 +201,29 @@ en Geist Pixel. Lo que cambia es de qué lado está la tinta.
 Su estilo va **empotrado en la propia página**, no en un fichero aparte. La
 consola se abre muchas veces desde fuera de casa y con mala cobertura, y una
 hoja de estilo que no llega deja la pantalla de entrada irreconocible. Las
-tipografías las sirve la misma Pi, nunca un CDN: además de que sin red no
-llegarían, no hay motivo para que un tercero sepa cuándo alguien administra
-este aparato.
+tipografías las sirve la misma Pi en `/letra/`, nunca un CDN: además de que
+sin red no llegarían, no hay motivo para que un tercero sepa cuándo alguien
+administra este aparato. `/letra/` es el único extremo sin sesión, y tiene que
+serlo: la pantalla de entrada necesita las letras para pintarse y ahí todavía
+no hay sesión.
+
+**Dos temas, una definición.** Claro y oscuro salen del mismo juego de
+variables; lo único que cambia es de qué lado está la tinta. Eso solo es sano
+porque no hay un color de más en ningún sitio: si hubiera acentos, invertir
+los rompería. Arranca con el del sistema y se queda con lo que elijas, guardado
+en el navegador y no en la Pi, porque es de quien mira y no del aparato. El
+tema se decide **antes de pintar**, en un script del `<head>`; decidido al
+final, la página saldría un instante en claro y saltaría a oscuro.
+
+**Lo que la maqueta pinta y la consola no tiene.** Las propuestas enseñan
+wifi, bluetooth, modo avión, refresco del e-ink y su curva LUT, particiones
+OTA, microSD, diagnósticos del RTC, reiniciar y apagar el aparato, un reloj de
+segundos, telemetría de hardware y ocho aplicaciones. Nada de eso existe: la
+Pi no sabe del hardware del Xteink, y el aparato **no acepta órdenes** —se
+conecta él cuando puede—. Un panel lleno de interruptores que no mueven nada
+es peor que un panel corto, así que la consola enseña lo que de verdad puede
+decir: el enlace con el aparato, el registro, la lista, los conflictos, los
+bancos y lo que sabe de sí misma.
 
 ## La versión es un dato, no un adorno
 

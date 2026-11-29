@@ -1,0 +1,99 @@
+{{template "cabeza" .}}
+<div class="rejilla dos">
+
+  <div class="marco">
+    <header>
+      <span class="et cuadro">[01] Apariencia</span>
+      <span class="et tenue">Solo en este navegador</span>
+    </header>
+    <div class="dentro">
+      <div class="pozo">
+        <div class="cab">
+          <span class="et">Tema</span>
+          <span class="et tenue" id="tema-ahora">&mdash;</span>
+        </div>
+        <p class="et tenue" style="margin:0 0 10px">Arranca con el del sistema y se queda
+          con lo que elijas. Se guarda aquí, no en la Pi: es de este navegador, no del
+          aparato.</p>
+        <button class="fuerte ancho" id="tema-grande" type="button">
+          <span class="cuadro">Cambiar tema</span><span>&gt;</span>
+        </button>
+      </div>
+      <dl class="pares">
+        <div><dt>Marca y logo</dt><dd>Geist Pixel</dd></div>
+        <div><dt>Encabezados</dt><dd>Space Grotesk</dd></div>
+        <div><dt>Datos y telemetría</dt><dd>JetBrains Mono</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="marco">
+    <header>
+      <span class="et cuadro">[02] Sincronización</span>
+      <span class="et tenue">Solo lectura</span>
+    </header>
+    <div class="dentro">
+      <div class="pozo">
+        <div class="cab">
+          <span class="et">Guardado en la Pi, no entregado</span>
+          <span class="entrega{{if .Pendientes}} no{{end}}">{{if .Pendientes}}Pendiente{{else}}Al día{{end}}</span>
+        </div>
+        <div class="valor">{{.Pendientes}} operaciones</div>
+      </div>
+      <dl class="pares">
+        <div><dt>Última vez que se conectó</dt><dd>{{fecha .UltimaSync}}</dd></div>
+        <div><dt>Confirmado hasta</dt><dd>lamport {{.AckedThrough}}</dd></div>
+      </dl>
+      <p class="et tenue" style="margin:12px 0 0">No hay botón de «forzar»: manda el
+        aparato, que se conecta cuando puede. Desde aquí no se le puede despertar, y un
+        botón que no hiciera nada sería peor que no tenerlo.</p>
+    </div>
+  </div>
+
+  <div class="marco">
+    <header>
+      <span class="et cuadro">[03] Sistema</span>
+      <span class="et tenue">Esta Pi</span>
+    </header>
+    <div class="dentro">
+      <dl class="pares">
+        <div><dt>Versión</dt><dd class="lit">{{.Version}}</dd></div>
+        <div><dt>Arquitectura</dt><dd class="lit">{{.Arch}}</dd></div>
+        <div><dt>Aparato</dt><dd class="lit">{{.DeviceID}}</dd></div>
+        <div><dt>Conjunto de datos</dt><dd class="lit">{{.DatasetID}}</dd></div>
+        <div><dt>Registro en disco</dt><dd>{{.TamanoDB}}</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="marco">
+    <header>
+      <span class="et cuadro">[04] Sesión</span>
+      <span class="et tenue">Consola</span>
+    </header>
+    <div class="dentro">
+      <p class="et tenue">Quien entra aquí puede dar de alta el móvil y escribir en los
+        datos del aparato. Cerrar la sesión es lo único que esta consola puede apagar.</p>
+      <form method="post" action="/logout">
+        <button class="fuerte ancho" type="submit">
+          <span class="cuadro">Cerrar sesión</span><span>&gt;</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var g = document.getElementById('tema-grande');
+  var ahora = document.getElementById('tema-ahora');
+  var di = function () {
+    ahora.textContent = document.documentElement.dataset.tema === 'oscuro' ? 'Oscuro' : 'Claro';
+  };
+  di();
+  g.addEventListener('click', function () {
+    document.getElementById('tema').click();
+    di();
+  });
+})();
+</script>
+{{template "pie" .}}

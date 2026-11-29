@@ -29,6 +29,8 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"os"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -59,7 +61,9 @@ type Config struct {
 	// enseña en el pie, y es la de verdad: ver una versión en pantalla sirve
 	// para saber qué tienes delante cuando algo falla, y un número escrito a
 	// mano deja de servir para eso en cuanto envejece.
-	Version      string
+	Version string
+	// DBPath es el fichero del registro, solo para poder decir cuánto ocupa.
+	DBPath       string
 	ServerID     uint64
 	Schema       merge.Schema
 	DeviceID     uint64 // el aparato cuyos estados de entrega se muestran
@@ -106,6 +110,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /listas/borrar", c.proteger(c.borrarItem))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
+	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
 	mux.HandleFunc("GET /bancos", c.proteger(c.bancosForm))
 	mux.HandleFunc("POST /bancos", c.proteger(c.bancosPublicar))
 }
@@ -177,14 +182,11 @@ func (c *Consola) panel(w http.ResponseWriter, r *http.Request) {
 	}
 	conf, _ := c.db.Conflicts(1000)
 	ev, _ := c.db.CountEvents()
-	acked, _ := c.db.PeerAcked(c.cfg.DeviceID)
 	visto, _ := c.db.PeerLastSeen(c.cfg.DeviceID)
-
-	var pendientes int
-	for _, op := range ops {
-		if op.AuthorID == c.cfg.ServerID && op.Lamport > acked {
-			pendientes++
-		}
+	pendientes, acked, err := c.sinEntregar()
+	if err != nil {
+		c.fallo(w, err)
+		return
 	}
 	c.render(w, r, "panel.html", map[string]any{
 		"Operaciones":  len(ops),
@@ -195,6 +197,65 @@ func (c *Consola) panel(w http.ResponseWriter, r *http.Request) {
 		"UltimaSync":   visto,
 		"DeviceID":     c.cfg.DeviceID,
 	})
+}
+
+// ajustes enseña lo que esta consola PUEDE decir de sí misma y del enlace con
+// el aparato. Nada de lo que la maqueta pinta sobre el hardware —wifi,
+// bluetooth, microSD, particiones OTA, refresco del e-ink, reiniciar o apagar
+// el aparato— está aquí: la Pi no sabe nada de eso y el aparato no acepta
+// órdenes, se conecta él cuando puede. Un panel lleno de interruptores que no
+// mueven nada es peor que un panel corto.
+func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
+	pendientes, acked, err := c.sinEntregar()
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	c.render(w, r, "ajustes.html", map[string]any{
+		"Pendientes":   pendientes,
+		"AckedThrough": acked,
+		"TamanoDB":     c.tamanoDB(),
+	})
+}
+
+// sinEntregar cuenta lo que el servidor ha escrito y el aparato todavía no ha
+// confirmado, y devuelve también la marca de agua. Vive aquí y no en cada
+// pantalla porque el inicio y los ajustes enseñan EL MISMO número: calculado
+// en dos sitios, acaban discrepando, y un contador que se contradice consigo
+// mismo no sirve para decidir nada.
+func (c *Consola) sinEntregar() (int, uint64, error) {
+	ops, err := c.db.Ops()
+	if err != nil {
+		return 0, 0, err
+	}
+	acked, _ := c.db.PeerAcked(c.cfg.DeviceID)
+	n := 0
+	for _, op := range ops {
+		if op.AuthorID == c.cfg.ServerID && op.Lamport > acked {
+			n++
+		}
+	}
+	return n, acked, nil
+}
+
+// tamanoDB es el registro en disco. Si no se puede medir se dice, en vez de
+// enseñar un cero que parecería un registro vacío.
+func (c *Consola) tamanoDB() string {
+	if c.cfg.DBPath == "" {
+		return "sin medir"
+	}
+	fi, err := os.Stat(c.cfg.DBPath)
+	if err != nil {
+		return "sin medir"
+	}
+	n := float64(fi.Size())
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", n/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.0f kB", n/(1<<10))
+	}
+	return fmt.Sprintf("%.0f B", n)
 }
 
 // --- Listas ------------------------------------------------------------------
@@ -249,8 +310,24 @@ func (c *Consola) listas(w http.ResponseWriter, r *http.Request) {
 		}
 		filas = append(filas, f)
 	}
+	pend := 0
+	for _, f := range filas {
+		if !f.Hecho && !f.Borrado {
+			pend++
+		}
+	}
+	// Dos columnas, como la maqueta. Se parten por la MITAD y no por
+	// categorías: el aparato no tiene categorías, así que inventarlas aquí
+	// sería enseñar una clasificación que no existe en los datos.
+	mitad := (len(filas) + 1) / 2
+	columnas := []map[string]any{
+		{"Nombre": "Columna A", "Filas": filas[:mitad]},
+		{"Nombre": "Columna B", "Filas": filas[mitad:]},
+	}
 	c.render(w, r, "listas.html", map[string]any{
-		"Filas": filas, "Error": r.URL.Query().Get("error"),
+		"Filas": filas, "Columnas": columnas,
+		"Pendientes": pend, "Total": len(filas),
+		"Error": r.URL.Query().Get("error"),
 	})
 }
 
@@ -395,10 +472,11 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 // las dos podrían acabar diciendo cosas distintas.
 var titulos = map[string]string{
 	"login.html":      "Entrar",
-	"panel.html":      "Panel",
-	"listas.html":     "Listas",
+	"panel.html":      "Inicio",
+	"listas.html":     "Lista de la compra",
 	"conflictos.html": "Conflictos",
 	"bancos.html":     "Bancos",
+	"ajustes.html":    "Ajustes",
 }
 
 // render pinta una página. Mete en TODAS la versión y el host, que son de la
@@ -412,6 +490,19 @@ func (c *Consola) render(w http.ResponseWriter, r *http.Request, nombre string, 
 	datos["Version"] = c.cfg.Version
 	datos["Host"] = r.Host
 	datos["Titulo"] = titulos[nombre]
+	datos["Arch"] = runtime.GOOS + "/" + runtime.GOARCH
+	datos["DatasetID"] = c.datasetID
+	if _, hay := datos["DeviceID"]; !hay {
+		datos["DeviceID"] = c.cfg.DeviceID
+	}
+	// La barra de arriba enseña la última sincronización en TODAS las
+	// páginas, así que el dato se busca aquí y no en cada handler. Si falla,
+	// se queda en cero y la plantilla dice «nunca»: una barra que no se pinta
+	// por no poder leer un contador sería peor que un contador sin leer.
+	if _, hay := datos["UltimaSync"]; !hay {
+		visto, _ := c.db.PeerLastSeen(c.cfg.DeviceID)
+		datos["UltimaSync"] = visto
+	}
 	datos["Entrar"] = nombre == "login.html" // la entrada se centra, no lleva nav
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := c.tmpl.ExecuteTemplate(w, nombre, datos); err != nil {

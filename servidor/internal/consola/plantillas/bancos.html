@@ -1,7 +1,4 @@
 {{template "cabeza" .}}
-{{template "nav.html" .}}
-<h1>Bancos de preguntas</h1>
-
 {{if .Ok}}<p class="aviso" role="status">{{.Ok}}</p>{{end}}
 {{if .Errores}}
 <div class="aviso malo" role="alert">
@@ -10,26 +7,21 @@
 </div>
 {{end}}
 
-<p class="nota">El validador es deliberadamente estricto: como gana el dispositivo, un
-dato que esta pantalla aceptara y el aparato rechazara se perdería en silencio en el
-lado que manda.</p>
-
-<div class="bastidor">
+<div class="marco">
   <header>
-    <span class="rotulo"><i class="marca-viva"></i> [ Validar banco ]</span>
-    <span class="dato">[JSON]</span>
+    <span class="et cuadro">Validar banco de preguntas</span>
+    <span class="et tenue">[JSON]</span>
   </header>
-  <form class="cuerpo" method="post" action="/bancos">
-    <div class="campo" style="margin-bottom:14px">
-      <div class="linea">
-        <label for="json">01 // JSON del banco</label>
-        <span class="dato">[Estricto]</span>
-      </div>
+  <form class="dentro" method="post" action="/bancos">
+    <p class="et tenue">El validador es estricto a propósito: como gana el aparato, un
+      dato que esta pantalla aceptara y él rechazara se perdería en silencio en el lado
+      que manda.</p>
+    <div class="campo">
+      <label class="et" for="json">JSON del banco</label>
       <textarea id="json" name="json" rows="18" required>{{.JSON}}</textarea>
     </div>
-    <button class="principal" type="submit">
-      <span class="izq"><i></i> Validar</span>
-      <span>&gt;</span>
+    <button class="fuerte ancho" type="submit">
+      <span class="cuadro">Validar</span><span>&gt;</span>
     </button>
   </form>
 </div>
@@ -49,8 +41,8 @@ lado que manda.</p>
     }
   ]
 }</pre>
-  <p class="nota">El <code>question_id</code> es estable para siempre y <strong>no se
-  reutiliza nunca</strong>, ni después de borrar la pregunta: el progreso de repetición
+  <p class="et tenue">El <code>question_id</code> es estable para siempre y <b>no se
+  reutiliza nunca</b>, ni después de borrar la pregunta: el progreso de repetición
   espaciada va atado a él.</p>
 </details>
 {{template "pie" .}}

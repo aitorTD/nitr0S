@@ -1,6 +1,7 @@
 package consola_test
 
 import (
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -62,9 +63,16 @@ func (f *fix) get(ruta string) (*http.Response, string) {
 		f.t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	b := make([]byte, 1<<20)
-	n, _ := resp.Body.Read(b)
-	return resp, string(b[:n])
+	// El cuerpo ENTERO. Antes se leía con un solo Read a un buffer de 1 MiB,
+	// que devuelve lo que haya llegado en el primer trozo y no el documento:
+	// funcionaba de chiripa mientras las páginas eran diminutas, y dejó de
+	// funcionar en cuanto la consola llevó su hoja de estilo dentro. Un test
+	// que mira media respuesta puede fallar —o pasar— por dónde parta la red.
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return resp, string(b)
 }
 
 func (f *fix) post(ruta string, vals url.Values) (*http.Response, string) {
@@ -74,9 +82,16 @@ func (f *fix) post(ruta string, vals url.Values) (*http.Response, string) {
 		f.t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	b := make([]byte, 1<<20)
-	n, _ := resp.Body.Read(b)
-	return resp, string(b[:n])
+	// El cuerpo ENTERO. Antes se leía con un solo Read a un buffer de 1 MiB,
+	// que devuelve lo que haya llegado en el primer trozo y no el documento:
+	// funcionaba de chiripa mientras las páginas eran diminutas, y dejó de
+	// funcionar en cuanto la consola llevó su hoja de estilo dentro. Un test
+	// que mira media respuesta puede fallar —o pasar— por dónde parta la red.
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return resp, string(b)
 }
 
 func (f *fix) entrar() {
@@ -118,8 +133,8 @@ func TestClaveMalaNoAbreSesion(t *testing.T) {
 func TestSalirCierraLaSesion(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
-	if _, c := f.get("/"); !strings.Contains(c, "Panel") {
-		t.Fatal("debería ver el panel")
+	if _, c := f.get("/"); !strings.Contains(c, "Inicio") {
+		t.Fatal("debería ver la pantalla de inicio")
 	}
 	f.post("/logout", nil)
 	f.cl.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -212,7 +227,7 @@ func TestEstadosDeEntrega(t *testing.T) {
 	f.post("/listas/crear", url.Values{"texto": {"pan"}})
 
 	_, c := f.get("/listas")
-	if !strings.Contains(c, "<strong>no</strong>") {
+	if !strings.Contains(c, "Sin entregar") {
 		t.Fatal("recién escrito, el aparato no lo tiene: debe salir como no entregado")
 	}
 	_, p := f.get("/")
@@ -225,7 +240,7 @@ func TestEstadosDeEntrega(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, c2 := f.get("/listas")
-	if strings.Contains(c2, "<strong>no</strong>") {
+	if strings.Contains(c2, "Sin entregar") {
 		t.Fatal("confirmado por el aparato, debe salir como entregado")
 	}
 	_, p2 := f.get("/")

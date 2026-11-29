@@ -59,6 +59,7 @@ func (c *Consola) RutasAparato(mux *http.ServeMux, dir string, datasetID uint64,
 // directorio web nunca lo deje servido sin querer.
 var letras = map[string]bool{
 	"GeistPixel.woff2":    true,
+	"Geist.woff2":         true,
 	"SpaceGrotesk.woff2":  true,
 	"JetBrainsMono.woff2": true,
 }

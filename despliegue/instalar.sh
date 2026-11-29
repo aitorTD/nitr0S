@@ -34,7 +34,7 @@ if [ -f aparato.html ] && [ -f aparato.wasm ]; then
     # Si faltan, el aparato sigue funcionando dentro del navegador, así que no
     # se aborta la instalación por ellos; se dice y punto.
     for f in sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png \
-             Inter.woff2 JetBrainsMono.woff2 GeistPixel.woff2 Michroma.woff2 SpaceGrotesk.woff2 SpaceMono.woff2 relieve.jpg; do
+             Inter.woff2 JetBrainsMono.woff2 GeistPixel.woff2 Geist.woff2 Michroma.woff2 SpaceGrotesk.woff2 SpaceMono.woff2 relieve.jpg; do
         if [ -f "$f" ]; then
             install -m 0644 "$f" /var/lib/nitr0s/web/
         else

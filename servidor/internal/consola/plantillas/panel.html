@@ -1,35 +1,129 @@
 {{template "cabeza" .}}
-{{template "nav.html" .}}
-<h1>Panel</h1>
+<div class="rejilla tres">
 
-<div class="bastidor">
-  <header>
-    <span class="rotulo"><i class="marca-viva"></i> [ Sincronización · Aparato {{.DeviceID}} ]</span>
-    <span class="dato">Enlace</span>
-  </header>
-  <div class="cuerpo">
-    <dl class="pares">
-      <dt>Última vez que se conectó</dt><dd>{{fecha .UltimaSync}}</dd>
-      <dt>Confirmado por el aparato hasta</dt><dd>lamport {{.AckedThrough}}</dd>
-      <dt>Guardado en la Pi, no entregado</dt><dd>{{.Pendientes}} operaciones</dd>
-    </dl>
-    <p class="nota" style="margin-top:16px">Los dos estados de entrega son distintos a
-    propósito: «guardado en la Pi» no significa «el aparato lo tiene». Mientras el
-    aparato no se conecte, lo que escribas aquí vive solo en la Pi.</p>
+  <div>
+    <div class="marco">
+      <header>
+        <span class="et cuadro">Hora y fecha</span>
+        <span class="et tenue">Del navegador</span>
+      </header>
+      <div class="dentro">
+        <div class="reloj" id="reloj">--:--</div>
+        <p class="et tenue" style="margin:10px 0 0" id="fecha">&nbsp;</p>
+      </div>
+    </div>
+
+    <div class="marco">
+      <header>
+        <span class="et cuadro">Tiempo en Granada</span>
+        <span class="et tenue" id="clima-edad">&mdash;</span>
+      </header>
+      <div class="dentro">
+        <div class="grados">
+          <svg id="clima-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" hidden>
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+          </svg>
+          <span class="num" id="clima-grados">&mdash;</span>
+          <span class="et tenue" id="clima-cond"></span>
+        </div>
+        <p class="et tenue" style="margin:12px 0 0">Lo baja la Pi y se lo pasa al aparato
+          al sincronizar, así que siempre es una copia de hace un rato.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="marco">
+    <header>
+      <span class="et cuadro">Sincronización con el aparato</span>
+      <span class="et tenue"><span class="lit">{{.DeviceID}}</span></span>
+    </header>
+    <div class="dentro">
+      <div class="pozo">
+        <div class="cab">
+          <span class="et">Guardado en la Pi, no entregado</span>
+          <span class="entrega{{if .Pendientes}} no{{end}}">{{if .Pendientes}}Pendiente{{else}}Al día{{end}}</span>
+        </div>
+        <div class="valor">{{.Pendientes}} operaciones</div>
+      </div>
+      <dl class="pares">
+        <div><dt>Última vez que se conectó</dt><dd>{{fecha .UltimaSync}}</dd></div>
+        <div><dt>Confirmado por el aparato hasta</dt><dd>lamport {{.AckedThrough}}</dd></div>
+      </dl>
+      <p class="et tenue" style="margin:12px 0 0">Los dos estados son distintos a
+        propósito: «guardado en la Pi» no significa «el aparato lo tiene». Mientras no se
+        conecte, lo que escribas aquí vive solo en la Pi.</p>
+    </div>
+  </div>
+
+  <div class="marco">
+    <header>
+      <span class="et cuadro">Contenido</span>
+      <span class="et tenue">Registro de operaciones</span>
+    </header>
+    <div class="dentro">
+      <dl class="pares">
+        <div><dt>Operaciones en el registro</dt><dd>{{.Operaciones}}</dd></div>
+        <div><dt>Conflictos sin revisar</dt><dd>{{.Conflictos}}</dd></div>
+        <div><dt>Eventos recibidos</dt><dd>{{.Eventos}}</dd></div>
+      </dl>
+      {{if .Conflictos}}
+      <p style="margin:14px 0 0"><a href="/conflictos"><button class="fuerte ancho" type="button">
+        <span class="cuadro">Revisar conflictos</span><span>&gt;</span></button></a></p>
+      {{end}}
+    </div>
   </div>
 </div>
 
-<div class="bastidor">
-  <header>
-    <span class="rotulo"><i class="marca-viva"></i> [ Contenido ]</span>
-    <span class="dato">Registro</span>
-  </header>
-  <div class="cuerpo">
-    <dl class="pares">
-      <dt>Operaciones en el registro</dt><dd>{{.Operaciones}}</dd>
-      <dt>Conflictos sin revisar</dt><dd>{{.Conflictos}}</dd>
-      <dt>Eventos recibidos</dt><dd>{{.Eventos}}</dd>
-    </dl>
-  </div>
-</div>
+<script>
+// La hora la pone el navegador: la Pi no sabe en qué huso estás mirando.
+(function () {
+  var DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  var MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var dos = function (n) { return String(n).padStart(2, '0'); };
+  function pinta() {
+    var t = new Date();
+    document.getElementById('reloj').textContent = dos(t.getHours()) + ':' + dos(t.getMinutes());
+    var d = DIAS[t.getDay()];
+    document.getElementById('fecha').textContent =
+      d.charAt(0).toUpperCase() + d.slice(1) + ', ' + t.getDate() + ' ' +
+      MESES[t.getMonth()] + ' ' + t.getFullYear();
+  }
+  pinta();
+  setInterval(pinta, 30000);
+})();
+
+// El clima sale del mismo sitio que el del aparato: /aparato/tiempo.
+(function () {
+  var ICONOS = {
+    nube: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z',
+    lluvia: 'M17.5 15H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9ZM8 18l-1 3M12 18l-1 3M16 18l-1 3',
+    sol: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6 6.4 6.4M17.6 17.6l1.8 1.8M4.6 19.4 6.4 17.6M17.6 6.4l1.8-1.8'
+  };
+  function edad(medido) {
+    var h = Math.floor((Date.now() / 1000 - medido) / 3600);
+    if (h < 2) return 'Reciente';
+    if (h < 24) return 'Hace ' + h + ' h';
+    var d = Math.floor(h / 24);
+    return d === 1 ? 'De ayer' : 'Hace ' + d + ' días';
+  }
+  fetch('/aparato/tiempo', { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('sin clima');
+    return r.json();
+  }).then(function (c) {
+    var svg = document.getElementById('clima-icono');
+    svg.firstElementChild.setAttribute('d', ICONOS[c.icono] || ICONOS.nube);
+    svg.hidden = false;
+    document.getElementById('clima-grados').textContent = c.grados + '°C';
+    document.getElementById('clima-cond').textContent =
+      c.condicion + (typeof c.humedad === 'number' ? ' · ' + c.humedad + '%' : '');
+    document.getElementById('clima-edad').textContent = edad(c.medido_en);
+  }).catch(function () {
+    // Sin clima no se inventa ninguno: se dice que no hay.
+    document.getElementById('clima-grados').textContent = 'Sin dato';
+    document.getElementById('clima-edad').textContent = 'No disponible';
+  });
+})();
+</script>
 {{template "pie" .}}

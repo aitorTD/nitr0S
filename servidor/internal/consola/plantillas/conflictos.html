@@ -1,24 +1,21 @@
 {{template "cabeza" .}}
-{{template "nav.html" .}}
-<h1>Conflictos</h1>
-
 {{if .Conflictos}}
-<p class="nota">Estas ediciones se perdieron al fusionar. No se descartan en silencio:
-aquí está lo que se escribió, lo que quedó y por qué.</p>
-<div class="bastidor">
+<div class="marco">
   <header>
-    <span class="rotulo"><i class="marca-viva"></i> [ Ediciones perdidas ]</span>
-    <span class="dato">Sin revisar</span>
+    <span class="et cuadro">Ediciones perdidas al fusionar</span>
+    <span class="et tenue">{{len .Conflictos}} sin revisar</span>
   </header>
-  <div class="cuerpo">
+  <div class="dentro">
+    <p class="et tenue">No se descartan en silencio: aquí está lo que se escribió, lo que
+      quedó y por qué.</p>
     <table>
-      <thead><tr><th>Cuándo<th>Ítem<th>Campo<th>Se intentó<th>Quedó<th>Por qué<th></tr></thead>
+      <thead><tr><th>Cuándo<th>Artículo<th>Campo<th>Se intentó<th>Quedó<th>Por qué<th></tr></thead>
       <tbody>
       {{range .Conflictos}}
         <tr>
           <td>{{fecha .CreatedAt}}</td>
-          <td>{{.Entity.CreatorID}}-{{.Entity.CreatorSeq}}</td>
-          <td>{{.FieldID}}</td>
+          <td class="lit">{{.Entity.CreatorID}}-{{.Entity.CreatorSeq}}</td>
+          <td class="lit">{{.FieldID}}</td>
           <td>{{texto .LoserValue}}</td>
           <td>{{texto .WinnerVal}}</td>
           <td>{{.Reason}}</td>
