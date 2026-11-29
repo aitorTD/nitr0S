@@ -4,71 +4,86 @@
 <div class="marco">
   <header>
     <span class="et cuadro">Lista de la compra</span>
-    <span class="et tenue">[Pendientes: {{.Pendientes}} / {{.Total}}]</span>
+    <span class="et tenue">
+      {{if .Filas}}{{.Desde}}–{{.Hasta}} de {{.Total}} · {{end}}{{.Pendientes}} pendientes
+      {{if .SinEntregar}} · {{.SinEntregar}} sin entregar{{end}}
+    </span>
   </header>
-  <form class="dentro" method="post" action="/listas/crear"
-        style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <div class="caja" style="flex:1 1 280px">
-      <span class="prefijo" aria-hidden="true">+</span>
-      <input name="texto" required placeholder="Añadir artículo a la lista…"
-             aria-label="Artículo nuevo">
-    </div>
-    <button class="fuerte" type="submit">Añadir a la lista</button>
-  </form>
-</div>
 
-{{if .Filas}}
-<div class="rejilla dos">
-  {{range $col := .Columnas}}
-  <div class="marco">
-    <header>
-      <span class="et cuadro">{{$col.Nombre}}</span>
-      <span class="et tenue">{{len $col.Filas}} artículos</span>
-    </header>
-    <div class="dentro">
-      <ul class="articulos">
-        {{range $col.Filas}}
-        <li class="articulo{{if .Hecho}} hecho{{end}}">
+  <!-- Añadir es la primera fila del mismo marco, no un marco aparte: su
+       cabecera repetía la cuenta de abajo y costaba medio centenar de píxeles
+       de los pocos que tiene una pantalla de móvil. -->
+  <form class="dentro anadir" method="post" action="/listas/crear">
+    <div class="caja">
+      <span class="prefijo" aria-hidden="true">+</span>
+      <input name="texto" required placeholder="Artículo nuevo…" aria-label="Artículo nuevo">
+    </div>
+    <button class="fuerte" type="submit">Añadir</button>
+  </form>
+
+  {{if .Filas}}
+  <div class="dentro">
+    <ul class="articulos">
+      {{range .Filas}}
+      <li class="articulo{{if .Hecho}} hecho{{end}}{{if .Borrado}} fuera{{end}}">
+        {{if .Borrado}}
+          <span class="estado" aria-hidden="true">&times;</span>
+          <span class="nombre"><del>{{.Texto}}</del></span>
+          <span class="et tenue">Borrado</span>
+        {{else}}
           <form class="editar" method="post" action="/listas/editar">
             <input type="hidden" name="id" value="{{.Clave}}">
-            {{if .Borrado}}
-              <span class="cuerpo"><span class="nombre"><del>{{.Texto}}</del></span>
-                <span class="et tenue">Borrado</span></span>
-            {{else}}
-              <span class="cuerpo">
-                <input name="texto" value="{{.Texto}}" aria-label="Texto del artículo">
-                <span class="et tenue" style="display:block;margin-top:6px">
-                  {{if .Hecho}}Hecho{{else}}Pendiente{{end}} ·
-                  <span class="entrega{{if not .Entregado}} no{{end}}">{{if .Entregado}}Entregado{{else}}Sin entregar{{end}}</span>
-                </span>
-              </span>
-              <button class="icono" type="submit" title="Guardar el texto">Guardar</button>
-            {{end}}
+            <span class="estado" title="{{if .Hecho}}Hecho en el aparato{{else}}Pendiente{{end}}"
+                  aria-hidden="true">{{if .Hecho}}&#10003;{{else}}&#9633;{{end}}</span>
+            <input name="texto" value="{{.Texto}}" aria-label="Texto del artículo">
+            <button class="icono guardar" type="submit">Guardar</button>
           </form>
-          {{if not .Borrado}}
-          <div class="acciones">
-            <form method="post" action="/listas/borrar">
-              <input type="hidden" name="id" value="{{.Clave}}">
-              <button class="icono" type="submit" title="Borrar el artículo">Borrar</button>
-            </form>
-          </div>
+          {{if and (not .Entregado) $.MarcarEntrega}}
+            <span class="entrega no" title="El aparato todavía no lo tiene">Sin entregar</span>
           {{end}}
-        </li>
+          <form class="quitar" method="post" action="/listas/borrar">
+            <input type="hidden" name="id" value="{{.Clave}}">
+            <button class="icono" type="submit" title="Borrar «{{.Texto}}»"
+                    aria-label="Borrar {{.Texto}}">&times;</button>
+          </form>
         {{end}}
-      </ul>
-    </div>
+      </li>
+      {{end}}
+    </ul>
+  </div>
+
+  {{if gt .Paginas 1}}
+  <nav class="paginas" aria-label="Páginas de la lista">
+    {{if .HayAnterior}}
+      <a class="et" href="/listas?p={{.Anterior}}{{if .VerBorrados}}&amp;borrados=1{{end}}" rel="prev">&lsaquo; Anterior</a>
+    {{else}}<span class="et inerte">&lsaquo; Anterior</span>{{end}}
+    <span class="et tenue">Página {{.Pagina}} de {{.Paginas}}</span>
+    {{if .HaySiguiente}}
+      <a class="et" href="/listas?p={{.Siguiente}}{{if .VerBorrados}}&amp;borrados=1{{end}}" rel="next">Siguiente &rsaquo;</a>
+    {{else}}<span class="et inerte">Siguiente &rsaquo;</span>{{end}}
+  </nav>
+  {{end}}
+  {{else}}
+  <div class="dentro">
+    <p class="tenue" style="margin:0">
+      {{if .Borrados}}Todo lo que había está borrado.
+      {{else}}Todavía no hay ningún artículo. Añade el primero con el campo de arriba.{{end}}
+    </p>
   </div>
   {{end}}
 </div>
 
 <div class="marco">
   <div class="dentro">
-    <p class="et tenue" style="margin:0">Lo que cambies aquí llega al Xteink en la
-      próxima sincronización, no antes. Hasta entonces vive solo en la Pi, y por eso
-      cada artículo dice si está entregado.</p>
+    <p class="et tenue" style="margin:0">
+      Lo que cambies aquí llega al Xteink en la próxima sincronización, no antes.
+      Hasta entonces vive solo en la Pi.
+      {{if .Borrados}}
+        · Hay {{.Borrados}} {{if eq .Borrados 1}}artículo borrado{{else}}artículos borrados{{end}}:
+        {{if .VerBorrados}}<a href="/listas">ocultarlos</a>{{else}}<a href="/listas?borrados=1">verlos</a>{{end}}.
+        Un borrado no se va del registro —sin él los dos lados no convergen—, solo de esta lista.
+      {{end}}
+    </p>
   </div>
 </div>
-{{else}}
-<p class="aviso">Todavía no hay ningún artículo. Añade el primero con el campo de arriba.</p>
-{{end}}
 {{template "pie" .}}

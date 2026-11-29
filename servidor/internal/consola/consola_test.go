@@ -1,6 +1,7 @@
 package consola_test
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -177,9 +178,24 @@ func TestCrearEditarYBorrarEmitenOperaciones(t *testing.T) {
 	}
 
 	f.post("/listas/borrar", url.Values{"id": {id}})
+	// Un borrado SE VA de la lista: una lista de la compra que sigue
+	// enseñando lo que ya tachaste estorba para ir a comprar.
 	_, c := f.get("/listas")
-	if !strings.Contains(c, "<del>") {
-		t.Fatal("un borrado debería mostrarse tachado, no desaparecer: es un valor, no una ausencia")
+	if strings.Contains(c, "leche entera") {
+		t.Fatal("un artículo borrado no debe seguir en la lista")
+	}
+	if !strings.Contains(c, "borrado") {
+		t.Fatal("y la página tiene que decir que los hay, no esconderlos sin más")
+	}
+	// Pero no desaparece del sistema: sigue estando y se puede ver.
+	_, v := f.get("/listas?borrados=1")
+	if !strings.Contains(v, "leche entera") {
+		t.Fatal("el borrado debe seguir ahí al pedirlo: es un valor, no una ausencia")
+	}
+	// Y mirar los borrados no puede hacer reaparecer las insignias de entrega:
+	// un borrado no está ni entregado ni sin entregar, así que no cuenta.
+	if strings.Contains(v, "entrega no") {
+		t.Fatal("ver los borrados no debe encender la insignia en todos los demás")
 	}
 
 	// Y el borrado es una operación más, no una fila que se va.
@@ -226,9 +242,14 @@ func TestEstadosDeEntrega(t *testing.T) {
 	f.entrar()
 	f.post("/listas/crear", url.Values{"texto": {"pan"}})
 
+	// Con TODO sin entregar lo dice la cabecera una vez y las filas se quedan
+	// limpias: repetir la misma insignia en cada fila no distingue nada.
 	_, c := f.get("/listas")
-	if !strings.Contains(c, "Sin entregar") {
-		t.Fatal("recién escrito, el aparato no lo tiene: debe salir como no entregado")
+	if !strings.Contains(c, "1 sin entregar") {
+		t.Fatalf("recién escrito, el aparato no lo tiene y hay que decirlo:\n%s", c)
+	}
+	if strings.Contains(c, "entrega no") {
+		t.Fatal("si todo está sin entregar, la insignia por artículo sobra")
 	}
 	_, p := f.get("/")
 	if !strings.Contains(p, "2 operaciones") {
@@ -240,7 +261,7 @@ func TestEstadosDeEntrega(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, c2 := f.get("/listas")
-	if strings.Contains(c2, "Sin entregar") {
+	if strings.Contains(c2, "sin entregar") {
 		t.Fatal("confirmado por el aparato, debe salir como entregado")
 	}
 	_, p2 := f.get("/")
@@ -287,5 +308,61 @@ func TestLosConflictosSeVenYSePuedenMarcar(t *testing.T) {
 	f.post("/conflictos/visto", url.Values{"id": {strconv.FormatInt(cs[0].ID, 10)}})
 	if _, c2 := f.get("/conflictos"); !strings.Contains(c2, "No hay ningún conflicto") {
 		t.Fatal("marcado como visto debería desaparecer de la lista")
+	}
+}
+
+// --- Paginación ---------------------------------------------------------------
+//
+// En una lista de la compra se mira "lo que queda", con el móvil en la mano
+// delante de la estantería. Para eso hace falta saber dónde estás y poder
+// volver; un rollo sin fin no lo da.
+func TestLaListaSePagina(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	const n = consola.PorPagina + 3
+	for i := 0; i < n; i++ {
+		f.post("/listas/crear", url.Values{"texto": {fmt.Sprintf("cosa-%02d", i)}})
+	}
+
+	_, p1 := f.get("/listas")
+	if !strings.Contains(p1, "cosa-00") {
+		t.Fatal("la primera página debe empezar por el primero")
+	}
+	if strings.Contains(p1, fmt.Sprintf("cosa-%02d", n-1)) {
+		t.Fatalf("la primera página no debe traer los %d de golpe", n)
+	}
+	if !strings.Contains(p1, "Página 1 de 2") {
+		t.Fatalf("la página debe decir dónde estás:\n%s", p1)
+	}
+
+	_, p2 := f.get("/listas?p=2")
+	if !strings.Contains(p2, fmt.Sprintf("cosa-%02d", n-1)) {
+		t.Fatal("el último artículo tiene que estar en la segunda página")
+	}
+	if strings.Contains(p2, "cosa-00") {
+		t.Fatal("la segunda página no debe repetir la primera")
+	}
+
+	// Una página fuera de rango no puede dar una pantalla en blanco ni un
+	// error: se queda en el extremo, que es lo que esperaría cualquiera.
+	if _, c := f.get("/listas?p=99"); !strings.Contains(c, "Página 2 de 2") {
+		t.Fatal("una página de más debe quedarse en la última")
+	}
+	if _, c := f.get("/listas?p=-4"); !strings.Contains(c, "Página 1 de 2") {
+		t.Fatal("una página de menos debe quedarse en la primera")
+	}
+}
+
+// Una columna, no dos. Partir la lista por la mitad en "columna A" y
+// "columna B" obligaba a leer en zigzag y a buscar en dos sitios.
+func TestLaListaVaEnUnaSolaColumna(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	f.post("/listas/crear", url.Values{"texto": {"leche"}})
+	_, c := f.get("/listas")
+	for _, prohibido := range []string{"Columna A", "Columna B", "rejilla dos"} {
+		if strings.Contains(c, prohibido) {
+			t.Fatalf("la lista no debe partirse en columnas, y sale %q", prohibido)
+		}
 	}
 }

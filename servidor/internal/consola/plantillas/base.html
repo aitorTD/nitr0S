@@ -163,24 +163,97 @@ button.ancho { width: 100%; display: flex; align-items: center;
                justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: 13px; }
 button.icono { padding: 6px 9px; font-size: 13px; line-height: 1; }
 
+/* --- En el móvil, menos cabecera y más lista ------------------------------- */
+/*
+   Medido en un iPhone 13: la barra, los chips y la tira se comían 680 px de
+   los 664 de pantalla, así que antes del primer artículo ya había que
+   arrastrar. La consola se usa de pie delante de la estantería; lo que tiene
+   que caber es la lista, no el membrete.
+
+   La tira —dataset, protocolo, medidas del panel— desaparece: su primer dato
+   es el nombre de la página, que ya está resaltado en la barra, y el resto es
+   material de consulta que se mira sentado y está también en Ajustes.
+*/
+@media (max-width: 700px) {
+  .barra { padding: 7px 12px; gap: 7px; }
+  .barra .logo { font-size: 17px; }
+  .barra nav { gap: 5px; }
+  .barra nav a { padding: 5px 8px; font-size: 11px; }
+  .chip { padding: 3px 7px; font-size: 9px; gap: 5px; }
+  .tira { display: none; }
+  main { padding: 12px; }
+  h1 { font-size: 20px; margin-bottom: 12px; }
+  .marco { margin-bottom: 12px; }
+  .marco > header { padding: 6px 10px; }
+  .marco .dentro { padding: 10px; }
+  .marco > header .et { font-size: 12px; }
+}
+
 /* --- Artículos ------------------------------------------------------------ */
+/*
+   UNA columna y UNA línea por artículo. Antes cada uno era su propia caja con
+   borde y sombra, con el texto en un renglón y «pendiente · sin entregar» en
+   otro: 109 px de alto, tres por pantalla de móvil, y los botones colgando por
+   debajo del centro del campo porque el cuerpo tenía dos renglones y ellos uno.
+   Ahora la caja es el `.marco` que los contiene y cada artículo es una fila
+   separada por una raya, igual que `dl.pares`: el mismo idioma, un tercio del
+   alto y todo en la misma línea base.
+*/
 ul.articulos { list-style: none; margin: 0; padding: 0; }
-li.articulo { display: flex; align-items: center; gap: 12px; padding: 11px 12px;
-              border: 2px solid var(--tinta); box-shadow: var(--sombra-s);
-              background: var(--base); margin-bottom: 10px; }
-li.articulo:last-child { margin-bottom: 0; }
-li.articulo .cuerpo { flex: 1 1 auto; min-width: 0; }
-li.articulo .nombre { font-family: var(--titulo); font-size: 17px; font-weight: 700;
-                      text-transform: uppercase; overflow-wrap: anywhere; }
-li.articulo .acciones { display: flex; gap: 6px; flex: 0 0 auto; }
-li.articulo .acciones form { margin: 0; }
+li.articulo { display: flex; align-items: center; gap: 10px;
+              padding: 5px 6px; border-bottom: 1px solid var(--raya); }
+li.articulo:last-child { border-bottom: 0; }
+li.articulo .nombre { font-family: var(--titulo); font-size: 15px; font-weight: 700;
+                      text-transform: uppercase; overflow-wrap: anywhere;
+                      flex: 1 1 auto; min-width: 0; }
+li.articulo .editar { display: flex; gap: 8px; align-items: center; flex: 1 1 auto;
+                      margin: 0; min-width: 0; }
+li.articulo .quitar { margin: 0; flex: 0 0 auto; }
+li.articulo input { padding: 5px 9px; border-color: transparent; background: transparent; }
+li.articulo input:hover { border-color: var(--raya); }
+li.articulo input:focus { border-color: var(--tinta); background: var(--base); }
+
+/* El estado va delante, en una casilla del ancho de siempre: así todas las
+   filas empiezan en la misma columna aunque unas estén hechas y otras no. */
+li.articulo .estado { flex: 0 0 18px; text-align: center; font-family: var(--mono);
+                      font-size: 14px; line-height: 1; color: var(--tenue); }
+
+/* «Guardar» solo cuando estás editando. Tenerlo siempre era la mitad del alto
+   de la fila y un botón que casi nunca se pulsa. */
+li.articulo .guardar { display: none; }
+li.articulo .editar:focus-within .guardar { display: inline-block; }
+
+/* Borrar está, pero no grita: el aspa sola, y el recuadro cuando vas a por él.
+   Diez recuadros idénticos bajando por el borde derecho pesan más que la
+   lista entera. */
+li.articulo .quitar button { border-color: transparent; color: var(--tenue);
+                             padding: 5px 8px; font-size: 15px; }
+li.articulo:hover .quitar button, li.articulo .quitar button:focus {
+  border-color: var(--tinta); color: var(--tinta); }
+
 li.articulo.hecho { background: var(--tinta); color: var(--papel); }
 li.articulo.hecho .nombre { text-decoration: line-through; }
+li.articulo.hecho .estado { color: var(--papel); }
+li.articulo.hecho input { color: var(--papel); }
+li.articulo.hecho input:focus { color: var(--tinta); }
 li.articulo.hecho button { background: var(--tinta); color: var(--papel);
                            border-color: var(--papel); }
 li.articulo.hecho .tenue { color: var(--papel); opacity: .75; }
-li.articulo .editar { display: flex; gap: 8px; align-items: center; flex: 1 1 auto;
-                      margin: 0; min-width: 0; }
+li.articulo.fuera .estado, li.articulo.fuera .nombre { color: var(--tenue); }
+
+/* Añadir: una sola línea, el campo manda y el botón ocupa lo justo. Va dentro
+   del mismo marco que la lista y la separa una raya, no otra caja. */
+form.anadir { display: flex; gap: 10px; align-items: center;
+              border-bottom: 2px solid var(--tinta); }
+form.anadir .caja { flex: 1 1 auto; min-width: 0; }
+
+/* Paginación. */
+nav.paginas { display: flex; align-items: center; justify-content: space-between;
+              gap: 10px; padding: 8px 12px; border-top: 2px solid var(--tinta); }
+nav.paginas a, nav.paginas .inerte { text-decoration: none; padding: 6px 10px;
+                                     border: 2px solid var(--tinta); }
+nav.paginas .inerte { border-color: var(--raya); color: var(--tenue); }
+nav.paginas a:hover { background: var(--tinta); color: var(--papel); }
 
 /* El estado de entrega, que es lo que de verdad importa en esta consola. */
 .entrega { display: inline-block; padding: 2px 7px; border: 2px solid var(--tinta);

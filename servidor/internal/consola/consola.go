@@ -280,13 +280,23 @@ func (c *Consola) estado(r *http.Request) (*merge.Set, uint64, error) {
 	return set, acked, err
 }
 
+// PorPagina es cuántos artículos trae una página de la lista.
+//
+// La lista de la compra se mira con el móvil en la mano delante de la
+// estantería, así que lo que importa es cuántos caben sin arrastrar. Con la
+// fila compacta son diez; con la fila de dos renglones que había antes, tres.
+const PorPagina = 10
+
 func (c *Consola) listas(w http.ResponseWriter, r *http.Request) {
 	set, acked, err := c.estado(r)
 	if err != nil {
 		c.fallo(w, err)
 		return
 	}
+	verBorrados := r.URL.Query().Get("borrados") == "1"
+
 	var filas []fila
+	var nBorrados, nVivos, nPendientes, nSinEntregar int
 	for _, e := range set.Entities() {
 		if e.Type != TipoItem {
 			continue
@@ -308,26 +318,71 @@ func (c *Consola) listas(w http.ResponseWriter, r *http.Request) {
 		if e.CreateOp != nil && e.CreateOp.AuthorID == c.cfg.ServerID && e.CreateOp.Lamport > acked {
 			f.Entregado = false
 		}
+		if f.Borrado {
+			nBorrados++
+			// Un borrado es un valor y se queda en el registro para siempre,
+			// porque sin él los dos lados no convergen. Pero eso es asunto del
+			// registro, no de esta pantalla: una lista de la compra que sigue
+			// enseñando lo que ya tachaste estorba para ir a comprar. Se
+			// esconde, no se pierde: ahí abajo está el enlace para verlos.
+			if !verBorrados {
+				continue
+			}
+		} else {
+			nVivos++
+			if !f.Hecho {
+				nPendientes++
+			}
+			if !f.Entregado {
+				nSinEntregar++
+			}
+		}
 		filas = append(filas, f)
 	}
-	pend := 0
-	for _, f := range filas {
-		if !f.Hecho && !f.Borrado {
-			pend++
-		}
+
+	// Paginación, no un rollo sin fin: en una lista de la compra se mira "lo
+	// que queda", y para eso hace falta saber dónde estás y poder volver.
+	paginas := (len(filas) + PorPagina - 1) / PorPagina
+	if paginas == 0 {
+		paginas = 1
 	}
-	// Dos columnas, como la maqueta. Se parten por la MITAD y no por
-	// categorías: el aparato no tiene categorías, así que inventarlas aquí
-	// sería enseñar una clasificación que no existe en los datos.
-	mitad := (len(filas) + 1) / 2
-	columnas := []map[string]any{
-		{"Nombre": "Columna A", "Filas": filas[:mitad]},
-		{"Nombre": "Columna B", "Filas": filas[mitad:]},
+	p, _ := strconv.Atoi(r.URL.Query().Get("p"))
+	if p < 1 {
+		p = 1
 	}
+	if p > paginas {
+		p = paginas
+	}
+	ini := (p - 1) * PorPagina
+	fin := ini + PorPagina
+	if fin > len(filas) {
+		fin = len(filas)
+	}
+
 	c.render(w, r, "listas.html", map[string]any{
-		"Filas": filas, "Columnas": columnas,
-		"Pendientes": pend, "Total": len(filas),
-		"Error": r.URL.Query().Get("error"),
+		"Filas":      filas[ini:fin],
+		"Pendientes": nPendientes,
+		"Total":      len(filas),
+		"Borrados":   nBorrados,
+		// La insignia de entrega por artículo solo se pinta cuando distingue.
+		// Si TODO está sin entregar, repetirla diez veces no dice nada: lo
+		// dice una vez la cabecera y las filas se quedan limpias.
+		//
+		// Se compara contra los artículos VIVOS, no contra las filas de la
+		// página: un borrado no está ni entregado ni sin entregar, y contarlo
+		// hacía que al mirar los borrados reaparecieran todas las insignias.
+		"MarcarEntrega": nSinEntregar > 0 && nSinEntregar < nVivos,
+		"SinEntregar":   nSinEntregar,
+		"VerBorrados":   verBorrados,
+		"Pagina":        p,
+		"Paginas":       paginas,
+		"Anterior":      p - 1,
+		"Siguiente":     p + 1,
+		"HayAnterior":   p > 1,
+		"HaySiguiente":  p < paginas,
+		"Desde":         ini + 1,
+		"Hasta":         fin,
+		"Error":         r.URL.Query().Get("error"),
 	})
 }
 
