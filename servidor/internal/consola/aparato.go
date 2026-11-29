@@ -38,12 +38,48 @@ func (c *Consola) RutasAparato(mux *http.ServeMux, dir string, datasetID uint64,
 	c.datasetID = datasetID
 	c.tiempoSrv = clima
 
+	// Las tipografías van SIN sesión, y es la única excepción de todo
+	// /aparato/. La pantalla de entrada las necesita para pintarse, y en la
+	// pantalla de entrada todavía no hay sesión: servidas detrás de la
+	// cookie, el navegador pedía la letra, le contestaba una redirección al
+	// formulario y la consola se dibujaba con la del sistema. Una tipografía
+	// no es un dato de nadie —son ficheros OFL públicos— así que no hay nada
+	// que proteger, y la lista es cerrada: solo estos nombres.
+	mux.HandleFunc("GET /letra/{fichero}", c.letra)
 	mux.HandleFunc("GET /aparato/credenciales", c.proteger(c.credenciales))
 	mux.HandleFunc("GET /aparato/tiempo", c.proteger(c.tiempo))
 	mux.HandleFunc("GET /aparato/{fichero...}", c.proteger(c.estatico))
 	mux.HandleFunc("GET /aparato", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/aparato/", http.StatusSeeOther)
 	})
+}
+
+// Las únicas tipografías que se sirven sin sesión: las que usa la consola.
+// Cerrada a mano y no por extensión, para que meter un fichero en el
+// directorio web nunca lo deje servido sin querer.
+var letras = map[string]bool{
+	"GeistPixel.woff2":    true,
+	"SpaceGrotesk.woff2":  true,
+	"JetBrainsMono.woff2": true,
+}
+
+func (c *Consola) letra(w http.ResponseWriter, r *http.Request) {
+	nombre := filepath.Base(r.PathValue("fichero"))
+	if c.webDir == "" || !letras[nombre] {
+		http.NotFound(w, r)
+		return
+	}
+	datos, err := os.ReadFile(filepath.Join(c.webDir, nombre))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "font/woff2")
+	// Son inmutables mientras no cambie el despliegue, y el despliegue cambia
+	// la página entera: guardarlas un año de caché ahorra una petición en
+	// cada visita a la consola.
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	_, _ = w.Write(datos)
 }
 
 func (c *Consola) credenciales(w http.ResponseWriter, r *http.Request) {
