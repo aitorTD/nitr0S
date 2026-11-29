@@ -366,3 +366,111 @@ func TestLaListaVaEnUnaSolaColumna(t *testing.T) {
 		}
 	}
 }
+
+// --- Recordatorios desde la web ----------------------------------------------
+//
+// Se escriben aquí porque solo la consola tiene teclado, que es la misma razón
+// por la que el texto de la compra se escribe aquí. Y se marcan aquí mientras
+// el aparato no sepa pintarlos: si no, lo que escriba un agente no lo podría
+// completar nadie.
+
+func TestCrearRecordatorioConYSinHora(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+
+	f.post("/recordatorios/crear", url.Values{"texto": {"Llamar al taller"}})
+	f.post("/recordatorios/crear", url.Values{
+		"texto": {"Medicamento"}, "cuando": {"2026-12-24T09:00"}})
+
+	// La hora se enseña DENTRO del campo editable, no como texto aparte: la
+	// fila se edita en el sitio, así que lo que se busca es su «value».
+	_, c := f.get("/recordatorios")
+	for _, q := range []string{"Llamar al taller", "Medicamento", `value="2026-12-24T09:00"`} {
+		if !strings.Contains(c, q) {
+			t.Errorf("debería verse %q:\n%s", q, c)
+		}
+	}
+	if !strings.Contains(c, "2 pendientes de 2") {
+		t.Error("la cabecera debe contar los pendientes")
+	}
+
+	// La hora viaja como entero de ocho bytes, no como texto: es lo que hace
+	// que el C del aparato y el Go del servidor den el mismo resultado.
+	ops, _ := f.db.Ops()
+	var horas int
+	for _, op := range ops {
+		if op.EntityType == consola.TipoRecordatorio && op.FieldID == consola.CampoCuando {
+			horas++
+			if len(op.Value) != 8 {
+				t.Errorf("la hora debe ocupar 8 bytes y ocupa %d", len(op.Value))
+			}
+		}
+	}
+	if horas != 1 {
+		t.Errorf("solo uno lleva hora, y se escribieron %d", horas)
+	}
+}
+
+// Un recordatorio sin texto no se crea, y no deja nada a medias en el registro.
+func TestUnRecordatorioSinTextoNoSeCrea(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	// El aviso viaja en la redirección, así que se mira la respuesta del POST
+	// y no un GET posterior, que ya no lo lleva.
+	_, c := f.post("/recordatorios/crear", url.Values{"texto": {"   "}})
+	if ops, _ := f.db.Ops(); len(ops) != 0 {
+		t.Fatalf("no debería haber escrito nada, y hay %d operaciones", len(ops))
+	}
+	if !strings.Contains(c, "sin texto") {
+		t.Errorf("y tiene que decir por qué:\n%s", c)
+	}
+}
+
+// Una hora que no se entiende se rechaza entera: un recordatorio con una fecha
+// inventada es peor que uno sin fecha.
+func TestUnaHoraIlegibleNoCreaNada(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	f.post("/recordatorios/crear", url.Values{
+		"texto": {"Médico"}, "cuando": {"el martes"}})
+	if ops, _ := f.db.Ops(); len(ops) != 0 {
+		t.Fatalf("no debería haber escrito nada, y hay %d operaciones", len(ops))
+	}
+}
+
+func TestMarcarEditarYBorrarUnRecordatorio(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	f.post("/recordatorios/crear", url.Values{"texto": {"Pagar el recibo"}})
+	id := "1-1"
+
+	f.post("/recordatorios/hecho", url.Values{"id": {id}, "hecho": {"1"}})
+	if _, c := f.get("/recordatorios"); !strings.Contains(c, "0 pendientes de 1") {
+		t.Error("marcado, no debería quedar ninguno pendiente")
+	}
+	f.post("/recordatorios/hecho", url.Values{"id": {id}, "hecho": {"0"}})
+	if _, c := f.get("/recordatorios"); !strings.Contains(c, "1 pendientes de 1") {
+		t.Error("desmarcado, debería volver a estar pendiente")
+	}
+
+	// Editar puede añadir una hora que antes no estaba...
+	f.post("/recordatorios/editar", url.Values{
+		"id": {id}, "texto": {"Pagar el recibo del agua"}, "cuando": {"2026-12-02T10:30"}})
+	_, c := f.get("/recordatorios")
+	if !strings.Contains(c, "Pagar el recibo del agua") ||
+		!strings.Contains(c, `value="2026-12-02T10:30"`) {
+		t.Fatalf("la edición no se ve:\n%s", c)
+	}
+	// ...y quitarla, que es escribir vacío y no dejar de escribir: si no, el
+	// campo no cambiaría de versión y el cambio no viajaría.
+	f.post("/recordatorios/editar", url.Values{
+		"id": {id}, "texto": {"Pagar el recibo del agua"}, "cuando": {""}})
+	if _, c := f.get("/recordatorios"); strings.Contains(c, "2026-12-02T10:30") {
+		t.Error("quitar la hora debe quitarla de verdad")
+	}
+
+	f.post("/recordatorios/borrar", url.Values{"id": {id}})
+	if _, c := f.get("/recordatorios"); strings.Contains(c, "Pagar el recibo") {
+		t.Error("el borrado debe salir de la lista")
+	}
+}

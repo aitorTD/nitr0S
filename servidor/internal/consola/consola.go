@@ -119,6 +119,10 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /listas/editar", c.proteger(c.editarItem))
 	mux.HandleFunc("POST /listas/borrar", c.proteger(c.borrarItem))
 	mux.HandleFunc("GET /recordatorios", c.proteger(c.recordatorios))
+	mux.HandleFunc("POST /recordatorios/crear", c.proteger(c.crearRecordatorio))
+	mux.HandleFunc("POST /recordatorios/editar", c.proteger(c.editarRecordatorio))
+	mux.HandleFunc("POST /recordatorios/hecho", c.proteger(c.marcarRecordatorio))
+	mux.HandleFunc("POST /recordatorios/borrar", c.proteger(c.borrarRecordatorio))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
@@ -587,9 +591,14 @@ func (c *Consola) recordatorios(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type recordatorio struct {
-		Clave, Texto, Cuando string
-		Hecho                bool
-		DeAgente             bool
+		Clave, Texto string
+		// La hora, en el formato que quiere <input type="datetime-local">. No
+		// hay una segunda versión «bonita» para enseñar: la fila se edita en
+		// el sitio, así que el campo ES la vista, y dos formatos del mismo
+		// dato son dos sitios que pueden discrepar.
+		Cuando   string
+		Hecho    bool
+		DeAgente bool
 	}
 	var filas []recordatorio
 	pendientes := 0
@@ -606,7 +615,7 @@ func (c *Consola) recordatorios(w http.ResponseWriter, r *http.Request) {
 		}
 		if v, ok := e.Field(CampoCuando); ok && len(v) == 8 {
 			f.Cuando = time.Unix(int64(binary.BigEndian.Uint64(v)), 0).Local().
-				Format("2006-01-02 15:04")
+				Format("2006-01-02T15:04")
 		}
 		if !f.Hecho {
 			pendientes++
@@ -615,7 +624,139 @@ func (c *Consola) recordatorios(w http.ResponseWriter, r *http.Request) {
 	}
 	c.render(w, r, "recordatorios.html", map[string]any{
 		"Filas": filas, "Pendientes": pendientes, "Total": len(filas),
+		"Error": r.URL.Query().Get("error"),
 	})
+}
+
+// --- Escribir recordatorios desde la consola ---------------------------------
+//
+// La hora se escribe aquí y no en el aparato por la misma razón que el texto:
+// solo la consola tiene teclado. El aparato pondrá el «hecho» cuando sepa
+// pintarlos; hasta entonces también se marca aquí, porque si no, lo que
+// escriba un agente no lo puede completar nadie.
+
+// horaDeFormulario convierte lo que da un <input type="datetime-local"> en
+// segundos desde la época. Vacío es «sin hora», que es un estado válido: un
+// recordatorio sin hora es una nota, y una nota sirve.
+//
+// Se interpreta en la hora LOCAL de la Pi a propósito: quien escribe «las
+// nueve» quiere decir las nueve de aquí, no UTC.
+func horaDeFormulario(v string) ([]byte, bool, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return nil, false, nil
+	}
+	t, err := time.ParseInLocation("2006-01-02T15:04", v, time.Local)
+	if err != nil {
+		return nil, false, err
+	}
+	var b [8]byte
+	binary.BigEndian.PutUint64(b[:], uint64(t.Unix()))
+	return b[:], true, nil
+}
+
+func (c *Consola) aRecordatorios(w http.ResponseWriter, r *http.Request, err string) {
+	destino := "/recordatorios"
+	if err != "" {
+		destino += "?error=" + url.QueryEscape(err)
+	}
+	http.Redirect(w, r, destino, http.StatusSeeOther)
+}
+
+func (c *Consola) crearRecordatorio(w http.ResponseWriter, r *http.Request) {
+	texto := strings.TrimSpace(r.FormValue("texto"))
+	if texto == "" {
+		c.aRecordatorios(w, r, "un recordatorio sin texto no es un recordatorio")
+		return
+	}
+	hora, hay, err := horaDeFormulario(r.FormValue("cuando"))
+	if err != nil {
+		c.aRecordatorios(w, r, "esa hora no se entiende")
+		return
+	}
+	seq, err := c.db.NextCreatorSeq(c.cfg.ServerID)
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	e := opfmt.EntityID{CreatorID: c.cfg.ServerID, CreatorSeq: seq}
+	if err := c.emitir(opfmt.OpCreate, e, TipoRecordatorio, 0, nil); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	if err := c.emitir(opfmt.OpSetField, e, TipoRecordatorio, CampoTexto, []byte(texto)); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	if hay {
+		if err := c.emitir(opfmt.OpSetField, e, TipoRecordatorio, CampoCuando, hora); err != nil {
+			c.fallo(w, err)
+			return
+		}
+	}
+	c.aRecordatorios(w, r, "")
+}
+
+func (c *Consola) editarRecordatorio(w http.ResponseWriter, r *http.Request) {
+	e, err := parseClave(r.FormValue("id"))
+	if err != nil {
+		c.aRecordatorios(w, r, "identificador no válido")
+		return
+	}
+	texto := strings.TrimSpace(r.FormValue("texto"))
+	if texto == "" {
+		c.aRecordatorios(w, r, "un recordatorio sin texto no es un recordatorio")
+		return
+	}
+	if err := c.emitir(opfmt.OpSetField, e, TipoRecordatorio, CampoTexto, []byte(texto)); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	hora, hay, err := horaDeFormulario(r.FormValue("cuando"))
+	if err != nil {
+		c.aRecordatorios(w, r, "esa hora no se entiende")
+		return
+	}
+	// Quitar la hora es escribir un valor vacío, no dejar de escribir: el
+	// campo tiene que cambiar de versión para que el cambio viaje.
+	if !hay {
+		hora = nil
+	}
+	if err := c.emitir(opfmt.OpSetField, e, TipoRecordatorio, CampoCuando, hora); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	c.aRecordatorios(w, r, "")
+}
+
+func (c *Consola) marcarRecordatorio(w http.ResponseWriter, r *http.Request) {
+	e, err := parseClave(r.FormValue("id"))
+	if err != nil {
+		c.aRecordatorios(w, r, "identificador no válido")
+		return
+	}
+	v := byte(0)
+	if r.FormValue("hecho") == "1" {
+		v = 1
+	}
+	if err := c.emitir(opfmt.OpSetField, e, TipoRecordatorio, CampoHecho, []byte{v}); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	c.aRecordatorios(w, r, "")
+}
+
+func (c *Consola) borrarRecordatorio(w http.ResponseWriter, r *http.Request) {
+	e, err := parseClave(r.FormValue("id"))
+	if err != nil {
+		c.aRecordatorios(w, r, "identificador no válido")
+		return
+	}
+	if err := c.emitir(opfmt.OpDelete, e, TipoRecordatorio, campoBorrado, []byte{1}); err != nil {
+		c.fallo(w, err)
+		return
+	}
+	c.aRecordatorios(w, r, "")
 }
 
 func (c *Consola) conflictos(w http.ResponseWriter, r *http.Request) {

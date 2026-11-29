@@ -1,37 +1,71 @@
 {{template "cabeza" .}}
+{{if .Error}}<p class="aviso malo" role="alert">{{.Error}}</p>{{end}}
 
 <div class="marco">
   <header>
     <span class="et cuadro">Recordatorios</span>
     <span class="et tenue">{{.Pendientes}} pendientes de {{.Total}}</span>
   </header>
+
+  <form class="dentro anadir" method="post" action="/recordatorios/crear">
+    <div class="caja">
+      <span class="prefijo" aria-hidden="true">+</span>
+      <input name="texto" required placeholder="Qué hay que recordar…" aria-label="Recordatorio nuevo">
+    </div>
+    <input class="cuando" type="datetime-local" name="cuando" aria-label="Cuándo (opcional)">
+    <button class="fuerte" type="submit">Añadir</button>
+  </form>
+
   {{if .Filas}}
   <div class="dentro">
     <ul class="articulos">
       {{range .Filas}}
       <li class="articulo{{if .Hecho}} hecho{{end}}">
-        <span class="estado" aria-hidden="true">{{if .Hecho}}&#10003;{{else}}&#9633;{{end}}</span>
-        <span class="nombre">{{.Texto}}</span>
-        {{if .Cuando}}<span class="et tenue">{{.Cuando}}</span>{{end}}
-        {{if .DeAgente}}<span class="entrega">de un agente</span>{{end}}
+        <!-- La casilla es un botón de verdad: marcar es una acción, no un
+             adorno, y en un div con onClick el tabulador no entra. -->
+        <form class="marcar" method="post" action="/recordatorios/hecho">
+          <input type="hidden" name="id" value="{{.Clave}}">
+          <input type="hidden" name="hecho" value="{{if .Hecho}}0{{else}}1{{end}}">
+          <button class="icono casilla" type="submit"
+                  title="{{if .Hecho}}Desmarcar{{else}}Marcar como hecho{{end}}"
+                  aria-label="{{if .Hecho}}Desmarcar{{else}}Marcar{{end}} {{.Texto}}"
+                  >{{if .Hecho}}&#10003;{{else}}&#9633;{{end}}</button>
+        </form>
+
+        <form class="editar" method="post" action="/recordatorios/editar">
+          <input type="hidden" name="id" value="{{.Clave}}">
+          <input name="texto" value="{{.Texto}}" aria-label="Texto del recordatorio">
+          <input class="cuando" type="datetime-local" name="cuando" value="{{.Cuando}}"
+                 aria-label="Cuándo">
+          <button class="icono guardar" type="submit">Guardar</button>
+        </form>
+
+        {{if .DeAgente}}<span class="entrega" title="Lo escribió un escritor de fuera">agente</span>{{end}}
+
+        <form class="quitar" method="post" action="/recordatorios/borrar">
+          <input type="hidden" name="id" value="{{.Clave}}">
+          <button class="icono" type="submit" title="Borrar «{{.Texto}}»"
+                  aria-label="Borrar {{.Texto}}">&times;</button>
+        </form>
       </li>
       {{end}}
     </ul>
   </div>
   {{else}}
   <div class="dentro">
-    <p class="tenue" style="margin:0">Todavía no hay ninguno. Los escribe un agente
-      por <code>/v1/agente/recordatorios</code>; esta consola aún no tiene formulario.</p>
+    <p class="tenue" style="margin:0">Todavía no hay ninguno. Añade el primero con el
+      campo de arriba, o deja que lo dicte un agente.</p>
   </div>
   {{end}}
 </div>
 
 <div class="marco">
   <div class="dentro">
-    <p class="et tenue" style="margin:0">El aparato todavía no sabe pintarlos: la
-      tarjeta de la portada está hecha pero su app no existe. Esto se ve aquí desde el
-      primer día a propósito, porque dejar que un agente escriba en un sitio que nadie
-      puede mirar sería escribir a ciegas.</p>
+    <p class="et tenue" style="margin:0">La hora se escribe aquí y no en el aparato por
+      la misma razón que el texto: solo la consola tiene teclado. Un recordatorio sin
+      hora es una nota, y una nota sirve. · El aparato todavía no sabe pintarlos: la
+      tarjeta de la portada está hecha y su app no existe, así que de momento el
+      «hecho» también se marca desde aquí.</p>
   </div>
 </div>
 {{template "pie" .}}

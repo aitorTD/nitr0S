@@ -220,7 +220,7 @@ no pasó nada.
 | | |
 | --- | --- |
 | Escribir ajustes del aparato | Son suyos (`owner: device`). Lo que escribiera un agente lo pisaría el aparato en la siguiente sincronización, así que ofrecerlo sería prometer algo que no pasa. |
-| Ver los recordatorios en el aparato | Se pueden escribir y se ven en la consola, pero el aparato todavía no sabe pintarlos: la tarjeta de la portada está hecha y su app no existe. |
+| Ver los recordatorios en el aparato | Se escriben desde el agente y desde la consola, y se ven en la consola, pero el aparato todavía no sabe pintarlos: la tarjeta de la portada está hecha y su app no existe. Mientras tanto el «hecho» también se marca desde la web, porque si no nadie podría completar lo que dicte un agente. |
 | Crear listas | El tipo de entidad «lista» está en la tabla de propiedad pero no lo usa nadie todavía; hoy un artículo lleva el nombre de su lista en un campo. |
 
 ---

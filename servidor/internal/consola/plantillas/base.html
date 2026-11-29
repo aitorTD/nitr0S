@@ -255,6 +255,28 @@ li.articulo.hecho button { background: var(--tinta); color: var(--papel);
 li.articulo.hecho .tenue { color: var(--papel); opacity: .75; }
 li.articulo.fuera .estado, li.articulo.fuera .nombre { color: var(--tenue); }
 
+/* El campo de hora. Ocupa lo suyo y no se estira: el que manda en la fila es
+   el texto. En una pantalla estrecha la fila se parte en dos renglones antes
+   que apretar los dos campos hasta que no quepa ninguno. */
+input.cuando { flex: 0 0 auto; width: auto; min-width: 0; padding: 5px 8px;
+               font-size: 12px; color: var(--tenue); }
+input.cuando:focus { color: var(--tinta); }
+@media (max-width: 700px) {
+  li.articulo .editar { flex-wrap: wrap; }
+  li.articulo .editar input[name=texto] { flex: 1 1 100%; }
+  form.anadir { flex-wrap: wrap; }
+  form.anadir .caja { flex: 1 1 100%; }
+}
+
+/* La casilla de un recordatorio: un botón de verdad, no un adorno. */
+li.articulo .marcar { margin: 0; flex: 0 0 auto; }
+li.articulo .marcar button.casilla { border-color: transparent; padding: 4px 7px;
+                                     font-size: 15px; line-height: 1; }
+li.articulo:hover .marcar button.casilla,
+li.articulo .marcar button.casilla:focus { border-color: var(--raya); }
+li.articulo.hecho .marcar button.casilla { background: var(--tinta); color: var(--papel);
+                                           border-color: var(--papel); }
+
 /* Añadir: una sola línea, el campo manda y el botón ocupa lo justo. Va dentro
    del mismo marco que la lista y la separa una raya, no otra caja. */
 form.anadir { display: flex; gap: 10px; align-items: center;
