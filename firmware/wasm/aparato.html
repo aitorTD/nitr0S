@@ -1186,6 +1186,66 @@ async function credenciales() {
 //
 // Y se dice QUÉ HACER, con el sitio al que ir: «entra en la consola» obliga a
 // saber que la consola es la raíz de este mismo servidor.
+// --- ¿Soy la copia que el servidor sirve? ------------------------------------
+//
+// Esto existe por un fallo real: un móvil abría /aparato/ y veía una versión de
+// hacía semanas —otras apps, otros nombres, otros avisos— mientras el ordenador
+// veía la buena. El trabajador de servicio tenía guardado un armazón viejo y lo
+// servía, y nada en la pantalla decía que eso estaba pasando.
+//
+// La pregunta se le hace a /hello, y es la pieza clave: /hello NO lo intercepta
+// el trabajador de servicio —solo toca /aparato/—, así que la respuesta viene
+// del servidor y no de la caché. Preguntárselo a una ruta de /aparato/ sería
+// preguntarle a la caché si la caché está al día.
+//
+// La versión de la página y la del binario las estampa el MISMO despliegue, así
+// que si no coinciden es que lo que se está ejecutando no es lo que hay en la
+// Pi.
+async function comprobarSiSoyVieja() {
+  let j;
+  try {
+    const r = await fetch('/hello', { cache: 'no-store' });
+    if (!r.ok) return;
+    j = await r.json();
+  } catch (e) {
+    return;  // sin red no se sabe, y no saber no es motivo para tocar nada
+  }
+  const suya = j && j.web_version;
+  // Un servidor que no dice su versión —uno viejo— no es motivo para purgar:
+  // no saber y saber que no coinciden son cosas distintas.
+  if (!suya || suya === VERSION) return;
+
+  // Se purga UNA vez por versión del servidor y por pestaña. Si tras purgar
+  // seguimos siendo viejos, recargar otra vez sería un bucle: entonces se dice
+  // y se para, que es lo único honesto que queda.
+  let yaPurgado = null;
+  try { yaPurgado = sessionStorage.getItem('nitr0s_purga'); } catch (e) { /* privado */ }
+  if (yaPurgado === suya) {
+    mensajeFijo = 'esta copia es la ' + VERSION + ' y el servidor sirve la ' + suya +
+                  '; ciérrala del todo y vuelve a abrirla';
+    avisoEnlace = '';
+    avisar();
+    return;
+  }
+  try { sessionStorage.setItem('nitr0s_purga', suya); } catch (e) { /* privado */ }
+
+  // Se tira TODO lo guardado del armazón y se quita el trabajador de servicio.
+  // Quitarlo también, y no solo vaciar su caché, porque el que está instalado
+  // puede ser de una versión con otras reglas: el que sirve la página desde la
+  // caché en vez de pedirla a la red es justamente un trabajador viejo.
+  try {
+    if (window.caches) {
+      for (const k of await caches.keys()) await caches.delete(k);
+    }
+    if (navigator.serviceWorker) {
+      for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
+    }
+  } catch (e) {
+    console.error('nitr0S: no se pudo limpiar la copia vieja', e);
+  }
+  location.reload();
+}
+
 function sinSesion() {
   mensajeFijo = 'sin sesión · toca aquí para entrar en la consola';
   avisoEnlace = '/login';
@@ -1461,6 +1521,9 @@ async function armazonDistinto(c) {
   // viene después es el temporizador y el aviso de volver a la app, o sea, lo
   // único que puede recuperar la sincronización. Que el reintento dependiera de
   // que el primer intento no fallara era el fallo al revés.
+  // Lo PRIMERO: si esta copia no es la que el servidor sirve, se purga y se
+  // recarga, y lo que venga detrás ya será de la versión buena.
+  await comprobarSiSoyVieja();
   await sincronizar('arranque');
   window.__listo = true;
   setInterval(() => sincronizar('periódico'), 120000);

@@ -33,6 +33,10 @@ type Config struct {
 	DatasetID uint64
 	Schema    merge.Schema
 	Now       func() time.Time // inyectable para las pruebas
+	// Version es la del binario, estampada en el despliegue, y por tanto la
+	// misma que lleva dentro el aparato para el móvil que este servidor sirve:
+	// los dos salen de la misma copia.
+	Version string
 }
 
 type Server struct {
@@ -108,6 +112,13 @@ type helloBody struct {
 	DatasetID   uint64   `json:"dataset_id"`
 	UpdatePath  string   `json:"update_path"`
 	FirmwareVer string   `json:"firmware_version,omitempty"`
+	// WebVer es la versión del aparato para el móvil que ESTE servidor sirve.
+	// Está aquí, y no en una ruta de /aparato/, porque /hello no lo toca el
+	// trabajador de servicio: es la única forma de que una copia guardada vieja
+	// pueda enterarse de que es vieja. Preguntárselo a una ruta que el propio
+	// trabajador intercepta sería preguntarle a la caché si la caché está al
+	// día.
+	WebVer string `json:"web_version,omitempty"`
 }
 
 // hello va sin autenticar a propósito: es lo primero que un aparato con el
@@ -120,6 +131,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		ProtoVer:   wire.SupportedVersions(),
 		DatasetID:  s.cfg.DatasetID,
 		UpdatePath: "/update",
+		WebVer:     s.cfg.Version,
 	})
 }
 

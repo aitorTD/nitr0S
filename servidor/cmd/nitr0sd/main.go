@@ -116,6 +116,7 @@ func run(o opciones) error {
 
 	mux := api.New(h, api.Config{
 		ServerID: o.serverID, DatasetID: o.datasetID, Schema: esquemaV1,
+		Version: version,
 	}).Routes()
 	cons, err := consola.New(h, consola.Config{
 		Version: version, DBPath: o.dbPath,
