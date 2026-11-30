@@ -85,6 +85,24 @@ apunta los patrones en vez de servirlos y compara las dos listas, porque esa
 grieta ya se abrió una vez —los bancos se registraron a mano y se quedaron
 fuera de lo que `salud` contaba, así que se podían publicar y nadie lo decía.
 
+## Por qué la API del agente es la única parte pública
+
+La consola y la app del móvil se sirven **solo en la tailnet** (Serve, puerto
+443). La API del agente se sirve además **en internet** (Funnel, puerto 8443,
+y solo la ruta `/v1/agente`).
+
+No es una asimetría caprichosa: el agente entra desde fuera —vive en un reloj,
+no en la tailnet— así que su puerta tiene que ser pública. Lo que no tiene que
+serlo es todo lo demás, y por eso se publica la ruta y no el servidor.
+
+Para el agente, la URL base es entonces:
+
+```
+https://<tu-nombre>.ts.net:8443/v1/agente
+```
+
+El puerto importa: en el 443 esa ruta no se llega desde fuera.
+
 ## El token
 
 Se da de alta en **Ajustes › Escritores de fuera**: se escribe el nombre y se

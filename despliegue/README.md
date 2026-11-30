@@ -83,18 +83,54 @@ permisos 0600, que es el fichero que va a la **tarjeta del aparato** —esa es l
 otra tarjeta, la del Xteink, que todavía no sirve de nada porque no hay
 firmware.
 
-## 5. Exponerlo con Tailscale Funnel
+## 5. Exponerlo con Tailscale
 
-El servicio escucha **solo en loopback** a propósito: quien lo expone es
-Funnel, y el autenticador es el HMAC y no el TLS, porque el TLS termina en
-Funnel y no en la Pi.
+El servicio escucha **solo en loopback** a propósito. Quien pone el TLS es
+Tailscale, y el autenticador es el HMAC y no el TLS, porque el TLS termina
+fuera de la Pi.
+
+Y hay **dos puertas distintas**, que es lo que conviene tener claro antes de
+tocar nada:
+
+| | Puerto | Qué expone | Quién llega |
+| --- | --- | --- | --- |
+| **Serve** | 443 | `/` — la consola y `/aparato/` | **Solo la tailnet** |
+| **Funnel** | 8443 | `/v1/agente` | **Todo internet** |
 
 ```sh
-tailscale funnel --bg 8080
-tailscale funnel status
+tailscale serve --bg 8080                               # la consola, en la tailnet
+tailscale funnel --bg --set-path=/v1/agente 8080        # solo la API del agente, pública
+tailscale funnel status                                 # ver cómo está
 ```
 
-De ahí sale el nombre `https://<algo>.ts.net` que va en `-provision-url`.
+El reparto es deliberado: **el agente entra desde fuera** —Instinct vive en un
+reloj, no en la tailnet— así que su API tiene que ser pública, y se publica
+**solo ella**. La consola y la app del móvil no tienen por qué estarlo: son
+tuyas y tus aparatos están en tu tailnet.
+
+### Consecuencia: el móvil necesita Tailscale encendido
+
+Es el síntoma que más despista, porque parece un fallo de la app:
+
+> El ordenador entra y el móvil no, con «Safari no puede establecer una
+> conexión segura».
+
+No es la app ni es el servidor. El ordenador está en la tailnet y le resuelve a
+la IP interna; el móvil, con Tailscale apagado, sale a internet y en el 443
+público no hay nada. **Con Tailscale encendido en el móvil, entra.**
+
+`tailscale status` lo dice de un vistazo: si el móvil sale en la lista, es un
+nodo de la tailnet y solo hay que tenerlo conectado.
+
+### Si lo quieres abierto sin Tailscale
+
+```sh
+tailscale funnel --bg 443
+```
+
+Piénsalo antes: eso publica **la consola entera** en internet, y entonces lo
+único que la protege es la contraseña. Mientras sea solo para tu móvil, la
+tailnet es mejor puerta —no hay nada que adivinar desde fuera.
 
 ## Qué hace el servicio
 
