@@ -12,6 +12,7 @@
 
 #include "../nucleo/almacen.h"
 #include "../nucleo/lanzador.h"
+#include "../apps/registro.h"
 #include "pbm.h"
 
 #include "../nucleo/panel.h"
@@ -36,7 +37,6 @@ static uint64_t ahora_us(void) {
 }
 
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
-static char g_arena[3][4096];
 static uint8_t g_log[64 * 1024];
 static n0_contabilidad_t g_contab;
 static n0_arbitro_t g_arbitro;
@@ -117,13 +117,10 @@ int guion_ejecutar(const char *dir) {
     n0_arbitro_init(&g_arbitro, &g_contab, ahora_us);
     n0_lanzador_arbitro(&l, &g_arbitro);
     n0_arbitro_despertar(&g_arbitro, N0_DESPERTAR_BOTON);
-    const n0_app_t *apps[3] = {&n0_app_listas, &n0_app_tests, &n0_app_estado};
-    for (int i = 0; i < 3; i++) {
-        n0_carga_t c = n0_cargar(&l, apps[i], g_arena[i], sizeof(g_arena[i]));
-        if (c != N0_CARGA_OK) {
-            fprintf(stderr, "no se pudo cargar %s: %s\n", apps[i]->id, n0_carga_str(c));
-            return 1;
-        }
+    int cargadas = n0_registrar_apps(&l);
+    if (cargadas != n0_apps_n()) {
+        fprintf(stderr, "solo se cargaron %d de %d apps\n", cargadas, n0_apps_n());
+        return 1;
     }
 
     const paso_t GUION[] = {

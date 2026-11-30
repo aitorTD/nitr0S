@@ -166,7 +166,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 const n0_app_t n0_app_tests = {
     .api_required = 1,
     .id = "tests",
-    .nombre = "Tests",
+    .nombre = "Tests UNED",
     .capacidades = N0_CAP_STORE | N0_CAP_SYNC_STATUS | N0_CAP_TIME_STATUS,
     .al_arrancar = arrancar,
     .al_evento = evento,

@@ -9,6 +9,7 @@
 #include "../nucleo/arbitro.h"
 #include "../nucleo/sinc.h"
 #include "../nucleo/lanzador.h"
+#include "../apps/registro.h"
 #include "../nucleo/render.h"
 
 static int fallos = 0;
@@ -718,6 +719,62 @@ static void test_etiquetas_caben(void) {
     }
 }
 
+
+// --- La pantalla principal enseña las ocho del diseño ------------------------
+//
+// El orden de la tabla del registro ES la posición de cada icono en la
+// rejilla, así que si se mueve una línea se mueve un icono. Esta prueba fija
+// cuáles son y en qué orden, para que mover una sea una decisión y no un
+// descuido.
+static void test_las_ocho_apps_del_diseno(void) {
+    static const char *ESPERADAS[8] = {
+        "tests", "listas", "tareas", "noticias",
+        "horario", "clima", "estado", "pomodoro",
+    };
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    int n = n0_registrar_apps(&l);
+    COMPRUEBA(n == 8, "tenían que cargarse las ocho apps, se cargaron %d", n);
+    COMPRUEBA(n0_apps_n() == 8, "n0_apps_n() dice %d", n0_apps_n());
+    for (int i = 0; i < n && i < 8; i++) {
+        COMPRUEBA(strcmp(l.apps[i].app->id, ESPERADAS[i]) == 0,
+                  "la app %d tenía que ser %s y es %s", i, ESPERADAS[i], l.apps[i].app->id);
+    }
+    // N0_MAX_APPS tiene que dar para las ocho: si no, la última se cae en
+    // silencio y la rejilla enseña siete sin que nadie lo pida.
+    COMPRUEBA(N0_MAX_APPS >= 8, "N0_MAX_APPS es %d y hacen falta 8", N0_MAX_APPS);
+}
+
+// Una app prevista se abre, dice qué va a ser y dice que no está. Lo que NO
+// hace es fallar: un icono que al pulsarlo da una pantalla de error enseña un
+// fallo donde lo que hay es una cosa por hacer.
+static void test_una_app_prevista_se_abre_y_lo_dice(void) {
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    n0_registrar_apps(&l);
+
+    n0_err_t e = n0_abrir(&l, "pomodoro", true);
+    COMPRUEBA(e == N0_OK, "abrir una app prevista dio %s", n0_err_codigo(e));
+
+    n0_lienzo_t lz;
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    const n0_vista_t *v = n0_ultima_vista();
+    COMPRUEBA(!v->desbordado, "la vista de una app prevista se desbordó");
+
+    bool dice_el_nombre = false, dice_que_no_esta = false, tiene_atras = false;
+    for (int i = 0; i < v->n; i++) {
+        const n0_nodo_t *nd = &v->nodos[i];
+        if (nd->a && strcmp(nd->a, "Pomodoro") == 0) dice_el_nombre = true;
+        if (nd->c && strcmp(nd->c, "Todavía no está hecha.") == 0) dice_que_no_esta = true;
+        if (nd->tipo == N0_NODO_ACCION && nd->accion == N0_ACT_ATRAS) tiene_atras = true;
+    }
+    COMPRUEBA(dice_el_nombre, "la pantalla no dice de qué app es");
+    COMPRUEBA(dice_que_no_esta, "la pantalla no dice que la app todavía no está");
+    COMPRUEBA(tiene_atras, "no se puede volver atrás desde una app prevista");
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -740,6 +797,8 @@ int main(void) {
     test_el_texto_no_se_sale();
     test_modo_sin_barra();
     test_presupuesto_de_memoria();
+    test_las_ocho_apps_del_diseno();
+    test_una_app_prevista_se_abre_y_lo_dice();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }

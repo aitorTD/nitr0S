@@ -84,7 +84,13 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 const n0_app_t n0_app_estado = {
     .api_required = 1,
     .id = "estado",
-    .nombre = "Estado",
+    // «Ajustes» y no «Estado»: es la baldosa que el diseño pone ahí, y lo que
+    // esta app enseña —batería, sincronización, reloj y último fallo— es
+    // exactamente lo que se busca al abrir los ajustes de un aparato. El id
+    // sigue siendo «estado», porque el id es del sistema y el nombre es de la
+    // pantalla; cambiar el id obligaría a tocar el guion y las capturas por
+    // una palabra.
+    .nombre = "Ajustes",
     .capacidades = N0_CAP_POWER_READ | N0_CAP_SYNC_STATUS | N0_CAP_SYNC_FORCE |
                    N0_CAP_DIAG | N0_CAP_TIME_STATUS,
     .al_arrancar = arrancar,

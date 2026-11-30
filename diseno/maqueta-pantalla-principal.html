@@ -1,0 +1,164 @@
+<!DOCTYPE html><html class="h-full" lang="es"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>nitr0S - Pantalla de Inicio</title>
+<!-- Tailwind CSS v3 CDN with plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts: Inter & JetBrains Mono for authentic high-density e-paper typography -->
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&amp;family=Inter:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Pixelify+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF9F5',
+            'paper-dark': '#EFECE6',
+            ink: '#111111',
+            'ink-muted': '#555555',
+            'ink-faint': '#8E8D8A',
+            'ink-border': '#222222',
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            display: ['Cinzel', 'serif']
+          }
+        }
+      }
+    }
+  </script>
+<!-- Custom styles specifically for high-contrast crisp e-ink appearance -->
+<style data-purpose="e-ink-typography">
+    body {
+      background-color: #ECE9E2;
+      color: #111111;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+    
+    /* E-ink authentic border crispness */
+    .eink-border-dashed {
+      border: 1.5px dashed #222222;
+    }
+    .eink-border-solid {
+      border: 1.5px solid #111111;
+    }
+    .eink-border-hairline {
+      border: 1px solid #111111;
+    }
+  </style>
+</head>
+<body class="min-h-full flex items-center justify-center p-2 sm:p-4 select-none">
+<!-- BEGIN: DeviceCanvas -->
+<!-- Outer simulated e-reader frame fitting iOS & mobile display proportion -->
+<main class="w-full max-w-[420px] aspect-[9/16] max-h-[880px] bg-paper text-ink p-4 sm:p-5 flex flex-col justify-between relative shadow-2xl rounded-sm overflow-hidden border border-ink/40"><div aria-hidden="true" class="absolute inset-0 pointer-events-none overflow-hidden select-none z-0"><img alt="Topographic contours background" class="w-full h-full object-cover object-center opacity-30 mix-blend-multiply" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCX_-kNjeWoQNkVdUlfUwg1JiU6WwKC_CoMCb2rbzn_R5yNeFnW5HaEbnRf2HWuYRJnWsVVwb_mpiuQFVPlRRgX1Mkdg4mZ8eNRmSeoxFhlzG0SZ9UmxBvFYFVc8BW-jr9VRwppvXdD_lDbCKCBgtiiFKOTwVgWy4lTdHPQerU-t6UqgobT508uBN6hap2OWkJ9DhC5JDkOMVhRf8Hio2xSFGMTuhoUaCYnW0jHToJYyljeOIs1yuiAVw"><div class="absolute inset-0 bg-paper/40 pointer-events-none"></div></div>
+<!-- BEGIN: CornerMarkers -->
+<!-- Authentic corner framing crops mirroring notebook blueprint -->
+<div aria-hidden="true" class="absolute left-1 top-1/2 -translate-y-1/2 flex flex-col gap-1 pointer-events-none opacity-40"><span class="w-1.5 h-[1px] bg-ink block"></span><span class="w-1 h-[1px] bg-ink block"></span><span class="w-1 h-[1px] bg-ink block"></span><span class="w-2 h-[1px] bg-ink block"></span><span class="w-1 h-[1px] bg-ink block"></span><span class="w-1 h-[1px] bg-ink block"></span><span class="w-1.5 h-[1px] bg-ink block"></span></div>
+<!-- END: CornerMarkers -->
+<!-- Top wrapper grouping header & primary widget block -->
+<div class="w-full flex flex-col gap-3 relative">
+<!-- BEGIN: HeaderStatusBar -->
+<!-- Spec: "Reloj que se sincroniza cada vez que hay conectividad... también un % de batería" -->
+<div class="w-full pb-3 border-b-2 border-ink" data-purpose="asymmetric-header">
+<!-- Micro status row -->
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-1.5"><span class="flex items-center text-ink"><span style="font-family: Pixelify Sans, monospace; font-size: 13px; letter-spacing: 0.05em; line-height: 1; font-weight: 400 !important; text-transform: none !important; font-variant-ligatures: normal !important; font-variant-caps: normal !important; font-variant-alternates: normal !important; font-variant-numeric: normal !important; font-variant-east-asian: normal !important; font-variant-position: normal !important; font-variant-emoji: normal !important;">nitr0S</span><span style="font-family: JetBrains Mono, monospace; font-size: 10px; font-weight: 400; letter-spacing: 0.1em; color: rgb(17, 17, 17); line-height: 1;">&nbsp;· OK</span></span></div>
+<div class="flex items-center gap-2 font-mono">
+<span class="font-mono text-xs font-bold text-ink tracking-tight">100%</span>
+<div class="flex items-center gap-[2px] p-[2px] border border-ink rounded-none">
+<span class="w-1.5 h-2.5 bg-ink block"></span>
+<span class="w-1.5 h-2.5 bg-ink block"></span>
+<span class="w-1.5 h-2.5 bg-ink block"></span>
+<span class="w-1.5 h-2.5 bg-ink block"></span>
+</div>
+</div>
+</div>
+<!-- Asymmetric Hero Layout: Clock (Left) + Weather & Date (Right) -->
+<div class="flex items-end justify-between pt-1">
+<!-- Left Hero: Large Clock & System Tag -->
+<div class="flex flex-col">
+<span class="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-ink leading-none" id="current-time">12:20</span>
+<span class="font-mono text-[9px] uppercase tracking-wider text-ink-muted mt-1.5">GRANADA · ESTACIÓN CENTRAL</span>
+</div>
+<!-- Right Hero: Weather & Date stacked -->
+<div class="flex flex-col items-end text-right"><div class="flex items-center gap-1.5"><svg class="w-5 h-5 text-ink stroke-[1.8] flex-shrink-0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg><span class="font-mono text-2xl font-bold text-ink leading-none">13°C</span></div><span class="text-[10px] font-mono uppercase tracking-wider text-ink font-semibold mt-1">Nublado · 84%</span><span class="text-[11px] font-mono text-ink-muted font-medium mt-0.5">Sábado, 12 dic 2026</span></div>
+</div>
+</div>
+<!-- END: HeaderStatusBar -->
+<!-- BEGIN: InfoDashboardWidget -->
+<!-- Spec: Dashed enclosure containing Weather (Granada), Date & Reminder List -->
+<section class="w-full rounded-sm eink-border-dashed p-3 flex flex-col gap-2 mt-0.5 bg-paper" data-purpose="reminders-section">
+<div class="flex items-center justify-between border-b border-ink/20 pb-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 bg-ink inline-block"></span>
+<span class="text-[10px] font-mono uppercase tracking-widest font-bold text-ink">RECORDATORIOS</span>
+</div>
+<span class="text-[9px] font-mono uppercase text-ink-muted tracking-wider">4 PENDIENTES</span>
+</div>
+<ul class="flex flex-col gap-2 pt-0.5 font-mono"><li class="flex items-center justify-between text-ink border-b border-ink/10 pb-1"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 border border-ink flex items-center justify-center flex-shrink-0"><span class="w-1 h-1 bg-ink block"></span></span><span class="text-xs font-bold tracking-tight">Medicamento</span></div><span class="font-mono text-[10px] font-bold text-ink bg-paper-dark px-1.5 py-0.5">14:00</span></li><li class="flex items-center justify-between text-ink/80 border-b border-ink/10 pb-1"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 border border-ink/60 flex items-center justify-center flex-shrink-0"></span><span class="text-xs font-normal tracking-tight">Cita tutoría UNED</span></div><span class="font-mono text-[10px] text-ink-muted px-1.5 py-0.5">18:30</span></li><li class="flex items-center justify-between text-ink/80 border-b border-ink/10 pb-1"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 border border-ink/60 flex items-center justify-center flex-shrink-0"></span><span class="text-xs font-normal tracking-tight">Repasar Tema 4 Historia</span></div><span class="font-mono text-[10px] text-ink-muted px-1.5 py-0.5">20:15</span></li><li class="flex items-center justify-between text-ink/80 pb-0.5"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 border border-ink/60 flex items-center justify-center flex-shrink-0"></span><span class="text-xs font-normal tracking-tight">Comprar recambios SD</span></div><span class="font-mono text-[10px] text-ink-muted px-1.5 py-0.5">21:30</span></li></ul>
+<div class="flex items-center justify-between pt-1 border-t border-ink/10 text-[9px] font-mono text-ink-muted">
+<div class="flex items-center gap-1">
+<span class="text-ink-muted">[PRIORIDAD: ALTA]</span>
+</div>
+<span>Sync a las 12:30</span>
+</div>
+</section>
+<!-- END: InfoDashboardWidget -->
+</div>
+<!-- BEGIN: ApplicationsGrid -->
+<!-- Spec: "Cuadrados de iconos de «aplicaciones», cuando el foco está en un icono se invierten los colores." -->
+<!-- 8 apps arranged in two balanced rows of 4 squares -->
+<section class="w-full my-auto py-2 relative" data-purpose="apps-grid">
+<div class="flex items-center justify-between mb-2 px-0.5"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 bg-ink inline-block"></span><span class="text-[10px] font-mono uppercase tracking-widest font-bold text-ink">APLICACIONES</span></div><span class="text-[9px] font-mono text-ink-muted tracking-wider uppercase font-medium">[08 SLOTS]</span></div>
+<nav aria-label="Aplicaciones principales" class="grid grid-cols-4 gap-2.5 w-full"><button aria-label="Tests UNED - Seleccionado" class="aspect-square border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 shadow-none transition-transform active:scale-95 bg-paper text-ink" data-purpose="app-tile-focused" type="button"><svg class="w-6 h-6 fill-none stroke-ink" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5z"></path><path d="M6 10.5v6c0 0 3 2.5 6 2.5s6-2.5 6-2.5v-6"></path><line x1="22" x2="22" y1="8" y2="14"></line></svg><span class="text-[9px] font-mono font-bold leading-tight tracking-tight text-center uppercase">Tests UNED</span></button><button aria-label="Lista de la Compra" class="aspect-square bg-paper text-ink border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 hover:bg-paper-dark transition-transform active:scale-95" data-purpose="app-tile" type="button"><svg class="w-6 h-6 stroke-ink fill-none" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="8" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle><path d="M2 3h3.5l2 11h11.5l2-8H6"></path></svg><span class="text-[9px] font-mono font-semibold leading-tight tracking-tight text-center uppercase">Compra</span></button><button aria-label="Recordatorios y Tareas" class="aspect-square bg-paper text-ink border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 hover:bg-paper-dark transition-transform active:scale-95" data-purpose="app-tile" type="button"><svg class="w-6 h-6 stroke-ink fill-none" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><rect height="16" width="16" x="4" y="4"></rect><path d="M8 12l2.5 2.5 5.5-5.5"></path></svg><span class="text-[9px] font-mono font-semibold leading-tight tracking-tight text-center uppercase">Tareas</span></button><button aria-label="Noticias y Prensa" class="aspect-square bg-paper text-ink border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 hover:bg-paper-dark transition-transform active:scale-95" data-purpose="app-tile" type="button"><svg class="w-6 h-6 stroke-ink fill-none" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 6h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4"></path><path d="M2 18V6a2 2 0 0 1 2-2h14"></path><path d="M7 9h4"></path><path d="M7 13h10"></path><path d="M7 16h6"></path></svg><span class="text-[9px] font-mono font-semibold leading-tight tracking-tight text-center uppercase">Noticias</span></button><button aria-label="Horario y Calendario" class="aspect-square border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 hover:bg-paper-dark transition-transform active:scale-95 bg-paper text-ink" data-purpose="app-tile" type="button"><svg class="w-6 h-6 fill-none stroke-ink" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><rect height="18" width="18" x="3" y="4"></rect><line x1="3" x2="21" y1="9" y2="9"></line><line x1="8" x2="8" y1="2" y2="5"></line><line x1="16" x2="16" y1="2" y2="5"></line><line x1="8" x2="8" y1="13" y2="15"></line><line x1="12" x2="12" y1="13" y2="15"></line><line x1="16" x2="16" y1="13" y2="15"></line><line x1="8" x2="8" y1="17" y2="19"></line><line x1="12" x2="12" y1="17" y2="19"></line></svg><span class="text-[9px] font-mono font-semibold leading-tight tracking-tight text-center uppercase">Horario</span></button><button aria-label="Pronóstico del Clima" class="aspect-square border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 hover:bg-paper-dark transition-transform active:scale-95 bg-ink text-paper" data-purpose="app-tile" type="button"><svg class="w-6 h-6 stroke-ink fill-none" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 2v2"></path><path d="M4.93 4.93l1.41 1.41"></path><path d="M20 12h2"></path><path d="M19.07 4.93l-1.41 1.41"></path><path d="M15.5 8.5A5 5 0 0 0 8 13"></path><path d="M17 19H7a4 4 0 0 1 0-8 4.5 4.5 0 0 1 8.87-1.12A4 4 0 0 1 17 19z"></path></svg><span class="text-[9px] font-mono font-semibold leading-tight tracking-tight text-center uppercase">Clima</span></button><button aria-label="Ajustes del Sistema" class="aspect-square border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 hover:bg-paper-dark transition-transform active:scale-95 bg-paper text-ink" data-purpose="app-tile" type="button"><svg class="w-6 h-6 fill-none stroke-ink" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><line x1="4" x2="4" y1="20" y2="14"></line><line x1="4" x2="4" y1="10" y2="4"></line><line x1="12" x2="12" y1="20" y2="12"></line><line x1="12" x2="12" y1="8" y2="4"></line><line x1="20" x2="20" y1="20" y2="16"></line><line x1="20" x2="20" y1="12" y2="4"></line><rect height="4" width="4" x="2" y="10"></rect><rect height="4" width="4" x="10" y="8"></rect><rect height="4" width="4" x="18" y="12"></rect></svg><span class="text-[9px] font-mono font-semibold leading-tight tracking-tight text-center uppercase">Ajustes</span></button><button aria-label="Temporizador Pomodoro" class="aspect-square bg-paper text-ink border border-ink rounded-none p-1 flex flex-col items-center justify-center gap-1 hover:bg-paper-dark transition-transform active:scale-95" data-purpose="app-tile" type="button"><svg class="w-6 h-6 stroke-ink fill-none" stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2"></path><path d="M10 2h4"></path><path d="M12 2v3"></path><line x1="19" x2="21" y1="6" y2="8"></line></svg><span class="text-[9px] font-mono font-semibold leading-tight tracking-tight text-center uppercase">Pomodoro</span></button></nav>
+</section>
+<!-- END: ApplicationsGrid -->
+<!-- BEGIN: FooterBar -->
+<!-- Minimalist bottom indicator fulfilling pure high-end e-ink layout -->
+<footer class="w-full pt-2 border-t border-ink/20 flex items-center text-[9px] font-mono text-ink-muted justify-center relative" data-purpose="footer-meta"><span class="tracking-wider text-center uppercase w-full">SINCRONIZADO A LAS 12:30</span></footer>
+<!-- END: FooterBar -->
+</main>
+<!-- END: DeviceCanvas -->
+<!-- BEGIN: InteractiveScript -->
+<!-- Demonstrates dynamic focus inverted colors exactly as stated in notebook note -->
+<script data-purpose="focus-navigation">
+    document.addEventListener('DOMContentLoaded', () => {
+      const appButtons = document.querySelectorAll('[data-purpose^="app-tile"]');
+
+      appButtons.forEach(button => {
+        button.addEventListener('click', () => {
+          // Remove active focus from all
+          appButtons.forEach(btn => {
+            btn.classList.remove('bg-ink', 'text-paper');
+            btn.classList.add('bg-paper', 'text-ink');
+            
+            // Adjust inner SVG icon strokes
+            const svg = btn.querySelector('svg');
+            if (svg) {
+              svg.classList.remove('stroke-paper');
+              svg.classList.add('stroke-ink');
+            }
+          });
+
+          // Invert colors on clicked/focused app (notebook requirement)
+          button.classList.remove('bg-paper', 'text-ink');
+          button.classList.add('bg-ink', 'text-paper');
+          
+          const activeSvg = button.querySelector('svg');
+          if (activeSvg) {
+            activeSvg.classList.remove('stroke-ink');
+            activeSvg.classList.add('stroke-paper');
+          }
+        });
+      });
+    });
+  </script>
+<!-- END: InteractiveScript -->
+
+
+</body></html>

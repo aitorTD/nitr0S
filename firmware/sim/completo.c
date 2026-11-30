@@ -13,6 +13,7 @@
 #include <time.h>
 
 #include "../nucleo/lanzador.h"
+#include "../apps/registro.h"
 #include "../nucleo/sinc.h"
 #include "pbm.h"
 
@@ -55,7 +56,6 @@ static struct {
 static uint8_t g_log[64 * 1024];
 static uint8_t g_valores[32 * 1024];
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
-static char g_arena[3][4096];
 
 // sync_forzar de verdad: lo que la app de Estado llama al pulsar «Sincronizar».
 // La app no sabe nada de sobres ni de HMAC; solo pide que se sincronice, y el
@@ -120,9 +120,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, ahora_us);
     n0_lanzador_arbitro(&l, &SIS.arb);
-    const n0_app_t *apps[3] = {&n0_app_listas, &n0_app_tests, &n0_app_estado};
-    for (int i = 0; i < 3; i++)
-        if (n0_cargar(&l, apps[i], g_arena[i], sizeof(g_arena[i])) != N0_CARGA_OK) return 1;
+    if (n0_registrar_apps(&l) != n0_apps_n()) return 1;
 
     n0_lienzo_t lz;
     char ruta[512];

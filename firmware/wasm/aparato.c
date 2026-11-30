@@ -11,6 +11,7 @@
 
 #include "../nucleo/almacen.h"
 #include "../nucleo/lanzador.h"
+#include "../apps/registro.h"
 #include "../nucleo/render.h"
 #include "../nucleo/sinc.h"
 
@@ -49,7 +50,6 @@ extern uint64_t js_ahora_us(void);
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO_MAX];
 static uint8_t g_log[32 * 1024];
 static uint8_t g_valores[16 * 1024];
-static char g_arena[3][4096];
 
 static n0_almacen_t AL;
 static n0_sinc_t SI;
@@ -241,16 +241,20 @@ __attribute__((export_name("arrancar"))) void arrancar(uint32_t device_id, int a
     n0_lanzador_arbitro(&LA, &AR);
     n0_arbitro_despertar(&AR, N0_DESPERTAR_BOTON);
 
-    const n0_app_t *apps[3] = {&n0_app_listas, &n0_app_tests, &n0_app_estado};
-    for (int i = 0; i < 3; i++) n0_cargar(&LA, apps[i], g_arena[i], sizeof(g_arena[i]));
+    n0_registrar_apps(&LA);
     pintar();  // arranca en la pantalla de inicio del lanzador
 }
 
-// 0 listas, 1 tests, 2 estado
+// Abrir la app número N de la pantalla de inicio. El número es su POSICIÓN en
+// el registro, que es la misma que ocupa su icono en la rejilla.
+//
+// Antes aquí había tres identificadores escritos a mano —«listas», «tests»,
+// «estado»— y un comentario que decía qué número era cuál. En cuanto cambió la
+// lista de apps, el comentario pasó a mentir y los números a señalar a otra
+// cosa. Ahora sale del mismo sitio que la pantalla, así que no puede.
 __attribute__((export_name("abrir"))) void abrir(int cual) {
-    const char *ids[3] = {"listas", "tests", "estado"};
-    if (cual < 0 || cual > 2) return;
-    n0_abrir(&LA, ids[cual], true);
+    if (cual < 0 || cual >= LA.n_apps) return;
+    n0_abrir(&LA, LA.apps[cual].app->id, true);
     fijar_fpp();
     pintar();
 }

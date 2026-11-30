@@ -131,7 +131,12 @@ static n0_err_t parar(n0_ctx_t *c) {
 const n0_app_t n0_app_listas = {
     .api_required = 1,
     .id = "listas",
-    .nombre = "Listas",
+    // «Compra» y no «Listas»: es como la llama el diseño de la pantalla
+    // principal, y el rótulo de la baldosa es lo que el usuario lee. El id
+    // sigue siendo «listas», que es lo que usan los datos y la consola: el
+    // nombre es de la pantalla, el id es del sistema, y mezclarlos obliga a
+    // migrar datos cada vez que se cambia una palabra.
+    .nombre = "Compra",
     .capacidades = N0_CAP_STORE | N0_CAP_SYNC_STATUS,
     .al_arrancar = arrancar,
     .al_evento = evento,
