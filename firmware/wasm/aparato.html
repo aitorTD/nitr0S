@@ -375,6 +375,11 @@ footer[hidden] { display: none; }
          font-family: var(--mono); font-size: 11px; letter-spacing: .04em;
          text-align: center; pointer-events: none; z-index: 30; }
 #aviso:empty { display: none; }
+/* El aviso no recibe el dedo —es un cartel, no un botón— pero un enlace
+   DENTRO de él sí: el de «entra en la consola» es la única forma de salir
+   del estado en el que la app enseña una copia vieja. */
+#aviso a { color: inherit; text-decoration: underline;
+           text-underline-offset: 2px; pointer-events: auto; }
 
 #tirador { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%;
            transform: translateX(-50%); font-family: var(--mono); font-size: 10px;
@@ -471,7 +476,12 @@ footer[hidden] { display: none; }
 <button class="tarjeta-menu" id="aj-apagar" type="button"><span class="izq"><span class="glifo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg></span><span><span class="titulo">Apagar</span><span class="sub" id="aj-apagar-sub">POWER OFF</span></span></span><span class="mas">&gt;</span></button>
     </div>
   </nav>
-  <p class="version" id="aj-version">nitr0S&nbsp;v1.04</p>
+  <!-- Vacío hasta que JS escriba la versión de verdad. Aquí ponía
+       «nitr0S v1.04», que era un número INVENTADO: se veía durante el
+       instante anterior a pintar, y es justo el sitio donde se mira para
+       saber si un despliegue ha llegado. Un número falso en esa línea
+       contesta que sí cuando la respuesta es que no. -->
+  <p class="version" id="aj-version"></p>
 </section>
 
 <div id="reinicio">
@@ -555,7 +565,7 @@ const hijos = i => { const r = []; for (let h = ap.v_hijo(i); h >= 0; h = ap.v_h
 let mensaje = '';
 // Un aviso que NO se borra con los mensajes de ir y venir de la
 // sincronización. Solo lo usa el de "hay versión nueva".
-let mensajeFijo = '';
+let mensajeFijo = '', avisoEnlace = '';
 // Cuánto se queda un aviso en pantalla. Se va SOLO: un aviso que no se borra
 // deja de ser un aviso y pasa a ser parte del decorado, y al rato nadie sabe
 // si habla de lo que acaba de pasar o de algo de hace diez minutos.
@@ -564,7 +574,19 @@ let avisoReloj = 0;
 
 function avisar(txt) {
   if (txt !== undefined) mensaje = txt;
-  $('aviso').textContent = mensajeFijo || mensaje;
+  const texto = mensajeFijo || mensaje;
+  const e = $('aviso');
+  // Un aviso fijo puede llevar enlace, y entonces el cartel ENTERO es el
+  // enlace: en un móvil, un trozo de texto de once píxeles no es un sitio
+  // donde se pueda dar con el dedo.
+  if (texto && avisoEnlace && texto === mensajeFijo) {
+    const a = document.createElement('a');
+    a.href = avisoEnlace;
+    a.textContent = texto;
+    e.replaceChildren(a);
+  } else {
+    e.textContent = texto;
+  }
   clearTimeout(avisoReloj);
   // El fijo es la única excepción, y lo es porque no cuenta algo que pasó:
   // dice que lo que estás usando ya no es lo último, y eso sigue siendo
@@ -1153,6 +1175,23 @@ async function credenciales() {
   cred = c;
 }
 
+// Sin sesión en la consola: el aviso se queda FIJO y no se borra solo.
+//
+// No es un aviso más. Sin sesión, la página que está abierta es la copia
+// guardada por el trabajador de servicio, porque el servidor contesta con una
+// redirección al formulario de entrada y esa redirección ni se guarda ni se
+// sirve. O sea: la app se abre, parece normal, y puede ser de hace tres
+// despliegues. Eso es justo lo que no se puede decir con un mensaje que
+// desaparece a los cinco segundos.
+//
+// Y se dice QUÉ HACER, con el sitio al que ir: «entra en la consola» obliga a
+// saber que la consola es la raíz de este mismo servidor.
+function sinSesion() {
+  mensajeFijo = 'sin sesión · toca aquí para entrar en la consola';
+  avisoEnlace = '/login';
+  avisar();
+}
+
 async function sincronizar(motivo) {
   if (sincronizando) return;
   sincronizando = true;
@@ -1200,6 +1239,10 @@ async function sincronizar(motivo) {
       if (r === 0) {
         localStorage.setItem('nitr0s_sinc', String(Date.now()));
         pintarSinc();
+        // Si el aviso fijo era el de «sin sesión», se quita: acaba de
+        // sincronizar, así que había sesión. El de «hay una versión nueva» NO
+        // se toca, porque ese sigue siendo verdad hasta que se cierre la app.
+        if (avisoEnlace === '/login') { mensajeFijo = ''; avisoEnlace = ''; }
         avisar('');
         return;
       }
@@ -1213,7 +1256,7 @@ async function sincronizar(motivo) {
     // se reintenta solo; sin sesión hay que entrar en la consola, y eso no lo
     // arregla esperar.
     if (e && e.sinRed) avisar('sin red · se reintenta solo');
-    else if (e && e.sinCredenciales) avisar('entra en la consola');
+    else if (e && e.sinCredenciales) sinSesion();
     else { console.error('nitr0S: fallo al sincronizar', e); avisar('no se pudo sincronizar'); }
   } finally {
     sincronizando = false;

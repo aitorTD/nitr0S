@@ -131,3 +131,34 @@ Lo que **no** hace solo, y hay que escribir a mano cuando toque:
 * Borrar columnas que sobran. Si la base es de una versión más nueva que el
   binario —una vuelta atrás a medias—, tirar datos sería el daño de verdad. Se
   avisa y se sigue.
+
+## Entrar desde el móvil
+
+La aplicación del móvil **no está en la raíz**. La raíz es la consola web, que
+es otra cosa: la de escribir con teclado. La del móvil es:
+
+```
+https://<tu-nombre>.ts.net/aparato/
+```
+
+La barra final importa. Todo `/aparato/` va **detrás de la sesión de la
+consola**, así que la primera vez hay que entrar en `/login` en ese mismo
+navegador del móvil; luego ya se abre directa.
+
+Para tenerla como una app: abrirla en Safari y **Compartir › Añadir a pantalla
+de inicio**. Desde ahí arranca a pantalla completa y funciona sin cobertura.
+
+### Si el móvil no coge una versión recién desplegada
+
+Casi siempre es la **sesión caducada**. Sin sesión, el servidor contesta a
+`/aparato/` con una redirección al formulario de entrada; el trabajador de
+servicio no guarda ni sirve esa redirección —soltar a alguien en una pantalla
+de contraseña sin contexto es peor que el aviso— así que sirve **la copia
+guardada**. La app se abre, parece normal, y puede ser de hace tres despliegues.
+
+Cuando pasa, la app lo dice con un cartel que **no se borra solo**: «sin sesión
+· toca aquí para entrar en la consola». Se toca, se entra, y al volver a
+`/aparato/` llega la versión nueva.
+
+Para comprobar qué versión tienes delante: **Ajustes**, abajo del todo. Dice
+`nitr0S 0.1.0+<commit>`, y ese commit es el que desplegaste.
