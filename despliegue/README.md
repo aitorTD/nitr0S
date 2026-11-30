@@ -190,3 +190,36 @@ porque no la lleva dentro. Esa hay que borrarla a mano **una vez**:
 
 Después, entrar en `/login` y abrir `/aparato/`. Para confirmar que ha llegado:
 **Ajustes**, abajo del todo, tiene que poner el commit que desplegaste.
+
+### «Safari no puede establecer una conexión segura»
+
+Esto **no es la app**: es que no se llega al servidor. El servicio escucha solo
+en `127.0.0.1:8080` a propósito, y quien lo expone con TLS es **Funnel**. Si
+Funnel no está sirviendo, el nombre `ts.net` resuelve pero el TLS no se
+completa, y eso es exactamente lo que dice ese mensaje.
+
+Se apaga solo más de lo que parece: un reinicio de la Pi, una sesión de
+Tailscale que caduca.
+
+**Partir el problema en dos**, que es lo primero:
+
+* ¿El ordenador tampoco entra? Entonces es la Pi, y es Funnel.
+* ¿El ordenador sí y el móvil no? Entonces es el móvil: casi siempre la app de
+  Tailscale instalada ahí, que resuelve el nombre a la IP de la tailnet
+  (`100.x`) en vez de a la pública. Apagar Tailscale en el móvil y probar.
+
+En la Pi:
+
+```sh
+tailscale funnel status     # qué está sirviendo, si es que sirve algo
+tailscale funnel --bg 8080  # encenderlo otra vez
+curl -sS localhost:8080/hello   # el servidor, por dentro: esto es otra cosa
+```
+
+Si `localhost:8080/hello` contesta y desde fuera no se llega, el servidor está
+bien y el problema es Funnel. Son dos capas distintas y conviene no mezclarlas.
+
+Desde `c5c778b` el propio despliegue lo comprueba y avisa al terminar, en vez
+de decir «hecho» sobre algo a lo que no se puede llegar. Y comprueba también
+que la versión que sirve el servicio es la que se acaba de copiar: el servicio
+puede reiniciar con el binario de antes y el despliegue no enterarse.

@@ -87,4 +87,4 @@ scp $RUTAS_WEB "$DESTINO:~/"
 ssh "$DESTINO" "mv ~/$(basename "$ESTAMPADA") ~/aparato.html"
 
 echo "== instalando =="
-ssh -t "$DESTINO" "chmod +x ~/instalar.sh && sudo ~/instalar.sh ~/nitr0sd-$SUF"
+ssh -t "$DESTINO" "chmod +x ~/instalar.sh && sudo VERSION_ESPERADA='$VERSION_COMPLETA' ~/instalar.sh ~/nitr0sd-$SUF"

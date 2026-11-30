@@ -53,7 +53,41 @@ systemctl --no-pager --lines=10 status nitr0sd || true
 
 echo
 echo "Comprobación:"
-curl -sS http://127.0.0.1:8080/hello && echo
+HELLO="$(curl -sS http://127.0.0.1:8080/hello || true)"
+echo "$HELLO"
+
+# Que lo que CORRE sea lo que se acaba de copiar. El servicio puede reiniciar
+# con el binario de antes —un fichero en uso, un fallo al arrancar— y entonces
+# el despliegue dice «hecho» sobre una versión que no es la nueva.
+SIRVE="$(printf '%s' "$HELLO" | sed -n 's/.*"web_version":"\([^"]*\)".*/\1/p')"
+if [ -n "${VERSION_ESPERADA:-}" ] && [ -n "$SIRVE" ] && [ "$SIRVE" != "$VERSION_ESPERADA" ]; then
+    echo
+    echo "AVISO: se desplegó la $VERSION_ESPERADA y el servicio sirve la $SIRVE."
+    echo "       Mira el registro: journalctl -u nitr0sd -n 50"
+fi
+
+# Y que se LLEGUE desde fuera. El servicio escucha solo en loopback a
+# propósito; quien lo expone es Funnel, y Funnel se apaga por su cuenta —un
+# reinicio de la Pi, una sesión que caduca—. Cuando pasa, desde el móvil sale
+# «no ha podido establecer una conexión segura» y el servidor está perfecto:
+# el despliegue decía «hecho» y no había forma de llegar.
+echo
+if command -v tailscale >/dev/null 2>&1; then
+    FUNNEL="$(tailscale funnel status 2>&1 || true)"
+    case "$FUNNEL" in
+        *"No serve config"*|*"no serve config"*|*"Funnel off"*|*"off"*)
+            echo "AVISO: Funnel NO está sirviendo, así que desde fuera de la tailnet"
+            echo "       no se llega. Se enciende con:"
+            echo "         tailscale funnel --bg 8080"
+            ;;
+        *)
+            echo "Funnel:"
+            printf '%s\n' "$FUNNEL" | sed 's/^/  /'
+            ;;
+    esac
+else
+    echo "AVISO: no hay tailscale en esta Pi; desde fuera no se llega."
+fi
 echo
 echo "Siguiente: crear el usuario de la consola y dar de alta el aparato."
 echo "  sudo -u nitr0s /usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user aitor"
