@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -510,67 +509,121 @@ func TestUnAgenteSinAmbitoLosRecibeTodos(t *testing.T) {
 	}
 }
 
-// Acotar sigue siendo posible: el valor por defecto no es el único.
-func TestUnAgenteConAmbitoAcotadoSeRespeta(t *testing.T) {
+// Todos pueden lo mismo, pase lo que pase en el formulario. El selector ya no
+// existe, así que un «ambito» que llegue por cualquier vía no es una petición:
+// es ruido, y el ruido no decide permisos.
+func TestLoQueDigaElFormularioNoRecortaLosPermisos(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 
 	f.post("/agentes/crear", url.Values{"nombre": {"Mirón"}, "ambito": {"leer"}})
 	ags, _ := f.db.Agentes()
-	if len(ags) != 1 || ags[0].Ambito != store.AmbitoLeer {
-		t.Fatalf("el ámbito pedido tiene que respetarse, y hay %+v", ags)
+	if len(ags) != 1 {
+		t.Fatalf("debería haber un agente, hay %d", len(ags))
 	}
-	if ags[0].Puede(store.AmbitoEscribir) {
-		t.Fatal("un agente de solo leer no puede escribir")
-	}
-}
-
-// Un ámbito que NO se reconoce sigue siendo un error, y NO cae en el valor por
-// defecto. Vacío es «lo de siempre»; raro es una equivocación, y un «escrbir»
-// mal escrito no puede acabar en acceso total por el camino del por defecto.
-func TestUnAmbitoMalEscritoNoDaAccesoTotal(t *testing.T) {
-	f := nuevo(t)
-	f.entrar()
-
-	_, body := f.post("/agentes/crear", url.Values{"nombre": {"Torpe"}, "ambito": {"escrbir"}})
-	if !strings.Contains(body, "no es un ámbito") {
-		t.Fatal("tenía que avisar de que el ámbito no se reconoce, y la página no lo dice")
-	}
-	ags, _ := f.db.Agentes()
-	if len(ags) != 0 {
-		t.Fatalf("no se tenía que crear nada, y hay %+v", ags)
+	if ags[0].Ambito != store.AmbitoCompleto() {
+		t.Fatalf("todos los tokens pueden lo mismo (%q), y este tiene %q",
+			store.AmbitoCompleto(), ags[0].Ambito)
 	}
 }
 
-// La página y el manejador tienen que estar de acuerdo: si el formulario viene
-// con otro ámbito marcado, el por defecto del servidor no es el que se da, y
-// entonces el de por defecto es una cosa distinta según por dónde entres.
-func TestLaPaginaTraeMarcadoElAmbitoCompleto(t *testing.T) {
+// Y no hay nada que elegir en la página: ni radios, ni select, ni la palabra
+// del ámbito suelta como etiqueta de cada token —que era lo que ponía
+// «Borrar» arriba y no significaba nada para quien lo leía.
+func TestLaPaginaNoOfreceElegirPermisos(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
+	f.post("/agentes/crear", url.Values{"nombre": {"Instinct"}})
 
 	_, body := f.get("/ajustes")
-
-	// Se buscan los radios y se mira cuál viene marcado, en vez de comparar un
-	// trozo de HTML con sus espacios: un test que se rompe al reindentar la
-	// plantilla falla por donde no es, y el siguiente que lo vea lo arreglará
-	// cambiando lo que no estaba mal.
-	radios := regexp.MustCompile(`<input type="radio" name="ambito"[^>]*>`).FindAllString(body, -1)
-	if len(radios) != len(store.Ambitos) {
-		t.Fatalf("tenían que salir %d ámbitos en el formulario, salen %d",
-			len(store.Ambitos), len(radios))
-	}
-	var marcados []string
-	valor := regexp.MustCompile(`value="([^"]+)"`)
-	for _, r := range radios {
-		if strings.Contains(r, "checked") {
-			marcados = append(marcados, valor.FindStringSubmatch(r)[1])
+	for _, rastro := range []string{`name="ambito"`, "<select", "details class=\"ambitos\""} {
+		if strings.Contains(body, rastro) {
+			t.Errorf("la página sigue ofreciendo elegir el alcance: aparece %q", rastro)
 		}
 	}
-	// Exactamente uno: con dos marcados, el que vale depende del orden del
-	// documento, y eso no es una decisión, es una casualidad.
-	if len(marcados) != 1 || marcados[0] != string(store.AmbitoCompleto()) {
-		t.Fatalf("tenía que venir marcado solo el ámbito completo (%q), y vienen %v",
-			store.AmbitoCompleto(), marcados)
+	// Y el nombre del ámbito no se enseña como etiqueta del token.
+	if strings.Contains(body, ">borrar<") {
+		t.Error("el ámbito se sigue enseñando como etiqueta, y no dice nada a nadie")
+	}
+}
+
+// --- Borrar un token revocado -------------------------------------------------
+
+func TestUnTokenRevocadoSePuedeBorrar(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	// Un nombre que no aparezca en ningún otro sitio de la página: el campo de
+	// alta lleva «p. ej. Instinct» de marca de agua, así que buscar «Instinct»
+	// en el cuerpo lo encuentra siempre y la prueba pasaría por donde no es.
+	id, _, err := f.db.CrearAgente("Zarzamora", store.AmbitoCompleto())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Activo no se borra: revocar apaga el token, borrar quita el nombre, y
+	// confundirlos es creerse que se ha quitado un acceso que sigue abierto.
+	f.post("/agentes/borrar", url.Values{"id": {strconv.FormatUint(id, 10)}})
+	if ags, _ := f.db.Agentes(); len(ags) != 1 {
+		t.Fatal("un agente activo no se tenía que poder borrar")
+	}
+
+	f.post("/agentes/revocar", url.Values{"id": {strconv.FormatUint(id, 10)}})
+	_, body := f.post("/agentes/borrar", url.Values{"id": {strconv.FormatUint(id, 10)}})
+	ags, _ := f.db.Agentes()
+	if len(ags) != 0 {
+		t.Fatalf("tras revocarlo tenía que poder borrarse, y queda %+v", ags)
+	}
+	if strings.Contains(body, "Zarzamora") {
+		t.Error("el agente borrado sigue saliendo en la lista")
+	}
+}
+
+// Borrar el agente NO borra lo que escribió: son hechos, y un hecho no se borra
+// porque se borre quien lo contó. Lo que cambia es que se queda sin nombre, y
+// eso se DICE: un hueco en blanco no se lee como «no se sabe», se lee como un
+// fallo.
+func TestBorrarUnAgenteDejaSusEscriturasEnLaAuditoria(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	id, _, err := f.db.CrearAgente("Instinct", store.AmbitoCompleto())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Una escritura suya, como la haría por la API.
+	ops := []opfmt.Op{{
+		Schema: opfmt.SchemaVersion, Kind: opfmt.OpSetField,
+		AuthorID: id, AuthorKind: opfmt.AuthorAgent, Lamport: 1,
+		Entity:     opfmt.EntityID{CreatorID: id, CreatorSeq: 1},
+		EntityType: consola.TipoItem, FieldID: 1, FieldVersion: 1,
+		WallClock: 1764300000, Value: []byte("Lentejas"),
+	}}
+	if _, err := f.db.PutOps(ops); err != nil {
+		t.Fatal(err)
+	}
+	if ags, _ := f.db.Agentes(); ags[0].Escrituras != 1 {
+		t.Fatalf("tenía que contar una escritura, cuenta %d", ags[0].Escrituras)
+	}
+
+	f.post("/agentes/revocar", url.Values{"id": {strconv.FormatUint(id, 10)}})
+	f.post("/agentes/borrar", url.Values{"id": {strconv.FormatUint(id, 10)}})
+
+	ap, err := f.db.Auditoria(0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ap) != 1 {
+		t.Fatalf("la escritura tenía que seguir en la auditoría, y hay %d apuntes", len(ap))
+	}
+	if !ap[0].Borrado {
+		t.Error("el apunte tenía que venir marcado como de un agente borrado")
+	}
+	if ap[0].Valor != "Lentejas" {
+		t.Errorf("lo escrito tenía que seguir siendo legible, y es %q", ap[0].Valor)
+	}
+
+	// Y la página lo dice con el identificador, no con un hueco.
+	_, body := f.get("/agentes")
+	if !strings.Contains(body, "borrado") {
+		t.Error("la auditoría no dice que el agente esté borrado")
 	}
 }

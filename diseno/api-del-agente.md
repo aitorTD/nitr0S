@@ -43,46 +43,35 @@ inventarse una versión.
 
 ---
 
-## Ámbitos
+## Permisos
 
-Un agente se da de alta con **todos los permisos**: leer, añadir, editar y
-borrar, en todas las apps. Es lo que se da sin tocar nada, porque el caso
-normal es dar de alta un agente para que trabaje, y pedir que se elija el
-alcance antes de eso era hacer pasar a todo el mundo por una decisión que casi
-siempre tiene la misma respuesta.
+**Todos los tokens pueden lo mismo**: leer, añadir, editar y borrar, en todas
+las apps. No se elige al dar de alta, porque no era una decisión: era un trámite
+con una respuesta casi siempre igual, y el que venía marcado —solo leer— era
+justo el que no sirve para lo que se da de alta un agente. Un ajuste que todo el
+mundo pone en el mismo sitio no es un ajuste, es una pregunta de más.
 
-Se puede **acotar**, y entonces hay tres, en lista cerrada —como las
-capacidades del manifiesto de app: un conjunto abierto no se puede revisar de
-un vistazo, y lo que no se puede revisar no protege de nada:
+Debajo sigue habiendo un mecanismo de ámbitos, y se queda:
 
 | Ámbito | Qué alcanza |
 | --- | --- |
 | `leer` | Ver la lista y `salud`. |
 | `escribir` | Y añadir y cambiar. |
-| `borrar` | Y borrar. **Es el de por defecto.** |
+| `borrar` | Y borrar. **Es el que se da a todos.** |
 
-Se **acumulan**: cada uno incluye al anterior. Las combinaciones sueltas
-—borrar sin poder leer— no significan nada y solo dan sitio a equivocarse al
-darlo de alta.
+Se **acumulan**: cada uno incluye al anterior. Cada ruta sigue diciendo qué
+ámbito pide, en la tabla de rutas y no escondido dentro de cada función, así que
+la comprobación se hace igual en cada petición. Lo que desapareció es la
+pregunta, no la defensa: el día que haga falta un token corto —uno de solo
+leer para algo que solo mira—, el mecanismo ya está y lo que hay que añadir es
+una decisión en la consola, no un sistema de permisos.
 
-El de por defecto es el **último de la lista**, no la palabra «borrar» escrita
-en otro sitio: la lista ya dice que se acumulan y que el último incluye a todos
-los anteriores, y dos sitios que dicen lo mismo acaban diciendo cosas
-distintas. El día que se añada un ámbito al final, el de por defecto crece con
-él, que es lo que «todos los permisos» quiere decir; si alguna vez hace falta
-uno que NO entre en el paquete, ese no va al final de esta lista.
+Con todos los tokens al máximo, esa comprobación no rechaza nunca. Es a
+propósito: una red que no se usa sigue siendo una red, y quitarla porque hoy no
+hace falta es tener que volver a tenderla el día que sí.
 
-Lo que **no** cae en el valor por defecto es un ámbito que no se reconoce: un
-`escrbir` mal escrito es un error y se contesta como tal. Vacío es «lo de
-siempre»; raro es una equivocación, y una equivocación no puede acabar en
-acceso total por el camino del por defecto.
-
-Cada ruta dice qué ámbito pide, en la tabla de rutas y no escondido dentro de
-cada función, para que se lea de un vistazo qué puede hacer un token.
-
-Quedarse corto es **403, no 401**: el token vale, lo que no alcanza es el
-permiso. Dicho así, al otro lado se sabe que reintentar no sirve y que lo que
-hace falta es otro token.
+Quedarse corto sería **403, no 401**: el token vale, lo que no alcanza es el
+permiso. Dicho así, al otro lado se sabe que reintentar no sirve.
 
 ```json
 {"error": {"codigo": "SIN-AMBITO",
@@ -90,16 +79,30 @@ hace falta es otro token.
            "ayuda": "se cambia dando de alta otro agente en Ajustes de la consola"}}
 ```
 
-Y `salud` enseña **lo que este token puede**, no la lista de rutas que existen:
-un asistente que lee una ruta que luego le dan con un 403 la intentará igual.
+Y `salud` enseña **lo que este token puede**, con todas las rutas, los bancos
+incluidos. Hay una prueba que lo ata: monta las rutas sobre un enrutador que
+apunta los patrones en vez de servirlos y compara las dos listas, porque esa
+grieta ya se abrió una vez —los bancos se registraron a mano y se quedaron
+fuera de lo que `salud` contaba, así que se podían publicar y nadie lo decía.
 
 ## El token
 
-Se da de alta en **Ajustes › Escritores de fuera**: basta el nombre, y sale con
-todos los permisos. El selector de alcance va plegado, para que acotar siga a
-un clic sin estorbar al caso normal. El token se
+Se da de alta en **Ajustes › Escritores de fuera**: se escribe el nombre y se
+da de alta. Nada más que elegir. El token se
 enseña **una sola vez**: de él solo se guarda un SHA-256, así que si se pierde
 no hay forma de recuperarlo y hay que hacer otro.
+
+**Revocar** apaga el token y deja la fila. **Borrar** quita la fila, y solo se
+ofrece de uno ya revocado: son dos cosas distintas y el orden importa, porque
+borrar primero haría creer que se ha quitado un acceso cuando lo que se ha
+quitado es el nombre.
+
+Lo que escribió un agente borrado **sigue en el registro**. Son hechos, y un
+hecho no se borra porque se borre quien lo contó. Lo que se pierde es el nombre:
+la auditoría los enseña con su identificador y dice que el agente está borrado,
+porque un hueco en blanco no se lee como «no se sabe», se lee como un fallo. Por
+eso la lista de agentes dice cuántas escrituras lleva cada uno antes de que lo
+borres.
 
 > SHA-256 a secas, y no PBKDF2 como las contraseñas de persona. Una contraseña
 > se elige con la cabeza y hay que encarecer el probarla una a una; un token de

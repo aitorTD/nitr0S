@@ -128,6 +128,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
 	mux.HandleFunc("POST /agentes/crear", c.proteger(c.crearAgente))
 	mux.HandleFunc("POST /agentes/revocar", c.proteger(c.revocarAgente))
+	mux.HandleFunc("POST /agentes/borrar", c.proteger(c.borrarAgente))
 	mux.HandleFunc("GET /agentes", c.proteger(c.auditoria))
 	mux.HandleFunc("GET /bancos", c.proteger(c.bancosForm))
 	mux.HandleFunc("POST /bancos", c.proteger(c.bancosPublicar))
@@ -235,12 +236,10 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.render(w, r, "ajustes.html", map[string]any{
-		"Pendientes":    pendientes,
-		"AckedThrough":  acked,
-		"TamanoDB":      c.tamanoDB(),
-		"Agentes":       agentes,
-		"Ambitos":       store.Ambitos,
-		"AmbitoDefecto": store.AmbitoCompleto(),
+		"Pendientes":   pendientes,
+		"AckedThrough": acked,
+		"TamanoDB":     c.tamanoDB(),
+		"Agentes":      agentes,
 		// El token EN CLARO solo viaja aquí, una vez, justo después de
 		// crearlo. De él solo se guarda una huella, así que si se pierde no
 		// hay forma de recuperarlo: hay que hacer otro.
@@ -258,25 +257,18 @@ func (c *Consola) crearAgente(w http.ResponseWriter, r *http.Request) {
 			http.StatusSeeOther)
 		return
 	}
-	// Sin decir nada se dan TODOS los permisos. El caso normal es dar de alta
-	// un agente para que trabaje, y pedir que se elija el alcance antes de eso
-	// era hacer pasar a todo el mundo por una decisión que casi siempre tiene la
-	// misma respuesta.
+	// TODOS los agentes pueden lo mismo: leer, añadir, editar y borrar, en
+	// todas las apps. No se pregunta y no se lee nada del formulario.
 	//
-	// Un valor que NO se reconoce es otra cosa y sigue siendo un error: un
-	// «escrbir» mal escrito no puede acabar en acceso total por el camino del
-	// valor por defecto. Vacío es «lo de siempre»; raro es una equivocación.
-	ambito := strings.TrimSpace(r.FormValue("ambito"))
-	if ambito == "" {
-		ambito = string(store.AmbitoCompleto())
-	}
-	if !store.AmbitoValido(ambito) {
-		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape("«"+ambito+"» no es un ámbito; "+
-			"son leer, escribir o borrar, y sin decir nada se dan todos"),
-			http.StatusSeeOther)
-		return
-	}
-	_, token, err := c.db.CrearAgente(nombre, store.Ambito(ambito))
+	// El selector se quitó porque no era una decisión: era un trámite con una
+	// respuesta casi siempre igual, y la que venía marcada —solo leer— era justo
+	// la que no sirve para lo que se da de alta un agente. Un ajuste que todo el
+	// mundo pone en el mismo sitio no es un ajuste, es una pregunta de más.
+	//
+	// El mecanismo de ámbitos se queda debajo: cada ruta sigue diciendo qué
+	// pide, y ahí está la red por si algún día hace falta un token corto. Lo que
+	// desaparece es la pregunta, no la defensa.
+	_, token, err := c.db.CrearAgente(nombre, store.AmbitoCompleto())
 	if err != nil {
 		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
@@ -324,6 +316,26 @@ func (c *Consola) revocarAgente(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := c.db.RevocarAgente(id); err != nil {
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/ajustes", http.StatusSeeOther)
+}
+
+// borrarAgente quita la fila de uno ya revocado.
+//
+// Es distinto de revocar y va después a propósito: revocar apaga el token y
+// deja el nombre; borrar quita el nombre. Lo que escribió SIGUE en el registro
+// —son hechos, y un hecho no se borra porque se borre quien lo contó—, pero
+// pasa a enseñarse con su identificador y nada más.
+func (c *Consola) borrarAgente(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseUint(r.FormValue("id"), 10, 64)
+	if err != nil {
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape("identificador ilegible"),
+			http.StatusSeeOther)
+		return
+	}
+	if err := c.db.BorrarAgente(id); err != nil {
 		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
 	}

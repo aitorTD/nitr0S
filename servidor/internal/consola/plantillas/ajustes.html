@@ -96,13 +96,24 @@
       <p class="et tenue"><a href="/agentes">Ver qué han escrito &rsaquo;</a></p>
       <ul class="articulos">
         {{range .Agentes}}
-        <li class="articulo">
+        <li class="articulo{{if .Revocado}} hecho{{end}}">
           <span class="estado" aria-hidden="true">{{if .Revocado}}&times;{{else}}&bull;{{end}}</span>
           <span class="nombre">{{.Nombre}}</span>
-          <span class="entrega">{{.Ambito}}</span>
           <span class="et tenue">#{{.AuthorID}} ·
-            {{if .UsadoEn.IsZero}}no ha entrado nunca{{else}}visto {{.UsadoEn.Format "2006-01-02 15:04"}}{{end}}</span>
-          {{if .Revocado}}<span class="entrega no">Revocado</span>
+            {{if .UsadoEn.IsZero}}no ha entrado nunca{{else}}visto {{.UsadoEn.Format "2006-01-02 15:04"}}{{end}}{{if .Escrituras}} ·
+            {{.Escrituras}} escrit{{if eq .Escrituras 1}}a{{else}}as{{end}}{{end}}</span>
+          {{if .Revocado}}
+          <span class="entrega no">Revocado</span>
+          <!-- Borrar va DESPUÉS de revocar y solo aquí: revocar apaga el token y
+               deja el nombre, borrar quita el nombre. Ofrecer el borrado de uno
+               activo invitaría a creer que se ha quitado un acceso cuando lo que
+               se ha quitado es la etiqueta. -->
+          <form class="quitar" method="post" action="/agentes/borrar">
+            <input type="hidden" name="id" value="{{.AuthorID}}">
+            <button class="icono" type="submit"
+                    title="Quitar «{{.Nombre}}» de esta lista{{if .Escrituras}}. Lo que escribió se queda en el registro, pero sin nombre: saldrá como #{{.AuthorID}}{{end}}"
+                    aria-label="Borrar {{.Nombre}} de la lista">Borrar</button>
+          </form>
           {{else}}
           <form class="quitar" method="post" action="/agentes/revocar">
             <input type="hidden" name="id" value="{{.AuthorID}}">
@@ -125,24 +136,8 @@
           </div>
           <button class="fuerte" type="submit">Dar de alta</button>
         </div>
-        <!-- Por defecto se dan TODOS los permisos, y el selector va plegado: el
-             caso normal es dar de alta un agente para que trabaje, así que la
-             ruta corta es escribir el nombre y dar de alta. Acotar sigue a un
-             clic, pero es lo raro y ocupa lo que ocupa lo raro. -->
-        <details class="ambitos">
-          <summary>Permisos: todos &middot; acotar</summary>
-          <p class="et tenue" style="margin:9px 0 4px">Se acumulan: cada uno incluye
-            los de arriba. Sin tocar nada se da el último.</p>
-          {{range $a := .Ambitos}}
-          <label class="et">
-            <input type="radio" name="ambito" value="{{$a}}"
-                   {{if eq $a $.AmbitoDefecto}}checked{{end}}>
-            {{if eq $a "leer"}}Leer — solo mirar
-            {{else if eq $a "escribir"}}Añadir y editar — y leer
-            {{else}}<strong>Todo</strong> — leer, añadir, editar y borrar{{end}}
-          </label>
-          {{end}}
-        </details>
+        <p class="et tenue" style="margin:0">Todos los tokens pueden lo mismo:
+          leer, añadir, editar y borrar, en todas las apps. No hay nada que elegir.</p>
       </form>
     </div>
   </div>

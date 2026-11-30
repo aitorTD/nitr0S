@@ -189,18 +189,6 @@ button.icono { padding: 6px 9px; font-size: 13px; line-height: 1; }
   .marco > header .et { font-size: 12px; }
 }
 
-/* Los ámbitos, al dar de alta un agente: uno debajo de otro, porque son
-   acumulativos y se leen como una escalera. Van plegados dentro de un
-   <details>, porque por defecto se dan todos y acotar es lo excepcional; el
-   borde es el de una raya y no el del texto, que es lo que distingue algo
-   secundario de algo que reclama la vista. */
-details.ambitos { border: 2px solid var(--raya); padding: 9px 12px; }
-details.ambitos > summary { color: var(--tenue); }
-details.ambitos[open] > summary { color: var(--tinta); }
-details.ambitos label { display: flex; align-items: center; gap: 8px;
-                        padding: 4px 0; cursor: pointer; text-transform: none;
-                        letter-spacing: 0; font-size: 13px; }
-
 /* El token recién creado. Monoespaciado y partible: se enseña para copiarlo,
    y en un móvil tiene que caber sin salirse. */
 .token { font-family: var(--mono); font-size: 13px; word-break: break-all;

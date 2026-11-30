@@ -49,10 +49,19 @@ func TestUnaBaseViejaSinLaColumnaDeAmbitosSeArregla(t *testing.T) {
 	}
 	defer db.Close()
 
-	// Se dice lo que se ha tocado: un cambio de forma en silencio es peor que el
-	// fallo, porque la próxima vez nadie sabe qué pasó.
-	if c := db.CambiosDeEsquema(); len(c) != 1 || !strings.Contains(c[0], "agentes.ambitos") {
-		t.Fatalf("se esperaba el aviso de la columna añadida, y hay: %v", c)
+	// Se dice lo que se ha tocado: un cambio en silencio es peor que el fallo,
+	// porque la próxima vez nadie sabe qué pasó. Son dos cosas, y las dos se
+	// dicen: aparece la columna (forma) y el agente que ya estaba pasa a tener
+	// todos los permisos (datos).
+	c := db.CambiosDeEsquema()
+	if len(c) != 2 {
+		t.Fatalf("se esperaban dos avisos —la columna y el paso—, y hay: %v", c)
+	}
+	if !strings.Contains(c[0], "agentes.ambitos") {
+		t.Fatalf("el primer aviso tenía que ser la columna añadida, y es %q", c[0])
+	}
+	if !strings.Contains(c[1], "agentes-todos-los-permisos") {
+		t.Fatalf("el segundo tenía que ser el paso de los permisos, y es %q", c[1])
 	}
 
 	// Y lo que se rompía, funciona: esto es lo que hacía /ajustes.
@@ -63,11 +72,13 @@ func TestUnaBaseViejaSinLaColumnaDeAmbitosSeArregla(t *testing.T) {
 	if len(ags) != 1 || ags[0].Nombre != "instinct" {
 		t.Fatalf("el agente que ya estaba se ha perdido: %+v", ags)
 	}
-	// El que ya estaba se queda con el ámbito por defecto, que es el de menos
-	// permiso. Dar de alta uno nuevo sigue funcionando.
-	if ags[0].Ambito != AmbitoLeer {
-		t.Fatalf("un agente de antes de los ámbitos tiene que quedarse en el más "+
-			"restrictivo, y tiene %q", ags[0].Ambito)
+	// Y el que ya estaba acaba con TODOS los permisos, como todos los demás.
+	// Un token es un token: si los de antes se quedaran con menos, «todos
+	// tienen los mismos permisos» sería verdad solo para los nuevos, y la frase
+	// más peligrosa de un sistema de permisos es la que es verdad a medias.
+	if ags[0].Ambito != AmbitoCompleto() {
+		t.Fatalf("el agente que ya estaba tenía que acabar con todos los permisos "+
+			"(%q), y tiene %q", AmbitoCompleto(), ags[0].Ambito)
 	}
 	if _, _, err := db.CrearAgente("nuevo", AmbitoEscribir); err != nil {
 		t.Fatalf("crear un agente seguía roto: %v", err)

@@ -98,6 +98,9 @@ type Agente struct {
 	UsadoEn    time.Time // cero si no ha entrado nunca
 	Revocado   bool
 	RevocadoEn time.Time
+	Escrituras int // cuántas operaciones lleva escritas, para saber qué se
+	// pierde al borrarlo: sus escrituras se quedan en el registro, pero sin
+	// nombre que ponerles.
 }
 
 // Puede dice si este agente alcanza el ámbito pedido. Un agente con «borrar»
@@ -197,8 +200,13 @@ func (d *DB) AgentePorToken(token string) (Agente, bool) {
 // ha escrito en el registro deja huella para siempre, así que esconder los
 // revocados dejaría operaciones sin dueño conocido.
 func (d *DB) Agentes() ([]Agente, error) {
+	// Las escrituras se cuentan en la MISMA consulta. Una por agente sería una
+	// consulta dentro de un bucle, que es lento por costumbre y no por
+	// necesidad; y hacen falta para poder decir qué se pierde al borrar uno.
 	rows, err := d.sql.Query(
-		`SELECT author_id,nombre,ambitos,creado_en,usado_en,revocado_en FROM agentes ORDER BY author_id`)
+		`SELECT a.author_id, a.nombre, a.ambitos, a.creado_en, a.usado_en, a.revocado_en,
+		        (SELECT count(*) FROM ops o WHERE o.author_id = a.author_id)
+		 FROM agentes a ORDER BY a.author_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +217,8 @@ func (d *DB) Agentes() ([]Agente, error) {
 		var creado int64
 		var usado, revocado *int64
 		var amb string
-		if err := rows.Scan(&a.AuthorID, &a.Nombre, &amb, &creado, &usado, &revocado); err != nil {
+		if err := rows.Scan(&a.AuthorID, &a.Nombre, &amb, &creado, &usado, &revocado,
+			&a.Escrituras); err != nil {
 			return nil, err
 		}
 		a.Ambito = Ambito(amb)
@@ -236,6 +245,39 @@ func (d *DB) RevocarAgente(authorID uint64) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("no hay ningún agente activo con el identificador %d", authorID)
+	}
+	return nil
+}
+
+// BorrarAgente quita la fila entera. Solo de uno YA REVOCADO.
+//
+// Revocar y borrar son dos cosas distintas y el orden importa: revocar apaga el
+// token y deja la fila, borrar quita la fila. Exigir lo primero antes de lo
+// segundo evita el paso en falso de creer que se ha quitado un acceso cuando lo
+// que se ha quitado es el nombre.
+//
+// Lo que se pierde al borrar: sus escrituras SIGUEN en el registro —son hechos,
+// y un hecho no se borra porque se borre quien lo contó—, pero se quedan sin
+// nombre. La auditoría las enseña con su identificador y dice que el agente
+// está borrado, porque la alternativa era enseñarlas con el nombre en blanco, y
+// un hueco no se lee como «no se sabe»: se lee como un fallo.
+func (d *DB) BorrarAgente(authorID uint64) error {
+	res, err := d.sql.Exec(`DELETE FROM agentes WHERE author_id=? AND revocado_en IS NOT NULL`,
+		authorID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		// Se separan los dos motivos porque llevan a sitios distintos: uno se
+		// arregla revocando, el otro es que ya no está.
+		var revocado *int64
+		err := d.sql.QueryRow(`SELECT revocado_en FROM agentes WHERE author_id=?`, authorID).
+			Scan(&revocado)
+		if err != nil {
+			return fmt.Errorf("no hay ningún agente con el identificador %d", authorID)
+		}
+		return fmt.Errorf("el agente %d está activo: revócalo antes de borrarlo, "+
+			"que borrar la fila quita el nombre y no el acceso", authorID)
 	}
 	return nil
 }

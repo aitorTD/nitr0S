@@ -29,6 +29,7 @@ type Apunte struct {
 	Valor    string // lo que escribió, cuando se puede enseñar
 	Perdio   bool   // lo pisó otro y está en el registro de conflictos
 	GanoOtro string // con qué se quedó el sistema, si perdió
+	Borrado  bool   // el agente que lo escribió ya no está dado de alta
 }
 
 // Auditoria devuelve lo último que han escrito los agentes, lo más nuevo
@@ -45,9 +46,10 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 	for _, a := range ags {
 		nombres[a.AuthorID] = a.Nombre
 	}
-	if len(nombres) == 0 {
-		return nil, nil
-	}
+	// Antes aquí se volvía con las manos vacías si no había ningún agente dado
+	// de alta. Era un atajo que se volvió falso en cuanto se pudo BORRAR uno:
+	// sus operaciones siguen en el registro —son hechos— y devolver «nada» las
+	// escondería justo cuando más falta hace verlas.
 
 	q := `SELECT author_id,lamport,wall_clock,kind,entity_creator,entity_seq,field_id,value
 	      FROM ops WHERE author_kind=?`
@@ -76,8 +78,11 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 		if err := rows.Scan(&autor, &lam, &wall, &kind, &creador, &seq, &field, &valor); err != nil {
 			return nil, err
 		}
+		nombre, dadoDeAlta := nombres[autor]
 		ap := Apunte{
-			Agente: nombres[autor], AuthorID: autor,
+			// Un nombre en blanco no se lee como «no se sabe»: se lee como un
+			// fallo. Si el agente ya no está, se dice.
+			Agente: nombre, Borrado: !dadoDeAlta, AuthorID: autor,
 			Cuando: time.Unix(wall, 0),
 			Clave:  claveDe(creador, seq),
 			Accion: accionDe(opfmt.OpKind(kind), uint16(field), valor),

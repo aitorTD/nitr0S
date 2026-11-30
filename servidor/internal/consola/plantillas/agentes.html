@@ -33,7 +33,7 @@
       {{range .Apuntes}}
       <tr>
         <td class="tenue">{{.Cuando.Format "2006-01-02 15:04"}}</td>
-        <td>{{.Agente}}</td>
+        <td>{{if .Borrado}}<span class="tenue" title="Este agente ya no está dado de alta. Lo que escribió se queda: un hecho no se borra porque se borre quien lo contó.">#{{.AuthorID}} · borrado</span>{{else}}{{.Agente}}{{end}}</td>
         <td>{{.Accion}}</td>
         <td class="tenue">{{.Clave}}</td>
         <td>

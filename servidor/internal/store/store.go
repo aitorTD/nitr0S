@@ -124,7 +124,15 @@ func Open(path string) (*DB, error) {
 		h.Close()
 		return nil, err
 	}
-	db := &DB{sql: h, cambios: cambios}
+	// Y los pasos de datos, que es lo que `alinear` no puede hacer: cambiar lo
+	// que los datos DICEN. Van después, porque un paso puede necesitar una
+	// columna que acabe de aparecer.
+	pasosDados, err := darPasos(h)
+	if err != nil {
+		h.Close()
+		return nil, err
+	}
+	db := &DB{sql: h, cambios: append(cambios, pasosDados...)}
 	// La versión se ESCRIBE, no se inserta si falta. Con «INSERT OR IGNORE» una
 	// base vieja seguía diciendo que era de la versión con la que nació, que es
 	// justo lo contrario de para lo que sirve el número.
