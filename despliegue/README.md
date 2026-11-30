@@ -162,3 +162,31 @@ Cuando pasa, la app lo dice con un cartel que **no se borra solo**: «sin sesió
 
 Para comprobar qué versión tienes delante: **Ajustes**, abajo del todo. Dice
 `nitr0S 0.1.0+<commit>`, y ese commit es el que desplegaste.
+
+### Si el móvil enseña una versión de hace semanas
+
+Distinto del caso de arriba: aquí la app se abre entera, pero es **otra**
+—otras apps, otros nombres, otros avisos— mientras el ordenador ve la buena.
+
+Es el trabajador de servicio del móvil. Si el instalado ahí es anterior a que
+la página pasara a pedirse **a la red primero**, sirve la página de su propia
+caché y desplegar no cambia nada de lo que se ve.
+
+Desde `d769c3a` la página se da cuenta sola: pregunta a `/hello` —la única ruta
+que el trabajador no toca— y si la versión que sirve la Pi no es la suya, tira
+todas las cachés, desregistra el trabajador y se recarga. Al abrirla se arregla
+sin hacer nada.
+
+**Pero una copia anterior a ese commit no puede hacer esa comprobación**,
+porque no la lleva dentro. Esa hay que borrarla a mano **una vez**:
+
+* **iPhone:** Ajustes › Safari › Avanzado › Datos de sitios web › buscar
+  `ts.net` › deslizar y borrar. (O Ajustes › Safari › Borrar historial y datos
+  de sitios web, que borra todo lo de todos los sitios.)
+* Si está en la pantalla de inicio, **borrar también el icono** y volver a
+  añadirlo después: el icono arrastra su propia copia.
+* **Android/Chrome:** Ajustes › Privacidad › Configuración de sitios ›
+  Datos almacenados › el sitio › Borrar.
+
+Después, entrar en `/login` y abrir `/aparato/`. Para confirmar que ha llegado:
+**Ajustes**, abajo del todo, tiene que poner el commit que desplegaste.
