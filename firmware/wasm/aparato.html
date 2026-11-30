@@ -1034,9 +1034,14 @@ function pintarSinc() {
   const hoy = new Date();
   const mismoDia = d.toDateString() === hoy.toDateString();
   const hora = dosCifras(d.getHours()) + ':' + dosCifras(d.getMinutes());
-  e.textContent = mismoDia
-    ? 'sincronizado a las ' + hora
-    : 'sin sincronizar desde ' + DIAS[d.getDay()];
+  // Se sincroniza cada dos minutos, así que media hora de silencio no es
+  // «sincronizado a las 05:22»: es que algo lleva media hora sin funcionar.
+  // Decirlo como un éxito con la hora puesta es la forma más limpia de que
+  // nadie se entere de que la app está mirando datos de ayer.
+  const viejo = Date.now() - t > 30 * 60 * 1000;
+  e.textContent = !mismoDia ? 'sin sincronizar desde ' + DIAS[d.getDay()]
+    : viejo ? 'sin sincronizar desde las ' + hora
+    : 'sincronizado a las ' + hora;
   $('aj-sinc-sub').textContent = e.textContent;
 }
 
@@ -1120,7 +1125,14 @@ async function credenciales() {
     err.sinRed = true;
     throw err;
   }
-  if (!r.ok) {
+  // Sesión caducada. La consola contesta con una redirección al formulario de
+  // entrada, y `fetch` la SIGUE: llega un 200 con una página HTML, así que
+  // mirar solo `r.ok` daba por buenas las credenciales y el fallo aparecía
+  // después, al intentar leer JSON de una página de login. El aviso acababa
+  // siendo «no se pudo sincronizar», que no dice qué hacer, cuando lo que hay
+  // que hacer es entrar en la consola.
+  const tipo = r.headers.get('content-type') || '';
+  if (!r.ok || r.redirected || !tipo.includes('json')) {
     const err = new Error('sin credenciales (HTTP ' + r.status + ')');
     err.sinCredenciales = true;
     throw err;
@@ -1139,10 +1151,25 @@ async function credenciales() {
 }
 
 async function sincronizar(motivo) {
-  if (sincronizando || !cred) return;
+  if (sincronizando) return;
   sincronizando = true;
   avisar('sincronizando…');
   try {
+    // Si no hay credenciales, SE PIDEN AQUÍ. Antes esto era «|| !cred return»
+    // arriba, y ese return era el fallo más caro de toda la app: las
+    // credenciales se pedían UNA vez, al arrancar, y si ese momento caía sin
+    // red —abrir la app en el metro, o al despertar el móvil, o cuando el
+    // sistema mata la app y la vuelve a abrir desde la caché— se quedaban en
+    // null PARA SIEMPRE. A partir de ahí cada sincronización, la periódica, la
+    // de volver a la app, la del gesto y la del botón, volvía al instante sin
+    // hacer nada. Y sin decir nada: el aviso se borra a los pocos segundos y la
+    // pantalla seguía mostrando la hora del último éxito, así que la app
+    // parecía al día estando muerta.
+    //
+    // Pedirlas aquí convierte ese estado en lo que tenía que haber sido desde
+    // el principio: un intento que falla y se vuelve a intentar al siguiente
+    // ciclo. Fallar no puede ser definitivo cuando la causa es pasajera.
+    if (!cred) await credenciales();
     for (let intento = 0; intento < 2; intento++) {
       const n = ap.sinc_preparar();
       if (n <= 0) break;
@@ -1155,7 +1182,10 @@ async function sincronizar(motivo) {
           headers: { 'Content-Type': 'application/octet-stream' }, body: cuerpo,
         });
       } catch (e) {
-        avisar('sin red'); return;   // sin conexión NO es un error: es el modo normal
+        // Sin conexión NO es un error: es el modo normal. Y el aviso es el MISMO
+        // que cuando faltan las credenciales por lo mismo, porque para quien lo
+        // lee es la misma situación: no hay red, y no hay nada que hacer.
+        avisar('sin red · se reintenta solo'); return;
       }
       const datos = new Uint8Array(await resp.arrayBuffer());
       const dst = new Uint8Array(mem.buffer, ap.entrada(), ap.entrada_cap());
@@ -1174,6 +1204,14 @@ async function sincronizar(motivo) {
       if (resp.status !== 409) { avisar('sin sincronizar · HTTP ' + resp.status); return; }
     }
     avisar('no se pudo sincronizar');
+  } catch (e) {
+    // Las causas de no tener credenciales llevan a sitios distintos, y el aviso
+    // tiene que señalar al sitio correcto: sin red no hay nada que arreglar y
+    // se reintenta solo; sin sesión hay que entrar en la consola, y eso no lo
+    // arregla esperar.
+    if (e && e.sinRed) avisar('sin red · se reintenta solo');
+    else if (e && e.sinCredenciales) avisar('entra en la consola');
+    else { console.error('nitr0S: fallo al sincronizar', e); avisar('no se pudo sincronizar'); }
   } finally {
     sincronizando = false;
     refrescar();
@@ -1352,7 +1390,13 @@ async function armazonDistinto(c) {
   });
   // La hora de la portada se repinta cada medio minuto: un reloj parado en un
   // aparato que sí sabe la hora es peor que no tener reloj.
-  setInterval(() => { if (!$('portada').hidden) portada(); }, 30000);
+  setInterval(() => {
+    if (!$('portada').hidden) portada();
+    // El pie también, y SIEMPRE: dice cuánto hace que se sincronizó, y eso
+    // envejece solo. Si solo se repintara al sincronizar, la única vez que
+    // haría falta —cuando no se sincroniza— sería la única que no pasaría.
+    pintarSinc();
+  }, 30000);
   window.addEventListener('online', () => { if (!$('portada').hidden) portada(); });
   window.addEventListener('offline', () => { if (!$('portada').hidden) portada(); });
   $('reinicio-ver').textContent = VERSION;
@@ -1363,27 +1407,15 @@ async function armazonDistinto(c) {
 
   // Sincronizar al abrir y al volver a la app: tener las cosas a mano quiere
   // decir que estén al día sin que haya que pedirlo.
-  try {
-    await credenciales();
-    await sincronizar('arranque');
-  } catch (e) {
-    // Cada causa, su mensaje. Antes todo caía en "sin credenciales", y así un
-    // fallo de programación —una función que ya no existía— se disfrazaba de
-    // problema de sesión y mandaba a entrar en la consola, que no era el
-    // problema. Un aviso que señala al sitio equivocado es peor que no tener
-    // aviso.
-    if (e && e.sinRed) avisar('sin red · se subirá luego');
-    else if (e && e.sinCredenciales) avisar('entra en la consola');
-    else {
-      $('reinicio').hidden = true;
-      // El aviso es corto porque cabe en una tira de dos líneas; el detalle
-      // no se pierde, se escribe en la consola del navegador, que es donde se
-      // mira cuando hay que arreglarlo.
-      console.error('nitr0S: fallo al arrancar', e);
-      avisar('fallo al arrancar');
-      throw e;
-    }
-  }
+  // Una sola llamada, y las credenciales las pide ella si hacen falta. Antes
+  // eran dos pasos y el primero podía dejar la app sin sincronizar para
+  // siempre; ahora un arranque sin red es solo un ciclo que no salió.
+  //
+  // Y NO se envuelve en un try que pueda cortar lo que viene después: lo que
+  // viene después es el temporizador y el aviso de volver a la app, o sea, lo
+  // único que puede recuperar la sincronización. Que el reintento dependiera de
+  // que el primer intento no fallara era el fallo al revés.
+  await sincronizar('arranque');
   window.__listo = true;
   setInterval(() => sincronizar('periódico'), 120000);
   document.addEventListener('visibilitychange', () => {

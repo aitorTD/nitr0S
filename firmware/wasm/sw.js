@@ -12,7 +12,7 @@
 // La versión sube CADA VEZ que cambia el armazón. Al subirla, `activate`
 // borra la caché anterior entera, que es lo único que garantiza que no quede
 // nada viejo servido por detrás.
-const VER = '2';
+const VER = '3';
 const CACHE = 'nitr0s-armazon-v' + VER;
 const ARMAZON = [
   '/aparato/',
