@@ -125,17 +125,24 @@
           </div>
           <button class="fuerte" type="submit">Dar de alta</button>
         </div>
-        <fieldset class="ambitos">
-          <legend class="et tenue">Hasta dónde llega</legend>
-          {{range $i, $a := .Ambitos}}
+        <!-- Por defecto se dan TODOS los permisos, y el selector va plegado: el
+             caso normal es dar de alta un agente para que trabaje, así que la
+             ruta corta es escribir el nombre y dar de alta. Acotar sigue a un
+             clic, pero es lo raro y ocupa lo que ocupa lo raro. -->
+        <details class="ambitos">
+          <summary>Permisos: todos &middot; acotar</summary>
+          <p class="et tenue" style="margin:9px 0 4px">Se acumulan: cada uno incluye
+            los de arriba. Sin tocar nada se da el último.</p>
+          {{range $a := .Ambitos}}
           <label class="et">
-            <input type="radio" name="ambito" value="{{$a}}" {{if eq $i 0}}checked{{end}}>
-            {{if eq $a "leer"}}Leer — solo mirar la lista
-            {{else if eq $a "escribir"}}Escribir — y añadir y cambiar
-            {{else}}Borrar — y borrar{{end}}
+            <input type="radio" name="ambito" value="{{$a}}"
+                   {{if eq $a $.AmbitoDefecto}}checked{{end}}>
+            {{if eq $a "leer"}}Leer — solo mirar
+            {{else if eq $a "escribir"}}Añadir y editar — y leer
+            {{else}}<strong>Todo</strong> — leer, añadir, editar y borrar{{end}}
           </label>
           {{end}}
-        </fieldset>
+        </details>
       </form>
     </div>
   </div>

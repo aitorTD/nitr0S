@@ -45,19 +45,37 @@ inventarse una versión.
 
 ## Ámbitos
 
-Al dar de alta un agente se elige **hasta dónde llega**. Lista cerrada, como
-las capacidades del manifiesto de app: un conjunto abierto no se puede revisar
-de un vistazo, y lo que no se puede revisar no protege de nada.
+Un agente se da de alta con **todos los permisos**: leer, añadir, editar y
+borrar, en todas las apps. Es lo que se da sin tocar nada, porque el caso
+normal es dar de alta un agente para que trabaje, y pedir que se elija el
+alcance antes de eso era hacer pasar a todo el mundo por una decisión que casi
+siempre tiene la misma respuesta.
+
+Se puede **acotar**, y entonces hay tres, en lista cerrada —como las
+capacidades del manifiesto de app: un conjunto abierto no se puede revisar de
+un vistazo, y lo que no se puede revisar no protege de nada:
 
 | Ámbito | Qué alcanza |
 | --- | --- |
 | `leer` | Ver la lista y `salud`. |
 | `escribir` | Y añadir y cambiar. |
-| `borrar` | Y borrar. |
+| `borrar` | Y borrar. **Es el de por defecto.** |
 
 Se **acumulan**: cada uno incluye al anterior. Las combinaciones sueltas
 —borrar sin poder leer— no significan nada y solo dan sitio a equivocarse al
 darlo de alta.
+
+El de por defecto es el **último de la lista**, no la palabra «borrar» escrita
+en otro sitio: la lista ya dice que se acumulan y que el último incluye a todos
+los anteriores, y dos sitios que dicen lo mismo acaban diciendo cosas
+distintas. El día que se añada un ámbito al final, el de por defecto crece con
+él, que es lo que «todos los permisos» quiere decir; si alguna vez hace falta
+uno que NO entre en el paquete, ese no va al final de esta lista.
+
+Lo que **no** cae en el valor por defecto es un ámbito que no se reconoce: un
+`escrbir` mal escrito es un error y se contesta como tal. Vacío es «lo de
+siempre»; raro es una equivocación, y una equivocación no puede acabar en
+acceso total por el camino del por defecto.
 
 Cada ruta dice qué ámbito pide, en la tabla de rutas y no escondido dentro de
 cada función, para que se lea de un vistazo qué puede hacer un token.
@@ -77,7 +95,9 @@ un asistente que lee una ruta que luego le dan con un 403 la intentará igual.
 
 ## El token
 
-Se da de alta en **Ajustes › Escritores de fuera**, con un nombre y un ámbito. El token se
+Se da de alta en **Ajustes › Escritores de fuera**: basta el nombre, y sale con
+todos los permisos. El selector de alcance va plegado, para que acotar siga a
+un clic sin estorbar al caso normal. El token se
 enseña **una sola vez**: de él solo se guarda un SHA-256, así que si se pierde
 no hay forma de recuperarlo y hay que hacer otro.
 

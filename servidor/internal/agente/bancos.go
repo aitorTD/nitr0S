@@ -35,7 +35,7 @@ const (
 	CampoNombre uint16 = 2
 )
 
-func (s *Servidor) rutasBancos(mux *http.ServeMux) {
+func (s *Servidor) rutasBancos(mux Enrutador) {
 	mux.HandleFunc("GET /v1/agente/bancos", s.con(store.AmbitoLeer, s.listarBancos))
 	mux.HandleFunc("POST /v1/agente/bancos", s.con(store.AmbitoEscribir, s.publicarBanco))
 }

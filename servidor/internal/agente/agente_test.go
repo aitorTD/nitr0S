@@ -673,3 +673,115 @@ func TestUnBancoInvalidoNoSePublica(t *testing.T) {
 		t.Fatal("ni dejar puntero en el registro")
 	}
 }
+
+// Todo lo que «salud» dice que se puede, EXISTE.
+//
+// Esto es la prueba de un fallo real: los bancos se registraron a mano, aparte
+// del bucle que monta el CRUD, y se quedaron fuera de la tabla de la que sale
+// «puedo». Un token con todos los permisos podía publicar bancos y «salud» no
+// lo decía, así que quien leyera «puedo» no lo intentaba nunca.
+//
+// Las dos listas —la que se registra y la que se cuenta— pueden separarse otra
+// vez, porque son dos sitios. Lo que no puede es separarse en silencio.
+func TestTodoLoQueSaludPrometeExiste(t *testing.T) {
+	f := nuevo(t) // con todos los permisos: tiene que ver la lista entera
+	cod, cuerpo := f.pide("GET", "/v1/agente/salud", "", f.token)
+	if cod != http.StatusOK {
+		t.Fatalf("salud debería contestar 200, contestó %d", cod)
+	}
+	puedo, _ := cuerpo["puedo"].([]any)
+	if len(puedo) == 0 {
+		t.Fatal("salud no dice que se pueda nada")
+	}
+
+	for _, p := range puedo {
+		linea, _ := p.(string)
+		campos := strings.Fields(linea)
+		if len(campos) != 2 {
+			t.Fatalf("una entrada de «puedo» tiene que ser «MÉTODO ruta», y es %q", linea)
+		}
+		metodo, ruta := campos[0], campos[1]
+		// Se le pone un valor a la clave para que el enrutador la encaje. No
+		// importa que la entidad no exista: lo que se comprueba es que la ruta
+		// ESTÁ, no que haya datos detrás.
+		ruta = strings.ReplaceAll(ruta, "{clave}", "1-1")
+
+		cod, cuerpo := f.pide(metodo, ruta, "{}", f.token)
+		switch cod {
+		case http.StatusNotFound:
+			// Un 404 vale dos cosas distintas y hay que separarlas: «esa ruta
+			// no existe» lo contesta el enrutador con texto plano, y «ese
+			// artículo no existe» lo contesta el manejador con su JSON. Lo
+			// primero es el fallo que se busca; lo segundo es correcto, porque
+			// aquí se comprueba que la ruta ESTÁ, no que haya datos detrás.
+			if _, hayError := cuerpo["error"]; !hayError {
+				t.Fatalf("salud promete «%s» y el enrutador no la conoce", linea)
+			}
+		case http.StatusMethodNotAllowed:
+			t.Fatalf("salud promete «%s» y esa ruta no acepta ese método", linea)
+		case http.StatusForbidden:
+			t.Fatalf("salud promete «%s» a un token que luego no la alcanza", linea)
+		}
+	}
+}
+
+// Y al revés: un token con todos los permisos no tiene NADA vedado por ámbito.
+// Si «no_puedo_por_ambito» trajera algo, «todos los permisos» no serían todos.
+func TestConTodosLosPermisosNoHayNadaVedadoPorAmbito(t *testing.T) {
+	f := conAmbito(t, store.AmbitoCompleto())
+	_, cuerpo := f.pide("GET", "/v1/agente/salud", "", f.token)
+	if v := cuerpo["no_puedo_por_ambito"]; v != nil {
+		t.Fatalf("con el ámbito completo no puede haber nada vedado, y hay: %v", v)
+	}
+	if cuerpo["ambito"] != string(store.AmbitoCompleto()) {
+		t.Fatalf("el ámbito tenía que ser el completo, y es %v", cuerpo["ambito"])
+	}
+}
+
+// --- Y al revés: todo lo que EXISTE, «salud» lo dice ---------------------------
+//
+// Esta es la dirección en la que se escapó el fallo. La prueba de arriba
+// comprueba que lo prometido existe, y los bancos pasaban: no estaban
+// prometidos. Lo que faltaba era comprobar que lo que existe está prometido.
+//
+// Se monta sobre un enrutador que apunta los patrones en vez de servirlos, así
+// que la lista no se escribe a mano aquí: sale de registrar las rutas de
+// verdad. Si mañana se añade una app, o una ruta a mano como la de los bancos,
+// esto falla hasta que «salud» la cuente.
+type enrutadorQueApunta struct{ patrones []string }
+
+func (e *enrutadorQueApunta) HandleFunc(p string, _ func(http.ResponseWriter, *http.Request)) {
+	e.patrones = append(e.patrones, p)
+}
+
+func TestSaludCuentaTodasLasRutasQueSeRegistran(t *testing.T) {
+	var reg enrutadorQueApunta
+	agente.New(nil, agente.Config{Schema: esquema}).Rutas(&reg)
+	if len(reg.patrones) == 0 {
+		t.Fatal("no se ha registrado ninguna ruta")
+	}
+
+	f := nuevo(t) // todos los permisos: «puedo» tiene que traerlas todas
+	_, cuerpo := f.pide("GET", "/v1/agente/salud", "", f.token)
+	puedo, _ := cuerpo["puedo"].([]any)
+
+	// «METODO  /ruta» con los espacios de la tabla, contra «METODO /ruta» del
+	// patrón: se normalizan los dos a lo mismo antes de comparar.
+	contadas := map[string]bool{}
+	for _, p := range puedo {
+		contadas[strings.Join(strings.Fields(p.(string)), " ")] = true
+	}
+
+	for _, patron := range reg.patrones {
+		clave := strings.Join(strings.Fields(patron), " ")
+		// «salud» no se cuenta a sí misma a propósito: quien la está leyendo ya
+		// sabe que existe.
+		if strings.HasSuffix(clave, "/v1/agente/salud") {
+			continue
+		}
+		if !contadas[clave] {
+			t.Errorf("la ruta «%s» está registrada y «salud» no la cuenta, "+
+				"así que un agente con todos los permisos no sabe que puede usarla", clave)
+		}
+	}
+}

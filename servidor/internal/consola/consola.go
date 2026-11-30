@@ -235,11 +235,12 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.render(w, r, "ajustes.html", map[string]any{
-		"Pendientes":   pendientes,
-		"AckedThrough": acked,
-		"TamanoDB":     c.tamanoDB(),
-		"Agentes":      agentes,
-		"Ambitos":      store.Ambitos,
+		"Pendientes":    pendientes,
+		"AckedThrough":  acked,
+		"TamanoDB":      c.tamanoDB(),
+		"Agentes":       agentes,
+		"Ambitos":       store.Ambitos,
+		"AmbitoDefecto": store.AmbitoCompleto(),
 		// El token EN CLARO solo viaja aquí, una vez, justo después de
 		// crearlo. De él solo se guarda una huella, así que si se pierde no
 		// hay forma de recuperarlo: hay que hacer otro.
@@ -257,9 +258,21 @@ func (c *Consola) crearAgente(w http.ResponseWriter, r *http.Request) {
 			http.StatusSeeOther)
 		return
 	}
-	ambito := r.FormValue("ambito")
+	// Sin decir nada se dan TODOS los permisos. El caso normal es dar de alta
+	// un agente para que trabaje, y pedir que se elija el alcance antes de eso
+	// era hacer pasar a todo el mundo por una decisión que casi siempre tiene la
+	// misma respuesta.
+	//
+	// Un valor que NO se reconoce es otra cosa y sigue siendo un error: un
+	// «escrbir» mal escrito no puede acabar en acceso total por el camino del
+	// valor por defecto. Vacío es «lo de siempre»; raro es una equivocación.
+	ambito := strings.TrimSpace(r.FormValue("ambito"))
+	if ambito == "" {
+		ambito = string(store.AmbitoCompleto())
+	}
 	if !store.AmbitoValido(ambito) {
-		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape("elige un ámbito: leer, escribir o borrar"),
+		http.Redirect(w, r, "/ajustes?error="+url.QueryEscape("«"+ambito+"» no es un ámbito; "+
+			"son leer, escribir o borrar, y sin decir nada se dan todos"),
 			http.StatusSeeOther)
 		return
 	}

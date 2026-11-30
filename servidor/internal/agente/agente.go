@@ -73,7 +73,19 @@ func New(db *store.DB, cfg Config) *Servidor {
 	return &Servidor{db: db, cfg: cfg}
 }
 
-func (s *Servidor) Rutas(mux *http.ServeMux) {
+// Enrutador es lo único que hace falta para montar las rutas: un sitio donde
+// registrarlas. *http.ServeMux lo cumple, y en las pruebas se le pasa uno que
+// además las apunta, para poder comprobar que lo registrado y lo que «salud»
+// cuenta son la MISMA lista.
+//
+// Esa comprobación no es teórica: los bancos se registraron a mano, aparte del
+// bucle que monta el CRUD, y se quedaron fuera de lo que «salud» contaba. Dos
+// listas en dos sitios se separan; lo que no pueden es separarse en silencio.
+type Enrutador interface {
+	HandleFunc(patron string, h func(http.ResponseWriter, *http.Request))
+}
+
+func (s *Servidor) Rutas(mux Enrutador) {
 	// Cada ruta dice QUÉ ámbito pide. Escrito aquí, en la tabla de rutas, y
 	// no escondido dentro de cada función: así se lee de un vistazo qué puede
 	// hacer un token, que es lo único que hace útil un ámbito.
@@ -210,6 +222,15 @@ var tablaRutas = func() []entradaRuta {
 			entradaRuta{"DELETE " + b + "/{clave}", store.AmbitoBorrar},
 		)
 	}
+	// Los bancos NO son un «recurso»: son clase C1 —se reemplazan enteros y no
+	// se fusionan—, así que no tienen PATCH ni DELETE y no caben en el bucle de
+	// arriba. Pero SÍ son rutas que un token puede usar, y «salud» dice lo que
+	// este token puede: dejarlas fuera era prometer menos de lo que hay, y un
+	// asistente que lee «puedo» y no las ve no las intenta nunca.
+	t = append(t,
+		entradaRuta{"GET    /v1/agente/bancos", store.AmbitoLeer},
+		entradaRuta{"POST   /v1/agente/bancos", store.AmbitoEscribir},
+	)
 	return t
 }()
 

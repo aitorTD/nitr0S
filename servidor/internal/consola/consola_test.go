@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -472,5 +473,104 @@ func TestMarcarEditarYBorrarUnRecordatorio(t *testing.T) {
 	f.post("/recordatorios/borrar", url.Values{"id": {id}})
 	if _, c := f.get("/recordatorios"); strings.Contains(c, "Pagar el recibo") {
 		t.Error("el borrado debe salir de la lista")
+	}
+}
+
+// --- Alta de agentes: todos los permisos por defecto ---------------------------
+
+// Dar de alta un agente sin decir nada del alcance da TODOS los permisos.
+// Es el caso normal —se da de alta para que trabaje— y pedir que se elija
+// antes era hacer pasar a todo el mundo por una decisión que casi siempre
+// tiene la misma respuesta.
+func TestUnAgenteSinAmbitoLosRecibeTodos(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+
+	resp, _ := f.post("/agentes/crear", url.Values{"nombre": {"Instinct"}})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("el alta debería acabar en /ajustes, salió %d", resp.StatusCode)
+	}
+
+	ags, err := f.db.Agentes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ags) != 1 {
+		t.Fatalf("debería haber un agente, hay %d", len(ags))
+	}
+	if ags[0].Ambito != store.AmbitoCompleto() {
+		t.Fatalf("sin decir nada tiene que recibir el ámbito completo (%q), tiene %q",
+			store.AmbitoCompleto(), ags[0].Ambito)
+	}
+	// Y «completo» quiere decir completo: alcanza los tres, no solo el suyo.
+	for _, a := range store.Ambitos {
+		if !ags[0].Puede(a) {
+			t.Fatalf("un agente con todos los permisos tiene que alcanzar %q, y no llega", a)
+		}
+	}
+}
+
+// Acotar sigue siendo posible: el valor por defecto no es el único.
+func TestUnAgenteConAmbitoAcotadoSeRespeta(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+
+	f.post("/agentes/crear", url.Values{"nombre": {"Mirón"}, "ambito": {"leer"}})
+	ags, _ := f.db.Agentes()
+	if len(ags) != 1 || ags[0].Ambito != store.AmbitoLeer {
+		t.Fatalf("el ámbito pedido tiene que respetarse, y hay %+v", ags)
+	}
+	if ags[0].Puede(store.AmbitoEscribir) {
+		t.Fatal("un agente de solo leer no puede escribir")
+	}
+}
+
+// Un ámbito que NO se reconoce sigue siendo un error, y NO cae en el valor por
+// defecto. Vacío es «lo de siempre»; raro es una equivocación, y un «escrbir»
+// mal escrito no puede acabar en acceso total por el camino del por defecto.
+func TestUnAmbitoMalEscritoNoDaAccesoTotal(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+
+	_, body := f.post("/agentes/crear", url.Values{"nombre": {"Torpe"}, "ambito": {"escrbir"}})
+	if !strings.Contains(body, "no es un ámbito") {
+		t.Fatal("tenía que avisar de que el ámbito no se reconoce, y la página no lo dice")
+	}
+	ags, _ := f.db.Agentes()
+	if len(ags) != 0 {
+		t.Fatalf("no se tenía que crear nada, y hay %+v", ags)
+	}
+}
+
+// La página y el manejador tienen que estar de acuerdo: si el formulario viene
+// con otro ámbito marcado, el por defecto del servidor no es el que se da, y
+// entonces el de por defecto es una cosa distinta según por dónde entres.
+func TestLaPaginaTraeMarcadoElAmbitoCompleto(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+
+	_, body := f.get("/ajustes")
+
+	// Se buscan los radios y se mira cuál viene marcado, en vez de comparar un
+	// trozo de HTML con sus espacios: un test que se rompe al reindentar la
+	// plantilla falla por donde no es, y el siguiente que lo vea lo arreglará
+	// cambiando lo que no estaba mal.
+	radios := regexp.MustCompile(`<input type="radio" name="ambito"[^>]*>`).FindAllString(body, -1)
+	if len(radios) != len(store.Ambitos) {
+		t.Fatalf("tenían que salir %d ámbitos en el formulario, salen %d",
+			len(store.Ambitos), len(radios))
+	}
+	var marcados []string
+	valor := regexp.MustCompile(`value="([^"]+)"`)
+	for _, r := range radios {
+		if strings.Contains(r, "checked") {
+			marcados = append(marcados, valor.FindStringSubmatch(r)[1])
+		}
+	}
+	// Exactamente uno: con dos marcados, el que vale depende del orden del
+	// documento, y eso no es una decisión, es una casualidad.
+	if len(marcados) != 1 || marcados[0] != string(store.AmbitoCompleto()) {
+		t.Fatalf("tenía que venir marcado solo el ámbito completo (%q), y vienen %v",
+			store.AmbitoCompleto(), marcados)
 	}
 }

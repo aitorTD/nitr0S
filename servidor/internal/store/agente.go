@@ -66,6 +66,20 @@ func nivel(a Ambito) int {
 // AmbitoValido dice si el texto es uno de los tres.
 func AmbitoValido(s string) bool { return nivel(Ambito(s)) >= 0 }
 
+// AmbitoCompleto es el ámbito que lo incluye todo —leer, añadir, editar y
+// borrar—, y es el que se da cuando no se dice otra cosa.
+//
+// Sale del FINAL de la lista en vez de estar escrito a mano, porque la lista ya
+// dice que los ámbitos se acumulan y que el último incluye a todos los
+// anteriores. Escribir «borrar» aquí sería repetir ese hecho en un segundo
+// sitio, y dos sitios que dicen lo mismo acaban diciendo cosas distintas.
+//
+// Consecuencia, que es deliberada: el día que se añada un ámbito más al final,
+// el de por defecto crece con él. Es lo que «todos los permisos» quiere decir.
+// Si alguna vez hace falta uno que NO entre en el paquete, ese no va al final
+// de esta lista: la lista es una escalera, no un cajón.
+func AmbitoCompleto() Ambito { return Ambitos[len(Ambitos)-1] }
+
 // BaseAgentes es donde empiezan los author_id de los agentes.
 //
 // Los rangos no se solapan a propósito: el servidor y la consola son el 1, el
