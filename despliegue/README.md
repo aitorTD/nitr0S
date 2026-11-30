@@ -122,6 +122,31 @@ público no hay nada. **Con Tailscale encendido en el móvil, entra.**
 `tailscale status` lo dice de un vistazo: si el móvil sale en la lista, es un
 nodo de la tailnet y solo hay que tenerlo conectado.
 
+### Y además, la Retransmisión privada de iCloud lo rompe
+
+Con Tailscale encendido y aun así el mismo error de TLS: es la **Retransmisión
+privada** (iCloud Private Relay). Manda el tráfico de Safari por los relés de
+Apple **con el resolvedor de Apple**, así que se salta MagicDNS y un nombre
+`.ts.net` que solo existe dentro de la tailnet deja de resolverse. No es un
+fallo de nitr0S ni de Tailscale: son dos cosas que quieren decidir por dónde
+sale el tráfico.
+
+Se apaga **por red**, que es mejor que apagarla del todo:
+
+* **Wi-Fi:** Ajustes › Wi-Fi › la (i) de tu red › **Limitar seguimiento de la
+  dirección IP** › apagar.
+* **Datos móviles:** Ajustes › Datos móviles › Opciones › **Limitar seguimiento
+  de la dirección IP** › apagar.
+
+Hacen falta las dos si quieres que funcione dentro y fuera de casa. Es por red,
+así que en una red nueva hay que repetirlo. En el resto de sitios la
+Retransmisión privada sigue encendida.
+
+La alternativa, si no quieres tocar nada del móvil, es publicar el servidor
+—`tailscale funnel --bg 443`—, y entonces el nombre es público y la
+Retransmisión privada deja de importar porque ya no hace falta la tailnet. El
+precio está dicho arriba: la consola queda en internet.
+
 ### Si lo quieres abierto sin Tailscale
 
 ```sh
