@@ -90,6 +90,14 @@ func run(o opciones) error {
 	}
 	defer h.Close()
 
+	// Si al abrir hubo que poner la base al día, se dice. Un almacén que cambia
+	// de forma solo es justo lo que tiene que quedar escrito en el registro: la
+	// vez que no se dijo, el fallo apareció tres despliegues después en una
+	// página que nadie relacionaba con un cambio de esquema.
+	for _, c := range h.CambiosDeEsquema() {
+		fmt.Printf("ESQUEMA: %s\n", c)
+	}
+
 	if o.addUser != "" {
 		return crearUsuario(h, o.addUser)
 	}

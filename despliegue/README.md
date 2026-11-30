@@ -104,3 +104,30 @@ De ahí sale el nombre `https://<algo>.ts.net` que va en `-provision-url`.
 * `MemoryMax=256M`: una Pi 3 tiene 1 GB, así que si algo se desmadra lo paga el
   servicio y no el sistema.
 * Se reinicia solo si falla, con 5 segundos de espera.
+
+## El esquema de la base se pone al día solo
+
+Al abrir el almacén, el servicio compara la forma que tiene la base con la que
+declara el código y **añade las columnas que falten**. Hace falta porque
+`CREATE TABLE IF NOT EXISTS` no toca una tabla que ya existe: sin esto, una
+columna nueva la tienen las bases recién creadas y no la de la Pi, y el fallo
+no sale al desplegar sino días después, en la página que la lee.
+
+Si hubo que tocar algo, lo dice al arrancar y se queda en el registro:
+
+```
+ESQUEMA: agentes.ambitos: columna añadida
+```
+
+Se ve con `journalctl -u nitr0sd -n 50`. Lo normal es que no diga nada.
+
+Lo que **no** hace solo, y hay que escribir a mano cuando toque:
+
+* Transformar datos. Renombrar una columna o cambiar qué significa un valor
+  guardado no es forma, es contenido.
+* Añadir una columna `NOT NULL` sin valor por defecto. No existe el dato que
+  habría que poner en las filas que ya están, así que el servicio **no arranca**
+  y dice qué columna es, en vez de arrancar a medias.
+* Borrar columnas que sobran. Si la base es de una versión más nueva que el
+  binario —una vuelta atrás a medias—, tirar datos sería el daño de verdad. Se
+  avisa y se sigue.

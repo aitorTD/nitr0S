@@ -94,7 +94,10 @@ CREATE TABLE IF NOT EXISTS events (
 ) WITHOUT ROWID;
 `
 
-type DB struct{ sql *sql.DB }
+type DB struct {
+	sql     *sql.DB
+	cambios []cambio
+}
 
 func Open(path string) (*DB, error) {
 	h, err := sql.Open("sqlite", path)
@@ -105,19 +108,43 @@ func Open(path string) (*DB, error) {
 		h.Close()
 		return nil, fmt.Errorf("pragmas: %w", err)
 	}
-	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido} {
+	esquemas := []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido}
+	for _, s := range esquemas {
 		if _, err := h.Exec(s); err != nil {
 			h.Close()
 			return nil, fmt.Errorf("esquema: %w", err)
 		}
 	}
-	db := &DB{sql: h}
-	if _, err := h.Exec(`INSERT OR IGNORE INTO meta (k,v) VALUES ('schema_version', ?)`,
-		fmt.Sprint(SchemaVersion)); err != nil {
+	// Lo de arriba crea lo que no existe; esto arregla lo que existe y se quedó
+	// viejo. Hacen falta las dos cosas: «CREATE TABLE IF NOT EXISTS» no añade una
+	// columna a una tabla que ya estaba, y por eso una base creada con una
+	// versión anterior se queda sin las columnas nuevas para siempre.
+	cambios, err := alinear(h, esquemas)
+	if err != nil {
+		h.Close()
+		return nil, err
+	}
+	db := &DB{sql: h, cambios: cambios}
+	// La versión se ESCRIBE, no se inserta si falta. Con «INSERT OR IGNORE» una
+	// base vieja seguía diciendo que era de la versión con la que nació, que es
+	// justo lo contrario de para lo que sirve el número.
+	if _, err := h.Exec(`INSERT INTO meta (k,v) VALUES ('schema_version', ?)
+		ON CONFLICT(k) DO UPDATE SET v=excluded.v`, fmt.Sprint(SchemaVersion)); err != nil {
 		h.Close()
 		return nil, err
 	}
 	return db, nil
+}
+
+// CambiosDeEsquema es lo que hubo que tocar al abrir. Normalmente está vacío.
+// Cuando no lo está, quien arranca lo dice en voz alta: una base que cambia de
+// forma sola es exactamente lo que tiene que aparecer en el registro.
+func (d *DB) CambiosDeEsquema() []string {
+	out := make([]string, 0, len(d.cambios))
+	for _, c := range d.cambios {
+		out = append(out, c.String())
+	}
+	return out
 }
 
 func (d *DB) Close() error { return d.sql.Close() }
