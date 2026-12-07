@@ -173,7 +173,25 @@ Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 - **El firmware en el aparato.** Todo lo demás existe para que ese día sea portar y medir.
 - **Cinco de las ocho apps**: Tareas, Noticias, Horario, Clima y Pomodoro. Se abren y lo dicen.
 - **La tarjeta de recordatorios de la portada del móvil** enseña el estado vacío aunque haya recordatorios en el servidor: el núcleo todavía no sabe listar ese tipo de entidad. Se ve en la captura de arriba, y es exactamente lo que dice.
-- **Licencia.** Todavía no hay una. La revisión de licencias de terceros está hecha en el brief (§14); la del propio proyecto, no.
+---
+
+## Licencia
+
+**MIT** — [`LICENSE`](LICENSE). Cógelo, úsalo, cámbialo y véndelo si quieres;
+lo único que pide es que el aviso de copyright viaje con el código.
+
+Con una salvedad que merece una línea y no una nota al pie: **el MIT cubre el
+código del autor, no lo que el repositorio lleva de otros.** Las tipografías
+del móvil son OFL y las de mapa de bits del aparato derivan de DejaVu, así que
+mantienen sus propios términos. El inventario, con qué es cada cosa y qué
+obliga, está en [`TERCEROS.md`](TERCEROS.md).
+
+Ahí está también lo que todavía no ha entrado y no podrá ser MIT: las tablas
+de forma de onda del panel están extraídas del firmware de fábrica por
+ingeniería inversa, y nadie tiene derechos que ceder sobre ellas. Por eso el
+código prestado tiene sitio asignado —la capa de abstracción de hardware— desde
+antes de existir: para que esa cuestión esté acotada en vez de repartida por
+todo el árbol.
 
 ---
 
