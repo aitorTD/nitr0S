@@ -129,7 +129,7 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_ELEGIR, 0, 0, "03-listas-marca"},
         {NULL, N0_ACT_SIGUIENTE, 1, 0, "04-listas-baja"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "05-listas-marca-otra"},
-        {NULL, 0, 0, 1, "06-listas-cierra"},
+        {NULL, 0, 0, 1, "06-inicio"},
         {"tests", 0, 0, 0, "07-tests-bancos"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "08-tests-pregunta-1"},
         {NULL, N0_ACT_SIGUIENTE, 1, 0, "09-tests-elige-b"},
@@ -137,7 +137,7 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_SIGUIENTE, 2, 0, "11-tests-elige-c"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "12-tests-pregunta-3"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "13-tests-resultado"},
-        {NULL, 0, 0, 1, "14-tests-cierra"},
+        {NULL, 0, 0, 1, "14-inicio"},
         {"estado", 0, 0, 0, "15-estado"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "16-estado-sincroniza"},
     };
@@ -162,7 +162,12 @@ int guion_ejecutar(const char *dir) {
             if (e != N0_OK) fprintf(stderr, "  evento dio %s\n", n0_err_codigo(e));
         }
 
-        if (n0_activa(&l) < 0 && p->cerrar) continue;  // pila vacía: nada que pintar
+        // Con la pila vacía SÍ hay algo que pintar: la pantalla de inicio, que
+        // es del lanzador. Esta línea decía «continue» desde cuando el inicio
+        // no existía todavía, así que el guion fotografiaba las ocho apps por
+        // dentro y nunca la pantalla desde la que se entra a ellas —la única
+        // que se ve siempre—. Un guion de regresión que no mira la pantalla
+        // principal es el que deja pasar justo lo que todo el mundo ve.
 
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
         n0_pintar(&l, &lz, &n0_maqueta_densa);

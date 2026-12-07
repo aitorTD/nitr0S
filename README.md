@@ -1,0 +1,180 @@
+# nitr0S
+
+**Firmware propio para un lector de tinta electrónica de bolsillo, y el servidor que lo mantiene al día.**
+
+El objetivo es concreto y poco ambicioso: **dejar el móvil en el coche** y seguir llevando encima la lista de la compra, los recordatorios y los tests de la carrera. Un aparato que se enciende, dice lo que tiene que decir y se vuelve a dormir.
+
+<p align="center">
+  <img src="capturas/aparato-inicio.png" width="300" alt="Pantalla de inicio en el panel de tinta electrónica: ocho apps en una lista, con la barra de acciones abajo">
+  &nbsp;&nbsp;
+  <img src="capturas/movil-inicio.png" width="300" alt="La misma pantalla en el móvil: reloj, recordatorios y las ocho apps en una rejilla de iconos">
+</p>
+
+<p align="center"><em>La misma pantalla, los mismos datos, dos renderizadores. A la izquierda el panel de 480×800 a 1 bit; a la derecha el móvil.<br>
+No es una maqueta: el de la izquierda lo pinta el mismo C que acabará en el aparato.</em></p>
+
+---
+
+## Estado
+
+**El aparato todavía no ha llegado.** Eso no es una excusa, es la estrategia: el orden de construcción está invertido a propósito. Primero el formato de sincronización, el servidor, la fusión de datos y un simulador de escritorio; después el hardware. Así, el día que llegue la caja, portar es medir contra software ya probado — y una unidad bloqueada por el fabricante es un problema de 100 € en vez de un proyecto muerto.
+
+| Parte | Dónde corre | Estado |
+| --- | --- | --- |
+| Núcleo (C) | simulador de escritorio y navegador | **funciona** |
+| Servidor y consola (Go) | Raspberry Pi 3 | **funciona, desplegado** |
+| App del móvil | iPhone, como app instalable | **funciona** |
+| API para agentes | la misma Pi | **funciona** |
+| Firmware en el ESP32-S3 | Xteink X4 Classic | **pendiente del aparato** |
+
+---
+
+## Las tres caras de lo mismo
+
+### El aparato
+
+Cuatro botones bajo la pantalla, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se **describe**. Cada pantalla es un árbol de doce tipos de nodo —pantalla, lista, fila, barra, acción, estado vacío…— y hay **dos renderizadores** que lo convierten en píxeles: uno en C para la tinta electrónica y otro en HTML para el móvil y la consola.
+
+<p align="center">
+  <img src="capturas/aparato-compra.png" width="235" alt="Lista de la compra en el aparato">
+  <img src="capturas/aparato-tests.png" width="235" alt="Una pregunta de test en el aparato">
+  <img src="capturas/aparato-vacia.png" width="235" alt="Estado vacío: dice qué falta y qué hacer">
+  <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
+</p>
+
+Las dos últimas no son de relleno. Un **estado vacío** dice qué falta *y* qué hacer; una **pantalla de error** lleva código, frase en castellano y salida. Están en el mismo guion de capturas que las pantallas normales, porque son pantallas normales: se ven tanto como las otras y se cuidan igual.
+
+### El móvil
+
+El mismo núcleo en C, compilado a **WebAssembly** y pintado como HTML. No es una copia de la pantalla del aparato: es la misma descripción con las ventajas del teléfono —se toca una fila directamente, hay rejilla de iconos, hay reloj y tiempo—. Se instala en la pantalla de inicio y funciona sin cobertura.
+
+<p align="center">
+  <img src="capturas/movil-compra.png" width="235" alt="Lista de la compra en el móvil">
+  <img src="capturas/movil-tests.png" width="235" alt="Bancos de preguntas con su estado de repaso">
+  <img src="capturas/movil-prevista.png" width="235" alt="Una app prevista: dice qué va a ser y que todavía no está">
+</p>
+
+La tercera es una **app prevista**. La pantalla principal enseña las ocho apps del diseño; tres existen y cinco no. En vez de poner cinco iconos que no hacen nada —una maqueta metida dentro de un sistema que funciona—, cada una es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
+
+### La consola
+
+Donde se escribe. Es la única parte con teclado, así que es la que crea artículos y recordatorios, publica bancos de preguntas y da de alta a los escritores de fuera.
+
+<p align="center">
+  <img src="capturas/consola-compra.png" width="47%" alt="Lista de la compra en la consola web">
+  <img src="capturas/consola-recordatorios.png" width="47%" alt="Recordatorios en la consola, uno de ellos escrito por un agente">
+</p>
+
+Fíjate en la etiqueta **AGENTE** del tercer recordatorio: lo escribió un asistente externo por la API, y se sabe suyo. Y en el pie de página de la lista: *«lo que cambies aquí llega al Xteink en la próxima sincronización, no antes»*. La consola nunca finge que algo ya ha pasado.
+
+---
+
+## Cómo se sincroniza
+
+Esta es la parte que decide si un aparato de listas se gana la confianza o se convierte en una lista encantada donde la leche resucita.
+
+**No se sincronizan filas: se sincronizan operaciones.** Cada lado —aparato, servidor, consola, agente— escribe en un registro de operaciones (`crear`, `poner campo`, `borrar`) selladas con autor y reloj lógico. La fusión es **por campo**, y el borrado **es un valor**, no una ausencia: así hay algo que comparar.
+
+De ahí salen tres reglas que se notan al usarlo:
+
+- **Crear nunca es un conflicto.** Si el otro lado no lo había visto nunca, entra. Esta línea sola es la que salva lo que escribe el agente.
+- **La propiedad se declara por tipo de dato.** Los bancos de preguntas son del servidor; los resultados de test, del aparato; la compra y los recordatorios son compartidos y, en un empate, manda el aparato. Porque *«está hecho»* quiere autoridad del aparato y *«se llama así»* quiere autoridad de la consola, que es la que tiene teclado.
+- **Nunca se descarta en silencio una escritura perdedora.** La que pierde se guarda en un registro de conflictos y la consola lo enseña. Una sincronización que se come cosas calladamente parece, simplemente, rota.
+
+Y hay **tres clases de sincronización, no una**: contenido que se reemplaza entero y se direcciona por hash (bancos de preguntas), ítems que se fusionan (compra, recordatorios) y eventos que solo se añaden (intentos de test). Diseñar una sola para las tres falla en las tres direcciones.
+
+> El mismo juego de operaciones se aplica en el núcleo en C y en el servidor en Go, y hay una prueba cruzada que comprueba que **los dos llegan al mismo estado** — y que un corte a mitad de fichero deja siempre un prefijo válido.
+
+---
+
+## Los escritores de fuera
+
+Un asistente externo —en este caso, el que el autor ya usa desde el reloj— puede escribir por HTTP con un token. No es un parche: tiene su **propio identificador de autor**, así que lo que escriba se sabrá suyo dentro de un año, y la consola tiene una pantalla de auditoría que enseña qué ha escrito y qué fue de ello.
+
+<p align="center">
+  <img src="capturas/consola-auditoria.png" width="80%" alt="Auditoría: qué ha escrito cada agente, cuándo, y si alguna de sus escrituras perdió un conflicto">
+</p>
+
+Todos los tokens pueden lo mismo: leer, añadir, editar y borrar, en todas las apps. Hubo un selector de permisos y se quitó — no era una decisión, era un trámite con una respuesta casi siempre igual. El mecanismo sigue debajo por si algún día hace falta un token corto.
+
+Documentación completa: [`diseno/api-del-agente.md`](diseno/api-del-agente.md).
+
+---
+
+## Probarlo sin tener el aparato
+
+Todo esto funciona hoy, en un portátil.
+
+```sh
+# El núcleo en C: pruebas y capturas del panel real (PBM de 480×800 a 1 bit)
+cd firmware && make todo
+
+# Dieciocho pantallas en ./*.pbm, y un guion de navegación completo
+./nitr0sim . && ./nitr0sim . -guion
+
+# Para mirarlas
+cd ../herramientas/pbm2png && go run . -escala 2 ../../firmware/*.pbm
+```
+
+```sh
+# El servidor y la consola
+cd servidor && go test ./...
+go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre
+go run ./cmd/nitr0sd -db /tmp/nitr0s.db -listen 127.0.0.1:8080 -web-dir ../firmware/wasm
+```
+
+La consola queda en `http://127.0.0.1:8080` y la app del móvil en `http://127.0.0.1:8080/aparato/`.
+
+Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, compila lo que toca y lo instala: [`despliegue/README.md`](despliegue/README.md).
+
+---
+
+## El repositorio
+
+| | |
+| --- | --- |
+| [`concepts_brief.md`](concepts_brief.md) | El documento que manda. Concepto, riesgos y decisiones, revisado antes de escribir código. |
+| `firmware/nucleo/` | El núcleo en C: árbol de vista, renderizador, fuentes, fusión, sincronización, árbitro de sueño. Sin dependencias. |
+| `firmware/apps/` | Las ocho apps de la pantalla principal. |
+| `firmware/sim/` | Simulador de escritorio: el mismo núcleo, sacado a PBM. |
+| `firmware/wasm/` | El núcleo compilado a WebAssembly y el armazón del móvil. |
+| `servidor/` | Servidor de sincronización, consola web y API de agentes (Go, sin cgo). |
+| `diseno/` | Los documentos de diseño: formato de operaciones, API del agente, planificador de repasos, las ocho apps. |
+| `despliegue/` | Guiones y servicio systemd para la Pi. |
+| `herramientas/` | Generador de fuentes de mapa de bits y conversor de PBM a PNG. |
+
+### Qué se comprueba
+
+```
+207    comprobaciones del núcleo (árbol de vista, fusión, almacén, sobres, tipografía)
+12710  comprobaciones del árbitro de sueño (4000 secuencias exhaustivas)
+       prueba cruzada C ↔ Go: convergen al mismo estado, y es idempotente
+7      paquetes del servidor con sus pruebas
+```
+
+---
+
+## Algunas decisiones, y por qué
+
+**Sin Lua, sin generador de CRUD.** Eran las dos piezas que más complejidad inventaban para un proyecto de un autor con cuatro pantallas de lista. Se cayeron en la revisión del concepto, antes de escribir una línea.
+
+**El `.wasm` está versionado en el repositorio.** A propósito: el `clang` de un Mac no trae el objetivo `wasm32`, así que sin el binario commiteado no se puede desplegar desde el portátil del autor. El guion de despliegue intenta recompilarlo y, si no puede, usa el del repositorio y lo dice.
+
+**El árbitro de sueño es el único código que puede dormir el aparato.** Los subsistemas piden cerrojos de vigilia con nombre, dueño y caducidad; al expirar, el árbitro los libera por la fuerza, anota quién fue y duerme igual. Eso convierte *«alguien se acuerda de dormir»* —indemostrable— en *«se duerme salvo que alguien lo impida, de forma identificable y acotada»* — demostrable, y con 12 710 comprobaciones detrás.
+
+**Nada se inventa en pantalla.** Si no hay lectura de batería, no hay medidor. Si el servicio del tiempo no contesta, pone `--` y no un número verosímil. En las capturas de arriba el tiempo sale `--` porque se tomaron sin acceso a internet: eso es el comportamiento correcto, no un fallo.
+
+---
+
+## Lo que falta
+
+Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
+
+- **El firmware en el aparato.** Todo lo demás existe para que ese día sea portar y medir.
+- **Cinco de las ocho apps**: Tareas, Noticias, Horario, Clima y Pomodoro. Se abren y lo dicen.
+- **La tarjeta de recordatorios de la portada del móvil** enseña el estado vacío aunque haya recordatorios en el servidor: el núcleo todavía no sabe listar ese tipo de entidad. Se ve en la captura de arriba, y es exactamente lo que dice.
+- **Licencia.** Todavía no hay una. La revisión de licencias de terceros está hecha en el brief (§14); la del propio proyecto, no.
+
+---
+
+<sub>Proyecto personal de aitorTD. Un solo desarrollador, sin plazo y con presupuesto recurrente cero.</sub>
