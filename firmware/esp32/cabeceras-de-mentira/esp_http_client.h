@@ -4,7 +4,8 @@
 typedef void *esp_http_client_handle_t;
 typedef enum { HTTP_METHOD_GET=0, HTTP_METHOD_POST=1 } esp_http_client_method_t;
 typedef struct { const char *url; int method, timeout_ms; int disable_auto_redirect;
-                 const char *cert_pem; int crt_bundle_attach; } esp_http_client_config_t;
+                 const char *cert_pem;
+                 esp_err_t (*crt_bundle_attach)(void *conf); } esp_http_client_config_t;
 esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t*);
 esp_err_t esp_http_client_cleanup(esp_http_client_handle_t);
 esp_err_t esp_http_client_set_header(esp_http_client_handle_t, const char*, const char*);

@@ -176,4 +176,56 @@ entero queda dentro de un `#if` que no compila nadie.
 serie, con las pantallas de muestra del proyecto, para poder juzgar si se lee
 antes de grabar nada.
 
-Lo de verdad sigue siendo `idf.py build` en el Mac.
+Lo de verdad ya está hecho aquí: ESP-IDF v6.1, `idf.py build`, binario que
+enlaza. Son 1 078 972 bytes de imagen contra una partición de 8 256 KB, así
+que de flash sobra el 87 %.
+
+### La memoria, que es el recurso que de verdad escasea
+
+El compilador de verdad encontró cinco defectos que ninguna lectura habría
+encontrado —dos cabeceras de mentira que mentían, un `snprintf` que habría
+roto los SSID de 32 caracteres, un `%u` con un `uint32_t` que en xtensa es
+`long unsigned int`, y que el protocolo de sincronización **no partía en
+trozos**: con el registro más grande que el sobre, el aparato habría dejado de
+sincronizar en silencio— pero el que costó arreglar fue el sexto: no cabía.
+
+El ESP32-S3 tiene 512 KB de SRAM, de los que el enlazador deja 341 760 para
+datos. El reparto de hoy:
+
+| Qué | Bytes | Cuándo hace falta |
+| --- | ---: | --- |
+| registro de operaciones | 49 152 | siempre |
+| tabla de entidades (`n0_fusion_t`) | 36 912 | siempre |
+| almacén de valores | 32 768 | siempre |
+| vista renderizada | 7 172 | siempre |
+| arenas de las cuatro apps | 16 384 | siempre |
+| lienzo del panel | 48 000 | **solo al pintar**, va al montón |
+| sobres de sincronía | 8 192 | solo al sincronizar |
+
+La primera versión que enlazó dejaba **1 718 bytes** libres. Enlazaba y no
+habría arrancado: la tarea principal pide 8 KB de pila al montón. Hoy quedan
+**90 678**, y se llegó por cuatro sitios, ninguno gratis y todos dichos:
+
+1. **El lienzo al montón.** 48 000 bytes que solo hacen falta mientras se
+   pinta. Pintar y sincronizar nunca pasan a la vez, así que se turnan.
+   A cambio, `pintar()` ahora puede fallar por falta de memoria, y lo dice.
+2. **El registro, de 80 KB a 48.** La partición sigue midiendo 80 KB y la
+   tabla no se toca: simplemente no se usa el final. Son del orden de mil
+   operaciones, y **el servidor tiene el historial completo**: esto es una
+   caché, no el original.
+3. **Los sobres, de 8 KB a 4.** Ahora que la sincronización parte en trozos,
+   un sobre más pequeño solo significa más vueltas.
+4. **El TLS.** mbedTLS reserva 16 KB de entrada y 16 de salida por conexión,
+   del montón y en mitad del saludo. Bajados a 8 y 4, más `DYNAMIC_BUFFER`.
+
+Y porque la memoria ha pasado de ser infinita a ser un recurso que se agota,
+el aparato ahora **la cuenta en voz alta**: el arranque dice cuánto montón
+hay, y cada sincronización dice el mínimo histórico, que es el suelo del
+momento más caro del firmware —radio y TLS a la vez—. Si ese número se acerca
+a cero, el aparato no se cuelga hoy: se cuelga el día que el servidor mande
+una cadena de certificados un poco más larga.
+
+Lo que devolvería el reparto entero es la PSRAM: hay 8 MB soldados. En modo
+quad arranca en bucle, el modo octal está sin probar, y hasta que se pruebe
+—con el aparato delante y la ranura de fábrica intacta— no entra en el
+arranque. Si funciona, subir `GUARDADO_TAM` y recompilar lo devuelve todo.

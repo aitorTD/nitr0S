@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "driver/usb_serial_jtag.h"
+#include "driver/usb_serial_jtag_vfs.h"
 #include "esp_log.h"
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -122,6 +124,34 @@ bool ajustes_fijar_marca(uint64_t bytes) {
 
 // --- El aprovisionamiento por consola ----------------------------------------
 
+// LA CONSOLA TIENE QUE BLOQUEAR, Y POR DEFECTO NO LO HACE.
+//
+// Con CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG, la entrada estándar va por un VFS
+// primitivo que devuelve en el acto: `fgets` no espera a que escribas nada,
+// devuelve NULL, y el aprovisionamiento se da por fallido SIN DECIR POR QUÉ.
+// Parece que el aparato ignora el teclado.
+//
+// Se arregla instalando el driver de verdad y diciéndole al VFS que lo use.
+// Y de paso las terminaciones de línea: un Enter llega como CR, y sin
+// traducirlo `fgets` nunca ve el '\n' que está esperando, con lo que vuelve a
+// quedarse colgado aunque escribas.
+static bool g_consola_lista;
+
+static bool consola_bloqueante(void) {
+    if (g_consola_lista) return true;
+    usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    if (usb_serial_jtag_driver_install(&cfg) != ESP_OK) {
+        ESP_LOGE(ETQ, "no se pudo instalar el driver de la consola: no podré leer");
+        return false;
+    }
+    usb_serial_jtag_vfs_use_driver();
+    usb_serial_jtag_vfs_set_rx_line_endings(ESP_LINE_ENDINGS_CR);
+    usb_serial_jtag_vfs_set_tx_line_endings(ESP_LINE_ENDINGS_CRLF);
+    setvbuf(stdin, NULL, _IONBF, 0);
+    g_consola_lista = true;
+    return true;
+}
+
 // Lee una línea de la consola y le quita el salto. Devuelve false si se cerró.
 static bool linea(const char *pregunta, char *dst, size_t cap) {
     printf("%s", pregunta);
@@ -141,6 +171,7 @@ static int nibble(char c) {
 
 bool ajustes_pedir_por_consola(void) {
     if (!g_listo) return false;
+    if (!consola_bloqueante()) return false;
     char buf[256];
 
     printf("\n== nitr0S sin aprovisionar ==\n");

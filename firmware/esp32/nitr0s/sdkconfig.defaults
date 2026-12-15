@@ -20,7 +20,7 @@ CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 # LA TABLA DE PARTICIONES ES LA DE FÁBRICA, byte a byte. La imagen va en app1 y
 # app0 sigue teniendo el firmware original, que es el único camino de vuelta.
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../diagnostico/particiones-fabrica.csv"
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="particiones-fabrica.csv"
 
 # Sin anti-rollback y sin bootloader nuevo. La regla del brief, dicha una vez:
 # NUNCA actualizar el bootloader por OTA, porque es el único fallo del que no se
@@ -42,3 +42,43 @@ CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
 # El paquete de certificados, para hablar con el servidor por HTTPS sin clavar
 # ninguno a mano: clavarlo obligaría a reflashear cada noventa días.
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+
+# La pila de la tarea principal. Por defecto son 3584 bytes y aquí el bucle
+# principal llama al renderizador, al aprovisionamiento por consola y a printf
+# en el mismo camino. El árbol de vista (10 KB) vive en un estático del
+# lanzador y no en la pila —eso ya está comprobado—, pero 3,5 KB para todo lo
+# demás es ir justo por ahorrar 4 KB de los 512 que tiene el chip.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# --- La radio, dimensionada para lo que este aparato hace con ella -----------
+#
+# Por defecto ESP-IDF reserva la radio para algo que transmite de continuo.
+# nitr0S la enciende unos segundos, sube unos kilobytes y la apaga. Con los
+# valores de fábrica, el enlazador se pasaba de la RAM del S3 en 18 208 bytes
+# incluso después de encoger los buffers de sincronización.
+#
+# Diez buffers de recepción de 1600 bytes son 16 KB esperando un caudal que
+# aquí no existe.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_RX_BA_WIN=4
+
+# Y el código de la radio, en flash en vez de en IRAM. Cuesta velocidad de
+# recepción, que es exactamente lo que sobra cuando se mandan ocho kilobytes
+# cada varias horas, y en el S3 la SRAM es una sola: lo que no ocupa IRAM queda
+# para los datos.
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+
+# --- TLS: el techo de los registros ------------------------------------------
+# mbedTLS reserva por defecto 16 KB de entrada y 16 KB de salida por conexión,
+# y los pide al montón en mitad del saludo. Son 32 KB que en este aparato no
+# están. El servidor es nuestro y los sobres no pasan de 4 KB, así que 8 KB de
+# entrada bastan para el saludo —que es lo único grande, por la cadena de
+# certificados— y 4 KB de salida sobran para la petición.
+#
+# Si alguna vez falla el saludo con un error de «record too large», éste es el
+# sitio: subir IN_CONTENT_LEN, no bajar otra cosa.
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=8192
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y

@@ -49,7 +49,12 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     const char *uf = NULL;
     uint32_t rein = 0;
     if (c->sv->diag && c->sv->diag(c, &uf, &rein) == N0_OK) {
-        snprintf(e->fallo, sizeof(e->fallo), "%s (%u reinicios)", uf ? uf : "ninguno", rein);
+        // El molde con (unsigned) no sobra: en xtensa uint32_t es
+        // «long unsigned int» y %u pide «unsigned int». En x86 son lo mismo,
+        // así que el simulador no podía ver este fallo; el compilador del
+        // aparato lo paró al primer intento.
+        snprintf(e->fallo, sizeof(e->fallo), "%s (%u reinicios)", uf ? uf : "ninguno",
+                 (unsigned)rein);
     } else {
         snprintf(e->fallo, sizeof(e->fallo), "sin registro");
     }

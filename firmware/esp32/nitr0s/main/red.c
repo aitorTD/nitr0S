@@ -82,10 +82,21 @@ bool red_encender(void) {
         return false;
     }
 
+    // NO con snprintf: estos campos NO son cadenas con cero al final, son
+    // arrays de 32 y 64 bytes exactos. Un SSID de 32 caracteres es legal y
+    // snprintf lo cortaría a 31 para meter el cero, con lo que el aparato no
+    // encontraría esa red y el fallo parecería del router.
     wifi_config_t wc = {0};
-    snprintf((char *)wc.sta.ssid, sizeof(wc.sta.ssid), "%s", ssid);
-    snprintf((char *)wc.sta.password, sizeof(wc.sta.password), "%s", clave);
-    wc.sta.threshold_authmode = WIFI_AUTH_WPA2_PSK;
+    size_t n_ssid = strlen(ssid);
+    if (n_ssid > sizeof(wc.sta.ssid)) n_ssid = sizeof(wc.sta.ssid);
+    memcpy(wc.sta.ssid, ssid, n_ssid);
+    size_t n_clave = strlen(clave);
+    if (n_clave > sizeof(wc.sta.password)) n_clave = sizeof(wc.sta.password);
+    memcpy(wc.sta.password, clave, n_clave);
+    // Anidado: wifi_sta_config_t lleva un wifi_scan_threshold_t, no un campo
+    // suelto. Sin esto el aparato se conectaría a una red abierta con el mismo
+    // nombre, que es el ataque de toda la vida.
+    wc.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
     // La contraseña se borra de la pila en cuanto está en la configuración.
     memset(clave, 0, sizeof(clave));
 
@@ -136,7 +147,11 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     // El paquete de certificados de ESP-IDF: el servidor va por HTTPS con un
     // certificado de Let's Encrypt, así que no hace falta clavar ninguno a
     // mano. Clavar uno obligaría a reflashear el aparato cada noventa días.
-    cfg.crt_bundle_attach = 1;
+    //
+    // Es un PUNTERO A FUNCIÓN, no una bandera: se le pasa la función que monta
+    // el paquete, no un «sí». Puesto a 1 compilaba contra unas cabeceras de
+    // mentira mal escritas y habría reventado contra las de verdad.
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
 
     esp_http_client_handle_t cli = esp_http_client_init(&cfg);
     if (!cli) return -1;

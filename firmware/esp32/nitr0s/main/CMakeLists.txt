@@ -43,6 +43,7 @@ idf_component_register(
     # separados y pedir de menos falla al compilar, que es donde tiene que
     # fallar.
     REQUIRES esp_driver_gpio
+             esp_driver_usb_serial_jtag
              esp_driver_spi
              esp_adc
              esp_timer
@@ -53,7 +54,7 @@ idf_component_register(
              esp_netif
              esp_event
              esp_http_client
-             esp-tls
+             mbedtls
              nvs_flash
              spi_flash
              freertos)
@@ -61,3 +62,12 @@ idf_component_register(
 # El núcleo se compila con las mismas advertencias que en el simulador: ahí va
 # con -Werror desde el primer día y no se le van a bajar aquí.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)
+
+# Los dos buffers del ciclo de sincronización. Por defecto son de 96 KB cada
+# uno, que en el escritorio sobra y aquí NO CABE: con ese tamaño el enlazador
+# se pasaba de la RAM del S3 en 198 432 bytes, casi exactamente estos dos.
+#
+# Bajarlos solo es seguro porque n0_sinc_preparar trocea: un registro más
+# grande que el buffer se sube en varios ciclos. Antes de eso, bajarlos habría
+# dejado el aparato sin sincronizar en silencio pasado cierto tamaño.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_SINC_BUF=4096)

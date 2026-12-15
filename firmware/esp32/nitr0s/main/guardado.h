@@ -24,12 +24,26 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// 0x14000 = 81920. Es el tamaño de la partición en la tabla de fábrica, y es
-// también el tope del registro en RAM: igualarlos hace que el registro nunca
-// pueda crecer más que su sitio en flash, y entonces la cuota la corta el
-// almacén con su propia bandera `lleno` en vez de cortarla este fichero con
-// una pérdida de datos.
-#define GUARDADO_TAM 0x14000
+// Cuánto del registro se usa. La partición de fábrica mide 0x14000 = 81920
+// bytes, pero aquí se usan 0xC000 = 49152, y la diferencia se queda sin tocar.
+//
+// El motivo no es la flash, que sobra: es la RAM. El registro se carga ENTERO
+// en memoria, porque el fusionador recorre todas las operaciones para decidir
+// quién gana cada campo, y el aparato tiene 512 KB de SRAM de los que el
+// enlazador deja unos 341 KB para datos. Entre este registro, la tabla de
+// entidades (36 KB) y el almacén de valores (32 KB) hay que dejar sitio
+// todavía para la pila de WiFi y TLS, que son otros 100 KB largos mientras
+// dura una sincronización.
+//
+// 48 KB son del orden de mil operaciones, y el servidor tiene el historial
+// completo: esto es una caché, no el original. Si algún día sobra memoria
+// —con la PSRAM, por ejemplo— subir esta constante y recompilar lo devuelve
+// todo, sin tocar la tabla de particiones ni perder lo guardado.
+//
+// Lo que sí se conserva es la regla: este tope NUNCA puede pasar del tamaño
+// de la partición, para que la cuota la corte el almacén con su bandera
+// `lleno` y no este fichero con una pérdida de datos.
+#define GUARDADO_TAM 0xC000
 
 // Abre la partición y vuelca lo guardado en `log`. Devuelve los bytes leídos,
 // que son TODOS los de la región: quien llama se los pasa a
@@ -55,7 +69,7 @@ size_t guardado_abrir(uint8_t *log, size_t cap);
 //     flash, y el siguiente añadido caería justo encima.
 //
 // En los dos casos se borra la región entera y se vuelve a escribir el prefijo
-// bueno, que como mucho son 80 KB. Devuelve false si la flash falló, y
+// bueno, que como mucho son 48 KB. Devuelve false si la flash falló, y
 // entonces el aparato funciona pero NO GUARDA, que hay que decirlo.
 bool guardado_recuperar(const uint8_t *log, size_t validos);
 

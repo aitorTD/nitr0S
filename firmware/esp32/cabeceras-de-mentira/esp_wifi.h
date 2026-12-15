@@ -6,7 +6,8 @@
 #define WIFI_MODE_STA 1
 #define WIFI_AUTH_WPA2_PSK 3
 typedef struct { int nada; } wifi_init_config_t;
-typedef struct { uint8_t ssid[32], password[64]; int threshold_authmode; } wifi_sta_config_t;
+typedef struct { int rssi, authmode, rssi_5g_adjustment; } wifi_scan_threshold_t;
+typedef struct { uint8_t ssid[32], password[64]; wifi_scan_threshold_t threshold; } wifi_sta_config_t;
 typedef union { wifi_sta_config_t sta; } wifi_config_t;
 esp_err_t esp_wifi_init(const wifi_init_config_t*);
 esp_err_t esp_wifi_set_mode(int);

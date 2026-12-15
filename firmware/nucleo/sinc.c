@@ -111,6 +111,42 @@ size_t n0_sinc_preparar(n0_sinc_t *s, n0_almacen_t *a, uint8_t *dst, size_t cap)
     const uint8_t *pendiente = a->log + desde;
     size_t n_pend = a->n - desde;
 
+    // SE MANDA LO QUE QUEPA, NO TODO.
+    //
+    // Antes este sobre llevaba siempre el pendiente ENTERO, y si no cabía en
+    // el buffer, n0_sobre_empaquetar devolvía 0 y la sincronización fallaba
+    // del todo. Con un buffer más grande que cualquier registro posible eso no
+    // se nota nunca; en el aparato, donde el buffer tiene que caber en la RAM
+    // que deja la radio, significaba que pasado cierto tamaño el aparato
+    // DEJABA DE SINCRONIZAR para siempre y sin decir por qué.
+    //
+    // El corte lo hace n0_op_recuperar, que ya sabe encontrar el prefijo de
+    // operaciones completas más largo dentro de un límite: así el sobre nunca
+    // parte una operación por la mitad, y no hay un segundo recorredor de
+    // marcos que pueda discrepar del que ya existe.
+    //
+    // Las marcas de agua ya admitían esto: al aceptar el servidor,
+    // `enviado_bytes` avanza hasta donde cubrió ESTE sobre, y el ciclo
+    // siguiente sigue desde ahí.
+    size_t techo = cap > (N0_SOBRE_CAB + N0_SHA256_LEN)
+                       ? cap - N0_SOBRE_CAB - N0_SHA256_LEN
+                       : 0;
+    size_t enviar = n_pend;
+    uint32_t n_ops = 0;
+    if (enviar > techo) {
+        int ops = 0;
+        enviar = n0_op_recuperar(pendiente, techo, &ops, NULL);
+        n_ops = (uint32_t)ops;
+        // Ni una operación entera cabe. Con los tamaños de campo del proyecto
+        // esto no puede pasar —la mayor ronda los cientos de bytes y el buffer
+        // más pequeño son 16 KB—, pero si pasara, mandar un sobre vacío
+        // mientras hay cosas pendientes sería decirle al servidor que no hay
+        // nada que subir: mejor fallar y que se vea.
+        if (enviar == 0) return 0;
+    } else {
+        n_ops = contar(pendiente, enviar);
+    }
+
     n0_sobre_t sob;
     memset(&sob, 0, sizeof(sob));
     sob.proto = N0_PROTO_VERSION;
@@ -120,11 +156,11 @@ size_t n0_sinc_preparar(n0_sinc_t *s, n0_almacen_t *a, uint8_t *dst, size_t cap)
     // Estrictamente creciente, también en un reintento: el antirreplay lo
     // exige, y la idempotencia por op_id impide que el reintento duplique.
     sob.sobre_seq = ++s->sobre_seq;
-    sob.n_ops = contar(pendiente, n_pend);
+    sob.n_ops = n_ops;
     sob.confirmado_hasta = s->recibido_hasta;
-    s->ultimo_envio = a->n;  // hasta dónde cubre ESTE sobre
+    s->ultimo_envio = desde + enviar;  // hasta dónde cubre ESTE sobre
 
-    return n0_sobre_empaquetar(dst, cap, &sob, pendiente, n_pend, s->secreto, s->n_secreto);
+    return n0_sobre_empaquetar(dst, cap, &sob, pendiente, enviar, s->secreto, s->n_secreto);
 }
 
 n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
@@ -186,8 +222,8 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
 // no puede convertirse en un bucle contra el servidor.
 static n0_sinc_res_t ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
                              const n0_transporte_t *t, bool reintentado) {
-    static uint8_t pet[96 * 1024];
-    static uint8_t resp[96 * 1024];
+    static uint8_t pet[N0_SINC_BUF];
+    static uint8_t resp[N0_SINC_BUF];
 
     size_t n_pet = n0_sinc_preparar(s, a, pet, sizeof(pet));
     if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;

@@ -15,6 +15,7 @@
 //   5. botones y panel;
 //   6. apps.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "ajustes.h"
@@ -51,8 +52,10 @@ extern const n0_maqueta_t n0_maqueta_densa;
 // el primer día.
 static uint8_t g_log[GUARDADO_TAM];        // 80 KB: el registro, igual que su sitio en flash
 static uint8_t g_valores[32 * 1024];       // el almacén de valores del fusionador
-static uint8_t g_bits[PANEL_BYTES];        // 48 000 B: el lienzo
-static uint8_t g_resp[RED_MAX_RESPUESTA];  // la respuesta del servidor
+// La respuesta del servidor NO se reserva aquí: los buffers del ciclo de
+// sincronización son suyos y están en nucleo/sinc.c, dimensionados desde el
+// CMakeLists de este componente. Tener aquí otro habría sido 16 KB que nadie
+// usaba, y el compilador del aparato lo dijo al primer intento.
 
 static struct {
     n0_almacen_t al;
@@ -121,6 +124,14 @@ static bool sincronizar_ahora(void) {
         ok = (r == N0_SINC_OK);
         ESP_LOGI(ETQ, "sincronización: %s (HTTP %d), %d entidades",
                  n0_sinc_str(r), S.sinc.ultimo_http, S.al.fus.n);
+        // El suelo del montón DURANTE el ciclo, que es el momento más caro de
+        // todo el firmware: la radio y el TLS a la vez. Si esto se acerca a
+        // cero el aparato no se cuelga hoy, se cuelga el día que el servidor
+        // mande una cadena de certificados un poco más larga. Es el número
+        // que hay que mirar antes de añadir cualquier estática nueva.
+        ESP_LOGI(ETQ, "montón: %u libres, mínimo histórico %u",
+                 (unsigned)esp_get_free_heap_size(),
+                 (unsigned)esp_get_minimum_free_heap_size());
         if (ok) {
             S.ciclos_ok++;
             ajustes_fijar_marca(S.sinc.enviado_bytes);
@@ -146,20 +157,38 @@ static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
 // ESP-IDF, para que se compile también en el ordenador: `make consola` enseña
 // su salida con pantallas de verdad antes de grabar nada en el aparato.
 
+// El lienzo son 48 000 bytes y NO vive en una estática: se pide al montón
+// aquí y se suelta al salir. No es tacañería, es que no cabe de otra forma.
+// El aparato tiene 512 KB de SRAM, de los que el enlazador deja unos 341 KB
+// para datos, y entre el registro (48 KB), la tabla de entidades (36 KB) y el
+// almacén de valores (32 KB) ya no queda sitio para tener a la vez el lienzo
+// y la pila de TLS que hace falta para sincronizar. Pintar y sincronizar
+// nunca pasan a la vez, así que se turnan el mismo montón.
+//
+// Si el malloc falla no se pinta y se dice; antes eso era imposible y ahora
+// es un fallo normal que tiene que verse, no un cuelgue.
+
 static void pintar(void) {
+    uint8_t *bits = malloc(PANEL_BYTES);
+    if (!bits) {
+        ESP_LOGE(ETQ, "sin memoria para el lienzo (%d B, libres %u)", (int)PANEL_BYTES,
+                 (unsigned)esp_get_free_heap_size());
+        return;
+    }
     n0_lienzo_t lz;
-    n0_lienzo_init(&lz, g_bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     n0_pintar(&S.lanz, &lz, &n0_maqueta_densa);
     if (panel_listo()) {
-        panel_err_t e = panel_pintar(g_bits);
+        panel_err_t e = panel_pintar(bits);
         if (e != PANEL_OK) ESP_LOGE(ETQ, "el panel falló: %s", panel_err_str(e));
     } else {
         // Las dos: los bloques para mirarlos por encima, y la pantalla
         // exacta para herramientas/pantalla.py. El «ruido» de 64 KB por
         // refresco no es ruido cuando la consola ES la pantalla.
-        consola_pantalla(g_bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        consola_pantalla_base64(g_bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        consola_pantalla(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        consola_pantalla_base64(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     }
+    free(bits);
 }
 
 // --- Arranque ----------------------------------------------------------------
@@ -169,7 +198,8 @@ void app_main(void) {
     //    contado aunque todo lo de abajo falle.
     n0_contabilidad_t *cont = sueno_contabilidad();
     n0_causa_t causa = sueno_causa();
-    ESP_LOGI(ETQ, "arranque: %s", n0_causa_str(causa));
+    ESP_LOGI(ETQ, "arranque: %s, %u B de montón", n0_causa_str(causa),
+             (unsigned)esp_get_free_heap_size());
 
     reloj_init();
 

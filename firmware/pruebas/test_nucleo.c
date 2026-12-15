@@ -1085,6 +1085,85 @@ static void test_cargar_en_el_mismo_sitio(void) {
               "tras cargar en el mismo sitio volvió a repartir un identificador usado");
 }
 
+// Un registro más grande que el buffer de radio se sube A TROZOS, no se queda
+// sin subir.
+//
+// Es el fallo que encontró el compilador del aparato: con los buffers a 96 KB
+// el sobre siempre cabía y esto no se notaba, pero en el S3 esos dos buffers no
+// entran en la RAM, y con uno pequeño el aparato habría dejado de sincronizar
+// en cuanto el registro pasara del buffer. Sin decir nada.
+static void test_el_registro_grande_se_sube_a_trozos(void) {
+    static uint8_t log[32 * 1024], val[32 * 1024];
+    n0_almacen_t a;
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
+
+    // Bastantes operaciones para pasarse de sobra de un buffer pequeño.
+    for (int i = 0; i < 300; i++) {
+        n0_entidad_t e = n0_almacen_crear(&a, 10);
+        char texto[32];
+        snprintf(texto, sizeof(texto), "cosa numero %d", i);
+        n0_almacen_fijar(&a, e, 10, 1, texto, (uint16_t)strlen(texto));
+    }
+    COMPRUEBA(a.n > 4096, "el registro de la prueba se quedó corto: %zu bytes", a.n);
+
+    static uint8_t secreto[32];
+    memset(secreto, 0xAB, sizeof(secreto));
+    n0_sinc_t si;
+    n0_sinc_init(&si, 0xD0, 2001, secreto, sizeof(secreto));
+
+    // Un buffer DELIBERADAMENTE pequeño: más chico que lo pendiente.
+    static uint8_t sobre[2048];
+
+    int vueltas = 0;
+    size_t subido_antes = 0;
+    while (si.enviado_bytes < a.n && vueltas < 100) {
+        size_t n = n0_sinc_preparar(&si, &a, sobre, sizeof(sobre));
+        COMPRUEBA(n > 0, "la vuelta %d no pudo preparar sobre con %zu pendientes",
+                  vueltas, a.n - si.enviado_bytes);
+        COMPRUEBA(n <= sizeof(sobre), "el sobre se salió del buffer: %zu", n);
+
+        // El sobre tiene que ser válido y sus operaciones, completas: un corte
+        // a mitad de una operación haría que el servidor rechazara el lote
+        // entero, y eso se vería como «no sincroniza» sin más pista.
+        n0_sobre_t ds;
+        const uint8_t *ops = NULL;
+        size_t n_ops = 0;
+        COMPRUEBA(n0_sobre_desempaquetar(sobre, n, &ds, &ops, &n_ops, secreto,
+                                         sizeof(secreto)) == N0_SOBRE_OK,
+                  "el sobre de la vuelta %d no se pudo verificar", vueltas);
+        int enteras = 0;
+        COMPRUEBA(n0_op_recuperar(ops, n_ops, &enteras, NULL) == n_ops,
+                  "la vuelta %d cortó una operación por la mitad", vueltas);
+        COMPRUEBA((uint32_t)enteras == ds.n_ops,
+                  "la cabecera dice %u operaciones y vienen %d", ds.n_ops, enteras);
+
+        // Y avanza: si no, esto sería un bucle infinito contra el servidor.
+        COMPRUEBA(si.ultimo_envio > subido_antes,
+                  "la vuelta %d no avanzó la marca (%zu)", vueltas, si.ultimo_envio);
+        subido_antes = si.ultimo_envio;
+
+        // El servidor lo acepta.
+        si.enviado_bytes = si.ultimo_envio;
+        vueltas++;
+    }
+
+    COMPRUEBA(si.enviado_bytes == a.n,
+              "quedaron %zu bytes sin subir tras %d vueltas",
+              a.n - si.enviado_bytes, vueltas);
+    COMPRUEBA(vueltas > 1, "con un buffer de 2 KB tenía que haber hecho varias vueltas, hizo %d",
+              vueltas);
+
+    // Y con buffer de sobra, de una sola vez: el troceo no puede haber
+    // convertido el caso normal en muchas vueltas pequeñas.
+    n0_sinc_t si2;
+    n0_sinc_init(&si2, 0xD0, 2001, secreto, sizeof(secreto));
+    static uint8_t grande[64 * 1024];
+    size_t n = n0_sinc_preparar(&si2, &a, grande, sizeof(grande));
+    COMPRUEBA(n > 0 && si2.ultimo_envio == a.n,
+              "con buffer grande tenía que ir entero en un sobre (cubrió %zu de %zu)",
+              si2.ultimo_envio, a.n);
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -1105,6 +1184,7 @@ int main(void) {
     test_cargar_en_el_mismo_sitio();
     test_sha256_vectores();
     test_sobre();
+    test_el_registro_grande_se_sube_a_trozos();
     test_etiquetas_caben();
     test_el_texto_no_se_sale();
     test_modo_sin_barra();

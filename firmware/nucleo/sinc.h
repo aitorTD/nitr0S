@@ -17,6 +17,20 @@
 #define N0_PROTO_VERSION 1
 #define N0_MAX_SECRETO 64
 
+// Los dos buffers del ciclo síncrono —petición y respuesta—, que son los dos
+// consumos de memoria más gordos de todo el firmware. En el simulador y en el
+// navegador sobra sitio y se dejan grandes; EN EL APARATO NO CABEN: con 96 KB
+// cada uno, el enlazador se pasaba de la RAM del S3 en 198 432 bytes, que es
+// casi exactamente estos dos.
+//
+// Bajarlos es seguro desde que n0_sinc_preparar trocea: un registro más grande
+// que el buffer se sube en varios ciclos en vez de no subirse. Cuando la PSRAM
+// de 8 MB esté encendida —hace falta saber si es octal— su sitio natural es
+// ahí y esto vuelve a dar igual.
+#ifndef N0_SINC_BUF
+#define N0_SINC_BUF (96 * 1024)
+#endif
+
 typedef struct {
     uint16_t proto;
     uint64_t dataset;
