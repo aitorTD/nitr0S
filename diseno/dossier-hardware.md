@@ -27,6 +27,10 @@ cambie, buscar por él y saber exactamente qué hay que revisar.
 | **F-04** | Profundidad | 1 bit | Deducido de F-07: los framebuffers de fábrica son de 1 bpp. Confirma la decisión de §12.1. |
 | **F-05** | Botones | **escalera de resistencias leída por ADC**, cuatro: `adcBACK 3580`, `adcOK 2728`, `adcUP 1514`, `adcDOWN 0` | No son GPIO sueltos. Cambia cómo se leen y **confirma que son cuatro**, que es sobre lo que está diseñada la barra de acciones. |
 | **F-06** | Datos por los pines pogo | **sí, USB nativo** (VID 0x303A, Espressif) | Q3 resuelta, y con la mejor respuesta: esptool sin hardware extra. El ciclo de desarrollo deja de ser «solo OTA». |
+| **F-20** | SoC exacto | ESP32-S3 (QFN56) **revisión v0.2**, cristal 40 MHz, MAC `b8:1f:3f:…` | Medido con esptool, no deducido. |
+| **F-21** | Flash | **16 MB**, fabricante `0b`, dispositivo `4018`, quad, 3,3 V | El brief avisaba de que «16 MB» venía del NOMBRE DE UNA PLACA de PlatformIO y no de una medición. Ahora está medido y coincide. |
+| **F-22** | PSRAM | **8 MB**, eFuse `PSRAM_CAP = 8M`, vendedor AP_3v3, 85 °C | Lo mismo: era un nombre de placa, ahora es un eFuse. |
+| **F-23** | Modo USB del chip | **USB-Serial/JTAG** | Es la ROM quien habla, no un CDC de la aplicación. De ahí salen JTAG y gdb. |
 
 ## Formatos de fichero de fábrica
 
@@ -59,6 +63,76 @@ autenticado con HMAC (`hmac_code`, `hmac_assets`, `hmac_data`).
 **Consecuencia, que es la que importa:** no hay atajo. No se puede escribir un
 `.xtapp` y dejarlo en la tarjeta para que nitr0S entre sin tocar el firmware.
 El camino sigue siendo el del brief: reemplazar el firmware.
+
+## Los eFuses: el sí o no del primer día
+
+**F-24. NO HAY NI UN BIT QUEMADO. El proyecto vive en esta unidad.**
+
+Los siete que el brief listaba como capaces de matarlo, leídos con
+`espefuse summary` el 2026-12-15:
+
+| eFuse | Valor | Qué habría significado quemado |
+| --- | --- | --- |
+| `SECURE_BOOT_EN` | **False** | El firmware propio no arranca. Proyecto muerto. |
+| `DIS_DOWNLOAD_MODE` | **False** | No se puede entrar a grabar. |
+| `ENABLE_SECURITY_DOWNLOAD` | **False** | No hay copia posible. |
+| `SPI_BOOT_CRYPT_CNT` | **Disable** | Flash cifrada. |
+| `DIS_USB_SERIAL_JTAG` | **False** | Sin el puerto por el que entramos. |
+| `DIS_USB_JTAG` / `DIS_PAD_JTAG` | **False** | Sin depuración. |
+| `WR_DIS` / `RD_DIS` | **0** | Habría bloques ya cerrados. |
+
+Además `SECURE_VERSION = 0` (sin anti-rollback), los seis `KEY_PURPOSE` en
+`USER` y los seis bloques de clave a ceros: no hay ninguna clave quemada.
+
+**F-25.** No hace falta buscar el modo descarga a botonazos: **esptool
+reinicia el chip él solo** por USB-Serial/JTAG («Hard resetting via RTS pin»).
+La pregunta «qué botón baja GPIO0» deja de bloquear nada.
+
+## La flash de fábrica
+
+**F-26.** Volcada entera y **verificada**: 16 777 216 bytes, dos lecturas a
+velocidades distintas, **mismo SHA-256 byte a byte**
+(`e8af506f857f7a5c…`). Byte 0 = `0xe9`, la magia de imagen ESP. El paso 11 del
+brief —el último reversible— está hecho.
+
+**F-27. Tabla de particiones: DOS ranuras OTA y ninguna `factory`.**
+
+| Nombre | Tipo | Desplazamiento | Tamaño |
+| --- | --- | --- | --- |
+| `nvs` | data/nvs | `0x9000` | 20 KB |
+| `otadata` | data/ota | `0xe000` | 8 KB |
+| `app0` | app/ota_0 | `0x10000` | 7,875 MB |
+| `app1` | app/ota_1 | `0x7f0000` | 7,875 MB |
+| `spiffs` | data/spiffs | `0xfd0000` | 80 KB |
+| `coredump` | data/coredump | `0xfe4000` | 112 KB |
+
+**Esto cambia el diseño de recuperación, y a mejor.** El brief lo planteaba
+como la primera incógnita a despejar —«si es una sola partición `factory` sin
+ranura libre, la primera escritura destruye el firmware original»— y la
+respuesta es la buena: hay dos ranuras enteras.
+
+* `otadata` tiene la secuencia 3 activa, así que **arranca `app0`**.
+* `app0` es la de fábrica: `dragon_example`, ESP-IDF **v6.1**, compilada el
+  11-12-2026, ocupa el 84,9 % de su ranura. (El nombre es de un proyecto de
+  ejemplo y está compilada desde un árbol sucio, `-dirty`.)
+* **`app1` está vacía.**
+
+De donde sale el camino de desarrollo: **nitr0S va a `app1`, se cambia
+`otadata`, y el firmware de fábrica sigue intacto en `app0`.** Si nitr0S no
+arranca, se devuelve `otadata` y el aparato vuelve a ser el de la caja. La
+recuperación por SD sigue mereciendo la pena para el día que no haya
+ordenador delante, pero deja de ser lo que bloquea empezar.
+
+**F-28.** No hay partición `phy_init`: en este diseño la calibración de radio
+vive dentro de `nvs`. Archivado aparte, como pide el brief: `nvs.bin` (20 KB)
+y `otadata.bin` (8 KB), que son lo irrepetible de ESTA unidad y no se
+recuperan del volcado de nadie más.
+
+> Dónde está la copia: `~/Desktop/nitr0S-respaldo-flash/` en el Mac del autor.
+> **No va al repositorio**, y no por tamaño: lleva el firmware de fábrica
+> entero —con las tablas de forma de onda que ningún MIT cubre— y un `nvs` con
+> credenciales de esta unidad. Faltan las otras dos copias que pide el brief,
+> en la Pi y fuera de casa.
 
 ## Energía y comportamiento de fábrica
 
@@ -94,11 +168,9 @@ use. Dos cosas que se siguen de aquí:
 
 ## Lo que sigue sin saberse
 
-* **Los eFuses.** `espefuse summary` no se ha podido ejecutar todavía porque
-  hace falta un puerto serie. Es el sí o no del proyecto en esta unidad y sigue
-  pendiente: no saber no es estar bien.
-* **Cómo se entra en modo descarga de ROM.** Qué botón o combinación baja
-  GPIO0 durante el reinicio.
-* **El tamaño real de la flash**, que hace falta para el volcado (paso 11).
 * **Si hay refresco parcial** y cuánto tarda, en los modos del UC8279.
 * **Las tres corrientes de sueño**, incluido el raíl de la tinta.
+* **El mapa de GPIO**: qué pata va a cada cosa del panel, la SD y el ADC de los
+  botones. Es lo siguiente que hace falta, y sale de la ROM de diagnóstico
+  (paso 14) o de leer el volcado de fábrica.
+* **Las otras dos copias del volcado**, en la Pi y fuera de casa.
