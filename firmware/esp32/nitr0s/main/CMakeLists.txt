@@ -44,6 +44,13 @@ idf_component_register(
     # fallar.
     REQUIRES esp_driver_gpio
              esp_driver_usb_serial_jtag
+             # vfs lo arrastra usb_serial_jtag_vfs.h, que incluye esp_vfs.h sin
+             # que su propio componente declare la dependencia. Sin esta línea
+             # la compilación falla con «however, vfs component(s) is not in the
+             # requirements list», y el mensaje propone arreglar ESP-IDF: no.
+             # Quien usa la cabecera es este componente, así que la declara este
+             # componente, y así el arreglo viaja con el proyecto.
+             vfs
              esp_driver_spi
              esp_adc
              esp_timer

@@ -119,6 +119,25 @@ comprueba_respaldo() {
 compila_app() {
     [ -n "${IDF_PATH:-}" ] || morir "ESP-IDF no está en el entorno. Corre antes: . ~/esp/esp-idf/export.sh"
     command -v idf.py >/dev/null 2>&1 || morir "no encuentro idf.py aunque IDF_PATH está puesto"
+    # El target NO se da por supuesto. Un `idf.py build` a secas sobre un
+    # proyecto sin configurar crea el sdkconfig con el target POR DEFECTO de
+    # ESP-IDF, que es `esp32` a secas, y entonces la compilación falla por
+    # sitios que no parecen tener nada que ver con el target: en el ESP32
+    # original no existe ESP_EXT1_WAKEUP_ANY_LOW, por ejemplo. Pasó la primera
+    # vez que se grabó esto de verdad, y costó dos compilaciones enteras
+    # averiguarlo. CUANDO-LLEGUES.md decía «idf.py set-target esp32s3» antes
+    # de compilar; eso sirve si lo hace una persona leyendo, no si hay un
+    # comando que promete hacerlo todo.
+    #
+    # Se comprueba antes de llamar porque `set-target` hace un fullclean: si
+    # el target ya está bien, tirarlo sería tirar la compilación entera.
+    if ! grep -q '^CONFIG_IDF_TARGET="esp32s3"$' "$1/sdkconfig" 2>/dev/null; then
+        titulo "fijando el target a esp32s3"
+        gris "El sdkconfig no es de esp32s3 (o no existe). Esto borra la"
+        gris "configuración y la vuelve a crear desde sdkconfig.defaults."
+        ( cd "$1" && idf.py set-target esp32s3 >/dev/null ) \
+            || morir "no pude fijar el target esp32s3 en $1"
+    fi
     titulo "compilando $3"
     ( cd "$1" && idf.py build >/dev/null ) || morir "la compilación falló; córrela a mano en $1"
     BIN="$1/build/$2"
