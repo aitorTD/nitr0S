@@ -74,10 +74,40 @@ $IOREG"
     # ioreg imprime los identificadores en DECIMAL: 0x303a son 12346. Buscar
     # solo la forma hexadecimal es no encontrarlo en la mitad de las fuentes.
     if printf '%s' "$USB" | grep -qiE '0x303a|"idVendor" *= *12346'; then
-        di "USB NATIVO. Vendor ID 0x303a: el ESP32-S3 habla directamente por los"
-        di "pogo. Sale gratis puerto serie, JTAG y gdb, y el ciclo de desarrollo"
-        di "deja de ser «solo OTA». Es la mejor respuesta posible al paso 8."
-        printf '%s' "$USB" | grep -i -A 3 '0x303a' | sed 's/^/    /' | tee -a "$INF" >&3
+        di "ESPRESSIF ENUMERADO. Vendor ID 0x303a: el ESP32-S3 habla USB él"
+        di "mismo por los pogo, sin chip intermedio. Es la respuesta que el"
+        di "paso 8 quería: esptool sin hardware extra."
+        di ""
+        # La prueba se busca con EL MISMO patrón que la decisión. Antes la
+        # decisión admitía el decimal de ioreg y la prueba solo el hexadecimal,
+        # así que el guion afirmaba haber visto algo y no enseñaba nada: la
+        # peor forma de tener razón.
+        di "Lo que se ha visto:"
+        printf '%s' "$USB" | grep -iE -B 2 -A 6 '0x303a|"idVendor" *= *12346' \
+            | sed 's/^/    /' | tee -a "$INF" >&3
+
+        # El PRODUCTO dice en qué modo está, y eso cambia qué se puede hacer
+        # ahora mismo.
+        PID="$(printf '%s' "$USB" | grep -iE 'idProduct|Product ID' | head -3)"
+        di ""
+        di "Identificador de producto:"
+        printf '%s\n' "${PID:-    (no se ha podido leer)}" | sed 's/^/    /' | tee -a "$INF" >&3
+
+        if [ -z "$PUERTOS" ]; then
+            di ""
+            di "*** PERO NO HAY PUERTO SERIE. ***"
+            di ""
+            di "Un aparato Espressif enumerado SIN /dev/cu.* está hablando USB"
+            di "en un modo que no es serie. Lo que toca es mirar qué producto"
+            di "es —la línea de arriba— porque eso dice en qué modo está y con"
+            di "qué herramienta se le habla. En un ESP32-S3, 0x1001 es el"
+            di "puerto serie-JTAG y debería dar /dev/cu.*; otro identificador"
+            di "suele ser un modo de descarga por USB-OTG, al que NO se llega"
+            di "con --port."
+            di ""
+            di "Para verlo entero, legible, y poder buscarlo:"
+            di "    system_profiler SPUSBDataType | grep -B 4 -A 10 -i 0x303a"
+        fi
     elif printf '%s' "$USB" | grep -qiE '0x1a86|ch34|cp210|ftdi|0x10c4|0x0403'; then
         di "PUENTE UART (CH340, CP210x o FTDI). Se puede flashear, pero no hay"
         di "JTAG ni depuración por USB. Es la respuesta intermedia."
