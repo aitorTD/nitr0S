@@ -120,11 +120,24 @@ static void mapa_de_botones(adc_oneshot_unit_handle_t adc) {
     leer_todas(nivel_de);
 
     // Línea base de los canales ADC. En el S3, ADC1 son GPIO1..GPIO10.
+    // El reposo se mide PROMEDIANDO, y después de dejar asentar.
+    //
+    // La primera versión tomaba una sola muestra nada más arrancar: salió 3759
+    // en el canal de los botones y luego el valor derivó solo hasta 3460, así
+    // que TODO parecía una pulsación y la consola escupió trescientas líneas
+    // de una deriva. Un reposo mal medido convierte el instrumento en ruido.
+    vTaskDelay(pdMS_TO_TICKS(300));
     int base_adc[11], ultimo_adc[11];
     for (int c = 0; c <= 9; c++) {
-        base_adc[c] = -1;
+        long suma = 0;
+        int n = 0;
+        for (int i = 0; i < 32; i++) {
+            int v = -1;
+            if (adc_oneshot_read(adc, c, &v) == ESP_OK) { suma += v; n++; }
+            vTaskDelay(pdMS_TO_TICKS(5));
+        }
+        base_adc[c] = n ? (int)(suma / n) : -1;
         ultimo_adc[c] = -1;
-        adc_oneshot_read(adc, c, &base_adc[c]);
     }
     printf("Reposo de los canales ADC1:");
     for (int c = 0; c <= 9; c++) printf(" c%d=%d", c, base_adc[c]);
@@ -152,12 +165,23 @@ static void mapa_de_botones(adc_oneshot_unit_handle_t adc) {
             // absolutos. Lo que hace falta es el valor de CADA botón.
             int d = v - base_adc[c];
             if (d < 0) d = -d;
-            if (d > 200 && v != ultimo_adc[c]) {
-                printf("  ADC1 canal %d (GPIO%d): %d   (reposo %d, caída de %d)\n",
-                       c, c + 1, v, base_adc[c], base_adc[c] - v);
-                ultimo_adc[c] = v;
-            } else if (d <= 200) {
-                ultimo_adc[c] = -1;  // soltó: el siguiente pulsado se imprime
+            // 400 cuentas. Los escalones de fábrica —3580, 2728, 1514, 0—
+            // distan más de 800 entre sí, así que un umbral así no se pierde
+            // ninguno y es inmune a la deriva de unas decenas que trae el
+            // canal en reposo.
+            if (d > 400) {
+                int dd = v - ultimo_adc[c];
+                if (dd < 0) dd = -dd;
+                // Y solo se imprime cuando se ESTABILIZA en un valor nuevo:
+                // si no, una pulsación mantenida escribe una línea cada 20 ms
+                // mientras el valor tiembla un par de cuentas.
+                if (ultimo_adc[c] < 0 || dd > 150) {
+                    printf("  >>> BOTÓN: ADC1 canal %d (GPIO%d) = %d   (reposo %d)\n",
+                           c, c + 1, v, base_adc[c]);
+                    ultimo_adc[c] = v;
+                }
+            } else {
+                ultimo_adc[c] = -1;  // soltó: la siguiente pulsación se imprime
             }
         }
         vTaskDelay(pdMS_TO_TICKS(20));
@@ -283,9 +307,21 @@ void app_main(void) {
     // justo cuando hay que leerla. El resultado de un sondeo lo da su valor
     // de retorno, no su registro.
     esp_log_level_set("i2c.master", ESP_LOG_NONE);
+    // Las parejas salen del MAPA DE REPOSO, no de lo que a uno le parece
+    // plausible. Midiéndolo en el aparato salieron altas —o sea, con algo
+    // conectado y su resistencia— estas once: 0, 11, 12, 13, 17, 18, 21, 38,
+    // 39, 43, 44. El I2C son dos de ellas, y las bajas quedan descartadas sin
+    // probarlas: una línea de I2C en reposo no está a cero.
+    //
+    // Fuera quedan 0 (arranque), 43 y 44 (UART0), que tienen otro dueño.
     static const int parejas[][2] = {
-        {8, 9}, {9, 8}, {1, 2}, {2, 1}, {4, 5}, {5, 4},
-        {10, 11}, {11, 10}, {17, 18}, {18, 17}, {41, 42}, {42, 41},
+        {17, 18}, {18, 17},
+        {11, 12}, {12, 11},
+        {12, 13}, {13, 12},
+        {11, 13}, {13, 11},
+        {38, 39}, {39, 38},
+        {21, 38}, {38, 21},
+        {21, 39}, {39, 21},
     };
     for (unsigned i = 0; i < sizeof(parejas) / sizeof(parejas[0]); i++) {
         buscar_i2c(parejas[i][0], parejas[i][1]);

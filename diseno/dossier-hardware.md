@@ -26,6 +26,7 @@ cambie, buscar por él y saber exactamente qué hay que revisar.
 | **F-03** | Panel | 480 × 800, `panelId` 104, variante `ZHX 4.28` | Coincide exactamente con `nucleo/panel.h`, que estaba escrito a ciegas. |
 | **F-04** | Profundidad | 1 bit | Deducido de F-07: los framebuffers de fábrica son de 1 bpp. Confirma la decisión de §12.1. |
 | **F-05** | Botones | **escalera de resistencias leída por ADC**, cuatro: `adcBACK 3580`, `adcOK 2728`, `adcUP 1514`, `adcDOWN 0` | No son GPIO sueltos. Cambia cómo se leen y **confirma que son cuatro**, que es sobre lo que está diseñada la barra de acciones. |
+| **F-29** | **La pata de los botones** | **GPIO5** = canal 4 del ADC1 | **Medido ejecutando código propio en el aparato**, no leído de un fichero. Es el reposo del canal el que delata: 3759 cuando los otros nueve están a 4095, porque lleva el divisor de la escalera colgando. |
 | **F-06** | Datos por los pines pogo | **sí, USB nativo** (VID 0x303A, Espressif) | Q3 resuelta, y con la mejor respuesta: esptool sin hardware extra. El ciclo de desarrollo deja de ser «solo OTA». |
 | **F-20** | SoC exacto | ESP32-S3 (QFN56) **revisión v0.2**, cristal 40 MHz, MAC `b8:1f:3f:…` | Medido con esptool, no deducido. |
 | **F-21** | Flash | **16 MB**, fabricante `0b`, dispositivo `4018`, quad, 3,3 V | El brief avisaba de que «16 MB» venía del NOMBRE DE UNA PLACA de PlatformIO y no de una medición. Ahora está medido y coincide. |
@@ -133,6 +134,36 @@ recuperan del volcado de nadie más.
 > entero —con las tablas de forma de onda que ningún MIT cubre— y un `nvs` con
 > credenciales de esta unidad. Faltan las otras dos copias que pide el brief,
 > en la Pi y fuera de casa.
+
+## El mapa de patas
+
+**F-30. Nivel en reposo de las 34 patas utilizables**, medido con el
+diagnóstico propio, con tres lecturas por pata para separar lo estable de lo
+que flota:
+
+| | Patas |
+| --- | --- |
+| **Altas** (11) | 0, 11, 12, 13, 17, 18, 21, 38, 39, 43, 44 |
+| **Bajas** (17) | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 40, 41, 42, 45 |
+| **Flotando** | **ninguna** |
+
+Dos lecturas que valen:
+
+* **Que no flote ninguna quiere decir que está todo conectado a algo.** En una
+  placa de desarrollo la mitad estarían al aire; aquí no sobra ni una.
+* **Las once altas son la lista corta.** Una línea con resistencia de subida
+  tiene algo colgando: el I2C son dos de ellas, y las bajas quedan descartadas
+  sin probarlas, porque una línea de I2C en reposo no está a cero.
+
+De esas once, tres tienen dueño conocido: **GPIO0** es el pin de arranque y
+**GPIO43/44** son el UART0. Quedan ocho candidatas: 11, 12, 13, 17, 18, 21,
+38 y 39.
+
+**F-31. El I2C sigue sin localizar, y lo de hoy fueron artefactos.** Probar
+parejas «plausibles» a ciegas dio doce buses pegados de trece, y las dos
+parejas que «encontraban» algo decían las dos `0x08` —la primera dirección que
+se sondea— y una de ellas incluía GPIO5, que es el ADC de los botones. No era
+un chip. Queda anotado para que nadie lo apunte como hallazgo.
 
 ## Energía y comportamiento de fábrica
 
