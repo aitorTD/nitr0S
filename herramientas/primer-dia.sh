@@ -1,0 +1,159 @@
+#!/bin/sh
+# Primer día con el aparato: la fase de SOLO LECTURA, ejecutada de una vez.
+#
+# Esto es el §15 del brief, fases 1 y 2, hecho guion para que no se salte un
+# paso ni se escriba nada por descuido:
+#
+#   8.  ¿Los pines pogo dan USB nativo? (VID 0x303A)
+#   9.  ¿Qué chip es, qué flash tiene y cuál es su MAC?
+#   10. Los eFuses. EL SÍ O NO DEL PRIMER DÍA.
+#
+# NO HACE EL PASO 11 (la copia de la flash) a propósito: ese tarda y conviene
+# mirarlo mientras pasa. Este guion te deja en condiciones de decidir si
+# hacerlo, que es otra cosa.
+#
+# ESTE GUION NO ESCRIBE NADA EN EL APARATO. Ni un byte. Las dos reglas duras
+# del brief —nunca `espefuse burn_*`, nunca `erase_flash`— se cumplen aquí por
+# construcción: no aparecen. Si alguna vez las añades, deja de ser este guion.
+#
+# Uso:  sh herramientas/primer-dia.sh [carpeta-del-informe]
+#
+# Deja un informe con fecha. Archívalo: es la línea base de esta unidad y el
+# brief lo pide por escrito (§14, dossier de hardware).
+
+set -u
+
+SALIDA="${1:-informes-aparato}"
+mkdir -p "$SALIDA"
+FECHA="$(date +%Y-%m-%d-%H%M)"
+INF="$SALIDA/primer-dia-$FECHA.txt"
+
+# Todo lo que se imprime va también al informe.
+exec 3>&1
+di() { printf '%s\n' "$*" | tee -a "$INF" >&3; }
+titulo() { di ""; di "== $* =="; }
+
+di "nitr0S — primer día con el aparato"
+di "fecha: $(date)"
+di "equipo: $(uname -srm)"
+
+# --- Paso 8: ¿enumera, y como qué? -------------------------------------------
+titulo "8. ¿Qué ve el Mac por los pines pogo?"
+
+if command -v system_profiler >/dev/null 2>&1; then
+    USB="$(system_profiler SPUSBDataType 2>/dev/null)"
+    printf '%s\n' "$USB" >> "$INF"
+    if printf '%s' "$USB" | grep -qi '0x303a'; then
+        di "USB NATIVO. Vendor ID 0x303a: el ESP32-S3 habla directamente por los"
+        di "pogo. Sale gratis puerto serie, JTAG y gdb, y el ciclo de desarrollo"
+        di "deja de ser «solo OTA». Es la mejor respuesta posible al paso 8."
+        printf '%s' "$USB" | grep -i -A 3 '0x303a' | sed 's/^/    /' | tee -a "$INF" >&3
+    elif printf '%s' "$USB" | grep -qiE '0x1a86|ch34|cp210|ftdi|0x10c4|0x0403'; then
+        di "PUENTE UART (CH340, CP210x o FTDI). Se puede flashear, pero no hay"
+        di "JTAG ni depuración por USB. Es la respuesta intermedia."
+        printf '%s' "$USB" | grep -iE -A 3 '0x1a86|ch34|cp210|ftdi|0x10c4|0x0403' | sed 's/^/    /' | tee -a "$INF" >&3
+    else
+        di "NO ENUMERA NADA RECONOCIBLE."
+        di ""
+        di "Antes de concluir que los pogo son solo alimentación, descarta lo barato:"
+        di "  · ¿Está encendido el aparato? Un ESP32 dormido no enumera."
+        di "  · ¿El cable es de DATOS? Muchos cables de carga no llevan D+ y D-,"
+        di "    y es la causa número uno de este síntoma."
+        di "  · ¿Los contactos pogo están alineados y limpios? Muévelo y repite."
+        di "  · Prueba otro puerto del Mac, sin hub por medio."
+        di ""
+        di "Si tras eso sigue sin aparecer, el paso 8 del brief ya dice qué"
+        di "significa: solo alimentación, y soldar pasa a ser obligatorio."
+    fi
+else
+    di "(sin system_profiler: esto no es un Mac; el guion es para macOS)"
+fi
+
+titulo "Puertos serie que hay ahora"
+# En macOS el aparato sale aquí y NO en el Finder: es un puerto, no un disco.
+PUERTOS="$(ls /dev/cu.* 2>/dev/null | grep -v -i 'bluetooth\|debug-console' || true)"
+if [ -n "$PUERTOS" ]; then
+    printf '%s\n' "$PUERTOS" | sed 's/^/    /' | tee -a "$INF" >&3
+    PUERTO="$(printf '%s\n' "$PUERTOS" | head -1)"
+else
+    di "    (ninguno)"
+    PUERTO=""
+fi
+
+# --- esptool: solo si está, y solo lo que lee --------------------------------
+ESPTOOL=""
+for c in esptool esptool.py; do command -v "$c" >/dev/null 2>&1 && { ESPTOOL="$c"; break; }; done
+ESPEFUSE=""
+for c in espefuse espefuse.py; do command -v "$c" >/dev/null 2>&1 && { ESPEFUSE="$c"; break; }; done
+
+if [ -z "$ESPTOOL" ]; then
+    titulo "9 y 10. esptool"
+    di "No está instalado. Se instala sin tocar el aparato:"
+    di "    pipx install esptool      # o: python3 -m pip install --user esptool"
+    di ""
+    di "Los pasos 9 y 10 quedan pendientes. El 10 —los eFuses— es el sí o no"
+    di "del primer día, así que conviene no dejarlo para mañana."
+else
+    titulo "9. Qué chip es (solo lectura)"
+    di "Para esto el aparato tiene que estar en MODO DESCARGA de ROM: GPIO0 a"
+    di "tierra mientras se reinicia. Si falla, prueba cada botón y cada pareja"
+    di "plausible mientras lo conectas (paso 9 del brief)."
+    di ""
+    for sub in chip_id flash_id; do
+        di "--- $ESPTOOL $sub"
+        if [ -n "$PUERTO" ]; then
+            "$ESPTOOL" --port "$PUERTO" "$sub" 2>&1 | tee -a "$INF" >&3
+        else
+            "$ESPTOOL" "$sub" 2>&1 | tee -a "$INF" >&3
+        fi
+    done
+
+    titulo "10. Los eFuses — EL SÍ O NO DEL PRIMER DÍA"
+    if [ -z "$ESPEFUSE" ]; then
+        di "espefuse no está. Viene con esptool; revisa la instalación."
+    else
+        if [ -n "$PUERTO" ]; then
+            RES="$("$ESPEFUSE" --port "$PUERTO" summary 2>&1)"
+        else
+            RES="$("$ESPEFUSE" summary 2>&1)"
+        fi
+        printf '%s\n' "$RES" | tee -a "$INF" >&3
+        di ""
+        di "--- Lectura de lo anterior:"
+        if printf '%s' "$RES" | grep -qiE 'SECURE_BOOT_EN *\(?[^)]*\)? *= *True|SECURE_BOOT_EN.*\b1\b'; then
+            di "  *** SECURE_BOOT_EN está quemado. ***"
+            di "  El firmware propio NO puede arrancar en esta unidad y no hay"
+            di "  forma de desquemarlo. El proyecto está muerto en este aparato."
+            di "  Para aquí y no escribas nada."
+        elif printf '%s' "$RES" | grep -qiE 'DIS_DOWNLOAD_MODE.*True|ENABLE_SECURITY_DOWNLOAD.*True'; then
+            di "  Modo descarga limitado o cerrado. No hay copia posible, y la"
+            di "  primera escritura es una puerta de un solo sentido. El brief"
+            di "  pide aceptarlo POR ESCRITO antes de seguir."
+        else
+            di "  No se ven los bits que matan el proyecto. Míralo tú también:"
+            di "  SECURE_BOOT_EN, DIS_DOWNLOAD_MODE, DIS_USB_SERIAL_JTAG,"
+            di "  DIS_USB_JTAG, HARD_DIS_JTAG, SPI_BOOT_CRYPT_CNT,"
+            di "  ENABLE_SECURITY_DOWNLOAD. Son de un solo sentido y de una sola"
+            di "  escritura: esta lectura es la línea base de la unidad."
+        fi
+    fi
+fi
+
+# --- Lo que viene después, dicho aquí para que no se salte -------------------
+titulo "Lo siguiente, y en este orden"
+di "11. La COPIA de la flash, que es el último paso reversible:"
+di "      ${ESPTOOL:-esptool} --port \"${PUERTO:-/dev/cu.usbmodemXXX}\" read_flash 0 <tamaño_real> fabrica.bin"
+di "    Dos veces, a dos velocidades, y comparar SHA-256. Si los dos volcados"
+di "    no coinciden, el contacto pogo no es fiable: parar y arreglarlo. Una"
+di "    copia corrupta es peor que no tener copia, porque da falsa confianza."
+di ""
+di "12. Verificar antes de confiar: byte 0 = 0xE9, tabla de particiones en"
+di "    0x8000, y archivar nvs y phy_init APARTE —son la calibración de radio"
+di "    de ESTA unidad y no se recuperan del volcado de nadie más—. Tres"
+di "    copias fuera del aparato: Mac, Pi y nube."
+di ""
+di "NADA ESCRIBE EN LA FLASH HASTA QUE EL PASO 11 ESTÉ HECHO Y VERIFICADO."
+di "Eso incluye el flasher web de CrossPoint, que es el clic más tentador y"
+di "el que descartaría en silencio la única copia del firmware de fábrica."
+di ""
+di "Informe guardado en: $INF"
