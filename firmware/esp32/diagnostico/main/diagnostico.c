@@ -55,6 +55,10 @@
 static bool pata_prohibida(int g) {
     if (g >= 26 && g <= 37) return true;
     if (g == 19 || g == 20) return true;
+    // GPIO22..25 NO EXISTEN en el ESP32-S3. Configurarlas imprime
+    // «GPIO_PIN mask error» —cuatro veces, que son justo estas cuatro— y
+    // ensucia la salida de algo que viene a leerse con cuidado.
+    if (g >= 22 && g <= 25) return true;
     return false;
 }
 
@@ -116,11 +120,15 @@ static void mapa_de_botones(adc_oneshot_unit_handle_t adc) {
     leer_todas(nivel_de);
 
     // Línea base de los canales ADC. En el S3, ADC1 son GPIO1..GPIO10.
-    int base_adc[11];
+    int base_adc[11], ultimo_adc[11];
     for (int c = 0; c <= 9; c++) {
         base_adc[c] = -1;
+        ultimo_adc[c] = -1;
         adc_oneshot_read(adc, c, &base_adc[c]);
     }
+    printf("Reposo de los canales ADC1:");
+    for (int c = 0; c <= 9; c++) printf(" c%d=%d", c, base_adc[c]);
+    printf("\n\n");
 
     int64_t fin = esp_timer_get_time() + 30LL * 1000 * 1000;
     while (esp_timer_get_time() < fin) {
@@ -136,12 +144,20 @@ static void mapa_de_botones(adc_oneshot_unit_handle_t adc) {
         for (int c = 0; c <= 9; c++) {
             int v = -1;
             if (adc_oneshot_read(adc, c, &v) != ESP_OK) continue;
-            // 200 cuentas de margen: el ruido de un ADC en reposo es mucho
-            // menor, y los escalones de fábrica están separados por más de
-            // 1200 (3580 / 2728 / 1514 / 0).
-            if (base_adc[c] >= 0 && (v - base_adc[c] > 200 || base_adc[c] - v > 200)) {
-                printf("  ADC1 canal %d (GPIO%d)  %d -> %d\n", c, c + 1, base_adc[c], v);
-                base_adc[c] = v;
+            if (base_adc[c] < 0) continue;
+            // Se compara SIEMPRE contra el reposo original, nunca contra la
+            // última lectura. La primera versión movía la referencia a cada
+            // cambio, así que el segundo botón se medía desde donde dejó el
+            // primero y los escalones salían relativos entre sí en vez de
+            // absolutos. Lo que hace falta es el valor de CADA botón.
+            int d = v - base_adc[c];
+            if (d < 0) d = -d;
+            if (d > 200 && v != ultimo_adc[c]) {
+                printf("  ADC1 canal %d (GPIO%d): %d   (reposo %d, caída de %d)\n",
+                       c, c + 1, v, base_adc[c], base_adc[c] - v);
+                ultimo_adc[c] = v;
+            } else if (d <= 200) {
+                ultimo_adc[c] = -1;  // soltó: el siguiente pulsado se imprime
             }
         }
         vTaskDelay(pdMS_TO_TICKS(20));
