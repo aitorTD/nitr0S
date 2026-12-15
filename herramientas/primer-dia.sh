@@ -62,7 +62,18 @@ if command -v system_profiler >/dev/null 2>&1; then
     # con una ausencia.
     USB="$(system_profiler SPUSBDataType 2>&1)"
     printf '%s\n' "$USB" >> "$INF"
-    if printf '%s' "$USB" | grep -qi '0x303a'; then
+    # Tercera fuente. system_profiler a veces no lista un aparato que ioreg sí
+    # ve, y en los Mac de Apple Silicon hay que preguntar por IOUSBHostDevice:
+    # el plano IOUSB de siempre está vacío ahí y no significa nada.
+    if command -v ioreg >/dev/null 2>&1; then
+        IOREG="$(ioreg -r -c IOUSBHostDevice -l -w 0 2>&1)"
+        printf '%s\n' "$IOREG" >> "$INF"
+        USB="$USB
+$IOREG"
+    fi
+    # ioreg imprime los identificadores en DECIMAL: 0x303a son 12346. Buscar
+    # solo la forma hexadecimal es no encontrarlo en la mitad de las fuentes.
+    if printf '%s' "$USB" | grep -qiE '0x303a|"idVendor" *= *12346'; then
         di "USB NATIVO. Vendor ID 0x303a: el ESP32-S3 habla directamente por los"
         di "pogo. Sale gratis puerto serie, JTAG y gdb, y el ciclo de desarrollo"
         di "deja de ser «solo OTA». Es la mejor respuesta posible al paso 8."
@@ -86,8 +97,15 @@ if command -v system_profiler >/dev/null 2>&1; then
         di "conviene saberlo: si es el USB-Serial-JTAG de la ROM (VID 0x303A)"
         di "tienes además JTAG; si es un CDC del firmware de fábrica, el puerto"
         di "desaparecerá al entrar en modo descarga y saldrá otro. Para verlo:"
-        di "    ioreg -p IOUSB -l -w 0 | grep -i -e idVendor -e idProduct -e '\"USB Product Name\"'"
+        di "    ioreg -r -c IOUSBHostDevice -l -w 0 | grep -iE 'idVendor|idProduct|USB (Vendor|Product) Name'"
         di "    system_profiler SPUSBDataType"
+        di ""
+        di "(El plano IOUSB de toda la vida está VACÍO en los Mac de Apple"
+        di "Silicon; ahí los aparatos cuelgan de IOUSBHostDevice. Si lo"
+        di "pruebas con «ioreg -p IOUSB» no sale nada, y no significa nada.)"
+        di ""
+        di "Pero esto es secundario: saber de quién es el USB no cambia lo que"
+        di "hay que hacer ahora, que es el paso 10."
     elif [ "$TIPO_PUERTO" = "puente" ]; then
         di "PUENTE UART, por el nombre del puerto ($PUERTO). Se flashea, pero"
         di "no hay JTAG ni depuración por USB."
