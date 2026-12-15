@@ -1,0 +1,306 @@
+// nitr0s — el arranque del firmware en el aparato. La costura, y nada más.
+//
+// Aquí no hay lógica: todo lo que decide algo está en el núcleo, que es el
+// mismo código que corre en el simulador y en el navegador. Este fichero solo
+// conecta las piezas de ESP-IDF a los agujeros que el núcleo dejó: el reloj
+// monótono, el registro en flash, el transporte, los botones, el panel y el
+// árbitro.
+//
+// ORDEN DE ARRANQUE, y el orden importa:
+//   1. contabilidad y causa del despertar — antes de nada, para que un
+//      reinicio por cuelgue quede contado aunque lo de abajo falle;
+//   2. ajustes (NVS) — sin identidad no se puede ni firmar ni sincronizar;
+//   3. registro desde flash — ANTES de las apps, que ya lo quieren leído;
+//   4. árbitro — y si la causa está racionada, a dormir sin encender nada más;
+//   5. botones y panel;
+//   6. apps.
+#include <stdio.h>
+#include <string.h>
+
+#include "ajustes.h"
+#include "botones.h"
+#include "consolapantalla.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "guardado.h"
+#include "panel.h"
+#include "red.h"
+#include "reloj.h"
+#include "sueno.h"
+
+#include "../../../apps/registro.h"
+#include "../../../nucleo/almacen.h"
+#include "../../../nucleo/lanzador.h"
+#include "../../../nucleo/sinc.h"
+
+static const char *ETQ = "nitr0s";
+
+// El conjunto de datos que se sincroniza. Es el mismo número que usan el
+// simulador y la consola: 2001.
+#define DATASET 2001u
+
+extern const n0_maqueta_t n0_maqueta_densa;
+
+// --- La memoria del sistema, toda estática y toda contada ---------------------
+//
+// Nada de esto se reserva en el montón. En un firmware que tiene que dormir y
+// despertar miles de veces, una reserva que falla al tercer día es un aparato
+// que se queda en negro sin explicación; si no cabe, no arranca, y eso se ve
+// el primer día.
+static uint8_t g_log[GUARDADO_TAM];        // 80 KB: el registro, igual que su sitio en flash
+static uint8_t g_valores[32 * 1024];       // el almacén de valores del fusionador
+static uint8_t g_bits[PANEL_BYTES];        // 48 000 B: el lienzo
+static uint8_t g_resp[RED_MAX_RESPUESTA];  // la respuesta del servidor
+
+static struct {
+    n0_almacen_t al;
+    n0_sinc_t sinc;
+    n0_arbitro_t arb;
+    n0_lanzador_t lanz;
+    n0_servicios_t sv;
+    uint64_t device_id;
+    int ciclos_ok;
+    bool hay_red;
+} S;
+
+// Todo compartido: quién gana un empate lo decide la tabla de dueños del
+// fusionador por tipo de entidad, no esto.
+static n0_dueno_t dueno(uint16_t t) {
+    (void)t;
+    return N0_DUENO_COMPARTIDO;
+}
+
+// --- Servicios que pone la plataforma ----------------------------------------
+
+static n0_err_t sv_bateria(n0_ctx_t *c, int *pct, int *mv) {
+    if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
+    (void)pct;
+    (void)mv;
+    // TODAVÍA NO SE MIDE: el medidor cuelga del I2C y no se sabe en qué patas.
+    // Devolver un número inventado sería peor que no devolver ninguno —la app
+    // de Estado ya sabe decir «sin lectura»— porque un 100% falso es
+    // exactamente lo que impide notar que la batería se está yendo.
+    return N0_ERR_NO_ENCONTRADO;
+}
+
+static n0_err_t sv_diag(n0_ctx_t *c, const char **ultimo_fallo, uint32_t *reinicios) {
+    if (!(c->capacidades & N0_CAP_DIAG)) return N0_ERR_SIN_CAP;
+    if (ultimo_fallo) *ultimo_fallo = S.lanz.ultimo_err ? n0_err_codigo(S.lanz.ultimo_err) : "";
+    if (reinicios) {
+        const n0_contabilidad_t *k = sueno_contabilidad();
+        *reinicios = k->despertares[N0_DESPERTAR_FALLO];
+    }
+    return N0_OK;
+}
+
+static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
+    if (!(c->capacidades & N0_CAP_SYNC_STATUS)) return N0_ERR_SIN_CAP;
+    if (!out) return N0_ERR_ARG;
+    const n0_contabilidad_t *k = sueno_contabilidad();
+    if (k->fallos_sinc_seguidos >= N0_FALLOS_ANTES_DE_ESPERA) *out = N0_SYNC_FALLANDO;
+    else if (S.ciclos_ok == 0) *out = N0_SYNC_NUNCA;
+    else if (S.sinc.enviado_bytes < S.al.n) *out = N0_SYNC_PENDIENTE;
+    else *out = N0_SYNC_AL_DIA;
+    return N0_OK;
+}
+
+// Un ciclo entero: enciende la radio, sincroniza, la apaga. SIEMPRE la apaga,
+// también cuando falla. El cerrojo lleva nombre y caducidad, que es lo que
+// impide que un fallo de red deje el aparato despierto para siempre.
+static bool sincronizar_ahora(void) {
+    if (!n0_arbitro_puede_sincronizar(&S.arb)) {
+        ESP_LOGW(ETQ, "el árbitro deniega la radio");
+        return false;
+    }
+    int cer = n0_cerrojo_pedir(&S.arb, "sinc", 20000);
+    bool ok = false;
+    if (red_encender()) {
+        n0_sinc_res_t r = n0_sinc_ciclo(&S.sinc, &S.al, red_transporte());
+        ok = (r == N0_SINC_OK);
+        ESP_LOGI(ETQ, "sincronización: %s (HTTP %d), %d entidades",
+                 n0_sinc_str(r), S.sinc.ultimo_http, S.al.fus.n);
+        if (ok) {
+            S.ciclos_ok++;
+            ajustes_fijar_marca(S.sinc.enviado_bytes);
+        }
+        // Lo que haya bajado el servidor ya está en el registro en RAM; a la
+        // flash va ahora, antes de apagar nada.
+        guardado_sincronizar(S.al.log, S.al.n);
+    }
+    red_apagar();
+    n0_cerrojo_soltar(&S.arb, cer);
+    n0_arbitro_sinc_resultado(&S.arb, ok);
+    return ok;
+}
+
+static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
+    if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
+    return sincronizar_ahora() ? N0_OK : N0_ERR_ESTADO;
+}
+
+// --- La pantalla cuando todavía no hay panel ---------------------------------
+//
+// El volcado por consola vive en consolapantalla.c, sin una sola llamada a
+// ESP-IDF, para que se compile también en el ordenador: `make consola` enseña
+// su salida con pantallas de verdad antes de grabar nada en el aparato.
+
+static void pintar(void) {
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, g_bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_pintar(&S.lanz, &lz, &n0_maqueta_densa);
+    if (panel_listo()) {
+        panel_err_t e = panel_pintar(g_bits);
+        if (e != PANEL_OK) ESP_LOGE(ETQ, "el panel falló: %s", panel_err_str(e));
+    } else {
+        // Las dos: los bloques para mirarlos por encima, y la pantalla
+        // exacta para herramientas/pantalla.py. El «ruido» de 64 KB por
+        // refresco no es ruido cuando la consola ES la pantalla.
+        consola_pantalla(g_bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        consola_pantalla_base64(g_bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    }
+}
+
+// --- Arranque ----------------------------------------------------------------
+
+void app_main(void) {
+    // 1. La contabilidad primero: un reinicio por cuelgue tiene que quedar
+    //    contado aunque todo lo de abajo falle.
+    n0_contabilidad_t *cont = sueno_contabilidad();
+    n0_causa_t causa = sueno_causa();
+    ESP_LOGI(ETQ, "arranque: %s", n0_causa_str(causa));
+
+    reloj_init();
+
+    // 2. Identidad. Sin ella el aparato no puede firmar nada, así que se pide
+    //    por la consola y se reinicia; no se sigue a medias.
+    uint8_t secreto[AJUSTES_MAX_SECRETO];
+    size_t n_sec = 0;
+    bool hay_ajustes = ajustes_init();
+    if (!hay_ajustes || !ajustes_identidad(&S.device_id, secreto, sizeof(secreto), &n_sec)) {
+        if (hay_ajustes && ajustes_pedir_por_consola()) {
+            esp_restart();
+        }
+        ESP_LOGE(ETQ, "sin identidad: el aparato funciona en local pero no sincroniza");
+        S.device_id = 0;
+        n_sec = 0;
+    }
+
+    // 3. El registro, de la flash. Se carga ENCIMA DE SÍ MISMO para no pagar un
+    //    segundo buffer de 80 KB.
+    n0_almacen_init(&S.al, g_log, sizeof(g_log), S.device_id, dueno, g_valores, sizeof(g_valores));
+    size_t leidos = guardado_abrir(g_log, sizeof(g_log));
+    if (leidos > 0) {
+        size_t validos = n0_almacen_cargar(&S.al, g_log, leidos);
+        if (!guardado_recuperar(g_log, validos))
+            ESP_LOGE(ETQ, "el registro no se podrá guardar: los cambios se perderán al dormir");
+    } else {
+        ESP_LOGW(ETQ, "sin partición de registro: nada de lo que se haga sobrevivirá");
+    }
+    n0_almacen_activar(&S.al);
+    n0_almacen_formato_instante(reloj_formato_instante);
+
+    if (n_sec > 0) {
+        n0_sinc_init(&S.sinc, S.device_id, DATASET, secreto, n_sec);
+        S.sinc.enviado_bytes = (size_t)ajustes_marca();
+        if (S.sinc.enviado_bytes > S.al.n) S.sinc.enviado_bytes = S.al.n;
+        S.hay_red = red_init();
+    }
+    // El secreto no se queda en la pila de app_main.
+    memset(secreto, 0, sizeof(secreto));
+
+    // 4. El árbitro. Si la causa está racionada —el movimiento en un bolsillo—
+    //    se vuelve a dormir sin encender ni el panel ni la radio.
+    n0_arbitro_init(&S.arb, cont, reloj_ahora_us);
+    // La batería todavía no se mide (el medidor cuelga del I2C sin mapear), así
+    // que se deja el valor con el que el árbitro no deniega la radio. Es una
+    // SUPOSICIÓN y está aquí escrita: en cuanto haya lectura, esta línea se va.
+    S.arb.bateria_pct = 100;
+    if (!n0_arbitro_despertar(&S.arb, causa)) {
+        ESP_LOGW(ETQ, "causa racionada: a dormir otra vez");
+        sueno_ejecutar(&S.arb, N0_DORMIR_PROFUNDO);
+        return;
+    }
+
+    // 5. Entrada y pantalla.
+    if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
+    panel_err_t pe = panel_init();
+    if (pe != PANEL_OK)
+        ESP_LOGW(ETQ, "sin panel (%s): las pantallas van por la consola",
+                 panel_err_str(pe));
+
+    // 6. Las apps, con la misma tabla de servicios que en el simulador más lo
+    //    que solo existe aquí.
+    S.sv = N0_SERVICIOS_ALMACEN;
+    S.sv.bateria = sv_bateria;
+    S.sv.diag = sv_diag;
+    S.sv.reloj_estado = reloj_servicio_estado;
+    S.sv.sync_estado = sv_sync_estado;
+    S.sv.sync_forzar = sv_sync_forzar;
+
+    n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
+    n0_lanzador_arbitro(&S.lanz, &S.arb);
+    int cargadas = n0_registrar_apps(&S.lanz);
+    ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
+
+    // Al arrancar se sincroniza una vez: lo primero que quiere ver quien
+    // enciende el aparato es lo que haya apuntado desde la consola o el móvil.
+    if (S.hay_red && causa != N0_DESPERTAR_FALLO) sincronizar_ahora();
+
+    n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
+    pintar();
+
+    // --- El bucle ------------------------------------------------------------
+    size_t guardado_hasta = S.al.n;
+    for (;;) {
+        botones_tic(reloj_ahora_us());
+
+        bool repintar = false;
+        n0_evento_t ev;
+        while (botones_siguiente(&ev)) {
+            n0_cerrojo_pedir(&S.arb, "entrada", 3000);
+            n0_err_t e = n0_evento(&S.lanz, &ev);
+            if (e != N0_OK) ESP_LOGW(ETQ, "la app devolvió %s", n0_err_codigo(e));
+            repintar = true;
+        }
+
+        // Lo que se haya escrito va a la flash ANTES de pintar y antes de
+        // dormir: la promesa del almacén es que una escritura sobrevive al
+        // corte, y quien la cumple es esto.
+        if (S.al.n != guardado_hasta) {
+            if (guardado_sincronizar(S.al.log, S.al.n)) {
+                guardado_hasta = S.al.n;
+            } else {
+                ESP_LOGE(ETQ, "no se pudo guardar el registro");
+            }
+        }
+
+        if (repintar) {
+            n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
+            pintar();
+        }
+
+        n0_decision_t d = n0_arbitro_evaluar(&S.arb);
+        if (d == N0_SEGUIR) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+
+        // Con el dedo todavía encima no se duerme: despertaríamos por esa misma
+        // pulsación y el aparato entraría en un bucle de despertares.
+        if (botones_alguno_pulsado()) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
+        }
+
+        // Antes de dormir, la pila de apps se desenrolla y el panel se manda
+        // dormir. La tinta retiene lo último que se pintó sin gastar nada.
+        n0_desenrollar(&S.lanz);
+        panel_dormir();
+        sueno_ejecutar(&S.arb, d);
+        // Del sueño LIGERO se vuelve aquí; del profundo no se vuelve.
+        if (panel_init() != PANEL_OK) { /* ya avisado arriba */ }
+        n0_arbitro_despertar(&S.arb, N0_DESPERTAR_BOTON);
+    }
+}

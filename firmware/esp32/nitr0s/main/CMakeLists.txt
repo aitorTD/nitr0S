@@ -1,0 +1,63 @@
+# El núcleo se compila DENTRO de este componente, con rutas relativas al
+# proyecto. No es un componente aparte a propósito: el núcleo no es una
+# biblioteca de ESP-IDF, es el mismo código que compilan el simulador y el
+# navegador con un Makefile de cuatro líneas, y envolverlo en el sistema de
+# componentes le añadiría un CMakeLists que las otras dos plataformas no tienen
+# y que podría quedarse atrás.
+set(NUCLEO ../../../nucleo)
+set(APPS ../../../apps)
+
+idf_component_register(
+    SRCS "nitr0s.c"
+         "botones.c"
+         "panel.c"
+         "reloj.c"
+         "red.c"
+         "sueno.c"
+         "guardado.c"
+         "ajustes.c"
+         "consolapantalla.c"
+         "${NUCLEO}/gfx.c"
+         "${NUCLEO}/vista.c"
+         "${NUCLEO}/fuente.c"
+         "${NUCLEO}/fuente_cuerpo.c"
+         "${NUCLEO}/fuente_titulo.c"
+         "${NUCLEO}/fuente_pequena.c"
+         "${NUCLEO}/render.c"
+         "${NUCLEO}/maquetas.c"
+         "${NUCLEO}/lanzador.c"
+         "${NUCLEO}/opfmt.c"
+         "${NUCLEO}/fusion.c"
+         "${NUCLEO}/almacen.c"
+         "${NUCLEO}/sha256.c"
+         "${NUCLEO}/sinc.c"
+         "${NUCLEO}/arbitro.c"
+         "${APPS}/listas.c"
+         "${APPS}/tareas.c"
+         "${APPS}/tests.c"
+         "${APPS}/estado.c"
+         "${APPS}/prevista.c"
+         "${APPS}/registro.c"
+    INCLUDE_DIRS "."
+    # Uno a uno, como en el diagnóstico: en ESP-IDF v6 los drivers están
+    # separados y pedir de menos falla al compilar, que es donde tiene que
+    # fallar.
+    REQUIRES esp_driver_gpio
+             esp_driver_spi
+             esp_adc
+             esp_timer
+             esp_hw_support
+             esp_system
+             esp_partition
+             esp_wifi
+             esp_netif
+             esp_event
+             esp_http_client
+             esp-tls
+             nvs_flash
+             spi_flash
+             freertos)
+
+# El núcleo se compila con las mismas advertencias que en el simulador: ahí va
+# con -Werror desde el primer día y no se le van a bajar aquí.
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)

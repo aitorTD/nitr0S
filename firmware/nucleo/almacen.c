@@ -83,7 +83,13 @@ size_t n0_almacen_cargar(n0_almacen_t *a, const uint8_t *bytes, size_t n) {
     // válido se descarta, que es el caso de la tarjeta sacada a mitad.
     size_t valido = n0_op_recuperar(bytes, n, NULL, NULL);
     if (valido > a->cap) valido = a->cap;
-    memcpy(a->log, bytes, valido);
+    // CARGA EN EL MISMO SITIO: quien lee de un medio lento —la flash del
+    // aparato— quiere volcar la región encima del propio registro y no pagar
+    // un segundo buffer de 80 KB, que en un S3 con la radio encendida es
+    // memoria que no sobra. Con los dos punteros iguales no hay nada que
+    // copiar, y hacer el memcpy igualmente sería solaparse consigo mismo:
+    // comportamiento indefinido que hoy funciona y mañana lo vectoriza alguien.
+    if (bytes != a->log) memcpy(a->log, bytes, valido);
     a->n = valido;
     n0_fusion_aplicar_log(&a->fus, a->log, a->n);
 

@@ -1,0 +1,145 @@
+// reloj — monótono del esp_timer, de pared de la cabecera Date del servidor.
+#include "reloj.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+#include <time.h>
+
+#include "esp_log.h"
+#include "esp_timer.h"
+
+static const char *ETQ = "reloj";
+
+// Sobrevive al sueño profundo: el temporizador RTC sigue contando, así que una
+// vez puesta la hora, dormir no la pierde. Un corte de corriente sí, y
+// entonces vuelve a ser DUDOSA, que es lo correcto.
+static bool g_puesta;
+
+void reloj_init(void) {
+    setenv("TZ", RELOJ_HUSO, 1);
+    tzset();
+    // Si el RTC ya trae algo posterior al suelo, es que venimos de dormir y no
+    // de un corte: la hora sigue valiendo.
+    struct timeval tv;
+    if (gettimeofday(&tv, NULL) == 0 && (int64_t)tv.tv_sec >= RELOJ_SUELO) {
+        g_puesta = true;
+        ESP_LOGI(ETQ, "la hora sobrevivió al sueño: %lld", (long long)tv.tv_sec);
+    } else {
+        ESP_LOGW(ETQ, "sin hora de pared: los recordatorios se pintarán sin hora");
+    }
+}
+
+uint64_t reloj_ahora_us(void) { return (uint64_t)esp_timer_get_time(); }
+
+int64_t reloj_ahora_s(void) {
+    if (!g_puesta) return 0;
+    struct timeval tv;
+    if (gettimeofday(&tv, NULL) != 0) return 0;
+    return (int64_t)tv.tv_sec;
+}
+
+bool reloj_fiable(void) { return g_puesta; }
+
+n0_err_t reloj_servicio_estado(n0_ctx_t *c, n0_reloj_estado_t *out) {
+    if (!(c->capacidades & N0_CAP_TIME_STATUS)) return N0_ERR_SIN_CAP;
+    if (!out) return N0_ERR_ARG;
+    *out = g_puesta ? N0_RELOJ_FIABLE : N0_RELOJ_DUDOSO;
+    return N0_OK;
+}
+
+// --- La cabecera Date --------------------------------------------------------
+//
+// Formato de HTTP: «Sun, 15 Dec 2026 20:32:18 GMT». Siempre GMT y siempre en
+// inglés, lo dice la norma, así que se parte a mano en vez de con strptime:
+// strptime depende de la localización y en un firmware eso es una dependencia
+// de más para leer siete campos.
+
+static const char *MESES[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+
+bool reloj_fijar_desde_http(const char *cabecera_date) {
+    if (!cabecera_date) return false;
+    const char *p = strchr(cabecera_date, ',');
+    p = p ? p + 1 : cabecera_date;
+    while (*p == ' ') p++;
+
+    int dia = 0, ano = 0, h = 0, m = 0, s = 0;
+    char mes[4] = {0};
+    if (sscanf(p, "%d %3s %d %d:%d:%d", &dia, mes, &ano, &h, &m, &s) != 6) {
+        ESP_LOGW(ETQ, "no entiendo la fecha del servidor: %s", cabecera_date);
+        return false;
+    }
+    int im = -1;
+    for (int i = 0; i < 12; i++) {
+        if (strcmp(mes, MESES[i]) == 0) { im = i; break; }
+    }
+    if (im < 0 || dia < 1 || dia > 31 || ano < 2025 || h > 23 || m > 59 || s > 60) {
+        ESP_LOGW(ETQ, "fecha fuera de rango: %s", cabecera_date);
+        return false;
+    }
+
+    struct tm t = {0};
+    t.tm_mday = dia;
+    t.tm_mon = im;
+    t.tm_year = ano - 1900;
+    t.tm_hour = h;
+    t.tm_min = m;
+    t.tm_sec = s;
+    // La cabecera va en GMT, así que se convierte con timegm y NO con mktime:
+    // mktime la interpretaría en el huso local y la correría una o dos horas.
+    // `unix` NO sirve como nombre: gcc lo trae predefinido a 1 en cualquier
+    // Unix, así que `time_t unix = ...` no compila y el error que da no se
+    // parece en nada a la causa.
+    time_t segundos = timegm(&t);
+    if ((int64_t)segundos < RELOJ_SUELO) return false;
+
+    struct timeval tv = {.tv_sec = segundos, .tv_usec = 0};
+    if (settimeofday(&tv, NULL) != 0) return false;
+    if (!g_puesta) ESP_LOGI(ETQ, "hora de pared puesta: %lld", (long long)segundos);
+    g_puesta = true;
+    return true;
+}
+
+// --- El formateador ----------------------------------------------------------
+//
+// Es el mismo criterio que el del simulador, a propósito: lo que se ve en la
+// pantalla del aparato y lo que se ve en el navegador tienen que decir lo
+// mismo, y si el criterio estuviera escrito dos veces acabarían divergiendo.
+//
+// La diferencia de días se cuenta POR FECHA DE CALENDARIO y no por horas:
+// «mañana a las 09:00» a las 23:00 de hoy son diez horas, no veinticuatro, y
+// contar en horas lo llamaría «hoy».
+void reloj_formato_instante(int64_t s, char *buf, int cap) {
+    if (!buf || cap <= 0) return;
+    buf[0] = 0;
+    // Sin hora de pared NO SE ESCRIBE NADA. Una hora corrida de huso en un
+    // recordatorio es peor que ninguna hora: la de más es una cita perdida.
+    if (!g_puesta || s <= 0) return;
+
+    time_t cuando = (time_t)s;
+    time_t ahora = (time_t)reloj_ahora_s();
+    struct tm tc, ta;
+    if (!localtime_r(&cuando, &tc) || !localtime_r(&ahora, &ta)) return;
+
+    // Días enteros entre las dos FECHAS, con las horas a cero.
+    struct tm dc = tc, da = ta;
+    dc.tm_hour = dc.tm_min = dc.tm_sec = 0;
+    da.tm_hour = da.tm_min = da.tm_sec = 0;
+    dc.tm_isdst = da.tm_isdst = -1;
+    double seg = difftime(mktime(&dc), mktime(&da));
+    long dias = (long)(seg / 86400.0);
+
+    const char *etiqueta = NULL;
+    if (dias == 0) etiqueta = "hoy";
+    else if (dias == 1) etiqueta = "mañana";
+    else if (dias == -1) etiqueta = "ayer";
+
+    if (etiqueta) {
+        snprintf(buf, (size_t)cap, "%s %02d:%02d", etiqueta, tc.tm_hour, tc.tm_min);
+    } else {
+        snprintf(buf, (size_t)cap, "%d/%d %02d:%02d", tc.tm_mday, tc.tm_mon + 1,
+                 tc.tm_hour, tc.tm_min);
+    }
+}

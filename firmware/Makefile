@@ -12,7 +12,7 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo sim pruebas cruzado arbitro e2e wasm limpiar
+.PHONY: todo sim pruebas cruzado arbitro e2e wasm consola limpiar
 todo: sim pruebas arbitro cruzado
 
 sim: $(NUCLEO) $(APPS) $(SIM)
@@ -50,9 +50,20 @@ wasm:
 	mv wasm/aparato.wasm.nuevo wasm/aparato.wasm
 	@echo "wasm/aparato.wasm: $$(wc -c < wasm/aparato.wasm) bytes"
 
+# Lo que el APARATO va a sacar por el puerto serie mientras no haya mapa de
+# patas del panel: el mismo volcador, con las pantallas de muestra. Sirve para
+# juzgar si se lee ANTES de grabar nada, que si no la primera sesión con el
+# aparato se gasta entera en descubrir que no.
+#   make consola            todas
+#   make consola M=tareas   una
+MIRAR := esp32/nitr0s/main/consolapantalla.c esp32/nitr0s/pruebas/mirar.c
+consola: $(NUCLEO) sim/muestras.c $(MIRAR)
+	$(CC) $(CFLAGS) -o nitr0mirar $(NUCLEO) sim/muestras.c $(MIRAR)
+	./nitr0mirar $(M)
+
 # Levanta un servidor de verdad y sincroniza contra él. Necesita Go.
 e2e: sim
 	./pruebas/e2e.sh
 
 limpiar:
-	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro *.pbm
+	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0mirar *.pbm

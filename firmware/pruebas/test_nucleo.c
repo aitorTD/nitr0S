@@ -1024,6 +1024,67 @@ static void test_lo_propio_que_vuelve_adelanta_los_contadores(void) {
     COMPRUEBA(vieja && vieja->tipo == 10, "y encima habria cambiado de tipo");
 }
 
+// Cargar el registro ENCIMA DE SÍ MISMO, que es como lo hace el aparato: la
+// región de flash se vuelca sobre el propio buffer del almacén y se carga de
+// ahí, para no pagar un segundo buffer de 80 KB con la radio encendida.
+//
+// Lo que se comprueba no es que «no pete»: es que carga EXACTAMENTE lo mismo
+// que cargando desde un buffer aparte, cola rota incluida.
+static void test_cargar_en_el_mismo_sitio(void) {
+    static uint8_t log_o[4096], val_o[4096];
+    n0_almacen_t origen;
+    n0_almacen_init(&origen, log_o, sizeof(log_o), 0xD0, dueno_prueba, val_o, sizeof(val_o));
+    n0_entidad_t e1 = n0_almacen_crear(&origen, 10);
+    n0_almacen_fijar(&origen, e1, 10, 1, "leche", 5);
+    n0_entidad_t e2 = n0_almacen_crear(&origen, 10);
+    n0_almacen_fijar(&origen, e2, 10, 1, "pan", 3);
+    size_t buenos = origen.n;
+    COMPRUEBA(buenos > 0, "el registro de origen tenia que tener algo");
+
+    // La región tal y como sale de la flash: los bytes buenos y detrás un
+    // marco a medio escribir, que es lo que deja un corte de corriente, y
+    // después el 0xFF del borrado.
+    static uint8_t region[2048];
+    memset(region, 0xFF, sizeof(region));
+    memcpy(region, log_o, buenos);
+    region[buenos] = 0x4E;  // basta con que no sea un marco entero
+    region[buenos + 1] = 0x30;
+
+    // A: desde un buffer aparte, que es como se hacía hasta ahora.
+    static uint8_t log_a[2048], val_a[4096];
+    n0_almacen_t a;
+    n0_almacen_init(&a, log_a, sizeof(log_a), 0xD0, dueno_prueba, val_a, sizeof(val_a));
+    size_t va = n0_almacen_cargar(&a, region, sizeof(region));
+
+    // B: encima de sí mismo. El registro ES la región.
+    static uint8_t region_b[2048], val_b[4096];
+    memcpy(region_b, region, sizeof(region));
+    n0_almacen_t b;
+    n0_almacen_init(&b, region_b, sizeof(region_b), 0xD0, dueno_prueba, val_b, sizeof(val_b));
+    size_t vb = n0_almacen_cargar(&b, region_b, sizeof(region_b));
+
+    COMPRUEBA(va == buenos, "cargando aparte salieron %zu bytes buenos y eran %zu", va, buenos);
+    COMPRUEBA(vb == va, "cargar en el mismo sitio dio %zu bytes y aparte %zu", vb, va);
+    COMPRUEBA(b.n == a.n && b.fus.n == a.fus.n,
+              "no quedó el mismo estado: %zu/%d frente a %zu/%d",
+              b.n, b.fus.n, a.n, a.fus.n);
+    COMPRUEBA(memcmp(b.log, a.log, a.n) == 0, "los bytes cargados no son los mismos");
+    COMPRUEBA(b.lamport == a.lamport && b.creator_seq == a.creator_seq,
+              "los contadores no se reconstruyeron igual");
+
+    // Y el contenido se lee de verdad, no es solo que cuadren los tamaños.
+    const n0_ent_t *ent = n0_fusion_entidad(&b.fus, e1);
+    uint16_t nt = 0;
+    const uint8_t *t = ent ? n0_ent_valor(&b.fus, ent, 1, &nt) : NULL;
+    COMPRUEBA(t && nt == 5 && memcmp(t, "leche", 5) == 0,
+              "cargando en el mismo sitio se perdió el texto de la primera entidad");
+
+    // Y el aparato puede seguir escribiendo donde lo dejó, sin pisar nada.
+    n0_entidad_t e3 = n0_almacen_crear(&b, 10);
+    COMPRUEBA(!n0_entidad_igual(e3, e1) && !n0_entidad_igual(e3, e2),
+              "tras cargar en el mismo sitio volvió a repartir un identificador usado");
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -1041,6 +1102,7 @@ int main(void) {
     test_almacen_lleno();
     test_recibidas_no_entran_en_el_registro_propio();
     test_lo_propio_que_vuelve_adelanta_los_contadores();
+    test_cargar_en_el_mismo_sitio();
     test_sha256_vectores();
     test_sobre();
     test_etiquetas_caben();

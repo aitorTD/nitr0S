@@ -23,7 +23,9 @@
 #   herramientas/aparato.sh respaldo      vuelca la flash y verifica
 #   herramientas/aparato.sh fabrica       vuelve al firmware de fábrica
 #   herramientas/aparato.sh diagnostico   compila y arranca el diagnóstico
+#   herramientas/aparato.sh nitr0s        compila y arranca nitr0S
 #   herramientas/aparato.sh consola       se engancha a la consola serie
+#   herramientas/aparato.sh pantallas     la consola, guardando las pantallas
 #
 # Variables:
 #   PUERTO=/dev/cu.usbmodemXXXX   si hay más de uno, o si no lo adivina
@@ -34,6 +36,7 @@ set -eu
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 RESPALDO=${RESPALDO:-$HOME/Desktop/nitr0S-respaldo-flash}
 DIAG="$RAIZ/firmware/esp32/diagnostico"
+NITROS="$RAIZ/firmware/esp32/nitr0s"
 
 # Las direcciones de la tabla REAL del aparato (dossier F-27). Están aquí y no
 # en cada comando para que no haya dos sitios donde equivocarse.
@@ -112,12 +115,13 @@ comprueba_respaldo() {
 # El fallo del 15 de diciembre: se grabó un binario de una compilación
 # anterior porque el `git pull` no llegó a correr. Aquí el binario se compila
 # en este mismo comando y se dice su fecha y su tamaño antes de escribirlo.
-compila_diagnostico() {
+# $1 = carpeta del proyecto, $2 = nombre del .bin, $3 = cómo llamarlo al hablar
+compila_app() {
     [ -n "${IDF_PATH:-}" ] || morir "ESP-IDF no está en el entorno. Corre antes: . ~/esp/esp-idf/export.sh"
     command -v idf.py >/dev/null 2>&1 || morir "no encuentro idf.py aunque IDF_PATH está puesto"
-    titulo "compilando el diagnóstico"
-    ( cd "$DIAG" && idf.py build >/dev/null ) || morir "la compilación falló; córrela a mano en $DIAG"
-    BIN="$DIAG/build/nitr0s_diagnostico.bin"
+    titulo "compilando $3"
+    ( cd "$1" && idf.py build >/dev/null ) || morir "la compilación falló; córrela a mano en $1"
+    BIN="$1/build/$2"
     [ -f "$BIN" ] || morir "compiló pero no está $BIN"
     verde "compilado: $(wc -c < "$BIN" | tr -d ' ') bytes"
     gris "  $BIN"
@@ -172,29 +176,51 @@ cmd_fabrica() {
     gris "tarjeta: eso es la señal de que ha funcionado, no un fallo."
 }
 
+# El grabado es el MISMO para el diagnóstico y para nitr0S, y comparte el
+# único paso que cambia lo que arranca. Tenerlo escrito dos veces sería tener
+# dos sitios donde equivocarse con el interruptor.
+graba_en_app1() {
+    titulo "escribiendo en app1"
+    gris "app1 está vacía. Este paso NO cambia lo que arranca: después de él"
+    gris "el aparato sigue arrancando el firmware de fábrica."
+    "$ESPTOOL" --port "$1" write-flash "$APP1_OFF" "$BIN"
+    titulo "y ahora el interruptor"
+    tmp=$(mktemp)
+    python3 "$RAIZ/herramientas/otadata.py" 1 > "$tmp"
+    "$ESPTOOL" --port "$1" write-flash "$OTADATA_OFF" "$tmp"
+    rm -f "$tmp"
+    verde "hecho. Reinicia el aparato y engánchate con: $0 consola"
+    gris "Para volver: $0 fabrica"
+}
+
 cmd_diagnostico() {
     necesita_esptool
     P=$(busca_puerto)
     comprueba_respaldo
-    compila_diagnostico
-    titulo "escribiendo el diagnóstico en app1"
-    gris "app1 está vacía. Este paso NO cambia lo que arranca: después de él"
-    gris "el aparato sigue arrancando el firmware de fábrica."
-    "$ESPTOOL" --port "$P" write-flash "$APP1_OFF" "$BIN"
-    titulo "y ahora el interruptor"
-    tmp=$(mktemp)
-    python3 "$RAIZ/herramientas/otadata.py" 1 > "$tmp"
-    "$ESPTOOL" --port "$P" write-flash "$OTADATA_OFF" "$tmp"
-    rm -f "$tmp"
-    verde "hecho. Reinicia el aparato y engánchate con: $0 consola"
-    gris "Para volver: $0 fabrica"
+    compila_app "$DIAG" nitr0s_diagnostico.bin "el diagnóstico"
+    graba_en_app1 "$P"
+}
+
+cmd_nitr0s() {
+    necesita_esptool
+    P=$(busca_puerto)
+    comprueba_respaldo
+    compila_app "$NITROS" nitr0s.bin "nitr0S"
+    graba_en_app1 "$P"
+    titulo "qué esperar"
+    gris "La primera vez pide por la consola el device_id, el secreto, el wifi"
+    gris "y la URL del servidor. Eso va a NVS, no a la tarjeta, y no se vuelve"
+    gris "a preguntar."
+    gris "Mientras no haya mapa de patas del panel, las pantallas salen por la"
+    gris "consola: en bloques para mirarlas, y exactas en base64. Para verlas"
+    gris "como imagen: $0 pantallas"
 }
 
 cmd_consola() {
     P=$(busca_puerto)
     titulo "consola serie (Ctrl-] para salir)"
     gris "Si no sale nada, pulsa el reinicio: lo interesante se imprime al"
-    gris "arrancar y este firmware no repite."
+    gris "arrancar y el diagnóstico no repite. nitr0S sí: cada vez que pintas."
     if command -v idf.py >/dev/null 2>&1 && [ -n "${IDF_PATH:-}" ]; then
         ( cd "$DIAG" && idf.py -p "$P" monitor )
     else
@@ -203,12 +229,30 @@ cmd_consola() {
     fi
 }
 
+# La consola guardada a fichero y pasada por el extractor, que es lo que hace
+# falta para MIRAR las pantallas en vez de leer bloques de texto. No usa
+# `idf.py monitor`: ese se come la salida con su propio formato y lo que hay que
+# conservar aquí es el base64 tal cual.
+cmd_pantallas() {
+    P=$(busca_puerto)
+    SESION=${SESION:-sesion-$(date +%Y%m%d-%H%M%S).txt}
+    titulo "consola a $SESION (Ctrl-C para parar)"
+    gris "Navega el aparato con los botones; cada refresco deja una pantalla."
+    gris "Al parar, se extraen a pantalla-NN.pbm."
+    # El `|| true` es a propósito: Ctrl-C aquí es cómo se termina, no un fallo.
+    python3 -m serial.tools.miniterm --raw "$P" 115200 | tee "$SESION" || true
+    titulo "extrayendo"
+    python3 "$RAIZ/herramientas/pantalla.py" "$SESION" || true
+}
+
 case "${1:-}" in
     estado)      cmd_estado ;;
     respaldo)    cmd_respaldo ;;
     fabrica)     cmd_fabrica ;;
     diagnostico) cmd_diagnostico ;;
+    nitr0s)      cmd_nitr0s ;;
     consola)     cmd_consola ;;
+    pantallas)   cmd_pantallas ;;
     ayuda|-h|--help|"")
         sed -n '/^# Uso:/,/^# *RESPALDO=/p' "$0" | sed 's/^# \{0,1\}//'
         printf '\nEl guion de la sesión entera está en\n'

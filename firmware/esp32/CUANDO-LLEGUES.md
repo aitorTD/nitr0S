@@ -78,9 +78,45 @@ tarjeta.
 
 ### Camino B — seguir buscando el mapa de patas
 
-Es lo que bloquea nitr0S. Ve a la sección 3.
+Es lo que bloquea el panel. Ve a la sección 3.
 
-Puedes hacer B y terminar con A: son quince segundos.
+### Camino C — grabar nitr0S y verlo funcionar, sin panel
+
+**Esto es nuevo y es lo que yo haría primero.** El firmware de nitr0S para el
+aparato ya está escrito entero menos el driver del panel, y mientras no haya
+mapa de patas **saca las pantallas por el puerto serie** en vez de por la
+tinta: el mismo renderizador, la misma tipografía, las mismas maquetas y los
+datos de verdad bajados del servidor.
+
+```sh
+cd firmware/esp32/nitr0s
+idf.py set-target esp32s3
+idf.py build
+```
+
+Y se graba igual que el diagnóstico, en `app1`, con el mismo interruptor de
+`otadata` (sección 3.2). La primera vez pedirá por la consola el `device_id`,
+el secreto, el wifi y la URL del servidor; eso se guarda en NVS, **no en la
+tarjeta**, y no vuelve a preguntarlo.
+
+Lo que verás por la consola en cada refresco: la pantalla en bloques de 8×16,
+para mirarla de un vistazo, y además la pantalla exacta en base64. Para verla
+como imagen:
+
+```sh
+herramientas/aparato.sh consola | tee sesion.txt
+herramientas/pantalla.py sesion.txt
+open pantalla-01.pbm
+```
+
+El PBM que sale de ahí es **byte a byte el mismo** que escribe el simulador
+para esa pantalla: está comprobado de ida y vuelta, no es una aproximación.
+
+Los botones sí funcionan en este camino: cuelgan de GPIO5 por la escalera de
+resistencias y eso ya está medido. Así que puedes navegar el aparato de verdad
+—Compra, Tareas, Ajustes, sincronizar— mirando la consola.
+
+Puedes hacer B o C y terminar con A: son quince segundos.
 
 ---
 

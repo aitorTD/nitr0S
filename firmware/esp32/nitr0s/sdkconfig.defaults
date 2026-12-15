@@ -1,0 +1,44 @@
+# La consola sale por el USB-Serial/JTAG de los pines pogo, que es por donde
+# entramos y la única que hay. Y mientras no haya mapa de patas del panel, es
+# también por donde SE VEN LAS PANTALLAS: nitr0s.c vuelca el lienzo en bloques
+# de 8×16 cuando el panel no está disponible.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# LA PSRAM SE DEJA APAGADA, por lo mismo que en el diagnóstico: el aparato
+# lleva 8 MB embebidos que casi seguro son OCTAL, encenderlos en QUAD llama a
+# abort() y deja el aparato en bucle de reinicio. Y nitr0S no la necesita: toda
+# su memoria es estática y cabe en la SRAM interna.
+#
+#   registro 80 KB + valores 32 KB + lienzo 48 KB + respuesta 16 KB = 176 KB
+#
+# Cuando se sepa el modo de verdad, encenderla será una decisión aparte.
+CONFIG_SPIRAM=n
+
+# 16 MB, medidos en la unidad (dossier F-21).
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# LA TABLA DE PARTICIONES ES LA DE FÁBRICA, byte a byte. La imagen va en app1 y
+# app0 sigue teniendo el firmware original, que es el único camino de vuelta.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../diagnostico/particiones-fabrica.csv"
+
+# Sin anti-rollback y sin bootloader nuevo. La regla del brief, dicha una vez:
+# NUNCA actualizar el bootloader por OTA, porque es el único fallo del que no se
+# vuelve.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=n
+
+# UN PÁNICO SE REINICIA, al revés que en el diagnóstico. Allí el error ERA el
+# resultado y había que leerlo quieto; aquí el aparato tiene que volver, y el
+# árbitro ya cuenta el reinicio como N0_DESPERTAR_FALLO y lo deja registrado.
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
+
+# El perro guardián de tarea, encendido: el bucle principal llama a vTaskDelay
+# en todas sus ramas, así que si deja de hacerlo es que hay un fallo y queremos
+# el reinicio contado, no un aparato colgado con la tinta congelada —que es
+# justo lo que pasó con el diagnóstico la primera tarde—.
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+
+# El paquete de certificados, para hablar con el servidor por HTTPS sin clavar
+# ninguno a mano: clavarlo obligaría a reflashear cada noventa días.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y

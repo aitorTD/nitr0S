@@ -1,0 +1,177 @@
+// red — wifi a demanda y POST firmado por esp_http_client.
+#include "red.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "ajustes.h"
+#include "esp_crt_bundle.h"
+#include "esp_event.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "reloj.h"
+
+static const char *ETQ = "red";
+
+#define BIT_IP (1u << 0)
+#define BIT_FALLO (1u << 1)
+
+static EventGroupHandle_t g_ev;
+static bool g_init;
+static bool g_encendida;
+static int g_intentos;
+static char g_url[AJUSTES_MAX_URL];
+
+static void al_evento(void *arg, esp_event_base_t base, int32_t id, void *datos) {
+    (void)arg;
+    (void)datos;
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
+        esp_wifi_connect();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        // Tres intentos y se deja. Reintentar en bucle con la radio encendida
+        // es exactamente el modo de fallo que el brief señala como más
+        // probable: el aparato no duerme y la batería se va en eso.
+        if (++g_intentos < 3) {
+            esp_wifi_connect();
+        } else {
+            xEventGroupSetBits(g_ev, BIT_FALLO);
+        }
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        g_intentos = 0;
+        xEventGroupSetBits(g_ev, BIT_IP);
+    }
+}
+
+bool red_init(void) {
+    if (g_init) return true;
+    if (!ajustes_servidor(g_url, sizeof(g_url))) {
+        ESP_LOGE(ETQ, "no hay URL de servidor en los ajustes");
+        return false;
+    }
+    g_ev = xEventGroupCreate();
+    if (!g_ev) return false;
+    if (esp_netif_init() != ESP_OK) return false;
+    if (esp_event_loop_create_default() != ESP_OK) return false;
+    if (!esp_netif_create_default_wifi_sta()) return false;
+
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    if (esp_wifi_init(&cfg) != ESP_OK) return false;
+    if (esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, al_evento, NULL, NULL) != ESP_OK)
+        return false;
+    if (esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, al_evento, NULL, NULL) != ESP_OK)
+        return false;
+    g_init = true;
+    ESP_LOGI(ETQ, "servidor: %s", g_url);
+    return true;
+}
+
+bool red_conectada(void) { return g_encendida; }
+
+bool red_encender(void) {
+    if (!g_init && !red_init()) return false;
+    if (g_encendida) return true;
+
+    char ssid[AJUSTES_MAX_SSID + 1] = {0};
+    char clave[AJUSTES_MAX_CLAVE + 1] = {0};
+    if (!ajustes_wifi(ssid, sizeof(ssid), clave, sizeof(clave))) {
+        ESP_LOGE(ETQ, "no hay credenciales de red en NVS");
+        return false;
+    }
+
+    wifi_config_t wc = {0};
+    snprintf((char *)wc.sta.ssid, sizeof(wc.sta.ssid), "%s", ssid);
+    snprintf((char *)wc.sta.password, sizeof(wc.sta.password), "%s", clave);
+    wc.sta.threshold_authmode = WIFI_AUTH_WPA2_PSK;
+    // La contraseña se borra de la pila en cuanto está en la configuración.
+    memset(clave, 0, sizeof(clave));
+
+    g_intentos = 0;
+    xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO);
+    if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
+    if (esp_wifi_set_config(WIFI_IF_STA, &wc) != ESP_OK) return false;
+    memset(&wc, 0, sizeof(wc));
+    if (esp_wifi_start() != ESP_OK) return false;
+    g_encendida = true;
+
+    EventBits_t b = xEventGroupWaitBits(g_ev, BIT_IP | BIT_FALLO, pdFALSE, pdFALSE,
+                                       pdMS_TO_TICKS(RED_ESPERA_MS));
+    if (b & BIT_IP) {
+        ESP_LOGI(ETQ, "conectado a %s", ssid);
+        return true;
+    }
+    ESP_LOGW(ETQ, "sin IP tras %d ms", RED_ESPERA_MS);
+    red_apagar();
+    return false;
+}
+
+void red_apagar(void) {
+    if (!g_encendida) return;
+    esp_wifi_disconnect();
+    esp_wifi_stop();
+    g_encendida = false;
+    ESP_LOGI(ETQ, "radio apagada");
+}
+
+// --- El transporte -----------------------------------------------------------
+
+static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
+                uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
+    (void)ctx;
+    if (!ruta || !cuerpo || !resp || !n_resp || !http) return -1;
+    *n_resp = 0;
+    *http = 0;
+    if (!g_encendida) return -1;
+
+    char url[AJUSTES_MAX_URL + 64];
+    snprintf(url, sizeof(url), "%s%s", g_url, ruta);
+
+    esp_http_client_config_t cfg = {0};
+    cfg.url = url;
+    cfg.method = HTTP_METHOD_POST;
+    cfg.timeout_ms = RED_ESPERA_MS;
+    // El paquete de certificados de ESP-IDF: el servidor va por HTTPS con un
+    // certificado de Let's Encrypt, así que no hace falta clavar ninguno a
+    // mano. Clavar uno obligaría a reflashear el aparato cada noventa días.
+    cfg.crt_bundle_attach = 1;
+
+    esp_http_client_handle_t cli = esp_http_client_init(&cfg);
+    if (!cli) return -1;
+
+    // Declarado todo ANTES del primer `goto`: saltar por encima de una
+    // declaración es C válido, pero deja la variable sin inicializar en un
+    // camino y sin que se vea de un vistazo cuál.
+    int fallo = -1;
+    char *fecha = NULL;
+    int leido = 0;
+
+    esp_http_client_set_header(cli, "Content-Type", "application/octet-stream");
+    if (esp_http_client_open(cli, (int)n) != ESP_OK) goto fin;
+    if (n > 0 && esp_http_client_write(cli, (const char *)cuerpo, (int)n) != (int)n) goto fin;
+    if (esp_http_client_fetch_headers(cli) < 0) goto fin;
+
+    *http = esp_http_client_get_status_code(cli);
+
+    // La hora de pared, gratis, de la cabecera del propio servidor. Va aquí y
+    // no en un SNTP aparte porque esta petición ya se estaba haciendo.
+    if (esp_http_client_get_header(cli, "Date", &fecha) == ESP_OK && fecha)
+        reloj_fijar_desde_http(fecha);
+
+    leido = esp_http_client_read_response(cli, (char *)resp, (int)cap);
+    if (leido < 0) goto fin;
+    *n_resp = (size_t)leido;
+    fallo = 0;
+
+fin:
+    esp_http_client_close(cli);
+    esp_http_client_cleanup(cli);
+    if (fallo != 0) ESP_LOGW(ETQ, "la petición a %s no se pudo hacer", ruta);
+    return fallo;
+}
+
+static const n0_transporte_t TRANSPORTE = {.post = post, .ctx = NULL};
+
+const n0_transporte_t *red_transporte(void) { return &TRANSPORTE; }

@@ -120,13 +120,60 @@ dejó el anterior. Los tres están corregidos y contados en el historial.
   cercanía: eso dejaba veintiuna sin mirar por una corazonada sobre el trazado
   de una placa que nadie ha visto.
 
+## nitr0s/ — el firmware de verdad
+
+Está escrito entero menos el driver del panel, y **no espera al mapa de patas
+para arrancar**: mientras no lo haya, las pantallas salen por el puerto serie.
+
+| Fichero | Qué resuelve |
+|---|---|
+| `nitr0s.c` | el arranque y el bucle: la costura, nada más |
+| `patas.h` | EL mapa de patas, con la procedencia y la confianza de cada número |
+| `botones.c` | la escalera del ADC → eventos del núcleo, con larga y agrupadas |
+| `reloj.c` | monótono del `esp_timer`; de pared, de la cabecera `Date` del servidor |
+| `guardado.c` | el registro de operaciones en flash, sin borrar para añadir |
+| `ajustes.c` | identidad y credenciales en NVS, nunca en la tarjeta |
+| `red.c` | wifi a demanda y el `n0_transporte_t` sobre `esp_http_client` |
+| `sueno.c` | la única puerta a `esp_sleep`; el árbitro decide, esto obedece |
+| `panel.c` | UC8279 por SPI. **Lo único que falta, y solo por las patas** |
+| `consolapantalla.c` | el lienzo por el puerto serie mientras no haya panel |
+
+Tres decisiones que conviene no tener que redescubrir:
+
+* **La tabla de particiones no se toca.** La imagen va en `app1` de la tabla de
+  fábrica y `app0` sigue teniendo el firmware original, que es el único camino
+  de vuelta. Por eso el registro vive en la partición `spiffs` que ya existía,
+  en crudo, y no en una partición nueva.
+* **Las tablas de forma de onda no están en el repositorio**, y no es un
+  olvido: las que se sacaron del firmware de fábrica no se pueden publicar con
+  licencia MIT (`TERCEROS.md`). El driver usa la que el propio panel trae
+  grabada —LUT desde OTP—, que da refresco completo sin tabla de nadie. El
+  parcial entra después, por un camino que las deja fuera.
+* **Del sueño profundo despiertan tres botones de cuatro.** «Atrás» deja la
+  pata en 2,71 V y el umbral de la entrada digital está en 2,48: se lee como un
+  uno. Está bien que no despierte —con el aparato dormido no hay pantalla de la
+  que volver— y la alternativa sería dejar el ULP vigilando el ADC, gastando
+  siempre para atender el botón que menos falta hace.
+
+Lo que falta, aparte del panel: el medidor de batería (cuelga del I2C, sin
+mapear) y la salida a fichero en la tarjeta que pide el paso 14.
+
 ### Cómo se revisa sin ESP-IDF y sin el aparato
 
 ```sh
-firmware/esp32/comprobar-sintaxis.sh
+firmware/esp32/comprobar-sintaxis.sh   # los once ficheros, con cabeceras de mentira
+cd firmware && make consola            # lo que el aparato sacará por la consola
 ```
 
-Lee `diagnostico.c` con un compilador normal y unas cabeceras de mentira. No
-produce nada ejecutable y no lo pretende: sirve para que una errata no llegue
-al aparato, que es un viaje. Lo de verdad sigue siendo `idf.py build` en el
-Mac.
+La comprobación de sintaxis lee cada `.c` con un compilador normal y unas
+cabeceras de mentira. No produce nada ejecutable y no lo pretende: sirve para
+que una errata no llegue al aparato, que es un viaje. Hace **dos** pasadas por
+`panel.c`, la segunda con unas patas inventadas, porque si no el único código
+que toca el hardware sería el único sin leer: sin mapa de patas, el driver
+entero queda dentro de un `#if` que no compila nadie.
+
+`make consola` enseña aquí mismo lo que el aparato va a volcar por el puerto
+serie, con las pantallas de muestra del proyecto, para poder juzgar si se lee
+antes de grabar nada.
+
+Lo de verdad sigue siendo `idf.py build` en el Mac.
