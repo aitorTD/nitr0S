@@ -2,11 +2,25 @@
 # es por donde entramos y es la única que hay.
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
-# La PSRAM se enciende para poder MEDIRLA. El aparato lleva 8 MB según su
-# propio eFuse, y conviene que el diagnóstico lo confirme ejecutándose.
-CONFIG_SPIRAM=y
-CONFIG_SPIRAM_MODE_QUAD=y
-CONFIG_SPIRAM_SPEED_80M=y
+# LA PSRAM SE DEJA APAGADA, y es una corrección con historia.
+#
+# El primer intento la encendía en modo QUAD «para medirla». El aparato lleva
+# 8 MB embebidos de AP a 3,3 V —lo dice su eFuse— y eso en un S3 es casi
+# siempre OCTAL, así que la inicialización falló, llamó a abort() y el aparato
+# entró en bucle de reinicio nada más arrancar:
+#
+#   E quad_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+#   E cpu_start: Failed to init external RAM!
+#
+# El error de fondo no fue elegir quad en vez de octal: fue que un programa
+# cuyo trabajo es AVERIGUAR cómo es el aparato dependiera, para arrancar, de
+# una suposición sobre cómo es el aparato. El tamaño ya lo dice el eFuse y ya
+# está en el dossier; encenderla no añadía nada y podía impedir el arranque,
+# que es justo lo que hizo.
+#
+# El modo correcto se comprobará a propósito, en su momento, sabiendo que un
+# fallo deja el aparato en bucle.
+CONFIG_SPIRAM=n
 
 # 16 MB, medidos en la unidad (dossier F-21). Por defecto ESP-IDF supone 2 MB
 # y la tabla de fábrica no le cabe, así que la compilación falla. Mejor que
@@ -18,6 +32,15 @@ CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 # el mapa real y con él la ranura de fábrica.
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="particiones-fabrica.csv"
+
+# UN PÁNICO SE PARA Y SE ENSEÑA, no se reinicia.
+#
+# Por defecto ESP-IDF reinicia tras un pánico, y en un fallo de arranque eso
+# es un bucle: la consola escupe el mismo volcado cien veces por segundo y hay
+# que leerlo entre reinicios. En una ROM de diagnóstico interesa lo contrario
+# —que se quede quieto con el error en pantalla— porque el error ES el
+# resultado.
+CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT=y
 
 # Sin anti-rollback y sin bootloader nuevo. La regla del brief, dicha una vez:
 # NUNCA actualizar el bootloader por OTA, porque es el único fallo del que no
