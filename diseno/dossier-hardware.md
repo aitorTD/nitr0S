@@ -165,6 +165,24 @@ parejas que «encontraban» algo decían las dos `0x08` —la primera dirección
 se sondea— y una de ellas incluía GPIO5, que es el ADC de los botones. No era
 un chip. Queda anotado para que nadie lo apunte como hallazgo.
 
+## El panel en movimiento
+
+**F-32. Hay refresco parcial en esta unidad, y es cómodo a la vista.**
+Observado por el autor usando el aparato con su firmware de fábrica el
+2026-12-15: el panel se percibe «fluido y grande».
+
+Esto toca la mayor incógnita del brief —el refresco parcial condicionaba si la
+abstracción de pantalla era un cambio de política o un rediseño— y la contesta
+a favor. También es lo que hace pensable un teclado en el propio aparato: con
+refresco completo en cada tecla, escribir sería inviable.
+
+> **Es una OBSERVACIÓN, no una medida.** El brief pide el dato de verdad con
+> un vídeo a 240 fps de un cambio de página y un resaltado de menú (§15, paso
+> 7), más el tiempo de BUSY cronometrado en todos los modos y a unos 5 °C,
+> porque las formas de onda dependen de la temperatura y este aparato sale a
+> la calle. «Se ve fluido» y «tarda X ms» no son la misma frase, y el diseño
+> de la interfaz necesita la segunda.
+
 ## Energía y comportamiento de fábrica
 
 | | Hecho | Valor |
