@@ -12,6 +12,9 @@
 //      pulsa cada botón por separado. De ahí sale el mapa real de botones y,
 //      de paso, qué líneas tienen capacidad RTC (<= GPIO21), que es lo que
 //      decide qué puede despertar al aparato.
+//   1b. QUIÉN SUJETA CADA PATA: una resistencia o un transistor. Es lo que
+//      decide si se puede poner como salida sin provocar un driver contra
+//      driver, y sin eso no se puede salir a buscar el panel.
 //   2. Los canales ADC. Sabemos por el fichero de ajustes de fábrica que los
 //      botones van por ESCALERA DE RESISTENCIAS —adcBACK 3580, adcOK 2728,
 //      adcUP 1514, adcDOWN 0— así que probablemente NO haya un GPIO por botón
@@ -109,6 +112,110 @@ static void mapa_en_reposo(void) {
     printf("  flotan (%d): %s\n", nf, flotan);
     printf("\n  Las ALTAS son las interesantes: ahí hay algo conectado con su\n");
     printf("  resistencia. El I2C son dos de ellas.\n");
+}
+
+// --- ¿Se puede tocar esta pata? ---------------------------------------------
+//
+// Esta es la prueba que faltaba para poder seguir, y la razón de que exista
+// merece decirse entera.
+//
+// El mapa de reposo dejó ocho patas candidatas: altas, con algo colgando. Pero
+// «alta» tapa dos cosas MUY distintas:
+//
+//   a) Una resistencia de subida de 10 k a 3,3 V. Ponerla como salida y
+//      llevarla a cero cuesta 0,33 mA y no le pasa nada a nadie.
+//   b) Otro chip EMPUJÁNDOLA a 3,3 V con su transistor. Ponerla como salida y
+//      llevarla a cero es un cortocircuito entre dos drivers: decenas de
+//      miliamperios por dos pastillas que no están para eso, y es la forma
+//      realista de romper esta unidad, que es la única que hay.
+//
+// Y hace falta distinguirlas porque lo siguiente que bloquea el proyecto es el
+// panel, y encontrar el panel exige ESCRIBIR en patas: pulsar su reset y
+// hablarle por SPI. Hacerlo a ciegas sobre ocho candidatas es tirar una moneda
+// ocho veces con el aparato de por medio.
+//
+// La prueba las separa y NO ESCRIBE NADA. Se enciende la resistencia interna
+// del ESP32 —45 k, que a 3,3 V son 73 microamperios— y se mira quién gana:
+//
+//   · Con la de BAJADA puesta, si la pata cae a cero, lo que la sujetaba era
+//     una resistencia. Es de la clase (a): se puede usar.
+//   · Si con la de bajada puesta SIGUE ALTA, hay un transistor empujando.
+//     Clase (b): no se toca.
+//
+// 73 microamperios no estropean nada ni en el peor caso, así que esta prueba
+// es gratis en riesgo y decide lo caro.
+static void prueba_de_tirones(void) {
+    printf("\n=== ¿QUIÉN SUJETA CADA PATA? (resistencia o transistor) ===\n");
+    printf("Se enciende la resistencia interna del ESP32 (45 k = 73 uA) y se\n");
+    printf("mira quién gana. No se escribe en ninguna pata.\n\n");
+    printf("  (GPIO1..10 se saltan: son el ADC1, y una resistencia interna\n");
+    printf("   cambiaria la tension que mide el mapa de botones de despues.)\n\n");
+    printf("  LIBRE    la interna manda: no hay nada, o solo una resistencia.\n");
+    printf("  SUJETA   algo gana a 45 k: resistencia fuerte o alguien empujando.\n");
+    printf("  NO TOCAR sigue alta con la de bajada puesta, o baja con la de\n");
+    printf("           subida: eso es un transistor, y ponerla como salida\n");
+    printf("           sería driver contra driver.\n\n");
+
+    for (int g = 0; g < N_GPIO; g++) {
+        if (pata_prohibida(g)) continue;
+        // GPIO1..GPIO10 son el ADC1, y GPIO5 es el de los botones. Una
+        // resistencia interna puesta en una pata analógica CAMBIA la tensión
+        // que se mide, y el mapa de botones viene justo después: la prueba se
+        // habría estropeado a sí misma el resultado siguiente. Además no hace
+        // falta, porque las ocho candidatas a panel —11, 12, 13, 17, 18, 21,
+        // 38, 39— no están entre ellas.
+        if (g >= 1 && g <= 10) continue;
+
+        gpio_config_t cfg = {
+            .pin_bit_mask = 1ULL << g,
+            .mode = GPIO_MODE_INPUT,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+
+        cfg.pull_up_en = GPIO_PULLUP_ENABLE;
+        cfg.pull_down_en = GPIO_PULLDOWN_DISABLE;
+        if (gpio_config(&cfg) != ESP_OK) continue;
+        vTaskDelay(pdMS_TO_TICKS(5));
+        int con_subida = gpio_get_level(g);
+
+        cfg.pull_up_en = GPIO_PULLUP_DISABLE;
+        cfg.pull_down_en = GPIO_PULLDOWN_ENABLE;
+        if (gpio_config(&cfg) != ESP_OK) continue;
+        vTaskDelay(pdMS_TO_TICKS(5));
+        int con_bajada = gpio_get_level(g);
+
+        // Y se deja como estaba: sin resistencias, entrada a secas. Una
+        // resistencia interna olvidada falsearía el mapa de reposo de la
+        // vuelta siguiente, y el mapa de reposo es la base de todo esto.
+        cfg.pull_down_en = GPIO_PULLDOWN_DISABLE;
+        gpio_config(&cfg);
+
+        const char *veredicto, *porque;
+        if (con_subida == 1 && con_bajada == 0) {
+            veredicto = "LIBRE   ";
+            porque = "la interna manda en los dos sentidos";
+        } else if (con_subida == 1 && con_bajada == 1) {
+            veredicto = "NO TOCAR";
+            porque = "sigue ALTA contra la de bajada: la empujan a 3,3 V";
+        } else if (con_subida == 0 && con_bajada == 0) {
+            veredicto = "NO TOCAR";
+            porque = "sigue BAJA contra la de subida: la empujan a masa";
+        } else {
+            // Alta con la de bajada y baja con la de subida a la vez no tiene
+            // explicación sencilla; casi siempre es que cambió mientras se
+            // medía. Se dice tal cual en vez de inventarle una clase.
+            veredicto = "RARO    ";
+            porque = "cambió entre las dos medidas; repítelo";
+        }
+        printf("  GPIO%-2d  %s  subida=%d bajada=%d   %s\n",
+               g, veredicto, con_subida, con_bajada, porque);
+    }
+
+    printf("\n  Lo que hay que mirar son las OCHO candidatas: 11, 12, 13, 17,\n");
+    printf("  18, 21, 38, 39. Las que salgan LIBRE se pueden usar como salida\n");
+    printf("  para buscar el panel. Las que salgan NO TOCAR quedan descartadas\n");
+    printf("  como salida, y de paso dicen algo: una pata que alguien empuja\n");
+    printf("  es una SALIDA de otro chip, o sea una entrada para nosotros.\n");
 }
 
 // --- 1 y 2: los botones ------------------------------------------------------
@@ -299,6 +406,7 @@ void app_main(void) {
         for (int c = 0; c <= 9; c++) adc_oneshot_config_channel(adc, c, &ccfg);
     }
     mapa_en_reposo();
+    prueba_de_tirones();
     mapa_de_botones(adc);
 
     printf("\n=== I2C: buscando en parejas de patas plausibles ===\n");
@@ -314,17 +422,19 @@ void app_main(void) {
     // probarlas: una línea de I2C en reposo no está a cero.
     //
     // Fuera quedan 0 (arranque), 43 y 44 (UART0), que tienen otro dueño.
-    static const int parejas[][2] = {
-        {17, 18}, {18, 17},
-        {11, 12}, {12, 11},
-        {12, 13}, {13, 12},
-        {11, 13}, {13, 11},
-        {38, 39}, {39, 38},
-        {21, 38}, {38, 21},
-        {21, 39}, {39, 21},
-    };
-    for (unsigned i = 0; i < sizeof(parejas) / sizeof(parejas[0]); i++) {
-        buscar_i2c(parejas[i][0], parejas[i][1]);
+    //
+    // Y se prueban TODAS las parejas de las ocho, en los dos sentidos: 28
+    // parejas, 56 pruebas. Antes había siete escritas a mano —las que
+    // «pegaban» por cercanía— y eso deja veintiuna sin mirar por una corazonada
+    // sobre el trazado de una placa que nadie ha visto. Generarlas quita
+    // además la posibilidad de una errata en la tabla.
+    static const int cand[] = {11, 12, 13, 17, 18, 21, 38, 39};
+    const int nc = (int)(sizeof(cand) / sizeof(cand[0]));
+    for (int a = 0; a < nc; a++) {
+        for (int b = 0; b < nc; b++) {
+            if (a == b) continue;
+            buscar_i2c(cand[a], cand[b]);
+        }
     }
     printf("(si no ha salido nada, el bus va por otras patas o está sin alimentar)\n");
 

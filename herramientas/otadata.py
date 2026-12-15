@@ -15,10 +15,14 @@ Uso:
     python3 herramientas/otadata.py 1 > otadata-app1.bin
     esptool --port <puerto> write-flash 0xe000 otadata-app1.bin
 
+    python3 herramientas/otadata.py --leer otadata.bin
+        lee uno —del aparato o del respaldo— y dice qué arranca y por qué.
+
 Para volver a fábrica NO se usa esto: se escribe el otadata.bin del respaldo,
 que es el estado original byte a byte.
 """
 
+import pathlib
 import struct
 import sys
 import zlib
@@ -77,7 +81,65 @@ def otadata(ranura: int) -> bytes:
     return entrada + b"\xff" * (SECTOR - 32) + b"\xff" * SECTOR
 
 
+ESTADOS = {
+    0x00000000: "NUEVA",
+    0x00000001: "PENDIENTE DE CONFIRMAR",
+    0x00000002: "VÁLIDA",
+    0x00000003: "ABORTADA",
+    0xFFFFFFFF: "sin definir",
+}
+
+
+def leer(ruta: str) -> int:
+    """Dice qué arranca, mirando el otadata como lo mira el gestor.
+
+    Existe porque «he escrito el interruptor» y «el aparato arranca lo que yo
+    creo» son dos frases distintas, y la segunda es la que importa. Leerlo
+    cuesta dos segundos y es la única forma de saberlo sin reiniciar a ciegas.
+    """
+    datos = pathlib.Path(ruta).read_bytes()
+    if len(datos) != 0x2000:
+        raise SystemExit(f"{ruta} mide {len(datos)} bytes; un otadata mide 8192")
+
+    mejor_seq, mejor_copia, mejor_estado = 0, None, None
+    for copia in (0, 1):
+        crudo = datos[copia * SECTOR : copia * SECTOR + 32]
+        seq, estado, crc = (
+            struct.unpack("<I", crudo[0:4])[0],
+            struct.unpack("<I", crudo[24:28])[0],
+            struct.unpack("<I", crudo[28:32])[0],
+        )
+        if seq == 0xFFFFFFFF:
+            print(f"  copia {copia}: en blanco")
+            continue
+        bien = crc == crc_de(seq)
+        print(
+            f"  copia {copia}: seq={seq} estado={estado:#010x}"
+            f" ({ESTADOS.get(estado, 'desconocido')})"
+            f" crc={'correcto' if bien else 'MAL — el gestor la ignora'}"
+        )
+        # El gestor se queda con la secuencia más alta DE LAS VÁLIDAS. Una con
+        # el CRC mal no cuenta, y por eso se comprueba aquí y no se da por
+        # buena solo por ser la mayor.
+        if bien and seq > mejor_seq:
+            mejor_seq, mejor_copia, mejor_estado = seq, copia, estado
+
+    if mejor_copia is None:
+        print("  ninguna copia válida: el gestor arrancaría la primera app que encuentre")
+        return 1
+    ranura = (mejor_seq - 1) % 2
+    quien = "el firmware de FÁBRICA" if ranura == 0 else "NUESTRO firmware"
+    print(f"  -> arranca app{ranura} ({quien}), por seq={mejor_seq} de la copia {mejor_copia}")
+    if mejor_estado == 0x00000001:
+        print("  OJO: está PENDIENTE DE CONFIRMAR. Con rollback activado, un")
+        print("  reinicio sin confirmar la deshace. Aquí el rollback está apagado.")
+    return 0
+
+
 def main() -> None:
+    if len(sys.argv) == 3 and sys.argv[1] == "--leer":
+        comprobar()
+        raise SystemExit(leer(sys.argv[2]))
     if len(sys.argv) != 2 or sys.argv[1] not in ("0", "1"):
         raise SystemExit(__doc__)
     comprobar()

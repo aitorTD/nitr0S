@@ -3,6 +3,10 @@
 Aquí vive lo que corre en el ESP32-S3 del Xteink X4 Classic. Hoy solo la ROM
 de diagnóstico; nitr0S vendrá después, cuando se sepa a qué pata va cada cosa.
 
+**Si vienes a enchufar el aparato, lo que buscas es
+[`CUANDO-LLEGUES.md`](CUANDO-LLEGUES.md)**: el guion de la sesión, en orden, y
+qué decide cada resultado. Esto de aquí es el porqué.
+
 El resto del repositorio NO depende de esto: el núcleo en C se compila con
 `cc` y corre en el simulador y en el navegador. Esto es solo el destino final.
 
@@ -83,18 +87,46 @@ se niega a escribir si algún día deja de cuadrar.
 
 ## Estado
 
-**Compila. No se ha ejecutado nunca en el aparato.**
+**Compilado, grabado y ejecutado en el aparato el 15 de diciembre de 2026.**
 
-Compilado con ESP-IDF v6.1 para esp32s3: 208 160 bytes, y la tabla de
-particiones que genera es idéntica partición por partición a la leída del
-aparato. Compilar cazó tres fallos que cada uno habría costado un viaje:
+Lo que encontró está en el dossier de hardware: el mapa de reposo de las 34
+patas utilizables (F-30), los botones —GPIO5, canal 4 del ADC1, escalera de
+resistencias— y que el I2C **no** está en ninguna de las siete parejas que
+probó (F-31).
+
+Compilar, antes de llegar al aparato, cazó tres fallos que cada uno habría
+costado un viaje:
 
 1. ESP-IDF supone **2 MB de flash** por defecto y la tabla de fábrica no cabe.
 2. En IDF v6 los drivers están **separados en componentes**: `driver/gpio.h`
    lo da `esp_driver_gpio`, no `driver`.
 3. Faltaba `spi_flash` para `esp_flash.h`.
 
-Lo que sigue sin comprobarse es lo único que no se puede comprobar sin el
-aparato: que las patas que mira sean las correctas, que el I2C esté en alguna
-de las parejas que prueba, y que no haya una pata prohibida de más. Para eso
-hay que enchufarlo.
+Y ejecutarlo cazó otros tres que ningún compilador podía ver: la PSRAM en modo
+quad dejaba el aparato en bucle de arranque, el escáner de I2C se creía un bus
+pegado y lo contaba como hallazgo, y el ADC medía cada botón desde donde lo
+dejó el anterior. Los tres están corregidos y contados en el historial.
+
+### Lo que trae la versión de hoy, sin ejecutar todavía
+
+* **La prueba de tirones.** Dice, pata por pata, si lo que la sujeta es una
+  resistencia o un transistor. Es lo que faltaba para poder salir a buscar el
+  panel: encontrarlo exige poner patas como SALIDA, y hacerlo sobre una pata
+  que otro chip está empujando es la forma realista de romper esta unidad.
+  Usa la resistencia interna del ESP32 —45 k, 73 µA— y no escribe en ninguna
+  pata, así que la prueba es gratis en riesgo y decide lo caro.
+* **El barrido de I2C completo**: las 28 parejas de las ocho candidatas en los
+  dos sentidos, generadas y no escritas a mano. Antes eran siete, elegidas por
+  cercanía: eso dejaba veintiuna sin mirar por una corazonada sobre el trazado
+  de una placa que nadie ha visto.
+
+### Cómo se revisa sin ESP-IDF y sin el aparato
+
+```sh
+firmware/esp32/comprobar-sintaxis.sh
+```
+
+Lee `diagnostico.c` con un compilador normal y unas cabeceras de mentira. No
+produce nada ejecutable y no lo pretende: sirve para que una errata no llegue
+al aparato, que es un viaje. Lo de verdad sigue siendo `idf.py build` en el
+Mac.

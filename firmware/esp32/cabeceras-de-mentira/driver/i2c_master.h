@@ -1,0 +1,10 @@
+#pragma once
+#include <stdint.h>
+#include "esp_err.h"
+#define I2C_CLK_SRC_DEFAULT 0
+typedef struct { int i2c_port, sda_io_num, scl_io_num, clk_source, glitch_ignore_cnt;
+                 struct { unsigned enable_internal_pullup:1; } flags; } i2c_master_bus_config_t;
+typedef void *i2c_master_bus_handle_t;
+esp_err_t i2c_new_master_bus(const i2c_master_bus_config_t*, i2c_master_bus_handle_t*);
+esp_err_t i2c_master_probe(i2c_master_bus_handle_t, uint16_t, int);
+esp_err_t i2c_del_master_bus(i2c_master_bus_handle_t);

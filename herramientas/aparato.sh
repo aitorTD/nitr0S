@@ -1,0 +1,224 @@
+#!/bin/sh
+# aparato.sh — la sesión con el Xteink, en un solo comando.
+#
+# Existe porque la tarde del 15 de diciembre se perdieron dos viajes al
+# aparato por cosas que no eran del aparato: una ruta de ejemplo que se pegó
+# tal cual y no existía, y un `git pull` que nunca llegó a correr, así que se
+# grabó una compilación vieja sin que nada lo dijera. Las dos se arreglan
+# igual: que el procedimiento sea UN comando que comprueba antes de escribir.
+#
+# Reglas que este guion hace cumplir, no solo documenta:
+#
+#   * NUNCA escribe en app0. Es la única copia arrancable del firmware de
+#     fábrica que hay en el aparato.
+#   * NUNCA borra la flash entera. Ahí vive el `nvs` con la calibración de
+#     radio de ESTA unidad, que no se recupera del volcado de nadie.
+#   * NUNCA toca el gestor de arranque ni la tabla de particiones.
+#   * NUNCA quema un eFuse.
+#   * Antes de cambiar lo que arranca, comprueba que hay marcha atrás: el
+#     `otadata.bin` del respaldo, con el tamaño correcto.
+#
+# Uso:
+#   herramientas/aparato.sh estado        qué hay enchufado y qué arranca
+#   herramientas/aparato.sh respaldo      vuelca la flash y verifica
+#   herramientas/aparato.sh fabrica       vuelve al firmware de fábrica
+#   herramientas/aparato.sh diagnostico   compila y arranca el diagnóstico
+#   herramientas/aparato.sh consola       se engancha a la consola serie
+#
+# Variables:
+#   PUERTO=/dev/cu.usbmodemXXXX   si hay más de uno, o si no lo adivina
+#   RESPALDO=~/Desktop/nitr0S-respaldo-flash   dónde está la marcha atrás
+
+set -eu
+
+RAIZ=$(cd "$(dirname "$0")/.." && pwd)
+RESPALDO=${RESPALDO:-$HOME/Desktop/nitr0S-respaldo-flash}
+DIAG="$RAIZ/firmware/esp32/diagnostico"
+
+# Las direcciones de la tabla REAL del aparato (dossier F-27). Están aquí y no
+# en cada comando para que no haya dos sitios donde equivocarse.
+OTADATA_OFF=0xe000
+APP1_OFF=0x7f0000    # app0 (0x10000) no aparece aquí a propósito: no se escribe
+
+rojo()  { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+verde() { printf '\033[32m%s\033[0m\n' "$*"; }
+gris()  { printf '\033[90m%s\033[0m\n' "$*"; }
+titulo(){ printf '\n\033[1m== %s ==\033[0m\n' "$*"; }
+
+morir() { rojo "ERROR: $*"; exit 1; }
+
+# --- esptool -----------------------------------------------------------------
+#
+# Se busca en este orden y se dice CUÁL se usa: en el Mac del autor conviven
+# el de Homebrew y el del entorno de ESP-IDF, y no siempre son la misma
+# versión. En v5 los subcomandos llevan guion —`chip-id`, `write-flash`— y las
+# formas con guion bajo son alias que ya avisan de que están obsoletas.
+# Se busca CUANDO HACE FALTA y no al cargar el guion. Buscarlo arriba hacía
+# que `aparato.sh` a secas —que solo quiere enseñar la ayuda— muriera diciendo
+# que falta esptool, que no es el problema de quien pide ayuda.
+necesita_esptool() {
+    if [ -n "${ESPTOOL:-}" ]; then return; fi
+    if command -v esptool >/dev/null 2>&1; then ESPTOOL=esptool; return; fi
+    if command -v esptool.py >/dev/null 2>&1; then ESPTOOL=esptool.py; return; fi
+    morir "no encuentro esptool. Carga ESP-IDF en esta terminal:
+       . ~/esp/esp-idf/export.sh"
+}
+
+# --- El puerto ---------------------------------------------------------------
+#
+# Se leen los puertos PRIMERO y se concluye después. Al revés —concluir y
+# luego imprimir— fue como un guion anterior llegó a decir «NO ENUMERA NADA» y
+# tres líneas más abajo imprimir el puerto que sí había.
+busca_puerto() {
+    if [ -n "${PUERTO:-}" ]; then
+        [ -e "$PUERTO" ] || morir "PUERTO=$PUERTO no existe"
+        echo "$PUERTO"; return
+    fi
+    # macOS usa /dev/cu.usbmodem*; Linux /dev/ttyACM*.
+    encontrados=$(ls /dev/cu.usbmodem* /dev/ttyACM* 2>/dev/null || true)
+    n=$(printf '%s\n' "$encontrados" | grep -c . || true)
+    if [ "$n" -eq 0 ]; then
+        rojo "No hay ningún puerto serie."
+        gris "  · ¿Está el cable en los pines pogo y no solo cargando?"
+        gris "  · Con el firmware de FÁBRICA corriendo, el USB monta la tarjeta"
+        gris "    y NO hay puerto serie (dossier F-18). Esto es normal: aparece"
+        gris "    un segundo al arrancar y desaparece."
+        gris "  · Con nuestro firmware el puerto está siempre."
+        exit 1
+    fi
+    if [ "$n" -gt 1 ]; then
+        rojo "Hay más de un puerto; elige uno con PUERTO=..."
+        printf '%s\n' "$encontrados" >&2
+        exit 1
+    fi
+    printf '%s\n' "$encontrados"
+}
+
+# --- El respaldo, que es la marcha atrás -------------------------------------
+#
+# Se comprueba ANTES de escribir nada, no después. Un respaldo que no está es
+# un motivo para no empezar, no una sorpresa para el final.
+comprueba_respaldo() {
+    [ -d "$RESPALDO" ] || morir "no está el respaldo en $RESPALDO (ponlo con RESPALDO=...)"
+    f="$RESPALDO/otadata.bin"
+    [ -f "$f" ] || morir "falta $f, que es la marcha atrás entera"
+    n=$(wc -c < "$f" | tr -d ' ')
+    [ "$n" = "8192" ] || morir "$f mide $n bytes y tiene que medir 8192"
+    verde "marcha atrás lista: $f (8192 bytes)"
+}
+
+# --- Que lo que se graba sea lo que se acaba de compilar ---------------------
+#
+# El fallo del 15 de diciembre: se grabó un binario de una compilación
+# anterior porque el `git pull` no llegó a correr. Aquí el binario se compila
+# en este mismo comando y se dice su fecha y su tamaño antes de escribirlo.
+compila_diagnostico() {
+    [ -n "${IDF_PATH:-}" ] || morir "ESP-IDF no está en el entorno. Corre antes: . ~/esp/esp-idf/export.sh"
+    command -v idf.py >/dev/null 2>&1 || morir "no encuentro idf.py aunque IDF_PATH está puesto"
+    titulo "compilando el diagnóstico"
+    ( cd "$DIAG" && idf.py build >/dev/null ) || morir "la compilación falló; córrela a mano en $DIAG"
+    BIN="$DIAG/build/nitr0s_diagnostico.bin"
+    [ -f "$BIN" ] || morir "compiló pero no está $BIN"
+    verde "compilado: $(wc -c < "$BIN" | tr -d ' ') bytes"
+    gris "  $BIN"
+    # Y de qué commit sale, para que quede dicho en la misma pantalla.
+    gris "  commit $(cd "$RAIZ" && git rev-parse --short HEAD) $(cd "$RAIZ" && git status --porcelain | grep -q . && echo '(con cambios sin commitear)' || echo '(limpio)')"
+}
+
+# --- Los comandos ------------------------------------------------------------
+
+cmd_estado() {
+    necesita_esptool
+    P=$(busca_puerto)
+    titulo "el aparato"
+    gris "puerto: $P"
+    "$ESPTOOL" --port "$P" chip-id || morir "no contesta; prueba a desenchufar y enchufar"
+    "$ESPTOOL" --port "$P" flash-id || true
+    titulo "qué ranura arranca"
+    tmp=$(mktemp)
+    "$ESPTOOL" --port "$P" read-flash "$OTADATA_OFF" 0x2000 "$tmp" >/dev/null
+    python3 "$RAIZ/herramientas/otadata.py" --leer "$tmp" || true
+    rm -f "$tmp"
+    titulo "la marcha atrás"
+    comprueba_respaldo || true
+}
+
+cmd_respaldo() {
+    necesita_esptool
+    P=$(busca_puerto)
+    mkdir -p "$RESPALDO"
+    titulo "volcando la flash entera (16 MB; tarda unos minutos)"
+    "$ESPTOOL" --port "$P" read-flash 0 0x1000000 "$RESPALDO/flash-completa.bin"
+    titulo "y las dos piezas que importan por separado"
+    "$ESPTOOL" --port "$P" read-flash 0x9000 0x5000 "$RESPALDO/nvs.bin"
+    "$ESPTOOL" --port "$P" read-flash "$OTADATA_OFF" 0x2000 "$RESPALDO/otadata.bin"
+    titulo "huella"
+    ( cd "$RESPALDO" && shasum -a 256 flash-completa.bin nvs.bin otadata.bin )
+    rojo "ESTE RESPALDO NO VA AL REPOSITORIO."
+    gris "Lleva el firmware de fábrica, las tablas de forma de onda del panel"
+    gris "y la contraseña del WiFi en claro (dossier F-19)."
+}
+
+cmd_fabrica() {
+    necesita_esptool
+    P=$(busca_puerto)
+    comprueba_respaldo
+    titulo "volviendo al firmware de fábrica"
+    gris "Se escribe UN fichero de 8 KB en $OTADATA_OFF. app0 no se toca:"
+    gris "nunca se tocó, y por eso esto funciona."
+    "$ESPTOOL" --port "$P" write-flash "$OTADATA_OFF" "$RESPALDO/otadata.bin"
+    verde "hecho. Desenchufa y vuelve a enchufar: arranca el firmware de fábrica."
+    gris "Con fábrica corriendo el puerto serie desaparece y se monta la"
+    gris "tarjeta: eso es la señal de que ha funcionado, no un fallo."
+}
+
+cmd_diagnostico() {
+    necesita_esptool
+    P=$(busca_puerto)
+    comprueba_respaldo
+    compila_diagnostico
+    titulo "escribiendo el diagnóstico en app1"
+    gris "app1 está vacía. Este paso NO cambia lo que arranca: después de él"
+    gris "el aparato sigue arrancando el firmware de fábrica."
+    "$ESPTOOL" --port "$P" write-flash "$APP1_OFF" "$BIN"
+    titulo "y ahora el interruptor"
+    tmp=$(mktemp)
+    python3 "$RAIZ/herramientas/otadata.py" 1 > "$tmp"
+    "$ESPTOOL" --port "$P" write-flash "$OTADATA_OFF" "$tmp"
+    rm -f "$tmp"
+    verde "hecho. Reinicia el aparato y engánchate con: $0 consola"
+    gris "Para volver: $0 fabrica"
+}
+
+cmd_consola() {
+    P=$(busca_puerto)
+    titulo "consola serie (Ctrl-] para salir)"
+    gris "Si no sale nada, pulsa el reinicio: lo interesante se imprime al"
+    gris "arrancar y este firmware no repite."
+    if command -v idf.py >/dev/null 2>&1 && [ -n "${IDF_PATH:-}" ]; then
+        ( cd "$DIAG" && idf.py -p "$P" monitor )
+    else
+        gris "sin ESP-IDF; uso python -m serial.tools.miniterm"
+        python3 -m serial.tools.miniterm "$P" 115200
+    fi
+}
+
+case "${1:-}" in
+    estado)      cmd_estado ;;
+    respaldo)    cmd_respaldo ;;
+    fabrica)     cmd_fabrica ;;
+    diagnostico) cmd_diagnostico ;;
+    consola)     cmd_consola ;;
+    ayuda|-h|--help|"")
+        sed -n '/^# Uso:/,/^# *RESPALDO=/p' "$0" | sed 's/^# \{0,1\}//'
+        printf '\nEl guion de la sesión entera está en\n'
+        printf '  firmware/esp32/CUANDO-LLEGUES.md\n'
+        [ -z "${1:-}" ] && exit 2
+        exit 0
+        ;;
+    *)
+        rojo "No conozco el comando \"$1\"."
+        gris "Prueba: $0 ayuda"
+        exit 2
+        ;;
+esac
