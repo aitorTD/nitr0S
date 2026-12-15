@@ -24,7 +24,8 @@
 #   herramientas/aparato.sh fabrica       vuelve al firmware de fábrica
 #   herramientas/aparato.sh diagnostico   compila y arranca el diagnóstico
 #   herramientas/aparato.sh nitr0s        compila y arranca nitr0S
-#   herramientas/aparato.sh consola       se engancha a la consola serie
+#   herramientas/aparato.sh consola [qué]  se engancha a la consola serie
+#                                         (qué: nitr0s —por omisión— o diagnostico)
 #   herramientas/aparato.sh pantallas     la consola, guardando las pantallas
 #
 # Variables:
@@ -235,16 +236,49 @@ cmd_nitr0s() {
     gris "como imagen: $0 pantallas"
 }
 
+# Un python que sepa hablar por el puerto serie. El del sistema casi nunca
+# trae pyserial —en el Mac de la primera sesión no lo traía— y el mensaje que
+# sale entonces, «No module named serial», no dice qué hacer. El de ESP-IDF sí
+# lo trae, así que se busca, y si no hay ninguno se dice la orden exacta.
+python_con_serial() {
+    if python3 -c "import serial" >/dev/null 2>&1; then
+        echo python3; return
+    fi
+    for py in "$HOME"/.espressif/python_env/*/bin/python; do
+        [ -x "$py" ] || continue
+        if "$py" -c "import serial" >/dev/null 2>&1; then
+            echo "$py"; return
+        fi
+    done
+    morir "no hay ningún python con pyserial. Carga ESP-IDF en esta terminal:
+       . ~/esp/esp-idf/export.sh"
+}
+
+# `consola [nitr0s|diagnostico]`, por omisión nitr0s, que es lo que está
+# grabado desde que hay firmware de verdad.
+#
+# Cuál importa: idf.py monitor descodifica los backtraces con el ELF del
+# proyecto desde el que se lanza. Apuntar al proyecto equivocado no da un
+# error, da nombres de función que no son, que es peor.
 cmd_consola() {
+    cual="${1:-nitr0s}"
+    case "$cual" in
+        nitr0s)      PROY="$NITROS" ;;
+        diagnostico) PROY="$DIAG" ;;
+        *) morir "consola: no sé qué es \"$cual\". Usa nitr0s o diagnostico." ;;
+    esac
     P=$(busca_puerto)
-    titulo "consola serie (Ctrl-] para salir)"
+    titulo "consola serie de $cual (Ctrl-] para salir)"
     gris "Si no sale nada, pulsa el reinicio: lo interesante se imprime al"
     gris "arrancar y el diagnóstico no repite. nitr0S sí: cada vez que pintas."
     if command -v idf.py >/dev/null 2>&1 && [ -n "${IDF_PATH:-}" ]; then
-        ( cd "$DIAG" && idf.py -p "$P" monitor )
+        [ -d "$PROY/build" ] || gris "aviso: $PROY no está compilado; sin símbolos"
+        ( cd "$PROY" && idf.py -p "$P" monitor )
     else
-        gris "sin ESP-IDF; uso python -m serial.tools.miniterm"
-        python3 -m serial.tools.miniterm "$P" 115200
+        PY=$(python_con_serial)
+        gris "sin ESP-IDF; uso $PY -m serial.tools.miniterm"
+        gris "sin ESP-IDF no hay descodificación de backtraces."
+        "$PY" -m serial.tools.miniterm "$P" 115200
     fi
 }
 
@@ -258,8 +292,9 @@ cmd_pantallas() {
     titulo "consola a $SESION (Ctrl-C para parar)"
     gris "Navega el aparato con los botones; cada refresco deja una pantalla."
     gris "Al parar, se extraen a pantalla-NN.pbm."
+    PY=$(python_con_serial)
     # El `|| true` es a propósito: Ctrl-C aquí es cómo se termina, no un fallo.
-    python3 -m serial.tools.miniterm --raw "$P" 115200 | tee "$SESION" || true
+    "$PY" -m serial.tools.miniterm --raw "$P" 115200 | tee "$SESION" || true
     titulo "extrayendo"
     python3 "$RAIZ/herramientas/pantalla.py" "$SESION" || true
 }
@@ -270,7 +305,7 @@ case "${1:-}" in
     fabrica)     cmd_fabrica ;;
     diagnostico) cmd_diagnostico ;;
     nitr0s)      cmd_nitr0s ;;
-    consola)     cmd_consola ;;
+    consola)     shift; cmd_consola "${1:-}" ;;
     pantallas)   cmd_pantallas ;;
     ayuda|-h|--help|"")
         sed -n '/^# Uso:/,/^# *RESPALDO=/p' "$0" | sed 's/^# \{0,1\}//'
