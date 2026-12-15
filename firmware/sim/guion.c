@@ -28,7 +28,38 @@ extern const n0_maqueta_t n0_maqueta_densa;
 
 void almacen_reset(void);
 void almacen_poner(uint32_t id, const char *texto, uint8_t marca);
-void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+
+// Lo que el aparato todavía no puede hacer y un ordenador sí: pasar de
+// segundos Unix a una hora que se lee. «hoy»/«mañana» en vez de la fecha
+// cuando cae cerca, porque en una pantalla que se mira de pasada «18 dic» hace
+// pensar y «mañana» no.
+static void formato_instante_local(int64_t t, char *buf, int cap) {
+    time_t s = (time_t)t;
+    struct tm cuando;
+    if (!localtime_r(&s, &cuando)) { buf[0] = 0; return; }
+
+    time_t ahora_s = time(NULL);
+    struct tm hoy;
+    if (!localtime_r(&ahora_s, &hoy)) { buf[0] = 0; return; }
+
+    // Días de diferencia por fecha de calendario, no por horas: entre las
+    // 23:00 y la 1:00 hay dos horas y un «mañana».
+    struct tm a = cuando, b = hoy;
+    a.tm_hour = 12; a.tm_min = 0; a.tm_sec = 0; a.tm_isdst = -1;
+    b.tm_hour = 12; b.tm_min = 0; b.tm_sec = 0; b.tm_isdst = -1;
+    long dias = (long)((mktime(&a) - mktime(&b)) / 86400);
+
+    const char *dia = NULL;
+    if (dias == 0) dia = "hoy";
+    else if (dias == 1) dia = "mañana";
+    else if (dias == -1) dia = "ayer";
+
+    if (dia)
+        snprintf(buf, (size_t)cap, "%s %02d:%02d", dia, cuando.tm_hour, cuando.tm_min);
+    else
+        snprintf(buf, (size_t)cap, "%d/%d %02d:%02d", cuando.tm_mday, cuando.tm_mon + 1,
+                 cuando.tm_hour, cuando.tm_min);
+}
 
 static uint64_t ahora_us(void) {
     struct timespec ts;
@@ -105,6 +136,36 @@ int guion_ejecutar(const char *dir) {
         }
         printf("sin registro del servidor: el aparato ha creado %d ítems propios\n", 4);
     }
+
+    // Recordatorios (tipo 12) con su hora (campo 4). Van SIEMPRE, vengan o no
+    // operaciones del servidor: el guion tiene que poder enseñar Tareas igual
+    // que enseña Compra, y uno se deja a propósito sin hora, que es un
+    // recordatorio perfectamente válido y la fila que hay que saber mirar.
+    {
+        // El `cuando` son ocho bytes big-endian de segundos Unix, igual que lo
+        // escriben la consola y el agente. Se fijan a una fecha concreta para
+        // que las capturas salgan iguales hoy y dentro de un año.
+        static const struct { const char *texto; int64_t cuando; } RECS[] = {
+            {"Llamar al médico", 1766041200},           // 2025-12-18 09:00 CET
+            {"Sacar la basura", 1766086200},            // el mismo día, 21:30
+            {"Entregar la práctica de Fisiología", 1766184000},
+            {"Comprar el regalo", 0},                   // sin hora, y es válido
+        };
+        for (size_t i = 0; i < sizeof(RECS) / sizeof(RECS[0]); i++) {
+            n0_entidad_t e = n0_almacen_crear(&g_almacen, 12);
+            n0_almacen_fijar(&g_almacen, e, 12, 1, RECS[i].texto, (uint16_t)strlen(RECS[i].texto));
+            if (RECS[i].cuando) {
+                uint8_t b[8];
+                int64_t t = RECS[i].cuando;
+                for (int k = 7; k >= 0; k--) { b[k] = (uint8_t)(t & 0xFF); t >>= 8; }
+                n0_almacen_fijar(&g_almacen, e, 12, 4, b, 8);
+            }
+        }
+    }
+    // El simulador corre en un ordenador con reloj y con husos, así que SÍ
+    // puede escribir la hora. El aparato todavía no, y por eso esto se instala
+    // desde la plataforma y no vive dentro del almacén.
+    n0_almacen_formato_instante(formato_instante_local);
     n0_fusion_ordenar(&g_almacen.fus);
 
     static n0_servicios_t sv;
@@ -130,16 +191,20 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_SIGUIENTE, 1, 0, "04-listas-baja"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "05-listas-marca-otra"},
         {NULL, 0, 0, 1, "06-inicio"},
-        {"tests", 0, 0, 0, "07-tests-bancos"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "08-tests-pregunta-1"},
-        {NULL, N0_ACT_SIGUIENTE, 1, 0, "09-tests-elige-b"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "10-tests-pregunta-2"},
-        {NULL, N0_ACT_SIGUIENTE, 2, 0, "11-tests-elige-c"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "12-tests-pregunta-3"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "13-tests-resultado"},
-        {NULL, 0, 0, 1, "14-inicio"},
-        {"estado", 0, 0, 0, "15-estado"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "16-estado-sincroniza"},
+        {"tareas", 0, 0, 0, "07-tareas-abre"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, "08-tareas-baja"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "09-tareas-marca"},
+        {NULL, 0, 0, 1, "10-inicio"},
+        {"tests", 0, 0, 0, "11-tests-bancos"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "12-tests-pregunta-1"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, "13-tests-elige-b"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "14-tests-pregunta-2"},
+        {NULL, N0_ACT_SIGUIENTE, 2, 0, "15-tests-elige-c"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "16-tests-pregunta-3"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "17-tests-resultado"},
+        {NULL, 0, 0, 1, "18-inicio"},
+        {"estado", 0, 0, 0, "19-estado"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "20-estado-sincroniza"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 
@@ -149,11 +214,9 @@ int guion_ejecutar(const char *dir) {
         if (p->app) {
             n0_err_t e = n0_abrir(&l, p->app, true);
             if (e != N0_OK) fprintf(stderr, "  abrir %s dio %s\n", p->app, n0_err_codigo(e));
-            // El shell le dice a Listas cuántas filas caben: la maqueta no es
-            // cosa de la app.
-            int a = n0_activa(&l);
-            if (a >= 0 && strcmp(p->app, "listas") == 0)
-                n0_listas_fijar_fpp(&l.ctx[a], n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+            // El shell le dice a la app cuántas filas caben: la maqueta no es
+            // cosa de la app. Cuáles tienen lista lo sabe el registro.
+            n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
         } else if (p->cerrar) {
             n0_cerrar(&l);
         } else {

@@ -50,6 +50,11 @@ int16_t n0_lista(n0_vista_t *v, int16_t padre, int16_t sel, int16_t pagina, int1
     return i;
 }
 
+void n0_lista_rotulo(n0_vista_t *v, int16_t lista, const char *rotulo) {
+    if (lista >= 0 && lista < v->n && v->nodos[lista].tipo == N0_NODO_LISTA)
+        v->nodos[lista].a = rotulo;
+}
+
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m) {
     int16_t i = nuevo(v, padre, N0_NODO_FILA);
     if (i >= 0) {

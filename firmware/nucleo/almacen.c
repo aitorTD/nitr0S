@@ -6,7 +6,64 @@
 // nombran para que el código no lleve números sueltos.
 #define CAMPO_TEXTO 1
 #define CAMPO_HECHO 2
+#define CAMPO_CUANDO 4
 #define TIPO_ITEM 10
+#define TIPO_RECORDATORIO 12
+
+// --- De conjunto de datos a tipo de entidad ----------------------------------
+//
+// Esta tabla faltaba, y su ausencia era el motivo real de que los
+// recordatorios no se vieran en el aparato. `sv_abrir` recibía el conjunto de
+// datos y lo TIRABA —«(void)ds;»— para fijar TIPO_ITEM siempre, así que la
+// capa de abajo solo sabía enseñar una cosa por mucho que una app pidiera
+// otra. No faltaba la app: faltaba esto.
+//
+// Los números son los mismos que usan la consola y el agente (TipoItem 10,
+// TipoRecordatorio 12), porque son los mismos datos vistos desde el otro lado
+// de la sincronización.
+//
+// Cada conjunto dice además QUÉ CAMPO va de segunda línea, porque eso es
+// propiedad del conjunto y no de la app: la hora de un recordatorio es suya
+// mire quien la mire, y si cada app eligiera su campo, dos pantallas de los
+// mismos datos acabarían enseñando cosas distintas.
+// La clase del secundario importa porque NO todos los campos son texto. El
+// `cuando` de un recordatorio son ocho bytes big-endian de segundos Unix —así
+// lo escriben la consola y el agente—, y pintarlos tal cual habría puesto en
+// pantalla cuatro caracteres de basura con pinta de dato. Es el fallo que
+// vuelve cuando se supone que «un valor es una cadena».
+typedef enum { SEC_NINGUNO = 0, SEC_TEXTO, SEC_INSTANTE } sec_clase_t;
+
+typedef struct {
+    uint16_t tipo;
+    uint16_t secundario;  // 0: este conjunto no tiene segunda línea
+    uint8_t clase;        // sec_clase_t
+} ds_t;
+
+static ds_t tipo_de_ds(uint32_t ds) {
+    switch (ds) {
+        case 1001u: return (ds_t){TIPO_ITEM, 0, SEC_NINGUNO};
+        case 1002u: return (ds_t){TIPO_RECORDATORIO, CAMPO_CUANDO, SEC_INSTANTE};
+        default: return (ds_t){0, 0, SEC_NINGUNO};  // 0 no es un tipo válido
+    }
+}
+
+// Quién sabe convertir un instante en algo que una persona lee.
+//
+// NO lo sabe el almacén, y es importante que no lo sepa: hacen falta el huso
+// horario y una hora de pared fiable, y el aparato puede no tener ninguna de
+// las dos —el reloj se declara «dudoso» después de un apagón—. El almacén sabe
+// que el campo es un instante; la plataforma sabe cómo se escribe.
+//
+// Sin formateador instalado la segunda línea no se pinta. Esa es la respuesta
+// correcta y no un hueco pendiente: el móvil tiene `Date` y el huso del
+// navegador y lo instala; el ESP32 todavía no tiene reloj de pared propio, y
+// enseñar una hora inventada o corrida dos husos en un recordatorio es peor
+// que no enseñar hora.
+static void (*g_formato_instante)(int64_t, char *, int);
+
+void n0_almacen_formato_instante(void (*f)(int64_t, char *, int)) {
+    g_formato_instante = f;
+}
 
 static n0_almacen_t *g_al;  // el almacén del sistema
 
@@ -108,6 +165,44 @@ void n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
     // Lo que viene del servidor se fusiona pero NO entra en el registro de
     // salida: cada lado es dueño de su propio registro.
     n0_fusion_aplicar_log(&a->fus, log, n);
+
+    // Pero los contadores SÍ tienen que mirar lo PROPIO que acaba de volver, y
+    // antes no lo miraban. Los dos identificadores que este aparato reparte
+    // —el `seq` de las entidades que acuña y su `lamport`— se reconstruyen del
+    // registro de salida, que es la verdad... mientras el registro de salida
+    // siga teniendo esas operaciones dentro.
+    //
+    // En cuanto el servidor devuelve operaciones de este mismo aparato —que es
+    // lo normal en la segunda sincronización— y el registro local no las cubre
+    // (se reinstala el firmware, se trunca el registro, se restaura un
+    // respaldo), el aparato vuelve a repartir identificadores que YA EXISTEN.
+    // No falla: fusiona. Un `crear` cae sobre una entidad ajena, puede que de
+    // otro tipo, y los campos que vienen detrás se escriben encima. El diseño
+    // dice que `(creador, seq)` es único POR CONSTRUCCIÓN, y este era el único
+    // camino por el que dejaba de serlo. Con el `lamport` pasa lo mismo una
+    // capa más abajo: la clave de idempotencia es `(autor, lamport)`, y
+    // repetir un par es que la operación nueva se descarte por repetida.
+    //
+    // Se vio en el guion del simulador, que usa el mismo identificador de
+    // aparato que trae el registro de pruebas: dos recordatorios recién
+    // creados aterrizaron sobre dos artículos de la compra y desaparecieron de
+    // Tareas. Era el simulador, pero el camino es exactamente el del aparato.
+    //
+    // Lo que NO se toca es el reloj de los demás, y por eso los dos filtros son
+    // por `device_id`. Esto no es un reloj de Lamport completo y no debe serlo:
+    // `gana_meta` solo compara lamport entre operaciones del MISMO autor, una
+    // vez ya empataron versión, lado y autor. Subirlo con el de la consola no
+    // arreglaría ningún orden y sí gastaría números por nada.
+    size_t off = 0;
+    n0_op_t op;
+    while (off < n) {
+        size_t k = 0;
+        if (n0_op_decodificar(log + off, n - off, &op, &k) != N0_DEC_OK) break;
+        if (op.autor == a->device_id && op.lamport > a->lamport) a->lamport = op.lamport;
+        if (op.entidad.creador == a->device_id && op.entidad.seq > a->creator_seq)
+            a->creator_seq = op.entidad.seq;
+        off += k;
+    }
 }
 
 // --- La tabla de servicios ---------------------------------------------------
@@ -115,7 +210,10 @@ void n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
 typedef struct {
     int i;
     uint16_t tipo;
+    uint16_t secundario;
+    uint8_t clase;
     char texto[96];
+    char segunda[32];
 } iter_t;
 
 static iter_t g_iter;  // una app a la vez en el aparato
@@ -123,14 +221,21 @@ static iter_t g_iter;  // una app a la vez en el aparato
 static n0_err_t sv_abrir(n0_ctx_t *c, uint32_t ds, void **it) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al) return N0_ERR_ESTADO;
-    (void)ds;
+    ds_t d = tipo_de_ds(ds);
+    // Un conjunto de datos que no se conoce es un error, no «enséñame lo de
+    // siempre». Devolver artículos a quien pidió recordatorios es peor que no
+    // devolver nada: la app los pintaría como suyos.
+    if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
     g_iter.i = 0;
-    g_iter.tipo = TIPO_ITEM;
+    g_iter.tipo = d.tipo;
+    g_iter.secundario = d.secundario;
+    g_iter.clase = d.clase;
     *it = &g_iter;
     return N0_OK;
 }
 
-static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto, n0_id_t *id, uint8_t *marca) {
+static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto,
+                             const char **secundario, n0_id_t *id, uint8_t *marca) {
     (void)c;
     iter_t *s = (iter_t *)it;
     while (s->i < g_al->fus.n) {
@@ -146,6 +251,34 @@ static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto, n0_id_t 
         memcpy(s->texto, t, n);
         s->texto[n] = 0;
         *texto = s->texto;
+        if (secundario) {
+            // La ausencia se devuelve como ausencia. Una cadena vacía no es
+            // «sin hora»: es una segunda línea en blanco ocupando sitio.
+            *secundario = NULL;
+            s->segunda[0] = 0;
+            uint16_t ns = 0;
+            const uint8_t *sv = s->secundario
+                                    ? n0_ent_valor(&g_al->fus, e, s->secundario, &ns)
+                                    : NULL;
+            if (sv && ns > 0) {
+                if (s->clase == SEC_INSTANTE) {
+                    // Ocho bytes exactos o no es un instante. Un campo de otro
+                    // tamaño es un dato que no entendemos, y lo que se hace con
+                    // un dato que no se entiende es no pintarlo.
+                    if (ns == 8 && g_formato_instante) {
+                        int64_t t = 0;
+                        for (int b = 0; b < 8; b++) t = (t << 8) | sv[b];
+                        g_formato_instante(t, s->segunda, (int)sizeof(s->segunda));
+                        s->segunda[sizeof(s->segunda) - 1] = 0;
+                    }
+                } else {
+                    uint16_t m = ns < sizeof(s->segunda) - 1 ? ns : (uint16_t)(sizeof(s->segunda) - 1);
+                    memcpy(s->segunda, sv, m);
+                    s->segunda[m] = 0;
+                }
+                if (s->segunda[0]) *secundario = s->segunda;
+            }
+        }
         id->creador = e->id.creador;
         id->seq = e->id.seq;
         uint16_t nh = 0;
@@ -165,10 +298,15 @@ static n0_err_t sv_cerrar(n0_ctx_t *c, void *it) {
 static n0_err_t sv_marcar(n0_ctx_t *c, uint32_t ds, n0_id_t id, bool hecho) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al) return N0_ERR_ESTADO;
-    (void)ds;
+    ds_t d = tipo_de_ds(ds);
+    // Marcar con el tipo equivocado escribiría una operación que dice ser de
+    // un artículo sobre la entidad de un recordatorio. Se fusionaría igual
+    // —el motor va por identidad, no por tipo— y el dato quedaría torcido
+    // para siempre, sin que nada avisara.
+    if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
     uint8_t v = hecho ? 1 : 0;
     n0_entidad_t e = {id.creador, id.seq};
-    return n0_almacen_fijar(g_al, e, TIPO_ITEM, CAMPO_HECHO, &v, 1);
+    return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_HECHO, &v, 1);
 }
 
 static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {

@@ -775,6 +775,255 @@ static void test_una_app_prevista_se_abre_y_lo_dice(void) {
     COMPRUEBA(tiene_atras, "no se puede volver atrás desde una app prevista");
 }
 
+// --- Tareas: los recordatorios, y SOLO los recordatorios --------------------
+//
+// Esta es la prueba del fallo que había debajo de la app que faltaba. El
+// servicio de listas recibía el conjunto de datos y lo tiraba, así que
+// cualquier app que pidiera recordatorios recibía artículos de la compra. Con
+// una sola app con lista eso no se notaba NUNCA: la única que preguntaba era
+// la que acertaba por casualidad.
+//
+// Se monta el almacén de verdad —no el falso— con un artículo y un
+// recordatorio dentro, y se comprueba que cada app ve lo suyo. Si alguien
+// vuelve a cablear un tipo a mano en el almacén, esto se cae aquí y no en la
+// pantalla del aparato tres semanas después.
+static void pintar_la_de_arriba(n0_lanzador_t *l) {
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_pintar(l, &lz, n0_maquetas[0]);
+}
+
+// Busca una fila por su texto principal y devuelve su secundario, o una marca
+// de que no está. Se mira el ÁRBOL y no los píxeles: lo que se afirma es qué
+// datos llegaron a la vista, que es lo que decide la app.
+static const n0_nodo_t *fila_con_texto(const n0_vista_t *v, const char *texto) {
+    for (int i = 0; i < v->n; i++) {
+        const n0_nodo_t *nd = &v->nodos[i];
+        if (nd->tipo == N0_NODO_FILA && nd->a && strcmp(nd->a, texto) == 0) return nd;
+    }
+    return NULL;
+}
+
+// Un formateador de prueba: fija y sin husos, porque lo que se comprueba aquí
+// es el camino —ocho bytes, decodificados, entregados a la plataforma— y no la
+// aritmética del calendario, que es de quien instale el de verdad.
+static int64_t g_ultimo_instante;
+
+static void formato_de_prueba(int64_t t, char *buf, int cap) {
+    g_ultimo_instante = t;
+    const char *fijo = "hoy 09:00";
+    int i = 0;
+    while (fijo[i] && i + 1 < cap) { buf[i] = fijo[i]; i++; }
+    buf[i] = 0;
+}
+
+// Y uno que no sabe: deja el buffer vacío, que es como se dice «no tengo con
+// qué». La fila tiene que quedarse sin segunda línea, no con una en blanco.
+static void formato_que_no_sabe(int64_t t, char *buf, int cap) {
+    (void)t;
+    (void)cap;
+    buf[0] = 0;
+}
+
+static void poner_instante(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo, int64_t t) {
+    uint8_t b[8];
+    for (int i = 7; i >= 0; i--) { b[i] = (uint8_t)(t & 0xFF); t >>= 8; }
+    n0_almacen_fijar(a, e, tipo, 4, b, 8);
+}
+
+static void test_tareas_no_ensena_la_compra(void) {
+    static uint8_t log[16384], valores[16384];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+
+    // Un artículo (tipo 10) y dos recordatorios (tipo 12), uno con hora y otro
+    // sin: un recordatorio sin hora es válido, se escribe así desde la consola.
+    n0_entidad_t art = n0_almacen_crear(&al, 10);
+    n0_almacen_fijar(&al, art, 10, 1, "leche", 5);
+    n0_entidad_t r1 = n0_almacen_crear(&al, 12);
+    n0_almacen_fijar(&al, r1, 12, 1, "Llamar al medico", 16);
+    // El `cuando` son OCHO BYTES big-endian de segundos Unix, que es como lo
+    // escriben la consola y el agente. No es texto, y creerlo texto ponia
+    // cuatro caracteres de basura con pinta de dato en la pantalla.
+    poner_instante(&al, r1, 12, 1766000000);
+    n0_almacen_formato_instante(formato_de_prueba);
+    g_ultimo_instante = 0;
+    n0_entidad_t r2 = n0_almacen_crear(&al, 12);
+    n0_almacen_fijar(&al, r2, 12, 1, "Sacar la basura", 15);
+
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    n0_registrar_apps(&l);
+
+    // --- Tareas ---
+    n0_err_t e = n0_abrir(&l, "tareas", true);
+    COMPRUEBA(e == N0_OK, "abrir Tareas dio %s", n0_err_codigo(e));
+    pintar_la_de_arriba(&l);
+    const n0_vista_t *v = n0_ultima_vista();
+    COMPRUEBA(!v->desbordado, "la vista de Tareas se desbordo");
+    const n0_nodo_t *f = fila_con_texto(v, "Llamar al medico");
+    COMPRUEBA(f != NULL, "Tareas no ensena el recordatorio que hay en el almacen");
+    COMPRUEBA(f && f->b && strcmp(f->b, "hoy 09:00") == 0,
+              "el recordatorio tenia que llevar su hora de secundaria, lleva \"%s\"",
+              f && f->b ? f->b : "(nada)");
+    COMPRUEBA(g_ultimo_instante == 1766000000,
+              "los ocho bytes no se decodificaron bien: llego %lld",
+              (long long)g_ultimo_instante);
+    const n0_nodo_t *f2 = fila_con_texto(v, "Sacar la basura");
+    COMPRUEBA(f2 != NULL, "falta el recordatorio sin hora");
+    COMPRUEBA(f2 && f2->b == NULL,
+              "un recordatorio sin hora tiene que llegar SIN secundario, no con uno vacio");
+    COMPRUEBA(fila_con_texto(v, "leche") == NULL,
+              "Tareas esta ensenando la lista de la compra: el conjunto de datos se ignora");
+    n0_cerrar(&l);
+
+    // --- Compra, el mismo almacén, el otro conjunto ---
+    e = n0_abrir(&l, "listas", true);
+    COMPRUEBA(e == N0_OK, "abrir Compra dio %s", n0_err_codigo(e));
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    COMPRUEBA(fila_con_texto(v, "leche") != NULL, "Compra no ensena su propio articulo");
+    COMPRUEBA(fila_con_texto(v, "Llamar al medico") == NULL,
+              "Compra esta ensenando recordatorios");
+    n0_cerrar(&l);
+
+    // --- Marcar escribe sobre la entidad correcta y con su tipo ---
+    n0_abrir(&l, "tareas", true);
+    pintar_la_de_arriba(&l);
+    n0_evento_t ev = {N0_EV_ACCION, N0_ACT_ELEGIR, 1, 0};
+    e = n0_evento(&l, &ev);
+    COMPRUEBA(e == N0_OK, "marcar en Tareas dio %s", n0_err_codigo(e));
+    const n0_ent_t *ent = n0_fusion_entidad(&al.fus, r1);
+    COMPRUEBA(ent && ent->tipo == 12,
+              "la operacion de marcar escribio sobre un tipo que no es el del recordatorio");
+    uint16_t nh = 0;
+    const uint8_t *h = ent ? n0_ent_valor(&al.fus, ent, 2, &nh) : NULL;
+    COMPRUEBA(h && nh == 1 && h[0] == 1, "el recordatorio no quedo marcado como hecho");
+    n0_cerrar(&l);
+
+    // --- Un conjunto que nadie ha declarado no devuelve «lo de siempre» ---
+    n0_ctx_t falso = {"prueba", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0};
+    void *it = NULL;
+    e = N0_SERVICIOS_ALMACEN.lista_abrir(&falso, 9999u, &it);
+    COMPRUEBA(e == N0_ERR_NO_ENCONTRADO,
+              "un conjunto de datos desconocido tenia que fallar, dio %s", n0_err_codigo(e));
+    n0_id_t id = {0, 0};
+    e = N0_SERVICIOS_ALMACEN.marcar(&falso, 9999u, id, true);
+    COMPRUEBA(e == N0_ERR_NO_ENCONTRADO,
+              "marcar en un conjunto desconocido tenia que fallar, dio %s", n0_err_codigo(e));
+
+    // --- Sin quien sepa escribir la hora, no se escribe ninguna ---
+    //
+    // Es el caso del aparato de hoy: el ESP32 no tiene reloj de pared fiable
+    // ni huso, y una hora corrida dos husos en un recordatorio es peor que no
+    // tener hora. La fila sigue estando; lo que no esta es la segunda linea.
+    n0_almacen_formato_instante(formato_que_no_sabe);
+    n0_abrir(&l, "tareas", true);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    const n0_nodo_t *sin = fila_con_texto(v, "Llamar al medico");
+    COMPRUEBA(sin != NULL, "el recordatorio tiene que seguir saliendo sin hora");
+    COMPRUEBA(sin && sin->b == NULL,
+              "sin formateador la fila no puede llevar segunda linea, lleva \"%s\"",
+              sin && sin->b ? sin->b : "(nada)");
+    n0_cerrar(&l);
+
+    n0_almacen_formato_instante(NULL);
+    n0_almacen_activar(NULL);
+}
+
+// El estado vacío de Tareas nombra los DOS sitios desde los que se escriben,
+// porque los dos existen y porque un estado vacío que no dice qué hacer es
+// justo lo que el núcleo rechaza.
+static void test_tareas_vacia_dice_que_hacer(void) {
+    static uint8_t log[4096], valores[4096];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD1, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    n0_registrar_apps(&l);
+    n0_abrir(&l, "tareas", true);
+    pintar_la_de_arriba(&l);
+    const n0_vista_t *v = n0_ultima_vista();
+
+    bool vacio = false, dice_que_hacer = false, tiene_atras = false;
+    for (int i = 0; i < v->n; i++) {
+        const n0_nodo_t *nd = &v->nodos[i];
+        if (nd->tipo == N0_NODO_VACIO) {
+            vacio = true;
+            dice_que_hacer = nd->c != NULL && nd->c[0] != 0;
+        }
+        if (nd->tipo == N0_NODO_ACCION && nd->accion == N0_ACT_ATRAS) tiene_atras = true;
+    }
+    COMPRUEBA(vacio, "Tareas sin datos tenia que pintar un estado vacio");
+    COMPRUEBA(dice_que_hacer, "el estado vacio de Tareas no dice que hacer");
+    COMPRUEBA(tiene_atras, "no se puede volver atras desde Tareas vacia");
+    COMPRUEBA(!v->desbordado, "la vista de Tareas vacia se desbordo");
+
+    n0_almacen_activar(NULL);
+}
+
+// Las operaciones PROPIAS que vuelven del servidor adelantan los contadores.
+//
+// Lo encontró el guion del simulador, no una revisión: dos recordatorios
+// recién creados aterrizaron encima de dos artículos de la compra y
+// desaparecieron de la pantalla. El aparato había vuelto a repartir
+// identificadores que ya existían.
+//
+// El caso real es: el aparato acuña entidades, las sube, y más tarde su
+// registro de salida ya no las tiene —se reinstala el firmware, se trunca el
+// registro, se restaura un respaldo—. Lo que el aparato sabe de sí mismo
+// vuelve entonces del servidor, y si al fusionarlo no mira lo que era suyo, el
+// siguiente `crear` pisa una entidad que ya existe. No falla: fusiona. Por eso
+// no se veía.
+static void test_lo_propio_que_vuelve_adelanta_los_contadores(void) {
+    static uint8_t log_a[4096], val_a[4096];
+    static uint8_t log_b[4096], val_b[4096];
+
+    // Un aparato con historia: acuña dos entidades y las deja en su registro.
+    n0_almacen_t viejo;
+    n0_almacen_init(&viejo, log_a, sizeof(log_a), 0xD0, dueno_prueba, val_a, sizeof(val_a));
+    n0_entidad_t e1 = n0_almacen_crear(&viejo, 10);
+    n0_almacen_fijar(&viejo, e1, 10, 1, "leche", 5);
+    n0_entidad_t e2 = n0_almacen_crear(&viejo, 10);
+    n0_almacen_fijar(&viejo, e2, 10, 1, "pan", 3);
+    COMPRUEBA(e2.seq == 2, "el aparato tenia que haber repartido ya el seq 2");
+
+    // El mismo aparato, sin su registro: ese es el caso que importa.
+    n0_almacen_t nuevo;
+    n0_almacen_init(&nuevo, log_b, sizeof(log_b), 0xD0, dueno_prueba, val_b, sizeof(val_b));
+    COMPRUEBA(nuevo.creator_seq == 0, "arranca sin saber nada de si mismo");
+
+    // Y el servidor le devuelve lo suyo.
+    n0_almacen_recibir(&nuevo, log_a, viejo.n);
+    COMPRUEBA(nuevo.creator_seq >= 2,
+              "tras recibir lo propio, el contador de creacion tenia que ir por 2 o mas, va por %llu",
+              (unsigned long long)nuevo.creator_seq);
+    COMPRUEBA(nuevo.lamport >= viejo.lamport,
+              "y el lamport propio tampoco puede quedarse por detras (%llu vs %llu)",
+              (unsigned long long)nuevo.lamport, (unsigned long long)viejo.lamport);
+
+    // Lo que de verdad se comprueba: la entidad siguiente es NUEVA, no una que
+    // ya estaba. Si el contador no se hubiera adelantado, esto devolveria
+    // D0-1, que es «leche», y el texto de abajo se escribiria encima.
+    n0_entidad_t e3 = n0_almacen_crear(&nuevo, 12);
+    COMPRUEBA(!n0_entidad_igual(e3, e1) && !n0_entidad_igual(e3, e2),
+              "el aparato ha vuelto a repartir un identificador que ya existia (seq %llu)",
+              (unsigned long long)e3.seq);
+    n0_almacen_fijar(&nuevo, e3, 12, 1, "Llamar al medico", 16);
+
+    const n0_ent_t *vieja = n0_fusion_entidad(&nuevo.fus, e1);
+    uint16_t nt = 0;
+    const uint8_t *t = vieja ? n0_ent_valor(&nuevo.fus, vieja, 1, &nt) : NULL;
+    COMPRUEBA(t && nt == 5 && memcmp(t, "leche", 5) == 0,
+              "la entidad que ya estaba ha quedado pisada por la nueva");
+    COMPRUEBA(vieja && vieja->tipo == 10, "y encima habria cambiado de tipo");
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -791,6 +1040,7 @@ int main(void) {
     test_almacen();
     test_almacen_lleno();
     test_recibidas_no_entran_en_el_registro_propio();
+    test_lo_propio_que_vuelve_adelanta_los_contadores();
     test_sha256_vectores();
     test_sobre();
     test_etiquetas_caben();
@@ -799,6 +1049,8 @@ int main(void) {
     test_presupuesto_de_memoria();
     test_las_ocho_apps_del_diseno();
     test_una_app_prevista_se_abre_y_lo_dice();
+    test_tareas_no_ensena_la_compra();
+    test_tareas_vacia_dice_que_hacer();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }

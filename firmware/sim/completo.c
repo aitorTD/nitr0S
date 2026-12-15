@@ -28,7 +28,6 @@ extern const n0_app_t n0_app_estado;
 extern const n0_servicios_t ALMACEN_FALSO;
 extern const n0_maqueta_t n0_maqueta_densa;
 const n0_transporte_t *transporte_http(const char *host, const char *puerto);
-void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 int provision_leer(const char *ruta, uint64_t *device_id, uint8_t *secreto, size_t cap, size_t *n);
 
 static uint64_t ahora_us(void) {
@@ -136,8 +135,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     // 1. Primer arranque: el aparato no ha hablado nunca con el servidor.
     printf("\n[1] Listas antes de sincronizar\n");
     n0_abrir(&l, "listas", true);
-    int a = n0_activa(&l);
-    if (a >= 0) n0_listas_fijar_fpp(&l.ctx[a], n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+    n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
     PINTAR("listas-vacia");
     printf("    %d entidades, estado vacío diseñado\n", SIS.al.fus.n);
     n0_cerrar(&l);
@@ -157,8 +155,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     // 3. Listas otra vez: ahora tiene lo que escribió la consola.
     printf("\n[3] Listas después de sincronizar\n");
     n0_abrir(&l, "listas", true);
-    a = n0_activa(&l);
-    if (a >= 0) n0_listas_fijar_fpp(&l.ctx[a], n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+    n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
     PINTAR("listas-con-datos");
     int tras_bajar = SIS.al.fus.n;
     printf("    %d entidades bajadas del servidor\n", tras_bajar);

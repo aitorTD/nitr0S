@@ -29,5 +29,15 @@ for t in "Leche entera" "Pan de centeno" "Pilas AAA"; do
         "http://127.0.0.1:$PUERTO/listas/crear"
 done
 
+echo "== y dos recordatorios, uno con hora y otro sin =="
+# La hora va como datetime-local; el servidor la convierte a segundos Unix.
+MANANA=$(date -d "tomorrow 09:00" +%Y-%m-%dT%H:%M 2>/dev/null || date -v+1d +%Y-%m-%dT09:00)
+$CURL -c "$TMP/ck" -b "$TMP/ck" -o /dev/null \
+    --data-urlencode "texto=Llamar al medico" --data-urlencode "cuando=$MANANA" \
+    "http://127.0.0.1:$PUERTO/recordatorios/crear"
+$CURL -c "$TMP/ck" -b "$TMP/ck" -o /dev/null \
+    --data-urlencode "texto=Comprar el regalo" \
+    "http://127.0.0.1:$PUERTO/recordatorios/crear"
+
 echo "== el móvil =="
 PUERTO=$PUERTO CLAVE=$CLAVE node "$RAIZ/firmware/pruebas/movil.js"

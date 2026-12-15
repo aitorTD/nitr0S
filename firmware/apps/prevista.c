@@ -1,6 +1,6 @@
 // Apps previstas: las que el proyecto VA A TENER y todavía no tiene.
 //
-// La pantalla de inicio enseña las ocho del diseño. Seis no existen aún, y
+// La pantalla de inicio enseña las ocho del diseño. Cuatro no existen aún, y
 // había tres maneras de hacerlo:
 //
 //   1. Poner ocho iconos y que cinco no hagan nada al pulsarlos. Es una
@@ -16,7 +16,9 @@
 // mismos ganchos, su mismo presupuesto de reloj y su mismo sitio en la pila.
 // Lo único que la distingue es lo que pinta. Y cuando una se escriba de
 // verdad, lo que hay que hacer es cambiar su línea en la tabla de registro:
-// ni tocar la pantalla de inicio, ni el icono, ni el orden.
+// ni tocar la pantalla de inicio, ni el icono, ni el orden. Tareas ya hizo ese
+// camino —estaba aquí arriba y hoy tiene su fichero—, y no hubo que tocar ni
+// la rejilla ni el icono ni el orden, que era justo lo que había que comprobar.
 //
 // Capacidades: NINGUNA. El manifiesto §5 dice que la lista es cerrada y que
 // lo que no está no existe; una app que no hace nada no necesita nada, y
@@ -37,9 +39,6 @@ typedef struct {
 // HACER y no «próximamente»: quien abre esto quiere saber si lo que buscaba
 // va a estar aquí, no que alguien tiene intención de trabajar.
 static const prevista_t PREVISTAS[] = {
-    {"tareas", "Tareas",
-     "Los recordatorios con su hora, los mismos que ya se escriben desde la "
-     "consola y desde el agente."},
     {"noticias", "Noticias",
      "Los titulares del día, bajados en la sincronización y leídos sin red."},
     {"horario", "Horario",
@@ -89,7 +88,6 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         .pintar = pintar,                     \
     }
 
-PREVISTA(n0_app_tareas, "tareas", "Tareas");
 PREVISTA(n0_app_noticias, "noticias", "Noticias");
 PREVISTA(n0_app_horario, "horario", "Horario");
 PREVISTA(n0_app_clima, "clima", "Clima");

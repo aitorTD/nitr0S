@@ -18,4 +18,9 @@ int n0_apps_n(void);
 // porque un fallo de una app nunca puede dejar el aparato sin pantalla.
 int n0_registrar_apps(n0_lanzador_t *l);
 
+// Le dice a la app activa cuántas filas caben en la pantalla, si es de las que
+// tienen lista. Si no lo es, no hace nada: quien llama no tiene por qué saber
+// qué apps paginan.
+void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp);
+
 #endif

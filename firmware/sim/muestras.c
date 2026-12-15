@@ -5,14 +5,17 @@
 
 // --- Pantallas de muestra ----------------------------------------------------
 //
-// El contenido es de la app de Listas y de la de Tests. Las apps de verdad
-// todavía no existen: esto construye el MISMO árbol de vista que construirían
-// ellas, que es lo que hace falta para juzgar una maqueta.
+// El contenido es de las apps, y construye el MISMO árbol de vista que
+// construirían ellas, que es lo que hace falta para juzgar una maqueta. Para
+// Compra y Tareas eso ya es literalmente lo que hacen: cuando se escribió esto
+// ninguna existía, y conviene recordar que estas muestras siguen siendo una
+// copia a mano y no la app, así que si una cambia de forma hay que traerla.
 
 static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pags) {
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Compra");
     int16_t l = n0_lista(v, p, sel, pag, pags, N0_LISTA_MARCA);
+    n0_lista_rotulo(v, l, "Artículos");
     n0_fila(v, l, "Leche entera", NULL, N0_MARCA_HECHO);
     n0_fila(v, l, "Pan de centeno", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Pilas AAA", NULL, N0_MARCA_HECHO);
@@ -27,6 +30,28 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, "Marcar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
+// Tareas: la pantalla que estrena la segunda línea con un dato CORTO. En
+// Compra y en Estado el secundario es una frase; aquí son cinco caracteres de
+// hora, que es el caso que de verdad va a haber, y uno de los recordatorios no
+// tiene hora: eso no es un hueco que rellenar, es una fila de una sola línea
+// conviviendo con las demás, que es lo que hay que poder mirar.
+static void pantalla_tareas(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Tareas");
+    int16_t l = n0_lista(v, p, 1, 0, 1, N0_LISTA_MARCA);
+    n0_lista_rotulo(v, l, "Recordatorios");
+    n0_fila(v, l, "Llamar al médico", "hoy 09:00", N0_MARCA_HECHO);
+    n0_fila(v, l, "Sacar la basura", "hoy 21:30", N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Entregar la práctica de Fisiología", "mañana 23:59", N0_MARCA_VENCIDO);
+    n0_fila(v, l, "Comprar el regalo", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Renovar el abono del transporte", "lun 08:00", N0_MARCA_NINGUNA);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Desmarcar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
@@ -97,6 +122,7 @@ static void pantalla_estado(n0_vista_t *v) {
 
 const n0_muestra_t n0_muestras[] = {
     {"compra", m_compra},
+    {"tareas", pantalla_tareas},
     {"tests", pantalla_tests},
     {"vacia", pantalla_vacia},
     {"error", pantalla_error},

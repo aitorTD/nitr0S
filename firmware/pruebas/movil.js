@@ -28,7 +28,7 @@ const base = 'http://127.0.0.1:' + P;
   let esperadasN = 0;
   const faltan = await p.evaluate(async (u) => {
     const r = await WebAssembly.instantiate(await (await fetch(u)).arrayBuffer(),
-      { env: { js_ahora_us: () => 0n } });
+      { env: { js_ahora_us: () => 0n, js_formato_instante: () => {} } });
     const esperadas = ['arrancar','pintar','pulsar','abrir','ancho','alto','pantalla',
       'pantalla_bytes','registro','registro_n','entidades','entrada','entrada_cap',
       'recibir','cargar_registro','salida','secreto','credenciales','sinc_preparar',
@@ -38,7 +38,10 @@ const base = 'http://127.0.0.1:' + P;
       'pagina','paginas','fijar_alto',
       // El árbol de vista, que es lo que pinta el renderizador de HTML.
       'v_n','v_tipo','v_marca','v_modo','v_accion','v_hijo','v_hermano','v_sel',
-      'v_pagina','v_paginas','v_a','v_b','v_c'];
+      'v_pagina','v_paginas','v_a','v_b','v_c',
+      // Los recordatorios de la portada: el armazón los lee por el mismo
+      // servicio y el mismo conjunto de datos que usa la app de Tareas.
+      'recordatorios_releer','recordatorio_texto','recordatorio_cuando','recordatorio_hecho'];
     window.__esperadas = esperadas.length;
     return esperadas.filter(n => !(n in r.instance.exports));
   }, base + '/aparato/aparato.wasm');
@@ -83,15 +86,31 @@ const base = 'http://127.0.0.1:' + P;
     clima: document.getElementById('clima').hidden
       ? null : document.getElementById('grados').textContent,
     sinc: document.getElementById('sinc').hidden
-      ? null : document.getElementById('sinc-txt').textContent,
+      ? null : document.getElementById('sinc').textContent,
+    // La tarjeta de recordatorios de la portada. La pinta el ARMAZÓN, no el
+    // árbol de vista, pero sale del mismo conjunto de datos que la app de
+    // Tareas: eso es justo lo que se comprueba aquí.
+    rec: [...document.querySelectorAll('#rec-lista li')].map(li => ({
+      que: li.querySelector('.que').textContent,
+      hora: li.querySelector('.hora').textContent,
+      pendiente: li.classList.contains('pendiente'),
+    })),
+    recContador: document.getElementById('rec-contador').textContent,
+    recVacio: !document.getElementById('rec-vacio').hidden,
   }));
 
   const inicio = await pantalla();
   console.log('  inicio:', inicio.titulo, '|', inicio.apps.join(', '));
-  // Tres apps del árbol de vista más la baldosa de Ajustes, que la pone el
-  // armazón: en la maqueta Ajustes es una baldosa más de la rejilla.
-  if (inicio.apps.length !== 4) { console.log('  FALLO: la portada no tiene las tres apps y Ajustes'); process.exit(1); }
-  if (inicio.apps[3] !== 'Ajustes') { console.log('  FALLO: falta la baldosa de Ajustes'); process.exit(1); }
+  // Las OCHO del diseño, en el orden del registro, que es el orden de la
+  // rejilla. Si alguien mueve una línea del registro, se mueve un icono y esto
+  // lo dice.
+  const ORDEN = ['Tests UNED', 'Compra', 'Tareas', 'Noticias',
+                 'Horario', 'Clima', 'Ajustes', 'Pomodoro'];
+  if (inicio.apps.join('|') !== ORDEN.join('|')) {
+    console.log('  FALLO: la rejilla no es la del diseño\n    esperado:', ORDEN.join(', '),
+                '\n    sale:    ', inicio.apps.join(', '));
+    process.exit(1);
+  }
   if (inicio.atras) { console.log('  FALLO: la pantalla de inicio no debe ofrecer "atrás"'); process.exit(1); }
   // La portada enseña el clima que sirve la Pi y cuándo se sincronizó. Si
   // alguna de las dos cosas desaparece, la pantalla deja de decir lo que el
@@ -99,7 +118,66 @@ const base = 'http://127.0.0.1:' + P;
   if (inicio.sinc === null) { console.log('  FALLO: la portada no dice cuándo sincronizó'); process.exit(1); }
   console.log('  portada: clima', JSON.stringify(inicio.clima), '| sinc', JSON.stringify(inicio.sinc));
 
-  await p.click('nav.apps .app:nth-child(1)');    // Listas
+  // --- La tarjeta de recordatorios, con los datos que escribió la consola ---
+  //
+  // Durante un tiempo esta tarjeta enseñó siempre el estado vacío, porque el
+  // núcleo no sabía listar ese tipo de entidad. Ahora sale de verdad, así que
+  // se afirma de verdad: el que lleva hora la lleva, el que no, no.
+  if (inicio.recVacio) { console.log('  FALLO: la tarjeta de recordatorios sigue vacía'); process.exit(1); }
+  const conHora = inicio.rec.find(r => r.que === 'Llamar al medico');
+  const sinHora = inicio.rec.find(r => r.que === 'Comprar el regalo');
+  if (!conHora || !sinHora) {
+    console.log('  FALLO: no bajaron los recordatorios de la consola:',
+                JSON.stringify(inicio.rec));
+    process.exit(1);
+  }
+  // La consola la escribe para MAÑANA a las 09:00, y el campo viaja como ocho
+  // bytes de segundos Unix. Que aquí ponga «mañana 09:00» quiere decir que los
+  // ocho bytes se decodificaron y que el huso del navegador se aplicó: pintar
+  // el campo tal cual habría puesto cuatro caracteres de basura.
+  if (conHora.hora !== 'mañana 09:00') {
+    console.log('  FALLO: la hora del recordatorio sale como', JSON.stringify(conHora.hora),
+                'y tenía que salir "mañana 09:00"');
+    process.exit(1);
+  }
+  if (sinHora.hora !== '') {
+    console.log('  FALLO: un recordatorio sin hora no puede enseñar una, enseña',
+                JSON.stringify(sinHora.hora));
+    process.exit(1);
+  }
+  if (inicio.recContador !== '2 pendientes') {
+    console.log('  FALLO: el contador dice', JSON.stringify(inicio.recContador));
+    process.exit(1);
+  }
+  console.log('  recordatorios en la portada:',
+              inicio.rec.map(r => r.que + (r.hora ? ' (' + r.hora + ')' : ' (sin hora)')).join(', '));
+
+  // --- Y la app de Tareas, que es la otra cara de los mismos datos ---
+  //
+  // La tarjeta de la portada la pinta el armazón y la app la pinta C. Que las
+  // dos enseñen lo mismo no es casualidad ni copia: salen del mismo servicio
+  // y del mismo conjunto de datos, y esta prueba es la que lo sostiene.
+  await p.click('nav.apps .app:nth-child(3)');
+  await p.waitForTimeout(400);
+  const tareas = await pantalla();
+  console.log('  tareas:', tareas.titulo, '|', tareas.filas.map(f => f.texto).join(', '));
+  if (tareas.titulo !== 'Tareas') { console.log('  FALLO: la baldosa 3 no abre Tareas'); process.exit(1); }
+  for (const t of ['Llamar al medico', 'Comprar el regalo']) {
+    if (!tareas.filas.some(f => f.texto === t)) {
+      console.log('  FALLO: Tareas no enseña', JSON.stringify(t)); process.exit(1);
+    }
+  }
+  // Y lo que NO tiene que enseñar: la compra. Es el conjunto de datos de al
+  // lado, y durante un tiempo el almacén devolvía artículos a quien pedía
+  // recordatorios porque tiraba el número del conjunto.
+  if (tareas.filas.some(f => f.texto === 'Leche entera')) {
+    console.log('  FALLO: Tareas está enseñando la lista de la compra'); process.exit(1);
+  }
+  await p.evaluate(() => { const b = document.getElementById('atras');
+                           while (!b.hidden) b.click(); });
+  await p.waitForTimeout(300);
+
+  await p.click('nav.apps .app:nth-child(2)');    // Compra
   await p.waitForTimeout(400);
   const lista = await pantalla();
   console.log('  lista:', lista.titulo, '| acción:', JSON.stringify(lista.principal),
@@ -135,11 +213,28 @@ const base = 'http://127.0.0.1:' + P;
   }
   console.log('  tocar la fila la marca, y se ve marcada:', marcada.filas[0].texto);
 
-  // La pantalla de Estado: informativa, con su acción en el botón.
   await p.evaluate(() => { const b = document.getElementById('atras');
                            while (!b.hidden) b.click(); });
   await p.waitForTimeout(300);
-  await p.click('nav.apps .app:nth-child(3)');
+
+  // La baldosa de Ajustes es la única que NO abre su pantalla del árbol de
+  // vista: en el móvil los ajustes son los de esta copia en el navegador
+  // —identidad, caché, versión— y en el aparato son los del aparato. Que
+  // abra el panel del armazón es la decisión, así que se comprueba.
+  await p.click('nav.apps .app:nth-child(7)');
+  await p.waitForTimeout(300);
+  if (await p.evaluate(() => document.getElementById('ajustes').hidden)) {
+    console.log('  FALLO: la baldosa de Ajustes tiene que abrir el panel del armazón');
+    process.exit(1);
+  }
+  await p.evaluate(() => { document.getElementById('ajustes').hidden = true; });
+  await p.waitForTimeout(200);
+  console.log('  la baldosa de Ajustes abre el panel del navegador, no la app');
+
+  // Y la pantalla de la app de Estado, que en el móvil no tiene baldosa pero
+  // sigue existiendo: es la que lleva «Sincronizar», y ese botón es el único
+  // camino por el que una app pide red en esta copia.
+  await p.evaluate(() => { ap.abrir(6); refrescar(); });
   await p.waitForTimeout(400);
   const estadoApp = await pantalla();
   console.log('  estado:', estadoApp.titulo, '| acción:', JSON.stringify(estadoApp.principal));
@@ -156,7 +251,7 @@ const base = 'http://127.0.0.1:' + P;
   await p.evaluate(() => { const b = document.getElementById('atras');
                            while (!b.hidden) b.click(); });
   await p.waitForTimeout(300);
-  await p.click('#abrir-ajustes');
+  await p.click('nav.apps .app:nth-child(7)');
   await p.waitForTimeout(200);
   if (await p.evaluate(() => document.getElementById('ajustes').hidden)) {
     console.log('  FALLO: no se abrieron los ajustes'); process.exit(1);
@@ -172,7 +267,7 @@ const base = 'http://127.0.0.1:' + P;
   await p.waitForTimeout(2200);
   await p.waitForFunction(() => window.__listo === true, null, { timeout: 15000 });
   const tras = await pantalla();
-  if (tras.apps.length !== 3) {
+  if (tras.apps.length !== 8) {
     console.log('  FALLO: tras el reinicio no se volvió a la portada'); process.exit(1);
   }
   console.log('  tras el reinicio, el aparato vuelve a su portada');

@@ -7,11 +7,12 @@
 //   Tests UNED   Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
 //
-// Tres existen —Tests UNED, Compra y Ajustes, que es la app de estado y
-// diagnóstico—. Las otras cinco son apps PREVISTAS: se abren, dicen qué van a
-// ser y dicen que todavía no están. Cuando una se escriba, lo único que hay
-// que tocar es su línea de aquí: ni la pantalla de inicio, ni el icono, ni el
-// orden.
+// Cuatro existen —Tests UNED, Compra, Tareas y Ajustes, que es la app de
+// estado y diagnóstico—. Las otras cuatro son apps PREVISTAS: se abren, dicen
+// qué van a ser y dicen que todavía no están. Cuando una se escriba, lo único
+// que hay que tocar es su línea de aquí: ni la pantalla de inicio, ni el
+// icono, ni el orden. Tareas acaba de hacer ese camino y fue exactamente eso,
+// una línea.
 extern const n0_app_t n0_app_tests;
 extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tareas;
@@ -30,8 +31,9 @@ extern const n0_app_t n0_app_pomodoro;
 
 static char arena_tests[ARENA_APP];
 static char arena_listas[ARENA_APP];
+static char arena_tareas[ARENA_APP];
 static char arena_estado[ARENA_APP];
-static char arena_prevista[5][ARENA_PREVISTA];
+static char arena_prevista[4][ARENA_PREVISTA];
 
 typedef struct {
     const n0_app_t *app;
@@ -43,14 +45,14 @@ static entrada_t tabla(int i) {
     switch (i) {
         case 0: return (entrada_t){&n0_app_tests, arena_tests, ARENA_APP};
         case 1: return (entrada_t){&n0_app_listas, arena_listas, ARENA_APP};
-        case 2: return (entrada_t){&n0_app_tareas, arena_prevista[0], ARENA_PREVISTA};
-        case 3: return (entrada_t){&n0_app_noticias, arena_prevista[1], ARENA_PREVISTA};
-        case 4: return (entrada_t){&n0_app_horario, arena_prevista[2], ARENA_PREVISTA};
-        case 5: return (entrada_t){&n0_app_clima, arena_prevista[3], ARENA_PREVISTA};
+        case 2: return (entrada_t){&n0_app_tareas, arena_tareas, ARENA_APP};
+        case 3: return (entrada_t){&n0_app_noticias, arena_prevista[0], ARENA_PREVISTA};
+        case 4: return (entrada_t){&n0_app_horario, arena_prevista[1], ARENA_PREVISTA};
+        case 5: return (entrada_t){&n0_app_clima, arena_prevista[2], ARENA_PREVISTA};
         // Ajustes NO es una prevista: es la app de estado y diagnóstico, que
         // ya existía y que enseña justo lo que se busca en unos ajustes.
         case 6: return (entrada_t){&n0_app_estado, arena_estado, ARENA_APP};
-        default: return (entrada_t){&n0_app_pomodoro, arena_prevista[4], ARENA_PREVISTA};
+        default: return (entrada_t){&n0_app_pomodoro, arena_prevista[3], ARENA_PREVISTA};
     }
 }
 
@@ -65,4 +67,22 @@ int n0_registrar_apps(n0_lanzador_t *l) {
         if (n0_cargar(l, e.app, e.arena, e.arena_n) == N0_CARGA_OK) cargadas++;
     }
     return cargadas;
+}
+
+// Cuántas filas caben se lo dice el shell a la app, y no todas las apps tienen
+// una lista que paginar. Esa pregunta estaba escrita tres veces —en el wasm y
+// en los dos simuladores— y las tres nombraban a mano a UNA app: el día que
+// apareció la segunda con listas, las tres se quedaron cortas a la vez. Vive
+// aquí porque este fichero ya es el que conoce las apps.
+void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_tareas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+
+void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
+    int a = n0_activa(l);
+    if (a < 0) return;
+    const n0_app_t *app = l->apps[a].app;
+    if (app == &n0_app_listas)
+        n0_listas_fijar_fpp(&l->ctx[a], fpp);
+    else if (app == &n0_app_tareas)
+        n0_tareas_fijar_fpp(&l->ctx[a], fpp);
 }

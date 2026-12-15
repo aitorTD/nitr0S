@@ -56,4 +56,16 @@ extern const n0_servicios_t N0_SERVICIOS_ALMACEN;
 // escondido para que se vea que es estado global del sistema, no de la app.
 void n0_almacen_activar(n0_almacen_t *a);
 
+// Instala quién sabe escribir un instante —segundos Unix— de forma que una
+// persona lo lea. Lo pone la PLATAFORMA, no el almacén: hace falta el huso
+// horario y una hora de pared fiable, y el almacén no tiene ninguna de las dos.
+//
+// Escribe en el buffer que se le da, hasta `cap` bytes contando el cero final.
+// Dejarlo vacío significa «no tengo con qué», y entonces la fila se pinta sin
+// segunda línea, que es lo correcto: una hora corrida de huso en un
+// recordatorio es peor que ninguna hora.
+//
+// Sin formateador instalado, los campos de instante no se pintan.
+void n0_almacen_formato_instante(void (*f)(int64_t s, char *buf, int cap));
+
 #endif

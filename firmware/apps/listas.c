@@ -37,7 +37,9 @@ static n0_err_t releer(n0_ctx_t *c) {
         const char *t = NULL;
         n0_id_t id = {0, 0};
         uint8_t m = 0;
-        if (c->sv->lista_siguiente(c, it, &t, &id, &m) != N0_OK) break;
+        // NULL en el secundario: un artículo de la compra no tiene segunda
+        // línea, y pedirla para no usarla sería trabajo por nada.
+        if (c->sv->lista_siguiente(c, it, &t, NULL, &id, &m) != N0_OK) break;
         e->ids[e->n] = id;
         snprintf(e->textos[e->n], MAX_TEXTO, "%s", t ? t : "");
         e->marcas[e->n] = m;
@@ -112,6 +114,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
     int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
     int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
+    n0_lista_rotulo(v, l, "Artículos");
     for (int16_t i = 0; i < e->n; i++)
         n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
 

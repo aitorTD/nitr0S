@@ -54,7 +54,7 @@ El mismo núcleo en C, compilado a **WebAssembly** y pintado como HTML. No es un
   <img src="capturas/movil-prevista.png" width="235" alt="Una app prevista: dice qué va a ser y que todavía no está">
 </p>
 
-La tercera es una **app prevista**. La pantalla principal enseña las ocho apps del diseño; tres existen y cinco no. En vez de poner cinco iconos que no hacen nada —una maqueta metida dentro de un sistema que funciona—, cada una es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
+La tercera es una **app prevista**. La pantalla principal enseña las ocho apps del diseño; cuatro existen y cuatro no. En vez de poner cuatro iconos que no hacen nada —una maqueta metida dentro de un sistema que funciona—, cada una es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
 
 ### La consola
 
@@ -146,7 +146,7 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 ### Qué se comprueba
 
 ```
-207    comprobaciones del núcleo (árbol de vista, fusión, almacén, sobres, tipografía)
+248    comprobaciones del núcleo (árbol de vista, fusión, almacén, sobres, tipografía)
 12710  comprobaciones del árbitro de sueño (4000 secuencias exhaustivas)
        prueba cruzada C ↔ Go: convergen al mismo estado, y es idempotente
 7      paquetes del servidor con sus pruebas
@@ -171,8 +171,9 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 
 - **El firmware en el aparato.** Todo lo demás existe para que ese día sea portar y medir.
-- **Cinco de las ocho apps**: Tareas, Noticias, Horario, Clima y Pomodoro. Se abren y lo dicen.
-- **La tarjeta de recordatorios de la portada del móvil** enseña el estado vacío aunque haya recordatorios en el servidor: el núcleo todavía no sabe listar ese tipo de entidad. Se ve en la captura de arriba, y es exactamente lo que dice.
+- **Cuatro de las ocho apps**: Noticias, Horario, Clima y Pomodoro. Se abren y lo dicen.
+- **La hora de un recordatorio se enseña tal cual viene.** La escribe la consola y el aparato la pinta sin interpretarla: no sabe todavía que «hoy 21:30» ya pasó, así que no puede marcarla como vencida por su cuenta.
+- **La captura del móvil de más arriba es de antes de que Tareas existiera**, y por eso su tarjeta de recordatorios sale vacía.
 ---
 
 ## Licencia

@@ -41,11 +41,14 @@ extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tests;
 extern const n0_app_t n0_app_estado;
 extern const n0_maqueta_t n0_maqueta_densa;
-void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 
 // JavaScript da la hora: el navegador la tiene y el núcleo no debe pedirla por
 // su cuenta a nadie.
 extern uint64_t js_ahora_us(void);
+
+// La hora de un recordatorio la escribe JavaScript, que tiene `Date` y el huso
+// del navegador. El núcleo no: sabe que el campo es un instante y nada más.
+extern void js_formato_instante(int64_t segundos, char *buf, int cap);
 
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO_MAX];
 static uint8_t g_log[32 * 1024];
@@ -117,6 +120,74 @@ static n0_err_t sv_diag(n0_ctx_t *c, const char **ultimo, uint32_t *reinicios) {
     *ultimo = "ninguno";
     *reinicios = 0;
     return N0_OK;
+}
+
+
+// --- Los recordatorios de la portada -----------------------------------------
+//
+// La tarjeta de recordatorios de la portada es del SHELL, no de una app: se ve
+// sin abrir nada, igual que el reloj o el clima. Pero los datos que enseña son
+// los mismos que enseña Tareas, y eso obliga a elegir de dónde los saca.
+//
+// Los saca por el MISMO servicio y pidiendo el MISMO conjunto de datos que la
+// app. Leer la fusión por su cuenta —recorrer AL.fus buscando el tipo 12—
+// habría sido más corto y habría puesto el número «12» y el campo «4» en un
+// segundo sitio: el día que el esquema cambie, la portada y la app enseñarían
+// cosas distintas, y la portada es justo donde no se va a mirar.
+//
+// Es solo lectura y no toca la pila de pantallas: la portada no «abre» Tareas.
+#define DS_RECORDATORIOS 1002u
+#define MAX_RECORDATORIOS 16
+#define MAX_REC_TEXTO 64
+
+static struct {
+    char texto[MAX_RECORDATORIOS][MAX_REC_TEXTO];
+    char cuando[MAX_RECORDATORIOS][24];
+    uint8_t hecho[MAX_RECORDATORIOS];
+    int n;
+} g_rec;
+
+// Un contexto del shell con lo justo para leer. No es una app: no tiene arena,
+// no entra en la pila y no puede escribir, porque leer es todo lo que la
+// portada necesita hacer.
+static n0_ctx_t g_ctx_portada;
+
+static void copiar(char *destino, unsigned cap, const char *origen) {
+    unsigned i = 0;
+    if (!origen) { destino[0] = 0; return; }
+    while (origen[i] && i + 1 < cap) { destino[i] = origen[i]; i++; }
+    destino[i] = 0;
+}
+
+__attribute__((export_name("recordatorios_releer"))) int recordatorios_releer(void) {
+    g_rec.n = 0;
+    g_ctx_portada.app_id = "portada";
+    g_ctx_portada.capacidades = N0_CAP_STORE;
+    g_ctx_portada.sv = &SV;
+    void *it = 0;
+    if (SV.lista_abrir(&g_ctx_portada, DS_RECORDATORIOS, &it) != N0_OK) return 0;
+    while (g_rec.n < MAX_RECORDATORIOS) {
+        const char *t = 0, *cu = 0;
+        n0_id_t id = {0, 0};
+        uint8_t m = 0;
+        if (SV.lista_siguiente(&g_ctx_portada, it, &t, &cu, &id, &m) != N0_OK) break;
+        copiar(g_rec.texto[g_rec.n], MAX_REC_TEXTO, t);
+        copiar(g_rec.cuando[g_rec.n], sizeof(g_rec.cuando[0]), cu);
+        g_rec.hecho[g_rec.n] = (m == N0_MARCA_HECHO);
+        g_rec.n++;
+    }
+    SV.lista_cerrar(&g_ctx_portada, it);
+    return g_rec.n;
+}
+
+__attribute__((export_name("recordatorio_texto"))) const char *recordatorio_texto(int i) {
+    return (i >= 0 && i < g_rec.n) ? g_rec.texto[i] : 0;
+}
+__attribute__((export_name("recordatorio_cuando"))) const char *recordatorio_cuando(int i) {
+    return (i >= 0 && i < g_rec.n && g_rec.cuando[i][0]) ? g_rec.cuando[i] : 0;
+}
+__attribute__((export_name("recordatorio_hecho"))) int recordatorio_hecho(int i) {
+    return (i >= 0 && i < g_rec.n) ? g_rec.hecho[i] : 0;
 }
 
 // --- Lo que ve JavaScript ----------------------------------------------------
@@ -210,11 +281,7 @@ __attribute__((export_name("recibir"))) void recibir(int n) {
 // la pantalla, la lista, la barra y sus acciones.
 #define FPP_MOVIL (N0_MAX_NODOS - 16)
 
-static void fijar_fpp(void) {
-    int a = n0_activa(&LA);
-    if (a >= 0 && LA.apps[LA.pila[LA.n_pila - 1]].app == &n0_app_listas)
-        n0_listas_fijar_fpp(&LA.ctx[a], FPP_MOVIL);
-}
+static void fijar_fpp(void) { n0_apps_fijar_fpp(&LA, FPP_MOVIL); }
 
 __attribute__((export_name("pintar"))) void pintar(void) {
     n0_lienzo_init(&LZ, g_bits, ANCHO, g_alto);
@@ -229,6 +296,7 @@ __attribute__((export_name("arrancar"))) void arrancar(uint32_t device_id, int a
 
     n0_almacen_init(&AL, g_log, sizeof(g_log), device_id, dueno, g_valores, sizeof(g_valores));
     n0_almacen_activar(&AL);
+    n0_almacen_formato_instante(js_formato_instante);
 
     SV = N0_SERVICIOS_ALMACEN;
     SV.bateria = sv_bateria;

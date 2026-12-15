@@ -90,7 +90,17 @@ typedef struct {
     // COPIARLO a su arena. Guardar el puntero y seguir iterando hace que todas
     // las filas acaben enseñando el último texto leído, y es un fallo que no
     // se ve hasta que se mira la pantalla.
-    n0_err_t (*lista_siguiente)(n0_ctx_t *, void *it, const char **texto, n0_id_t *id, uint8_t *marca);
+    // `secundario` es el dato de debajo del texto cuando el conjunto lo tiene
+    // —la hora de un recordatorio— y se deja NULO cuando no. Quien no lo
+    // quiera pasa NULL, y quien lo pase tiene que tratar el NULO: una cadena
+    // vacía no es «sin hora», es una línea en blanco ocupando sitio.
+    //
+    // Va en la MISMA llamada y no en un servicio aparte a propósito: un
+    // «dame el secundario de la última fila» depende del estado escondido del
+    // iterador, y ese acoplamiento no se ve en la firma hasta que alguien
+    // llama en otro orden y recibe el dato de otra fila.
+    n0_err_t (*lista_siguiente)(n0_ctx_t *, void *it, const char **texto,
+                                const char **secundario, n0_id_t *id, uint8_t *marca);
     n0_err_t (*lista_cerrar)(n0_ctx_t *, void *it);
     n0_err_t (*marcar)(n0_ctx_t *, uint32_t ds, n0_id_t id, bool hecho);
     n0_err_t (*sync_estado)(n0_ctx_t *, n0_sync_estado_t *out);

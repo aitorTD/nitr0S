@@ -95,6 +95,17 @@ void n0_vista_init(n0_vista_t *v);
 int16_t n0_pantalla(n0_vista_t *v, const char *titulo);
 int16_t n0_lista(n0_vista_t *v, int16_t padre, int16_t sel, int16_t pagina, int16_t paginas,
                  n0_lista_modo_t modo);
+// Cómo se llama lo que hay en la lista, en plural: «Artículos»,
+// «Recordatorios». Lo dice la APP y no el renderizador, que es el arreglo de
+// un fallo pequeño y feo: el armazón del móvil llevaba «Artículos» escrito a
+// mano, así que la app de Tareas enseñaba sus recordatorios bajo un rótulo que
+// hablaba de la compra. Quien sabe qué hay dentro de una lista es quien la
+// llena.
+//
+// Opcional: sin rótulo, el renderizador decide, y una lista informativa no
+// necesita ninguno.
+void n0_lista_rotulo(n0_vista_t *v, int16_t lista, const char *rotulo);
+
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m);
 int16_t n0_kv(n0_vista_t *v, int16_t padre, const char *etiqueta, const char *valor);
 int16_t n0_texto(n0_vista_t *v, int16_t padre, const char *contenido, int16_t pagina, int16_t paginas);

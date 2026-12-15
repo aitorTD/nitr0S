@@ -428,7 +428,7 @@ footer[hidden] { display: none; }
         <span class="contador" id="rec-contador">0 pendientes</span>
       </div>
       <ul id="rec-lista"></ul>
-      <p class="vacio" id="rec-vacio">Todavía no hay app de recordatorios.</p>
+      <p class="vacio" id="rec-vacio">Nada apuntado. Se añaden desde la consola, o los dicta un agente.</p>
       <div class="pie">
         <span id="rec-prioridad">[SIN PENDIENTES]</span>
         <span id="rec-sync">Sync &mdash;</span>
@@ -546,7 +546,43 @@ const LISTA = { ABRE: 0, MARCA: 1 };
 let ap, mem;
 let cred = null, sincronizando = false;
 
-const imports = { env: { js_ahora_us: () => BigInt(Math.round(performance.now() * 1000)) } };
+// La hora de un recordatorio viene del servidor como segundos Unix, y pasarla
+// a algo que se lee necesita el huso horario. El navegador lo tiene y el
+// núcleo no, así que lo hace esta función y el núcleo solo dice «esto es un
+// instante, escríbelo».
+//
+// «hoy»/«mañana»/«ayer» en vez de la fecha cuando cae cerca: la portada se
+// mira de pasada, y «18 dic» hace pensar donde «mañana» no. La diferencia se
+// cuenta por DÍA DE CALENDARIO y no por horas, porque entre las 23:00 y la
+// 1:00 hay dos horas y un «mañana».
+function formatoInstante(segundos, ptr, cap) {
+  const d = new Date(Number(segundos) * 1000);
+  const dd = n => String(n).padStart(2, '0');
+  const hm = dd(d.getHours()) + ':' + dd(d.getMinutes());
+  const aMedianoche = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.round((aMedianoche(d) - aMedianoche(new Date())) / 86400000);
+  const dia = dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : dias === -1 ? 'ayer' : null;
+  const texto = dia ? dia + ' ' + hm : (d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hm);
+
+  // Se escribe en la memoria del wasm, truncando por BYTES y dejando sitio al
+  // cero final. Cortar a lo bruto partiría un carácter de varios bytes por la
+  // mitad, así que se va quitando por el final hasta que cabe.
+  const b = new Uint8Array(mem.buffer);
+  const cod = new TextEncoder();
+  let corto = texto;
+  let bytes = cod.encode(corto);
+  while (bytes.length + 1 > cap && corto.length > 0) {
+    corto = corto.slice(0, -1);
+    bytes = cod.encode(corto);
+  }
+  b.set(bytes, ptr);
+  b[ptr + bytes.length] = 0;
+}
+
+const imports = { env: {
+  js_ahora_us: () => BigInt(Math.round(performance.now() * 1000)),
+  js_formato_instante: formatoInstante,
+} };
 
 const $ = id => document.getElementById(id);
 
@@ -682,7 +718,10 @@ function pintarLista(idx, dentro) {
   if (modo === LISTA.MARCA) {
     const hechas = ns.filter(h => ap.v_marca(h) === MARCA.HECHO).length;
     const barra = elem('div', 'seccion');
-    barra.appendChild(elem('span', 'rotulo', 'Artículos'));
+    // Cómo se llama lo que hay dentro lo dice la APP, en el nodo de la lista.
+    // Aquí estaba escrito «Artículos» a mano, y por eso la app de Tareas
+    // enseñaba sus recordatorios bajo un rótulo que hablaba de la compra.
+    barra.appendChild(elem('span', 'rotulo', cadena(ap.v_a(idx)) || 'Elementos'));
     barra.appendChild(elem('span', 'contador',
       '[PENDIENTES: ' + (ns.length - hechas) + '/' + ns.length + ']'));
     dentro.appendChild(barra);
@@ -1024,11 +1063,28 @@ function trasPulsar() {
 // Un elemento con dos trabajos que son el mismo trabajo: ni hace falta
 // explicar qué botón sincroniza, ni hay dos sitios que puedan discrepar.
 function pintarRecordatorios() {
-  // La maqueta enseña dos recordatorios de ejemplo. Aquí la tarjeta está pero
-  // va vacía: todavía no hay app de recordatorios ni conjunto de datos, y
-  // pintar dos inventados sería enseñar como pendiente algo que nadie ha
-  // apuntado. Cuando la app exista, sus pendientes entran por aquí.
+  // Los datos de verdad, por el mismo servicio y el mismo conjunto de datos
+  // que usa la app de Tareas. Durante un tiempo esto fue «const items = []»
+  // con una nota explicando que todavía no había app: la nota era honesta,
+  // pero la tarjeta llevaba meses enseñando un hueco en la portada mientras
+  // los recordatorios SÍ se escribían desde la consola y desde el agente.
+  //
+  // Los pendientes primero, y entre ellos los que tienen hora antes que los
+  // que no: la portada se mira de pasada y lo que vence es lo que hay que ver.
+  // El orden lo decide la portada y no el almacén, porque es una decisión de
+  // esta pantalla y la app de Tareas los quiere en el orden en que están.
   const items = [];
+  const cuantos = ap.recordatorios_releer();
+  for (let i = 0; i < cuantos; i++) {
+    items.push({
+      texto: cadena(ap.recordatorio_texto(i)),
+      hora: cadena(ap.recordatorio_cuando(i)),
+      hecho: !!ap.recordatorio_hecho(i),
+    });
+  }
+  items.sort((a, b) =>
+    (a.hecho - b.hecho) || ((a.hora ? 0 : 1) - (b.hora ? 0 : 1)) ||
+    a.hora.localeCompare(b.hora));
   const lista = $('rec-lista');
   lista.replaceChildren();
   for (const r of items) {
