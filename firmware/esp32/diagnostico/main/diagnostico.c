@@ -68,6 +68,45 @@ static void leer_todas(int *dst) {
     }
 }
 
+// --- El mapa de reposo: qué nivel tiene cada pata sin tocar nada -------------
+//
+// Esto faltaba, y es lo que más estrecha la búsqueda. Una línea de I2C con su
+// resistencia externa se queda ALTA y viene en pareja; una pata a masa se
+// queda BAJA; y una que flota da niveles distintos en lecturas seguidas.
+//
+// Se mide tres veces para separar lo estable de lo que flota, porque una sola
+// lectura de una pata al aire da un valor cualquiera y parece un dato.
+static void mapa_en_reposo(void) {
+    printf("\n=== NIVEL EN REPOSO DE CADA PATA (sin tocar nada) ===\n");
+    printf("alta = 1 estable (¿resistencia externa? candidata a I2C)\n");
+    printf("baja = 0 estable (¿a masa, o algo tirando de ella?)\n");
+    printf("flota = cambia entre lecturas: no hay nada conectado\n\n");
+
+    char altas[128] = {0}, bajas[128] = {0}, flotan[128] = {0};
+    int na = 0, nb = 0, nf = 0;
+    for (int g = 0; g < N_GPIO; g++) {
+        if (pata_prohibida(g)) continue;
+        int a = gpio_get_level(g);
+        vTaskDelay(pdMS_TO_TICKS(2));
+        int b = gpio_get_level(g);
+        vTaskDelay(pdMS_TO_TICKS(2));
+        int c = gpio_get_level(g);
+        char *dst; int *n;
+        if (a != b || b != c)      { dst = flotan; n = &nf; }
+        else if (a)                { dst = altas;  n = &na; }
+        else                       { dst = bajas;  n = &nb; }
+        int usado = 0;
+        while (dst[usado]) usado++;
+        snprintf(dst + usado, 128 - usado, "%s%d", *n ? "," : "", g);
+        (*n)++;
+    }
+    printf("  altas (%d): %s\n", na, altas);
+    printf("  bajas (%d): %s\n", nb, bajas);
+    printf("  flotan (%d): %s\n", nf, flotan);
+    printf("\n  Las ALTAS son las interesantes: ahí hay algo conectado con su\n");
+    printf("  resistencia. El I2C son dos de ellas.\n");
+}
+
 // --- 1 y 2: los botones ------------------------------------------------------
 
 static void mapa_de_botones(adc_oneshot_unit_handle_t adc) {
@@ -219,6 +258,7 @@ void app_main(void) {
         adc_oneshot_chan_cfg_t ccfg = { .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT };
         for (int c = 0; c <= 9; c++) adc_oneshot_config_channel(adc, c, &ccfg);
     }
+    mapa_en_reposo();
     mapa_de_botones(adc);
 
     printf("\n=== I2C: buscando en parejas de patas plausibles ===\n");
