@@ -38,28 +38,38 @@ idf.py set-target esp32s3
 idf.py build
 ```
 
-Eso deja `build/nitr0s_diagnostico.bin`. **No se usa `idf.py flash`**, que
-escribiría en la ranura activa y se llevaría por delante el firmware de
-fábrica. Se escribe a mano en la ranura libre:
+Eso deja `build/nitr0s_diagnostico.bin`, unos 208 KB: el 3 % de la ranura.
+
+**No se usa `idf.py flash`.** Escribiría el gestor de arranque, la tabla de
+particiones y la aplicación en la ranura activa, y las tres cosas están
+prohibidas aquí: el gestor es el único fallo del que no se vuelve, la tabla ya
+es la correcta en el aparato, y la ranura activa tiene el firmware de fábrica.
+
+Se escriben **dos cosas y nada más**:
 
 ```sh
-# 1. A app1, que está vacía. Esto NO cambia lo que arranca.
+# 1. La aplicación, a app1, que está vacía. Esto NO cambia lo que arranca:
+#    después de este paso el aparato sigue arrancando el firmware de fábrica.
 esptool --port <puerto> write-flash 0x7f0000 build/nitr0s_diagnostico.bin
 
-# 2. Y ahora sí, decirle al gestor de arranque que arranque app1.
-#    (otadata nuevo; ver abajo)
+# 2. Y ahora sí, el interruptor.
+python3 ../../herramientas/otadata.py 1 > otadata-app1.bin
+esptool --port <puerto> write-flash 0xe000 otadata-app1.bin
 ```
 
-**La marcha atrás es un fichero de 8 KB.** `otadata.bin` del respaldo es el
-estado de fábrica, el que dice «arranca app0»:
+### La marcha atrás es un fichero de 8 KB
 
 ```sh
-esptool --port <puerto> write-flash 0xe000 otadata.bin
+esptool --port <puerto> write-flash 0xe000 otadata.bin   # el del respaldo
 ```
 
-Con eso el aparato vuelve a ser el de la caja, con su firmware intacto en
-`app0`, que nunca se tocó. Esa es toda la razón por la que el volcado del
-paso 11 no era negociable.
+Vuelve a arrancar `app0`, que nunca se tocó. Esa es toda la razón por la que
+el volcado del paso 11 no era negociable.
+
+Y si el respaldo no estuviera a mano, `herramientas/otadata.py 0` genera el
+mismo fichero: se comprobó que sale **byte a byte igual** al que tiene el
+aparato (seq 3, crc `0xed4a5011`). Esa comprobación está dentro del programa y
+se niega a escribir si algún día deja de cuadrar.
 
 ## Reglas que no se discuten
 
@@ -73,7 +83,18 @@ paso 11 no era negociable.
 
 ## Estado
 
-**Escrito y sin compilar.** No hay ESP-IDF instalado todavía, así que estas
-220 líneas no han pasado por un compilador ni se han ejecutado en el aparato.
-Lo que afirman de la unidad —las patas prohibidas, los 8 MB de PSRAM, la tabla
-de particiones— sí está medido; lo que hace el programa, no.
+**Compila. No se ha ejecutado nunca en el aparato.**
+
+Compilado con ESP-IDF v6.1 para esp32s3: 208 160 bytes, y la tabla de
+particiones que genera es idéntica partición por partición a la leída del
+aparato. Compilar cazó tres fallos que cada uno habría costado un viaje:
+
+1. ESP-IDF supone **2 MB de flash** por defecto y la tabla de fábrica no cabe.
+2. En IDF v6 los drivers están **separados en componentes**: `driver/gpio.h`
+   lo da `esp_driver_gpio`, no `driver`.
+3. Faltaba `spi_flash` para `esp_flash.h`.
+
+Lo que sigue sin comprobarse es lo único que no se puede comprobar sin el
+aparato: que las patas que mira sean las correctas, que el I2C esté en alguna
+de las parejas que prueba, y que no haya una pata prohibida de más. Para eso
+hay que enchufarlo.

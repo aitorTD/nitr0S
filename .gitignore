@@ -20,3 +20,9 @@ provision.json
 # y nube), pero NO aquí: llevan la MAC y el resumen de eFuses de TU unidad, y
 # este repositorio es público. Guárdalos fuera.
 /informes-aparato/
+
+# Construcción del firmware del ESP32
+/firmware/esp32/*/build/
+/firmware/esp32/*/sdkconfig
+/firmware/esp32/*/sdkconfig.old
+/firmware/esp32/*/dependencies.lock
