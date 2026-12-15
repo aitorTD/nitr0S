@@ -125,7 +125,17 @@ for c in espefuse espefuse.py; do command -v "$c" >/dev/null 2>&1 && { ESPEFUSE=
 if [ -z "$ESPTOOL" ]; then
     titulo "9 y 10. esptool"
     di "No está instalado. Se instala sin tocar el aparato:"
-    di "    pipx install esptool      # o: python3 -m pip install --user esptool"
+    di "    brew install esptool"
+    di ""
+    di "En un Mac con Homebrew, «pip install --user» NO funciona: lo corta la"
+    di "PEP 668 («externally-managed-environment»), y pipx tampoco viene de"
+    di "serie. La fórmula de brew trae esptool y espefuse ya en el PATH, que es"
+    di "lo que este guion busca."
+    di ""
+    di "Sin Homebrew, un entorno virtual y luego ejecutarlos por su ruta:"
+    di "    python3 -m venv ~/.venvs/esptool"
+    di "    ~/.venvs/esptool/bin/pip install esptool"
+    di "    export PATH=\"$HOME/.venvs/esptool/bin:$PATH\"   # para que este guion los vea"
     di ""
     di "Los pasos 9 y 10 quedan pendientes. El 10 —los eFuses— es el sí o no"
     di "del primer día, así que conviene no dejarlo para mañana."
@@ -135,13 +145,20 @@ else
     di "tierra mientras se reinicia. Si falla, prueba cada botón y cada pareja"
     di "plausible mientras lo conectas (paso 9 del brief)."
     di ""
-    for sub in chip_id flash_id; do
-        di "--- $ESPTOOL $sub"
-        if [ -n "$PUERTO" ]; then
-            "$ESPTOOL" --port "$PUERTO" "$sub" 2>&1 | tee -a "$INF" >&3
-        else
-            "$ESPTOOL" "$sub" 2>&1 | tee -a "$INF" >&3
-        fi
+    # esptool 5 renombró los subcomandos a guion medio y dejó el guion bajo
+    # como alias con aviso de obsoleto. Se usa el nuevo y se cae al viejo, para
+    # que esto valga igual en un Mac con la fórmula de brew (5.x) y en una
+    # instalación antigua (4.x).
+    for par in "chip-id chip_id" "flash-id flash_id"; do
+        nuevo_sub="${par% *}"; viejo_sub="${par#* }"
+        di "--- $ESPTOOL $nuevo_sub"
+        if [ -n "$PUERTO" ]; then set -- --port "$PUERTO"; else set --; fi
+        SALIDA_SUB="$("$ESPTOOL" "$@" "$nuevo_sub" 2>&1)"
+        case "$SALIDA_SUB" in
+            *"invalid choice"*|*"unrecognized arguments"*|*"No such command"*)
+                SALIDA_SUB="$("$ESPTOOL" "$@" "$viejo_sub" 2>&1)" ;;
+        esac
+        printf '%s\n' "$SALIDA_SUB" | tee -a "$INF" >&3
     done
 
     titulo "10. Los eFuses — EL SÍ O NO DEL PRIMER DÍA"
@@ -178,7 +195,7 @@ fi
 # --- Lo que viene después, dicho aquí para que no se salte -------------------
 titulo "Lo siguiente, y en este orden"
 di "11. La COPIA de la flash, que es el último paso reversible:"
-di "      ${ESPTOOL:-esptool} --port \"${PUERTO:-/dev/cu.usbmodemXXX}\" read_flash 0 <tamaño_real> fabrica.bin"
+di "      ${ESPTOOL:-esptool} --port \"${PUERTO:-/dev/cu.usbmodemXXX}\" read-flash 0 <tamaño_real> fabrica.bin"
 di "    Dos veces, a dos velocidades, y comparar SHA-256. Si los dos volcados"
 di "    no coinciden, el contacto pogo no es fiable: parar y arreglarlo. Una"
 di "    copia corrupta es peor que no tener copia, porque da falsa confianza."
