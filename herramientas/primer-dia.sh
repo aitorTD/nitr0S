@@ -93,7 +93,38 @@ $IOREG"
         di "Identificador de producto:"
         printf '%s\n' "${PID:-    (no se ha podido leer)}" | sed 's/^/    /' | tee -a "$INF" >&3
 
-        if [ -z "$PUERTOS" ]; then
+        # ¿Está haciendo de DISCO? Es el caso que explica «Espressif enumerado
+        # y ningún puerto serie», y resultó ser el de este aparato: el firmware
+        # de fábrica monta la microSD por USB. Un volumen FAT sin etiqueta sale
+        # en el Finder como «NO NAME».
+        VOLS=""
+        if command -v diskutil >/dev/null 2>&1; then
+            VOLS="$(diskutil list external 2>&1)"
+            printf '%s\n' "$VOLS" >> "$INF"
+        fi
+        if printf '%s' "$VOLS" | grep -qiE '/dev/disk'; then
+            di ""
+            di "*** Y ESTÁ HACIENDO DE DISCO. ***"
+            di ""
+            printf '%s\n' "$VOLS" | sed 's/^/    /' | tee -a "$INF" >&3
+            di ""
+            di "El aparato expone almacenamiento masivo por USB: casi seguro la"
+            di "microSD. Eso responde solo una pregunta que venía con"
+            di "consecuencias grandes —si hay que sacar la tarjeta a mano para"
+            di "poner datos, la historia de sincronización se cae—, y además"
+            di "deja el camino de recuperación por SD al alcance de un copiar"
+            di "y pegar."
+            di ""
+            di "Lo primero es MIRAR, no escribir:"
+            di "    ls -la /Volumes/*/"
+            di "    diskutil info /dev/diskN          # tamaño: dice si es la SD"
+            di ""
+            di "Y copiar lo que haya a un sitio seguro antes de tocarlo. Puede"
+            di "llevar datos de fábrica que no estén en ningún otro sitio."
+            di ""
+            di "Esto NO es el modo descarga, así que los pasos 9 y 10 siguen"
+            di "pendientes: para esos hace falta que enumere como puerto serie."
+        elif [ -z "$PUERTOS" ]; then
             di ""
             di "*** PERO NO HAY PUERTO SERIE. ***"
             di ""
