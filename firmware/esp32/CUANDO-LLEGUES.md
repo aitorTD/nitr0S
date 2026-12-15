@@ -88,16 +88,40 @@ mapa de patas **saca las pantallas por el puerto serie** en vez de por la
 tinta: el mismo renderizador, la misma tipografía, las mismas maquetas y los
 datos de verdad bajados del servidor.
 
+**Ya está compilado con ESP-IDF v6.1 de verdad, no solo revisado.** La
+compilación enlaza, son 1 078 972 bytes de imagen y deja 90 678 bytes de
+memoria libres. Un solo comando hace las dos cosas:
+
+```sh
+herramientas/aparato.sh nitr0s          # compila y graba en app1
+```
+
+o a mano, si prefieres ver cada paso:
+
 ```sh
 cd firmware/esp32/nitr0s
 idf.py set-target esp32s3
 idf.py build
 ```
 
-Y se graba igual que el diagnóstico, en `app1`, con el mismo interruptor de
-`otadata` (sección 3.2). La primera vez pedirá por la consola el `device_id`,
-el secreto, el wifi y la URL del servidor; eso se guarda en NVS, **no en la
-tarjeta**, y no vuelve a preguntarlo.
+Se graba en `app1`, con el mismo interruptor de `otadata` (sección 3.2). La
+primera vez pedirá por la consola el `device_id`, el secreto, el wifi y la URL
+del servidor; eso se guarda en NVS, **no en la tarjeta**, y no vuelve a
+preguntarlo.
+
+**Las dos líneas que hay que mirar en el arranque**, porque la memoria va
+justa y es lo único que no se ha podido probar sin el aparato:
+
+```
+nitr0s: arranque: encendido, 90678 B de montón
+nitr0s: montón: 41234 libres, mínimo histórico 38120
+```
+
+La segunda sale después de cada sincronización, y ese «mínimo histórico» es el
+suelo del momento más caro de todo el firmware: radio y TLS a la vez. Si
+aparece por debajo de unos 10 000, o si ves `sin memoria para el lienzo`,
+dímelo con el número: significa que hay que bajar otra cosa, y el sitio por
+donde se baja está escrito en `firmware/esp32/README.md`.
 
 Lo que verás por la consola en cada refresco: la pantalla en bloques de 8×16,
 para mirarla de un vistazo, y además la pantalla exacta en base64. Para verla
