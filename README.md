@@ -25,7 +25,7 @@ No es una maqueta: el de la izquierda lo pinta el mismo C que acabará en el apa
 | Servidor y consola (Go) | Raspberry Pi 3 | **funciona, desplegado** |
 | App del móvil | iPhone, como app instalable | **funciona** |
 | API para agentes | la misma Pi | **funciona** |
-| Firmware en el ESP32-S3 | Xteink X4 Classic | **pendiente del aparato** |
+| Firmware en el ESP32-S3 | Xteink X4 Classic | **escrito; falta el driver del panel** |
 
 ---
 
@@ -170,9 +170,10 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 
 Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 
-- **El firmware en el aparato.** Todo lo demás existe para que ese día sea portar y medir.
+- **El driver del panel**, y con él el mapa de patas del que depende. Es lo único que le queda al firmware del aparato: la capa de ESP32 está escrita entera —botones, reloj, registro en flash, NVS, wifi, sueño— y mientras no haya panel, las pantallas salen por el puerto serie, con el mismo renderizador y los datos de verdad. Lo de encontrar las patas tiene dos caminos preparados, uno de ellos sin tocar el aparato.
+- **El medidor de batería.** Cuelga del I2C y tampoco se sabe en qué patas. El aparato dice «sin lectura» en vez de inventarse un 100%, que es justo lo que impediría notar que la batería se está yendo.
 - **Cuatro de las ocho apps**: Noticias, Horario, Clima y Pomodoro. Se abren y lo dicen.
-- **La hora de un recordatorio se enseña tal cual viene.** La escribe la consola y el aparato la pinta sin interpretarla: no sabe todavía que «hoy 21:30» ya pasó, así que no puede marcarla como vencida por su cuenta.
+- **Un recordatorio vencido no se marca solo.** La hora sí se interpreta —sale como «hoy 09:00» o «ayer 21:30», en el huso de quien mira—, pero nadie le pone todavía una marca por haber pasado.
 - **La captura del móvil de más arriba es de antes de que Tareas existiera**, y por eso su tarjeta de recordatorios sale vacía.
 ---
 
