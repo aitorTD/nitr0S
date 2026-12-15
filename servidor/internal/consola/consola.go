@@ -656,7 +656,10 @@ func (c *Consola) recordatorios(w http.ResponseWriter, r *http.Request) {
 // --- Escribir recordatorios desde la consola ---------------------------------
 //
 // La hora se escribe aquí y no en el aparato por la misma razón que el texto:
-// solo la consola tiene teclado. El aparato pondrá el «hecho» cuando sepa
+// aquí hay teclado de verdad. (Antes esto decía «solo la consola tiene
+// teclado»; el aparato va a tener uno, acotado al apaño de añadir algo corto,
+// y la razón pasa a ser la comodidad y no la imposibilidad. Ver
+// diseno/teclado-en-el-aparato.md.) El aparato pondrá el «hecho» cuando sepa
 // pintarlos; hasta entonces también se marca aquí, porque si no, lo que
 // escriba un agente no lo puede completar nadie.
 

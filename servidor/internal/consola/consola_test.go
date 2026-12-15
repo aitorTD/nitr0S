@@ -369,7 +369,7 @@ func TestLaListaVaEnUnaSolaColumna(t *testing.T) {
 
 // --- Recordatorios desde la web ----------------------------------------------
 //
-// Se escriben aquí porque solo la consola tiene teclado, que es la misma razón
+// Se escriben aquí porque aquí hay teclado de verdad, que es la misma razón
 // por la que el texto de la compra se escribe aquí. Y se marcan aquí mientras
 // el aparato no sepa pintarlos: si no, lo que escriba un agente no lo podría
 // completar nadie.

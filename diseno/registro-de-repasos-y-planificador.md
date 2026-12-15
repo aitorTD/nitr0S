@@ -176,7 +176,7 @@ Esto acota T0 sin decidirlo: **el algoritmo que se elija tendrá que poder expre
 
 Aquí había un conflicto real entre dos decisiones ya tomadas del brief, y conviene dejar resuelto el mecanismo.
 
-Los bancos son **del servidor** y los repasos son **del aparato**, de un solo sentido y sin fusión. Pero un reinicio de progreso lo decide la consola, que es quien tiene el teclado y quien ve que la respuesta correcta ha cambiado. Si la consola escribiera un evento en el registro de repasos, estaría escribiendo en un flujo que no le pertenece, y la propiedad del estado dejaría de valer.
+Los bancos son **del servidor** y los repasos son **del aparato**, de un solo sentido y sin fusión. Pero un reinicio de progreso lo decide la consola, que es quien ve que la respuesta correcta ha cambiado —y quien tiene sitio para mirar el banco entero antes de tirar un historial—. Si la consola escribiera un evento en el registro de repasos, estaría escribiendo en un flujo que no le pertenece, y la propiedad del estado dejaría de valer.
 
 La salida no cuesta nada y mantiene las dos reglas intactas:
 

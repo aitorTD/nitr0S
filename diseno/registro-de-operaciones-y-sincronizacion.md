@@ -211,7 +211,7 @@ El presupuesto pertenece a este documento y su aplicación al árbitro de sueño
 
 | Entidad | `owner` | Clase | Nota |
 | --- | --- | --- | --- |
-| Lista (nombre, orden) | `shared` | C2 | «Existe y se llama así» quiere autoridad de la consola, que es la que tiene teclado |
+| Lista (nombre, orden) | `shared` | C2 | «Existe y se llama así» quiere autoridad de la consola, que es donde se escribe con comodidad y donde se ve la lista entera. **Antes aquí ponía «la que tiene teclado», y eso dejó de ser verdad**: ver [teclado-en-el-aparato.md](teclado-en-el-aparato.md). La regla no cambia; cambia su razón |
 | Ítem de lista | `shared` | C2 | «Hecho / no hecho» quiere autoridad del aparato |
 | Catálogo de ítems frecuentes | `device` | — | **Derivado** del historial local, no se sincroniza. Frecuencia y recencia son del aparato |
 | Banco de preguntas | `server` | C1 | Se reemplaza entero, direccionado por hash |

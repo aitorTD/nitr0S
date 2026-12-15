@@ -139,7 +139,7 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 | `firmware/sim/` | Simulador de escritorio: el mismo núcleo, sacado a PBM. |
 | `firmware/wasm/` | El núcleo compilado a WebAssembly y el armazón del móvil. |
 | `servidor/` | Servidor de sincronización, consola web y API de agentes (Go, sin cgo). |
-| `diseno/` | Los documentos de diseño: formato de operaciones, API del agente, planificador de repasos, las ocho apps. |
+| `diseno/` | Los documentos de diseño: formato de operaciones, API del agente, planificador de repasos, las ocho apps, y el **dossier de hardware** con lo medido en la unidad. |
 | `despliegue/` | Guiones y servicio systemd para la Pi. |
 | `herramientas/` | Generador de fuentes de mapa de bits y conversor de PBM a PNG. |
 
