@@ -28,6 +28,15 @@ import zlib
 # los demás.
 REALES = [(3, 0xED4A5011), (2, 0x55F63774)]
 
+# El estado que fábrica escribe en sus dos copias: ESP_OTA_IMG_VALID.
+#
+# Se puso a mano tras MIRAR el otadata real, no de memoria. El primer intento
+# dejaba el campo a 0xffffffff («sin definir»), que con el rollback desactivado
+# también habría arrancado —pero habría arrancado por suerte, y si algún día se
+# activa el rollback, una imagen «sin definir» pide confirmación o se deshace.
+# Igual que fábrica es la opción que no depende de una opción de compilación.
+IMG_VALID = 0x00000002
+
 SECTOR = 0x1000
 
 
@@ -58,7 +67,7 @@ def otadata(ranura: int) -> bytes:
     entrada = (
         struct.pack("<I", seq)        # secuencia
         + b"\xff" * 20                # etiqueta, sin usar
-        + struct.pack("<I", 0xFFFFFFFF)  # estado: sin marcar, el que usa fábrica
+        + struct.pack("<I", IMG_VALID)   # estado
         + struct.pack("<I", crc_de(seq))
     )
     assert len(entrada) == 32
