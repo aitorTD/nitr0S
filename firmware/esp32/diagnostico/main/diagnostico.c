@@ -1,0 +1,220 @@
+// ROM de diagnóstico: el PRIMER firmware propio que corre en el aparato.
+//
+// No es nitr0S. El brief (§15, paso 14) lo dice en una línea: «el primer
+// firmware propio es una ROM de diagnóstico, no nitr0S», y la razón es que
+// nitr0S no se puede escribir sin saber a qué pata va cada cosa, y eso no está
+// escrito en ningún sitio. El volcado de fábrica no lo dice: los números de
+// pata se compilan como enteros, no como cadenas.
+//
+// Lo que descubre, por orden de lo que bloquea:
+//
+//   1. El mapa de GPIO EN VIVO. Imprime qué patas cambian de nivel mientras se
+//      pulsa cada botón por separado. De ahí sale el mapa real de botones y,
+//      de paso, qué líneas tienen capacidad RTC (<= GPIO21), que es lo que
+//      decide qué puede despertar al aparato.
+//   2. Los canales ADC. Sabemos por el fichero de ajustes de fábrica que los
+//      botones van por ESCALERA DE RESISTENCIAS —adcBACK 3580, adcOK 2728,
+//      adcUP 1514, adcDOWN 0— así que probablemente NO haya un GPIO por botón
+//      y lo que hay que encontrar es el canal.
+//   3. Qué hay en el bus I2C. El brief espera un BM8563 en 0x51, un CW2017
+//      hacia 0x62 y un QMI8658 en 0x6A o 0x6B, pero ninguno de los tres
+//      aparece en las cadenas del firmware de fábrica, así que son hipótesis.
+//   4. Los tamaños de verdad: chip, flash y PSRAM.
+//
+// Todo por la CONSOLA SERIE. El brief decía «puede que no haya consola» y por
+// eso pedía escribir los hallazgos en la tarjeta; resulta que el aparato habla
+// USB-Serial/JTAG por los pines pogo, así que hay consola y este programa
+// puede ser diez veces más simple. Escribir en la SD exige antes saber a qué
+// patas va la SD, que es justo una de las cosas que venimos a averiguar.
+
+#include <stdio.h>
+#include <string.h>
+#include <inttypes.h>
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "driver/gpio.h"
+#include "driver/i2c_master.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_chip_info.h"
+#include "esp_flash.h"
+#include "esp_psram.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+
+// --- Qué patas NO se tocan ---------------------------------------------------
+//
+// Esta lista es la diferencia entre un diagnóstico y un reinicio en bucle.
+//
+//   26..32  SPI de la flash. Tocarlas cuelga el chip al instante, porque el
+//           código se está ejecutando DESDE ahí.
+//   33..37  las usa la PSRAM, y este aparato lleva 8 MB (eFuse PSRAM_CAP=8M).
+//           Además el eFuse PIN_POWER_SELECTION las deja en VDD_SPI.
+//   19,20   D- y D+ del USB. Son por donde está saliendo esta consola.
+static bool pata_prohibida(int g) {
+    if (g >= 26 && g <= 37) return true;
+    if (g == 19 || g == 20) return true;
+    return false;
+}
+
+#define N_GPIO 46  // el ESP32-S3 llega a GPIO45, más GPIO46 de solo entrada
+
+static int nivel_de[N_GPIO];
+
+static void leer_todas(int *dst) {
+    for (int g = 0; g < N_GPIO; g++) {
+        dst[g] = pata_prohibida(g) ? -1 : gpio_get_level(g);
+    }
+}
+
+// --- 1 y 2: los botones ------------------------------------------------------
+
+static void mapa_de_botones(adc_oneshot_unit_handle_t adc) {
+    printf("\n=== BOTONES: pulsa UNO y suéltalo. 30 segundos. ===\n");
+    printf("Se imprime cualquier pata o canal que cambie.\n\n");
+
+    leer_todas(nivel_de);
+
+    // Línea base de los canales ADC. En el S3, ADC1 son GPIO1..GPIO10.
+    int base_adc[11];
+    for (int c = 0; c <= 9; c++) {
+        base_adc[c] = -1;
+        adc_oneshot_read(adc, c, &base_adc[c]);
+    }
+
+    int64_t fin = esp_timer_get_time() + 30LL * 1000 * 1000;
+    while (esp_timer_get_time() < fin) {
+        int ahora[N_GPIO];
+        leer_todas(ahora);
+        for (int g = 0; g < N_GPIO; g++) {
+            if (ahora[g] >= 0 && ahora[g] != nivel_de[g]) {
+                printf("  GPIO%-2d  %d -> %d   %s\n", g, nivel_de[g], ahora[g],
+                       g <= 21 ? "(capaz de RTC: puede despertar)" : "");
+                nivel_de[g] = ahora[g];
+            }
+        }
+        for (int c = 0; c <= 9; c++) {
+            int v = -1;
+            if (adc_oneshot_read(adc, c, &v) != ESP_OK) continue;
+            // 200 cuentas de margen: el ruido de un ADC en reposo es mucho
+            // menor, y los escalones de fábrica están separados por más de
+            // 1200 (3580 / 2728 / 1514 / 0).
+            if (base_adc[c] >= 0 && (v - base_adc[c] > 200 || base_adc[c] - v > 200)) {
+                printf("  ADC1 canal %d (GPIO%d)  %d -> %d\n", c, c + 1, base_adc[c], v);
+                base_adc[c] = v;
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    printf("\nFin de los 30 segundos.\n");
+}
+
+// --- 3: el bus I2C -----------------------------------------------------------
+//
+// No se sabe por qué patas va, así que se prueban parejas. Se empieza por las
+// que ESP-IDF usa de ejemplo y las que suelen traer estas placas.
+static void buscar_i2c(int sda, int scl) {
+    i2c_master_bus_config_t cfg = {
+        .i2c_port = -1,
+        .sda_io_num = sda,
+        .scl_io_num = scl,
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+    i2c_master_bus_handle_t bus;
+    if (i2c_new_master_bus(&cfg, &bus) != ESP_OK) return;
+
+    int encontrados = 0;
+    for (uint8_t dir = 0x08; dir < 0x78; dir++) {
+        if (i2c_master_probe(bus, dir, 50) == ESP_OK) {
+            const char *pista = "";
+            if (dir == 0x51) pista = "  <- podría ser el BM8563 (reloj)";
+            if (dir == 0x62) pista = "  <- podría ser el CW2017 (batería)";
+            if (dir == 0x6a || dir == 0x6b) pista = "  <- podría ser el QMI8658 (IMU)";
+            printf("  SDA=%d SCL=%d: responde 0x%02x%s\n", sda, scl, dir, pista);
+            encontrados++;
+        }
+    }
+    if (encontrados) printf("  (en SDA=%d SCL=%d hay %d)\n", sda, scl, encontrados);
+    i2c_del_master_bus(bus);
+}
+
+// --- 4: lo que el chip dice de sí mismo --------------------------------------
+
+static void quien_soy(void) {
+    esp_chip_info_t info;
+    esp_chip_info(&info);
+    printf("\n=== EL CHIP ===\n");
+    printf("  núcleos: %d   revisión: v%d.%d\n",
+           info.cores, info.revision / 100, info.revision % 100);
+    printf("  WiFi:%s%s%s\n",
+           (info.features & CHIP_FEATURE_WIFI_BGN) ? " 802.11bgn" : "",
+           (info.features & CHIP_FEATURE_BLE) ? " BLE" : "",
+           (info.features & CHIP_FEATURE_BT) ? " BT" : "");
+
+    uint32_t flash = 0;
+    if (esp_flash_get_size(NULL, &flash) == ESP_OK) {
+        printf("  flash: %" PRIu32 " bytes (%" PRIu32 " MB)\n", flash, flash / (1024 * 1024));
+    }
+#if CONFIG_SPIRAM
+    printf("  PSRAM: %u bytes (%u MB)\n",
+           (unsigned)esp_psram_get_size(), (unsigned)(esp_psram_get_size() / (1024 * 1024)));
+#else
+    printf("  PSRAM: no compilada en esta imagen\n");
+#endif
+    printf("  motivo del arranque: %d\n", (int)esp_reset_reason());
+}
+
+void app_main(void) {
+    // Un respiro para que dé tiempo a abrir el monitor y no perderse la salida.
+    vTaskDelay(pdMS_TO_TICKS(1500));
+
+    printf("\n\n");
+    printf("========================================\n");
+    printf(" nitr0S - ROM de diagnóstico\n");
+    printf(" NO escribe nada. Solo mira y cuenta.\n");
+    printf("========================================\n");
+
+    quien_soy();
+
+    printf("\n=== I2C: buscando en parejas de patas plausibles ===\n");
+    static const int parejas[][2] = {
+        {8, 9}, {9, 8}, {1, 2}, {2, 1}, {4, 5}, {5, 4},
+        {10, 11}, {11, 10}, {17, 18}, {18, 17}, {41, 42}, {42, 41},
+    };
+    for (unsigned i = 0; i < sizeof(parejas) / sizeof(parejas[0]); i++) {
+        buscar_i2c(parejas[i][0], parejas[i][1]);
+    }
+    printf("(si no ha salido nada, el bus va por otras patas o está sin alimentar)\n");
+
+    // Todas las patas permitidas como entrada, sin resistencias: es la forma
+    // menos invasiva de mirar. Poner un pull-up donde hay algo conectado puede
+    // cambiar justo lo que se quiere medir.
+    for (int g = 0; g < N_GPIO; g++) {
+        if (pata_prohibida(g)) continue;
+        gpio_config_t c = {
+            .pin_bit_mask = 1ULL << g,
+            .mode = GPIO_MODE_INPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        gpio_config(&c);
+    }
+
+    adc_oneshot_unit_handle_t adc = NULL;
+    adc_oneshot_unit_init_cfg_t acfg = { .unit_id = ADC_UNIT_1 };
+    if (adc_oneshot_new_unit(&acfg, &adc) == ESP_OK) {
+        adc_oneshot_chan_cfg_t ccfg = { .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT };
+        for (int c = 0; c <= 9; c++) adc_oneshot_config_channel(adc, c, &ccfg);
+    }
+
+    mapa_de_botones(adc);
+
+    printf("\n=== Listo. Copia TODO lo de arriba. ===\n");
+    printf("Para volver al firmware de fábrica:\n");
+    printf("  esptool --port <puerto> write-flash 0xe000 otadata.bin\n");
+
+    while (1) vTaskDelay(pdMS_TO_TICKS(1000));
+}

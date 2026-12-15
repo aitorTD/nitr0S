@@ -1,0 +1,20 @@
+# La consola sale por el USB-Serial/JTAG de los pines pogo, no por un UART:
+# es por donde entramos y es la única que hay.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# La PSRAM se enciende para poder MEDIRLA. El aparato lleva 8 MB según su
+# propio eFuse, y conviene que el diagnóstico lo confirme ejecutándose.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# La tabla de particiones ES la de fábrica, copiada del volcado. No se inventa
+# ninguna: si esta imagen trajera su propia tabla y se escribiera, se perdería
+# el mapa real y con él la ranura de fábrica.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="particiones-fabrica.csv"
+
+# Sin anti-rollback y sin bootloader nuevo. La regla del brief, dicha una vez:
+# NUNCA actualizar el bootloader por OTA, porque es el único fallo del que no
+# se vuelve.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=n
