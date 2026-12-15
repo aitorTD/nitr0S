@@ -159,6 +159,19 @@ if [ -z "$ESPTOOL" ]; then
     di "del primer día, así que conviene no dejarlo para mañana."
 else
     titulo "9. Qué chip es (solo lectura)"
+    if [ -z "$PUERTO" ]; then
+        di "No hay ningún puerto serie AHORA MISMO, así que no hay nada que"
+        di "preguntar. Los pasos 9 y 10 quedan pendientes."
+        di ""
+        di "Si antes sí había uno, el aparato se ha dormido o el contacto pogo"
+        di "se ha movido: un ESP32 dormido apaga el USB y desaparece del Mac."
+        di "Despiértalo y vuelve a mirar, o mejor, métele en modo descarga de"
+        di "ROM, que es un estado en el que se queda despierto y quieto."
+        di ""
+        di "Para cazarlo sin tener que adivinar el momento:"
+        di "    sh herramientas/esperar-puerto.sh"
+        di ""
+    else
     di "Para esto el aparato tiene que estar en MODO DESCARGA de ROM: GPIO0 a"
     di "tierra mientras se reinicia. Si falla, prueba cada botón y cada pareja"
     di "plausible mientras lo conectas (paso 9 del brief)."
@@ -178,20 +191,42 @@ else
         esac
         printf '%s\n' "$SALIDA_SUB" | tee -a "$INF" >&3
     done
+    fi
 
     titulo "10. Los eFuses — EL SÍ O NO DEL PRIMER DÍA"
     if [ -z "$ESPEFUSE" ]; then
         di "espefuse no está. Viene con esptool; revisa la instalación."
+        di ""
+        di "*** EL PASO 10 NO SE HA HECHO. ***"
+    elif [ -z "$PUERTO" ]; then
+        # Sin puerto no se ejecuta siquiera. espefuse EXIGE --port, y lanzarlo
+        # sin él devuelve un error de uso que no se parece en nada a un
+        # resumen de eFuses… salvo para un grep que solo busca lo malo.
+        di "No hay ningún puerto serie, así que no hay a quién preguntar."
+        di ""
+        di "*** EL PASO 10 NO SE HA HECHO. ***"
+        di "Esto NO quiere decir que los eFuses estén bien: quiere decir que"
+        di "no se han leído. Vuelve cuando el aparato enumere."
     else
-        if [ -n "$PUERTO" ]; then
-            RES="$("$ESPEFUSE" --port "$PUERTO" summary 2>&1)"
-        else
-            RES="$("$ESPEFUSE" summary 2>&1)"
-        fi
+        RES="$("$ESPEFUSE" --port "$PUERTO" summary 2>&1)"
         printf '%s\n' "$RES" | tee -a "$INF" >&3
         di ""
         di "--- Lectura de lo anterior:"
-        if printf '%s' "$RES" | grep -qiE 'SECURE_BOOT_EN *\(?[^)]*\)? *= *True|SECURE_BOOT_EN.*\b1\b'; then
+        # ANTES DE INTERPRETAR, COMPROBAR QUE HAY ALGO QUE INTERPRETAR.
+        #
+        # Este guion llegó a decir «no se ven los bits que matan el proyecto»
+        # sobre un mensaje de error de uso de espefuse. Un grep que solo busca
+        # lo malo calla igual ante un resumen limpio que ante un fallo, y esas
+        # dos cosas son lo contrario la una de la otra. Sobre la única
+        # comprobación capaz de matar el proyecto, el silencio no puede
+        # significar «todo bien».
+        if ! printf '%s' "$RES" | grep -qiE 'MAC|WR_DIS|RD_DIS|SECURE_BOOT_EN'; then
+            di "  *** NO SE HA PODIDO LEER NADA. ***"
+            di "  La salida de arriba no es un resumen de eFuses: es un fallo."
+            di "  Lo más probable es que el aparato no esté en modo descarga o"
+            di "  que el puerto se haya ido. EL PASO 10 SIGUE PENDIENTE, y no"
+            di "  saber no es lo mismo que estar bien."
+        elif printf '%s' "$RES" | grep -qiE 'SECURE_BOOT_EN *\(?[^)]*\)? *= *True|SECURE_BOOT_EN.*\b1\b'; then
             di "  *** SECURE_BOOT_EN está quemado. ***"
             di "  El firmware propio NO puede arrancar en esta unidad y no hay"
             di "  forma de desquemarlo. El proyecto está muerto en este aparato."
