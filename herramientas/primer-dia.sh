@@ -40,8 +40,27 @@ di "equipo: $(uname -srm)"
 # --- Paso 8: ¿enumera, y como qué? -------------------------------------------
 titulo "8. ¿Qué ve el Mac por los pines pogo?"
 
+# Los puertos serie se miran ANTES de concluir nada, porque son la segunda
+# fuente y la que desmiente a la primera. Un `system_profiler` que falla o
+# devuelve vacío es indistinguible de «no hay nada conectado» si no se
+# contrasta, y esa confusión ya dio un diagnóstico falso: el guion dijo «no
+# enumera nada» tres líneas antes de imprimir un /dev/cu.usbmodem.
+PUERTOS="$(ls /dev/cu.* 2>/dev/null | grep -v -i 'bluetooth\|debug-console' || true)"
+PUERTO="$(printf '%s\n' "$PUERTOS" | head -1)"
+# En macOS el nombre dice de qué tipo es, y eso ya responde media pregunta:
+#   cu.usbmodem…      USB nativo (CDC): el chip habla USB él mismo
+#   cu.wchusbserial…  CH340        ) puentes UART: se flashea, pero no hay
+#   cu.usbserial-…    FTDI, CP210x ) JTAG ni depuración por USB
+TIPO_PUERTO="ninguno"
+case "$PUERTOS" in
+    *usbmodem*) TIPO_PUERTO="nativo" ;;
+    *wchusbserial*|*usbserial*) TIPO_PUERTO="puente" ;;
+esac
+
 if command -v system_profiler >/dev/null 2>&1; then
-    USB="$(system_profiler SPUSBDataType 2>/dev/null)"
+    # Sin tragarse los errores: un fallo aquí hay que verlo, no confundirlo
+    # con una ausencia.
+    USB="$(system_profiler SPUSBDataType 2>&1)"
     printf '%s\n' "$USB" >> "$INF"
     if printf '%s' "$USB" | grep -qi '0x303a'; then
         di "USB NATIVO. Vendor ID 0x303a: el ESP32-S3 habla directamente por los"
@@ -52,6 +71,26 @@ if command -v system_profiler >/dev/null 2>&1; then
         di "PUENTE UART (CH340, CP210x o FTDI). Se puede flashear, pero no hay"
         di "JTAG ni depuración por USB. Es la respuesta intermedia."
         printf '%s' "$USB" | grep -iE -A 3 '0x1a86|ch34|cp210|ftdi|0x10c4|0x0403' | sed 's/^/    /' | tee -a "$INF" >&3
+    elif [ "$TIPO_PUERTO" = "nativo" ]; then
+        # Esto es el caso que el guion diagnosticaba mal. El puerto existe y
+        # se llama usbmodem, así que hay USB nativo aunque system_profiler no
+        # lo haya dicho: lo que falta es el identificador del fabricante, no
+        # el aparato.
+        di "USB NATIVO, por el nombre del puerto ($PUERTO)."
+        di ""
+        di "En macOS «usbmodem» está reservado a los aparatos que hablan USB"
+        di "ellos mismos; un puente CH340 o FTDI se llamaría de otra forma. Así"
+        di "que los pogo llevan datos y no hay chip intermedio."
+        di ""
+        di "Lo que NO sabemos todavía es de quién es ese USB, y cambia poco pero"
+        di "conviene saberlo: si es el USB-Serial-JTAG de la ROM (VID 0x303A)"
+        di "tienes además JTAG; si es un CDC del firmware de fábrica, el puerto"
+        di "desaparecerá al entrar en modo descarga y saldrá otro. Para verlo:"
+        di "    ioreg -p IOUSB -l -w 0 | grep -i -e idVendor -e idProduct -e '\"USB Product Name\"'"
+        di "    system_profiler SPUSBDataType"
+    elif [ "$TIPO_PUERTO" = "puente" ]; then
+        di "PUENTE UART, por el nombre del puerto ($PUERTO). Se flashea, pero"
+        di "no hay JTAG ni depuración por USB."
     else
         di "NO ENUMERA NADA RECONOCIBLE."
         di ""
@@ -71,13 +110,10 @@ fi
 
 titulo "Puertos serie que hay ahora"
 # En macOS el aparato sale aquí y NO en el Finder: es un puerto, no un disco.
-PUERTOS="$(ls /dev/cu.* 2>/dev/null | grep -v -i 'bluetooth\|debug-console' || true)"
 if [ -n "$PUERTOS" ]; then
     printf '%s\n' "$PUERTOS" | sed 's/^/    /' | tee -a "$INF" >&3
-    PUERTO="$(printf '%s\n' "$PUERTOS" | head -1)"
 else
     di "    (ninguno)"
-    PUERTO=""
 fi
 
 # --- esptool: solo si está, y solo lo que lee --------------------------------
