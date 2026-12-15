@@ -41,6 +41,7 @@
 #include "esp_psram.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_log.h"
 
 // --- Qué patas NO se tocan ---------------------------------------------------
 //
@@ -125,19 +126,38 @@ static void buscar_i2c(int sda, int scl) {
     i2c_master_bus_handle_t bus;
     if (i2c_new_master_bus(&cfg, &bus) != ESP_OK) return;
 
+    // Se cuenta ANTES de imprimir. Un bus donde SDA está pegado a masa
+    // contesta que sí a las 112 direcciones, y la primera versión de esto se
+    // las creyó todas: doce falsos positivos de trece parejas probadas. Un
+    // escáner que encuentra de todo no ha encontrado nada.
+    uint8_t vistas[112];
     int encontrados = 0;
     for (uint8_t dir = 0x08; dir < 0x78; dir++) {
-        if (i2c_master_probe(bus, dir, 50) == ESP_OK) {
-            const char *pista = "";
-            if (dir == 0x51) pista = "  <- podría ser el BM8563 (reloj)";
-            if (dir == 0x62) pista = "  <- podría ser el CW2017 (batería)";
-            if (dir == 0x6a || dir == 0x6b) pista = "  <- podría ser el QMI8658 (IMU)";
-            printf("  SDA=%d SCL=%d: responde 0x%02x%s\n", sda, scl, dir, pista);
+        if (i2c_master_probe(bus, dir, 20) == ESP_OK) {
+            if (encontrados < (int)sizeof(vistas)) vistas[encontrados] = dir;
             encontrados++;
         }
     }
-    if (encontrados) printf("  (en SDA=%d SCL=%d hay %d)\n", sda, scl, encontrados);
     i2c_del_master_bus(bus);
+
+    if (encontrados > 16) {
+        printf("  SDA=%d SCL=%d: contestan %d direcciones -> BUS PEGADO, no es\n",
+               sda, scl, encontrados);
+        printf("               un resultado. Esas patas no son el I2C, o SDA\n");
+        printf("               está a masa.\n");
+        return;
+    }
+    if (encontrados == 0) return;
+
+    printf("  SDA=%d SCL=%d: %d dirección(es) ->", sda, scl, encontrados);
+    for (int i = 0; i < encontrados; i++) {
+        const char *pista = "";
+        if (vistas[i] == 0x51) pista = " (¿BM8563, reloj?)";
+        if (vistas[i] == 0x62) pista = " (¿CW2017, batería?)";
+        if (vistas[i] == 0x6a || vistas[i] == 0x6b) pista = " (¿QMI8658, IMU?)";
+        printf(" 0x%02x%s", vistas[i], pista);
+    }
+    printf("\n");
 }
 
 // --- 4: lo que el chip dice de sí mismo --------------------------------------
@@ -178,19 +198,10 @@ void app_main(void) {
 
     quien_soy();
 
-    printf("\n=== I2C: buscando en parejas de patas plausibles ===\n");
-    static const int parejas[][2] = {
-        {8, 9}, {9, 8}, {1, 2}, {2, 1}, {4, 5}, {5, 4},
-        {10, 11}, {11, 10}, {17, 18}, {18, 17}, {41, 42}, {42, 41},
-    };
-    for (unsigned i = 0; i < sizeof(parejas) / sizeof(parejas[0]); i++) {
-        buscar_i2c(parejas[i][0], parejas[i][1]);
-    }
-    printf("(si no ha salido nada, el bus va por otras patas o está sin alimentar)\n");
-
-    // Todas las patas permitidas como entrada, sin resistencias: es la forma
-    // menos invasiva de mirar. Poner un pull-up donde hay algo conectado puede
-    // cambiar justo lo que se quiere medir.
+    // Los botones ANTES que el I2C. Son el objetivo de esta ROM —sin el mapa
+    // de patas no hay firmware— y en el primer intento el escáner de I2C, con
+    // sus miles de líneas de tiempo agotado, se comió la fase de botones
+    // entera antes de que nadie pudiera leerla. Lo que se busca va primero.
     for (int g = 0; g < N_GPIO; g++) {
         if (pata_prohibida(g)) continue;
         gpio_config_t c = {
@@ -202,15 +213,28 @@ void app_main(void) {
         };
         gpio_config(&c);
     }
-
     adc_oneshot_unit_handle_t adc = NULL;
     adc_oneshot_unit_init_cfg_t acfg = { .unit_id = ADC_UNIT_1 };
     if (adc_oneshot_new_unit(&acfg, &adc) == ESP_OK) {
         adc_oneshot_chan_cfg_t ccfg = { .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT };
         for (int c = 0; c <= 9; c++) adc_oneshot_config_channel(adc, c, &ccfg);
     }
-
     mapa_de_botones(adc);
+
+    printf("\n=== I2C: buscando en parejas de patas plausibles ===\n");
+    // El driver escribe un error por CADA sondeo que no contesta: con doce
+    // parejas por 112 direcciones son miles de líneas, y ahogan la consola
+    // justo cuando hay que leerla. El resultado de un sondeo lo da su valor
+    // de retorno, no su registro.
+    esp_log_level_set("i2c.master", ESP_LOG_NONE);
+    static const int parejas[][2] = {
+        {8, 9}, {9, 8}, {1, 2}, {2, 1}, {4, 5}, {5, 4},
+        {10, 11}, {11, 10}, {17, 18}, {18, 17}, {41, 42}, {42, 41},
+    };
+    for (unsigned i = 0; i < sizeof(parejas) / sizeof(parejas[0]); i++) {
+        buscar_i2c(parejas[i][0], parejas[i][1]);
+    }
+    printf("(si no ha salido nada, el bus va por otras patas o está sin alimentar)\n");
 
     printf("\n=== Listo. Copia TODO lo de arriba. ===\n");
     printf("Para volver al firmware de fábrica:\n");
