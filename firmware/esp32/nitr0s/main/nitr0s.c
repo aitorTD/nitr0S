@@ -162,8 +162,23 @@ static bool sincronizar_ahora(void) {
 // parabas segundo y medio y te comías un barrido completo de 1,3 s en
 // negativo. Medido en el aparato: «barrido de limpieza tras 1 rápidos». Eso no
 // es limpiar, es molestar.
-#define REPOSO_LIMPIAR_US 4000000ULL
-#define LIMPIAR_DESDE 12
+//
+// REAJUSTADO EL 16-12-2026, y el ajuste va en las DOS direcciones a la vez
+// porque las dos quejas son la misma cosa vista por sus dos extremos:
+//
+//   «el barrido molesta aunque no esté pulsando»  ->  esperar MÁS a que pares
+//   «con poco uso ya se ven restos de antes»      ->  limpiar con MENOS rápidos
+//
+// Si solo se baja el tope, vuelve el barrido en medio de la lectura. Si solo
+// se sube la espera, el fantasma se queda. Van juntos: hacen falta cuatro
+// rápidos para que haya algo que limpiar, y seis segundos sin tocar nada para
+// que limpiarlo no interrumpa a nadie.
+//
+// Esto es un PARCHE BUENO, no la solución. La solución es limpiar solo el
+// trozo que cambió en vez de la pantalla entera; está escrita en
+// diseno/fantasmas-y-refresco.md y necesita el aparato delante para medirla.
+#define REPOSO_LIMPIAR_US 6000000ULL
+#define LIMPIAR_DESDE 4
 
 typedef enum { PINTA_COMPLETA, PINTA_RAPIDA, PINTA_LIMPIEZA } pinta_t;
 

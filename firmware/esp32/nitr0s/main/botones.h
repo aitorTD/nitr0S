@@ -1,8 +1,11 @@
-// botones — los cuatro botones del aparato, que son UNA pata.
+// botones — las teclas del aparato, cada una en su pata.
 //
-// Cuelgan de GPIO5 por una escalera de resistencias y se leen por ADC1 canal 4
-// (dossier F-11). No hay cuatro interrupciones de GPIO que valgan: hay una
-// medida analógica y una tabla de umbrales.
+// OJO SI VIENES DE UNA VERSIÓN VIEJA DE ESTE FICHERO: aquí ponía que los
+// cuatro botones colgaban de GPIO5 por una escalera de resistencias y se leían
+// por ADC. ES FALSO y está refutado en el dossier (F-05 y F-29, tachados). Son
+// siete entradas DIGITALES sueltas, activas a nivel bajo con resistencia de
+// subida. El mapa, qué está comprobado y qué no, en
+// diseno/botones-del-aparato.md.
 //
 // Lo que sale de aquí son eventos del núcleo, ya con antirrebote, con
 // pulsación larga y con las repeticiones AGRUPADAS. Agrupar y no descartar es
@@ -40,22 +43,24 @@ typedef enum {
 
 const char *boton_str(boton_t b);
 
-// Abre el ADC. Devuelve false si no se pudo, y entonces el aparato NO tiene
+// Abre las patas. Devuelve false si no se pudo, y entonces el aparato NO tiene
 // entrada: quien llama tiene que pintarlo, no seguir como si nada.
 bool botones_init(void);
 void botones_cerrar(void);
 
-// La lectura cruda, 0..4095. -1 si el ADC no está abierto. Es lo que enseña el
-// diagnóstico y lo que hay que mirar si la escalera se descalibra.
+// La lectura cruda: un mapa de bits con una posición por botón, 1 = pulsado.
+// -1 si las patas no están abiertas. Es lo que enseña el diagnóstico y lo
+// primero que hay que mirar cuando una tecla no responde.
 int botones_crudo(void);
 
-// Qué botón corresponde a una lectura cruda. Los umbrales se calculan a mitad
-// de camino entre valores vecinos, no se escriben a mano: así cambiar un valor
-// medido en patas.h mueve los dos umbrales que tocan y ninguno más.
+// Qué botón corresponde a una lectura cruda. Con varios pulsados a la vez gana
+// el primero de la tabla.
 boton_t botones_clasificar(int crudo);
 
-// Muestrea y hace avanzar la máquina. Se llama a menudo desde el bucle; con
-// `ahora_us` del reloj monótono.
+// Ya no hace nada: el muestreo va en su propio temporizador de 5 ms desde que
+// se midió que el bucle, bloqueado 600 ms pintando, se comía las pulsaciones
+// cortas. Se deja declarada y vacía para que quien la llame no crea que hace
+// falta.
 void botones_tic(uint64_t ahora_us);
 
 // Saca el siguiente evento, si lo hay. Devuelve false cuando no queda nada.
