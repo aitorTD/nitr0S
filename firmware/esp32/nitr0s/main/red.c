@@ -25,6 +25,34 @@ static bool g_init;
 static bool g_encendida;
 static int g_intentos;
 static char g_url[AJUSTES_MAX_URL];
+static esp_netif_t *g_netif;
+
+// Qué resolutor de nombres tenemos de verdad.
+//
+// Esto no es adorno: la primera vez que el aparato salió a la red, la
+// sincronización falló con «getaddrinfo() returns 202» DIEZ MILISEGUNDOS
+// después de coger IP. Una consulta DNS que se rinde de verdad tarda
+// segundos; fallar en diez milisegundos solo pasa si no se llegó a
+// preguntar. Sin este volcado la única forma de distinguir «no hay
+// servidor» de «el servidor no contesta» es adivinar, y las dos se
+// arreglan de maneras distintas.
+//
+// 202 es EAI_FAIL de lwip. Lo devuelve, entre otras cosas, cuando la tabla
+// de servidores está vacía.
+static void decir_dns(void) {
+    if (!g_netif) return;
+    esp_netif_dns_info_t d;
+    static const char *CUAL[] = {"principal", "reserva", "respaldo"};
+    bool alguno = false;
+    for (int i = 0; i < 3; i++) {
+        if (esp_netif_get_dns_info(g_netif, (esp_netif_dns_type_t)i, &d) != ESP_OK) continue;
+        uint32_t ip = d.ip.u_addr.ip4.addr;
+        if (ip == 0 || ip == 0xffffffff) continue;
+        alguno = true;
+        ESP_LOGI(ETQ, "DNS %s: " IPSTR, CUAL[i], IP2STR(&d.ip.u_addr.ip4));
+    }
+    if (!alguno) ESP_LOGE(ETQ, "SIN servidor DNS: ningún nombre se podrá resolver");
+}
 
 static void al_evento(void *arg, esp_event_base_t base, int32_t id, void *datos) {
     (void)arg;
@@ -56,7 +84,8 @@ bool red_init(void) {
     if (!g_ev) return false;
     if (esp_netif_init() != ESP_OK) return false;
     if (esp_event_loop_create_default() != ESP_OK) return false;
-    if (!esp_netif_create_default_wifi_sta()) return false;
+    g_netif = esp_netif_create_default_wifi_sta();
+    if (!g_netif) return false;
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     if (esp_wifi_init(&cfg) != ESP_OK) return false;
@@ -112,6 +141,7 @@ bool red_encender(void) {
                                        pdMS_TO_TICKS(RED_ESPERA_MS));
     if (b & BIT_IP) {
         ESP_LOGI(ETQ, "conectado a %s", ssid);
+        decir_dns();
         return true;
     }
     ESP_LOGW(ETQ, "sin IP tras %d ms", RED_ESPERA_MS);

@@ -70,15 +70,20 @@ CONFIG_ESP_WIFI_RX_BA_WIN=4
 CONFIG_ESP_WIFI_IRAM_OPT=n
 CONFIG_ESP_WIFI_RX_IRAM_OPT=n
 
-# --- TLS: el techo de los registros ------------------------------------------
-# mbedTLS reserva por defecto 16 KB de entrada y 16 KB de salida por conexión,
-# y los pide al montón en mitad del saludo. Son 32 KB que en este aparato no
-# están. El servidor es nuestro y los sobres no pasan de 4 KB, así que 8 KB de
-# entrada bastan para el saludo —que es lo único grande, por la cadena de
-# certificados— y 4 KB de salida sobran para la petición.
+# --- TLS: los búferes se quedan como vienen -----------------------------------
+# Aquí estuvieron IN_CONTENT_LEN=8192, OUT_CONTENT_LEN=4096 y DYNAMIC_BUFFER,
+# para ahorrar los 32 KB de montón que mbedTLS reserva por conexión. Se
+# quitaron por dos motivos, en este orden:
 #
-# Si alguna vez falla el saludo con un error de «record too large», éste es el
-# sitio: subir IN_CONTENT_LEN, no bajar otra cosa.
-CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=8192
-CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
-CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+#   1. NO HACÍAN FALTA. Medido en el aparato con la radio y el TLS levantados
+#      a la vez, el suelo del montón fue de 125 476 bytes. Los 32 KB caben de
+#      sobra; el cálculo que decía lo contrario salía de leer mal la salida
+#      del enlazador.
+#   2. Y mientras estuvieron puestos, el saludo TLS contra el funnel de
+#      Tailscale moría con MBEDTLS_ERR_SSL_CONN_EOF. No está demostrado que
+#      fuera por esto —el otro extremo cuelga y no dice por qué—, pero un
+#      recorte que no hace falta no se queda puesto mientras se busca un fallo
+#      en la capa que ese recorte toca.
+#
+# Si algún día hay que volver a recortar, que sea con una medida del mínimo
+# histórico del montón delante y comprobando el saludo después.
