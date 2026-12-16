@@ -78,16 +78,44 @@ busca_puerto() {
         [ -e "$PUERTO" ] || morir "PUERTO=$PUERTO no existe"
         echo "$PUERTO"; return
     fi
-    # macOS usa /dev/cu.usbmodem*; Linux /dev/ttyACM*.
-    encontrados=$(ls /dev/cu.usbmodem* /dev/ttyACM* 2>/dev/null || true)
-    n=$(printf '%s\n' "$encontrados" | grep -c . || true)
+
+    # SE ESPERA AL PUERTO, no se exige.
+    #
+    # Aquí ponía que «con nuestro firmware el puerto está siempre». Es falso y
+    # costó media noche: nuestro firmware hace su trabajo en unos nueve
+    # segundos y se va a sueño profundo, y un ESP32 dormido apaga el USB y
+    # desaparece del Mac. El puerto es una VENTANA, igual que con el firmware
+    # de fábrica, solo que de nueve segundos en vez de uno.
+    #
+    # Eso hacía imposible flashear a mano con otra persona al otro lado del
+    # teclado: para cuando el comando llegaba, el aparato ya dormía. Se
+    # intentó cinco veces seguidas y falló cinco veces.
+    #
+    # Así que se espera. Lanzas esto, enchufas cuando quieras, y flashea solo.
+    # Con ESPERA=0 se recupera el comportamiento viejo de rendirse al momento.
+    espera="${ESPERA:-180}"
+    avisado=0
+    fin=$(( $(date +%s) + espera ))
+    while :; do
+        # macOS usa /dev/cu.usbmodem*; Linux /dev/ttyACM*.
+        encontrados=$(ls /dev/cu.usbmodem* /dev/ttyACM* 2>/dev/null || true)
+        n=$(printf '%s\n' "$encontrados" | grep -c . || true)
+        [ "$n" -gt 0 ] && break
+        [ "$(date +%s)" -ge "$fin" ] && break
+        if [ "$avisado" -eq 0 ]; then
+            gris "esperando al aparato (${espera}s)... ENCHÚFALO AHORA." >&2
+            avisado=1
+        fi
+        sleep 1
+    done
+
     if [ "$n" -eq 0 ]; then
-        rojo "No hay ningún puerto serie."
+        rojo "No apareció ningún puerto serie en ${espera}s."
         gris "  · ¿Está el cable en los pines pogo y no solo cargando?"
         gris "  · Con el firmware de FÁBRICA corriendo, el USB monta la tarjeta"
-        gris "    y NO hay puerto serie (dossier F-18). Esto es normal: aparece"
-        gris "    un segundo al arrancar y desaparece."
-        gris "  · Con nuestro firmware el puerto está siempre."
+        gris "    y NO hay puerto serie (dossier F-18)."
+        gris "  · Con el nuestro, el puerto dura lo que el aparato tarda en"
+        gris "    dormirse. Desenchufa y vuelve a enchufar con esto corriendo."
         exit 1
     fi
     if [ "$n" -gt 1 ]; then
