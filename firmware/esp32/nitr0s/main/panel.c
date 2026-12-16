@@ -307,6 +307,25 @@ static bool volcar_imagen(const uint8_t *bits) {
 }
 #endif
 
+// Dejar el plano VIEJO igual a lo que se acaba de mostrar.
+//
+// ESTO NO ES OPCIONAL Y NO SE VE HASTA EL SEGUNDO REFRESCO. Este cristal no
+// promociona solo el plano nuevo a viejo cuando acaba el barrido: hay que
+// reescribirlo. El driver de fábrica hace exactamente esto al terminar, en los
+// dos caminos, y por eso las dos subidas de plano por SPI son el suelo fijo
+// del coste; lo que ahorra el refresco rápido es la FORMA DE ONDA, no el SPI.
+//
+// Si falta: después de un completo el plano viejo se queda en blanco entero,
+// así que el siguiente rápido ve «blanco → blanco» en los píxeles que eran
+// negros, no los mueve, y deja negro rancio pegado al cristal. Y a partir de
+// ahí cada rápido compara contra algo que no es lo que hay.
+#if PANEL_MAPEADO
+static bool plano_viejo_al_dia(const uint8_t *bits) {
+    if (!orden(CMD_DTM1)) return false;
+    return volcar_imagen(bits);
+}
+#endif
+
 panel_err_t panel_pintar(const uint8_t *bits) {
     if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
     if (!bits) return PANEL_SIN_BUS;
@@ -374,6 +393,10 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     ESP_LOGI(ETQ, "refresco completo en %d ms",
              (int)((esp_timer_get_time() - t0) / 1000));
 
+    // El plano viejo pasa de «blanco entero» a ser la imagen que hay puesta,
+    // que es contra lo que tiene que comparar el próximo refresco rápido.
+    if (!plano_viejo_al_dia(bits)) return PANEL_SIN_BUS;
+
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;
     ocupado_esperar();
     return PANEL_OK;
@@ -390,10 +413,10 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits) {
     // fluido y el nuestro no: ellos solo usan el barrido completo para
     // limpiar, y para navegar usan este.
     //
-    // No manda el plano viejo. No hace falta: el controlador conserva el de la
-    // vez anterior, y de hecho es lo que necesita para saber qué píxeles
-    // cambian. Por eso el primer pintado TIENE que ser completo, y por eso
-    // esta función no sirve para el primero.
+    // No manda el plano viejo AQUÍ, porque ya lo dejó al día el refresco
+    // anterior al terminar (ver plano_viejo_al_dia). El controlador necesita
+    // ese plano para saber qué píxeles cambian, así que el primer pintado
+    // TIENE que ser completo y esta función no sirve para el primero.
     if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
     if (!volcar_imagen(bits)) return PANEL_SIN_BUS;
 
@@ -443,6 +466,11 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits) {
              (int)((esp_timer_get_time() - t0) / 1000));
 
     orden(CMD_PTOUT);
+
+    // Igual que en el completo, y por la misma razón: el próximo rápido
+    // compara contra esto.
+    if (!plano_viejo_al_dia(bits)) return PANEL_SIN_BUS;
+
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;
     ocupado_esperar();
     return PANEL_OK;

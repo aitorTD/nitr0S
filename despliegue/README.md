@@ -252,6 +252,48 @@ porque no la lleva dentro. Esa hay que borrarla a mano **una vez**:
 Después, entrar en `/login` y abrir `/aparato/`. Para confirmar que ha llegado:
 **Ajustes**, abajo del todo, tiene que poner el commit que desplegaste.
 
+### Si Funnel no sirve y hay prisa: servir en la LAN
+
+**Cuándo.** Cuando el aparato no consigue sincronizar y el fallo es de TLS
+—`mbedtls_ssl_handshake returned -0x7280`— y desde el ordenador pasa lo mismo
+contra la IP pública del Funnel. Entonces el problema no son los datos del
+aparato ni su identidad: la petición se muere en el apretón de manos, antes de
+que viaje un solo byte de la aplicación. **El Funnel no está sirviendo**, y eso
+no se arregla desde el aparato.
+
+**Qué cambia.** En `nitr0sd.service`, la dirección de escucha:
+
+```
+-listen 127.0.0.1:8080   →   -listen 0.0.0.0:8080
+```
+
+```sh
+sudo systemctl daemon-reload && sudo systemctl restart nitr0sd
+curl -sS http://<ip-de-la-pi>:8080/hello   # desde OTRO equipo de la red
+```
+
+Y en el aparato, la URL: `http://<ip-de-la-pi>:8080`. **Se cambia desde el
+propio aparato**, sin reflashear, en la ventana de tres segundos que se abre
+por consola en el arranque en frío.
+
+**No hace falta tocar el firmware.** Comprobado en el código de ESP-IDF, no
+supuesto: `esp_http_client` elige el transporte por el esquema de la URL, y el
+paquete de certificados que le pasamos solo se aplica a la rama SSL, así que
+con `http://` sobra sin estorbar. Y `ajustes.c` no valida el esquema: acepta la
+URL tal cual se escriba.
+
+**Lo que se pierde, dicho claro.** Esto deja la consola accesible a cualquiera
+que esté en el WiFi, detrás de su login, y **el tráfico de sincronización en
+claro**. El sobre con HMAC sigue garantizando que un mensaje es del aparato y
+que nadie lo ha tocado por el camino —autenticidad e integridad— pero **no
+confidencialidad**: quien esté en la red puede leer las notas. En una red de
+casa puede ser un cambio razonable durante un rato; como estado permanente no
+lo es. Lo correcto sigue siendo arreglar el Funnel, o poner TLS delante.
+
+> Mientras esto esté puesto, la contraseña del WiFi importa el doble. Y está
+> en claro en `XTCache/ota_config.json` de la tarjeta de fábrica (dossier
+> F-19), así que conviene haberla cambiado antes.
+
 ### «Safari no puede establecer una conexión segura»
 
 Esto **no es la app**: es que no se llega al servidor. El servicio escucha solo

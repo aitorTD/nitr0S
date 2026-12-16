@@ -285,9 +285,11 @@ cmd_nitr0s() {
     gris "La primera vez pide por la consola el device_id, el secreto, el wifi"
     gris "y la URL del servidor. Eso va a NVS, no a la tarjeta, y no se vuelve"
     gris "a preguntar."
-    gris "Mientras no haya mapa de patas del panel, las pantallas salen por la"
-    gris "consola: en bloques para mirarlas, y exactas en base64. Para verlas"
-    gris "como imagen: $0 pantallas"
+    gris "La pantalla se pinta en el panel. El primer refresco es completo y"
+    gris "tarda cerca de un segundo; navegando usa el rápido, y cada ocho"
+    gris "rápidos mete uno completo para limpiar fantasmas."
+    gris "Si el panel no arranca, las pantallas salen por la consola en"
+    gris "bloques y en base64. Para verlas como imagen: $0 pantallas"
 }
 
 # Un python que sepa hablar por el puerto serie. El del sistema casi nunca

@@ -168,9 +168,13 @@ cd firmware && make consola            # lo que el aparato sacará por la consol
 La comprobación de sintaxis lee cada `.c` con un compilador normal y unas
 cabeceras de mentira. No produce nada ejecutable y no lo pretende: sirve para
 que una errata no llegue al aparato, que es un viaje. Hace **dos** pasadas por
-`panel.c`, la segunda con unas patas inventadas, porque si no el único código
-que toca el hardware sería el único sin leer: sin mapa de patas, el driver
-entero queda dentro de un `#if` que no compila nadie.
+`panel.c`, y la segunda cambió de sentido el 2026-12-16: antes inyectaba patas
+inventadas para **abrir** el `#if`, porque sin mapa el driver entero quedaba
+dentro de un bloque que no leía nadie. Ahora hay mapa (dossier F-34) y la
+primera pasada ya lo compila entero, así que la segunda borra el mapa a
+propósito para comprobar que **la rama sin mapa** —la que se niega a escribir y
+devuelve `PANEL_SIN_MAPA`— sigue compilando. Es la que hará falta el día que
+alguien porte esto a otra placa.
 
 `make consola` enseña aquí mismo lo que el aparato va a volcar por el puerto
 serie, con las pantallas de muestra del proyecto, para poder juzgar si se lee

@@ -31,20 +31,22 @@ for f in nitr0s botones panel reloj red sueno guardado ajustes consolapantalla s
     echo "  $f.c"
 done
 
-# SEGUNDA PASADA: el driver del panel con unas patas de mentira.
+# SEGUNDA PASADA: el driver del panel con el mapa borrado.
 #
-# Sin esto, la comprobación de arriba lee panel.c con PANEL_MAPEADO a falso y
-# todo el driver de verdad queda dentro de un #if que no compila nadie. O sea:
-# el único código que toca el hardware sería el único sin leer. Las patas que
-# se inyectan NO son una propuesta —son números cualesquiera de la lista de
-# candidatas— y no llegan a ninguna imagen: solo abren el #if.
-echo "== el driver del panel, con patas de mentira =="
+# Antes esta pasada inyectaba patas inventadas para ABRIR el #if, porque sin
+# mapa el driver entero quedaba dentro de un bloque que no compilaba nadie: el
+# único código que toca el hardware era el único sin leer. Desde el 2026-12-16
+# hay mapa (dossier F-34) y la pasada de arriba ya lo compila entero, así que
+# ahora hace falta justo lo contrario: comprobar que la rama SIN mapa —la que
+# se niega a escribir y devuelve PANEL_SIN_MAPA— sigue compilando. Es la que se
+# usará el día que alguien porte esto a otra placa.
+echo "== el driver del panel, con el mapa borrado =="
 # shellcheck disable=SC2086
 "$CC" $FLAGS \
-    -DPATA_PANEL_SCK=12 -DPATA_PANEL_MOSI=11 -DPATA_PANEL_CS=13 \
-    -DPATA_PANEL_DC=17 -DPATA_PANEL_RST=18 -DPATA_PANEL_OCUPADO=21 \
+    -DPATA_PANEL_SCK=-1 -DPATA_PANEL_MOSI=-1 -DPATA_PANEL_CS=-1 \
+    -DPATA_PANEL_DC=-1 -DPATA_PANEL_RST=-1 -DPATA_PANEL_OCUPADO=-1 \
     "$AQUI/nitr0s/main/panel.c"
-echo "  panel.c con el #if abierto"
+echo "  panel.c con el #if cerrado"
 
 echo
 echo "sin errores de sintaxis."

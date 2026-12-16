@@ -15,6 +15,15 @@ cambie, buscar por él y saber exactamente qué hay que revisar.
 > mejor evidencia que una hoja de características de internet y peor que una
 > medida con instrumento. Donde haga falta medirlo de verdad, se dice.
 
+> **Hay un nivel más, añadido el 2026-12-16: DE FUERA.** Ingeniería inversa de
+> terceros sobre esta misma placa, confirmada en su hardware pero no en esta
+> unidad. Es de donde sale el mapa de patas (F-34), y va marcado así tanto aquí
+> como en `patas.h` porque un hecho que funciona no es lo mismo que un hecho
+> medido: funciona hasta que un día no, y entonces hay que saber a quién
+> preguntarle. El 2026-12-16 además **se refutaron dos hechos** que estaban
+> marcados como medidos, F-05 y F-29; se quedan tachados en su sitio en vez de
+> borrados, que es para lo que sirve que cada hecho lleve identificador.
+
 ---
 
 ## Lo que decide la arquitectura
@@ -25,8 +34,9 @@ cambie, buscar por él y saber exactamente qué hay que revisar.
 | **F-02** | Controlador de panel | **UC8279**, `chipTag` SSD1677 | **Cierra la mayor incógnita del brief.** Eran tres candidatos y se temía un rediseño; es uno solo. Y es el que NO toca la rama GPL de GxEPD2 (§14.3). |
 | **F-03** | Panel | 480 × 800, `panelId` 104, variante `ZHX 4.28` | Coincide exactamente con `nucleo/panel.h`, que estaba escrito a ciegas. |
 | **F-04** | Profundidad | 1 bit | Deducido de F-07: los framebuffers de fábrica son de 1 bpp. Confirma la decisión de §12.1. |
-| **F-05** | Botones | **escalera de resistencias leída por ADC**, cuatro: `adcBACK 3580`, `adcOK 2728`, `adcUP 1514`, `adcDOWN 0` | No son GPIO sueltos. Cambia cómo se leen y **confirma que son cuatro**, que es sobre lo que está diseñada la barra de acciones. |
-| **F-29** | **La pata de los botones** | **GPIO5** = canal 4 del ADC1 | **Medido ejecutando código propio en el aparato**, no leído de un fichero. Es el reposo del canal el que delata: 3759 cuando los otros nueve están a 4095, porque lleva el divisor de la escalera colgando. |
+| ~~**F-05**~~ | ~~Botones por escalera de resistencias~~ | ~~`adcBACK 3580`, `adcOK 2728`, `adcUP 1514`, `adcDOWN 0`~~ | **REFUTADO el 2026-12-16 — ver F-33.** La escalera no existe. Lo que vale de aquello es solo que **son cuatro acciones**, y eso sigue en pie. |
+| ~~**F-29**~~ | ~~La pata de los botones: GPIO5~~ | ~~canal 4 del ADC1~~ | **REFUTADO el 2026-12-16 — ver F-33.** Iba marcado como «medido ejecutando código propio», que es la etiqueta más fuerte del dossier, y aun así estaba mal. De ahí la lección de F-33. |
+| **F-33** | **Botones: GPIO digitales, no ADC** | seis teclas, cada una su pata, activas en bajo con subida interna | **Corrige F-05 y F-29.** Lo zanjó el aparato: con nuestro firmware leyendo la escalera **no funcionaba ni una tecla**, y una escalera de verdad en GPIO5 habría hecho funcionar al menos una. De la medida vieja solo eran reales los extremos (4095 en reposo = la subida, 0 = pulsado); los valores de en medio eran rebote que el diagnóstico leyó como peldaños **porque iba buscando peldaños**. |
 | **F-06** | Datos por los pines pogo | **sí, USB nativo** (VID 0x303A, Espressif) | Q3 resuelta, y con la mejor respuesta: esptool sin hardware extra. El ciclo de desarrollo deja de ser «solo OTA». |
 | **F-20** | SoC exacto | ESP32-S3 (QFN56) **revisión v0.2**, cristal 40 MHz, MAC `b8:1f:3f:…` | Medido con esptool, no deducido. |
 | **F-21** | Flash | **16 MB**, fabricante `0b`, dispositivo `4018`, quad, 3,3 V | El brief avisaba de que «16 MB» venía del NOMBRE DE UNA PLACA de PlatformIO y no de una medición. Ahora está medido y coincide. |
@@ -159,11 +169,119 @@ De esas once, tres tienen dueño conocido: **GPIO0** es el pin de arranque y
 **GPIO43/44** son el UART0. Quedan ocho candidatas: 11, 12, 13, 17, 18, 21,
 38 y 39.
 
-**F-31. El I2C sigue sin localizar, y lo de hoy fueron artefactos.** Probar
+**F-31. El I2C sigue sin localizar, y lo de hoy fueron artefactos.**
+*(Cerrado el 2026-12-16 por F-34: son GPIO38 y GPIO39.)* Probar
 parejas «plausibles» a ciegas dio doce buses pegados de trece, y las dos
 parejas que «encontraban» algo decían las dos `0x08` —la primera dirección que
 se sondea— y una de ellas incluía GPIO5, que es el ADC de los botones. No era
 un chip. Queda anotado para que nadie lo apunte como hallazgo.
+
+**F-33. Los botones son GPIO digitales.** Seis teclas, cada una con su pata,
+activas en bajo y con resistencia de subida interna:
+
+| Tecla | Pata | Sitio |
+| --- | --- | --- |
+| Arriba | GPIO0 | lateral, la de arriba |
+| Abajo | GPIO7 | lateral, la de abajo |
+| OK | GPIO8 | inferior |
+| Atrás | GPIO9 | inferior |
+| *(sin asignar)* | GPIO5 | inferior |
+| *(sin asignar)* | GPIO2 | inferior |
+| Encendido | GPIO3 | — |
+
+Dos quedan sin asignar a propósito: el núcleo tiene cuatro acciones y no hay
+nada que darles todavía. Y GPIO5, que F-29 declaraba «el ADC de los botones»,
+resulta ser una tecla más, digital como las demás.
+
+> **La lección, que es lo que más vale de este hecho.** El fallo no fue medir
+> mal, fue medir **buscando** algo. El diagnóstico iba a encontrar peldaños de
+> una escalera, así que encontró peldaños: 3580, 2728, 1514 eran rebote de un
+> contacto mecánico, y los interpretó como niveles porque era lo que esperaba.
+> Un diagnóstico que pregunta «¿cuánto vale este canal?» da una respuesta
+> honesta; uno que pregunta «¿cuáles son los peldaños?» ya ha decidido que los
+> hay. Por eso `botones_vigilar()` no clasifica: solo dice qué pata baja.
+
+**F-34. El mapa de patas del panel, la SD y el I2C.** Procedencia distinta de
+todo lo demás del dossier, y por eso lleva nivel propio —**DE FUERA**— en
+`patas.h`: sale del SDK de FreeInk (MIT), ingeniería inversa del firmware de
+fábrica de **esta misma placa**, hecha por terceros y confirmada en su hardware,
+pero **no medida en esta unidad**. Que aplica a este aparato está probado: el
+perfil `XTEINK_X4_CLASSIC` describe la misma etiqueta de placa `ESP32S3_X4_CLA`
+que aparece en el volcado de fábrica del autor (F-01).
+
+| Cosa | Patas |
+| --- | --- |
+| Panel (SPI) | SCK 12, MOSI 11 (sin MISO, es de solo escritura), CS 13, DC 14, RST 10, OCUPADO 18, raíl 1 |
+| microSD | CLK 41, CMD 42, D0 40, encendido 6 (activo en **bajo**) |
+| I2C | SDA 39, SCL 38, a 400 kHz |
+| Carga | GPIO21 (`STAT`, alto mientras carga) |
+
+En el I2C hay tres chips: batería CW2017 en `0x63`, reloj BM8563 en `0x51` e
+IMU QMI8658 en `0x6B`. **Esto cierra F-31**, que dejaba el I2C sin localizar
+después de que sondear parejas a ciegas diera doce buses pegados y dos falsos
+`0x08`. Las patas reales, 38 y 39, están las dos en la lista corta de once
+altas de F-30 —como tenía que ser, porque una línea de I2C en reposo está
+arriba—, así que aquel razonamiento era bueno y lo que faltaba era la fuente.
+
+## La geometría del panel, que no es la que se ve
+
+**F-35. El panel no se direcciona como se mira.** Son **800 fuentes × 600
+puertas direccionables**, de las cuales **solo 480 son visibles**, y empiezan
+en la **puerta 120**. El lienzo se queda en 480 × 800 y se **transpone** al
+volcarlo.
+
+Esto costó dos síntomas seguidos y ninguno de los dos decía la causa: primero
+la pantalla salió **girada 90°**, y al arreglar el giro salió **cubriendo solo
+el 60%**, que es exactamente 480/800. F-03 decía «480 × 800» y es verdad para
+lo que se ve; no lo es para lo que se escribe.
+
+**F-36. El orden del refresco completo importa, y no es el intuitivo.**
+Sacado de la ingeniería inversa del firmware de fábrica:
+
+    planos → CDI → CCSET → TSSET → PON → PSR → DRF
+
+Dos cosas contraintuitivas, las dos necesarias:
+
+* **Los datos van ANTES de encender.** No después.
+* **PSR va DESPUÉS de PON**, porque PON recarga los ajustes desde la MTP y se
+  lleva por delante lo que se hubiera escrito antes.
+
+**F-37. El bit 5 del PSR es de dónde sale la forma de onda.** `0x20`: a uno,
+del registro (tabla externa); a cero, de la OTP. Para refrescos por OTP el
+valor es `0x17`. Con `0x37` —bit 5 a uno— el panel se queda esperando para
+siempre una tabla que nunca le mandamos, y el síntoma es
+`el panel no soltó la línea de ocupado en 5000 ms`: un cuelgue que parece de
+hardware y es de un bit.
+
+**F-38. El refresco rápido, y la trampa que lo acompaña.** Valores:
+`CDI 0xD7`, `TSSET 0x5A`, más reescribir `PFS` y el barrido de puertas, y
+envolverlo en `PTIN` (0x91) + ventana `PTL` (0x90) + `PTOUT` (0x92). En rápido
+no se escribe DTM1 **antes** del barrido, solo DTM2.
+
+**F-38b. Pero el plano viejo hay que reescribirlo al TERMINAR, y eso no es
+opcional.** Este cristal **no** promociona solo el plano nuevo a viejo cuando
+acaba el barrido: el driver de fábrica lo reescribe a mano al final, en los dos
+caminos. O sea que **las dos subidas de plano por SPI son el suelo fijo del
+coste**: lo que ahorra el refresco rápido es la **forma de onda**, no el SPI.
+
+Si falta, el síntoma no aparece hasta el **segundo** refresco, y no se parece a
+su causa: después de un completo el plano viejo se queda en blanco entero, así
+que el siguiente rápido ve «blanco → blanco» en los píxeles que eran negros, no
+los mueve, y deja negro rancio pegado al cristal. A partir de ahí cada rápido
+compara contra algo que no es lo que hay en pantalla.
+
+> **El firmware de fábrica NUNCA manda PTIN sin un PTL detrás.** Sin ventana
+> el barrido corre entero y **no revela nada**: pantalla en blanco, sin error y
+> sin pista. Es el tipo de fallo que se tarda dos tardes en encontrar porque
+> no se parece a un fallo, se parece a que no has mandado nada.
+
+**F-39. Un refresco cortado a medias deja la pantalla invertida.** Después de
+`DRF` hay que **esperar a que el panel coja la línea de ocupado** antes de
+mirarla. Con una espera fija —100 ms y a comprobar—, si el panel tardaba más
+en cogerla, dábamos el refresco por bueno y mandábamos `POF` en mitad del
+barrido: congelaba un estado intermedio, y el intermedio de la forma de onda
+completa es el negativo. El síntoma era «la pantalla invierte colores cuando
+le doy a un botón» y parecía un problema de planos; era de reloj.
 
 ## El panel en movimiento
 
@@ -217,9 +335,16 @@ use. Dos cosas que se siguen de aquí:
 
 ## Lo que sigue sin saberse
 
-* **Si hay refresco parcial** y cuánto tarda, en los modos del UC8279.
+* **Cuánto tarda cada refresco**, el completo y el rápido, en milisegundos
+  medidos. El firmware ya los escribe por consola (`refresco completo en N ms`,
+  `refresco rápido en N ms`); falta leerlos. Que **hay** parcial ya no es duda:
+  está implementado (F-38).
+* **Cada cuántos rápidos hace falta un completo de verdad.** Ahora mismo son
+  ocho, y ocho es un número elegido, no medido. Se mide mirando la pantalla.
 * **Las tres corrientes de sueño**, incluido el raíl de la tinta.
-* **El mapa de GPIO**: qué pata va a cada cosa del panel, la SD y el ADC de los
-  botones. Es lo siguiente que hace falta, y sale de la ROM de diagnóstico
-  (paso 14) o de leer el volcado de fábrica.
+* **Las dos teclas inferiores sin asignar** (GPIO5 y GPIO2 de F-33): qué serán
+  cuando el núcleo tenga más de cuatro acciones.
+* **Confirmar F-34 en esta unidad.** El mapa de patas funciona, que es la mejor
+  prueba práctica que hay, pero sigue siendo DE FUERA y no MEDIDO. Lo que está
+  en marcha es el mapa de **botones**, con `botones_vigilar()`.
 * **Las otras dos copias del volcado**, en la Pi y fuera de casa.
