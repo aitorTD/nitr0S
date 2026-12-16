@@ -24,9 +24,22 @@
 // Antirrebote. Por debajo de esto una lectura no cuenta como cambio.
 #define BOTONES_ANTIRREBOTE_MS 30
 
+// Lo que espera una tecla SOLA que podría ser la primera mitad de una
+// combinación, por si llega la segunda. Dos pulgares no caen a la vez: caen
+// con unas decenas de milisegundos entre medias. 80 ms es holgado para eso y
+// cuesta 50 más que el antirrebote; la alternativa —no responder hasta
+// soltar— costaba los 150-200 ms que dura una pulsación, y justo en las dos
+// teclas que más se usan.
+#define BOTONES_COMBO_MS 80
+
 // A partir de aquí es pulsación larga, y sale N0_ACT_*_LARGO. 600 ms es lo
 // que el diseño llama «a propósito» sin llegar a «se me ha quedado pillado».
 #define BOTONES_LARGA_MS 600
+
+// Lo que dura el modo escucha si nadie pulsa. Mientras está armado las teclas
+// no hacen lo suyo, así que esto no es un detalle de comodidad: es lo que
+// impide que el aparato se quede mudo porque la app que lo pidió se fue.
+#define BOTONES_ESCUCHA_MS 10000
 
 // Dos pulsaciones del mismo botón dentro de esta ventana van en un solo evento
 // con repeat++. Fuera de ella son dos eventos.
@@ -52,6 +65,11 @@ int botones_crudo(void);
 // próximo arranque es cosa de ajustes.c, no de aquí.
 void botones_mapa(n0_teclas_t *out);
 void botones_fijar_mapa(const n0_teclas_t *m);
+
+// Armar el modo escucha: la próxima pulsación sale como un N0_EV_TECLA con la
+// máscara de teclas en `arg`, y las teclas vuelven a hacer lo suyo. Se agota
+// solo a los BOTONES_ESCUCHA_MS; no hay forma de desarmarlo y no hace falta.
+void botones_escuchar(void);
 
 // Ya no hace nada: el muestreo va en su propio temporizador de 5 ms desde que
 // se midió que el bucle, bloqueado 600 ms pintando, se comía las pulsaciones

@@ -20,12 +20,27 @@
 #define FILA_TECLAS (FILA_INFO_N + 2)
 #define FILAS_ESTADO (FILA_INFO_N + 3)
 
-// Las filas del editor. Por cada tecla, dos: la pulsación corta y la larga.
-// Por cada combinación, tres: las dos teclas y la acción. Y una última para
-// volver a los valores de fábrica.
-#define EDIT_TECLAS (N0_TECLA__MAX * 2)
-#define EDIT_COMBOS (N0_COMBOS_MAX * 3)
-#define EDIT_FABRICA (EDIT_TECLAS + EDIT_COMBOS)
+// LAS FILAS DEL EDITOR, Y POR QUÉ SON LA MITAD QUE ANTES.
+//
+// La primera versión daba una fila a cada cosa que se puede cambiar: dos por
+// tecla (corta y larga) y tres por combinación (las dos teclas y la acción).
+// Veinticinco filas, tres páginas. El autor lo probó y dijo las dos cosas que
+// estaban mal: «no me entero de cuál es cuál» y «hay muchas opciones».
+//
+// Son el mismo problema. Con veinticinco filas hay que paginar, y paginando
+// no se ve el mapa: se ven trozos. Ahora cada tecla es UNA fila que enseña lo
+// que hace al pulsarla y al mantenerla, y cada combinación es UNA fila que
+// enseña las dos teclas y lo que hacen. Doce filas, una página, el mapa
+// entero a la vez.
+//
+// Lo segundo —cuál es cuál— no se arregla con rótulos, porque las teclas de
+// este aparato no llevan nada escrito y además su posición es una suposición
+// (diseno/botones-del-aparato.md). Se arregla dejando que la pulses: eso es la
+// primera fila.
+#define EDIT_IDENT 0
+#define EDIT_TECLA0 1
+#define EDIT_COMBO0 (EDIT_TECLA0 + N0_TECLA__MAX)
+#define EDIT_FABRICA (EDIT_COMBO0 + N0_COMBOS_MAX)
 #define EDIT_FILAS (EDIT_FABRICA + 1)
 
 typedef struct {
@@ -45,7 +60,12 @@ typedef struct {
     // PUNTEROS, no copias: una cadena en la pila del pintado sería un puntero
     // a basura en cuanto la función vuelva.
     char izq[EDIT_FILAS][24];
-    char der[EDIT_FILAS][18];
+    char der[EDIT_FILAS][40];
+
+    // Lo que se está esperando que pulses, si se está esperando algo.
+    // IDENT = «dime cuál es esta»; COMBO = «dime qué dos teclas son».
+    enum { ESCUCHA_NO = 0, ESCUCHA_IDENT, ESCUCHA_COMBO } escuchando;
+    int16_t combo_que_escucha;
 } estado_t;
 
 static const char *sync_txt(n0_sync_estado_t s) {
@@ -114,51 +134,161 @@ static uint8_t gira_accion(uint8_t a) {
     return (uint8_t)((a >= N0_ACT__MAX) ? 0 : a + 1);
 }
 
-static void cambiar(estado_t *e, int16_t fila) {
-    if (fila < EDIT_TECLAS) {
-        int tecla = fila / 2;
-        if (fila % 2 == 0) e->borrador.corta[tecla] = gira_accion(e->borrador.corta[tecla]);
-        else e->borrador.larga[tecla] = gira_accion(e->borrador.larga[tecla]);
+// QUÉ HACE MANTENER UNA TECLA. No se elige: se deduce de lo que hace al
+// pulsarla, y esa es la mitad de las opciones que tenía este editor.
+//
+// La primera versión dejaba configurar las dos por separado, doce filas solo
+// para eso, y el autor dijo que había demasiadas. Mirando para qué servían: la
+// pulsación larga de una tecla de mover tiene que REPETIR —si no, bajar una
+// lista larga es un suplicio—, y la de elegir y volver tiene su acción larga
+// propia porque el núcleo la tiene. Fuera de ahí no había ningún caso.
+//
+// Lo que no puede pasar es que mantener repita algo que no se debe repetir.
+// Mantener «sincronizar» encendería la radio cada 600 ms.
+static uint8_t larga_de(uint8_t corta) {
+    switch (corta) {
+        case N0_ACT_ANTERIOR:
+        case N0_ACT_SIGUIENTE:
+            return corta;  // repite
+        case N0_ACT_ELEGIR: return N0_ACT_ELEGIR_LARGO;
+        case N0_ACT_ATRAS: return N0_ACT_ATRAS_LARGO;
+        default:
+            // Ni repite ni tiene larga propia: mantenerla no hace nada. Y como
+            // corta != larga, además deja de responder al pulsar y pasa a
+            // responder al soltar, que es lo correcto para algo que no se
+            // repite.
+            return corta >= N0_ACT__MAX ? corta : N0_ACT__MAX;
+    }
+}
+
+// Lo que se lee en la fila. «(repite)» es información, no decoración: es la
+// diferencia entre bajar una lista de veinte y pulsar veinte veces.
+static const char *larga_nota(uint8_t corta) {
+    uint8_t l = larga_de(corta);
+    if (corta >= N0_ACT__MAX) return "";
+    if (l == corta) return " (repite)";
+    // Que «elegir» y «volver» tengan además una acción larga propia es cosa
+    // del núcleo, no se elige aquí y no cambia nada de lo que se ve. Decirlo
+    // sería una palabra más por fila para no decidir nada.
+    return "";
+}
+
+// ELEGIR gira el valor de la fila. Mantener ELEGIR solo sirve en las filas de
+// combinación, para pedir las dos teclas; en las demás no hace nada, y no
+// hacer nada es mejor que esconder ahí media pantalla de opciones.
+static void cambiar(estado_t *e, int16_t fila, bool larga) {
+    if (fila >= EDIT_TECLA0 && fila < EDIT_COMBO0) {
+        if (larga) return;
+        int tecla = fila - EDIT_TECLA0;
+        e->borrador.corta[tecla] = gira_accion(e->borrador.corta[tecla]);
+        e->borrador.larga[tecla] = larga_de(e->borrador.corta[tecla]);
         return;
     }
-    if (fila < EDIT_FABRICA) {
-        int i = (fila - EDIT_TECLAS) / 3;
-        int cual = (fila - EDIT_TECLAS) % 3;
-        n0_combo_t *k = &e->borrador.combo[i];
-        if (cual == 0) k->a = (uint8_t)((k->a + 1) % N0_TECLA__MAX);
-        else if (cual == 1) k->b = (uint8_t)((k->b + 1) % N0_TECLA__MAX);
-        else k->accion = gira_accion(k->accion);
+    if (fila >= EDIT_COMBO0 && fila < EDIT_FABRICA) {
+        n0_combo_t *k = &e->borrador.combo[fila - EDIT_COMBO0];
+        // La larga NO gira nada: pide las teclas. Girar dos teclas por
+        // separado era lo que llenaba la pantalla de filas en la versión de
+        // antes, y encima había que adivinar cuál era «Inferior 2».
+        if (!larga) k->accion = gira_accion(k->accion);
         return;
     }
-    n0_teclas_defecto(&e->borrador);
-    e->aviso[0] = 0;
+    if (fila == EDIT_FABRICA && !larga) {
+        n0_teclas_defecto(&e->borrador);
+        e->aviso[0] = 0;
+    }
+}
+
+// Cuántas teclas hay en la máscara, y cuál es la primera.
+static int cuantas_mascara(uint32_t m) {
+    int n = 0;
+    for (int i = 0; i < N0_TECLA__MAX; i++)
+        if (m & (1u << i)) n++;
+    return n;
+}
+static int primera_mascara(uint32_t m, int desde) {
+    for (int i = desde; i < N0_TECLA__MAX; i++)
+        if (m & (1u << i)) return i;
+    return -1;
 }
 
 static void armar_filas(estado_t *e) {
+    snprintf(e->izq[EDIT_IDENT], sizeof(e->izq[0]), "¿Cuál es cuál?");
+    if (e->escuchando == ESCUCHA_IDENT)
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "pulsa una ahora");
+    else if (e->der[EDIT_IDENT][0] == 0)
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "pulsa para saberlo");
+
     for (int t = 0; t < N0_TECLA__MAX; t++) {
-        snprintf(e->izq[t * 2], sizeof(e->izq[0]), "%s", n0_tecla_str((n0_tecla_t)t));
-        snprintf(e->der[t * 2], sizeof(e->der[0]), "%s",
-                 n0_accion_str((n0_accion_t)e->borrador.corta[t]));
-        snprintf(e->izq[t * 2 + 1], sizeof(e->izq[0]), "%s · larga",
-                 n0_tecla_str((n0_tecla_t)t));
-        snprintf(e->der[t * 2 + 1], sizeof(e->der[0]), "%s",
-                 n0_accion_str((n0_accion_t)e->borrador.larga[t]));
+        int f = EDIT_TECLA0 + t;
+        snprintf(e->izq[f], sizeof(e->izq[0]), "%s", n0_tecla_str((n0_tecla_t)t));
+        snprintf(e->der[f], sizeof(e->der[0]), "%s%s",
+                 n0_accion_str((n0_accion_t)e->borrador.corta[t]),
+                 larga_nota(e->borrador.corta[t]));
     }
+
     for (int i = 0; i < N0_COMBOS_MAX; i++) {
         const n0_combo_t *k = &e->borrador.combo[i];
-        int f = EDIT_TECLAS + i * 3;
-        snprintf(e->izq[f], sizeof(e->izq[0]), "Combinación %d · 1ª", i + 1);
-        snprintf(e->der[f], sizeof(e->der[0]), "%s", n0_tecla_str((n0_tecla_t)k->a));
-        snprintf(e->izq[f + 1], sizeof(e->izq[0]), "Combinación %d · 2ª", i + 1);
-        snprintf(e->der[f + 1], sizeof(e->der[0]), "%s", n0_tecla_str((n0_tecla_t)k->b));
-        snprintf(e->izq[f + 2], sizeof(e->izq[0]), "Combinación %d · hace", i + 1);
-        // Con las dos teclas iguales la combinación no existe, y decirlo es
-        // más honrado que enseñar una acción que no se va a disparar nunca.
-        snprintf(e->der[f + 2], sizeof(e->der[0]), "%s",
-                 k->a == k->b ? "—" : n0_accion_str((n0_accion_t)k->accion));
+        int f = EDIT_COMBO0 + i;
+        snprintf(e->izq[f], sizeof(e->izq[0]), "Combinación %d", i + 1);
+        if (e->escuchando == ESCUCHA_COMBO && e->combo_que_escucha == i)
+            snprintf(e->der[f], sizeof(e->der[0]), "pulsa dos a la vez");
+        else if (k->a == k->b)
+            // Las dos teclas iguales quieren decir que no hay combinación. Y
+            // en vez de decir solo «sin usar», dice CÓMO se usa: es la única
+            // cosa del editor que no se hace con ELEGIR a secas, así que la
+            // pista tiene que estar justo donde hace falta.
+            snprintf(e->der[f], sizeof(e->der[0]), "mantén OK aquí");
+        else
+            snprintf(e->der[f], sizeof(e->der[0]), "%s+%s · %s",
+                     n0_tecla_corta((n0_tecla_t)k->a), n0_tecla_corta((n0_tecla_t)k->b),
+                     n0_accion_str((n0_accion_t)k->accion));
     }
+
     snprintf(e->izq[EDIT_FABRICA], sizeof(e->izq[0]), "Valores de fábrica");
     snprintf(e->der[EDIT_FABRICA], sizeof(e->der[0]), "restaurar");
+}
+
+// Llegó la pulsación en crudo que se había pedido. `m` es el mapa de bits de
+// teclas; 0 quiere decir que se agotó la espera sin que nadie pulsara.
+static void llego_tecla(estado_t *e, uint32_t m) {
+    int modo = e->escuchando;
+    e->escuchando = ESCUCHA_NO;
+    if (m == 0) {
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "pulsa para saberlo");
+        return;
+    }
+    if (modo == ESCUCHA_IDENT) {
+        int t = primera_mascara(m, 0);
+        if (cuantas_mascara(m) != 1 || t < 0) {
+            snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "una sola, no dos");
+            return;
+        }
+        // Y además de decirlo, LLEVA hasta su fila: lo que se quiere después
+        // de saber cuál es, es cambiarla.
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "esa es «%s»",
+                 n0_tecla_str((n0_tecla_t)t));
+        e->sel_edit = (int16_t)(EDIT_TECLA0 + t);
+        return;
+    }
+    if (modo == ESCUCHA_COMBO) {
+        int i = e->combo_que_escucha;
+        if (i < 0 || i >= N0_COMBOS_MAX) return;
+        if (cuantas_mascara(m) != 2) {
+            snprintf(e->aviso, sizeof(e->aviso),
+                     "Una combinación son DOS teclas a la vez, y llegaron %d.",
+                     cuantas_mascara(m));
+            return;
+        }
+        int a = primera_mascara(m, 0);
+        int b = primera_mascara(m, a + 1);
+        e->borrador.combo[i].a = (uint8_t)a;
+        e->borrador.combo[i].b = (uint8_t)b;
+        // Una combinación recién hecha sin acción no sirve de nada, así que si
+        // no la tenía se le pone una por defecto y ya se gira si no gusta.
+        if (e->borrador.combo[i].accion >= N0_ACT__MAX)
+            e->borrador.combo[i].accion = N0_ACT_SINCRONIZAR;
+        e->aviso[0] = 0;
+    }
 }
 
 // Guardar, si se puede. Devuelve false y deja el aviso puesto si el mapa
@@ -181,7 +311,20 @@ static bool guardar(n0_ctx_t *c, estado_t *e) {
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = (estado_t *)c->estado;
+
+    // La pulsación en crudo que se pidió. Llega una sola vez y solo si se
+    // pidió, así que no hace falta comprobar que estábamos esperándola: si no
+    // lo estábamos, llego_tecla no hace nada.
+    if (ev->tipo == N0_EV_TECLA) {
+        llego_tecla(e, ev->arg);
+        return N0_OK;
+    }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
+
+    // Mientras se espera una pulsación en crudo no llega ninguna acción —el
+    // aparato no las emite—, así que esto solo pasa si la espera se agotó por
+    // otro lado. Se cancela y la acción sigue su camino.
+    if (e->escuchando != ESCUCHA_NO) e->escuchando = ESCUCHA_NO;
 
     if (e->editando) {
         switch (ev->accion) {
@@ -193,7 +336,21 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                                         EDIT_FILAS);
                 return N0_OK;
             case N0_ACT_ELEGIR:
-                cambiar(e, e->sel_edit);
+                if (e->sel_edit == EDIT_IDENT) {
+                    if (!c->sv->teclas_escuchar) return N0_OK;
+                    e->escuchando = ESCUCHA_IDENT;
+                    return c->sv->teclas_escuchar(c);
+                }
+                cambiar(e, e->sel_edit, false);
+                return N0_OK;
+            case N0_ACT_ELEGIR_LARGO:
+                if (e->sel_edit >= EDIT_COMBO0 && e->sel_edit < EDIT_FABRICA) {
+                    if (!c->sv->teclas_escuchar) return N0_OK;
+                    e->escuchando = ESCUCHA_COMBO;
+                    e->combo_que_escucha = (int16_t)(e->sel_edit - EDIT_COMBO0);
+                    return c->sv->teclas_escuchar(c);
+                }
+                cambiar(e, e->sel_edit, true);
                 return N0_OK;
             case N0_ACT_ATRAS:
                 // Solo se sale si lo que hay guardaría bien. Si no, se queda
@@ -246,16 +403,19 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     armar_filas(e);
     int16_t p = n0_pantalla(v, "Teclas");
     if (e->aviso[0]) n0_error(v, p, "TEC-01", e->aviso, "Dale a otra fila una acción que falte.");
-    // Veinticinco filas no caben en una pantalla de tinta. Se pagina como las
-    // demás listas del proyecto: se entregan TODAS las filas con la selección
-    // ABSOLUTA y el número de página, y quien recorta es el renderizador. La
-    // primera versión de esto recortaba aquí y mandaba la selección relativa,
-    // y la segunda página salía en blanco.
+    // Las doce filas caben en una página, pero la paginación se queda: el
+    // número de filas depende de N0_TECLA__MAX y de N0_COMBOS_MAX, y el día
+    // que el aparato tenga una tecla más esto no puede empezar a comerse la
+    // última en silencio.
+    //
+    // Se pagina como las demás listas del proyecto: se entregan TODAS las
+    // filas con la selección ABSOLUTA y el número de página, y quien recorta
+    // es el renderizador. La primera versión recortaba aquí y mandaba la
+    // selección relativa, y la segunda página salía en blanco.
     int16_t fpp = e->fpp > 0 ? e->fpp : EDIT_FILAS;
     int16_t pags = (int16_t)((EDIT_FILAS + fpp - 1) / fpp);
     int16_t l = n0_lista(v, p, e->sel_edit, (int16_t)(e->sel_edit / fpp), pags,
                          N0_LISTA_MARCA);
-    n0_lista_rotulo(v, l, "Teclas");
     for (int16_t i = 0; i < EDIT_FILAS; i++)
         n0_fila(v, l, e->izq[i], e->der[i], N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);

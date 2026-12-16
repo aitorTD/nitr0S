@@ -26,6 +26,17 @@ void n0_teclas_defecto(n0_teclas_t *t) {
         t->combo[i].b = 0;  // a == b: hueco vacío
         t->combo[i].accion = N0_ACT__MAX;
     }
+
+    // Las dos laterales a la vez SINCRONIZAN. Pedido por el autor el
+    // 16-12-2026, y de fábrica porque es la única acción que uno quiere poder
+    // hacer sin haber entrado antes en ningún sitio a configurarla.
+    //
+    // Son justo las dos teclas que más se usan, así que esto obliga a esperar
+    // un poco antes de responder a cada una por separado. Cuánto, y por qué no
+    // cuesta los 200 ms de esperar a soltar, está en botones.c.
+    t->combo[0].a = N0_TECLA_LAT_IZQ;
+    t->combo[0].b = N0_TECLA_LAT_DER;
+    t->combo[0].accion = N0_ACT_SINCRONIZAR;
 }
 
 // ¿Está esta acción en alguna parte del mapa?
@@ -64,6 +75,20 @@ const char *n0_tecla_str(n0_tecla_t t) {
     }
 }
 
+// El nombre corto, para donde no cabe el largo: la columna de la derecha de
+// una combinación lleva DOS teclas y una acción en la misma línea.
+const char *n0_tecla_corta(n0_tecla_t t) {
+    switch (t) {
+        case N0_TECLA_LAT_IZQ: return "Izq";
+        case N0_TECLA_LAT_DER: return "Der";
+        case N0_TECLA_INF_1: return "Inf 1";
+        case N0_TECLA_INF_2: return "Inf 2";
+        case N0_TECLA_INF_3: return "Inf 3";
+        case N0_TECLA_INF_4: return "Inf 4";
+        default: return "?";
+    }
+}
+
 const char *n0_accion_str(n0_accion_t a) {
     switch (a) {
         case N0_ACT_SIGUIENTE: return "Abajo";
@@ -77,6 +102,7 @@ const char *n0_accion_str(n0_accion_t a) {
         case N0_ACT_4: return "Atajo 4";
         case N0_ACT_ELEGIR_LARGO: return "Elegir (largo)";
         case N0_ACT_ATRAS_LARGO: return "Atrás (largo)";
+        case N0_ACT_SINCRONIZAR: return "Sincronizar";
         default: return "sin uso";
     }
 }

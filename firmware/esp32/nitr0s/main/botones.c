@@ -233,7 +233,9 @@ static uint8_t combo_de(uint8_t m) {
     return N0_ACT__MAX;
 }
 
-// ¿Esta tecla participa en alguna combinación?
+// ¿Esta tecla participa en alguna combinación? No la descalifica para
+// responder al pulsar —eso costaba los 200 ms de esperar a soltarla, en las
+// dos teclas que más se usan—, pero sí le alarga el antirrebote.
 static bool en_combinacion(int t) {
     for (int i = 0; i < N0_COMBOS_MAX; i++) {
         const n0_combo_t *k = &g_mapa.combo[i];
@@ -251,8 +253,39 @@ static bool en_combinacion(int t) {
 // se nota, así que no se paga si no hace falta.
 static bool responde_al_pulsar(int t) {
     if (g_mapa.corta[t] != g_mapa.larga[t]) return false;
-    if (en_combinacion(t)) return false;
     return g_mapa.corta[t] < N0_ACT__MAX;
+}
+
+// MODO ESCUCHA: una sola pulsación en crudo, para el editor de teclas.
+//
+// Mientras está armado las teclas no hacen nada de lo suyo. Eso es peligroso y
+// por eso se agota SOLO: si quien lo pidió se fue, o se murió, o simplemente
+// nadie pulsa, a los diez segundos el aparato vuelve a responder sin que nadie
+// tenga que acordarse de desarmarlo. No hay forma de dejar el aparato mudo
+// desde aquí, y esa es la propiedad que había que conservar.
+static bool g_escucha;
+static uint64_t g_escucha_us;
+
+static void encolar_tecla(uint8_t mascara) {
+    if (E.n == COLA) {
+        E.cabeza = (E.cabeza + 1) % COLA;
+        E.n--;
+    }
+    n0_evento_t *ev = &E.cola[(E.cabeza + E.n) % COLA];
+    ev->tipo = N0_EV_TECLA;
+    ev->accion = 0;
+    ev->repeat = 1;
+    ev->arg = mascara;
+    E.n++;
+    // No se toca ultima_accion: esto no es una acción y no debe agruparse con
+    // la siguiente.
+}
+
+void botones_escuchar(void) {
+    portENTER_CRITICAL(&g_cerrojo);
+    g_escucha = true;
+    g_escucha_us = esp_timer_get_time();
+    portEXIT_CRITICAL(&g_cerrojo);
 }
 
 static void encolar(uint8_t accion, uint64_t ahora_us) {
@@ -296,11 +329,56 @@ static void paso(uint64_t ahora_us) {
         E.desde_us = ahora_us;
         return;  // todavía no cuenta: falta el antirrebote
     }
-    if (ahora_us - E.desde_us < (uint64_t)BOTONES_ANTIRREBOTE_MS * 1000u) return;
+
+    // CUÁNTO HAY QUE ESPERAR ANTES DE CREÉRSELO.
+    //
+    // Normalmente 30 ms, que es rebote de contacto y nada más. Pero una tecla
+    // SOLA que participa en una combinación plantea otra pregunta: ¿viene sola
+    // o viene la otra detrás? Dos pulgares no caen a la vez; caen con unas
+    // decenas de milisegundos de diferencia.
+    //
+    // La alternativa era no responder a esa tecla hasta soltarla, y eso cuesta
+    // los 150-200 ms que dura una pulsación. Esperar 80 cuesta 50 más que el
+    // antirrebote normal y resuelve lo mismo: si la segunda tecla llega dentro
+    // de esa ventana, la máscara cambia, el contador se reinicia y lo único
+    // que llega a asentarse es el par.
+    //
+    // Si llega más tarde salen las dos cosas: el movimiento suelto y la
+    // combinación. Es el precio de responder rápido, y 80 ms es holgado para
+    // dos dedos que van a lo mismo.
+    uint32_t espera = BOTONES_ANTIRREBOTE_MS;
+    if (E.teclas == 0) {
+        int sl = sola(E.candidato);
+        if (sl >= 0 && en_combinacion(sl)) espera = BOTONES_COMBO_MS;
+    }
+    if (ahora_us - E.desde_us < (uint64_t)espera * 1000u) return;
 
     if (E.candidato != E.teclas) {
         uint8_t antes = E.teclas;
         E.teclas = E.candidato;
+
+        if (antes == 0) {
+            E.pulsado_us = ahora_us;
+            E.larga_emitida = false;
+            E.tragado = false;
+            E.pico = 0;
+        }
+        E.pico |= E.teclas;
+
+        // En escucha no hay ni combinaciones ni acciones: se espera a que
+        // suelte TODO y se cuenta qué llegó a estar pulsado a la vez. Esperar
+        // a soltar es lo que permite que «las dos juntas» y «esta sola» sean
+        // la misma pregunta.
+        if (g_escucha) {
+            if (E.teclas == 0) {
+                encolar_tecla(E.pico);
+                g_escucha = false;
+                E.pico = 0;
+                E.tragado = false;
+                E.larga_emitida = false;
+            }
+            return;
+        }
 
         if (E.teclas == 0) {
             // Se soltó todo. Si nadie ha respondido todavía y lo que hubo fue
@@ -314,14 +392,6 @@ static void paso(uint64_t ahora_us) {
             E.larga_emitida = false;
             return;
         }
-
-        if (antes == 0) {
-            E.pulsado_us = ahora_us;
-            E.larga_emitida = false;
-            E.tragado = false;
-            E.pico = 0;
-        }
-        E.pico |= E.teclas;
 
         // ¿Es una combinación? Se mira ANTES que la tecla suelta, y responde
         // una sola vez: a partir de ahí las teclas que la forman no responden
@@ -342,7 +412,17 @@ static void paso(uint64_t ahora_us) {
         return;
     }
 
-    // No ha cambiado nada. ¿Lleva pulsado lo bastante para ser larga?
+    // No ha cambiado nada. ¿Se ha agotado la escucha sin que nadie pulse?
+    if (g_escucha) {
+        if (E.teclas == 0 &&
+            ahora_us - g_escucha_us > (uint64_t)BOTONES_ESCUCHA_MS * 1000u) {
+            encolar_tecla(0);
+            g_escucha = false;
+        }
+        return;
+    }
+
+    // ¿Lleva pulsado lo bastante para ser larga?
     int t = sola(E.teclas);
     if (t < 0 || E.tragado || E.larga_emitida) return;
     if (ahora_us - E.pulsado_us < (uint64_t)BOTONES_LARGA_MS * 1000u) return;

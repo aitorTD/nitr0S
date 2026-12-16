@@ -73,6 +73,15 @@ typedef enum {
     N0_ACT_4,
     N0_ACT_ELEGIR_LARGO,
     N0_ACT_ATRAS_LARGO,
+    // Sincronizar ahora, estés donde estés. Es la primera acción que NO es de
+    // navegación, y por eso no la ve ninguna app: la atiende el lanzador antes
+    // de repartir el evento, igual que «atrás». Una app no tiene por qué saber
+    // que existe una radio para que el usuario pueda encenderla.
+    //
+    // Va al final a propósito. El valor de cada acción se guarda en la NVS
+    // dentro del mapa de teclas, así que meterla en medio habría cambiado el
+    // significado de lo ya guardado.
+    N0_ACT_SINCRONIZAR,
     N0_ACT__MAX,
 } n0_accion_t;
 

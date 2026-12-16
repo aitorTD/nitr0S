@@ -610,6 +610,64 @@ static void (*buscar_muestra(const char *nombre))(n0_vista_t *) {
 // El mapa de teclas. Lo que se comprueba aquí es UNA cosa y es la importante:
 // que no se puede guardar un mapa con el que no se pueda manejar el aparato.
 // Todo lo demás —qué tecla hace qué— es gusto del dueño; esto no.
+// SINCRONIZAR no la ve ninguna app: la atiende el lanzador antes de repartir.
+// Esto se comprueba desde los dos sitios donde puede llegar, que son los dos
+// únicos estados del shell: con la pila vacía —pantalla de inicio— y con una
+// app encima.
+static int g_sinc_pedidas;
+static const n0_evento_t *g_ultimo_a_la_app;
+static n0_err_t sinc_falsa(n0_ctx_t *c) {
+    (void)c;
+    g_sinc_pedidas++;
+    return N0_OK;
+}
+static n0_err_t apunta_evento(n0_ctx_t *c, const n0_evento_t *ev) {
+    (void)c;
+    g_ultimo_a_la_app = ev;
+    return N0_OK;
+}
+static const n0_app_t APP_ESCUCHA = {1, "escucha", "Escucha", 0,
+                                     ok_arrancar, apunta_evento, NULL, NULL, NULL,
+                                     ok_pintar};
+
+static void test_sincronizar_es_del_shell(void) {
+    static n0_servicios_t sv;
+    memset(&sv, 0, sizeof(sv));
+    sv.sync_forzar = sinc_falsa;
+
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    COMPRUEBA(n0_cargar(&l, &APP_ESCUCHA, g_arena_t, sizeof(g_arena_t)) == N0_CARGA_OK,
+              "la app de escucha no se carga");
+
+    n0_evento_t ev = {.tipo = N0_EV_ACCION, .accion = N0_ACT_SINCRONIZAR, .repeat = 1};
+
+    // Desde la pantalla de inicio, que es donde el lanzador no tenía contexto
+    // con el que pedir un servicio y por eso no podía hacer esto.
+    g_sinc_pedidas = 0;
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK, "sincronizar desde el inicio falla");
+    COMPRUEBA(g_sinc_pedidas == 1, "desde el inicio no llegó a pedirse la sincronización");
+
+    // Y desde dentro de una app, sin que la app se entere.
+    COMPRUEBA(n0_abrir(&l, "escucha", true) == N0_OK, "no abre la app de escucha");
+    g_ultimo_a_la_app = NULL;
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK, "sincronizar dentro de una app falla");
+    COMPRUEBA(g_sinc_pedidas == 2, "dentro de una app no llegó a pedirse la sincronización");
+    COMPRUEBA(g_ultimo_a_la_app == NULL, "la app vio una acción que no es suya");
+
+    // Lo demás sí le llega, que es lo que distingue «el shell se la queda» de
+    // «el shell se lo come todo».
+    n0_evento_t otro = {.tipo = N0_EV_ACCION, .accion = N0_ACT_ELEGIR, .repeat = 1};
+    COMPRUEBA(n0_evento(&l, &otro) == N0_OK, "elegir falla");
+    COMPRUEBA(g_ultimo_a_la_app != NULL, "la app no vio una acción que sí es suya");
+
+    // Y sin servicio detrás no se cuelga: dice que no se puede y ya.
+    n0_lanzador_t solo;
+    n0_lanzador_init(&solo, NULL, reloj_falso);
+    COMPRUEBA(n0_evento(&solo, &ev) == N0_ERR_ESTADO,
+              "sin servicios, sincronizar debería decir que no se puede");
+}
+
 static void test_teclas(void) {
     n0_teclas_t t;
     n0_teclas_defecto(&t);
@@ -626,6 +684,14 @@ static void test_teclas(void) {
     // Y las dos que no están comprobadas en el aparato nacen sin uso.
     COMPRUEBA(t.corta[N0_TECLA_INF_1] >= N0_ACT__MAX, "inferior 1 nace con acción");
     COMPRUEBA(t.corta[N0_TECLA_INF_2] >= N0_ACT__MAX, "inferior 2 nace con acción");
+
+    // Y de fábrica, las dos laterales a la vez sincronizan.
+    COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_IZQ && t.combo[0].b == N0_TECLA_LAT_DER,
+              "la combinación de fábrica no son las dos laterales");
+    COMPRUEBA(t.combo[0].accion == N0_ACT_SINCRONIZAR,
+              "la combinación de fábrica no sincroniza");
+    for (int i = 1; i < N0_COMBOS_MAX; i++)
+        COMPRUEBA(t.combo[i].a == t.combo[i].b, "la combinación %d nace ocupada", i);
 
     // Quitar cada una de las cuatro imprescindibles tiene que cerrar la puerta,
     // y tiene que DECIR cuál falta: el aviso de la pantalla sale de ahí.
@@ -1284,6 +1350,7 @@ int main(void) {
     test_tareas_no_ensena_la_compra();
     test_tareas_vacia_dice_que_hacer();
     test_teclas();
+    test_sincronizar_es_del_shell();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }

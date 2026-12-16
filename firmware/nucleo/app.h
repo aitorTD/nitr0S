@@ -99,6 +99,7 @@ void n0_teclas_defecto(n0_teclas_t *t);
 bool n0_teclas_utilizable(const n0_teclas_t *t, n0_accion_t *falta);
 
 const char *n0_tecla_str(n0_tecla_t t);    // «Lateral izq.»
+const char *n0_tecla_corta(n0_tecla_t t);  // «Izq», para donde no cabe lo otro
 const char *n0_accion_str(n0_accion_t a);  // «Elegir»; «sin uso» fuera de rango
 
 // --- Eventos -----------------------------------------------------------------
@@ -114,6 +115,18 @@ typedef enum {
     N0_EV_BATERIA,
     N0_EV_RELOJ,
     N0_EV_SYNC,
+    // UNA PULSACIÓN EN CRUDO, sin pasar por el mapa. Es la excepción a «el
+    // núcleo nunca ve botones», y existe por una razón concreta: el editor de
+    // teclas tiene que poder decir CUÁL ES CUÁL, y en un aparato cuyas teclas
+    // no llevan nada escrito la única forma honrada de saberlo es que la
+    // pulses.
+    //
+    // No llega nunca sola: hay que pedirla con teclas_escuchar(), llega UNA y
+    // el aparato vuelve a emitir acciones por su cuenta. `arg` es un mapa de
+    // bits de n0_tecla_t con todo lo que llegó a estar pulsado a la vez, así
+    // que vale igual para «qué tecla es esta» que para «estas dos juntas».
+    // Con arg == 0 quiere decir que se agotó la espera y no se pulsó nada.
+    N0_EV_TECLA,
 } n0_ev_tipo_t;
 
 typedef struct {
@@ -172,6 +185,11 @@ typedef struct {
     // mapa es utilizable: el aparato no se lo va a preguntar dos veces.
     n0_err_t (*teclas_leer)(n0_ctx_t *, n0_teclas_t *out);
     n0_err_t (*teclas_fijar)(n0_ctx_t *, const n0_teclas_t *);
+    // Pedir UNA pulsación en crudo, que llega como N0_EV_TECLA. Mientras se
+    // espera, el aparato NO emite acciones: es el único momento en que las
+    // teclas dejan de hacer lo que hacen, y por eso se agota solo pasados unos
+    // segundos aunque nadie pulse y aunque quien lo pidió se haya ido.
+    n0_err_t (*teclas_escuchar)(n0_ctx_t *);
 } n0_servicios_t;
 
 struct n0_ctx {

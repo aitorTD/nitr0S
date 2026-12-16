@@ -116,13 +116,26 @@ uint64_t ajustes_marca(void) {
     return v;
 }
 
+// LA CLAVE LLEVA NÚMERO, y hay que subirlo cada vez que cambie el SIGNIFICADO
+// de lo guardado. Un mapa es un montón de bytes, y cada byte es un n0_accion_t
+// por su número: añadir una acción en medio de ese enumerado, o quitarla,
+// cambia lo que quería decir un mapa viejo sin cambiar ni un bit.
+//
+// Pasó el 16-12-2026 con N0_ACT_SINCRONIZAR: antes el número 11 era
+// N0_ACT__MAX, o sea «sin uso», y después pasó a ser «sincronizar». Un mapa
+// guardado con teclas sin uso habría arrancado sincronizando solo.
+//
+// La comprobación de utilizable NO habría salvado eso: el mapa seguía siendo
+// perfectamente utilizable, solo que decía otra cosa. Por eso el número.
+#define CLAVE_TECLAS "teclas2"
+
 bool ajustes_teclas(n0_teclas_t *out) {
     n0_teclas_defecto(out);
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return false;
     n0_teclas_t leido;
     size_t largo = sizeof(leido);
-    bool ok = nvs_get_blob(h, "teclas", &leido, &largo) == ESP_OK && largo == sizeof(leido);
+    bool ok = nvs_get_blob(h, CLAVE_TECLAS, &leido, &largo) == ESP_OK && largo == sizeof(leido);
     nvs_close(h);
     // UN MAPA GUARDADO QUE NO SIRVE NO SE CARGA. Puede venir de una versión
     // anterior con otras acciones, o de un apagón a mitad de escritura. Si no
@@ -139,7 +152,7 @@ bool ajustes_fijar_teclas(const n0_teclas_t *t) {
     if (!n0_teclas_utilizable(t, NULL)) return false;
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
-    bool ok = nvs_set_blob(h, "teclas", t, sizeof(*t)) == ESP_OK && nvs_commit(h) == ESP_OK;
+    bool ok = nvs_set_blob(h, CLAVE_TECLAS, t, sizeof(*t)) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     return ok;
 }

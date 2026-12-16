@@ -211,6 +211,12 @@ static n0_err_t sv_teclas_fijar(n0_ctx_t *c, const n0_teclas_t *t) {
     return N0_OK;
 }
 
+static n0_err_t sv_teclas_escuchar(n0_ctx_t *c) {
+    if (!(c->capacidades & N0_CAP_DEVICE_CONTROL)) return N0_ERR_SIN_CAP;
+    botones_escuchar();
+    return N0_OK;
+}
+
 static n0_err_t sv_pantalla_calibrar(n0_ctx_t *c) {
     (void)c;
     if (!panel_listo()) return N0_ERR_SIN_CAP;
@@ -447,6 +453,7 @@ void app_main(void) {
     S.sv.pantalla_calibrar = sv_pantalla_calibrar;
     S.sv.teclas_leer = sv_teclas_leer;
     S.sv.teclas_fijar = sv_teclas_fijar;
+    S.sv.teclas_escuchar = sv_teclas_escuchar;
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);

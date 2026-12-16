@@ -42,6 +42,10 @@ typedef struct {
 
     n0_ctx_t ctx[N0_MAX_APPS];
 
+    // El contexto del shell, para lo que hace el lanzador por su cuenta y no
+    // por cuenta de ninguna app. Sin arena: el shell no reserva nada.
+    n0_ctx_t propio;
+
     // Último fallo, para la pantalla de error y para el diagnóstico.
     n0_err_t ultimo_err;
     const char *ultima_app;

@@ -52,6 +52,17 @@ void n0_lanzador_init(n0_lanzador_t *l, const n0_servicios_t *sv, uint64_t (*aho
     l->sv = sv;
     l->ahora_us = ahora_us;
     l->n_pila = 0;
+
+    // El contexto DEL PROPIO SHELL. No es una app: no tiene arena, no se
+    // carga, no se puede poner en cuarentena y no cuenta para el presupuesto
+    // de reloj. Existe porque los servicios se piden con un contexto delante
+    // —ahí es donde se miran las capacidades— y hasta ahora el lanzador no
+    // tenía ninguno, así que había cosas que sabía hacer el aparato y el shell
+    // no podía pedir: sincronizar desde la pantalla de inicio, o enseñar en el
+    // tablero si la última sincronización fue bien.
+    l->propio.app_id = "shell";
+    l->propio.capacidades = N0_CAPS_CONOCIDAS;
+    l->propio.sv = sv;
 }
 
 n0_carga_t n0_cargar(n0_lanzador_t *l, const n0_app_t *app, void *arena, size_t arena_n) {
@@ -201,7 +212,23 @@ static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
     return N0_OK;
 }
 
+// Las acciones que NO son de ninguna app. Hoy solo hay una. Se atienden antes
+// de mirar siquiera qué hay en pantalla, porque su sentido no depende de dónde
+// estés: «sincroniza» quiere decir lo mismo en la pantalla de inicio, dentro
+// de una lista y encima de un error.
+//
+// Devuelve true si se la ha quedado el shell.
+static bool shell_se_la_queda(n0_lanzador_t *l, const n0_evento_t *ev, n0_err_t *e) {
+    if (ev->tipo != N0_EV_ACCION) return false;
+    if (ev->accion != N0_ACT_SINCRONIZAR) return false;
+    *e = l->sv && l->sv->sync_forzar ? l->sv->sync_forzar(&l->propio) : N0_ERR_ESTADO;
+    return true;
+}
+
 n0_err_t n0_evento(n0_lanzador_t *l, const n0_evento_t *ev) {
+    n0_err_t propia;
+    if (shell_se_la_queda(l, ev, &propia)) return propia;
+
     int i = n0_activa(l);
     if (i < 0) return evento_inicio(l, ev);
     const n0_app_t *a = l->apps[i].app;

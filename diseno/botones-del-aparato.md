@@ -78,9 +78,19 @@ ninguna de las dos por separado. Si no forman ninguna, no pasa nada hasta que
 sueltes, y entonces no se emite nada: dos dedos a la vez sin combinación
 asignada sigue siendo un accidente, no una intención.
 
-El antirrebote de 30 ms se aplica a la **máscara entera**, no a cada tecla por
-su lado, que es lo que permite que dos teclas pulsadas con 10 ms de diferencia
-cuenten como simultáneas.
+El antirrebote se aplica a la **máscara entera**, no a cada tecla por su lado,
+que es lo que permite que dos teclas pulsadas con unos milisegundos de
+diferencia cuenten como simultáneas.
+
+**Y una tecla que está en una combinación espera 80 ms en vez de 30.** Es el
+precio de que las dos laterales sincronicen sin dejar de responder al pulsar.
+Dos pulgares no caen a la vez: caen con unas decenas de milisegundos entre
+medias, así que hay que esperar un poco a ver si llega la segunda. Esperar a
+soltar habría costado los 150-200 ms que dura una pulsación, y justo en las dos
+teclas que más se usan.
+
+Si la segunda llega más tarde de esos 80 ms salen las dos cosas: el movimiento
+suelto y la combinación. Es el precio de responder rápido.
 
 ## Lo que hace cada acción
 
@@ -95,7 +105,20 @@ De fábrica:
 | Inferior 3 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` |
 | Inferior 4 (GPIO9) | `ATRAS` | `ATRAS_LARGO` |
 
-Las cuatro combinaciones vienen vacías.
+Y una combinación de fábrica: **las dos laterales a la vez sincronizan**
+(`N0_ACT_SINCRONIZAR`). Enciende la radio, sube lo que haya, baja lo que haya y
+la apaga. Las otras tres combinaciones vienen vacías.
+
+`SINCRONIZAR` es la primera acción que **no la ve ninguna app**: la atiende el
+lanzador antes de repartir el evento, igual que «atrás», porque su sentido no
+depende de dónde estés. Una app no tiene por qué saber que hay una radio para
+que tú puedas encenderla.
+
+**Lo que mantener una tecla hace ya no se elige: se deduce.** Las de mover
+repiten; `ELEGIR` y `ATRAS` tienen su acción larga propia porque el núcleo la
+tiene; cualquier otra cosa no hace nada al mantenerla, que es lo correcto para
+algo que no se debe repetir —mantener «sincronizar» encendería la radio cada
+600 ms—.
 
 El núcleo solo ve acciones: no sabe que hay seis botones ni cómo están
 cableados. La lista está **cerrada** y son once: `SIGUIENTE`, `ANTERIOR`,
@@ -110,15 +133,33 @@ pantalla».
 
 ## Cambiar el mapa
 
-**Ajustes › Teclas y combinaciones.** Tres páginas: las doce filas de las seis
-teclas (corta y larga), las cuatro combinaciones (tecla A, tecla B, qué hace) y
-una última fila que restaura los valores de fábrica.
+**Ajustes › Teclas y combinaciones.** Doce filas, una página, el mapa entero a
+la vez: una fila por tecla, una por combinación, una para restaurar fábrica, y
+arriba del todo **«¿Cuál es cuál?»**.
 
 Arriba y abajo mueven, `ELEGIR` da la vuelta al valor de la fila, `ATRAS`
 guarda y sale, `ATRAS_LARGO` sale sin guardar y relee lo que tenga el aparato.
-Una combinación con las dos teclas iguales **no existe**, y la columna de la
-derecha lo dice con un guion en vez de enseñar una acción que no se va a
-disparar nunca.
+Mantener `ELEGIR` solo sirve en una fila de combinación, y la propia fila lo
+dice mientras esté vacía.
+
+### «¿Cuál es cuál?»
+
+Las teclas de este aparato no llevan nada escrito y **su posición en el
+plástico es una suposición**, así que ningún rótulo puede contestar a esa
+pregunta. La contesta el aparato: eliges esa fila, pulsas una tecla, y te dice
+cuál es y te lleva hasta su fila.
+
+Por debajo es `teclas_escuchar()`, el único servicio que entrega una pulsación
+EN CRUDO —`N0_EV_TECLA`, con un mapa de bits de todo lo que llegó a estar
+pulsado a la vez—. Es la excepción a «el núcleo nunca ve botones» y está
+acotada por los dos lados: llega UNA y se desarma sola, y además **caduca a los
+diez segundos** aunque nadie pulse. Mientras está armada las teclas no hacen lo
+suyo, así que esa caducidad no es comodidad: es lo que impide que el aparato se
+quede mudo porque la app que lo pidió se fue.
+
+La misma máquina sirve para las dos preguntas: con una tecla contesta «cuál es
+esta», y con dos a la vez contesta «qué dos teclas son», que es como se monta
+una combinación sin tener que adivinar qué es «Inferior 2».
 
 ### El seguro contra quedarse fuera
 
