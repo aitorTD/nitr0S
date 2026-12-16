@@ -44,12 +44,12 @@ static bool g_abierto;
 // se puede ni leer no se puede mapear. Que existan de verdad en esta unidad
 // sigue sin estar comprobado (diseno/botones-del-aparato.md).
 static const int PATA_DE[N0_TECLA__MAX] = {
-    [N0_TECLA_LAT_IZQ] = PATA_BOTON_ARRIBA,     // GPIO0
-    [N0_TECLA_LAT_DER] = PATA_BOTON_ABAJO,      // GPIO7
-    [N0_TECLA_INF_1] = PATA_BOTON_IZQUIERDA,    // GPIO5
-    [N0_TECLA_INF_2] = PATA_BOTON_DERECHA,      // GPIO2
-    [N0_TECLA_INF_3] = PATA_BOTON_OK,           // GPIO8
-    [N0_TECLA_INF_4] = PATA_BOTON_ATRAS,        // GPIO9
+    [N0_TECLA_LAT_SUP] = PATA_LAT_SUP,  // GPIO0
+    [N0_TECLA_LAT_INF] = PATA_LAT_INF,  // GPIO7
+    [N0_TECLA_INF_1] = PATA_INF_1,      // GPIO9, la más a la izquierda
+    [N0_TECLA_INF_2] = PATA_INF_2,      // GPIO8
+    [N0_TECLA_INF_3] = PATA_INF_3,      // GPIO5
+    [N0_TECLA_INF_4] = PATA_INF_4,      // GPIO2, la más a la derecha
 };
 
 static n0_teclas_t g_mapa;
@@ -88,13 +88,14 @@ static const struct {
     const char *nombre;
     int pata;
 } TODAS[] = {
-    {"lateral-izq?", PATA_BOTON_ARRIBA},      // GPIO0
-    {"lateral-der?", PATA_BOTON_ABAJO},       // GPIO7
-    {"inferior-1?", PATA_BOTON_IZQUIERDA},    // GPIO5
-    {"inferior-2?", PATA_BOTON_DERECHA},      // GPIO2
-    {"inferior-3?", PATA_BOTON_OK},           // GPIO8
-    {"inferior-4?", PATA_BOTON_ATRAS},        // GPIO9
-    {"encendido?", PATA_BOTON_ENCENDIDO},     // GPIO3
+    // Sin interrogaciones: esto está medido con el aparato delante.
+    {"lateral-sup", PATA_LAT_SUP},        // GPIO0
+    {"lateral-inf", PATA_LAT_INF},        // GPIO7
+    {"inferior-1", PATA_INF_1},           // GPIO9
+    {"inferior-2", PATA_INF_2},           // GPIO8
+    {"inferior-3", PATA_INF_3},           // GPIO5
+    {"inferior-4", PATA_INF_4},           // GPIO2
+    {"encendido", PATA_BOTON_ENCENDIDO},  // GPIO3
 };
 #define TODAS_N ((int)(sizeof(TODAS) / sizeof(TODAS[0])))
 

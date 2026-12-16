@@ -192,7 +192,10 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t bt = n0_barra(v, p);
         n0_accion(v, bt, N0_ACT_IZQUIERDA, "Izq.");
         n0_accion(v, bt, N0_ACT_DERECHA, "Der.");
+        n0_accion(v, bt, N0_ACT_ANTERIOR, "Arriba");
+        n0_accion(v, bt, N0_ACT_SIGUIENTE, "Abajo");
         n0_accion(v, bt, N0_ACT_ELEGIR, "Escribir");
+        n0_accion(v, bt, N0_ACT_ELEGIR_LARGO, "Tilde/May");
         n0_accion(v, bt, N0_ACT_ATRAS, "Borrar");
         n0_accion(v, bt, N0_ACT_ATRAS_LARGO, "Guardar");
         return N0_OK;

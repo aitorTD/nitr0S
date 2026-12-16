@@ -100,20 +100,26 @@ aquí está el teclado.
 ### Lo que lo hace fácil: el mapa de botones ya da cuatro direcciones
 
 Un teclado en rejilla necesita moverse en cuatro direcciones, y hasta hoy el
-aparato solo tenía dos. Al darle `IZQUIERDA` y `DERECHA` a las dos teclas de
-abajo que no tenían uso —que están justo a la izquierda y a la derecha de la de
-elegir— salen las cuatro **sin inventar ningún modo**:
+aparato solo tenía dos. Al medir el mapa aparecieron las otras dos: GPIO5 y
+GPIO2 no eran patas fantasma, eran dos teclas a las que el firmware no daba
+ninguna acción. Con ellas salen las cuatro direcciones **sin inventar ningún
+modo**:
 
 | Tecla | Dónde está | En el teclado |
 |-------|-----------|---------------|
-| Lateral arriba (GPIO0) | canto izq. | fila de arriba, repitiendo |
-| Lateral abajo (GPIO7) | canto der. | fila de abajo, repitiendo |
-| Inferior 1 (GPIO5) | abajo, 1ª | columna a la izquierda, repitiendo |
-| Inferior 2 (GPIO2) | abajo, 2ª | columna a la derecha, repitiendo |
-| Inferior 3 (GPIO8) | abajo, 3ª | **escribe** la celda |
-| Inferior 3, mantenida | | escribe su **cara alterna** (la tilde) |
-| Inferior 4 (GPIO9) | abajo, 4ª | **borra** un carácter |
-| Inferior 4, mantenida | | cierra y guarda |
+| Lateral arriba (GPIO0) | canto, arriba | columna a la **izquierda**, repitiendo |
+| Lateral abajo (GPIO7) | canto, abajo | columna a la **derecha**, repitiendo |
+| Inferior 1 (GPIO9) | abajo, 1ª | **borra** un carácter |
+| Inferior 1, mantenida | | cierra y **guarda** |
+| Inferior 2 (GPIO8) | abajo, 2ª | **escribe** la celda |
+| Inferior 2, mantenida | | escribe su **cara alterna** (la tilde) |
+| Inferior 3 (GPIO5) | abajo, 3ª | fila de **abajo**, repitiendo |
+| Inferior 4 (GPIO2) | abajo, 4ª | fila de **arriba**, repitiendo |
+
+Las dos laterales mueven en horizontal aunque estén una encima de otra, y las
+dos de la derecha mueven en vertical aunque estén en fila. Parece del revés
+escrito; con el aparato en la mano no lo es, porque las dos de la derecha caen
+bajo el pulgar derecho y moverse por las filas es lo que más se repite.
 
 **El teclado no necesita ninguna acción nueva.** Usa las ocho que ya existen
 —`ANTERIOR`, `SIGUIENTE`, `IZQUIERDA`, `DERECHA`, `ELEGIR`, `ELEGIR_LARGO`,
@@ -122,8 +128,16 @@ si alguien se cambia las teclas, el teclado se cambia con ellas. Eso es lo que
 se gana con que el núcleo solo vea acciones.
 
 Y como son las mismas acciones de siempre, **la barra de cuatro huecos enseña
-el teclado sola**: `←` · `→` · `Escribir` · `Borrar`, cada etiqueta encima de
-su tecla. No hay que explicar nada.
+el teclado sola**, cada etiqueta encima de su tecla de verdad:
+
+```
+   Borrar      Escribir    Abajo       Arriba
+  ·Guardar    ·Tilde/May
+```
+
+No hay que explicar nada. Las dos laterales no salen en la barra porque la
+barra está encima de la fila de abajo y solo puede hablar de ella; de las
+laterales habla su posición.
 
 ### La rejilla
 

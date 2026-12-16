@@ -33,55 +33,54 @@
 
 // --- Lo que se sabe ----------------------------------------------------------
 
-// CONFLICTO ABIERTO, y es grave. No se resuelve inventando.
+// LOS BOTONES, MEDIDOS CON EL APARATO DELANTE el 16-12-2026.
 //
-// Lo que medimos (dossier F-11): los cuatro botones cuelgan de UNA pata por una
-// escalera de resistencias, leída por ADC1 canal 4, con cuatro niveles
-// distinguibles. Sobre eso está escrito botones.c entero.
+// Siete entradas digitales sueltas, todas activas a nivel bajo con resistencia
+// de subida. Se abrieron las siete, se pulsó una por una y se leyó cuál bajaba.
+// LAS SIETE RESPONDEN, el botón de encendido incluido.
 //
-// Lo que dice el perfil de FreeInk para esta misma placa, marcado como
-// confirmado en hardware: NO hay escalera. Hay OCHO patas digitales sueltas,
-// todas activas a nivel bajo, y GPIO5 es UNA de ellas —la tecla Izquierda—:
+// Con esto se cierra el conflicto que estuvo escrito aquí semanas. NO hay
+// escalera de resistencias ni ADC: eso era el dossier F-11, y estaba mal. Los
+// tres valores intermedios que se midieron (1514, 2728, 3580) no eran
+// escalones, eran rebotes o lecturas a medio camino que el diagnóstico
+// promedió creyendo que medía niveles. Lo único que encajaba —4095 en reposo y
+// 0 pulsado— era GPIO5 solo, que es una de las siete. El perfil de FreeInk
+// tenía razón en que son patas sueltas, y se equivocaba en el orden.
 //
-//     laterales:  GPIO0  = arriba/anterior     GPIO7  = abajo/siguiente
-//     inferiores: GPIO5  = izquierda           GPIO2  = derecha
-//                 GPIO8  = confirmar           GPIO9  = atrás
-//     encendido:  GPIO3            GPIO4 = entrada sin uso, rol desconocido
+// Y EL ORDEN ES LO QUE MÁS IMPORTABA, porque la barra de acciones coloca cada
+// etiqueta encima de su botón por él. Lo que se creía y lo que hay:
 //
-// Las dos lecturas no pueden ser ciertas a la vez. Lo que encaja de las
-// nuestras es solo los extremos: 4095 en reposo es GPIO5 en alto por su
-// resistencia de subida, y 0 es GPIO5 pulsado contra masa. Los tres valores
-// intermedios (1514, 2728, 3580) no tienen explicación en un pin digital
-// suelto, y pueden ser perfectamente rebotes o lecturas a medio camino que el
-// diagnóstico promedió creyendo que medía escalones.
+//     fila de abajo, de izquierda a derecha
+//     se creía:  GPIO5  GPIO2  GPIO8  GPIO9
+//     ES:        GPIO9  GPIO8  GPIO5  GPIO2
 //
-// Si el perfil tiene razón, botones.c está mal de raíz: de los cuatro botones
-// solo respondería uno, y mal. Es un defecto real y gordo, pero se arregla
-// MIDIENDO, no eligiendo bando: leer las siete patas como entradas digitales y
-// ver cuál baja con cada tecla. Son entradas, así que no hay riesgo ninguno.
+// O sea que las cuatro etiquetas llevaban desde el principio señalando al
+// botón equivocado. Eso explica el «no me entero de cuál es cuál».
 //
-// Hasta entonces se deja lo MEDIDO en su sitio y el conflicto escrito aquí.
-#define PATA_BOTONES 5
-#define BOTONES_CANAL_ADC 4  // ADC1_CH4 == GPIO5 en el S3, no es casualidad
+// LAS PATAS SE NOMBRAN POR SU POSICIÓN, no por lo que hacen. Lo que hace cada
+// una se decide en el mapa de teclas y se puede cambiar desde Ajustes; dónde
+// está en el plástico, no. Nombrarlas por la acción es lo que dejó una pata
+// llamada IZQUIERDA que resultó ser la tecla de bajar.
+//
+// Las dos laterales están en el MISMO canto, una encima de otra, no una a cada
+// lado como se suponía.
 
-// DE FUERA. El mapa digital de arriba, para la prueba que lo tiene que
-// confirmar o descartar. Todavía no lo usa el driver.
-#define PATA_BOTON_ARRIBA 0
-#define PATA_BOTON_ABAJO 7
-#define PATA_BOTON_IZQUIERDA 5
-#define PATA_BOTON_DERECHA 2
-#define PATA_BOTON_OK 8
-#define PATA_BOTON_ATRAS 9
+#define PATA_LAT_SUP 0  // lateral, la de arriba
+#define PATA_LAT_INF 7  // lateral, la de abajo
+#define PATA_INF_1 9    // fila de abajo, la primera por la izquierda
+#define PATA_INF_2 8
+#define PATA_INF_3 5
+#define PATA_INF_4 2    // fila de abajo, la última por la derecha
 #define PATA_BOTON_ENCENDIDO 3
 
-// MEDIDO (dossier F-11), con atenuación de 12 dB y 12 bits. Son los valores
-// crudos en reposo de cada botón; los umbrales se calculan en botones.c a
-// mitad de camino entre vecinos, no se escriben a mano.
-#define ADC_ATRAS 3580
-#define ADC_OK 2728
-#define ADC_ARRIBA 1514
-#define ADC_ABAJO 0
-#define ADC_SUELTO 4095  // nada pulsado: la escalera sube a VDD
+// GPIO4 figura en el perfil de FreeInk como entrada sin uso y rol
+// desconocido. No se ha mirado.
+
+// Lo que había aquí: los valores de ADC de la escalera de resistencias
+// (ADC_ATRAS 3580, ADC_OK 2728, ADC_ARRIBA 1514, ADC_ABAJO 0, ADC_SUELTO
+// 4095). Se han quitado porque no describían nada: la escalera no existe. Se
+// deja escrito que existieron, y que lo que parecían cuatro escalones limpios
+// durante semanas eran rebotes de UNA pata digital.
 
 // --- El panel, la SD y el I2C ------------------------------------------------
 //

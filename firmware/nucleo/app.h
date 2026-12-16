@@ -59,9 +59,14 @@ typedef enum {
 //
 // El mapa de este aparato, con lo que está comprobado y lo que no, en
 // diseno/botones-del-aparato.md.
+// El orden ES la posición en el plástico, y está MEDIDO (16-12-2026): las dos
+// laterales van en el mismo canto, una encima de otra —no una a cada lado,
+// como se creyó—, y la fila de abajo se lee de izquierda a derecha. De ese
+// orden depende que la barra de acciones ponga cada etiqueta encima de su
+// botón, así que cambiarlo cambia la pantalla.
 typedef enum {
-    N0_TECLA_LAT_IZQ = 0,  // lateral izquierda
-    N0_TECLA_LAT_DER,      // lateral derecha
+    N0_TECLA_LAT_SUP = 0,  // lateral, la de arriba
+    N0_TECLA_LAT_INF,      // lateral, la de abajo
     N0_TECLA_INF_1,        // inferior, la primera por la izquierda
     N0_TECLA_INF_2,
     N0_TECLA_INF_3,
@@ -108,7 +113,7 @@ bool n0_teclas_utilizable(const n0_teclas_t *t, n0_accion_t *falta);
 // MAPA, y el mapa es del núcleo.
 int n0_tecla_de_accion(const n0_teclas_t *t, n0_accion_t a);
 
-const char *n0_tecla_str(n0_tecla_t t);    // «Lateral izq.»
+const char *n0_tecla_str(n0_tecla_t t);    // «Lateral arriba»
 const char *n0_tecla_corta(n0_tecla_t t);  // «Izq», para donde no cabe lo otro
 const char *n0_accion_str(n0_accion_t a);  // «Elegir»; «sin uso» fuera de rango
 

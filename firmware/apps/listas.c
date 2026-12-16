@@ -168,9 +168,17 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 // renderizador las coloca por el mapa: izquierda, derecha, escribir, borrar.
 static void barra_teclado(n0_vista_t *v, int16_t p) {
     int16_t b = n0_barra(v, p);
+    // Izquierda y derecha las hacen las dos LATERALES, así que no salen en la
+    // barra: la barra son los cuatro de abajo. No se pierden por no estar,
+    // son las dos únicas teclas de ese canto.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
     n0_accion(v, b, N0_ACT_DERECHA, "Der.");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
+    // Mantener escribe la cara larga de la celda: la tilde donde la hay y la
+    // mayúscula donde no.
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Tilde/May");
     n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Guardar");
 }

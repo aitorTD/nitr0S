@@ -127,7 +127,14 @@ uint64_t ajustes_marca(void) {
 //
 // La comprobación de utilizable NO habría salvado eso: el mapa seguía siendo
 // perfectamente utilizable, solo que decía otra cosa. Por eso el número.
-#define CLAVE_TECLAS "teclas2"
+//
+// Y subió a 3 el mismo día, por el otro motivo posible: lo que cambió no fue
+// el significado de las ACCIONES sino el de las POSICIONES. Se midió qué pata
+// es cada tecla y la fila de abajo resultó ir 9, 8, 5, 2 donde el firmware
+// creía 5, 2, 8, 9. Un mapa guardado con el orden viejo sigue siendo
+// utilizable y sigue diciendo lo mismo; lo que pasa es que ahora se lo dice a
+// otros botones.
+#define CLAVE_TECLAS "teclas3"
 
 bool ajustes_teclas(n0_teclas_t *out) {
     n0_teclas_defecto(out);

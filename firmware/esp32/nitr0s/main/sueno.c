@@ -67,22 +67,24 @@ bool sueno_fue_fallo(void) {
 // quedaban por encima del umbral digital. Hasta tenía una justificación de
 // diseño para ello: con el aparato dormido no hay pantalla de la que volver.
 //
-// Era todo mentira, construida sobre una medición mal interpretada. Son cuatro
-// patas digitales sueltas, activas a nivel bajo, y las cuatro despiertan. Se
-// deja escrito porque el error no fue el número: fue lo convincente que sonaba
-// la explicación que se construyó encima, incluida la parte donde la
-// limitación se presentaba como una decisión.
+// Era todo mentira, construida sobre una medición mal interpretada. Son SIETE
+// patas digitales sueltas, activas a nivel bajo, y las siete despiertan:
+// medido con el aparato delante el 16-12-2026, pulsando una por una. Se deja
+// escrito porque el error no fue el número: fue lo convincente que sonaba la
+// explicación que se construyó encima, incluida la parte donde la limitación
+// se presentaba como una decisión.
 //
-// La máscara sale del mapa, no de una lista escrita a mano, para que añadir un
-// botón en patas.h no deje este sitio atrás.
+// Están las SIETE. Antes faltaban las dos de las que no se sabía si existían,
+// y existen.
 //
 // El de encendido entra también en la máscara del sueño normal. Si no
 // estuviera, mantenerlo con el aparato dormido no haría nada y parecería
 // averiado; estando, despierta como cualquier otra tecla y, si se sigue
 // manteniendo, el bucle ve el aguante y apaga de verdad.
 #define MASCARA_DESPERTAR                                           \
-    ((1ULL << PATA_BOTON_ARRIBA) | (1ULL << PATA_BOTON_ABAJO) |     \
-     (1ULL << PATA_BOTON_OK) | (1ULL << PATA_BOTON_ATRAS) |         \
+    ((1ULL << PATA_LAT_SUP) | (1ULL << PATA_LAT_INF) |              \
+     (1ULL << PATA_INF_1) | (1ULL << PATA_INF_2) |                  \
+     (1ULL << PATA_INF_3) | (1ULL << PATA_INF_4) |                  \
      (1ULL << PATA_BOTON_ENCENDIDO))
 
 static void armar_botones(void) {

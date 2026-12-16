@@ -1,43 +1,71 @@
 # Los botones del aparato
 
-Qué teclas tiene el Xteink X4 Classic, a qué pata va cada una, qué hace hoy y
-qué es suposición. Escrito el 16-12-2026 con el aparato delante y repasado el
-mismo día, cuando el mapa pasó a darle una acción a **todas** las teclas.
+Qué teclas tiene el Xteink X4 Classic, a qué pata va cada una y qué hace.
+**Ya no hay suposiciones aquí**: el 16-12-2026, de noche, se abrieron las
+siete patas, se pulsó una por una y se apuntó cuál bajaba.
 
 ---
 
-## El mapa
+## El mapa, medido
 
 Siete entradas digitales, todas **activas a nivel bajo** con resistencia de
 subida: en reposo se lee 1 y pulsada 0. No hay escalera de resistencias ni ADC
 —eso se midió mal y está refutado en el dossier (F-05 y F-29 tachados)—.
 
-| Pata | Nombre en la consola | Dónde está | Qué hace hoy | ¿Comprobado? |
-|------|----------------------|------------|--------------|--------------|
-| GPIO0 | `lateral-izq?` | Lateral izquierdo | **Arriba** | Sí, responde |
-| GPIO7 | `lateral-der?` | Lateral derecho | **Abajo** | Sí, responde |
-| GPIO5 | `inferior-1?` | Inferior, 1ª | **Izquierda** | **No: nunca se ha visto cambiar** |
-| GPIO2 | `inferior-2?` | Inferior, 2ª | **Derecha** | **No: nunca se ha visto cambiar** |
-| GPIO8 | `inferior-3?` | Inferior, 3ª | **OK / Abrir** | Sí, responde |
-| GPIO9 | `inferior-4?` | Inferior, 4ª | **Atrás / Dormir** | Sí, responde |
-| GPIO3 | `encendido?` | Encendido | **Apagar y encender** | **No: nunca se ha leído en esta unidad** |
+**LAS SIETE RESPONDEN**, el botón de encendido incluido.
 
-**Lo que sabemos y lo que suponemos.** Que GPIO0, 7, 8 y 9 son teclas está
-comprobado: se pulsan y la consola lo dice. **Dónde está cada una en el
-plástico es una suposición** heredada del perfil del SDK FreeInk; por eso los
-nombres llevan interrogación. Y de GPIO5 y GPIO2 solo sabemos que existen en el
-perfil: en ninguna sesión han cambiado de estado, así que no está decidido si
-son dos teclas que nadie ha pulsado todavía o dos teclas que esta unidad no
-lleva.
+| Pata | Dónde está | Qué hace de fábrica |
+|------|------------|---------------------|
+| GPIO0 | Lateral, la de **arriba** | **Izquierda** (repite) |
+| GPIO7 | Lateral, la de **abajo** | **Derecha** (repite) |
+| GPIO9 | Inferior, 1ª (la más a la izquierda) | **Atrás** / mantener: Atrás largo |
+| GPIO8 | Inferior, 2ª | **Elegir** / mantener: Elegir largo |
+| GPIO5 | Inferior, 3ª | **Abajo** (repite) |
+| GPIO2 | Inferior, 4ª (la más a la derecha) | **Arriba** (repite) |
+| GPIO3 | Encendido | **Apagar y encender**, manteniéndolo |
 
-**El experimento que lo cierra, y cuesta un minuto:** enchufar, abrir la
-consola (`herramientas/aparato.sh consola nitr0s`) y pulsar una por una todas
-las teclas del plástico de izquierda a derecha. Cada cambio escribe una línea
-`botones: patas: GPIO7(lateral-der?)`. Lo que salga es el mapa de verdad de
-ESTA unidad, y entonces se quitan las interrogaciones de la tabla.
+### Dos cosas que estaban mal, y una era gorda
 
-Esa vigilancia está siempre encendida y solo escribe cuando algo cambia, así
-que no ensucia nada.
+**1. Las dos laterales no están una a cada lado.** Están en el MISMO canto,
+una encima de otra. Por eso ahora se llaman `LAT_SUP` y `LAT_INF` y no
+`LAT_IZQ` y `LAT_DER`.
+
+**2. El orden de la fila de abajo estaba invertido.** Esto es lo gordo:
+
+```
+fila de abajo, de izquierda a derecha
+se creía:  GPIO5  GPIO2  GPIO8  GPIO9
+ES:        GPIO9  GPIO8  GPIO5  GPIO2
+```
+
+La barra de acciones coloca cada etiqueta encima de su botón usando ese orden,
+así que **las cuatro etiquetas llevaban desde el principio señalando al botón
+equivocado**. Eso es casi con seguridad el «no me entero de cuál es cuál»
+entero, y no se arregló antes porque la barra estaba bien y los datos debajo
+no.
+
+**3. GPIO5 y GPIO2 existen.** No eran dos teclas que esta unidad no llevara:
+nadie las había pulsado porque el firmware no les daba ninguna acción.
+
+### Lo que esto obligó a cambiar
+
+* **Las patas se nombran por su POSICIÓN**, no por lo que hacen: `PATA_INF_1`,
+  no `PATA_BOTON_IZQUIERDA`. Nombrarlas por la acción es lo que dejó una pata
+  llamada IZQUIERDA que resultó ser la tecla de bajar. Lo que hace cada una se
+  decide en el mapa de teclas y se puede cambiar desde Ajustes; dónde está en
+  el plástico, no.
+* **Las siete despiertan del sueño profundo.** Antes eran cuatro.
+* **La clave de la NVS sube a `teclas3`.** Un mapa guardado con el orden viejo
+  sigue siendo utilizable y sigue diciendo lo mismo; lo que pasa es que ahora
+  se lo diría a otros botones.
+* **Se quitó la combinación de apagar.** Existía por si el firmware no llegaba
+  a leer GPIO3. Lo lee, así que el repuesto sobra: una combinación que nadie
+  necesita es una combinación que algún día se pulsa sin querer, y lo que apaga
+  el aparato no puede ser eso.
+
+El experimento se repite cuando haga falta con `herramientas/aparato.sh
+botones`. La vigilancia está siempre encendida y solo escribe cuando algo
+cambia, así que no ensucia nada.
 
 ## Cómo se comportan
 
@@ -106,31 +134,37 @@ De fábrica:
 
 | Tecla | Corta | Larga |
 |-------|-------|-------|
-| Lateral izq. (GPIO0) | `ANTERIOR` | repite `ANTERIOR` |
-| Lateral der. (GPIO7) | `SIGUIENTE` | repite `SIGUIENTE` |
-| Inferior 1 (GPIO5) | `IZQUIERDA` | repite `IZQUIERDA` |
-| Inferior 2 (GPIO2) | `DERECHA` | repite `DERECHA` |
-| Inferior 3 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` — en las listas, **abre el teclado** |
-| Inferior 4 (GPIO9) | `ATRAS` | `ATRAS_LARGO` |
+| Lateral arriba (GPIO0) | `IZQUIERDA` | repite `IZQUIERDA` |
+| Lateral abajo (GPIO7) | `DERECHA` | repite `DERECHA` |
+| Inferior 1 (GPIO9) | `ATRAS` | `ATRAS_LARGO` |
+| Inferior 2 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` — en las listas, **abre el teclado** |
+| Inferior 3 (GPIO5) | `ABAJO` (`SIGUIENTE`) | repite |
+| Inferior 4 (GPIO2) | `ARRIBA` (`ANTERIOR`) | repite |
 
-**El mapa sale de dónde está cada tecla, no de un orden cualquiera.** Las dos
-laterales están en el canto vertical, así que mueven en vertical: arriba la de
-arriba, abajo la de abajo. No necesitan rótulo porque su posición ya lo dice.
-Las cuatro de abajo están en fila debajo de la barra de acciones, y se leen de
-izquierda a derecha igual que se lee la barra: izquierda, derecha, elegir,
-atrás. Que la tecla de «izquierda» sea la que está más a la izquierda no es una
-convención: es lo único que no hay que aprenderse.
+**El mapa sale de dónde está cada tecla, y de cómo se coge el aparato.** Lo
+eligió quien lo usa, no una tabla: la mano derecha cae sobre las dos de la
+derecha y ahí van arriba y abajo, que es lo que más se pulsa; la izquierda cae
+sobre atrás y elegir. Que «arriba» quede a la derecha de «abajo» parece del
+revés escrito, pero con el aparato en la mano es el pulgar el que decide.
 
-Dos combinaciones de fábrica:
+Las dos laterales están una encima de otra en el mismo canto, así que no pueden
+decir «arriba» y «abajo» —ya lo dice la fila de abajo—: mueven en horizontal,
+`IZQUIERDA` y `DERECHA`, que en una lista es cambiar de página y en el teclado
+será cambiar de columna.
+
+**Las cuatro de abajo tienen las cuatro una acción.** Antes, dos de ellas
+—GPIO5 y GPIO2— no hacían nada, porque el firmware no creía que existieran.
+
+Una combinación de fábrica:
 
 * **Las dos laterales a la vez sincronizan** (`N0_ACT_SINCRONIZAR`). Enciende
   la radio, sube lo que haya, baja lo que haya y la apaga.
-* **Las dos de abajo más separadas —inferior 1 e inferior 4— apagan**
-  (`N0_ACT_APAGAR`). Es la red de seguridad del botón de encendido: si resulta
-  que el MCU no llega a ver GPIO3, se puede apagar igual. Son las dos más
-  separadas a propósito, que no se dan juntas por accidente.
 
-Las otras dos combinaciones vienen vacías.
+Las otras tres vienen vacías. **Hubo una segunda** —las dos de abajo más
+separadas para apagar—, como red de seguridad por si el MCU no llegaba a leer
+GPIO3. Lo lee, así que se quitó: `N0_ACT_APAGAR` sigue en la lista y se puede
+asignar a lo que se quiera, pero nada la produce de fábrica salvo mantener el
+botón de encendido, que es donde tiene que estar.
 
 `SINCRONIZAR` es la primera acción que **no la ve ninguna app**: la atiende el
 lanzador antes de repartir el evento, igual que «atrás», porque su sentido no
@@ -138,8 +172,8 @@ depende de dónde estés. Una app no tiene por qué saber que hay una radio para
 que tú puedas encenderla.
 
 **Lo que mantener una tecla hace ya no se elige: se deduce.** Las de mover
-repiten; `ELEGIR` y `ATRAS` tienen su acción larga propia porque el núcleo la
-tiene; cualquier otra cosa no hace nada al mantenerla, que es lo correcto para
+—las cuatro direcciones— repiten; `ELEGIR` y `ATRAS` tienen su acción larga
+propia porque el núcleo la tiene; cualquier otra cosa no hace nada al mantenerla, que es lo correcto para
 algo que no se debe repetir —mantener «sincronizar» encendería la radio cada
 600 ms—.
 
@@ -157,9 +191,15 @@ guardados, y el aparato arrancaría haciendo otra cosa con las mismas teclas.
 
 Y `IZQUIERDA` y `DERECHA` se llaman así —direcciones— y no «página anterior» o
 «página siguiente» a propósito: en una lista significan página, en el editor de
-teclas significan «el valor de antes / el de después», y en el teclado que
-viene significarán columna. Una acción que se llama por su dirección sirve en
-las tres; una que se llama por lo que hace en las listas, no.
+teclas significan «el valor de antes / el de después», y en el teclado
+significan columna. Una acción que se llama por su dirección sirve en las tres;
+una que se llama por lo que hace en las listas, no.
+
+**Las patas, en cambio, se llaman por su sitio: `PATA_INF_1`, no
+`PATA_BOTON_IZQUIERDA`.** Ese fue el error de origen. Había una pata llamada
+«izquierda» que resultó ser la de bajar, y mientras el nombre dijo lo que hacía
+en vez de dónde estaba, nadie miró el orden. Lo que hace cada tecla se cambia
+desde Ajustes; dónde está en el plástico, no.
 
 Qué hace cada acción depende de la pantalla. En el inicio, `ATRAS` es
 «Dormir». En Ajustes, `ELEGIR_LARGO` sobre la fila de la pantalla es «Calibrar
@@ -197,8 +237,8 @@ Ahora cada hueco puede llevar **dos líneas**: arriba lo que hace pulsar y
 abajo, con un punto delante, lo que hace mantener.
 
 ```
-   Pág. -      Pág. +      Marcar      Atrás
-                          ·Añadir
+   Atrás       Marcar      Abajo       Arriba
+  ·Guardar    ·Añadir
 ```
 
 El punto es lo que distingue «mantener» de «pulsar» sin gastar una palabra, y
@@ -215,6 +255,11 @@ se lee como dos cosas distintas.
 la vez: una fila por tecla, una por combinación, una para restaurar fábrica, y
 arriba del todo **«¿Cuál es cuál?»**.
 
+La clave en la NVS es **`teclas3`**. Subió al medirse el mapa: un mapa guardado
+con el orden viejo de la fila de abajo sigue siendo legible y sigue diciendo lo
+mismo, pero ahora se lo diría a otros botones. Se descarta y se vuelve a
+fábrica, que es lo único honrado que se puede hacer con él.
+
 Arriba y abajo mueven, **izquierda y derecha cambian el valor de la fila en un
 sentido y en el otro**, `ELEGIR` lo pasa hacia delante como antes, `ATRAS`
 guarda y sale, `ATRAS_LARGO` sale sin guardar y relee lo que tenga el aparato.
@@ -225,10 +270,10 @@ dice mientras esté vacía.
 
 ### «¿Cuál es cuál?»
 
-Las teclas de este aparato no llevan nada escrito y **su posición en el
-plástico es una suposición**, así que ningún rótulo puede contestar a esa
-pregunta. La contesta el aparato: eliges esa fila, pulsas una tecla, y te dice
-cuál es y te lleva hasta su fila.
+Las teclas de este aparato no llevan nada escrito. Ya sabemos cuál es cada una
+—está medido—, pero el mapa se puede cambiar, y un mapa cambiado vuelve a dejar
+la pregunta sin rótulo que la conteste. La contesta el aparato: eliges esa
+fila, pulsas una tecla, y te dice cuál es y te lleva hasta su fila.
 
 Por debajo es `teclas_escuchar()`, el único servicio que entrega una pulsación
 EN CRUDO —`N0_EV_TECLA`, con un mapa de bits de todo lo que llegó a estar
@@ -293,14 +338,11 @@ una excepción caprichosa: tiene que seguir funcionando con el aparato apagado,
 y apagado no hay mapa que leer porque no hay firmware corriendo. Lo mira
 `botones.c` con su propio reloj, al lado del muestreo de los demás.
 
-**Y lo que no está comprobado:** que el MCU llegue a leer GPIO3. Está en
-`PATA_PROHIBIDA` —es pata de arranque y selector de JTAG—, leerla como entrada
-después de arrancar es inofensivo, pero que el botón del plástico llegue hasta
-ella sale del perfil del SDK FreeInk, donde figura como «DE FUERA», no de una
-medida. Si resulta que no llega, esto simplemente no se dispara nunca y queda
-la combinación de fábrica (inferior 1 + inferior 4) para apagar. Lo cierra el
-mismo experimento de un minuto de arriba: `botones_vigilar()` ya mira las siete
-patas, GPIO3 incluida.
+**Y GPIO3 se lee.** Era la duda grande, porque está en `PATA_PROHIBIDA` —es
+pata de arranque y selector de JTAG— y que el botón del plástico llegara hasta
+ella salía del perfil del SDK FreeInk, no de una medida. Ya está medido: se
+pulsa y la vigilancia lo dice. Por eso se quitó la combinación de repuesto para
+apagar, que existía por si esto fallaba.
 
 ## Las teclas fuera del firmware
 
@@ -311,13 +353,13 @@ Dos cosas pasan antes de que el firmware tenga nada que decir:
   separación para no confundir un rebote del enchufe con una intención. Es el
   camino de vuelta y por eso se mira lo primero, antes de que corra código que
   pueda fallar. *Escrito y grabado, nunca probado.*
-* **Despertar del sueño profundo** lo hacen GPIO0, 7, 8, 9 y el de encendido
-  (GPIO3) por `ext1`, cualquiera a nivel bajo. El de encendido entra en la
-  máscara del sueño normal porque si no, mantenerlo con el aparato dormido no
-  haría nada y parecería averiado; estando, despierta como cualquier otra tecla
-  y, si se sigue manteniendo, el bucle ve el aguante y apaga de verdad. GPIO5 y
-  GPIO2 **no despiertan** el aparato; si se confirma que existen habrá que
-  añadirlas a esa máscara.
+* **Despertar del sueño profundo** lo hacen **las siete patas** por `ext1`,
+  cualquiera a nivel bajo. El de encendido entra en la máscara del sueño normal
+  porque si no, mantenerlo con el aparato dormido no haría nada y parecería
+  averiado; estando, despierta como cualquier otra tecla y, si se sigue
+  manteniendo, el bucle ve el aguante y apaga de verdad. GPIO5 y GPIO2 entraron
+  al medirse el mapa: antes no despertaban porque no se creía que existieran, y
+  pulsar la tecla de bajar en un aparato dormido no hacía nada.
 
 Y una advertencia que está en el código y conviene no perder: **GPIO0 es el
 botón BOOT**. Leerlo como entrada es lo que hace el firmware de fábrica y no
@@ -329,12 +371,14 @@ instante del reinicio.
 El editor está escrito y compila; **falta probarlo en el aparato**, y falta lo
 único que no se puede hacer desde aquí:
 
-1. Cerrar el mapa físico con el experimento de arriba, y averiguar si GPIO5 y
-   GPIO2 son teclas de verdad. Ahora importa más que antes: de fábrica llevan
-   `IZQUIERDA` y `DERECHA`, y de ellas depende que el teclado tenga navegación
-   en cuatro direcciones sin modos.
-2. Si GPIO5 y GPIO2 resultan ser teclas, añadirlas a la máscara de `ext1` para
-   que también despierten del sueño profundo.
-3. Comprobar en el aparato si se lee GPIO3. De eso depende que mantener el
-   botón de encendido apague y encienda, o que haya que apagar con la
-   combinación.
+1. ~~Cerrar el mapa físico~~ **hecho el 16-12-2026**: las siete teclas
+   responden y la fila de abajo iba del revés. Queda grabarlo y comprobar en el
+   cristal que cada etiqueta de la barra cae ya encima de su botón.
+2. ~~Añadir GPIO5 y GPIO2 a la máscara de `ext1`~~ **hecho**: despiertan las
+   siete.
+3. ~~Comprobar si se lee GPIO3~~ **se lee**. Falta la única prueba que queda de
+   verdad: mantenerlo en el aparato y ver si apaga, y volverlo a mantener y ver
+   si enciende.
+4. Probar el editor de teclas con el mapa ya correcto, y el selector de
+   firmware de fábrica (mantener Atrás —ahora GPIO9, que sigue siendo la misma
+   tecla— al enchufar).

@@ -9,30 +9,39 @@ void n0_teclas_defecto(n0_teclas_t *t) {
         t->corta[i] = N0_ACT__MAX;
         t->larga[i] = N0_ACT__MAX;
     }
-    // EL MAPA SALE DE DÓNDE ESTÁ CADA TECLA, no de qué hacía falta colocar.
+    // EL MAPA LO ELIGIÓ EL AUTOR CON EL APARATO EN LA MANO, el 16-12-2026,
+    // después de medir qué pata es cada tecla. Es su mapa, no una deducción:
+    // dónde cae cómodo un pulgar no se razona desde aquí.
     //
-    // Las dos laterales están en el canto VERTICAL, una encima de la otra y
-    // bajo el pulgar: mueven por el eje vertical, que es por donde va una
-    // lista. No llevan etiqueta en pantalla y no la necesitan, porque son las
-    // dos únicas teclas de ese canto y lo que hay en pantalla se mueve en la
-    // misma dirección en la que están ellas.
+    //   lateral de arriba (GPIO0)  izquierda
+    //   lateral de abajo  (GPIO7)  derecha
+    //   abajo 1ª          (GPIO9)  atrás      — la más a la izquierda
+    //   abajo 2ª          (GPIO8)  elegir
+    //   abajo 3ª          (GPIO5)  abajo
+    //   abajo 4ª          (GPIO2)  arriba     — la más a la derecha
     //
-    // Las cuatro de abajo están en FILA, y la barra de acciones tiene cuatro
-    // huecos encima de ellas: cada hueco dice lo que hace la tecla que tiene
-    // debajo. De izquierda a derecha son izquierda, derecha, elegir y atrás,
-    // que es el orden en el que están en el plástico.
-    t->corta[N0_TECLA_LAT_IZQ] = N0_ACT_ANTERIOR;
-    t->larga[N0_TECLA_LAT_IZQ] = N0_ACT_ANTERIOR;  // mantener repite
-    t->corta[N0_TECLA_LAT_DER] = N0_ACT_SIGUIENTE;
-    t->larga[N0_TECLA_LAT_DER] = N0_ACT_SIGUIENTE;
-    t->corta[N0_TECLA_INF_1] = N0_ACT_IZQUIERDA;
-    t->larga[N0_TECLA_INF_1] = N0_ACT_IZQUIERDA;  // mantener repite
-    t->corta[N0_TECLA_INF_2] = N0_ACT_DERECHA;
-    t->larga[N0_TECLA_INF_2] = N0_ACT_DERECHA;
-    t->corta[N0_TECLA_INF_3] = N0_ACT_ELEGIR;
-    t->larga[N0_TECLA_INF_3] = N0_ACT_ELEGIR_LARGO;
-    t->corta[N0_TECLA_INF_4] = N0_ACT_ATRAS;
-    t->larga[N0_TECLA_INF_4] = N0_ACT_ATRAS_LARGO;
+    // Las dos laterales van en el MISMO canto, una encima de otra, y llevan
+    // las dos direcciones que no están en la fila de abajo. Así el teclado
+    // tiene las cuatro sin repetir ninguna, y en una lista salen gratis la
+    // página anterior y la siguiente.
+    //
+    // Lo que estuvo escrito aquí antes —y que esto corrige— era un mapa
+    // deducido de una suposición sobre dónde estaba cada tecla, y la
+    // suposición era falsa: la fila de abajo va 9, 8, 5, 2 y el firmware creía
+    // que iba 5, 2, 8, 9. Las cuatro etiquetas de la barra llevaban desde el
+    // principio encima del botón equivocado.
+    t->corta[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;
+    t->larga[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;  // mantener repite
+    t->corta[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
+    t->larga[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
+    t->corta[N0_TECLA_INF_1] = N0_ACT_ATRAS;
+    t->larga[N0_TECLA_INF_1] = N0_ACT_ATRAS_LARGO;
+    t->corta[N0_TECLA_INF_2] = N0_ACT_ELEGIR;
+    t->larga[N0_TECLA_INF_2] = N0_ACT_ELEGIR_LARGO;
+    t->corta[N0_TECLA_INF_3] = N0_ACT_SIGUIENTE;
+    t->larga[N0_TECLA_INF_3] = N0_ACT_SIGUIENTE;  // mantener repite
+    t->corta[N0_TECLA_INF_4] = N0_ACT_ANTERIOR;
+    t->larga[N0_TECLA_INF_4] = N0_ACT_ANTERIOR;
 
     for (int i = 0; i < N0_COMBOS_MAX; i++) {
         t->combo[i].a = 0;
@@ -47,18 +56,18 @@ void n0_teclas_defecto(n0_teclas_t *t) {
     // Son justo las dos teclas que más se usan, así que esto obliga a esperar
     // un poco antes de responder a cada una por separado. Cuánto, y por qué no
     // cuesta los 200 ms de esperar a soltar, está en botones.c.
-    t->combo[0].a = N0_TECLA_LAT_IZQ;
-    t->combo[0].b = N0_TECLA_LAT_DER;
+    t->combo[0].a = N0_TECLA_LAT_SUP;
+    t->combo[0].b = N0_TECLA_LAT_INF;
     t->combo[0].accion = N0_ACT_SINCRONIZAR;
 
-    // Las dos de fuera de la fila de abajo APAGAN. Es el camino de repuesto
-    // del botón de encendido, que en esta placa no está comprobado que el
-    // firmware pueda leer; si resulta que no, esta combinación es la única
-    // forma de apagar, y si resulta que sí, sigue sin estorbar. Son las dos
-    // más separadas de la fila, que es justo lo que no se pulsa sin querer.
-    t->combo[1].a = N0_TECLA_INF_1;
-    t->combo[1].b = N0_TECLA_INF_4;
-    t->combo[1].accion = N0_ACT_APAGAR;
+    // AQUÍ HUBO UNA COMBINACIÓN PARA APAGAR, y se ha quitado. Existía como
+    // camino de repuesto por si el firmware no llegaba a leer el botón de
+    // encendido, que era lo único que faltaba por comprobar de las siete
+    // patas. Se comprobó el 16-12-2026 y GPIO3 responde, así que el repuesto
+    // sobra: una combinación que nadie necesita es una combinación que algún
+    // día se pulsa sin querer, y lo que apaga el aparato no puede ser eso.
+    //
+    // La acción N0_ACT_APAGAR se queda, para quien quiera ponérsela.
 }
 
 // ¿Está esta acción en alguna parte del mapa?
@@ -99,8 +108,8 @@ int n0_tecla_de_accion(const n0_teclas_t *t, n0_accion_t a) {
 
 const char *n0_tecla_str(n0_tecla_t t) {
     switch (t) {
-        case N0_TECLA_LAT_IZQ: return "Lateral izq.";
-        case N0_TECLA_LAT_DER: return "Lateral der.";
+        case N0_TECLA_LAT_SUP: return "Lateral arriba";
+        case N0_TECLA_LAT_INF: return "Lateral abajo";
         case N0_TECLA_INF_1: return "Inferior 1";
         case N0_TECLA_INF_2: return "Inferior 2";
         case N0_TECLA_INF_3: return "Inferior 3";
@@ -113,8 +122,8 @@ const char *n0_tecla_str(n0_tecla_t t) {
 // una combinación lleva DOS teclas y una acción en la misma línea.
 const char *n0_tecla_corta(n0_tecla_t t) {
     switch (t) {
-        case N0_TECLA_LAT_IZQ: return "Izq";
-        case N0_TECLA_LAT_DER: return "Der";
+        case N0_TECLA_LAT_SUP: return "Lat.sup";
+        case N0_TECLA_LAT_INF: return "Lat.inf";
         case N0_TECLA_INF_1: return "Inf 1";
         case N0_TECLA_INF_2: return "Inf 2";
         case N0_TECLA_INF_3: return "Inf 3";

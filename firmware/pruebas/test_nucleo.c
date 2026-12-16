@@ -677,35 +677,44 @@ static void test_teclas(void) {
     n0_accion_t falta = N0_ACT__MAX;
     COMPRUEBA(n0_teclas_utilizable(&t, &falta), "el mapa de fábrica no es utilizable");
 
-    // El de fábrica es el que el aparato ha tenido siempre cableado.
-    COMPRUEBA(t.corta[N0_TECLA_LAT_IZQ] == N0_ACT_ANTERIOR, "lateral izq. no sube");
-    COMPRUEBA(t.corta[N0_TECLA_LAT_DER] == N0_ACT_SIGUIENTE, "lateral der. no baja");
-    COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_ELEGIR, "inferior 3 no elige");
-    COMPRUEBA(t.larga[N0_TECLA_INF_3] == N0_ACT_ELEGIR_LARGO, "inferior 3 larga no es larga");
-    COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_ATRAS, "inferior 4 no vuelve");
-    // Las dos de la izquierda de la fila de abajo son las dos direcciones que
-    // faltaban. No están comprobadas en el aparato, y darles acción es
-    // inofensivo si resulta que no existen: lo que no se puede es dejar sin
-    // izquierda y derecha a un aparato que va a tener teclado.
-    COMPRUEBA(t.corta[N0_TECLA_INF_1] == N0_ACT_IZQUIERDA, "inferior 1 no va a la izquierda");
-    COMPRUEBA(t.corta[N0_TECLA_INF_2] == N0_ACT_DERECHA, "inferior 2 no va a la derecha");
+    // El mapa de fábrica es el que eligió el autor con el aparato en la mano
+    // el 16-12-2026, después de medir qué pata es cada tecla.
+    COMPRUEBA(t.corta[N0_TECLA_LAT_SUP] == N0_ACT_IZQUIERDA, "la lateral de arriba no va a la izquierda");
+    COMPRUEBA(t.corta[N0_TECLA_LAT_INF] == N0_ACT_DERECHA, "la lateral de abajo no va a la derecha");
+    COMPRUEBA(t.corta[N0_TECLA_INF_1] == N0_ACT_ATRAS, "inferior 1 no vuelve");
+    COMPRUEBA(t.larga[N0_TECLA_INF_1] == N0_ACT_ATRAS_LARGO, "inferior 1 larga no es larga");
+    COMPRUEBA(t.corta[N0_TECLA_INF_2] == N0_ACT_ELEGIR, "inferior 2 no elige");
+    COMPRUEBA(t.larga[N0_TECLA_INF_2] == N0_ACT_ELEGIR_LARGO, "inferior 2 larga no es larga");
+    COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_SIGUIENTE, "inferior 3 no baja");
+    COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_ANTERIOR, "inferior 4 no sube");
     // Las cuatro direcciones repiten al mantenerlas, o bajar una lista larga
     // es un suplicio.
-    COMPRUEBA(t.larga[N0_TECLA_INF_1] == t.corta[N0_TECLA_INF_1], "inferior 1 no repite");
-    COMPRUEBA(t.larga[N0_TECLA_INF_2] == t.corta[N0_TECLA_INF_2], "inferior 2 no repite");
+    COMPRUEBA(t.larga[N0_TECLA_LAT_SUP] == t.corta[N0_TECLA_LAT_SUP], "la lateral de arriba no repite");
+    COMPRUEBA(t.larga[N0_TECLA_LAT_INF] == t.corta[N0_TECLA_LAT_INF], "la lateral de abajo no repite");
+    COMPRUEBA(t.larga[N0_TECLA_INF_3] == t.corta[N0_TECLA_INF_3], "inferior 3 no repite");
+    COMPRUEBA(t.larga[N0_TECLA_INF_4] == t.corta[N0_TECLA_INF_4], "inferior 4 no repite");
+
+    // LAS CUATRO DIRECCIONES ESTÁN, Y CADA UNA UNA VEZ. Es lo que el teclado
+    // necesita para moverse por la rejilla sin modos, y lo que se perdería sin
+    // darse cuenta si alguien reorganiza el mapa.
+    for (n0_accion_t d = N0_ACT_SIGUIENTE; d <= N0_ACT_ATRAS; d++) {
+        int veces = 0;
+        for (int i = 0; i < N0_TECLA__MAX; i++)
+            if (t.corta[i] == (uint8_t)d) veces++;
+        COMPRUEBA(veces == 1, "la acción %s no está exactamente una vez", n0_accion_str(d));
+    }
+    for (int i = 0; i < N0_TECLA__MAX; i++)
+        COMPRUEBA(t.corta[i] != N0_ACT__MAX, "la tecla %d nace sin uso", i);
 
     // Y de fábrica, las dos laterales a la vez sincronizan.
-    COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_IZQ && t.combo[0].b == N0_TECLA_LAT_DER,
+    COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_SUP && t.combo[0].b == N0_TECLA_LAT_INF,
               "la combinación de fábrica no son las dos laterales");
     COMPRUEBA(t.combo[0].accion == N0_ACT_SINCRONIZAR,
               "la combinación de fábrica no sincroniza");
-    // Y las dos de los extremos de la fila de abajo apagan. Es el camino de
-    // repuesto del botón de encendido, que no está comprobado que se pueda
-    // leer desde el firmware.
-    COMPRUEBA(t.combo[1].a == N0_TECLA_INF_1 && t.combo[1].b == N0_TECLA_INF_4,
-              "la combinación de apagado no son las dos de los extremos");
-    COMPRUEBA(t.combo[1].accion == N0_ACT_APAGAR, "la combinación 1 no apaga");
-    for (int i = 2; i < N0_COMBOS_MAX; i++)
+    // Y NINGUNA MÁS. La de apagar se quitó cuando se comprobó que el botón de
+    // encendido se lee: un repuesto que nadie necesita es algo que algún día
+    // se pulsa sin querer, y lo que apaga el aparato no puede ser eso.
+    for (int i = 1; i < N0_COMBOS_MAX; i++)
         COMPRUEBA(t.combo[i].a == t.combo[i].b, "la combinación %d nace ocupada", i);
 
     // Quitar cada una de las cuatro imprescindibles tiene que cerrar la puerta,
@@ -733,8 +742,8 @@ static void test_teclas(void) {
         if (t.larga[i] == N0_ACT_ATRAS) t.larga[i] = N0_ACT__MAX;
     }
     COMPRUEBA(!n0_teclas_utilizable(&t, NULL), "debería faltar atrás antes de la combinación");
-    t.combo[0].a = N0_TECLA_LAT_IZQ;
-    t.combo[0].b = N0_TECLA_LAT_DER;
+    t.combo[0].a = N0_TECLA_LAT_SUP;
+    t.combo[0].b = N0_TECLA_LAT_INF;
     t.combo[0].accion = N0_ACT_ATRAS;
     COMPRUEBA(n0_teclas_utilizable(&t, NULL), "una combinación no cuenta como salida");
 
@@ -1504,10 +1513,16 @@ static void test_la_barra_ensena_lo_que_hace_mantener(void) {
     n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     COMPRUEBA(n0_render(&l, &v, n0_maquetas[0]) == N0_VISTA_OK, "no se pintó la barra");
 
-    // El hueco de la tecla que elige es el tercero. Se cuenta la tinta de su
-    // mitad de abajo: con una sola línea estaría vacía.
+    // El hueco de la tecla que elige. Se saca del mapa y no de un número
+    // escrito a mano: esta prueba ya se rompió una vez porque la tecla de
+    // elegir cambió de sitio, y lo que comprueba no es dónde está.
+    n0_teclas_t mapa;
+    n0_teclas_defecto(&mapa);
+    int hueco = n0_tecla_de_accion(&mapa, N0_ACT_ELEGIR) - (int)N0_TECLA_INF_1;
+    COMPRUEBA(hueco >= 0 && hueco < N0_BARRA_HUECOS, "elegir no está en la fila de abajo");
+    // Se cuenta la tinta de su mitad de abajo: con una sola línea estaría vacía.
     int16_t ancho = (int16_t)((l.ancho - 2 * n0_maquetas[0]->margen_x) / N0_BARRA_HUECOS);
-    int16_t x0 = (int16_t)(n0_maquetas[0]->margen_x + 2 * ancho);
+    int16_t x0 = (int16_t)(n0_maquetas[0]->margen_x + hueco * ancho);
     int16_t y0 = (int16_t)(l.alto - n0_maquetas[0]->margen_y - n0_maquetas[0]->alto_barra / 2);
     int tinta = 0;
     for (int16_t y = y0; y < l.alto; y++)

@@ -16,7 +16,7 @@ static const char *ETQ = "selector";
 // La tecla es ATRÁS. Es la que menos se pulsa sin querer al enchufar —las
 // laterales son las que caen bajo el pulgar al sujetar el aparato— y es la que
 // un humano asocia con «sácame de aquí».
-#define PATA_SELECTOR PATA_BOTON_ATRAS
+#define PATA_SELECTOR PATA_INF_1
 
 bool selector_piden_fabrica(void) {
     // Entrada con resistencia de subida: los botones de esta placa son activos
