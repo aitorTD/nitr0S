@@ -89,21 +89,38 @@ print(f"puerto {puerto}, {SEGUNDOS:g} s, copia en {destino}\n", flush=True)
 # El baudio da igual en USB-Serial/JTAG —no hay UART de verdad detrás— pero
 # pyserial exige uno, y ya se le dio al abrir.
 
-# Reinicio. Es la secuencia de esptool para USB-Serial/JTAG: se pasa por (1,1)
-# en vez de por (0,0) porque Windows solo propaga DTR al tocar RTS, y dejarlo
-# así hace que el mismo script valga en los dos sitios.
-s.setDTR(False)
-s.setRTS(False)
-time.sleep(0.1)
-s.setDTR(True)
-s.setRTS(False)
-time.sleep(0.1)
-s.setRTS(True)
-s.setDTR(False)
-s.setRTS(True)
-time.sleep(0.1)
-s.setDTR(False)
-s.setRTS(False)
+# NO SE REINICIA EL CHIP, y es a propósito. Dos razones, las dos aprendidas
+# rompiéndolo:
+#
+# 1. La primera versión reiniciaba con la secuencia que creía «reinicio» y era
+#    la de ENTRAR EN MODO DESCARGA. El log lo cantó: primer arranque bueno
+#    (`boot:0x2a SPI_FAST_FLASH_BOOT`, llegaba a cpu_start) y acto seguido
+#    `boot:0x22 DOWNLOAD(USB/UART0)` y «waiting for download». Esa secuencia
+#    mantiene IO0 puesto durante el reset, que es justo lo que pide el
+#    gestor de arranque. Destruía el arranque que venía a mirar.
+#
+# 2. Pero es que ni con la secuencia correcta sirve. En USB-Serial/JTAG el
+#    periférico USB ES el chip: al reiniciarlo el aparato DESAPARECE del bus y
+#    vuelve a enumerar, con lo que este descriptor se queda muerto. Por eso
+#    esptool espera 0,2 s después de soltar y se reconecta. Un reinicio desde
+#    aquí dentro nos dejaría ciegos justo en el primer segundo.
+#
+# La solución es no pelearse con eso: ENCHUFAR YA ES EL REINICIO. El bucle de
+# arriba abre el puerto a los 200 ms de enumerar, que es mientras la ROM
+# todavía está imprimiendo su banner. Se captura desde el byte cero sin tocar
+# una sola línea de control.
+#
+# Para el caso de querer forzar un arranque con el puerto ya levantado está
+# --reiniciar, que usa la secuencia BUENA, copiada de esp_pylib/serial_reset.py
+# (hard_reset con uses_usb): solo RTS, DTR nunca, 0,2 s de espera. Aun así deja
+# el hueco de reenumeración, así que es el camino malo y lo dice.
+if "--reiniciar" in sys.argv:
+    print("[reinicio forzado: se perderá el principio por la reenumeración]",
+          flush=True)
+    s.rts = True   # PIN_LOW  -> EN = bajo
+    time.sleep(0.2)
+    s.rts = False  # PIN_HIGH -> EN = alto, chip fuera de reset
+    time.sleep(0.2)
 
 fin = time.time() + SEGUNDOS
 crudo = bytearray()
