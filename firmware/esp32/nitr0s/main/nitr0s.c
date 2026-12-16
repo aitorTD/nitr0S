@@ -21,6 +21,7 @@
 #include "ajustes.h"
 #include "botones.h"
 #include "consolapantalla.h"
+#include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -314,6 +315,7 @@ void app_main(void) {
 
     // --- El bucle ------------------------------------------------------------
     size_t guardado_hasta = S.al.n;
+    bool aviso_usb = false;
     for (;;) {
         botones_tic(reloj_ahora_us());
 
@@ -354,6 +356,34 @@ void app_main(void) {
             vTaskDelay(pdMS_TO_TICKS(50));
             continue;
         }
+
+        // CON EL CABLE PUESTO NO SE DUERME.
+        //
+        // Dormir es para ahorrar batería, y enchufado no hay batería que
+        // ahorrar. Pero la razón de verdad por la que esto existe es otra, y
+        // es de herramienta: al dormirse, el ESP32 apaga su USB y el aparato
+        // DESAPARECE del ordenador. Eso convierte cada flasheo en una carrera
+        // contra un cronómetro de pocos segundos, y esa carrera se puede
+        // perder muchas veces seguidas.
+        //
+        // Peor todavía: la ventana se encoge justo cuando más falta hace. Con
+        // la sincronización fallando, el árbitro deja de encender la radio
+        // para no gastar, y lo que eran nueve segundos despierto pasan a ser
+        // dos. O sea que cuanto peor va algo, menos tiempo hay para arreglarlo.
+        //
+        // usb_serial_jtag_is_connected() mira si llegan paquetes SOF, así que
+        // solo dice que sí con un ORDENADOR de verdad delante. Un cargador o
+        // una batería externa no cuentan, que es exactamente lo que se quiere:
+        // en un bolsillo, con una batería externa, el aparato sigue durmiendo.
+        if (usb_serial_jtag_is_connected()) {
+            if (!aviso_usb) {
+                ESP_LOGI(ETQ, "USB conectado: no duermo mientras haya cable");
+                aviso_usb = true;
+            }
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        aviso_usb = false;
 
         // Antes de dormir, la pila de apps se desenrolla y el panel se manda
         // dormir. La tinta retiene lo último que se pintó sin gastar nada.
