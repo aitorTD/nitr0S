@@ -60,6 +60,15 @@ panel_err_t panel_pintar(const uint8_t *bits);
 // intercalar un completo cada pocas pantallas.
 panel_err_t panel_pintar_rapido(const uint8_t *bits);
 
+// El barrido de LIMPIEZA, para intercalar cada pocos rápidos. Es un completo,
+// pero siembra el plano viejo con el complemento de la imagen en vez de con
+// blanco, y eso no es un detalle: con semilla blanca el barrido solo redibuja
+// los píxeles que van a negro y **deja el fondo aparcado con su carga vieja**,
+// o sea con el fantasma que se pretendía quitar. Sembrando el complemento,
+// cada píxel pasa por una transición. Está medido por terceros en esta misma
+// placa y documentado por ellos como una regresión que sufrieron.
+panel_err_t panel_pintar_limpiando(const uint8_t *bits);
+
 // Apaga el panel y lo deja en sueño profundo. HAY QUE LLAMARLO antes de
 // dormir: un UC8279 al que se le quita el reloj sin mandarle dormir se queda
 // consumiendo, y la tinta ya retiene la imagen sin ayuda de nadie.

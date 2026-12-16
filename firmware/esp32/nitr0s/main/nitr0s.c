@@ -203,8 +203,16 @@ static void pintar(bool rapido) {
                 e = panel_pintar(bits);
                 rapidos = 0;
             }
+        } else if (rapido) {
+            // Toca limpiar. Y la limpieza NO es el mismo completo del arranque:
+            // ese siembra el plano viejo en blanco, y con semilla blanca el
+            // barrido solo redibuja lo que va a negro y deja el fondo aparcado
+            // con el fantasma puesto. El de fregar siembra el complemento, así
+            // que cada píxel pasa por una transición.
+            ESP_LOGI(ETQ, "toca barrido de limpieza tras %u rápidos", rapidos);
+            e = panel_pintar_limpiando(bits);
+            rapidos = 0;
         } else {
-            if (rapido) ESP_LOGI(ETQ, "toca barrido completo para limpiar fantasmas");
             e = panel_pintar(bits);
             rapidos = 0;
         }

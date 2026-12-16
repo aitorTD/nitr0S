@@ -279,7 +279,11 @@ panel_err_t panel_init(void) {
 // Para cada puerta se recorre una COLUMNA del lienzo, no una fila. Ahí está la
 // transposición, y es el único sitio del proyecto que sabe que el cristal está
 // montado girado: el núcleo, el simulador y el navegador siguen en 480x800.
-static bool volcar_imagen(const uint8_t *bits) {
+// invertir: manda el COMPLEMENTO de la imagen en las filas visibles. Es para
+// el barrido de limpieza (ver panel_pintar_limpiando). Las puertas que no se
+// ven se quedan en blanco en los dos casos: invertirlas sería intentar llevar
+// a negro un trozo de cristal que nadie mira.
+static bool volcar_plano(const uint8_t *bits, bool invertir) {
     uint8_t fila[PANEL_FILA_BYTES];
 
     // En este panel 1 es blanco; el núcleo usa 1 = tinta. De ahí la inversión.
@@ -296,6 +300,8 @@ static bool volcar_imagen(const uint8_t *bits) {
             if (*src & (uint8_t)(0x80u >> (x & 7)))
                 fila[f >> 3] &= (uint8_t)~(0x80u >> (f & 7));
         }
+        if (invertir)
+            for (size_t i = 0; i < sizeof(fila); i++) fila[i] = (uint8_t)~fila[i];
         if (!enviar(false, fila, sizeof(fila))) return false;
     }
 
@@ -305,6 +311,8 @@ static bool volcar_imagen(const uint8_t *bits) {
 
     return true;
 }
+
+static bool volcar_imagen(const uint8_t *bits) { return volcar_plano(bits, false); }
 #endif
 
 // Dejar el plano VIEJO igual a lo que se acaba de mostrar.
@@ -326,7 +334,7 @@ static bool plano_viejo_al_dia(const uint8_t *bits) {
 }
 #endif
 
-panel_err_t panel_pintar(const uint8_t *bits) {
+static panel_err_t pintar_completo(const uint8_t *bits, bool fregando) {
     if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
     if (!bits) return PANEL_SIN_BUS;
 #if PANEL_MAPEADO
@@ -339,9 +347,19 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     // píxel a partir de la PAREJA. Sin escribir el viejo, lo que haya quedado
     // ahí decide la mitad del resultado, y de ahí la inversión alterna.
     //
-    // Para un refresco completo el plano viejo va TODO A BLANCO sobre las 600
-    // puertas: es la forma de onda «absoluta desde blanco», la que da un
-    // barrido limpio sin fantasmas.
+    // LA SEMILLA DEL PLANO VIEJO, que son dos y no la misma:
+    //
+    //   fregando=false — blanco entero sobre las 600 puertas. Es la forma de
+    //     onda «absoluta desde blanco», el destello limpio conocido. Para el
+    //     PRIMER pintado, cuando no se sabe qué hay en el cristal.
+    //
+    //   fregando=true — el COMPLEMENTO de la imagen. Así cada píxel pasa por
+    //     una transición, el fondo blanco incluido. Para la limpieza
+    //     periódica, y esto está medido por otros y documentado como el
+    //     detalle que aguanta: con semilla blanca, un barrido completo solo
+    //     redibuja los píxeles que van a NEGRO y deja el fondo aparcado con su
+    //     carga vieja, o sea con el fantasma puesto. Era justo lo que se
+    //     pretendía limpiar.
     //
     // Y faltaban dos órdenes enteras, CCSET y TSSET. El orden completo, sacado
     // de la ingeniería inversa del firmware original, es: planos, CDI, CCSET,
@@ -351,12 +369,16 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
     if (!volcar_imagen(bits)) return PANEL_SIN_BUS;
 
-    // 2. Plano VIEJO: blanco entero, las 600 puertas direccionadas.
+    // 2. Plano VIEJO: la semilla.
     if (!orden(CMD_DTM1)) return PANEL_SIN_BUS;
-    uint8_t blanca[PANEL_FILA_BYTES];
-    memset(blanca, 0xFF, sizeof(blanca));
-    for (int g = 0; g < PANEL_PUERTAS_DIR; g++)
-        if (!enviar(false, blanca, sizeof(blanca))) return PANEL_SIN_BUS;
+    if (fregando) {
+        if (!volcar_plano(bits, true)) return PANEL_SIN_BUS;
+    } else {
+        uint8_t blanca[PANEL_FILA_BYTES];
+        memset(blanca, 0xFF, sizeof(blanca));
+        for (int g = 0; g < PANEL_PUERTAS_DIR; g++)
+            if (!enviar(false, blanca, sizeof(blanca))) return PANEL_SIN_BUS;
+    }
 
     // 3. Los tres ajustes del refresco. El firmware de fábrica los escribe en
     //    CADA refresco, no una vez al abrir.
@@ -390,7 +412,7 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     // Cuánto duró. Un barrido completo de este panel son del orden de
     // segundos; si esto saliera en decenas de milisegundos, el refresco se
     // estaría cortando y lo que quede en el cristal no es la imagen.
-    ESP_LOGI(ETQ, "refresco completo en %d ms",
+    ESP_LOGI(ETQ, "refresco completo%s en %d ms", fregando ? " (fregando)" : "",
              (int)((esp_timer_get_time() - t0) / 1000));
 
     // El plano viejo pasa de «blanco entero» a ser la imagen que hay puesta,
@@ -401,9 +423,13 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     ocupado_esperar();
     return PANEL_OK;
 #else
+    (void)fregando;
     return PANEL_SIN_MAPA;
 #endif
 }
+
+panel_err_t panel_pintar(const uint8_t *bits) { return pintar_completo(bits, false); }
+panel_err_t panel_pintar_limpiando(const uint8_t *bits) { return pintar_completo(bits, true); }
 
 panel_err_t panel_pintar_rapido(const uint8_t *bits) {
     if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;

@@ -275,6 +275,21 @@ compara contra algo que no es lo que hay en pantalla.
 > sin pista. Es el tipo de fallo que se tarda dos tardes en encontrar porque
 > no se parece a un fallo, se parece a que no has mandado nada.
 
+**F-38c. Para limpiar fantasmas, la semilla blanca no vale.** Hay dos barridos
+completos distintos, y la diferencia la documentan los de FreeInk como una
+regresión que sufrieron ellos:
+
+| Semilla del plano viejo | Para qué |
+| --- | --- |
+| **Blanco entero** | El destello limpio del **primer** pintado, cuando no se sabe qué hay en el cristal. |
+| **El complemento de la imagen** | La **limpieza periódica**. Cada píxel pasa por una transición, el fondo incluido. |
+
+Con semilla blanca el barrido **solo redibuja los píxeles que van a negro** y
+deja el fondo aparcado con su carga vieja, o sea con el fantasma puesto: era
+exactamente lo que se pretendía quitar. Nuestra limpieza cada ocho rápidos
+usaba la semilla blanca hasta el 2026-12-16; ahora usa
+`panel_pintar_limpiando()`.
+
 **F-39. Un refresco cortado a medias deja la pantalla invertida.** Después de
 `DRF` hay que **esperar a que el panel coja la línea de ocupado** antes de
 mirarla. Con una espera fija —100 ms y a comprobar—, si el panel tardaba más
