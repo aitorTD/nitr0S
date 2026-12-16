@@ -36,14 +36,50 @@ except ImportError:
 
 SEGUNDOS = float(sys.argv[1]) if len(sys.argv) > 1 else 25.0
 
-if len(sys.argv) > 2:
-    puerto = sys.argv[2]
-else:
-    cands = sorted(glob.glob("/dev/cu.usbmodem*"))
-    if not cands:
-        sys.exit("no hay ningún /dev/cu.usbmodem*. ¿Está enchufado y despierto?\n"
-                 "El puerto desaparece mientras duerme: sh herramientas/esperar-puerto.sh")
-    puerto = cands[0]
+# Esperar al puerto en vez de exigirlo.
+#
+# La primera versión se rendía si no había puerto en ese preciso instante, y
+# resulta que ese instante casi nunca es bueno: el aparato pasa la mayor parte
+# del tiempo dormido —y dormido apaga el USB y desaparece del Mac— así que
+# para cuando terminas de teclear el comando, ya no está.
+#
+# Y hay un segundo modo de fallo que costó un rato entender: macOS NO retira
+# siempre el nodo /dev/cu.usbmodem* al desenumerar. Queda un nodo huérfano que
+# existe, se puede listar, y al abrirlo da «Resource busy» (errno 16) aunque
+# `lsof` diga que no lo tiene nadie. O sea que ver el fichero no significa que
+# haya aparato: hay que abrirlo para saberlo.
+#
+# Así que esto insiste: mira cinco veces por segundo, intenta abrir lo que
+# encuentre, y trata EBUSY como «todavía no» en vez de como error. Lo lanzas
+# primero y enchufas después, que es el orden que funciona.
+ESPERA = 180.0
+
+
+def abrir_cuando_aparezca(fijo=None):
+    limite = time.time() + ESPERA
+    avisado = False
+    ultimo = ""
+    while time.time() < limite:
+        cands = [fijo] if fijo else sorted(glob.glob("/dev/cu.usbmodem*"))
+        for p in cands:
+            try:
+                return serial.Serial(p, 115200, timeout=0.1), p
+            except (OSError, serial.SerialException) as e:
+                # errno 16 = nodo huérfano; 2 = se fue entre el glob y el open.
+                ultimo = f"{p}: {e}"
+        if not avisado:
+            print("esperando al aparato... DESENCHÚFALO Y VUELVE A ENCHUFARLO "
+                  "(o dale al reset).", flush=True)
+            if ultimo:
+                print(f"  [hay un nodo que no abre, seguramente huérfano: {ultimo}]",
+                      flush=True)
+            avisado = True
+        time.sleep(0.2)
+    sys.exit(f"no apareció ningún puerto en {ESPERA:g} s."
+             + (f"\nLo último que se vio: {ultimo}" if ultimo else ""))
+
+
+s, puerto = abrir_cuando_aparezca(sys.argv[2] if len(sys.argv) > 2 else None)
 
 os.makedirs("informes-aparato", exist_ok=True)
 destino = os.path.join("informes-aparato", time.strftime("arranque-%Y%m%d-%H%M%S.log"))
@@ -51,8 +87,7 @@ destino = os.path.join("informes-aparato", time.strftime("arranque-%Y%m%d-%H%M%S
 print(f"puerto {puerto}, {SEGUNDOS:g} s, copia en {destino}\n", flush=True)
 
 # El baudio da igual en USB-Serial/JTAG —no hay UART de verdad detrás— pero
-# pyserial exige uno.
-s = serial.Serial(puerto, 115200, timeout=0.1)
+# pyserial exige uno, y ya se le dio al abrir.
 
 # Reinicio. Es la secuencia de esptool para USB-Serial/JTAG: se pasa por (1,1)
 # en vez de por (0,0) porque Windows solo propaga DTR al tocar RTS, y dejarlo
