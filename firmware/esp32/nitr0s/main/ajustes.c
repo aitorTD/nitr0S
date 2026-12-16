@@ -7,6 +7,8 @@
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 
@@ -226,4 +228,95 @@ bool ajustes_pedir_por_consola(void) {
 
     printf("\nAprovisionado. Reiniciando para arrancar con ello.\n");
     return true;
+}
+
+// --- Decir y rehacer ---------------------------------------------------------
+
+void ajustes_decir(void) {
+    if (!g_listo) {
+        ESP_LOGW(ETQ, "sin NVS: no hay ajustes que contar");
+        return;
+    }
+    uint64_t dev = 0;
+    uint8_t secreto[AJUSTES_MAX_SECRETO];
+    size_t n_sec = 0;
+    if (ajustes_identidad(&dev, secreto, sizeof(secreto), &n_sec)) {
+        ESP_LOGI(ETQ, "identidad: device_id %llu (0x%llx), secreto de %u B",
+                 (unsigned long long)dev, (unsigned long long)dev, (unsigned)n_sec);
+    } else {
+        ESP_LOGW(ETQ, "identidad: NO hay");
+    }
+    // Se borra en cuanto se ha contado su tamaño; no se mira su contenido.
+    memset(secreto, 0, sizeof(secreto));
+
+    char ssid[AJUSTES_MAX_SSID + 1], clave[AJUSTES_MAX_CLAVE + 1];
+    if (ajustes_wifi(ssid, sizeof(ssid), clave, sizeof(clave))) {
+        ESP_LOGI(ETQ, "wifi: SSID «%s» (%u caracteres), clave de %u caracteres", ssid,
+                 (unsigned)strlen(ssid), (unsigned)strlen(clave));
+    } else {
+        ESP_LOGW(ETQ, "wifi: NO hay credenciales");
+    }
+    memset(clave, 0, sizeof(clave));
+
+    char url[AJUSTES_MAX_URL];
+    if (ajustes_servidor(url, sizeof(url))) {
+        // Entre comillas angulares a propósito: así se ve un espacio colado al
+        // final o una barra de más, que es justo el tipo de error de tecleo
+        // que se tarda una tarde en descartar si no se ve.
+        ESP_LOGI(ETQ, "servidor: «%s»", url);
+    } else {
+        ESP_LOGW(ETQ, "servidor: NO hay URL");
+    }
+}
+
+bool ajustes_olvidar_red(void) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    // nvs_erase_key devuelve NOT_FOUND si la clave no estaba, y eso no es un
+    // fallo: olvidar lo que ya no existe es el resultado que se pedía.
+    esp_err_t a = nvs_erase_key(h, "ssid");
+    esp_err_t b = nvs_erase_key(h, "clave");
+    esp_err_t c = nvs_erase_key(h, "url");
+    bool mal = (a != ESP_OK && a != ESP_ERR_NVS_NOT_FOUND) ||
+               (b != ESP_OK && b != ESP_ERR_NVS_NOT_FOUND) ||
+               (c != ESP_OK && c != ESP_ERR_NVS_NOT_FOUND);
+    bool ok = !mal && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    if (ok) ESP_LOGW(ETQ, "olvidada la red: SSID, clave y URL. La identidad sigue.");
+    return ok;
+}
+
+bool ajustes_ventana_reconfigurar(unsigned segundos) {
+    if (!g_listo) return false;
+    if (!consola_bloqueante()) return false;
+
+    printf("\n[%u s] pulsa cualquier tecla y Enter para cambiar wifi o servidor...\n",
+           segundos);
+    fflush(stdout);
+
+    // Se lee del driver directamente y no con fgets, porque fgets no sabe
+    // rendirse: espera para siempre. Aquí lo que se necesita es justo lo
+    // contrario, que el arranque siga solo si no hay nadie delante.
+    uint8_t c = 0;
+    int n = usb_serial_jtag_read_bytes(&c, 1, pdMS_TO_TICKS(segundos * 1000u));
+    if (n <= 0) {
+        printf("...nadie. Sigo con lo que hay.\n");
+        fflush(stdout);
+        return false;
+    }
+
+    // Vaciar lo que venga detrás (el Enter, o una línea entera pegada) para que
+    // no se cuele como respuesta a la primera pregunta de abajo.
+    uint8_t basura[64];
+    while (usb_serial_jtag_read_bytes(basura, sizeof(basura), pdMS_TO_TICKS(50)) > 0) {
+    }
+
+    printf("\nVale. Lo de la red se vuelve a preguntar; la identidad se queda.\n");
+    fflush(stdout);
+    if (!ajustes_olvidar_red()) {
+        printf("no pude borrar los ajustes de red; no toco nada.\n");
+        fflush(stdout);
+        return false;
+    }
+    return ajustes_pedir_por_consola();
 }

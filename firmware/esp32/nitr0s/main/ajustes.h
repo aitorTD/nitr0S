@@ -57,4 +57,36 @@ bool ajustes_fijar_marca(uint64_t bytes);
 // cuando el aparato no puede funcionar sin ello. Devuelve false si no se pudo.
 bool ajustes_pedir_por_consola(void);
 
+// Dice por el log qué hay guardado: device_id, SSID y URL del servidor.
+//
+// POR QUÉ EXISTE: durante el primer aprovisionamiento de verdad no hubo manera
+// de responder a «¿habré escrito mal la URL?», porque nada imprimía nunca lo
+// que había dentro. Un ajuste que no se puede leer es un ajuste que no se
+// puede depurar: se tarda más en descartarlo que en arreglar el fallo de al
+// lado.
+//
+// EL SECRETO NO SALE, ni truncado, ni su primer byte. Sale su longitud, que es
+// lo único que hace falta para distinguir «no hay secreto» de «hay uno y mide
+// lo que debe». La contraseña del wifi tampoco sale, por lo mismo: el log de
+// la consola acaba pegado en un informe de fallos tarde o temprano.
+void ajustes_decir(void);
+
+// Borra SOLO lo de la red —SSID, contraseña y URL— y deja la identidad en pie.
+//
+// Separado del resto a propósito: cambiar de router o de servidor no debería
+// costar un device_id nuevo. El secreto se acuerda con el servidor una vez y
+// tirarlo obliga a volver a la consola del servidor a por otro.
+bool ajustes_olvidar_red(void);
+
+// Abre una ventana de `segundos` en la consola: si llega cualquier tecla,
+// olvida la red y la vuelve a pedir. Devuelve true si se reconfiguró algo, y
+// entonces al llamante le toca reiniciar.
+//
+// CUÁNDO SE LLAMA: solo en arranque en frío. Despertar del sueño profundo son
+// los miles de arranques que vive el aparato con la batería puesta, y pagar
+// ahí tres segundos de espera en una consola que no hay nadie mirando es
+// regalar batería. Enchufarlo al USB y darle al reset son los diez arranques
+// en los que sí hay alguien delante.
+bool ajustes_ventana_reconfigurar(unsigned segundos);
+
 #endif

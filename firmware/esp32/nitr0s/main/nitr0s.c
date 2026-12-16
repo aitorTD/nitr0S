@@ -217,6 +217,23 @@ void app_main(void) {
         n_sec = 0;
     }
 
+    // 2b. Qué hay guardado de verdad, y una puerta para cambiarlo.
+    //
+    //     Lo primero es para poder descartar un error de tecleo en un minuto en
+    //     vez de en una tarde. Lo segundo porque hasta ahora la URL del
+    //     servidor se escribía UNA VEZ y no había forma de cambiarla sin
+    //     borrar la NVS entera —que aquí no se puede, porque es la de fábrica
+    //     y lleva la calibración de radio—. Mudar el servidor de sitio es una
+    //     cosa normal; quedarse sin salida después de hacerlo, no.
+    //
+    //     La ventana solo en arranque en frío: ver ajustes_ventana_reconfigurar.
+    if (hay_ajustes) {
+        ajustes_decir();
+        if (causa == N0_DESPERTAR_ARRANQUE && ajustes_ventana_reconfigurar(3)) {
+            esp_restart();
+        }
+    }
+
     // 3. El registro, de la flash. Se carga ENCIMA DE SÍ MISMO para no pagar un
     //    segundo buffer de 80 KB.
     n0_almacen_init(&S.al, g_log, sizeof(g_log), S.device_id, dueno, g_valores, sizeof(g_valores));
