@@ -81,9 +81,17 @@ panel_err_t panel_init(void) {
                   "Falta rellenar PATA_PANEL_* en patas.h.");
     return PANEL_SIN_MAPA;
 #else
+    // CS NO va aquí, y eso costó un aviso en el primer arranque con el panel
+    // vivo: «GPIO 13 is conflict with others and be overwritten». Se le estaba
+    // dando la pata al driver SPI por spics_io_num Y configurándola a mano
+    // además, así que el driver la reclamaba y pisaba lo nuestro.
+    //
+    // El dueño es el driver. CS tiene que bajar y subir por transacción, con el
+    // tiempo de preparación y de cierre que pide el chip, y eso lo sabe hacer
+    // él. Nosotros no la tocamos en ningún sitio —gpio_set_level solo aparece
+    // para DC y RST— así que no se pierde nada quitándola.
     gpio_config_t salidas = {0};
-    salidas.pin_bit_mask = (1ULL << PATA_PANEL_CS) | (1ULL << PATA_PANEL_DC) |
-                           (1ULL << PATA_PANEL_RST);
+    salidas.pin_bit_mask = (1ULL << PATA_PANEL_DC) | (1ULL << PATA_PANEL_RST);
     salidas.mode = GPIO_MODE_OUTPUT;
     if (gpio_config(&salidas) != ESP_OK) return PANEL_SIN_BUS;
 
@@ -105,7 +113,7 @@ panel_err_t panel_init(void) {
     // 10 MHz. La hoja admite más, pero el reloj rápido en un cable plano largo
     // es ruido, y aquí lo que manda es el refresco de la tinta —segundos—, no
     // los milisegundos del volcado.
-    dev.clock_speed_hz = 10 * 1000 * 1000;
+    dev.clock_speed_hz = PANEL_SPI_HZ;
     dev.mode = 0;
     dev.spics_io_num = PATA_PANEL_CS;
     dev.queue_size = 1;

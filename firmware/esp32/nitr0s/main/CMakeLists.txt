@@ -17,6 +17,7 @@ idf_component_register(
          "guardado.c"
          "ajustes.c"
          "consolapantalla.c"
+         "selector.c"
          "${NUCLEO}/gfx.c"
          "${NUCLEO}/vista.c"
          "${NUCLEO}/fuente.c"
@@ -57,6 +58,12 @@ idf_component_register(
              esp_hw_support
              esp_system
              esp_partition
+             # app_update trae esp_ota_ops.h, que es quien sabe apuntar el
+             # arranque a otra partición. Lo usa selector.c para volver al
+             # firmware de fábrica sin ordenador. Es la única pieza de OTA que
+             # usa el proyecto: no se actualiza por la red, solo se elige qué
+             # partición arranca, que es un otadata de 8 KB.
+             app_update
              esp_wifi
              esp_netif
              esp_event

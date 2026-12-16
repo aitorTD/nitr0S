@@ -29,6 +29,7 @@
 #include "panel.h"
 #include "red.h"
 #include "reloj.h"
+#include "selector.h"
 #include "sueno.h"
 
 #include "../../../apps/registro.h"
@@ -200,6 +201,19 @@ void app_main(void) {
     n0_causa_t causa = sueno_causa();
     ESP_LOGI(ETQ, "arranque: %s, %u B de montón", n0_causa_str(causa),
              (unsigned)esp_get_free_heap_size());
+
+    // 1b. El selector de firmware. Va aquí, lo primero que se mira después de
+    //     la contabilidad, porque su razón de ser es sacarte de un firmware
+    //     que no arranca bien: cuanto más código haya corrido antes, menos
+    //     sirve. Solo lee una pata como entrada, así que no puede romper nada.
+    if (causa == N0_DESPERTAR_ARRANQUE && selector_piden_fabrica()) {
+        ESP_LOGW(ETQ, "tecla de fábrica pulsada al arrancar");
+        if (selector_ir_a_fabrica()) {
+            ESP_LOGW(ETQ, "reiniciando al firmware de fábrica");
+            esp_restart();
+        }
+        // Si no se pudo, se sigue con nitr0S: ya lo ha dicho el selector.
+    }
 
     reloj_init();
 
