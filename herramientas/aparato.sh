@@ -387,11 +387,12 @@ FIN
     printf '
 '
     PY=$(python_con_serial)
-    # Se filtra a las líneas de botones y se deja pasar lo demás a /dev/null:
-    # con el aparato pintando, un arranque entero son cientos de líneas y lo
-    # que se busca se pierde entre ellas.
-    "$PY" -m serial.tools.miniterm --raw "$P" 115200 2>/dev/null \
-        | grep --line-buffered -E 'patas:|botones:' || true
+    # NO se usa `miniterm | grep`. Se intentó y no vale por dos razones:
+    # miniterm necesita una terminal de verdad —tiene un hilo que lee del
+    # teclado— y sin TTY se muere al instante sin decir por qué; y cuando el
+    # aparato se duerme el puerto desaparece y la tubería se acaba. El lector
+    # propio reabre el puerto cada vez que el aparato vuelve.
+    "$PY" "$RAIZ/herramientas/escuchar-botones.py" "$P" "${SEGUNDOS:-900}" || true
 }
 
 # La consola guardada a fichero y pasada por el extractor, que es lo que hace
