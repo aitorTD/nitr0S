@@ -30,3 +30,7 @@ provision.json
 /firmware/esp32/*/sdkconfig.old
 /firmware/esp32/*/dependencies.lock
 firmware/nitr0transponer
+
+# El sdkconfig lo genera idf.py desde sdkconfig.defaults, que sí está en git.
+# aparato.sh lo tira y lo rehace cuando los defaults son más nuevos.
+firmware/esp32/*/sdkconfig.viejo

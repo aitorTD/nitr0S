@@ -148,6 +148,26 @@ comprueba_respaldo() {
 compila_app() {
     [ -n "${IDF_PATH:-}" ] || morir "ESP-IDF no está en el entorno. Corre antes: . ~/esp/esp-idf/export.sh"
     command -v idf.py >/dev/null 2>&1 || morir "no encuentro idf.py aunque IDF_PATH está puesto"
+    # EL sdkconfig NO ESTÁ EN GIT, y ESP-IDF solo lee sdkconfig.defaults cuando
+    # el sdkconfig NO existe: si existe gana él, valor por valor. O sea que
+    # cambiar sdkconfig.defaults no cambia absolutamente nada hasta que alguien
+    # borra el sdkconfig a mano.
+    #
+    # Eso ya pasó y costó una tarde de medidas inútiles: el contenedor compilaba
+    # con IN_CONTENT_LEN=8192 y búfer dinámico, el Mac con 16384 y sin él, los
+    # dos desde el mismo commit, cada uno con un sdkconfig congelado en un
+    # pasado distinto de sdkconfig.defaults. Lo que se medía en un sitio no
+    # valía en el otro, y nada lo decía.
+    #
+    # Así que si los defaults son más nuevos, el sdkconfig se aparta y se
+    # rehace. Se pierde lo que se haya tocado con menuconfig sin escribirlo en
+    # los defaults, que es justo lo que no debería existir.
+    if [ -f "$1/sdkconfig" ] && [ "$1/sdkconfig.defaults" -nt "$1/sdkconfig" ]; then
+        titulo "sdkconfig.defaults es más nuevo que sdkconfig"
+        gris "Rehago la configuración desde los defaults, que son los que están"
+        gris "en git. El sdkconfig de antes queda en sdkconfig.viejo."
+        mv "$1/sdkconfig" "$1/sdkconfig.viejo"
+    fi
     # El target NO se da por supuesto. Un `idf.py build` a secas sobre un
     # proyecto sin configurar crea el sdkconfig con el target POR DEFECTO de
     # ESP-IDF, que es `esp32` a secas, y entonces la compilación falla por

@@ -70,20 +70,41 @@ CONFIG_ESP_WIFI_RX_BA_WIN=4
 CONFIG_ESP_WIFI_IRAM_OPT=n
 CONFIG_ESP_WIFI_RX_IRAM_OPT=n
 
-# --- TLS: los búferes se quedan como vienen -----------------------------------
-# Aquí estuvieron IN_CONTENT_LEN=8192, OUT_CONTENT_LEN=4096 y DYNAMIC_BUFFER,
-# para ahorrar los 32 KB de montón que mbedTLS reserva por conexión. Se
-# quitaron por dos motivos, en este orden:
+# --- TLS: los búferes, recortados y por fin ESCRITOS AQUÍ ---------------------
 #
-#   1. NO HACÍAN FALTA. Medido en el aparato con la radio y el TLS levantados
-#      a la vez, el suelo del montón fue de 125 476 bytes. Los 32 KB caben de
-#      sobra; el cálculo que decía lo contrario salía de leer mal la salida
-#      del enlazador.
-#   2. Y mientras estuvieron puestos, el saludo TLS contra el funnel de
-#      Tailscale moría con MBEDTLS_ERR_SSL_CONN_EOF. No está demostrado que
-#      fuera por esto —el otro extremo cuelga y no dice por qué—, pero un
-#      recorte que no hace falta no se queda puesto mientras se busca un fallo
-#      en la capa que ese recorte toca.
+# Esto estuvo puesto, se quitó, y vuelve. Merece la pena contar por qué, porque
+# el motivo de quitarlo resultó ser falso y el de ponerlo está medido.
 #
-# Si algún día hay que volver a recortar, que sea con una medida del mínimo
-# histórico del montón delante y comprobando el saludo después.
+# Se quitó por dos razones: que no hacía falta (el suelo del montón con la
+# radio y el TLS levantados era de 125 476 bytes) y que mientras estuvo puesto
+# el saludo TLS moría con MBEDTLS_ERR_SSL_CONN_EOF.
+#
+#   La primera razón caducó el 16-12-2026. El lienzo de 48 000 bytes ya no se
+#   pide y se suelta en cada pintada —se reservaba y se soltaba, y un día no
+#   cupo—: ahora se reserva al arrancar y se queda. Eso son 48 KB menos para
+#   todo lo demás, y el mínimo histórico del montón cayó de 62 056 a 9 104
+#   bytes en el mismo arranque. Nueve kilobytes no son un colchón.
+#
+#   La segunda nunca fue una razón, y hoy quedó refutada: con estos recortes
+#   QUITADOS, el saludo sigue muriendo con el mismo -0x7280. El fallo está en
+#   el otro extremo, no aquí.
+#
+# DYNAMIC_BUFFER es el que de verdad importa: sin él mbedTLS reserva el búfer
+# de entrada entero antes de saludar, lo use o no. Con él crece y se encoge
+# según el mensaje que toque, y libera lo que no hace falta entre peticiones.
+# (En ESP-IDF 6.1 ya no existe el FREE_PEER_CERT que acompañaba a esto: lo que
+# queda es FREE_CONFIG_DATA, que libera los datos del config tras el saludo y
+# solo vale si el config no se reutiliza. Se deja apagado.)
+#
+# IN_CONTENT_LEN se queda en 16 KB a propósito, que es el máximo de TLS: no es
+# un gasto si el búfer es dinámico, y recortarlo sí sería arriesgado —el otro
+# extremo no tiene por qué respetar el límite y Go no negocia max_fragment_length—.
+# OUT_CONTENT_LEN sí se recorta: lo que manda este aparato son unos kilobytes
+# de operaciones, y mbedTLS parte su propia salida sin que nadie negocie nada.
+#
+# La regla sigue en pie para la próxima vez: recortar solo con una medida del
+# mínimo histórico delante, y comprobando el saludo después.
+CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
