@@ -48,7 +48,14 @@ que no ensucia nada.
 | **Muestreo** | cada **5 ms** | En su propio temporizador, no en el bucle. El bucle se bloquea 600 ms pintando y antes se comía las pulsaciones cortas |
 | **Antirrebote** | **30 ms** | Hacen falta dos muestras seguidas iguales |
 | **Pulsación larga** | **600 ms** | «A propósito» sin llegar a «se me ha quedado pillado» |
+| **Repetir** | **180 ms** | A partir de la primera. A 600 ms, recorrer las diez columnas del teclado costaba seis segundos |
 | **Agrupar** | **250 ms** | Dos pulsaciones iguales seguidas van en un evento con contador, no en dos |
+
+La repetición tiene dos tiempos a propósito: la PRIMERA tarda los 600 ms de
+la pulsación larga, para que un roce no dispare una ráfaga, y las siguientes
+van a 180, que es la curva de repetición de cualquier teclado. Como se
+agrupan antes de llegar a la app, una ráfaga sigue siendo un evento con
+contador y UN repintado.
 
 Agrupar y no descartar es deliberado: la tinta tarda 600 ms en refrescar y en
 ese rato caben cuatro «abajo». Descartarlos hace que el aparato parezca roto;
@@ -103,7 +110,7 @@ De fábrica:
 | Lateral der. (GPIO7) | `SIGUIENTE` | repite `SIGUIENTE` |
 | Inferior 1 (GPIO5) | `IZQUIERDA` | repite `IZQUIERDA` |
 | Inferior 2 (GPIO2) | `DERECHA` | repite `DERECHA` |
-| Inferior 3 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` |
+| Inferior 3 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` — en las listas, **abre el teclado** |
 | Inferior 4 (GPIO9) | `ATRAS` | `ATRAS_LARGO` |
 
 **El mapa sale de dónde está cada tecla, no de un orden cualquiera.** Las dos
@@ -179,6 +186,28 @@ menos el relleno, y la tipografía de la barra gasta unos 10 px por carácter, a
 que **una etiqueta de barra no pasa de unos 10 caracteres**. «Sincronizar» no
 cabe y «Sinc. ya» sí. No hay que acordarse: `n0_etiqueta_cabe` lo comprueba en
 las pruebas sobre todas las pantallas de muestra, y falla si alguien se pasa.
+
+### Y una segunda línea para lo que hace MANTENER
+
+Lo que hace mantener un botón estaba en esta página y en ningún sitio del
+aparato, que es justo lo que no sirve. Era un agujero de verdad: el teclado se
+abre manteniendo «elegir», y nada en la pantalla lo decía.
+
+Ahora cada hueco puede llevar **dos líneas**: arriba lo que hace pulsar y
+abajo, con un punto delante, lo que hace mantener.
+
+```
+   Pág. -      Pág. +      Marcar      Atrás
+                          ·Añadir
+```
+
+El punto es lo que distingue «mantener» de «pulsar» sin gastar una palabra, y
+cabe en un hueco de diez caracteres. La segunda línea solo sale si la pantalla
+declara las dos acciones y si no son la misma: las teclas de mover repiten al
+mantenerlas, y «·Abajo» debajo de «Abajo» sería ruido. Cuando ningún hueco
+tiene segunda línea, la barra se centra como antes; cuando alguno la tiene,
+todas las primeras líneas se alinean con ella, porque una barra a dos alturas
+se lee como dos cosas distintas.
 
 ## Cambiar el mapa
 

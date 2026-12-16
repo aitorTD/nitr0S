@@ -315,6 +315,35 @@ static n0_err_t sv_marcar(n0_ctx_t *c, uint32_t ds, n0_id_t id, bool hecho) {
     return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_HECHO, &v, 1);
 }
 
+static n0_err_t sv_crear(n0_ctx_t *c, uint32_t ds, const char *texto, n0_id_t *out) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al || !texto) return N0_ERR_ESTADO;
+    ds_t d = tipo_de_ds(ds);
+    if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
+    size_t n = strlen(texto);
+    if (n == 0) return N0_ERR_ARG;  // una entidad sin texto es basura, no un dato
+    if (n > 0xFFFFu) return N0_ERR_ARG;
+    n0_entidad_t e = n0_almacen_crear(g_al, d.tipo);
+    n0_err_t r = n0_almacen_fijar(g_al, e, d.tipo, CAMPO_TEXTO, texto, (uint16_t)n);
+    if (r != N0_OK) return r;
+    if (out) {
+        out->creador = e.creador;
+        out->seq = e.seq;
+    }
+    return N0_OK;
+}
+
+static n0_err_t sv_texto_fijar(n0_ctx_t *c, uint32_t ds, n0_id_t id, const char *texto) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al || !texto) return N0_ERR_ESTADO;
+    ds_t d = tipo_de_ds(ds);
+    if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
+    size_t n = strlen(texto);
+    if (n == 0 || n > 0xFFFFu) return N0_ERR_ARG;
+    n0_entidad_t e = {id.creador, id.seq};
+    return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_TEXTO, texto, (uint16_t)n);
+}
+
 static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
     if (!(c->capacidades & N0_CAP_SYNC_STATUS)) return N0_ERR_SIN_CAP;
     *out = N0_SYNC_PENDIENTE;
@@ -332,6 +361,8 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .lista_siguiente = sv_siguiente,
     .lista_cerrar = sv_cerrar,
     .marcar = sv_marcar,
+    .crear = sv_crear,
+    .texto_fijar = sv_texto_fijar,
     .sync_estado = sv_sync_estado,
     .sync_forzar = NULL,
     .bateria = NULL,

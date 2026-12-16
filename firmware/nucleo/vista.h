@@ -36,6 +36,12 @@ typedef enum {
     N0_NODO_TIEMPO,   // temperatura y cielo; con a=NULL sale «sin datos»
     N0_NODO_PANEL,    // caja de borde discontinuo con título, contador y pie
     N0_NODO_REJILLA,  // cuadrícula de apps; la enfocada invierte sus colores
+    // ESCRIBIR. Dice QUÉ se está escribiendo, cuánto cabe y por dónde va el
+    // cursor; NO dice que haya una rejilla de teclas, porque eso es cosa del
+    // renderizador: en el aparato es una rejilla y en el móvil es un <input>
+    // con el teclado del sistema. Es justo el caso para el que se separó el
+    // árbol del dibujo.
+    N0_NODO_ENTRADA,
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -156,6 +162,13 @@ int16_t n0_vacio(n0_vista_t *v, int16_t padre, const char *que_falta, const char
 int16_t n0_ocupado(n0_vista_t *v, int16_t padre, const char *haciendo, int16_t paso, int16_t total);
 int16_t n0_error(n0_vista_t *v, int16_t padre, const char *codigo, const char *frase, const char *que_hacer);
 int16_t n0_insignia(n0_vista_t *v, int16_t padre, n0_marca_t m);
+// Un campo que se está escribiendo. `etiqueta` es de qué campo se trata,
+// `texto` lo que lleva escrito, `celda` dónde está el cursor en la rejilla
+// —un número que solo entiende el renderizador del aparato—, y `usados` y
+// `tope` el contador de caracteres, que se enseña porque el tope es bajo a
+// propósito y un tope invisible es una pared en la oscuridad.
+int16_t n0_entrada_nodo(n0_vista_t *v, int16_t padre, const char *etiqueta,
+                        const char *texto, int16_t celda, int16_t usados, int16_t tope);
 int16_t n0_barra(n0_vista_t *v, int16_t padre);
 int16_t n0_accion(n0_vista_t *v, int16_t barra, n0_accion_t a, const char *etiqueta);
 

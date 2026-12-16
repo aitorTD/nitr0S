@@ -2,6 +2,7 @@
 #include "muestras.h"
 
 #include "../nucleo/render.h"
+#include "../nucleo/teclado.h"
 
 // --- Pantallas de muestra ----------------------------------------------------
 //
@@ -36,6 +37,10 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
     n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Marcar");
+    // Mantener «elegir» abre el teclado. Sale en la barra como segunda línea
+    // del mismo hueco, que es la única forma de que mantener un botón deje
+    // de ser invisible.
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Añadir");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
@@ -190,6 +195,28 @@ static void pantalla_inicio_lleno(n0_vista_t *v) {
     barra_inicio(v, t);
 }
 
+// Escribiendo en la lista de la compra. La lista sigue debajo a propósito:
+// ver lo que ya hay es lo que evita apuntar dos veces la misma cosa. La celda
+// elegida es la «é» de la primera fila, para que se vea a la vez el cursor y
+// la cara larga que cada tecla lleva en la esquina.
+static void pantalla_teclado(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Artículo nuevo");
+    int16_t l = n0_lista(v, p, 0, 0, 2, N0_LISTA_MARCA);
+    n0_lista_rotulo(v, l, "Artículos");
+    n0_fila(v, l, "Leche entera", NULL, N0_MARCA_HECHO);
+    n0_fila(v, l, "Pan de centeno", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Pilas AAA", NULL, N0_MARCA_HECHO);
+    n0_fila(v, l, "Bolsas de basura", NULL, N0_MARCA_NINGUNA);
+    n0_entrada_nodo(v, p, "Artículo nuevo", "Café molido", 4, 11, 24);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
+    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
+    n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
+    n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Guardar");
+}
+
 const n0_muestra_t n0_muestras[] = {
     {"inicio", pantalla_inicio},
     {"inicio-lleno", pantalla_inicio_lleno},
@@ -200,5 +227,6 @@ const n0_muestra_t n0_muestras[] = {
     {"error", pantalla_error},
     {"sin-reloj", pantalla_sin_reloj},
     {"estado", pantalla_estado},
+    {"teclado", pantalla_teclado},
 };
 const int n0_n_muestras = (int)(sizeof(n0_muestras) / sizeof(n0_muestras[0]));

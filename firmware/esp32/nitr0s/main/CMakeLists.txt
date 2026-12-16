@@ -31,6 +31,7 @@ idf_component_register(
          "${NUCLEO}/iconos.c"
          "${NUCLEO}/teclas.c"
          "${NUCLEO}/portada.c"
+         "${NUCLEO}/teclado.c"
          "${NUCLEO}/render.c"
          "${NUCLEO}/maquetas.c"
          "${NUCLEO}/lanzador.c"

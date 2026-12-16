@@ -1,10 +1,13 @@
 # Teclado en el aparato
 
-**Diseñado entero, construcción pendiente.** La primera mitad de esta página
-—alcance, qué mueve en el modelo— se escribió antes de que el aparato pintara
-un píxel, para que el renderizador y el árbol de vista no se diseñaran de una
-forma que lo impidiera después. La segunda mitad, «El diseño, ya concreto», es
-del 16-12-2026, cuando se cumplieron las tres condiciones que faltaban.
+**CONSTRUIDO el 16-12-2026, sin probar en el aparato.** La primera mitad
+de esta página —alcance, qué mueve en el modelo— se escribió antes de que el
+aparato pintara un píxel, para que el renderizador y el árbol de vista no se
+diseñaran de una forma que lo impidiera después. La segunda mitad es del
+16-12-2026, y lo que describe ya está escrito y compila: el nodo, la máquina
+de escribir, la rejilla, el renderizador y las dos apps que la usan.
+
+Lo que falta es pulsar las teclas de verdad.
 
 ---
 
@@ -77,11 +80,22 @@ La justificación nueva, que se sostiene sola:
 > aparato gana los empates porque es el que tienes en la mano cuando la
 > realidad y la lista no coinciden.
 
-## El diseño, ya concreto (16-12-2026)
+## El teclado (16-12-2026)
 
 Las tres condiciones que esta página puso para empezar están cumplidas: el
-panel pinta, hay apps de lista que se leen y hay refresco parcial. Así que aquí
-está el teclado, decidido. **Falta construirlo**, pero ya no falta pensarlo.
+panel pinta, hay apps de lista que se leen y hay refresco parcial. Así que
+aquí está el teclado.
+
+**Dónde vive cada cosa:**
+
+| | |
+|---|---|
+| `firmware/nucleo/teclado.h/.c` | la rejilla como DATO y la máquina de escribir |
+| `firmware/nucleo/vista.h` | `N0_NODO_ENTRADA`, el nodo diecisiete |
+| `firmware/nucleo/render.c` | el dibujo de la rejilla y de la línea de texto |
+| `firmware/nucleo/app.h`, `almacen.c` | `crear` y `texto_fijar`, los dos servicios que faltaban |
+| `firmware/apps/listas.c`, `tareas.c` | quien lo abre |
+| `firmware/esp32/.../nitr0s.c` | la ventana estrecha de refresco |
 
 ### Lo que lo hace fácil: el mapa de botones ya da cuatro direcciones
 
@@ -119,10 +133,10 @@ escribiendo y un cursor de bloque. El resto de la pantalla sigue siendo la
 lista, que no se tapa: ves lo que estás añadiendo y dónde.
 
 ```
-  a b c d e f g h i j
-  k l m n o p q r s t
-  u v w x y z . , - ?
-  0 1 2 3 4 5 6 7 8 9
+  a b c d e f g h i j        caras largas:  a→á  e→é  i→í
+  k l m n o p q r s t                       n→ñ  o→ó  u→ú
+  u v w x y z . , - ?                       .→:  ,→;  -→/  ?→¿
+  0 1 2 3 4 5 6 7 8 9                       % + = # * & @ _ ( )
   ␣ ␣ ␣ ␣ ␣ ␣ ␣ ␣ ⌫ ✓
 ```
 
@@ -138,15 +152,25 @@ los números: no hay que apuntar. `⌫` y `✓` están además en la rejilla aun
 estén en las teclas de abajo; la redundancia aquí no sobra, es lo que hace que
 se descubran.
 
-**Las tildes son la cara larga de la vocal**, no una fila aparte ni un modo:
-mantener elegir sobre la `a` escribe `á`, sobre la `n` escribe `ñ`, sobre la `c`
-escribe `ç`. Cada celda lleva su cara alterna dibujada pequeña en la esquina,
-así que no hay nada que recordar.
+**La cara larga de cada celda es la tilde donde la hay y la MAYÚSCULA donde
+no la hay.** Suena inconsistente dicho así y no lo es en la mano, porque cada
+celda lleva su cara larga dibujada pequeña en la esquina: no hay nada que
+recordar. Con esto se escriben tildes y se escriben contraseñas de wifi
+—que necesitan mayúsculas sueltas y símbolos— sin meter un modo, y los
+símbolos de una contraseña son justo la cara larga de los dígitos.
 
-**Y las mayúsculas no las pone el usuario: las pone el campo.** La primera
+Lo que NO está: la diéresis (`ü`) y las mayúsculas acentuadas. Son raras de
+verdad y meterlas costaba una fila entera o un modo. Para eso está la
+consola.
+
+**Y la mayúscula inicial no la pone el usuario: la pone el campo.** La primera
 letra va en mayúscula sola, y después de un punto y un espacio también. Es lo
 que se quiere el 95 % de las veces («Lentejas», «Repasar Tema 4») y ahorra un
-modo entero. Una mayúscula en mitad de una palabra es trabajo de la consola.
+modo entero.
+
+Pero es una propiedad DEL CAMPO, no del teclado: un artículo de la compra la
+lleva y una contraseña de wifi NO, porque ahí una mayúscula de más es una
+contraseña mala. Lo decide quien abre la entrada, en un argumento.
 
 **Atrás con el campo vacío cierra**, que es lo que hace cualquier teléfono y
 evita tener que gastar otra tecla en «cancelar».
@@ -183,11 +207,78 @@ navegar una rejilla**. Dentro del teclado tiene que bajar al entorno de 200 ms
 —primera repetición algo más tarde, para no disparar al rozar—. Es un número a
 ajustar con el aparato delante, no desde aquí.
 
-### Lo que hay que construir, por orden
+### Lo que cambió al construirlo
 
-1. **`N0_NODO_ENTRADA`, el nodo trece del árbol de vista.** Describe *qué se
-   está editando, con qué tope y qué lleva escrito*; **no** describe la
-   rejilla. La rejilla es cosa del renderizador del aparato, porque en el móvil
+Cuatro cosas, y las cuatro se descubrieron escribiéndolo:
+
+**1. Las flechas no existen.** `←` y `→` no están en JetBrains Mono, así que
+la barra dice «Izq.» y «Der.». Dibujarlas habría costado dos glifos más en
+flash para decir lo mismo.
+
+**2. La barra enseña lo que hace MANTENER.** Era el agujero de verdad: el
+teclado se abre manteniendo «elegir», y mantener un botón estaba documentado
+y en ningún sitio del aparato. Ahora cada hueco de la barra puede llevar una
+segunda línea con un punto delante —`Marcar` / `·Añadir`— y solo sale si la
+pantalla declara las dos cosas y si no son la misma. Esto no es del teclado:
+lo arregla en todas las pantallas a la vez.
+
+**3. La ventana estrecha de refresco no hace falta pedirla.** El plan era que
+el teclado dijera qué rectángulo había cambiado. Resultó mejor al revés: el
+shell guarda una FIRMA por cada columna de bytes del lienzo —240 bytes, no
+los 48 KB del lienzo anterior— y después de pintar compara. Si lo que cambió
+cabe en 160 px de ancho, manda solo esa franja; si no, barre como siempre. Y
+si no cambió nada, no barre: medio segundo de parpadeo para enseñar lo mismo
+era el peor gasto que había.
+
+El teclado no sabe nada de esto y no tiene por qué. Cualquier pantalla que
+cambie poco en horizontal se abarata sola.
+
+**4. Repetir a 600 ms no servía.** Mantener una tecla emitía una repetición
+cada 600 ms, que es el mismo umbral de «esto es una pulsación larga».
+Recorrer las diez columnas de la rejilla costaba seis segundos. Ahora la
+primera repetición sigue tardando 600 ms —para que un roce no dispare nada—
+y las siguientes van a 180, que es la curva de cualquier teclado. Como las
+repeticiones se agrupan antes de llegar a la app, una ráfaga sigue siendo un
+evento con contador y UN repintado.
+
+### Cómo se abre
+
+Manteniendo **«elegir»**: en Compra añade un artículo y en Tareas apunta un
+recordatorio. Es la única pulsación larga que quedaba libre en una lista, y
+por eso es esa.
+
+**Corregir** una fila que ya existe abre el mismo teclado con su texto puesto.
+Hoy no la produce ninguna tecla de fábrica —no queda ninguna libre—, así que
+es `N0_ACT_1`, para quien se la ponga en una combinación desde Ajustes. Está
+escrita porque el trabajo era el mismo.
+
+Topes: 24 caracteres un artículo, 32 un recordatorio. Se enseñan en la
+esquina de la línea de texto, porque un tope invisible es una pared en la
+oscuridad.
+
+Un recordatorio escrito en el aparato **va sin hora**. Ponerle una inventada
+sería peor que no ponerle ninguna; la hora se pone desde la consola, que es
+donde hay con qué elegirla.
+
+### Lo que queda
+
+1. **Probarlo en el aparato.** Nada de esto ha visto el panel.
+2. **Medir la ventana estrecha.** `panel_pintar_parcial` sigue sin
+   comprobarse en el aparato: se esperan unos 180 ms frente a los 607 del
+   rápido entero, y de ese número depende que escribir se sienta fluido o
+   no. El firmware ya registra lo que tardó cada ventana.
+3. **El renderizador del móvil**: un `<input>` con el mismo tope. El nodo ya
+   está; el armazón web todavía no lo pinta.
+4. **El catálogo como atajo**: enseñar encima del teclado hasta tres
+   sugerencias del catálogo de artículos frecuentes (`owner: device`, ya en
+   el esquema). Elegir «Leche» de una lista son dos pulsaciones y teclearlo
+   son veinticinco; el teclado sigue siendo el último recurso, no el primero.
+
+### El plan de construcción, tal como se escribió
+
+1. **`N0_NODO_ENTRADA`.** Describe *qué se está editando, con qué tope y qué
+   lleva escrito*; **no** describe la rejilla. (Acabó siendo el nodo
+   diecisiete, no el trece: el tablero de inicio había traído cinco.) La rejilla es cosa del renderizador del aparato, porque en el móvil
    esto es un `<input>` y el teclado lo pone el sistema.
 2. **El renderizador del aparato**: rejilla, cursor, línea de edición, y la
    barra con sus cuatro etiquetas.

@@ -12,15 +12,16 @@ una maqueta que luego no se parece».
 | Parte | Estado |
 | --- | --- |
 | `nucleo/gfx.c` — lienzo de 1 bit, recorte, invertir | hecho |
-| `nucleo/vista.c` — árbol de vista, conjunto cerrado de 12 nodos, validación | hecho |
+| `nucleo/vista.c` — árbol de vista, conjunto cerrado de 17 nodos, validación | hecho |
 | `nucleo/fuente.c` — UTF-8, glifos de mapa de bits, recorte con elipsis | hecho |
 | `nucleo/render.c` — árbol de vista → lienzo, con la maqueta como datos | hecho |
 | `nucleo/maquetas.c` — **tres propuestas** para la fase visual | hecho, **ninguna aprobada** |
+| `nucleo/teclado.c` — la rejilla de escribir y la máquina de entrada | escrito, **sin probar en el aparato** |
 | `sim/` — simulador y salida PBM | hecho |
 | `nucleo/lanzador.c` — pila de pantallas, presupuestos, cuarentena, arena | hecho |
 | `apps/` — **las tres apps de v1**: Listas, Tests y Estado | hechas contra un almacén de mentira |
 | `sim/guion.c` — ejecuta el lanzador con un guion de pulsaciones | hecho |
-| `pruebas/` — 97 del núcleo y 12.710 del árbitro, más la cruzada y la de extremo a extremo | en verde |
+| `pruebas/` — 532 del núcleo y 12.710 del árbitro, más la cruzada y la de extremo a extremo | en verde |
 | `nucleo/opfmt.c` — codificación canónica, **los mismos bytes que el servidor** | hecha |
 | `nucleo/fusion.c` — motor de fusión con las mismas reglas que el servidor | hecho |
 | **Prueba cruzada**: C y Go fusionan el mismo registro y convergen | **en verde** |

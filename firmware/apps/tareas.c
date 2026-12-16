@@ -22,6 +22,7 @@
 
 #include "../nucleo/app.h"
 #include "../nucleo/render.h"
+#include "../nucleo/teclado.h"
 
 #define DS_RECORDATORIOS 1002u
 #define MAX_VISIBLES 24
@@ -37,7 +38,16 @@ typedef struct {
     char textos[MAX_VISIBLES][MAX_TEXTO];
     char cuandos[MAX_VISIBLES][MAX_CUANDO];
     uint8_t marcas[MAX_VISIBLES];
+    bool editando;
+    bool corrigiendo;
+    n0_id_t editada;
+    n0_entrada_t ed;
 } estado_t;
+
+// Tope VISIBLE de un recordatorio. Más largo que un artículo de la compra
+// —«Repasar Tema 4» no cabe en veinticuatro— y aun así bajo: el teclado del
+// aparato es el apaño, no el sitio donde se escribe de verdad.
+#define TOPE_RECORDATORIO 32
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 
@@ -80,15 +90,63 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     return releer(c);
 }
 
+static void abrir_teclado(estado_t *e, bool corregir) {
+    e->editando = true;
+    e->corrigiendo = corregir && e->n > 0;
+    if (e->corrigiendo) {
+        e->editada = e->ids[e->sel];
+        n0_entrada_init(&e->ed, "Corregir", e->textos[e->sel], TOPE_RECORDATORIO, true);
+    } else {
+        n0_entrada_init(&e->ed, "Recordatorio nuevo", NULL, TOPE_RECORDATORIO, true);
+    }
+}
+
+static n0_err_t cerrar_teclado(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    n0_err_t r = N0_OK;
+    if (e->ed.estado == N0_ENTRADA_HECHA && e->ed.n > 0) {
+        // Sin hora: un recordatorio escrito aquí es una nota, y ponerle una
+        // hora inventada sería peor que no ponerle ninguna. La hora se pone
+        // desde la consola, que es donde hay con qué elegirla.
+        if (e->corrigiendo)
+            r = c->sv->texto_fijar
+                    ? c->sv->texto_fijar(c, DS_RECORDATORIOS, e->editada, e->ed.texto)
+                    : N0_ERR_ESTADO;
+        else
+            r = c->sv->crear ? c->sv->crear(c, DS_RECORDATORIOS, e->ed.texto, NULL)
+                             : N0_ERR_ESTADO;
+    }
+    e->editando = false;
+    if (r != N0_OK) return r;
+    return releer(c);
+}
+
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_DATOS_CAMBIADOS) return releer(c);
+
+    if (e->editando) {
+        if (!n0_entrada_evento(&e->ed, ev)) return N0_OK;
+        if (e->ed.estado != N0_ENTRADA_ESCRIBIENDO) return cerrar_teclado(c);
+        return N0_OK;
+    }
     if (ev->tipo == N0_EV_FILA) {
         int16_t abs = (int16_t)(e->pagina * e->fpp + (int16_t)ev->arg);
         if (abs < e->n) e->sel = abs;
         return N0_OK;
     }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
+
+    // Antes del corte por lista vacía: apuntar el primero es justo lo que
+    // hace falta cuando no hay ninguno.
+    if (ev->accion == N0_ACT_ELEGIR_LARGO) {
+        abrir_teclado(e, false);
+        return N0_OK;
+    }
+    if (ev->accion == N0_ACT_1 && e->n > 0) {
+        abrir_teclado(e, true);
+        return N0_OK;
+    }
     if (e->n == 0) return N0_OK;
 
     int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
@@ -118,15 +176,38 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    int16_t p = n0_pantalla(v, "Tareas");
+    int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : "Tareas");
+
+    if (e->editando) {
+        if (e->n > 0) {
+            int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
+            int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
+            n0_lista_rotulo(v, l, "Recordatorios");
+            for (int16_t i = 0; i < e->n; i++) {
+                const char *cuando = e->cuandos[i][0] ? e->cuandos[i] : NULL;
+                n0_fila(v, l, e->textos[i], cuando, (n0_marca_t)e->marcas[i]);
+            }
+        }
+        n0_entrada_vista(v, p, &e->ed);
+        int16_t bt = n0_barra(v, p);
+        n0_accion(v, bt, N0_ACT_IZQUIERDA, "Izq.");
+        n0_accion(v, bt, N0_ACT_DERECHA, "Der.");
+        n0_accion(v, bt, N0_ACT_ELEGIR, "Escribir");
+        n0_accion(v, bt, N0_ACT_ATRAS, "Borrar");
+        n0_accion(v, bt, N0_ACT_ATRAS_LARGO, "Guardar");
+        return N0_OK;
+    }
 
     if (e->n == 0) {
         // El estado vacío dice qué falta Y qué hacer: sin el segundo, el
         // núcleo rechaza el árbol. Y nombra los DOS sitios desde los que se
         // escriben, porque los dos existen.
         n0_vacio(v, p, "No hay nada apuntado.",
-                 "Se añaden desde la consola de la Pi, o los dicta un agente.");
+                 "Mantén «Elegir» para apuntar el primero.");
         int16_t b0 = n0_barra(v, p);
+        // La barra del estado vacío declara lo de mantener: es la única
+        // acción que hay aquí y tiene que verse, no solo leerse en la frase.
+        n0_accion(v, b0, N0_ACT_ELEGIR_LARGO, "Apuntar");
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
@@ -153,6 +234,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR,
               e->marcas[e->sel] == N0_MARCA_HECHO ? "Desmarcar" : "Marcar");
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Apuntar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }

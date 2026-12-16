@@ -61,6 +61,7 @@ static struct {
     uint64_t desde_us;    // desde cuándo lo dice el candidato
     uint64_t pulsado_us;  // cuándo empezó la pulsación estabilizada
     bool larga_emitida;
+    bool repitiendo;  // ya está repitiendo: a partir de aquí va más rápido
     bool tragado;         // una combinación ya respondió: nadie más responde
 
     n0_evento_t cola[COLA];
@@ -375,6 +376,7 @@ static void paso(uint64_t ahora_us) {
         if (antes == 0) {
             E.pulsado_us = ahora_us;
             E.larga_emitida = false;
+            E.repitiendo = false;
             E.tragado = false;
             E.pico = 0;
         }
@@ -391,6 +393,7 @@ static void paso(uint64_t ahora_us) {
                 E.pico = 0;
                 E.tragado = false;
                 E.larga_emitida = false;
+                E.repitiendo = false;
             }
             return;
         }
@@ -405,6 +408,7 @@ static void paso(uint64_t ahora_us) {
             E.pico = 0;
             E.tragado = false;
             E.larga_emitida = false;
+            E.repitiendo = false;
             return;
         }
 
@@ -440,13 +444,19 @@ static void paso(uint64_t ahora_us) {
     // ¿Lleva pulsado lo bastante para ser larga?
     int t = sola(E.teclas);
     if (t < 0 || E.tragado || E.larga_emitida) return;
-    if (ahora_us - E.pulsado_us < (uint64_t)BOTONES_LARGA_MS * 1000u) return;
+    // La PRIMERA repetición tarda 600 ms —«a propósito» sin llegar a «se me
+    // ha quedado pillado»— y las siguientes van a 180, que es la curva de
+    // repetición de cualquier teclado. Sin esto, recorrer una fila de diez
+    // teclas del teclado costaba seis segundos.
+    uint32_t umbral = E.repitiendo ? BOTONES_REPETIR_MS : BOTONES_LARGA_MS;
+    if (ahora_us - E.pulsado_us < (uint64_t)umbral * 1000u) return;
 
     if (g_mapa.larga[t] == g_mapa.corta[t]) {
         // Sin acción larga propia: mantener REPITE, que es lo que espera quien
         // baja por una lista larga.
         encolar(g_mapa.larga[t], ahora_us);
         E.pulsado_us = ahora_us;
+        E.repitiendo = true;
     } else {
         encolar(g_mapa.larga[t], ahora_us);
         E.larga_emitida = true;

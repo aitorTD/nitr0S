@@ -27,6 +27,7 @@
 #   herramientas/aparato.sh consola [qué]  se engancha a la consola serie
 #                                         (qué: nitr0s —por omisión— o diagnostico)
 #   herramientas/aparato.sh pantallas     la consola, guardando las pantallas
+#   herramientas/aparato.sh botones       escucha qué pata es cada tecla
 #
 # Variables:
 #   PUERTO=/dev/cu.usbmodemXXXX   si hay más de uno, o si no lo adivina
@@ -358,6 +359,41 @@ cmd_consola() {
     fi
 }
 
+# ESCUCHAR LOS BOTONES. Es el experimento de un minuto que cierra el mapa
+# físico del aparato: qué pata es cada tecla del plástico, si GPIO5 y GPIO2
+# existen de verdad, y —lo que más falta hace— si el firmware llega a leer el
+# botón de encendido.
+#
+# No hace falta nada en el aparato: botones_vigilar() ya mira las siete patas
+# y escribe una línea cada vez que algo cambia. Lo único que faltaba era no
+# tener que buscar esas líneas entre todo lo demás.
+cmd_botones() {
+    P=$(busca_puerto)
+    titulo "escuchando los botones (Ctrl-C para salir)"
+    cat <<'FIN'
+Pulsa UNA tecla cada vez, soltando entre medias, en este orden:
+
+  1. lateral de arriba          5. inferior, la tercera
+  2. lateral de abajo           6. inferior, la cuarta
+  3. inferior, la primera       7. el botón de encendido (una pulsación corta)
+  4. inferior, la segunda
+
+Por cada una sale una línea «patas: GPIOn(nombre)» y otra «nada pulsado» al
+soltar. Apunta qué GPIO sale con cada tecla: ESO es el mapa de esta unidad.
+
+Si alguna no imprime nada, esa tecla no llega al MCU. Es un resultado, no un
+fallo del experimento.
+FIN
+    printf '
+'
+    PY=$(python_con_serial)
+    # Se filtra a las líneas de botones y se deja pasar lo demás a /dev/null:
+    # con el aparato pintando, un arranque entero son cientos de líneas y lo
+    # que se busca se pierde entre ellas.
+    "$PY" -m serial.tools.miniterm --raw "$P" 115200 2>/dev/null \
+        | grep --line-buffered -E 'patas:|botones:' || true
+}
+
 # La consola guardada a fichero y pasada por el extractor, que es lo que hace
 # falta para MIRAR las pantallas en vez de leer bloques de texto. No usa
 # `idf.py monitor`: ese se come la salida con su propio formato y lo que hay que
@@ -383,6 +419,7 @@ case "${1:-}" in
     nitr0s)      cmd_nitr0s ;;
     consola)     shift; cmd_consola "${1:-}" ;;
     pantallas)   cmd_pantallas ;;
+    botones)     cmd_botones ;;
     ayuda|-h|--help|"")
         sed -n '/^# Uso:/,/^# *RESPALDO=/p' "$0" | sed 's/^# \{0,1\}//'
         printf '\nEl guion de la sesión entera está en\n'

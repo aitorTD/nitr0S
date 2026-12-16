@@ -181,6 +181,17 @@ typedef struct {
                                 const char **secundario, n0_id_t *id, uint8_t *marca);
     n0_err_t (*lista_cerrar)(n0_ctx_t *, void *it);
     n0_err_t (*marcar)(n0_ctx_t *, uint32_t ds, n0_id_t id, bool hecho);
+    // Crear una entidad con su texto, y cambiarle el texto a una que ya
+    // existe. Son los dos servicios que hacían falta para que el teclado
+    // sirva de algo: sin ellos se puede escribir y no se puede guardar.
+    //
+    // Una creación NUNCA es conflicto —el modelo de fusión ya lo decía por el
+    // agente y vale igual para el teclado—, así que un artículo escrito aquí
+    // entra y punto. Cambiar el texto de uno que ya existe sí puede chocar
+    // con la consola, y entonces gana el aparato y lo otro queda en el
+    // registro de conflictos, visible.
+    n0_err_t (*crear)(n0_ctx_t *, uint32_t ds, const char *texto, n0_id_t *out);
+    n0_err_t (*texto_fijar)(n0_ctx_t *, uint32_t ds, n0_id_t id, const char *texto);
     n0_err_t (*sync_estado)(n0_ctx_t *, n0_sync_estado_t *out);
     n0_err_t (*sync_forzar)(n0_ctx_t *);
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv);

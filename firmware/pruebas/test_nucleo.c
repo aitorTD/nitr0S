@@ -12,6 +12,7 @@
 #include "../apps/registro.h"
 #include "../nucleo/render.h"
 #include "../nucleo/iconos.h"
+#include "../nucleo/teclado.h"
 
 static int fallos = 0;
 static int hechas = 0;
@@ -1383,6 +1384,138 @@ static void test_el_registro_grande_se_sube_a_trozos(void) {
               si2.ultimo_envio, a.n);
 }
 
+
+// --- El teclado --------------------------------------------------------------
+
+static void test_teclado_se_mueve_y_da_la_vuelta(void) {
+    // Celda 0 es la «a». Abajo baja de fila; arriba desde la primera da la
+    // vuelta a la última, que es lo que hace que no haya que recorrer la
+    // rejilla entera para llegar al espacio.
+    COMPRUEBA(n0_teclado_mover(0, N0_ACT_SIGUIENTE, 1) == N0_TECLADO_COLS, "abajo no baja una fila");
+    COMPRUEBA(n0_teclado_mover(0, N0_ACT_ANTERIOR, 1) ==
+                  (N0_TECLADO_FILAS - 1) * N0_TECLADO_COLS,
+              "arriba desde la primera fila no da la vuelta");
+    COMPRUEBA(n0_teclado_mover(0, N0_ACT_IZQUIERDA, 1) == N0_TECLADO_COLS - 1,
+              "izquierda desde la primera columna no da la vuelta");
+    COMPRUEBA(n0_teclado_mover(0, N0_ACT_DERECHA, 3) == 3, "el repeat no mueve tres celdas");
+
+    // LA BARRA ESPACIADORA ES UNA PARADA. Moverse por ella en horizontal
+    // celda a celda daría la sensación de cursor pillado.
+    const int16_t fila4 = (N0_TECLADO_FILAS - 1) * N0_TECLADO_COLS;
+    const int16_t borrar = fila4 + N0_TECLADO_ESPACIO_COLS;
+    COMPRUEBA(n0_teclado_mover(fila4 + 3, N0_ACT_DERECHA, 1) == borrar,
+              "a la derecha del espacio no está borrar");
+    COMPRUEBA(n0_teclado_mover(borrar, N0_ACT_IZQUIERDA, 1) == fila4,
+              "a la izquierda de borrar no está el espacio");
+    COMPRUEBA(n0_teclado_celda(fila4 + 5)->tipo == N0_CELDA_ESPACIO, "la fila 5 no es el espacio");
+    COMPRUEBA(n0_teclado_celda(borrar)->tipo == N0_CELDA_BORRAR, "falta la tecla de borrar");
+    COMPRUEBA(n0_teclado_celda(fila4 + 9)->tipo == N0_CELDA_HECHO, "falta la tecla del visto");
+
+    // Bajar desde los números conserva la columna, que es lo que hace que la
+    // barra espaciadora se alcance sin apuntar.
+    COMPRUEBA(n0_teclado_mover(35, N0_ACT_SIGUIENTE, 1) == fila4 + 5, "bajar no conserva la columna");
+}
+
+static void escribe_en(n0_entrada_t *e, uint8_t accion) {
+    n0_evento_t ev = {N0_EV_ACCION, accion, 1, 0};
+    n0_entrada_evento(e, &ev);
+}
+
+static void test_teclado_escribe_tildes_y_mayuscula_inicial(void) {
+    n0_entrada_t e;
+    n0_entrada_init(&e, "Artículo nuevo", NULL, 24, true);
+    // Cursor en la «c»: elegir escribe «C» —primera letra del campo— y
+    // mantener escribiría su cara larga.
+    e.celda = 2;
+    escribe_en(&e, N0_ACT_ELEGIR);
+    COMPRUEBA(strcmp(e.texto, "C") == 0, "la primera letra no sale en mayúscula");
+    e.celda = 0;  // la «a», cuya cara larga es «á»
+    escribe_en(&e, N0_ACT_ELEGIR_LARGO);
+    COMPRUEBA(strcmp(e.texto, "Cá") == 0, "mantener no escribe la tilde");
+
+    // Sin mayúscula inicial —una contraseña de wifi— no se toca nada.
+    n0_entrada_t w;
+    n0_entrada_init(&w, "Contraseña", NULL, 32, false);
+    w.celda = 2;
+    escribe_en(&w, N0_ACT_ELEGIR);
+    COMPRUEBA(strcmp(w.texto, "c") == 0, "una contraseña no puede empezar en mayúscula sola");
+    // Y la cara larga de una consonante es su mayúscula: así se escriben
+    // contraseñas sin meter un modo.
+    escribe_en(&w, N0_ACT_ELEGIR_LARGO);
+    COMPRUEBA(strcmp(w.texto, "cC") == 0, "mantener una consonante no da la mayúscula");
+}
+
+static void test_teclado_borra_caracteres_y_no_bytes(void) {
+    n0_entrada_t e;
+    n0_entrada_init(&e, "x", "Café", 24, true);
+    COMPRUEBA(n0_entrada_caracteres(&e) == 4, "la é cuenta como dos caracteres");
+    escribe_en(&e, N0_ACT_ATRAS);
+    COMPRUEBA(strcmp(e.texto, "Caf") == 0, "borrar parte la é por la mitad");
+    COMPRUEBA(e.estado == N0_ENTRADA_ESCRIBIENDO, "borrar no puede cerrar el campo con texto");
+}
+
+static void test_teclado_respeta_el_tope(void) {
+    n0_entrada_t e;
+    n0_entrada_init(&e, "x", NULL, 3, false);
+    for (int i = 0; i < 10; i++) {
+        e.celda = 0;
+        escribe_en(&e, N0_ACT_ELEGIR);
+    }
+    COMPRUEBA(n0_entrada_caracteres(&e) == 3, "el tope no para de escribir");
+    COMPRUEBA(e.n < N0_ENTRADA_MAX, "el texto se salió del buffer");
+}
+
+static void test_teclado_cierra_y_cancela(void) {
+    // Atrás con el campo vacío cancela: es lo que hace cualquier teléfono y
+    // ahorra gastar otra tecla en «cancelar».
+    n0_entrada_t e;
+    n0_entrada_init(&e, "x", NULL, 24, false);
+    escribe_en(&e, N0_ACT_ATRAS);
+    COMPRUEBA(e.estado == N0_ENTRADA_CANCELADA, "atrás con el campo vacío no cancela");
+
+    // La celda del visto guarda, igual que mantener atrás.
+    n0_entrada_t g;
+    n0_entrada_init(&g, "x", "pan", 24, false);
+    g.celda = (N0_TECLADO_FILAS - 1) * N0_TECLADO_COLS + 9;
+    escribe_en(&g, N0_ACT_ELEGIR);
+    COMPRUEBA(g.estado == N0_ENTRADA_HECHA, "el visto no guarda");
+
+    n0_entrada_t h;
+    n0_entrada_init(&h, "x", "pan", 24, false);
+    escribe_en(&h, N0_ACT_ATRAS_LARGO);
+    COMPRUEBA(h.estado == N0_ENTRADA_HECHA, "mantener atrás no guarda");
+}
+
+// Lo que hace MANTENER un botón era invisible: estaba en la documentación y
+// en ningún sitio del aparato. Ahora sale como segunda línea de su hueco, y
+// esto comprueba que de verdad llega al lienzo.
+static void test_la_barra_ensena_lo_que_hace_mantener(void) {
+    n0_vista_t v;
+    n0_vista_init(&v);
+    int16_t p = n0_pantalla(&v, "Compra");
+    n0_texto(&v, p, "algo", 0, 1);
+    int16_t b = n0_barra(&v, p);
+    n0_accion(&v, b, N0_ACT_ELEGIR, "Marcar");
+    n0_accion(&v, b, N0_ACT_ELEGIR_LARGO, "Añadir");
+    n0_accion(&v, b, N0_ACT_ATRAS, "Atrás");
+
+    static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
+    n0_lienzo_t l;
+    n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    COMPRUEBA(n0_render(&l, &v, n0_maquetas[0]) == N0_VISTA_OK, "no se pintó la barra");
+
+    // El hueco de la tecla que elige es el tercero. Se cuenta la tinta de su
+    // mitad de abajo: con una sola línea estaría vacía.
+    int16_t ancho = (int16_t)((l.ancho - 2 * n0_maquetas[0]->margen_x) / N0_BARRA_HUECOS);
+    int16_t x0 = (int16_t)(n0_maquetas[0]->margen_x + 2 * ancho);
+    int16_t y0 = (int16_t)(l.alto - n0_maquetas[0]->margen_y - n0_maquetas[0]->alto_barra / 2);
+    int tinta = 0;
+    for (int16_t y = y0; y < l.alto; y++)
+        for (int16_t x = x0; x < x0 + ancho; x++)
+            if (n0_leer(&l, x, y)) tinta++;
+    COMPRUEBA(tinta > 20, "la barra no enseña lo que hace mantener el botón");
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -1415,6 +1548,12 @@ int main(void) {
     test_tareas_vacia_dice_que_hacer();
     test_teclas();
     test_sincronizar_es_del_shell();
+    test_teclado_se_mueve_y_da_la_vuelta();
+    test_teclado_escribe_tildes_y_mayuscula_inicial();
+    test_teclado_borra_caracteres_y_no_bytes();
+    test_teclado_respeta_el_tope();
+    test_teclado_cierra_y_cancela();
+    test_la_barra_ensena_lo_que_hace_mantener();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }

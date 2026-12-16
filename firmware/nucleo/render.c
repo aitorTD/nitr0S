@@ -1,5 +1,6 @@
 #include "render.h"
 #include "iconos.h"
+#include "teclado.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -76,37 +77,74 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const char *titulo,
     }
 }
 
+// Busca la etiqueta que la pantalla ha declarado para una acción, o NULL si
+// no la declara. La barra pregunta por ACCIÓN y no recorre los nodos al
+// revés, porque lo que la barra tiene que contestar es «qué hace ESTE botón»,
+// y eso empieza por el botón.
+static const char *etiqueta_de(const n0_vista_t *v, int16_t barra, uint8_t accion) {
+    for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].accion == accion) return v->nodos[i].a ? v->nodos[i].a : "";
+    return NULL;
+}
+
+static void etiqueta_en(n0_lienzo_t *l, const n0_fuente_t *f, int16_t cx, int16_t ancho,
+                        int16_t base, const char *et) {
+    int16_t w = n0_texto_ancho(f, et);
+    // Centrada dentro de su hueco. Si no cabe se recorta con elipsis en vez
+    // de invadir al vecino, que sería invadir el botón de al lado.
+    if (w > ancho - 6)
+        n0_texto_pintar_ancho(l, f, (int16_t)(cx + 3), base, et, (int16_t)(ancho - 6), N0_TINTA);
+    else
+        n0_texto_pintar(l, f, (int16_t)(cx + (ancho - w) / 2), base, et, N0_TINTA);
+}
+
 static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                            int16_t barra, int16_t y0) {
     if (barra < 0) return;
     const n0_fuente_t *fb = m->f_barra ? m->f_barra : m->f_cuerpo;
-    int n = 0;
-    for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano) n++;
-    if (n == 0) return;
 
     int16_t ancho = (int16_t)((l->ancho - 2 * m->margen_x) / N0_BARRA_HUECOS);
-    int16_t base = (int16_t)(y0 + (m->alto_barra + fb->ascenso) / 2);
     if (m->regla_cabecera) n0_hlinea(l, m->margen_x, y0, (int16_t)(l->ancho - 2 * m->margen_x), N0_TINTA);
 
     const n0_teclas_t *t = mapa(m);
-    for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano) {
-        // En qué hueco va: el de la tecla que produce esta acción. Si no la
-        // produce ninguna tecla de abajo —las laterales, o nada— la etiqueta
-        // NO se pinta. Pintarla en el primer hueco libre sería peor que no
-        // pintarla: diría que ese botón hace algo que no hace.
-        int tecla = n0_tecla_de_accion(t, (n0_accion_t)v->nodos[i].accion);
-        int k = tecla - (int)N0_TECLA_INF_1;
-        if (k < 0 || k >= N0_BARRA_HUECOS) continue;
+    // ¿Hay alguna segunda línea? Si la hay, TODAS las primeras líneas se
+    // alinean con ella. Centrar las de una línea y subir las de dos dejaba
+    // la barra a dos alturas, y una barra a dos alturas se lee como dos
+    // cosas distintas cuando es una sola.
+    bool hay_larga = false;
+    for (int16_t k = 0; k < N0_BARRA_HUECOS; k++) {
+        int16_t tk = (int16_t)(N0_TECLA_INF_1 + k);
+        if (t->larga[tk] != t->corta[tk] && etiqueta_de(v, barra, t->larga[tk]) &&
+            etiqueta_de(v, barra, t->corta[tk]))
+            hay_larga = true;
+    }
+    int16_t alto_lin = fb->alto_linea;
+    int16_t base_1 = hay_larga
+                         ? (int16_t)(y0 + (m->alto_barra - 2 * alto_lin) / 2 + fb->ascenso)
+                         : (int16_t)(y0 + (m->alto_barra + fb->ascenso) / 2);
 
-        const char *et = v->nodos[i].a ? v->nodos[i].a : "";
+    for (int16_t k = 0; k < N0_BARRA_HUECOS; k++) {
+        int16_t tecla = (int16_t)(N0_TECLA_INF_1 + k);
+        const char *corta = etiqueta_de(v, barra, t->corta[tecla]);
+        // Y LO QUE HACE MANTENERLA, en una segunda línea. Mantener un botón
+        // era hasta ahora invisible: estaba en la documentación y en ningún
+        // sitio del aparato, que es justo lo que no sirve. Solo sale si la
+        // pantalla lo declara y si no es lo mismo que la pulsación corta
+        // —las teclas de mover repiten, y «·Abajo» debajo de «Abajo» sería
+        // ruido—.
+        const char *larga = NULL;
+        if (t->larga[tecla] != t->corta[tecla])
+            larga = etiqueta_de(v, barra, t->larga[tecla]);
+
         int16_t cx = (int16_t)(m->margen_x + k * ancho);
-        int16_t w = n0_texto_ancho(fb, et);
-        // Centrado dentro de su hueco. Si no cabe se recorta con elipsis en
-        // vez de invadir al vecino, que sería invadir el botón de al lado.
-        if (w > ancho - 6) {
-            n0_texto_pintar_ancho(l, fb, (int16_t)(cx + 3), base, et, (int16_t)(ancho - 6), N0_TINTA);
-        } else {
-            n0_texto_pintar(l, fb, (int16_t)(cx + (ancho - w) / 2), base, et, N0_TINTA);
+        if (corta) etiqueta_en(l, fb, cx, ancho, base_1, corta);
+        if (larga) {
+            // El punto delante es lo que distingue «mantener» de «pulsar»
+            // sin gastar una palabra: cabe en un hueco de diez caracteres y
+            // se lee igual de lejos.
+            char buf[32];
+            snprintf(buf, sizeof(buf), "·%s", larga);
+            etiqueta_en(l, fb, cx, ancho, corta ? (int16_t)(base_1 + alto_lin) : base_1, buf);
         }
     }
 }
@@ -382,6 +420,149 @@ static void rotulo_celda(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t celda,
     n0_texto_pintar_ancho(l, f, x2, y2, resto, disp, N0_TINTA);
 }
 
+// --- Escribir ----------------------------------------------------------------
+//
+// Lo que se pinta aquí es LA REJILLA DEL APARATO. El nodo no la menciona: dice
+// qué se escribe y por dónde va el cursor, y esto decide que eso se ve como
+// diez columnas por cinco filas. En el móvil el mismo nodo es un <input>.
+//
+// Y hay un hecho del panel detrás de la disposición: en el UC8279 el coste de
+// un refresco escala con el ANCHO de la ventana, porque una compuerta es una
+// COLUMNA del lienzo. Por eso el cursor es una celda invertida —dos celdas
+// contiguas al moverse, 45 o 90 px de ancho— y por eso el texto crece hacia la
+// derecha en una sola línea: las dos cosas que cambian al escribir son
+// estrechas en X. Lo caro es abrir y cerrar el teclado, que pasa una vez.
+
+static int16_t celda_teclado(const n0_maqueta_t *m, int16_t ancho) {
+    int16_t w = (int16_t)(ancho - 2 * m->margen_x);
+    int16_t c = (int16_t)(w / N0_TECLADO_COLS);
+    return c > 0 ? c : 1;
+}
+
+static const n0_fuente_t *f_tecla(const n0_maqueta_t *m) {
+    return m->f_titulo ? m->f_titulo : m->f_cuerpo;
+}
+static const n0_fuente_t *f_alt(const n0_maqueta_t *m) {
+    return m->f_barra ? m->f_barra : m->f_cuerpo;
+}
+
+// Lo que ocupa el nodo de entrada: la línea de lo escrito más la rejilla.
+static int16_t alto_entrada(const n0_maqueta_t *m, int16_t ancho) {
+    const n0_fuente_t *ft = f_tecla(m);
+    return (int16_t)(ft->alto_linea + 16 + N0_TECLADO_FILAS * celda_teclado(m, ancho));
+}
+
+// La flecha de borrar. Se dibuja y no se escribe porque la tipografía no
+// tiene el glifo, y poner «<-» en una tecla de 45 px se lee peor que esto.
+static void flecha_borrar(n0_lienzo_t *l, n0_rect_t c, uint8_t tinta) {
+    int16_t cx = (int16_t)(c.x + c.w / 2), cy = (int16_t)(c.y + c.h / 2);
+    int16_t r = (int16_t)(c.w / 5);
+    if (r < 3) r = 3;
+    for (int16_t t = 0; t < 2; t++)
+        n0_hlinea(l, (int16_t)(cx - r), (int16_t)(cy + t), (int16_t)(2 * r), tinta);
+    for (int16_t k = 0; k <= r; k++)
+        for (int16_t t = 0; t < 2; t++) {
+            n0_punto(l, (int16_t)(cx - r + k + t), (int16_t)(cy - k), tinta);
+            n0_punto(l, (int16_t)(cx - r + k + t), (int16_t)(cy + k + 1), tinta);
+        }
+}
+
+// El visto de «ya está». Mismo motivo que la flecha.
+static void visto(n0_lienzo_t *l, n0_rect_t c, uint8_t tinta) {
+    int16_t cx = (int16_t)(c.x + c.w / 2), cy = (int16_t)(c.y + c.h / 2);
+    int16_t r = (int16_t)(c.w / 5);
+    if (r < 3) r = 3;
+    for (int16_t t = 0; t < 2; t++) {
+        n0_linea(l, (int16_t)(cx - r), (int16_t)(cy + t), (int16_t)(cx - r / 3),
+                 (int16_t)(cy + r - 1 + t), tinta);
+        n0_linea(l, (int16_t)(cx - r / 3), (int16_t)(cy + r - 1 + t), (int16_t)(cx + r),
+                 (int16_t)(cy - r + t), tinta);
+    }
+}
+
+// La barra espaciadora: el glifo del espacio de toda la vida, un canalón.
+static void canalon(n0_lienzo_t *l, n0_rect_t c, uint8_t tinta) {
+    int16_t w = (int16_t)(c.w / 3), x = (int16_t)(c.x + (c.w - w) / 2);
+    int16_t y = (int16_t)(c.y + c.h / 2 + 4), h = 8;
+    for (int16_t t = 0; t < 2; t++) {
+        n0_hlinea(l, x, (int16_t)(y + h + t), w, tinta);
+        n0_vlinea(l, (int16_t)(x + t), y, h, tinta);
+        n0_vlinea(l, (int16_t)(x + w - 1 - t), y, h, tinta);
+    }
+}
+
+static void entrada(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0) {
+    const n0_fuente_t *ft = f_tecla(m);
+    const n0_fuente_t *fa = f_alt(m);
+    int16_t cel = celda_teclado(m, l->ancho);
+    int16_t gx = (int16_t)((l->ancho - cel * N0_TECLADO_COLS) / 2);
+    int16_t gy = (int16_t)(y0 + ft->alto_linea + 16);
+
+    n0_hlinea(l, m->margen_x, y0, (int16_t)(l->ancho - 2 * m->margen_x), N0_TINTA);
+
+    // --- La línea de lo escrito ---
+    char cuenta[16];
+    snprintf(cuenta, sizeof(cuenta), "%d/%d", n->pagina, n->paginas);
+    int16_t cw = n0_texto_ancho(fa, cuenta);
+    int16_t base = (int16_t)(y0 + 10 + ft->ascenso);
+    n0_texto_pintar(l, fa, (int16_t)(l->ancho - m->margen_x - cw), base, cuenta, N0_TINTA);
+
+    const char *txt = n->b ? n->b : "";
+    int16_t caret = (int16_t)(ft->ascenso / 2);
+    int16_t hueco = (int16_t)(l->ancho - 2 * m->margen_x - cw - 10 - caret - 4);
+    // Se enseña la COLA del texto, no la cabeza: se escribe por el final y el
+    // cursor tiene que verse. Cuando se ha comido el principio lo dice con
+    // puntos suspensivos, que es más honrado que recortar en silencio.
+    int16_t ini = 0;
+    while (txt[ini] && n0_texto_ancho(ft, txt + ini) > hueco) {
+        ini++;
+        while (txt[ini] && ((unsigned char)txt[ini] & 0xC0u) == 0x80u) ini++;
+    }
+    int16_t x = m->margen_x;
+    if (ini > 0) {
+        n0_texto_pintar(l, ft, x, base, "…", N0_TINTA);
+        x = (int16_t)(x + n0_texto_ancho(ft, "…"));
+    }
+    n0_texto_pintar(l, ft, x, base, txt + ini, N0_TINTA);
+    x = (int16_t)(x + n0_texto_ancho(ft, txt + ini));
+    // Cursor de bloque: en tinta electrónica no puede parpadear, así que es
+    // un bloque fijo pegado al final de lo escrito.
+    n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + 2), (int16_t)(base - ft->ascenso + 2),
+                                 caret, (int16_t)(ft->ascenso)}, N0_TINTA);
+
+    // --- La rejilla ---
+    int16_t sel = n->sel;
+    if (sel < 0 || sel >= N0_TECLADO_CELDAS) sel = 0;
+    int16_t sel_f = (int16_t)(sel / N0_TECLADO_COLS), sel_c = (int16_t)(sel % N0_TECLADO_COLS);
+    bool sel_espacio = sel_f == N0_TECLADO_FILAS - 1 && sel_c < N0_TECLADO_ESPACIO_COLS;
+
+    for (int16_t i = 0; i < N0_TECLADO_CELDAS; i++) {
+        int16_t f = (int16_t)(i / N0_TECLADO_COLS), c = (int16_t)(i % N0_TECLADO_COLS);
+        const n0_celda_t *k = n0_teclado_celda(i);
+        n0_rect_t r = {(int16_t)(gx + c * cel), (int16_t)(gy + f * cel), cel, cel};
+        if (k->tipo == N0_CELDA_ESPACIO) {
+            if (c != 0) continue;  // la barra se dibuja una vez, entera
+            r.w = (int16_t)(cel * N0_TECLADO_ESPACIO_COLS);
+            canalon(l, r, N0_TINTA);
+        } else if (k->tipo == N0_CELDA_BORRAR) {
+            flecha_borrar(l, r, N0_TINTA);
+        } else if (k->tipo == N0_CELDA_HECHO) {
+            visto(l, r, N0_TINTA);
+        } else {
+            int16_t w = n0_texto_ancho(ft, k->car);
+            n0_texto_pintar(l, ft, (int16_t)(r.x + (cel - w) / 2),
+                            (int16_t)(r.y + cel / 2 + ft->ascenso / 2 + 2), k->car, N0_TINTA);
+            if (k->alt) {
+                int16_t aw = n0_texto_ancho(fa, k->alt);
+                n0_texto_pintar(l, fa, (int16_t)(r.x + cel - aw - 3),
+                                (int16_t)(r.y + fa->ascenso + 1), k->alt, N0_TINTA);
+            }
+        }
+        bool esta = sel_espacio ? (k->tipo == N0_CELDA_ESPACIO && c == 0) : (i == sel);
+        if (esta) n0_invertir(l, r);
+    }
+}
+
 static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
     // Las fuentes salen de la MAQUETA, no de un accesor global: quien decide
     // los tamaños sigue siendo ella, igual que en el resto del renderizador.
@@ -611,12 +792,33 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
     }
     cabecera(l, m, p->a ? p->a : "", y_cab, pagina, paginas);
 
+    // El teclado se queda con la franja de abajo del cuerpo y la lista con lo
+    // que sobra. La lista NO se tapa a propósito: ver lo que ya hay mientras
+    // se escribe es lo que evita apuntar dos veces la misma cosa.
+    int16_t y_entrada = 0;
+    for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
+        if (v->nodos[i].tipo == N0_NODO_ENTRADA) {
+            int16_t h = alto_entrada(m, l->ancho);
+            if (h < alto_cuerpo) {
+                alto_cuerpo = (int16_t)(alto_cuerpo - h);
+                y_entrada = (int16_t)(y_cuerpo + alto_cuerpo);
+            } else {
+                // No cabe con la lista: se la queda entera. Un teclado
+                // recortado no se puede usar; una lista escondida sí se puede
+                // volver a mirar.
+                y_entrada = y_cuerpo;
+                alto_cuerpo = 0;
+            }
+            break;
+        }
+    }
+
     int16_t barra = -1;
     for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
         const n0_nodo_t *n = &v->nodos[i];
         switch (n->tipo) {
             case N0_NODO_LISTA:
-                lista(l, v, m, i, y_cuerpo, alto_cuerpo);
+                if (alto_cuerpo >= m->alto_fila) lista(l, v, m, i, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_PREGUNTA: {
                 // Enunciado arriba, opciones debajo como filas seleccionables.
@@ -657,6 +859,9 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 }
                 break;
             }
+            case N0_NODO_ENTRADA:
+                entrada(l, m, n, y_entrada);
+                break;
             case N0_NODO_BARRA:
                 barra = i;
                 break;

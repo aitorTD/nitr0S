@@ -264,6 +264,68 @@ typedef enum { PINTA_COMPLETA, PINTA_RAPIDA, PINTA_LIMPIEZA } pinta_t;
 
 static unsigned rapidos = 0;
 
+// --- La ventana que de verdad cambió ----------------------------------------
+//
+// EN ESTE PANEL EL COSTE DE UN REFRESCO ESCALA CON EL ANCHO DE LA VENTANA, no
+// con su alto: el cristal va montado girado, el barrido recorre PUERTAS y una
+// puerta es una COLUMNA del lienzo. Una franja horizontal fina cuesta casi lo
+// mismo que la pantalla entera; una vertical, casi nada.
+//
+// De ahí esto: antes de mandar el lienzo se mira QUÉ COLUMNAS han cambiado, y
+// si el cambio cabe en una franja estrecha se manda solo esa franja. El
+// teclado es lo que lo pedía —el cursor entre dos celdas son 90 px y una
+// letra nueva son 14—, pero no sabe nada de esto y no tiene por qué: aquí se
+// compara el resultado, así que cualquier pantalla que cambie poco en
+// horizontal se abarata sola.
+//
+// Lo que se guarda NO es el lienzo anterior, que serían 48 KB: es una firma
+// por cada columna de bytes, 240 bytes en total. La resolución es de 8 px en
+// x, que sobra para decidir, y el alto no se acota porque no se paga.
+#define COLS_BYTE (N0_PANEL_ANCHO / 8)
+// Por encima de este ancho no compensa: se paga el preámbulo de una ventana
+// para acabar barriendo media pantalla. El número sale de que un rápido
+// entero son 607 ms medidos y el coste es casi proporcional al ancho.
+#define VENTANA_MAX 160
+
+static uint32_t g_col[COLS_BYTE];
+static bool g_col_val = false;
+
+static void firmas_col(const uint8_t *bits, uint32_t *out) {
+    for (int c = 0; c < COLS_BYTE; c++) {
+        uint32_t h = 2166136261u;  // FNV-1a: no hace falta más, solo comparar
+        for (int y = 0; y < N0_PANEL_ALTO; y++) {
+            h ^= bits[(size_t)y * COLS_BYTE + (size_t)c];
+            h *= 16777619u;
+        }
+        out[c] = h;
+    }
+}
+
+typedef enum { CAMBIO_NADA, CAMBIO_ESTRECHO, CAMBIO_ANCHO } cambio_t;
+
+static cambio_t que_cambio(const uint8_t *bits, int16_t *x, int16_t *w) {
+    uint32_t nueva[COLS_BYTE];
+    firmas_col(bits, nueva);
+    if (!g_col_val) {
+        memcpy(g_col, nueva, sizeof(nueva));
+        g_col_val = true;
+        return CAMBIO_ANCHO;  // el primero siempre entero: no hay con qué comparar
+    }
+    int c0 = -1, c1 = -1;
+    for (int c = 0; c < COLS_BYTE; c++)
+        if (nueva[c] != g_col[c]) {
+            if (c0 < 0) c0 = c;
+            c1 = c;
+        }
+    memcpy(g_col, nueva, sizeof(nueva));
+    if (c0 < 0) return CAMBIO_NADA;
+    int ancho = (c1 - c0 + 1) * 8;
+    if (ancho > VENTANA_MAX) return CAMBIO_ANCHO;
+    *x = (int16_t)(c0 * 8);
+    *w = (int16_t)ancho;
+    return CAMBIO_ESTRECHO;
+}
+
 static bool calibrar_pedido = false;
 
 // La app solo PIDE calibrar; no calibra. Calibrar tarda seis segundos y el
@@ -375,7 +437,39 @@ static void pintar(pinta_t modo) {
         // rapido=false y por eso un fallo del rápido cae al completo en vez
         // de dejar la pantalla a medias.
         panel_err_t e;
-        if (modo == PINTA_RAPIDA && rapidos < RAPIDOS_SEGUIDOS) {
+        // SIEMPRE se recalcula la firma, sea cual sea el modo: describe lo
+        // que queda en el cristal, y si se dejara sin actualizar tras un
+        // completo, la siguiente ventana se calcularía contra una imagen que
+        // ya no está y dejaría píxeles viejos sin barrer.
+        int16_t vx = 0, vw = 0;
+        cambio_t cam = que_cambio(bits, &vx, &vw);
+        // El aviso de «sincronizando» se pinta DIRECTAMENTE sobre el cristal,
+        // sin pasar por el lienzo, así que la firma no lo conoce. Mientras
+        // esté puesto, una ventana estrecha no lo borraría y se quedaría ahí
+        // colgado: con el aviso puesto se barre entero.
+        if (g_aviso_puesto && cam != CAMBIO_ANCHO) cam = CAMBIO_ANCHO;
+        if (cam == CAMBIO_NADA && modo == PINTA_RAPIDA) {
+            // Nada cambió: no se barre. Un barrido que no cambia nada es
+            // medio segundo de parpadeo para enseñar lo mismo. Solo vale
+            // para el rápido: una limpieza se pide precisamente para
+            // refrescar lo que YA hay.
+            return;
+        }
+        if (modo == PINTA_RAPIDA && cam == CAMBIO_ESTRECHO && rapidos < RAPIDOS_SEGUIDOS) {
+            int ms = 0;
+            e = panel_pintar_parcial(bits, vx, 0, vw, N0_PANEL_ALTO, &ms);
+            if (e == PANEL_OK) {
+                ESP_LOGD(ETQ, "ventana de %d px en x=%d: %d ms", vw, vx, ms);
+                // Una ventana ensucia como un rápido, así que cuenta igual
+                // para el barrido de limpieza. No contarla dejaría el
+                // fantasma acumulándose sin que nada lo fregara.
+                rapidos++;
+            } else {
+                ESP_LOGW(ETQ, "la ventana falló (%s): voy al rápido", panel_err_str(e));
+                e = panel_pintar_rapido(bits);
+                if (e == PANEL_OK) rapidos++;
+            }
+        } else if (modo == PINTA_RAPIDA && rapidos < RAPIDOS_SEGUIDOS) {
             e = panel_pintar_rapido(bits);
             if (e == PANEL_OK) {
                 rapidos++;
@@ -398,8 +492,15 @@ static void pintar(pinta_t modo) {
             e = panel_pintar(bits);
             rapidos = 0;
         }
-        if (e != PANEL_OK) ESP_LOGE(ETQ, "el panel falló: %s", panel_err_str(e));
-        else g_pintado_alguna_vez = true;
+        if (e != PANEL_OK) {
+            ESP_LOGE(ETQ, "el panel falló: %s", panel_err_str(e));
+            // Si el barrido falló, lo que hay en el cristal ya no es lo que
+            // dice la firma. Se invalida para que el siguiente pintado sea
+            // entero en vez de una ventana calculada sobre una mentira.
+            g_col_val = false;
+        } else {
+            g_pintado_alguna_vez = true;
+        }
         // Lo que se acaba de pintar ya no lleva el aviso: si estaba puesto,
         // está en la pantalla vieja y no en esta.
         g_aviso_puesto = false;

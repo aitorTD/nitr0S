@@ -202,6 +202,19 @@ int16_t n0_accion(n0_vista_t *v, int16_t barra, n0_accion_t a, const char *etiqu
     return i;
 }
 
+int16_t n0_entrada_nodo(n0_vista_t *v, int16_t padre, const char *etiqueta,
+                        const char *texto, int16_t celda, int16_t usados, int16_t tope) {
+    int16_t i = nuevo(v, padre, N0_NODO_ENTRADA);
+    if (i >= 0) {
+        v->nodos[i].a = etiqueta;
+        v->nodos[i].b = texto;
+        v->nodos[i].sel = celda;
+        v->nodos[i].pagina = usados;
+        v->nodos[i].paginas = tope;
+    }
+    return i;
+}
+
 static bool vacio_str(const char *s) { return s == NULL || s[0] == '\0'; }
 
 n0_vista_err_t n0_vista_validar(const n0_vista_t *v) {

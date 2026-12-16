@@ -36,6 +36,14 @@
 // que el diseño llama «a propósito» sin llegar a «se me ha quedado pillado».
 #define BOTONES_LARGA_MS 600
 
+// Y lo que tardan las SIGUIENTES. Una tecla que repite —bajar por una lista,
+// recorrer una fila del teclado— no puede ir al mismo paso que el umbral de
+// «esto es una pulsación larga»: a 600 ms, cruzar las diez columnas de la
+// rejilla costaba seis segundos. Es la curva de repetición de cualquier
+// teclado, y las repeticiones se agrupan antes de llegar a la app, así que
+// una ráfaga es un evento con contador y UN repintado.
+#define BOTONES_REPETIR_MS 180
+
 // Lo que dura el modo escucha si nadie pulsa. Mientras está armado las teclas
 // no hacen lo suyo, así que esto no es un detalle de comodidad: es lo que
 // impide que el aparato se quede mudo porque la app que lo pidió se fue.
