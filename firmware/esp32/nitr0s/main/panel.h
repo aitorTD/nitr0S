@@ -50,6 +50,16 @@ panel_err_t panel_init(void);
 // mismo formato que usa n0_lienzo_t: no hay conversión por medio.
 panel_err_t panel_pintar(const uint8_t *bits);
 
+// Igual, pero con la forma de onda RÁPIDA y una ventana parcial. Es lo que
+// usa el firmware de fábrica para navegar, y la razón de que se sienta fluido.
+//
+// DOS CONDICIONES. La primera: el plano viejo del controlador tiene que ser
+// válido, o sea que antes ha tenido que haber un pintado completo; por eso el
+// primero nunca puede ser rápido. La segunda: deja fantasmas, porque va
+// directo en vez de pasar por negro y blanco limpiando, así que hay que
+// intercalar un completo cada pocas pantallas.
+panel_err_t panel_pintar_rapido(const uint8_t *bits);
+
 // Apaga el panel y lo deja en sueño profundo. HAY QUE LLAMARLO antes de
 // dormir: un UC8279 al que se le quita el reloj sin mandarle dormir se queda
 // consumiendo, y la tinta ya retiene la imagen sin ayuda de nadie.

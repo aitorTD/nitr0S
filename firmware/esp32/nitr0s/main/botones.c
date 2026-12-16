@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include <stdio.h>
+
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "patas.h"
@@ -81,6 +83,68 @@ static const struct {
 // aquí sería decidir diseño desde el driver. Están declaradas en patas.h para
 // cuando haya qué hacer con ellas.
 
+// --- Vigilancia de TODAS las patas -------------------------------------------
+//
+// Las cuatro de arriba son las que el núcleo usa. Estas siete son las que la
+// placa tiene, y se vigilan para poder MEDIR cuál es cuál en ESTA unidad en
+// vez de heredarlo. El mapa que usamos viene del firmware de fábrica de esta
+// placa, confirmado en otras unidades, y ya ha demostrado una vez que lo
+// heredado puede no cuadrar.
+//
+// Cada vez que cambia el estado de cualquiera, se escribe una línea. Pulsas
+// una tecla, miras la consola, y sabes qué pata es. Sin fotos y sin deducir.
+//
+// Solo registra CAMBIOS, así que no ensucia nada mientras no se toca el
+// aparato.
+static const struct {
+    const char *nombre;
+    int pata;
+} TODAS[] = {
+    {"lateral-izq?", PATA_BOTON_ARRIBA},      // GPIO0
+    {"lateral-der?", PATA_BOTON_ABAJO},       // GPIO7
+    {"inferior-1?", PATA_BOTON_IZQUIERDA},    // GPIO5
+    {"inferior-2?", PATA_BOTON_DERECHA},      // GPIO2
+    {"inferior-3?", PATA_BOTON_OK},           // GPIO8
+    {"inferior-4?", PATA_BOTON_ATRAS},        // GPIO9
+    {"encendido?", PATA_BOTON_ENCENDIDO},     // GPIO3
+};
+#define TODAS_N ((int)(sizeof(TODAS) / sizeof(TODAS[0])))
+
+static int g_ultimo_estado = -1;
+
+// Abre las siete como entrada y devuelve si pudo. Las cuatro del mapa se
+// quedan igualmente abiertas por botones_init; abrirlas dos veces no molesta.
+static bool vigilancia_abrir(void) {
+    uint64_t mascara = 0;
+    for (int i = 0; i < TODAS_N; i++) mascara |= 1ULL << TODAS[i].pata;
+    gpio_config_t c = {0};
+    c.pin_bit_mask = mascara;
+    c.mode = GPIO_MODE_INPUT;
+    c.pull_up_en = GPIO_PULLUP_ENABLE;
+    return gpio_config(&c) == ESP_OK;
+}
+
+void botones_vigilar(void) {
+    if (!g_abierto) return;
+    int estado = 0;
+    for (int i = 0; i < TODAS_N; i++)
+        if (gpio_get_level(TODAS[i].pata) == 0) estado |= 1 << i;
+    if (estado == g_ultimo_estado) return;
+    g_ultimo_estado = estado;
+
+    if (estado == 0) {
+        ESP_LOGI(ETQ, "patas: nada pulsado");
+        return;
+    }
+    char linea[160];
+    int n = 0;
+    for (int i = 0; i < TODAS_N && n < (int)sizeof(linea) - 24; i++)
+        if (estado & (1 << i))
+            n += snprintf(linea + n, sizeof(linea) - n, "%sGPIO%d(%s)", n ? " + " : "",
+                          TODAS[i].pata, TODAS[i].nombre);
+    ESP_LOGI(ETQ, "patas: %s", linea);
+}
+
 bool botones_init(void) {
     memset(&E, 0, sizeof(E));
     E.actual = BOTON_NINGUNO;
@@ -105,6 +169,9 @@ bool botones_init(void) {
                       "el aparato se queda SIN ENTRADA");
         return false;
     }
+
+    if (!vigilancia_abrir())
+        ESP_LOGW(ETQ, "no pude abrir las siete patas para vigilarlas");
 
     g_abierto = true;
     ESP_LOGI(ETQ, "botones digitales: arriba=GPIO%d abajo=GPIO%d ok=GPIO%d atras=GPIO%d "

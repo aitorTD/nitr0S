@@ -50,6 +50,9 @@ bool panel_listo(void) { return g_listo; }
 #define CMD_DTM1 0x10      // datos, plano VIEJO
 #define CMD_CCSET 0xE0     // cascada / salida
 #define CMD_TSSET 0xE5     // temperatura forzada
+#define CMD_PTL 0x90       // ventana parcial
+#define CMD_PTIN 0x91      // entrar en parcial
+#define CMD_PTOUT 0x92     // salir de parcial
 
 // LA GEOMETRÍA DEL PANEL, que NO es la del lienzo.
 //
@@ -88,6 +91,12 @@ bool panel_listo(void) { return g_listo; }
 #define CDI_COMPLETO 0x97
 #define CCSET_VAL 0x02
 #define TSSET_COMPLETO 0x1E
+// Los valores del refresco RÁPIDO. Otra forma de onda, no la misma más corta:
+// el barrido completo lleva cada píxel a negro y a blanco varias veces para
+// dejarlo limpio, y el rápido va directo. Por eso el rápido deja fantasmas y
+// hay que intercalar un completo de vez en cuando.
+#define CDI_RAPIDO 0xD7
+#define TSSET_RAPIDO 0x5A
 
 // Si la imagen sale al revés o en espejo, se corrige AQUÍ y en ningún otro
 // sitio. El lienzo, el renderizador, el simulador y el navegador no se tocan:
@@ -365,6 +374,75 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     ESP_LOGI(ETQ, "refresco completo en %d ms",
              (int)((esp_timer_get_time() - t0) / 1000));
 
+    if (!orden(CMD_POF)) return PANEL_SIN_BUS;
+    ocupado_esperar();
+    return PANEL_OK;
+#else
+    return PANEL_SIN_MAPA;
+#endif
+}
+
+panel_err_t panel_pintar_rapido(const uint8_t *bits) {
+    if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
+    if (!bits) return PANEL_SIN_BUS;
+#if PANEL_MAPEADO
+    // EL REFRESCO RÁPIDO. Es lo que hace que el firmware de fábrica se sienta
+    // fluido y el nuestro no: ellos solo usan el barrido completo para
+    // limpiar, y para navegar usan este.
+    //
+    // No manda el plano viejo. No hace falta: el controlador conserva el de la
+    // vez anterior, y de hecho es lo que necesita para saber qué píxeles
+    // cambian. Por eso el primer pintado TIENE que ser completo, y por eso
+    // esta función no sirve para el primero.
+    if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
+    if (!volcar_imagen(bits)) return PANEL_SIN_BUS;
+
+    const uint8_t cdi[] = {CDI_RAPIDO};
+    if (!orden_con(CMD_CDI, cdi, sizeof(cdi))) return PANEL_SIN_BUS;
+    const uint8_t cc[] = {CCSET_VAL};
+    if (!orden_con(CMD_CCSET, cc, sizeof(cc))) return PANEL_SIN_BUS;
+    const uint8_t ts[] = {TSSET_RAPIDO};
+    if (!orden_con(CMD_TSSET, ts, sizeof(ts))) return PANEL_SIN_BUS;
+    const uint8_t pfs[] = {PFS_VAL};
+    if (!orden_con(CMD_PFS, pfs, sizeof(pfs))) return PANEL_SIN_BUS;
+    const uint8_t gs[] = {GATE_SCAN};
+    if (!orden_con(CMD_GATE_SCAN, gs, sizeof(gs))) return PANEL_SIN_BUS;
+
+    if (!orden(CMD_PON)) return PANEL_SIN_BUS;
+    if (!ocupado_esperar()) return PANEL_COLGADO;
+
+    // LA VENTANA ES OBLIGATORIA. El firmware de fábrica NUNCA manda PTIN sin
+    // un PTL detrás, y hay una razón medida: sin ventana el barrido rápido
+    // corre entero y no revela nada. Pantalla en blanco, sin error, sin pista.
+    //
+    // Las coordenadas van en el espacio del PANEL, no en el del lienzo: el eje
+    // de fuentes entero, y el de puertas desplazado por las 120 que no se ven.
+    const uint16_t x0 = 0, x1 = PANEL_FUENTES - 1;
+    const uint16_t y0 = PANEL_PUERTA_PRIMERA;
+    const uint16_t y1 = PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS - 1;
+    const uint8_t ptl[] = {
+        (uint8_t)(x0 >> 8), (uint8_t)(x0 & 0xF8),  // inicio alineado a byte
+        (uint8_t)(x1 >> 8), (uint8_t)(x1 | 0x07),  // fin, hasta el fin del byte
+        (uint8_t)(y0 >> 8), (uint8_t)(y0 & 0xFF),
+        (uint8_t)(y1 >> 8), (uint8_t)(y1 & 0xFF),
+        0x01,
+    };
+    if (!orden(CMD_PTIN)) return PANEL_SIN_BUS;
+    if (!orden_con(CMD_PTL, ptl, sizeof(ptl))) return PANEL_SIN_BUS;
+
+    // PSR después de PON, igual que en el completo: PON recarga desde la MTP.
+    const uint8_t psr_ref[] = {PSR0, PSR1};
+    if (!orden_con(CMD_PSR, psr_ref, sizeof(psr_ref))) return PANEL_SIN_BUS;
+
+    int64_t t0 = esp_timer_get_time();
+    if (!orden(CMD_DRF)) return PANEL_SIN_BUS;
+    if (!ocupado_empezar(500))
+        ESP_LOGW(ETQ, "el panel no cogió la línea de ocupado tras el refresco rápido");
+    if (!ocupado_esperar()) return PANEL_COLGADO;
+    ESP_LOGI(ETQ, "refresco rápido en %d ms",
+             (int)((esp_timer_get_time() - t0) / 1000));
+
+    orden(CMD_PTOUT);
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;
     ocupado_esperar();
     return PANEL_OK;

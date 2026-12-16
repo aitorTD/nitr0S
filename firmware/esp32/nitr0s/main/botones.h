@@ -66,4 +66,9 @@ bool botones_siguiente(n0_evento_t *ev);
 // un bucle de despertares.
 bool botones_alguno_pulsado(void);
 
+// Registra por consola CUÁL de las siete patas de la placa está pulsada, y
+// solo cuando cambia. Existe para medir el mapa en ESTE aparato en vez de
+// heredarlo: pulsas una tecla, miras la consola, y sabes qué pata es.
+void botones_vigilar(void);
+
 #endif

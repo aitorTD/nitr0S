@@ -170,7 +170,14 @@ static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
 // Si el malloc falla no se pinta y se dice; antes eso era imposible y ahora
 // es un fallo normal que tiene que verse, no un cuelgue.
 
-static void pintar(void) {
+// Cada cuántos refrescos rápidos se intercala uno completo. El rápido va
+// directo y deja fantasmas; el completo pasa cada píxel por negro y blanco y
+// los limpia, pero tarda del orden de un segundo. Ocho es el compromiso: se
+// navega fluido y la limpieza se nota poco porque llega cuando ya hay restos.
+#define RAPIDOS_SEGUIDOS 8
+
+static void pintar(bool rapido) {
+    static unsigned rapidos = 0;
     uint8_t *bits = malloc(PANEL_BYTES);
     if (!bits) {
         ESP_LOGE(ETQ, "sin memoria para el lienzo (%d B, libres %u)", (int)PANEL_BYTES,
@@ -181,7 +188,26 @@ static void pintar(void) {
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     n0_pintar(&S.lanz, &lz, &n0_maqueta_densa);
     if (panel_listo()) {
-        panel_err_t e = panel_pintar(bits);
+        // El rápido solo vale si el controlador tiene un plano viejo válido,
+        // o sea si antes hubo un completo. Por eso el primer pintado pasa
+        // rapido=false y por eso un fallo del rápido cae al completo en vez
+        // de dejar la pantalla a medias.
+        panel_err_t e;
+        if (rapido && rapidos < RAPIDOS_SEGUIDOS) {
+            e = panel_pintar_rapido(bits);
+            if (e == PANEL_OK) {
+                rapidos++;
+            } else {
+                ESP_LOGW(ETQ, "el refresco rápido falló (%s): voy al completo",
+                         panel_err_str(e));
+                e = panel_pintar(bits);
+                rapidos = 0;
+            }
+        } else {
+            if (rapido) ESP_LOGI(ETQ, "toca barrido completo para limpiar fantasmas");
+            e = panel_pintar(bits);
+            rapidos = 0;
+        }
         if (e != PANEL_OK) ESP_LOGE(ETQ, "el panel falló: %s", panel_err_str(e));
     } else {
         // Las dos: los bloques para mirarlos por encima, y la pantalla
@@ -311,13 +337,17 @@ void app_main(void) {
     if (S.hay_red && causa != N0_DESPERTAR_FALLO) sincronizar_ahora();
 
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
-    pintar();
+    pintar(false);  // el primero completo: el rápido necesita un plano viejo
 
     // --- El bucle ------------------------------------------------------------
     size_t guardado_hasta = S.al.n;
     bool aviso_usb = false;
     for (;;) {
         botones_tic(reloj_ahora_us());
+        // Qué pata está pulsada de verdad. Solo escribe cuando cambia, así que
+        // en reposo no dice nada; y es lo que permite medir el mapa en este
+        // aparato en vez de seguir heredándolo.
+        botones_vigilar();
 
         bool repintar = false;
         n0_evento_t ev;
@@ -341,7 +371,7 @@ void app_main(void) {
 
         if (repintar) {
             n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
-            pintar();
+            pintar(true);  // navegando: rápido, que es de lo que se queja uno
         }
 
         n0_decision_t d = n0_arbitro_evaluar(&S.arb);
