@@ -76,6 +76,7 @@ int n0_registrar_apps(n0_lanzador_t *l) {
 // aquí porque este fichero ya es el que conoce las apps.
 void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tareas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_estado_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 
 void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
     int a = n0_activa(l);
@@ -85,4 +86,6 @@ void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
         n0_listas_fijar_fpp(&l->ctx[a], fpp);
     else if (app == &n0_app_tareas)
         n0_tareas_fijar_fpp(&l->ctx[a], fpp);
+    else if (app == &n0_app_estado)
+        n0_estado_fijar_fpp(&l->ctx[a], fpp);
 }

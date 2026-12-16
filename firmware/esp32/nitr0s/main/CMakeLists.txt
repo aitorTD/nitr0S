@@ -27,6 +27,7 @@ idf_component_register(
          "${NUCLEO}/fuente_pequena.c"
          "${NUCLEO}/fuente_reloj.c"
          "${NUCLEO}/iconos.c"
+         "${NUCLEO}/teclas.c"
          "${NUCLEO}/render.c"
          "${NUCLEO}/maquetas.c"
          "${NUCLEO}/lanzador.c"

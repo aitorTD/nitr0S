@@ -46,6 +46,61 @@ typedef enum {
     N0_CAP_TIME_STATUS = 1u << 8,
 } n0_cap_t;
 
+// --- Las teclas físicas y lo que hace cada una -------------------------------
+//
+// El núcleo nunca ha sabido que hay botones: solo ve acciones. Eso sigue
+// siendo verdad. Lo que entra aquí es el MAPA entre las dos cosas, porque la
+// pantalla que deja cambiarlo es una app y una app es código del núcleo.
+//
+// Las teclas se nombran por su POSICIÓN y no por lo que hacen, que es lo que
+// permite que lo que hacen se pueda cambiar. Qué pata es cada posición es cosa
+// del aparato y no sale de esta cabecera: el simulador y el navegador no
+// tienen patas y enseñan esta pantalla igual.
+//
+// El mapa de este aparato, con lo que está comprobado y lo que no, en
+// diseno/botones-del-aparato.md.
+typedef enum {
+    N0_TECLA_LAT_IZQ = 0,  // lateral izquierda
+    N0_TECLA_LAT_DER,      // lateral derecha
+    N0_TECLA_INF_1,        // inferior, la primera por la izquierda
+    N0_TECLA_INF_2,
+    N0_TECLA_INF_3,
+    N0_TECLA_INF_4,
+    N0_TECLA__MAX,
+} n0_tecla_t;
+
+// Cuántas combinaciones caben. Cuatro, porque la pantalla que las edita son
+// tres filas por combinación y más de doce filas de combinaciones convierten
+// los ajustes en un formulario.
+#define N0_COMBOS_MAX 4
+
+// Dos teclas a la vez. Con a == b la combinación está vacía y no se mira.
+typedef struct {
+    uint8_t a, b;    // n0_tecla_t
+    uint8_t accion;  // n0_accion_t, o N0_ACT__MAX para «ninguna»
+} n0_combo_t;
+
+typedef struct {
+    uint8_t corta[N0_TECLA__MAX];  // n0_accion_t, o N0_ACT__MAX = sin uso
+    uint8_t larga[N0_TECLA__MAX];
+    n0_combo_t combo[N0_COMBOS_MAX];
+} n0_teclas_t;
+
+// El mapa de fábrica: el que el aparato ha tenido siempre cableado en C.
+void n0_teclas_defecto(n0_teclas_t *t);
+
+// ¿SE PUEDE SALIR DE AQUÍ CON ESTE MAPA? Es la pregunta que impide que alguien
+// se quede sin aparato. Un mapa sin «atrás» deja encerrado en la pantalla que
+// estés; uno sin «elegir» no deja entrar en ninguna; uno sin «siguiente» ni
+// «anterior» no deja moverse. Las cuatro tienen que estar en alguna parte:
+// corta, larga o combinación.
+//
+// `falta` recibe, si no es nula, la primera acción que falta.
+bool n0_teclas_utilizable(const n0_teclas_t *t, n0_accion_t *falta);
+
+const char *n0_tecla_str(n0_tecla_t t);    // «Lateral izq.»
+const char *n0_accion_str(n0_accion_t a);  // «Elegir»; «sin uso» fuera de rango
+
 // --- Eventos -----------------------------------------------------------------
 typedef enum {
     N0_EV_ACCION = 0,       // una acción semántica
@@ -112,6 +167,11 @@ typedef struct {
     // resquicios de lo anterior. Solo lo tiene el aparato de verdad; en el
     // simulador y en el navegador es NULL y la app lo trata.
     n0_err_t (*pantalla_calibrar)(n0_ctx_t *);
+    // El mapa de teclas. Leerlo no cuesta nada; fijarlo lo guarda para
+    // siempre, así que quien lo fija tiene que haber comprobado antes que el
+    // mapa es utilizable: el aparato no se lo va a preguntar dos veces.
+    n0_err_t (*teclas_leer)(n0_ctx_t *, n0_teclas_t *out);
+    n0_err_t (*teclas_fijar)(n0_ctx_t *, const n0_teclas_t *);
 } n0_servicios_t;
 
 struct n0_ctx {

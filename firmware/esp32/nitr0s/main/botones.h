@@ -32,16 +32,10 @@
 // con repeat++. Fuera de ella son dos eventos.
 #define BOTONES_AGRUPAR_MS 250
 
-typedef enum {
-    BOTON_NINGUNO = -1,
-    BOTON_ABAJO = 0,
-    BOTON_ARRIBA,
-    BOTON_OK,
-    BOTON_ATRAS,
-    BOTON__MAX,
-} boton_t;
-
-const char *boton_str(boton_t b);
+// Las teclas se nombran por su POSICIÓN —n0_tecla_t, en el núcleo— y no por
+// lo que hacen. Antes este fichero tenía su propio enumerado con ABAJO,
+// ARRIBA, OK y ATRÁS, y eso era justo lo que impedía cambiar qué hace cada
+// una: el nombre llevaba la respuesta dentro.
 
 // Abre las patas. Devuelve false si no se pudo, y entonces el aparato NO tiene
 // entrada: quien llama tiene que pintarlo, no seguir como si nada.
@@ -53,9 +47,11 @@ void botones_cerrar(void);
 // primero que hay que mirar cuando una tecla no responde.
 int botones_crudo(void);
 
-// Qué botón corresponde a una lectura cruda. Con varios pulsados a la vez gana
-// el primero de la tabla.
-boton_t botones_clasificar(int crudo);
+// El mapa de teclas que está en uso. `botones_fijar_mapa` lo cambia EN
+// CALIENTE: la siguiente pulsación ya va por el nuevo. Guardarlo para el
+// próximo arranque es cosa de ajustes.c, no de aquí.
+void botones_mapa(n0_teclas_t *out);
+void botones_fijar_mapa(const n0_teclas_t *m);
 
 // Ya no hace nada: el muestreo va en su propio temporizador de 5 ms desde que
 // se midió que el bucle, bloqueado 600 ms pintando, se comía las pulsaciones

@@ -138,9 +138,16 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         // mide y solo se acota si los dos juntos no caben. Un tope fijo le
         // quitaba sitio al valor aunque la etiqueta fuese corta, y recortaba
         // textos que cabían enteros.
+        // El valor no llega hasta el final de la fila: deja un respiro. Sin él
+        // la última letra queda pegada al borde de la barra invertida y parece
+        // cortada aunque esté entera —pasaba con "restaurar" en el editor de
+        // teclas—. El texto de la izquierda ya tiene su sangría; este es el
+        // mismo gesto por el otro lado.
         const n0_fuente_t *fv = m->f_valor ? m->f_valor : m->f_cuerpo;
         const int16_t SEPARACION = 10;
-        int16_t disponible = (int16_t)(fila.w - m->sangria_marca);
+        const int16_t RESPIRO = 8;
+        int16_t borde = (int16_t)(fila.x + fila.w - RESPIRO);
+        int16_t disponible = (int16_t)(fila.w - m->sangria_marca - RESPIRO);
         int16_t w_sec = (f->b && f->b[0]) ? n0_texto_ancho(fv, f->b) : 0;
         int16_t w_pri = n0_texto_ancho(m->f_cuerpo, f->a ? f->a : "");
         int16_t hueco_principal = disponible;
@@ -176,7 +183,7 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
             // El valor se apoya en la MISMA línea base que la etiqueta, no en
             // el centro de la fila: con dos tamaños distintos, centrar cada uno
             // por su lado los deja desalineados.
-            n0_texto_pintar_ancho(l, fv, (int16_t)(fila.x + fila.w - w_sec), base,
+            n0_texto_pintar_ancho(l, fv, (int16_t)(borde - w_sec), base,
                                   f->b, w_sec, N0_TINTA);
         }
         (void)mk;

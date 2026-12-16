@@ -190,6 +190,27 @@ static bool calibrar_pedido = false;
 // lanzador le pone un plazo a los manejadores de evento: hacerlo aquí dentro
 // devolvía APP-04 (N0_ERR_PLAZO) y la pantalla decía «la app estado falló».
 // El lanzador tenía razón. Lo ejecuta el bucle, fuera del plazo.
+static n0_err_t sv_teclas_leer(n0_ctx_t *c, n0_teclas_t *out) {
+    if (!(c->capacidades & N0_CAP_DEVICE_CONTROL)) return N0_ERR_SIN_CAP;
+    if (!out) return N0_ERR_ARG;
+    botones_mapa(out);
+    return N0_OK;
+}
+
+static n0_err_t sv_teclas_fijar(n0_ctx_t *c, const n0_teclas_t *t) {
+    if (!(c->capacidades & N0_CAP_DEVICE_CONTROL)) return N0_ERR_SIN_CAP;
+    if (!t) return N0_ERR_ARG;
+    // Se comprueba AQUÍ además de en la app. La app es quien enseña el aviso,
+    // pero el servicio es la última puerta antes de la flash y un mapa con el
+    // que no se puede manejar el aparato no se guarda aunque lo pida quien lo
+    // pida.
+    if (!n0_teclas_utilizable(t, NULL)) return N0_ERR_ARG;
+    if (!ajustes_fijar_teclas(t)) return N0_ERR_ALMACEN;
+    botones_fijar_mapa(t);
+    ESP_LOGI(ETQ, "mapa de teclas nuevo, guardado");
+    return N0_OK;
+}
+
 static n0_err_t sv_pantalla_calibrar(n0_ctx_t *c) {
     (void)c;
     if (!panel_listo()) return N0_ERR_SIN_CAP;
@@ -401,6 +422,15 @@ void app_main(void) {
 
     // 5. Entrada y pantalla.
     if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
+    {
+        // El mapa guardado, si lo hay. botones_init deja el de fábrica, así
+        // que esto solo lo cambia cuando hay algo bueno que poner en su sitio.
+        n0_teclas_t t;
+        if (ajustes_teclas(&t)) {
+            botones_fijar_mapa(&t);
+            ESP_LOGI(ETQ, "mapa de teclas: el guardado en ajustes");
+        }
+    }
     panel_err_t pe = panel_init();
     if (pe != PANEL_OK)
         ESP_LOGW(ETQ, "sin panel (%s): las pantallas van por la consola",
@@ -415,6 +445,8 @@ void app_main(void) {
     S.sv.sync_estado = sv_sync_estado;
     S.sv.sync_forzar = sv_sync_forzar;
     S.sv.pantalla_calibrar = sv_pantalla_calibrar;
+    S.sv.teclas_leer = sv_teclas_leer;
+    S.sv.teclas_fijar = sv_teclas_fijar;
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);

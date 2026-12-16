@@ -52,7 +52,7 @@ func runas(soloEstas string) []rune {
 	for r := rune(32); r <= 126; r++ {
 		rs = append(rs, r)
 	}
-	rs = append(rs, []rune("áéíóúüñÁÉÍÓÚÜÑ¿¡«»·—…º°€")...)
+	rs = append(rs, []rune("áéíóúüñÁÉÍÓÚÜÑ¿¡«»·—…ºª°€")...)
 	sort.Slice(rs, func(i, j int) bool { return rs[i] < rs[j] })
 	return rs
 }

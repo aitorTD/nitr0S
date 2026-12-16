@@ -1,9 +1,8 @@
-// botones — la escalera del ADC convertida en eventos del núcleo.
+// botones — las teclas del aparato convertidas en acciones del núcleo.
 #include "botones.h"
 
-#include <string.h>
-
 #include <stdio.h>
+#include <string.h>
 
 #include "driver/gpio.h"
 #include "esp_log.h"
@@ -21,32 +20,6 @@ static const char *ETQ = "botones";
 
 static bool g_abierto;
 
-// Umbrales, calculados una vez desde los valores medidos de patas.h.
-
-static struct {
-    boton_t actual;      // el botón ya estabilizado
-    boton_t candidato;   // lo que dice la última muestra
-    uint64_t desde_us;   // desde cuándo lo dice
-    uint64_t pulsado_us; // cuándo empezó la pulsación estabilizada
-    bool larga_emitida;
-
-    n0_evento_t cola[COLA];
-    int cabeza, n;
-
-    uint8_t ultima_accion;
-    uint64_t ultima_us;
-} E;
-
-const char *boton_str(boton_t b) {
-    switch (b) {
-        case BOTON_ABAJO: return "abajo";
-        case BOTON_ARRIBA: return "arriba";
-        case BOTON_OK: return "ok";
-        case BOTON_ATRAS: return "atras";
-        default: return "ninguno";
-    }
-}
-
 // CUATRO PATAS DIGITALES, no una escalera. Esto se reescribió entero.
 //
 // Lo medido decía escalera de resistencias en GPIO5 por ADC. Lo de fuera —el
@@ -60,31 +33,42 @@ const char *boton_str(boton_t b) {
 // que la lleva a masa—. Que no funcione ninguno solo encaja con que la
 // escalera no exista.
 //
-// Qué era entonces lo que medimos. Los extremos eran reales: 4095 en reposo es
-// GPIO5 en alto por su resistencia de subida, y 0 es GPIO5 pulsado contra
-// masa. Los tres valores intermedios no tienen explicación en un pin digital
-// suelto, y lo más probable es que fueran lecturas a medio rebote que el
-// diagnóstico tomó por escalones de una escalera que fue a buscar.
-//
 // La lección, que es la de todo este fichero: medir con una hipótesis delante
 // encuentra la hipótesis. El diagnóstico preguntaba «¿qué escalón es este?» y
 // siempre obtenía un escalón.
-static const struct {
-    boton_t cual;
-    int pata;
-} MAPA[] = {
-    {BOTON_ARRIBA, PATA_BOTON_ARRIBA},  // lateral izquierda
-    {BOTON_ABAJO, PATA_BOTON_ABAJO},    // lateral derecha
-    {BOTON_OK, PATA_BOTON_OK},          // inferior «confirmar»
-    {BOTON_ATRAS, PATA_BOTON_ATRAS},    // inferior «atrás»
+//
+// QUÉ PATA ES CADA POSICIÓN. El orden es el de n0_tecla_t, que nombra las
+// teclas por dónde están y no por lo que hacen. Las dos inferiores de la
+// izquierda se abren y se vigilan como las demás aunque de fábrica no hagan
+// nada: ahora se les puede dar una acción desde Ajustes, y una tecla que no
+// se puede ni leer no se puede mapear. Que existan de verdad en esta unidad
+// sigue sin estar comprobado (diseno/botones-del-aparato.md).
+static const int PATA_DE[N0_TECLA__MAX] = {
+    [N0_TECLA_LAT_IZQ] = PATA_BOTON_ARRIBA,     // GPIO0
+    [N0_TECLA_LAT_DER] = PATA_BOTON_ABAJO,      // GPIO7
+    [N0_TECLA_INF_1] = PATA_BOTON_IZQUIERDA,    // GPIO5
+    [N0_TECLA_INF_2] = PATA_BOTON_DERECHA,      // GPIO2
+    [N0_TECLA_INF_3] = PATA_BOTON_OK,           // GPIO8
+    [N0_TECLA_INF_4] = PATA_BOTON_ATRAS,        // GPIO9
 };
-#define MAPA_N ((int)(sizeof(MAPA) / sizeof(MAPA[0])))
 
-// Quedan dos teclas físicas sin uso: las inferiores izquierda y derecha
-// (PATA_BOTON_IZQUIERDA y PATA_BOTON_DERECHA). No se mapean a nada todavía
-// porque el núcleo solo tiene cuatro acciones y inventarles un significado
-// aquí sería decidir diseño desde el driver. Están declaradas en patas.h para
-// cuando haya qué hacer con ellas.
+static n0_teclas_t g_mapa;
+
+static struct {
+    uint8_t teclas;       // mapa de bits de lo pulsado, ya estabilizado
+    uint8_t candidato;    // lo que dice la última muestra
+    uint8_t pico;         // todo lo que se llegó a pulsar en esta pulsación
+    uint64_t desde_us;    // desde cuándo lo dice el candidato
+    uint64_t pulsado_us;  // cuándo empezó la pulsación estabilizada
+    bool larga_emitida;
+    bool tragado;         // una combinación ya respondió: nadie más responde
+
+    n0_evento_t cola[COLA];
+    int cabeza, n;
+
+    uint8_t ultima_accion;
+    uint64_t ultima_us;
+} E;
 
 // --- Vigilancia de TODAS las patas -------------------------------------------
 //
@@ -156,14 +140,13 @@ static void muestrear(void *arg);
 
 bool botones_init(void) {
     memset(&E, 0, sizeof(E));
-    E.actual = BOTON_NINGUNO;
-    E.candidato = BOTON_NINGUNO;
+    n0_teclas_defecto(&g_mapa);
 
     uint64_t mascara = 0;
-    for (int i = 0; i < MAPA_N; i++) mascara |= 1ULL << MAPA[i].pata;
+    for (int i = 0; i < N0_TECLA__MAX; i++) mascara |= 1ULL << PATA_DE[i];
 
-    // Entradas con resistencia de subida. Activos a nivel bajo: en reposo se
-    // lee 1 y pulsado 0.
+    // Entradas con resistencia de subida. Activas a nivel bajo: en reposo se
+    // lee 1 y pulsada 0.
     //
     // GPIO0 está en PATA_PROHIBIDA y aun así se usa, a propósito: lo prohibido
     // es ESCRIBIRLO o tenerlo a masa en el instante del reinicio, porque es el
@@ -195,46 +178,81 @@ bool botones_init(void) {
         g_reloj = NULL;
     }
 
-    ESP_LOGI(ETQ, "botones digitales: arriba=GPIO%d abajo=GPIO%d ok=GPIO%d atras=GPIO%d "
-                  "(activos a nivel bajo)",
-             PATA_BOTON_ARRIBA, PATA_BOTON_ABAJO, PATA_BOTON_OK, PATA_BOTON_ATRAS);
+    ESP_LOGI(ETQ, "teclas digitales en GPIO %d %d %d %d %d %d (activas a nivel bajo)",
+             PATA_DE[0], PATA_DE[1], PATA_DE[2], PATA_DE[3], PATA_DE[4], PATA_DE[5]);
     return true;
 }
 
 void botones_cerrar(void) { g_abierto = false; }
 
-// La «lectura cruda» ya no es un valor de ADC: es un mapa de bits con una
-// posición por botón, 1 = pulsado. Se conserva el nombre y la firma porque es
-// lo que enseña el diagnóstico, y lo que hay que mirar cuando algo no
-// responde. -1 sigue queriendo decir «no está abierto».
+void botones_mapa(n0_teclas_t *out) {
+    portENTER_CRITICAL(&g_cerrojo);
+    *out = g_mapa;
+    portEXIT_CRITICAL(&g_cerrojo);
+}
+
+void botones_fijar_mapa(const n0_teclas_t *m) {
+    portENTER_CRITICAL(&g_cerrojo);
+    g_mapa = *m;
+    portEXIT_CRITICAL(&g_cerrojo);
+}
+
+// La «lectura cruda» es un mapa de bits con una posición por tecla, 1 =
+// pulsada. Se conserva el nombre y la firma porque es lo que enseña el
+// diagnóstico, y lo que hay que mirar cuando algo no responde. -1 sigue
+// queriendo decir «no está abierto».
 int botones_crudo(void) {
     if (!g_abierto) return -1;
     int bits = 0;
-    for (int i = 0; i < MAPA_N; i++)
-        if (gpio_get_level(MAPA[i].pata) == 0) bits |= 1 << MAPA[i].cual;
+    for (int i = 0; i < N0_TECLA__MAX; i++)
+        if (gpio_get_level(PATA_DE[i]) == 0) bits |= 1 << i;
     return bits;
 }
 
-// Con varios pulsados a la vez gana el primero del mapa. Es arbitrario y da
-// igual: dos dedos a la vez no es una intención, es un accidente, y lo que
-// importa es que el resultado sea estable y no parpadee entre los dos.
-boton_t botones_clasificar(int crudo) {
-    if (crudo <= 0) return BOTON_NINGUNO;
-    for (int i = 0; i < MAPA_N; i++)
-        if (crudo & (1 << MAPA[i].cual)) return MAPA[i].cual;
-    return BOTON_NINGUNO;
+static int cuantas(uint8_t m) {
+    int n = 0;
+    while (m) { n += m & 1; m >>= 1; }
+    return n;
 }
 
-// La acción semántica de cada botón. Es lo ÚNICO que ve el núcleo: él no sabe
-// que hay cuatro botones ni que cuelgan de una resistencia.
-static uint8_t accion_de(boton_t b, bool larga) {
-    switch (b) {
-        case BOTON_ABAJO: return N0_ACT_SIGUIENTE;
-        case BOTON_ARRIBA: return N0_ACT_ANTERIOR;
-        case BOTON_OK: return larga ? N0_ACT_ELEGIR_LARGO : N0_ACT_ELEGIR;
-        case BOTON_ATRAS: return larga ? N0_ACT_ATRAS_LARGO : N0_ACT_ATRAS;
-        default: return N0_ACT__MAX;
+static int sola(uint8_t m) {
+    for (int i = 0; i < N0_TECLA__MAX; i++)
+        if (m == (uint8_t)(1u << i)) return i;
+    return -1;
+}
+
+// La acción de una combinación, o N0_ACT__MAX si estas teclas no son ninguna.
+static uint8_t combo_de(uint8_t m) {
+    for (int i = 0; i < N0_COMBOS_MAX; i++) {
+        const n0_combo_t *k = &g_mapa.combo[i];
+        if (k->a == k->b) continue;  // hueco vacío
+        if (k->accion >= N0_ACT__MAX) continue;
+        uint8_t suya = (uint8_t)((1u << k->a) | (1u << k->b));
+        if (suya == m) return k->accion;
     }
+    return N0_ACT__MAX;
+}
+
+// ¿Esta tecla participa en alguna combinación?
+static bool en_combinacion(int t) {
+    for (int i = 0; i < N0_COMBOS_MAX; i++) {
+        const n0_combo_t *k = &g_mapa.combo[i];
+        if (k->a == k->b || k->accion >= N0_ACT__MAX) continue;
+        if (k->a == (uint8_t)t || k->b == (uint8_t)t) return true;
+    }
+    return false;
+}
+
+// ¿Se responde a esta tecla AL PULSAR o hay que esperar a soltarla?
+//
+// Al pulsar solo si no hay nada que esperar a ver: ni acción larga distinta,
+// ni una segunda tecla que pueda convertirla en combinación. Esperar cuesta
+// los 150-200 ms que dura la pulsación, y eso encima de los 600 del refresco
+// se nota, así que no se paga si no hace falta.
+static bool responde_al_pulsar(int t) {
+    if (g_mapa.corta[t] != g_mapa.larga[t]) return false;
+    if (en_combinacion(t)) return false;
+    return g_mapa.corta[t] < N0_ACT__MAX;
 }
 
 static void encolar(uint8_t accion, uint64_t ahora_us) {
@@ -270,7 +288,8 @@ static void encolar(uint8_t accion, uint64_t ahora_us) {
 
 static void paso(uint64_t ahora_us) {
     if (!g_abierto) return;
-    boton_t visto = botones_clasificar(botones_crudo());
+    int crudo = botones_crudo();
+    uint8_t visto = (uint8_t)(crudo < 0 ? 0 : crudo);
 
     if (visto != E.candidato) {
         E.candidato = visto;
@@ -279,44 +298,63 @@ static void paso(uint64_t ahora_us) {
     }
     if (ahora_us - E.desde_us < (uint64_t)BOTONES_ANTIRREBOTE_MS * 1000u) return;
 
-    if (E.candidato != E.actual) {
-        boton_t antes = E.actual;
-        E.actual = E.candidato;
-        if (E.actual != BOTON_NINGUNO) {
-            // Empieza una pulsación.
+    if (E.candidato != E.teclas) {
+        uint8_t antes = E.teclas;
+        E.teclas = E.candidato;
+
+        if (E.teclas == 0) {
+            // Se soltó todo. Si nadie ha respondido todavía y lo que hubo fue
+            // UNA sola tecla, es ahora cuando se responde: una tecla que no
+            // responde al pulsar está esperando justo a esto.
+            int t = sola(E.pico);
+            if (!E.tragado && !E.larga_emitida && t >= 0 && !responde_al_pulsar(t))
+                encolar(g_mapa.corta[t], ahora_us);
+            E.pico = 0;
+            E.tragado = false;
+            E.larga_emitida = false;
+            return;
+        }
+
+        if (antes == 0) {
             E.pulsado_us = ahora_us;
             E.larga_emitida = false;
-            // AL PULSAR, no al soltar, para las teclas que no tienen acción
-            // larga propia: arriba y abajo. Mantenerlas repite, así que no hay
-            // nada que esperar a ver. Esperar al soltar regalaba los 150-200 ms
-            // que dura la pulsación, en CADA movimiento del menú, encima de los
-            // 685 ms que tarda el refresco. Se notaba, y con razón.
-            if (accion_de(E.actual, true) == accion_de(E.actual, false))
-                encolar(accion_de(E.actual, false), ahora_us);
-        } else if (!E.larga_emitida) {
-            // Se soltó sin llegar a larga: pulsación corta, y es AHORA cuando
-            // se emite... pero SOLO si no se emitió ya al pulsar. Para OK y
-            // Atrás hay que esperar al soltar de verdad: emitir al pulsar
-            // haría imposible distinguir la larga.
-            if (accion_de(antes, true) != accion_de(antes, false))
-                encolar(accion_de(antes, false), ahora_us);
+            E.tragado = false;
+            E.pico = 0;
+        }
+        E.pico |= E.teclas;
+
+        // ¿Es una combinación? Se mira ANTES que la tecla suelta, y responde
+        // una sola vez: a partir de ahí las teclas que la forman no responden
+        // por su cuenta hasta que se sueltan todas.
+        if (cuantas(E.teclas) >= 2 && !E.tragado) {
+            uint8_t acc = combo_de(E.teclas);
+            if (acc < N0_ACT__MAX) {
+                encolar(acc, ahora_us);
+                E.tragado = true;
+            }
+            return;
+        }
+
+        if (antes == 0 && !E.tragado) {
+            int t = sola(E.teclas);
+            if (t >= 0 && responde_al_pulsar(t)) encolar(g_mapa.corta[t], ahora_us);
         }
         return;
     }
 
-    // Sigue pulsado el mismo. ¿Ya es larga?
-    if (E.actual != BOTON_NINGUNO && !E.larga_emitida &&
-        ahora_us - E.pulsado_us >= (uint64_t)BOTONES_LARGA_MS * 1000u) {
-        uint8_t a = accion_de(E.actual, true);
-        // «Abajo» y «arriba» no tienen versión larga: mantenerlos repite, que
-        // es lo que espera quien baja por una lista larga.
-        if (a == accion_de(E.actual, false)) {
-            encolar(a, ahora_us);
-            E.pulsado_us = ahora_us;  // y vuelve a contar, para repetir
-        } else {
-            encolar(a, ahora_us);
-            E.larga_emitida = true;
-        }
+    // No ha cambiado nada. ¿Lleva pulsado lo bastante para ser larga?
+    int t = sola(E.teclas);
+    if (t < 0 || E.tragado || E.larga_emitida) return;
+    if (ahora_us - E.pulsado_us < (uint64_t)BOTONES_LARGA_MS * 1000u) return;
+
+    if (g_mapa.larga[t] == g_mapa.corta[t]) {
+        // Sin acción larga propia: mantener REPITE, que es lo que espera quien
+        // baja por una lista larga.
+        encolar(g_mapa.larga[t], ahora_us);
+        E.pulsado_us = ahora_us;
+    } else {
+        encolar(g_mapa.larga[t], ahora_us);
+        E.larga_emitida = true;
     }
 }
 
@@ -366,4 +404,4 @@ bool botones_siguiente(n0_evento_t *ev) {
     return hay;
 }
 
-bool botones_alguno_pulsado(void) { return E.actual != BOTON_NINGUNO; }
+bool botones_alguno_pulsado(void) { return E.teclas != 0; }

@@ -116,6 +116,34 @@ uint64_t ajustes_marca(void) {
     return v;
 }
 
+bool ajustes_teclas(n0_teclas_t *out) {
+    n0_teclas_defecto(out);
+    nvs_handle_t h;
+    if (!con_nvs(false, &h)) return false;
+    n0_teclas_t leido;
+    size_t largo = sizeof(leido);
+    bool ok = nvs_get_blob(h, "teclas", &leido, &largo) == ESP_OK && largo == sizeof(leido);
+    nvs_close(h);
+    // UN MAPA GUARDADO QUE NO SIRVE NO SE CARGA. Puede venir de una versión
+    // anterior con otras acciones, o de un apagón a mitad de escritura. Si no
+    // se puede manejar el aparato con él, se queda el de fábrica y el aparato
+    // arranca usable, que es la única propiedad que no se puede perder aquí.
+    if (ok && n0_teclas_utilizable(&leido, NULL)) {
+        *out = leido;
+        return true;
+    }
+    return false;
+}
+
+bool ajustes_fijar_teclas(const n0_teclas_t *t) {
+    if (!n0_teclas_utilizable(t, NULL)) return false;
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_blob(h, "teclas", t, sizeof(*t)) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 bool ajustes_fijar_marca(uint64_t bytes) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;

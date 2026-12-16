@@ -26,6 +26,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../../../nucleo/app.h"
+
 #define AJUSTES_ESPACIO "nitr0s"
 #define AJUSTES_MAX_SECRETO 64
 #define AJUSTES_MAX_SSID 32
@@ -52,6 +54,16 @@ bool ajustes_fijar_servidor(const char *url);
 // idempotencia (autor, lamport)— pero son bytes de radio, que es lo caro.
 uint64_t ajustes_marca(void);
 bool ajustes_fijar_marca(uint64_t bytes);
+
+// El mapa de teclas. Si no hay ninguno guardado, `ajustes_teclas` deja el de
+// fábrica y devuelve false; el aparato funciona igual, que es lo que tiene que
+// pasar la primera vez y después de cada actualización.
+//
+// Se guarda como un bloque y no como claves sueltas a propósito: es una cosa
+// que se escribe entera o no se escribe, y media configuración de teclas es
+// peor que ninguna.
+bool ajustes_teclas(n0_teclas_t *out);
+bool ajustes_fijar_teclas(const n0_teclas_t *t);
 
 // Pide por la consola USB lo que falte, y lo guarda. Bloquea: solo se llama
 // cuando el aparato no puede funcionar sin ello. Devuelve false si no se pudo.

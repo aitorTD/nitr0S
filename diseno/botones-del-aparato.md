@@ -57,38 +57,84 @@ agruparlos hace que baje cuatro filas de una vez, que es lo que se pidió.
 
 No es igual para todas, y la diferencia se nota:
 
-* **Arriba y abajo emiten AL PULSAR.** No tienen acción larga propia
-  —mantenerlas repite cada 600 ms— así que no hay nada que esperar a ver.
+* **Una tecla cuya pulsación corta y la larga hacen lo mismo, y que no
+  aparece en ninguna combinación, emite AL PULSAR.** No hay nada que esperar a
+  ver. Es el caso de arriba y abajo de fábrica: mantenerlas repite cada 600 ms.
   Esperar al soltar regalaba los 150-200 ms que dura la pulsación en cada
   movimiento del menú, encima de los 600 del refresco.
-* **OK y Atrás emiten AL SOLTAR**, o a los 600 ms si sigues apretando. No queda
-  otra: emitir al pulsar haría imposible distinguir la pulsación larga.
+* **Cualquier otra emite AL SOLTAR**, o a los 600 ms si sigues apretando. No
+  queda otra: emitir al pulsar haría imposible distinguir la pulsación larga,
+  o dispararía la tecla sola justo antes de la combinación que la incluye.
+
+Esto ya no está cableado a «arriba y abajo»: lo decide `responde_al_pulsar()`
+mirando el mapa que haya puesto. Si le pones una acción larga distinta a la
+tecla de bajar, esa tecla pasa sola a emitir al soltar.
 
 ### Dos a la vez
 
-Hoy **gana la primera de la tabla** y la otra se ignora. Está escrito así a
-propósito —«dos dedos a la vez no es una intención, es un accidente»— y es lo
-primero que hay que cambiar para que existan las combinaciones.
+**Si las dos teclas forman una combinación configurada, se dispara la
+combinación** —una sola vez, mientras sigan apretadas— y al soltar no se emite
+ninguna de las dos por separado. Si no forman ninguna, no pasa nada hasta que
+sueltes, y entonces no se emite nada: dos dedos a la vez sin combinación
+asignada sigue siendo un accidente, no una intención.
+
+El antirrebote de 30 ms se aplica a la **máscara entera**, no a cada tecla por
+su lado, que es lo que permite que dos teclas pulsadas con 10 ms de diferencia
+cuenten como simultáneas.
 
 ## Lo que hace cada acción
 
+De fábrica:
+
 | Tecla | Corta | Larga |
 |-------|-------|-------|
-| Arriba | `ANTERIOR` | repite `ANTERIOR` |
-| Abajo | `SIGUIENTE` | repite `SIGUIENTE` |
-| OK | `ELEGIR` | `ELEGIR_LARGO` |
-| Atrás | `ATRAS` | `ATRAS_LARGO` |
+| Lateral izq. (GPIO0) | `ANTERIOR` | repite `ANTERIOR` |
+| Lateral der. (GPIO7) | `SIGUIENTE` | repite `SIGUIENTE` |
+| Inferior 1 (GPIO5) | sin uso | sin uso |
+| Inferior 2 (GPIO2) | sin uso | sin uso |
+| Inferior 3 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` |
+| Inferior 4 (GPIO9) | `ATRAS` | `ATRAS_LARGO` |
 
-El núcleo solo ve esas acciones: no sabe que hay cuatro botones ni cómo están
+Las cuatro combinaciones vienen vacías.
+
+El núcleo solo ve acciones: no sabe que hay seis botones ni cómo están
 cableados. La lista está **cerrada** y son once: `SIGUIENTE`, `ANTERIOR`,
 `ELEGIR`, `ATRAS`, `MENU`, `1`, `2`, `3`, `4`, `ELEGIR_LARGO`, `ATRAS_LARGO`.
 `MENU` y las cuatro numeradas existen en el núcleo y **hoy no las produce
-ninguna tecla**: son exactamente los huecos a los que puede ir a parar una
-tecla sin uso o una combinación.
+ninguna tecla de fábrica**: son exactamente los huecos a los que puede ir a
+parar una tecla sin uso o una combinación.
 
 Qué hace cada acción depende de la pantalla. En el inicio, `ATRAS` es
 «Dormir». En Ajustes, `ELEGIR_LARGO` sobre la fila de la pantalla es «Calibrar
 pantalla».
+
+## Cambiar el mapa
+
+**Ajustes › Teclas y combinaciones.** Tres páginas: las doce filas de las seis
+teclas (corta y larga), las cuatro combinaciones (tecla A, tecla B, qué hace) y
+una última fila que restaura los valores de fábrica.
+
+Arriba y abajo mueven, `ELEGIR` da la vuelta al valor de la fila, `ATRAS`
+guarda y sale, `ATRAS_LARGO` sale sin guardar y relee lo que tenga el aparato.
+Una combinación con las dos teclas iguales **no existe**, y la columna de la
+derecha lo dice con un guion en vez de enseñar una acción que no se va a
+disparar nunca.
+
+### El seguro contra quedarse fuera
+
+Un mapa que no tenga alguna forma de hacer `ELEGIR`, `ATRAS`, `SIGUIENTE` y
+`ANTERIOR` deja el aparato inmanejable, y encima inmanejable *para siempre*,
+porque tampoco se puede volver a esta pantalla a arreglarlo. Hay **tres
+puertas** y todas comprueban lo mismo (`n0_teclas_utilizable`):
+
+1. El editor se niega a guardar y dice en pantalla qué acción falta.
+2. El servicio del firmware lo vuelve a comprobar antes de tocar la NVS.
+3. Al arrancar, si lo guardado no es utilizable **se descarta** y se queda el
+   mapa de fábrica. Un mapa roto por una escritura a medias o por una versión
+   vieja no puede dejar el aparato muerto.
+
+Una combinación cuenta como forma de hacer una acción; una combinación vacía,
+no.
 
 ## Las teclas fuera del firmware
 
@@ -110,18 +156,12 @@ instante del reinicio.
 
 ## Lo que viene
 
-Poder **cambiar qué hace cada tecla** y **asignar combinaciones**, desde
-Ajustes y sin recompilar. Pedido por el autor el 16-12-2026.
-
-Lo que hace falta para eso, y en este orden:
+El editor está escrito y compila; **falta probarlo en el aparato**, y falta lo
+único que no se puede hacer desde aquí:
 
 1. Cerrar el mapa físico con el experimento de arriba, y averiguar si GPIO5 y
-   GPIO2 son teclas de verdad. Dejar configurar una tecla que no existe es
-   regalar una forma de quedarse sin entrada.
-2. Que dos teclas a la vez dejen de resolverse «gana la primera».
-3. El mapa en NVS y una pantalla en Ajustes para editarlo.
-4. **Un seguro contra quedarse fuera.** Con las teclas remapeadas se puede
-   llegar a un mapa sin `ARRIBA`, sin `ELEGIR` o sin `ATRAS`, y entonces no hay
-   forma de volver a Ajustes a arreglarlo. El editor tiene que negarse a
-   guardar un mapa así, y además tiene que haber una vuelta a los valores de
-   fábrica que no dependa de la configuración.
+   GPIO2 son teclas de verdad. Mientras no se sepa, el editor las enseña como
+   «Inferior 1» e «Inferior 2» sin uso: darles una acción es inofensivo si no
+   existen, pero tampoco servirá de nada.
+2. Si GPIO5 y GPIO2 resultan ser teclas, añadirlas a la máscara de `ext1` para
+   que también despierten del sueño profundo.

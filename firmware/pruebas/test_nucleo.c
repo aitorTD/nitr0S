@@ -607,6 +607,79 @@ static void (*buscar_muestra(const char *nombre))(n0_vista_t *) {
     return n0_muestras[0].construir;
 }
 
+// El mapa de teclas. Lo que se comprueba aquí es UNA cosa y es la importante:
+// que no se puede guardar un mapa con el que no se pueda manejar el aparato.
+// Todo lo demás —qué tecla hace qué— es gusto del dueño; esto no.
+static void test_teclas(void) {
+    n0_teclas_t t;
+    n0_teclas_defecto(&t);
+
+    n0_accion_t falta = N0_ACT__MAX;
+    COMPRUEBA(n0_teclas_utilizable(&t, &falta), "el mapa de fábrica no es utilizable");
+
+    // El de fábrica es el que el aparato ha tenido siempre cableado.
+    COMPRUEBA(t.corta[N0_TECLA_LAT_IZQ] == N0_ACT_ANTERIOR, "lateral izq. no sube");
+    COMPRUEBA(t.corta[N0_TECLA_LAT_DER] == N0_ACT_SIGUIENTE, "lateral der. no baja");
+    COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_ELEGIR, "inferior 3 no elige");
+    COMPRUEBA(t.larga[N0_TECLA_INF_3] == N0_ACT_ELEGIR_LARGO, "inferior 3 larga no es larga");
+    COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_ATRAS, "inferior 4 no vuelve");
+    // Y las dos que no están comprobadas en el aparato nacen sin uso.
+    COMPRUEBA(t.corta[N0_TECLA_INF_1] >= N0_ACT__MAX, "inferior 1 nace con acción");
+    COMPRUEBA(t.corta[N0_TECLA_INF_2] >= N0_ACT__MAX, "inferior 2 nace con acción");
+
+    // Quitar cada una de las cuatro imprescindibles tiene que cerrar la puerta,
+    // y tiene que DECIR cuál falta: el aviso de la pantalla sale de ahí.
+    const n0_accion_t CUATRO[] = {N0_ACT_ELEGIR, N0_ACT_ATRAS, N0_ACT_SIGUIENTE,
+                                  N0_ACT_ANTERIOR};
+    for (unsigned k = 0; k < 4; k++) {
+        n0_teclas_defecto(&t);
+        for (int i = 0; i < N0_TECLA__MAX; i++) {
+            if (t.corta[i] == (uint8_t)CUATRO[k]) t.corta[i] = N0_ACT__MAX;
+            if (t.larga[i] == (uint8_t)CUATRO[k]) t.larga[i] = N0_ACT__MAX;
+        }
+        falta = N0_ACT__MAX;
+        COMPRUEBA(!n0_teclas_utilizable(&t, &falta),
+                  "sin «%s» el mapa se da por bueno", n0_accion_str(CUATRO[k]));
+        COMPRUEBA(falta == CUATRO[k], "dice que falta «%s» y falta «%s»",
+                  n0_accion_str(falta), n0_accion_str(CUATRO[k]));
+    }
+
+    // Una COMBINACIÓN también cuenta: si «atrás» solo está en una combinación,
+    // el mapa sigue siendo utilizable, porque se puede salir.
+    n0_teclas_defecto(&t);
+    for (int i = 0; i < N0_TECLA__MAX; i++) {
+        if (t.corta[i] == N0_ACT_ATRAS) t.corta[i] = N0_ACT__MAX;
+        if (t.larga[i] == N0_ACT_ATRAS) t.larga[i] = N0_ACT__MAX;
+    }
+    COMPRUEBA(!n0_teclas_utilizable(&t, NULL), "debería faltar atrás antes de la combinación");
+    t.combo[0].a = N0_TECLA_LAT_IZQ;
+    t.combo[0].b = N0_TECLA_LAT_DER;
+    t.combo[0].accion = N0_ACT_ATRAS;
+    COMPRUEBA(n0_teclas_utilizable(&t, NULL), "una combinación no cuenta como salida");
+
+    // Y una combinación VACÍA —las dos teclas iguales— no cuenta, aunque lleve
+    // acción. Es el hueco sin usar que tiene el editor, y si contara se podría
+    // guardar un mapa sin salida creyendo que la tiene.
+    n0_teclas_defecto(&t);
+    for (int i = 0; i < N0_TECLA__MAX; i++) {
+        if (t.corta[i] == N0_ACT_ELEGIR) t.corta[i] = N0_ACT__MAX;
+        if (t.larga[i] == N0_ACT_ELEGIR) t.larga[i] = N0_ACT__MAX;
+    }
+    t.combo[1].a = N0_TECLA_INF_1;
+    t.combo[1].b = N0_TECLA_INF_1;
+    t.combo[1].accion = N0_ACT_ELEGIR;
+    COMPRUEBA(!n0_teclas_utilizable(&t, NULL), "una combinación vacía cuenta como salida");
+
+    // Los nombres existen para las once acciones y para las seis teclas: el
+    // editor los pinta y una cadena nula ahí sería una pantalla rota.
+    for (int a = 0; a < N0_ACT__MAX; a++)
+        COMPRUEBA(n0_accion_str((n0_accion_t)a) && n0_accion_str((n0_accion_t)a)[0],
+                  "la acción %d no tiene nombre", a);
+    for (int k = 0; k < N0_TECLA__MAX; k++)
+        COMPRUEBA(n0_tecla_str((n0_tecla_t)k) && n0_tecla_str((n0_tecla_t)k)[0],
+                  "la tecla %d no tiene nombre", k);
+}
+
 static void test_modo_sin_barra(void) {
     static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
     n0_lienzo_t l;
@@ -1210,6 +1283,7 @@ int main(void) {
     test_una_app_prevista_se_abre_y_lo_dice();
     test_tareas_no_ensena_la_compra();
     test_tareas_vacia_dice_que_hacer();
+    test_teclas();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }
