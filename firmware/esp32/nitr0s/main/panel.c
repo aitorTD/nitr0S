@@ -283,13 +283,40 @@ panel_err_t panel_init(void) {
 // el barrido de limpieza (ver panel_pintar_limpiando). Las puertas que no se
 // ven se quedan en blanco en los dos casos: invertirlas sería intentar llevar
 // a negro un trozo de cristal que nadie mira.
+// MANDAR EN TANDAS, no fila a fila. Esto sale de una medida, no de una
+// intuición: el refresco rápido decía «114 ms» por plano cuando 60 000 bytes a
+// 10 MHz son 48 ms. Los 66 ms de diferencia eran coste POR TRANSACCIÓN, 600 de
+// ellas, una por línea del panel. Agrupando de 20 en 20 quedan 30.
+//
+// No se puede mandar el plano entero de una: son 60 000 bytes y el bus está
+// abierto con max_transfer_sz de 48 KB, el tamaño del lienzo.
+#define LOTE_FILAS 20
+
+static uint8_t g_lote[LOTE_FILAS * PANEL_FILA_BYTES];
+static size_t g_lote_n;
+
+static bool lote_vaciar(void) {
+    if (g_lote_n == 0) return true;
+    size_t n = g_lote_n;
+    g_lote_n = 0;  // antes de mandar: si falla, no se reintenta a medias
+    return enviar(false, g_lote, n);
+}
+
+static bool lote_fila(const uint8_t *fila) {
+    memcpy(g_lote + g_lote_n, fila, PANEL_FILA_BYTES);
+    g_lote_n += PANEL_FILA_BYTES;
+    if (g_lote_n == sizeof(g_lote)) return lote_vaciar();
+    return true;
+}
+
 static bool volcar_plano(const uint8_t *bits, bool invertir) {
     uint8_t fila[PANEL_FILA_BYTES];
+    g_lote_n = 0;  // por si una llamada anterior se quedó a medias
 
     // En este panel 1 es blanco; el núcleo usa 1 = tinta. De ahí la inversión.
     memset(fila, 0xFF, sizeof(fila));
     for (int g = 0; g < PANEL_PUERTA_PRIMERA; g++)
-        if (!enviar(false, fila, sizeof(fila))) return false;
+        if (!lote_fila(fila)) return false;
 
     for (int g = 0; g < PANEL_PUERTAS_VIS; g++) {
         int x = PANEL_ESPEJO_PUERTA ? (PANEL_PUERTAS_VIS - 1 - g) : g;
@@ -302,14 +329,14 @@ static bool volcar_plano(const uint8_t *bits, bool invertir) {
         }
         if (invertir)
             for (size_t i = 0; i < sizeof(fila); i++) fila[i] = (uint8_t)~fila[i];
-        if (!enviar(false, fila, sizeof(fila))) return false;
+        if (!lote_fila(fila)) return false;
     }
 
     memset(fila, 0xFF, sizeof(fila));
     for (int g = PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS; g < PANEL_PUERTAS_DIR; g++)
-        if (!enviar(false, fila, sizeof(fila))) return false;
+        if (!lote_fila(fila)) return false;
 
-    return true;
+    return lote_vaciar();
 }
 
 static bool volcar_imagen(const uint8_t *bits) { return volcar_plano(bits, false); }
@@ -376,8 +403,10 @@ static panel_err_t pintar_completo(const uint8_t *bits, bool fregando) {
     } else {
         uint8_t blanca[PANEL_FILA_BYTES];
         memset(blanca, 0xFF, sizeof(blanca));
+        g_lote_n = 0;
         for (int g = 0; g < PANEL_PUERTAS_DIR; g++)
-            if (!enviar(false, blanca, sizeof(blanca))) return PANEL_SIN_BUS;
+            if (!lote_fila(blanca)) return PANEL_SIN_BUS;
+        if (!lote_vaciar()) return PANEL_SIN_BUS;
     }
 
     // 3. Los tres ajustes del refresco. El firmware de fábrica los escribe en
