@@ -351,11 +351,10 @@ void app_main(void) {
     size_t guardado_hasta = S.al.n;
     bool aviso_usb = false;
     for (;;) {
-        botones_tic(reloj_ahora_us());
-        // Qué pata está pulsada de verdad. Solo escribe cuando cambia, así que
-        // en reposo no dice nada; y es lo que permite medir el mapa en este
-        // aparato en vez de seguir heredándolo.
-        botones_vigilar();
+        // Los botones ya NO se muestrean desde aquí. Lo hace su propio
+        // temporizador a 5 ms, porque una vuelta de este bucle que pinta tarda
+        // 717 ms y se comía las pulsaciones cortas: medido, las de 100 ms se
+        // perdían todas. Aquí solo se recoge lo que haya dejado en la cola.
 
         bool repintar = false;
         n0_evento_t ev;

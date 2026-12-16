@@ -7,6 +7,9 @@
 
 #include "driver/gpio.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "patas.h"
 
 static const char *ETQ = "botones";
@@ -145,6 +148,12 @@ void botones_vigilar(void) {
     ESP_LOGI(ETQ, "patas: %s", linea);
 }
 
+#define MUESTREO_US 5000
+
+static portMUX_TYPE g_cerrojo = portMUX_INITIALIZER_UNLOCKED;
+static esp_timer_handle_t g_reloj;
+static void muestrear(void *arg);
+
 bool botones_init(void) {
     memset(&E, 0, sizeof(E));
     E.actual = BOTON_NINGUNO;
@@ -174,6 +183,18 @@ bool botones_init(void) {
         ESP_LOGW(ETQ, "no pude abrir las siete patas para vigilarlas");
 
     g_abierto = true;
+
+    const esp_timer_create_args_t ta = {.callback = muestrear, .name = "botones"};
+    if (esp_timer_create(&ta, &g_reloj) != ESP_OK ||
+        esp_timer_start_periodic(g_reloj, MUESTREO_US) != ESP_OK) {
+        // Sin temporizador no se queda sin entrada, se queda con la de antes:
+        // hay que decirlo, porque el síntoma sería «a veces no responde» y eso
+        // ya nos costó una sesión entera de suposiciones.
+        ESP_LOGE(ETQ, "no arrancó el muestreo de 5 ms: se perderán pulsaciones "
+                      "cortas mientras el panel pinta");
+        g_reloj = NULL;
+    }
+
     ESP_LOGI(ETQ, "botones digitales: arriba=GPIO%d abajo=GPIO%d ok=GPIO%d atras=GPIO%d "
                   "(activos a nivel bajo)",
              PATA_BOTON_ARRIBA, PATA_BOTON_ABAJO, PATA_BOTON_OK, PATA_BOTON_ATRAS);
@@ -247,7 +268,7 @@ static void encolar(uint8_t accion, uint64_t ahora_us) {
     E.ultima_us = ahora_us;
 }
 
-void botones_tic(uint64_t ahora_us) {
+static void paso(uint64_t ahora_us) {
     if (!g_abierto) return;
     boton_t visto = botones_clasificar(botones_crudo());
 
@@ -289,12 +310,50 @@ void botones_tic(uint64_t ahora_us) {
     }
 }
 
+// EL MUESTREO VA EN SU PROPIO TEMPORIZADOR, y esto es un arreglo medido.
+//
+// Antes el bucle principal llamaba al paso una vez por vuelta. El problema: una
+// vuelta que pinta tarda 717 ms, y la máquina necesita DOS muestras seguidas
+// con la tecla abajo (una la pone a prueba, la siguiente la confirma pasado el
+// antirrebote). Medido en el aparato el 2026-12-16: las pulsaciones de 150-200
+// ms entraban todas y las de 100 ms se perdían todas, porque solo caía UNA
+// muestra dentro de la pulsación.
+//
+// O sea que «los botones van mal» y «el refresco es lento» no eran dos
+// problemas: eran el mismo. Cuanto más tardaba en pintar, más teclas se comía.
+//
+// Con el temporizador el muestreo es de 5 ms pase lo que pase en el bucle, así
+// que una pulsación de 20 ms ya entra. El cerrojo hace falta porque la cola la
+// llena el temporizador y la vacía el bucle.
+static void muestrear(void *arg) {
+    (void)arg;
+    uint64_t ahora = (uint64_t)esp_timer_get_time();
+    portENTER_CRITICAL(&g_cerrojo);
+    paso(ahora);
+    portEXIT_CRITICAL(&g_cerrojo);
+    // FUERA del cerrojo: esto escribe por consola, y escribir dentro de una
+    // sección crítica no se hace. Va aquí y no en el bucle para que el
+    // diagnóstico vea exactamente lo mismo que la máquina de estados: con el
+    // vigilante en el bucle, una pulsación corta se perdía en los dos sitios y
+    // el log decía «no la pulsaste» cuando la verdad era «no la miré».
+    botones_vigilar();
+}
+
+// Se queda por compatibilidad: ya no muestrea nadie desde el bucle. Dejarla
+// vacía en vez de borrarla evita que quien la llame crea que hace falta.
+void botones_tic(uint64_t ahora_us) { (void)ahora_us; }
+
 bool botones_siguiente(n0_evento_t *ev) {
-    if (E.n == 0) return false;
-    *ev = E.cola[E.cabeza];
-    E.cabeza = (E.cabeza + 1) % COLA;
-    E.n--;
-    return true;
+    bool hay = false;
+    portENTER_CRITICAL(&g_cerrojo);
+    if (E.n > 0) {
+        *ev = E.cola[E.cabeza];
+        E.cabeza = (E.cabeza + 1) % COLA;
+        E.n--;
+        hay = true;
+    }
+    portEXIT_CRITICAL(&g_cerrojo);
+    return hay;
 }
 
 bool botones_alguno_pulsado(void) { return E.actual != BOTON_NINGUNO; }
