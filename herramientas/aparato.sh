@@ -227,15 +227,41 @@ cmd_fabrica() {
 # El grabado es el MISMO para el diagnóstico y para nitr0S, y comparte el
 # único paso que cambia lo que arranca. Tenerlo escrito dos veces sería tener
 # dos sitios donde equivocarse con el interruptor.
+# REINTENTA, porque el aparato no se está quieto.
+#
+# Nuestro firmware trabaja nueve segundos y se duerme, y al dormirse apaga el
+# USB. Entre que busca_puerto ve el nodo y esptool lo abre puede haberse ido, y
+# entonces falla con «could not open port» o con «Resource busy» —esto último
+# cuando macOS deja el nodo huérfano, que tampoco lo retira siempre—.
+#
+# Nada de eso es un fallo del aparato ni de esptool: es una carrera. Y a una
+# carrera se le gana insistiendo, no razonando. Cada vuelta vuelve a esperar al
+# puerto desde cero, así que basta con desenchufar y enchufar otra vez.
+con_reintentos() {
+    intentos="${INTENTOS:-6}"
+    i=1
+    while :; do
+        if "$@"; then return 0; fi
+        if [ "$i" -ge "$intentos" ]; then
+            morir "no se pudo hablar con el aparato en $intentos intentos.
+       Desenchúfalo, vuelve a enchufarlo y repite el comando."
+        fi
+        gris "  (intento $i de $intentos falló; el aparato se durmió. Reintentando...)" >&2
+        i=$((i + 1))
+        P=$(busca_puerto)
+        sleep 1
+    done
+}
+
 graba_en_app1() {
     titulo "escribiendo en app1"
     gris "app1 está vacía. Este paso NO cambia lo que arranca: después de él"
     gris "el aparato sigue arrancando el firmware de fábrica."
-    "$ESPTOOL" --port "$1" write-flash "$APP1_OFF" "$BIN"
+    con_reintentos "$ESPTOOL" --port "$1" write-flash "$APP1_OFF" "$BIN"
     titulo "y ahora el interruptor"
     tmp=$(mktemp)
     python3 "$RAIZ/herramientas/otadata.py" 1 > "$tmp"
-    "$ESPTOOL" --port "$1" write-flash "$OTADATA_OFF" "$tmp"
+    con_reintentos "$ESPTOOL" --port "$1" write-flash "$OTADATA_OFF" "$tmp"
     rm -f "$tmp"
     verde "hecho. Reinicia el aparato y engánchate con: $0 consola"
     gris "Para volver: $0 fabrica"
