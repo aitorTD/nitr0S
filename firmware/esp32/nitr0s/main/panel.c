@@ -47,6 +47,9 @@ bool panel_listo(void) { return g_listo; }
 #define CMD_GSST 0x65      // comienzo de puerta y fuente
 #define CMD_PFS 0x03       // secuencia de apagado
 #define CMD_GATE_SCAN 0xE1 // selección de barrido de puerta
+#define CMD_DTM1 0x10      // datos, plano VIEJO
+#define CMD_CCSET 0xE0     // cascada / salida
+#define CMD_TSSET 0xE5     // temperatura forzada
 
 // LA GEOMETRÍA DEL PANEL, que NO es la del lienzo.
 //
@@ -83,6 +86,8 @@ bool panel_listo(void) { return g_listo; }
 #define PFS_VAL 0x20
 #define GATE_SCAN 0x02
 #define CDI_COMPLETO 0x97
+#define CCSET_VAL 0x02
+#define TSSET_COMPLETO 0x1E
 
 // Si la imagen sale al revés o en espejo, se corrige AQUÍ y en ningún otro
 // sitio. El lienzo, el renderizador, el simulador y el navegador no se tocan:
@@ -92,10 +97,10 @@ bool panel_listo(void) { return g_listo; }
 // y del lienzo a la fuente y. Los dos espejos cubren las cuatro orientaciones
 // posibles sin tener que volver a pensarlo.
 #ifndef PANEL_ESPEJO_FUENTE
-#define PANEL_ESPEJO_FUENTE 1  // invierte el eje largo (las 800 fuentes)
+#define PANEL_ESPEJO_FUENTE 0  // invierte el eje largo (las 800 fuentes)
 #endif
 #ifndef PANEL_ESPEJO_PUERTA
-#define PANEL_ESPEJO_PUERTA 0  // invierte el eje corto (las 480 puertas)
+#define PANEL_ESPEJO_PUERTA 1  // invierte el eje corto (las 480 puertas)
 #endif
 
 static bool ocupado_esperar(void) {
@@ -229,69 +234,98 @@ panel_err_t panel_init(void) {
 #endif
 }
 
-panel_err_t panel_pintar(const uint8_t *bits) {
-    if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
-    if (!bits) return PANEL_SIN_BUS;
 #if PANEL_MAPEADO
-    // No se manda PWR: con la LUT desde OTP, el panel trae su propia
-    // configuración de voltajes y mandarle otra es pedirle que use unos que
-    // nadie ha medido en esta unidad.
-    if (!orden(CMD_PON)) return PANEL_SIN_BUS;
-    if (!ocupado_esperar()) return PANEL_COLGADO;
-
-    // EL PSR SE REESCRIBE AQUÍ, DESPUÉS DE PON, y no basta con el de la
-    // inicialización: PON recarga los ajustes desde la MTP del panel, así que
-    // solo quedan en pie los PSR escritos después. Un PSR puesto al abrir el
-    // panel y nunca más es un PSR que el panel ya ha olvidado cuando pinta.
-    //
-    // El CDI va detrás por lo mismo: el firmware de fábrica lo escribe antes
-    // de cada refresco completo, no una sola vez.
-    const uint8_t psr_ref[] = {PSR0, PSR1};
-    if (!orden_con(CMD_PSR, psr_ref, sizeof(psr_ref))) return PANEL_SIN_BUS;
-    const uint8_t cdi_ref[] = {CDI_COMPLETO};
-    if (!orden_con(CMD_CDI, cdi_ref, sizeof(cdi_ref))) return PANEL_SIN_BUS;
-
-    // El lienzo del núcleo es 1 = tinta. El UC8279 espera 1 = blanco en DTM2,
-    // así que se invierte al volcar. Invertirlo AQUÍ y no en el lienzo deja
-    // que el renderizador, el simulador y el navegador sigan usando el mismo
-    // formato: el que se gira es el panel, no el proyecto.
-    if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
-
-    // Se mandan PANEL_PUERTAS_DIR filas de PANEL_FILA_BYTES, no las del
-    // lienzo. Las PANEL_PUERTA_PRIMERA primeras van en blanco: así es como el
-    // firmware de fábrica desplaza las puertas visibles, en vez de tocar GSST.
+// Vuelca el lienzo al plano que esté seleccionado, TRASPUESTO.
+//
+// El lienzo es 480 de ancho por 800 de alto porque es como se mira el
+// aparato. El panel quiere 600 filas de 100 bytes: las 120 primeras en blanco
+// —así desplaza el firmware de fábrica las puertas visibles, en vez de tocar
+// GSST—, luego las 480 visibles, y el resto en blanco.
+//
+// Para cada puerta se recorre una COLUMNA del lienzo, no una fila. Ahí está la
+// transposición, y es el único sitio del proyecto que sabe que el cristal está
+// montado girado: el núcleo, el simulador y el navegador siguen en 480x800.
+static bool volcar_imagen(const uint8_t *bits) {
     uint8_t fila[PANEL_FILA_BYTES];
 
-    // Blanco. En DTM2 este panel toma 1 como blanco, y por eso el lienzo se
-    // invierte al volcarlo: el núcleo usa 1 = tinta.
+    // En este panel 1 es blanco; el núcleo usa 1 = tinta. De ahí la inversión.
     memset(fila, 0xFF, sizeof(fila));
     for (int g = 0; g < PANEL_PUERTA_PRIMERA; g++)
-        if (!enviar(false, fila, sizeof(fila))) return PANEL_SIN_BUS;
+        if (!enviar(false, fila, sizeof(fila))) return false;
 
-    // Y ahora la imagen, traspuesta. Para cada puerta visible se recorre una
-    // COLUMNA del lienzo, no una fila.
     for (int g = 0; g < PANEL_PUERTAS_VIS; g++) {
         int x = PANEL_ESPEJO_PUERTA ? (PANEL_PUERTAS_VIS - 1 - g) : g;
         memset(fila, 0xFF, sizeof(fila));
         for (int f = 0; f < PANEL_FUENTES; f++) {
             int y = PANEL_ESPEJO_FUENTE ? (PANEL_FUENTES - 1 - f) : f;
-            // Bit del lienzo: 1 = tinta.
             const uint8_t *src = bits + (size_t)y * PANEL_BYTES_POR_FILA + (x >> 3);
-            if (*src & (uint8_t)(0x80u >> (x & 7))) {
-                // Tinta: el panel quiere 0 aquí, así que se apaga el bit.
+            if (*src & (uint8_t)(0x80u >> (x & 7)))
                 fila[f >> 3] &= (uint8_t)~(0x80u >> (f & 7));
-            }
         }
-        if (!enviar(false, fila, sizeof(fila))) return PANEL_SIN_BUS;
+        if (!enviar(false, fila, sizeof(fila))) return false;
     }
 
-    // Lo que quede de puertas direccionadas, en blanco. Con 120 + 480 = 600
-    // no queda ninguna, pero la cuenta se escribe para que cambiar cualquiera
-    // de los tres números siga saliendo bien.
     memset(fila, 0xFF, sizeof(fila));
     for (int g = PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS; g < PANEL_PUERTAS_DIR; g++)
-        if (!enviar(false, fila, sizeof(fila))) return PANEL_SIN_BUS;
+        if (!enviar(false, fila, sizeof(fila))) return false;
 
+    return true;
+}
+#endif
+
+panel_err_t panel_pintar(const uint8_t *bits) {
+    if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
+    if (!bits) return PANEL_SIN_BUS;
+#if PANEL_MAPEADO
+    // EL ORDEN ES EL DEL FIRMWARE DE FÁBRICA, no uno razonable.
+    //
+    // El intento anterior hacía PON, luego PSR, luego los datos, luego DRF.
+    // Pintaba, pero cada refresco salía invertido respecto al anterior. La
+    // causa: solo se mandaba el plano NUEVO. Este panel trabaja en modo KW con
+    // dos planos, viejo y nuevo, y la forma de onda decide el color de cada
+    // píxel a partir de la PAREJA. Sin escribir el viejo, lo que haya quedado
+    // ahí decide la mitad del resultado, y de ahí la inversión alterna.
+    //
+    // Para un refresco completo el plano viejo va TODO A BLANCO sobre las 600
+    // puertas: es la forma de onda «absoluta desde blanco», la que da un
+    // barrido limpio sin fantasmas.
+    //
+    // Y faltaban dos órdenes enteras, CCSET y TSSET. El orden completo, sacado
+    // de la ingeniería inversa del firmware original, es: planos, CDI, CCSET,
+    // TSSET, PON, PSR, DRF. Los datos van ANTES de encender.
+
+    // 1. Plano NUEVO: la imagen, traspuesta.
+    if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
+    if (!volcar_imagen(bits)) return PANEL_SIN_BUS;
+
+    // 2. Plano VIEJO: blanco entero, las 600 puertas direccionadas.
+    if (!orden(CMD_DTM1)) return PANEL_SIN_BUS;
+    uint8_t blanca[PANEL_FILA_BYTES];
+    memset(blanca, 0xFF, sizeof(blanca));
+    for (int g = 0; g < PANEL_PUERTAS_DIR; g++)
+        if (!enviar(false, blanca, sizeof(blanca))) return PANEL_SIN_BUS;
+
+    // 3. Los tres ajustes del refresco. El firmware de fábrica los escribe en
+    //    CADA refresco, no una vez al abrir.
+    const uint8_t cdi[] = {CDI_COMPLETO};
+    if (!orden_con(CMD_CDI, cdi, sizeof(cdi))) return PANEL_SIN_BUS;
+    const uint8_t cc[] = {CCSET_VAL};
+    if (!orden_con(CMD_CCSET, cc, sizeof(cc))) return PANEL_SIN_BUS;
+    const uint8_t ts[] = {TSSET_COMPLETO};
+    if (!orden_con(CMD_TSSET, ts, sizeof(ts))) return PANEL_SIN_BUS;
+
+    // 4. Encender. No se manda PWR: con la LUT desde OTP el panel trae sus
+    //    propios voltajes y mandarle otros es pedirle que use unos que nadie
+    //    ha medido en esta unidad.
+    if (!orden(CMD_PON)) return PANEL_SIN_BUS;
+    if (!ocupado_esperar()) return PANEL_COLGADO;
+
+    // 5. PSR DESPUÉS de PON: PON recarga los ajustes desde la MTP del panel,
+    //    así que solo quedan en pie los PSR escritos después de encender.
+    const uint8_t psr_ref[] = {PSR0, PSR1};
+    if (!orden_con(CMD_PSR, psr_ref, sizeof(psr_ref))) return PANEL_SIN_BUS;
+
+    // 6. Y a refrescar.
     if (!orden(CMD_DRF)) return PANEL_SIN_BUS;
     vTaskDelay(pdMS_TO_TICKS(100));
     if (!ocupado_esperar()) return PANEL_COLGADO;
