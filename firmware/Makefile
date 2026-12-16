@@ -13,8 +13,8 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo sim pruebas cruzado arbitro e2e wasm consola limpiar
-todo: sim pruebas arbitro cruzado
+.PHONY: todo sim pruebas cruzado arbitro transponer e2e wasm consola limpiar
+todo: sim pruebas arbitro transponer cruzado
 
 sim: $(NUCLEO) $(APPS) $(SIM)
 	$(CC) $(CFLAGS) -o nitr0sim $(NUCLEO) $(APPS) $(SIM)
@@ -22,6 +22,14 @@ sim: $(NUCLEO) $(APPS) $(SIM)
 pruebas: $(NUCLEO) $(APPS) $(PRUEBAS)
 	$(CC) $(CFLAGS) -o nitr0test $(NUCLEO) $(APPS) $(PRUEBAS)
 	./nitr0test
+
+# La transposición del lienzo al cristal. Se prueba APARTE porque es el único
+# trozo del driver del panel que no toca el bus y por tanto se puede correr en
+# el ordenador: compara la versión rápida con la obvia.
+transponer: esp32/nitr0s/main/panel_transponer.c pruebas/test_transponer.c
+	$(CC) $(CFLAGS) -o nitr0transponer esp32/nitr0s/main/panel_transponer.c \
+	  pruebas/test_transponer.c
+	./nitr0transponer
 
 # Fusiona el mismo registro que el servidor y compara el estado. El material lo
 # genera el servidor con:
@@ -67,4 +75,4 @@ e2e: sim
 	./pruebas/e2e.sh
 
 limpiar:
-	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0mirar *.pbm
+	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0mirar *.pbm

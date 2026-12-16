@@ -1,5 +1,6 @@
 // panel — UC8279 por SPI, refresco completo con la tabla del propio panel.
 #include "panel.h"
+#include "panel_transponer.h"
 
 #include <string.h>
 
@@ -54,25 +55,6 @@ bool panel_listo(void) { return g_listo; }
 #define CMD_PTIN 0x91      // entrar en parcial
 #define CMD_PTOUT 0x92     // salir de parcial
 
-// LA GEOMETRÍA DEL PANEL, que NO es la del lienzo.
-//
-// El lienzo son 480x800 porque es como se mira el aparato. El panel se
-// direcciona al revés: 800 FUENTES (que caen a lo largo del lado largo del
-// cristal) por 600 PUERTAS direccionadas, de las que solo 480 existen de
-// verdad, y empiezan en la 120.
-//
-// De ahí salen las dos cosas que había que arreglar: la resolución que se le
-// declara, y que el lienzo hay que TRASPONERLO al volcarlo. Antes se le
-// mandaban las filas del lienzo tal cual y por eso la imagen salía girada.
-//
-// Valores del perfil XTEINK_X4_CLASSIC del SDK FreeInk, sacados por ingeniería
-// inversa del firmware de fábrica de esta placa.
-#define PANEL_FUENTES 800
-#define PANEL_PUERTAS_DIR 600
-#define PANEL_PUERTAS_VIS 480
-#define PANEL_PUERTA_PRIMERA 120
-#define PANEL_FILA_BYTES (PANEL_FUENTES / 8)  // 100
-
 // PSR0. OJO AL BIT 5 (0x20): 1 = la tabla de forma de onda viene del REGISTRO,
 // 0 = de la OTP del panel. El perfil de FreeInk lleva 0x37 porque su driver
 // sabe cargar LUTs externas; nosotros no mandamos ninguna, a propósito, para
@@ -97,20 +79,6 @@ bool panel_listo(void) { return g_listo; }
 // hay que intercalar un completo de vez en cuando.
 #define CDI_RAPIDO 0xD7
 #define TSSET_RAPIDO 0x5A
-
-// Si la imagen sale al revés o en espejo, se corrige AQUÍ y en ningún otro
-// sitio. El lienzo, el renderizador, el simulador y el navegador no se tocan:
-// el que está montado girado es el cristal, no el proyecto.
-//
-// La transposición base manda la columna x del lienzo a la puerta x, y la fila
-// y del lienzo a la fuente y. Los dos espejos cubren las cuatro orientaciones
-// posibles sin tener que volver a pensarlo.
-#ifndef PANEL_ESPEJO_FUENTE
-#define PANEL_ESPEJO_FUENTE 0  // invierte el eje largo (las 800 fuentes)
-#endif
-#ifndef PANEL_ESPEJO_PUERTA
-#define PANEL_ESPEJO_PUERTA 1  // invierte el eje corto (las 480 puertas)
-#endif
 
 static bool ocupado_esperar(void) {
     // El UC8279 deja OCUPADO en bajo mientras trabaja.
@@ -302,40 +270,20 @@ static bool lote_vaciar(void) {
     return enviar(false, g_lote, n);
 }
 
-static bool lote_fila(const uint8_t *fila) {
+static bool lote_fila(void *ctx, const uint8_t *fila) {
+    (void)ctx;
     memcpy(g_lote + g_lote_n, fila, PANEL_FILA_BYTES);
     g_lote_n += PANEL_FILA_BYTES;
     if (g_lote_n == sizeof(g_lote)) return lote_vaciar();
     return true;
 }
 
+// La transposición vive en panel_transponer.c, que no sabe nada del bus y por
+// eso se puede probar en el ordenador: pruebas/test_transponer.c la compara
+// con la versión obvia en las cuatro orientaciones.
 static bool volcar_plano(const uint8_t *bits, bool invertir) {
-    uint8_t fila[PANEL_FILA_BYTES];
     g_lote_n = 0;  // por si una llamada anterior se quedó a medias
-
-    // En este panel 1 es blanco; el núcleo usa 1 = tinta. De ahí la inversión.
-    memset(fila, 0xFF, sizeof(fila));
-    for (int g = 0; g < PANEL_PUERTA_PRIMERA; g++)
-        if (!lote_fila(fila)) return false;
-
-    for (int g = 0; g < PANEL_PUERTAS_VIS; g++) {
-        int x = PANEL_ESPEJO_PUERTA ? (PANEL_PUERTAS_VIS - 1 - g) : g;
-        memset(fila, 0xFF, sizeof(fila));
-        for (int f = 0; f < PANEL_FUENTES; f++) {
-            int y = PANEL_ESPEJO_FUENTE ? (PANEL_FUENTES - 1 - f) : f;
-            const uint8_t *src = bits + (size_t)y * PANEL_BYTES_POR_FILA + (x >> 3);
-            if (*src & (uint8_t)(0x80u >> (x & 7)))
-                fila[f >> 3] &= (uint8_t)~(0x80u >> (f & 7));
-        }
-        if (invertir)
-            for (size_t i = 0; i < sizeof(fila); i++) fila[i] = (uint8_t)~fila[i];
-        if (!lote_fila(fila)) return false;
-    }
-
-    memset(fila, 0xFF, sizeof(fila));
-    for (int g = PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS; g < PANEL_PUERTAS_DIR; g++)
-        if (!lote_fila(fila)) return false;
-
+    if (!panel_transponer(bits, invertir, lote_fila, NULL)) return false;
     return lote_vaciar();
 }
 
@@ -405,7 +353,7 @@ static panel_err_t pintar_completo(const uint8_t *bits, bool fregando) {
         memset(blanca, 0xFF, sizeof(blanca));
         g_lote_n = 0;
         for (int g = 0; g < PANEL_PUERTAS_DIR; g++)
-            if (!lote_fila(blanca)) return PANEL_SIN_BUS;
+            if (!lote_fila(NULL, blanca)) return PANEL_SIN_BUS;
         if (!lote_vaciar()) return PANEL_SIN_BUS;
     }
 
@@ -476,7 +424,7 @@ static bool plano_constante(uint8_t orden_plano, uint8_t valor) {
     memset(f, valor, sizeof(f));
     g_lote_n = 0;
     for (int g = 0; g < PANEL_PUERTAS_DIR; g++)
-        if (!lote_fila(f)) return false;
+        if (!lote_fila(NULL, f)) return false;
     return lote_vaciar();
 }
 

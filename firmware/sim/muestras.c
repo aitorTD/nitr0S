@@ -155,7 +155,7 @@ static void pantalla_inicio(n0_vista_t *v) {
 static void pantalla_inicio_lleno(n0_vista_t *v) {
     n0_vista_init(v);
     int16_t t = n0_tablero(v, "nitr0S", "· OK", "100%", "SINCRONIZADO A LAS 12:30");
-    n0_reloj_vista(v, t, "12:20", "GRANADA · CENTRO", "Sábado, 12 dic 2026");
+    n0_reloj_vista(v, t, "12:20", "GRANADA", "Sábado, 12 dic 2026");
     n0_tiempo(v, t, "13 °C", "NUBLADO · 84%");
     int16_t p = n0_panel(v, t, "RECORDATORIOS", "4 PENDIENTES", "SYNC 12:30");
     n0_fila(v, p, "Medicamento", "14:00", N0_MARCA_HECHO);

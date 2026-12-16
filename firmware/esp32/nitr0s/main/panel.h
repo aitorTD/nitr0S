@@ -22,10 +22,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "../../../nucleo/panel.h"
-
-#define PANEL_BYTES_POR_FILA ((N0_PANEL_ANCHO + 7) / 8)
-#define PANEL_BYTES (PANEL_BYTES_POR_FILA * N0_PANEL_ALTO)
+#include "panel_transponer.h"
 
 // Cuánto se espera como mucho a que el panel diga que acabó. Un refresco
 // completo de tinta de 4,3" ronda los dos segundos; cinco es el techo a partir

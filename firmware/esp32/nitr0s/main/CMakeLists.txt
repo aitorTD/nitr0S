@@ -11,6 +11,7 @@ idf_component_register(
     SRCS "nitr0s.c"
          "botones.c"
          "panel.c"
+         "panel_transponer.c"
          "reloj.c"
          "red.c"
          "sueno.c"
