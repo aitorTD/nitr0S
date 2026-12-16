@@ -67,7 +67,18 @@ bool panel_listo(void) { return g_listo; }
 #define PANEL_PUERTA_PRIMERA 120
 #define PANEL_FILA_BYTES (PANEL_FUENTES / 8)  // 100
 
-#define PSR0 0x37
+// PSR0. OJO AL BIT 5 (0x20): 1 = la tabla de forma de onda viene del REGISTRO,
+// 0 = de la OTP del panel. El perfil de FreeInk lleva 0x37 porque su driver
+// sabe cargar LUTs externas; nosotros no mandamos ninguna, a propósito, para
+// no meter tablas de terceros que nadie ha medido en esta unidad.
+//
+// Poner 0x37 sin mandar LUT dejó al panel esperando una tabla que no llegaba
+// nunca: el refresco no terminaba y BUSY se quedaba puesto hasta agotar los
+// 5000 ms de espera. «PAN-03» en el primer arranque con la geometría buena.
+//
+// El valor para refresco con LUT de OTP es psr0 & 0xDF = 0x17, y lo dice el
+// propio comentario del SDK, que leí por encima.
+#define PSR0 0x17
 #define PSR1 0x4D
 #define PFS_VAL 0x20
 #define GATE_SCAN 0x02
@@ -227,6 +238,18 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     // nadie ha medido en esta unidad.
     if (!orden(CMD_PON)) return PANEL_SIN_BUS;
     if (!ocupado_esperar()) return PANEL_COLGADO;
+
+    // EL PSR SE REESCRIBE AQUÍ, DESPUÉS DE PON, y no basta con el de la
+    // inicialización: PON recarga los ajustes desde la MTP del panel, así que
+    // solo quedan en pie los PSR escritos después. Un PSR puesto al abrir el
+    // panel y nunca más es un PSR que el panel ya ha olvidado cuando pinta.
+    //
+    // El CDI va detrás por lo mismo: el firmware de fábrica lo escribe antes
+    // de cada refresco completo, no una sola vez.
+    const uint8_t psr_ref[] = {PSR0, PSR1};
+    if (!orden_con(CMD_PSR, psr_ref, sizeof(psr_ref))) return PANEL_SIN_BUS;
+    const uint8_t cdi_ref[] = {CDI_COMPLETO};
+    if (!orden_con(CMD_CDI, cdi_ref, sizeof(cdi_ref))) return PANEL_SIN_BUS;
 
     // El lienzo del núcleo es 1 = tinta. El UC8279 espera 1 = blanco en DTM2,
     // así que se invierte al volcar. Invertirlo AQUÍ y no en el lienzo deja
