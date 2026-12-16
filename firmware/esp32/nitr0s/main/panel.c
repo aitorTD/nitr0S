@@ -116,6 +116,31 @@ static bool ocupado_esperar(void) {
     return true;
 }
 
+// Espera a que el panel COJA la línea de ocupado, o sea a que confirme que ha
+// empezado. Devuelve false si no la coge en `tope_ms`.
+//
+// POR QUÉ HACE FALTA, y es el fallo que dejaba la pantalla en negro. Antes del
+// refresco se esperaba un plazo fijo de 100 ms y después se comprobaba si la
+// línea estaba suelta. Si el panel tardaba más de esos 100 ms en cogerla, la
+// veíamos suelta, dábamos el barrido por terminado y mandábamos POF A MITAD.
+//
+// Un barrido completo de tinta pasa por estados intermedios invertidos —es
+// como funciona la forma de onda, lleva el píxel a negro antes de dejarlo
+// donde toca—. Cortar la corriente ahí congela ese intermedio, y lo que queda
+// en el cristal es la imagen en negativo. Exactamente lo que se veía.
+//
+// La espera por plazo fijo es una apuesta sobre el tiempo de respuesta de un
+// chip; esperar a la señal es preguntárselo. Es lo que hace el driver de
+// referencia y no hay razón para hacerlo de otra manera.
+static bool ocupado_empezar(int tope_ms) {
+    int64_t limite = esp_timer_get_time() + (int64_t)tope_ms * 1000;
+    while (gpio_get_level(PATA_PANEL_OCUPADO) != 0) {
+        if (esp_timer_get_time() > limite) return false;
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    return true;
+}
+
 static bool enviar(bool es_orden, const uint8_t *datos, size_t n) {
     gpio_set_level(PATA_PANEL_DC, es_orden ? 0 : 1);
     spi_transaction_t t = {0};
@@ -326,9 +351,19 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     if (!orden_con(CMD_PSR, psr_ref, sizeof(psr_ref))) return PANEL_SIN_BUS;
 
     // 6. Y a refrescar.
+    int64_t t0 = esp_timer_get_time();
     if (!orden(CMD_DRF)) return PANEL_SIN_BUS;
-    vTaskDelay(pdMS_TO_TICKS(100));
+    // Primero que confirme que ha empezado, y solo entonces esperar a que
+    // acabe. Si no llegara a empezar en 500 ms se sigue igualmente a esperar
+    // el final: más vale agotar la espera larga y decirlo que cortar pronto.
+    if (!ocupado_empezar(500))
+        ESP_LOGW(ETQ, "el panel no cogió la línea de ocupado tras refrescar");
     if (!ocupado_esperar()) return PANEL_COLGADO;
+    // Cuánto duró. Un barrido completo de este panel son del orden de
+    // segundos; si esto saliera en decenas de milisegundos, el refresco se
+    // estaría cortando y lo que quede en el cristal no es la imagen.
+    ESP_LOGI(ETQ, "refresco completo en %d ms",
+             (int)((esp_timer_get_time() - t0) / 1000));
 
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;
     ocupado_esperar();
