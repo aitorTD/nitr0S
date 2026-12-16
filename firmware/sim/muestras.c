@@ -27,8 +27,14 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
     n0_fila(v, l, "Papel de aluminio", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Aceite de oliva", "el de 5 L", N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
+    // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
+    // y el validador y la consola web las necesitan. Lo que ya no hacen es
+    // salir en la barra del aparato, porque las producen las teclas del canto
+    // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
+    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Marcar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -49,8 +55,14 @@ static void pantalla_tareas(n0_vista_t *v) {
     n0_fila(v, l, "Comprar el regalo", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Renovar el abono del transporte", "lun 08:00", N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
+    // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
+    // y el validador y la consola web las necesitan. Lo que ya no hacen es
+    // salir en la barra del aparato, porque las producen las teclas del canto
+    // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
+    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Desmarcar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -64,8 +76,14 @@ static void pantalla_tests(n0_vista_t *v) {
     n0_fila(v, l, "Bioquímica, ciclo de Krebs", "al día", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Fisiología, sistema renal", "nuevas: 20", N0_MARCA_PENDIENTE);
     int16_t b = n0_barra(v, p);
+    // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
+    // y el validador y la consola web las necesitan. Lo que ya no hacen es
+    // salir en la barra del aparato, porque las producen las teclas del canto
+    // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
+    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Empezar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -96,7 +114,7 @@ static void pantalla_sin_reloj(n0_vista_t *v) {
     n0_error(v, p, "TIME-02", "El reloj no es de fiar desde el último apagón.",
              "Los repasos se guardan en orden, pero sin fecha hasta sincronizar.");
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ELEGIR, "Repasar igual");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Repasar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
@@ -116,7 +134,7 @@ static void pantalla_estado(n0_vista_t *v) {
     n0_fila(v, l, "Reloj", "dudoso desde el último apagón", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Último fallo", "ninguno (0 reinicios)", N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ELEGIR, "Sincronizar");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Sinc. ya");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
@@ -136,8 +154,14 @@ static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *cont
 
 static void barra_inicio(n0_vista_t *v, int16_t t) {
     int16_t b = n0_barra(v, t);
+    // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
+    // y el validador y la consola web las necesitan. Lo que ya no hacen es
+    // salir en la barra del aparato, porque las producen las teclas del canto
+    // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
+    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
     n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
 }

@@ -98,6 +98,16 @@ void n0_teclas_defecto(n0_teclas_t *t);
 // `falta` recibe, si no es nula, la primera acción que falta.
 bool n0_teclas_utilizable(const n0_teclas_t *t, n0_accion_t *falta);
 
+// Qué tecla produce esta acción con este mapa, o -1 si ninguna la produce
+// sola. Mira primero la pulsación corta y luego la larga; NO mira las
+// combinaciones, porque una combinación no tiene un sitio en el plástico y lo
+// que esto contesta es «¿debajo de qué botón va esta etiqueta?».
+//
+// Lo usa el renderizador para poner cada etiqueta de la barra encima de su
+// botón. Vive aquí y no en el renderizador porque es una pregunta sobre el
+// MAPA, y el mapa es del núcleo.
+int n0_tecla_de_accion(const n0_teclas_t *t, n0_accion_t a);
+
 const char *n0_tecla_str(n0_tecla_t t);    // «Lateral izq.»
 const char *n0_tecla_corta(n0_tecla_t t);  // «Izq», para donde no cabe lo otro
 const char *n0_accion_str(n0_accion_t a);  // «Elegir»; «sin uso» fuera de rango
@@ -190,6 +200,14 @@ typedef struct {
     // teclas dejan de hacer lo que hacen, y por eso se agota solo pasados unos
     // segundos aunque nadie pulse y aunque quien lo pidió se haya ido.
     n0_err_t (*teclas_escuchar)(n0_ctx_t *);
+    // Apagar. No es dormir: dormir lo decide el árbitro y de ello se vuelve
+    // con cualquier tecla, mientras que de esto solo se vuelve manteniendo el
+    // botón de encendido. Quien lo implemente deja la pantalla de apagado
+    // puesta ANTES de irse, porque después no hay después.
+    //
+    // En el simulador y en el navegador es NULL, y entonces la acción contesta
+    // N0_ERR_ESTADO en vez de fingir que apagó algo.
+    n0_err_t (*apagar)(n0_ctx_t *);
 } n0_servicios_t;
 
 struct n0_ctx {

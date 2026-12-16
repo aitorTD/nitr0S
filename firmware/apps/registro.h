@@ -23,4 +23,16 @@ int n0_registrar_apps(n0_lanzador_t *l);
 // qué apps paginan.
 void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp);
 
+// Mover la selección de una lista con las CUATRO direcciones, y devolver la
+// nueva. Arriba y abajo mueven una fila; izquierda y derecha mueven una
+// página entera, que es lo que significan esas dos teclas en una lista.
+//
+// Vive aquí y no copiada en cada app por la misma razón que lo de arriba: lo
+// que una página significa es `fpp` filas, y eso tiene que ser lo mismo en
+// las tres listas o la misma tecla hace tres cosas distintas.
+//
+// `paso` es el repeat del evento: cinco pulsaciones rápidas son un salto de
+// cinco, nunca cinco eventos descartados.
+int16_t n0_mover_sel(int16_t sel, int16_t n, int16_t fpp, uint8_t accion, int16_t paso);
+
 #endif

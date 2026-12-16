@@ -37,7 +37,9 @@
 #include "../../../apps/registro.h"
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
+#include "../../../nucleo/portada.h"
 #include "../../../nucleo/sinc.h"
+#include "../../../nucleo/version.h"
 
 static const char *ETQ = "nitr0s";
 
@@ -411,6 +413,64 @@ static void pintar(pinta_t modo) {
     if (bits != g_lienzo) free(bits);
 }
 
+// --- Apagar ------------------------------------------------------------------
+
+extern const n0_fuente_t n0_fuente_marca;
+extern const n0_fuente_t n0_fuente_pequena;
+
+// Deja la pantalla de apagado puesta y DUERME PARA SIEMPRE. No vuelve.
+//
+// El orden importa y no es el obvio: primero se pinta y LUEGO se duerme el
+// panel. La tinta conserva lo último que recibió sin gastar nada, así que lo
+// que quede en el cristal es lo que se va a ver mientras el aparato esté
+// apagado —días, semanas—. Dormir el panel antes dejaría puesta la última
+// pantalla de la app, que es justo lo que no dice «esto está apagado».
+//
+// Y se pinta con un refresco COMPLETO a propósito, aunque tarde 1,3 s. Esta
+// pantalla es casi toda tinta, el rápido no la asentaría bien y además es la
+// que más tiempo va a estar puesta: un fantasma aquí se queda semanas.
+static void apagar_de_verdad(void) {
+    ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
+
+    // Primero se cierran las apps y se vuelca el registro. Da igual por dónde
+    // haya entrado la orden —la acción APAGAR o el botón de encendido—: lo
+    // escrito tiene que sobrevivir al apagón, y de aquí abajo ya no se vuelve.
+    n0_desenrollar(&S.lanz);
+    guardado_sincronizar(S.al.log, S.al.n);
+
+    uint8_t *bits = g_lienzo ? g_lienzo : malloc(PANEL_BYTES);
+    if (bits) {
+        n0_lienzo_t lz;
+        n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, "APAGADO");
+        if (panel_listo()) {
+            panel_err_t e = panel_pintar(bits);
+            if (e != PANEL_OK)
+                ESP_LOGE(ETQ, "no pude pintar la pantalla de apagado: %s", panel_err_str(e));
+        } else {
+            consola_pantalla(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        }
+        if (bits != g_lienzo) free(bits);
+    } else {
+        ESP_LOGE(ETQ, "sin memoria para la pantalla de apagado: apago igual");
+    }
+
+    // La radio antes que el panel: encendida consume más que todo lo demás
+    // junto, y el aparato no va a volver a mirarla.
+    red_apagar();
+    panel_dormir();
+    sueno_apagar();  // no vuelve
+}
+
+// El servicio que ve el núcleo. Apagar lo pide una ACCIÓN, y la acción puede
+// venir de una combinación de teclas; el botón de encendido no pasa por aquí
+// porque no pasa por el mapa.
+static n0_err_t sv_apagar(n0_ctx_t *c) {
+    (void)c;
+    apagar_de_verdad();
+    return N0_OK;  // inalcanzable: lo de arriba no vuelve
+}
+
 // --- Arranque ----------------------------------------------------------------
 
 void app_main(void) {
@@ -418,8 +478,31 @@ void app_main(void) {
     //    contado aunque todo lo de abajo falle.
     n0_contabilidad_t *cont = sueno_contabilidad();
     n0_causa_t causa = sueno_causa();
-    ESP_LOGI(ETQ, "arranque: %s, %u B de montón", n0_causa_str(causa),
-             (unsigned)esp_get_free_heap_size());
+    ESP_LOGI(ETQ, "arranque: %s, %u B de montón, %s", n0_causa_str(causa),
+             (unsigned)esp_get_free_heap_size(), NITR0S_VERSION);
+
+    // 1·0. ¿VENIMOS DE ESTAR APAGADOS? Entonces hay que mantener el botón.
+    //
+    // Va lo PRIMERO de todo, antes incluso de reservar el lienzo, porque lo
+    // que decide es si este arranque va a existir siquiera. Despertar un
+    // aparato en un bolsillo es barato; encenderlo no debería serlo, y la
+    // única forma de que «mantener para encender» exista es esta: el chip
+    // despierta con el primer contacto, comprueba que el dedo sigue ahí, y si
+    // no sigue se vuelve a dormir sin pintar nada.
+    //
+    // Cuesta los 1200 ms de comprobación a unos pocos miliamperios, una vez
+    // por roce. Pagar eso es lo que compra que el aparato no se encienda solo.
+    if (sueno_vengo_de_apagado()) {
+        if (!botones_encendido_mantenido(BOTONES_APAGAR_MS)) {
+            ESP_LOGI(ETQ, "roce en el botón de encendido: sigo apagado");
+            sueno_seguir_apagado();  // no vuelve
+        }
+        ESP_LOGI(ETQ, "encendido a propósito");
+        // La causa deja de ser «botón»: para todo lo de abajo esto es un
+        // arranque en frío, porque lo es. La RAM se perdió, el registro hay
+        // que releerlo, y quien enciende espera ver datos de hoy.
+        causa = N0_DESPERTAR_ARRANQUE;
+    }
 
     // 1a. El lienzo, antes que nada. Es la reserva más grande del firmware y
     //     la única que necesita un hueco seguido de 48 KB; pedirla ahora es la
@@ -536,6 +619,7 @@ void app_main(void) {
     S.sv.teclas_leer = sv_teclas_leer;
     S.sv.teclas_fijar = sv_teclas_fijar;
     S.sv.teclas_escuchar = sv_teclas_escuchar;
+    S.sv.apagar = sv_apagar;
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);
@@ -559,6 +643,13 @@ void app_main(void) {
         // temporizador a 5 ms, porque una vuelta de este bucle que pinta tarda
         // 717 ms y se comía las pulsaciones cortas: medido, las de 100 ms se
         // perdían todas. Aquí solo se recoge lo que haya dejado en la cola.
+
+        // El botón de encendido se mira antes que la cola: si alguien lo ha
+        // mantenido pulsado, lo que haya en la cola ya no importa.
+        if (botones_apagado_pedido()) {
+            ESP_LOGI(ETQ, "botón de encendido mantenido: apago");
+            apagar_de_verdad();  // no vuelve
+        }
 
         bool repintar = false;
         n0_evento_t ev;

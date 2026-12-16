@@ -220,9 +220,21 @@ static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
 // Devuelve true si se la ha quedado el shell.
 static bool shell_se_la_queda(n0_lanzador_t *l, const n0_evento_t *ev, n0_err_t *e) {
     if (ev->tipo != N0_EV_ACCION) return false;
-    if (ev->accion != N0_ACT_SINCRONIZAR) return false;
-    *e = l->sv && l->sv->sync_forzar ? l->sv->sync_forzar(&l->propio) : N0_ERR_ESTADO;
-    return true;
+    switch (ev->accion) {
+        case N0_ACT_SINCRONIZAR:
+            *e = l->sv && l->sv->sync_forzar ? l->sv->sync_forzar(&l->propio) : N0_ERR_ESTADO;
+            return true;
+        case N0_ACT_APAGAR:
+            // Antes de apagar se desenrolla la pila. No es cortesía: apagar es
+            // un sueño profundo del que se vuelve ARRANCANDO, así que lo que
+            // una app tenga a medias y sin guardar se pierde igual. Darle su
+            // `parar()` es lo que le da la ocasión de guardarlo.
+            n0_desenrollar(l);
+            *e = l->sv && l->sv->apagar ? l->sv->apagar(&l->propio) : N0_ERR_ESTADO;
+            return true;
+        default:
+            return false;
+    }
 }
 
 n0_err_t n0_evento(n0_lanzador_t *l, const n0_evento_t *ev) {

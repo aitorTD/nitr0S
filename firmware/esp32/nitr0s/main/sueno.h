@@ -31,4 +31,30 @@ bool sueno_fue_fallo(void);
 // reinicia al despertar, y lo que había en RAM se perdió a propósito.
 void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d);
 
+// --- Apagar ------------------------------------------------------------------
+//
+// APAGAR ES DORMIR, Y NO ES UNA TRAMPA. En un aparato de tinta electrónica no
+// hay otra cosa que apagar pueda ser: el cristal no gasta nada por tener una
+// imagen puesta, y el ESP32 en sueño profundo se queda en decenas de
+// microamperios. Un interruptor de verdad que cortara la corriente ni siquiera
+// está a nuestro alcance —el botón de encendido va a GPIO3, que es una pata de
+// arranque y NO se puede poner como salida (patas.h)—. Así que apagado es:
+// la pantalla de apagado puesta, la radio apagada, y el chip dormido.
+//
+// La diferencia con dormir, que es la que se nota: de dormir se vuelve con
+// CUALQUIER tecla, y de apagado solo manteniendo el botón de encendido.
+//
+// NO VUELVE.
+void sueno_apagar(void);
+
+// ¿Venimos de un apagado, y no de un sueño normal? Lo pregunta el arranque
+// para exigir que el botón de encendido siga pulsado: despertar es barato de
+// provocar en un bolsillo, y encender el aparato no debería serlo.
+bool sueno_vengo_de_apagado(void);
+
+// Volver al apagado sin pintar nada, porque el despertar no estaba pedido de
+// verdad. La pantalla de apagado ya está puesta desde antes: la tinta no se
+// ha movido. NO VUELVE.
+void sueno_seguir_apagado(void);
+
 #endif

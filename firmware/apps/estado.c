@@ -126,12 +126,23 @@ void n0_estado_fijar_fpp(n0_ctx_t *c, int16_t fpp) {
 
 // --- El editor de teclas -----------------------------------------------------
 
-// Girar un valor por su lista. Son listas CERRADAS y cortas, así que girar es
-// todo el editor: con cuatro teclas no hay forma mejor de elegir entre doce
-// cosas, y desde luego no una que quepa en esta pantalla.
-static uint8_t gira_accion(uint8_t a) {
-    // N0_ACT__MAX es «sin uso» y cuenta como una opción más.
-    return (uint8_t)((a >= N0_ACT__MAX) ? 0 : a + 1);
+// Girar un valor por su lista. Es una lista CERRADA, así que girar es todo el
+// editor: no hay forma mejor de elegir entre quince cosas que quepa en esta
+// pantalla.
+//
+// Gira en los DOS sentidos desde que las dos teclas de abajo a la izquierda
+// son «izquierda» y «derecha». Con quince opciones y una sola dirección,
+// pasarse de la que buscabas costaba catorce pulsaciones más; con las dos,
+// una. ELEGIR sigue girando hacia delante y no se va a ninguna parte: es lo
+// que queda si alguien le quita el uso a esas dos teclas desde este mismo
+// editor, y quedarse sin poder cambiar un valor dentro del editor de teclas
+// sería la peor forma de quedarse fuera.
+static uint8_t gira_accion(uint8_t a, int sentido) {
+    // N0_ACT__MAX es «sin uso» y cuenta como una opción más, así que la rueda
+    // tiene N0_ACT__MAX + 1 posiciones.
+    int n = (int)N0_ACT__MAX + 1;
+    int v = (a >= N0_ACT__MAX) ? (int)N0_ACT__MAX : (int)a;
+    return (uint8_t)(((v + sentido) % n + n) % n);
 }
 
 // QUÉ HACE MANTENER UNA TECLA. No se elige: se deduce de lo que hace al
@@ -149,7 +160,9 @@ static uint8_t larga_de(uint8_t corta) {
     switch (corta) {
         case N0_ACT_ANTERIOR:
         case N0_ACT_SIGUIENTE:
-            return corta;  // repite
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_DERECHA:
+            return corta;  // las cuatro direcciones repiten
         case N0_ACT_ELEGIR: return N0_ACT_ELEGIR_LARGO;
         case N0_ACT_ATRAS: return N0_ACT_ATRAS_LARGO;
         default:
@@ -176,11 +189,11 @@ static const char *larga_nota(uint8_t corta) {
 // ELEGIR gira el valor de la fila. Mantener ELEGIR solo sirve en las filas de
 // combinación, para pedir las dos teclas; en las demás no hace nada, y no
 // hacer nada es mejor que esconder ahí media pantalla de opciones.
-static void cambiar(estado_t *e, int16_t fila, bool larga) {
+static void cambiar(estado_t *e, int16_t fila, bool larga, int sentido) {
     if (fila >= EDIT_TECLA0 && fila < EDIT_COMBO0) {
         if (larga) return;
         int tecla = fila - EDIT_TECLA0;
-        e->borrador.corta[tecla] = gira_accion(e->borrador.corta[tecla]);
+        e->borrador.corta[tecla] = gira_accion(e->borrador.corta[tecla], sentido);
         e->borrador.larga[tecla] = larga_de(e->borrador.corta[tecla]);
         return;
     }
@@ -189,10 +202,13 @@ static void cambiar(estado_t *e, int16_t fila, bool larga) {
         // La larga NO gira nada: pide las teclas. Girar dos teclas por
         // separado era lo que llenaba la pantalla de filas en la versión de
         // antes, y encima había que adivinar cuál era «Inferior 2».
-        if (!larga) k->accion = gira_accion(k->accion);
+        if (!larga) k->accion = gira_accion(k->accion, sentido);
         return;
     }
-    if (fila == EDIT_FABRICA && !larga) {
+    // Restaurar fábrica no es un valor que gire: izquierda y derecha no hacen
+    // nada en esa fila, y hacerla girar en los dos sentidos la convertiría en
+    // dos formas distintas de hacer lo mismo sin avisar.
+    if (fila == EDIT_FABRICA && !larga && sentido > 0) {
         n0_teclas_defecto(&e->borrador);
         e->aviso[0] = 0;
     }
@@ -335,13 +351,21 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 e->sel_edit = (int16_t)((e->sel_edit - ev->repeat % EDIT_FILAS + EDIT_FILAS) %
                                         EDIT_FILAS);
                 return N0_OK;
+            case N0_ACT_IZQUIERDA:
+            case N0_ACT_DERECHA:
+                // Cambiar el valor de la fila sin girar la lista entera. La
+                // fila de «¿Cuál es cuál?» no tiene valor que cambiar.
+                if (e->sel_edit != EDIT_IDENT)
+                    cambiar(e, e->sel_edit, false,
+                            ev->accion == N0_ACT_DERECHA ? +1 : -1);
+                return N0_OK;
             case N0_ACT_ELEGIR:
                 if (e->sel_edit == EDIT_IDENT) {
                     if (!c->sv->teclas_escuchar) return N0_OK;
                     e->escuchando = ESCUCHA_IDENT;
                     return c->sv->teclas_escuchar(c);
                 }
-                cambiar(e, e->sel_edit, false);
+                cambiar(e, e->sel_edit, false, +1);
                 return N0_OK;
             case N0_ACT_ELEGIR_LARGO:
                 if (e->sel_edit >= EDIT_COMBO0 && e->sel_edit < EDIT_FABRICA) {
@@ -350,7 +374,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                     e->combo_que_escucha = (int16_t)(e->sel_edit - EDIT_COMBO0);
                     return c->sv->teclas_escuchar(c);
                 }
-                cambiar(e, e->sel_edit, true);
+                cambiar(e, e->sel_edit, true, +1);
                 return N0_OK;
             case N0_ACT_ATRAS:
                 // Solo se sale si lo que hay guardaría bien. Si no, se queda
@@ -421,6 +445,8 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Antes");
+    n0_accion(v, b, N0_ACT_DERECHA, "Después");
     n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
     n0_accion(v, b, N0_ACT_ATRAS, "Guardar");
     return N0_OK;

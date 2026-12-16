@@ -10,12 +10,27 @@
 #ifndef NITR0S_RENDER_H
 #define NITR0S_RENDER_H
 
+#include "app.h"
 #include "fuente.h"
 #include "gfx.h"
 #include "vista.h"
 
 // Ancho de la cuña de selección, cuando la maqueta no invierte la fila.
 #define N0_ANCHO_CUNA 5
+
+// LA BARRA TIENE CUATRO HUECOS, SIEMPRE, Y CADA UNO ES UNA TECLA DE ABAJO.
+//
+// Antes se repartía el ancho entre las acciones que hubiera declaradas: con
+// cuatro salía bien por casualidad y con dos salía una etiqueta en mitad de
+// la pantalla, encima de ningún botón. Peor todavía, las dos primeras solían
+// ser «Arriba» y «Abajo», que las producen las teclas del CANTO y no las de
+// abajo, así que la barra decía que el primer botón de abajo subía.
+//
+// Ahora el hueco k es la tecla inferior k, y una etiqueta solo aparece si el
+// mapa dice que esa tecla produce esa acción. Lo que producen las laterales
+// no sale en la barra, y no hace falta: son las dos únicas teclas de ese
+// canto, están puestas en vertical y mueven en vertical.
+#define N0_BARRA_HUECOS (N0_TECLA__MAX - N0_TECLA_INF_1)
 
 typedef struct {
     const char *nombre;
@@ -65,12 +80,19 @@ typedef struct {
     // en ningún otro sitio. También tiene COBERTURA REDUCIDA: seis glifos.
     // Si es nula se usa la del valor, y la marca deja de distinguirse.
     const n0_fuente_t *f_logo;
+    // El mapa de teclas, para saber qué etiqueta va encima de qué botón. Si
+    // es nulo se usa el de fábrica: el simulador y el navegador no tienen
+    // mapa guardado, y enseñar la barra del mapa de fábrica es más útil que
+    // no enseñarla.
+    const n0_teclas_t *teclas;
 } n0_maqueta_t;
 
 // Ancho de un hueco de la barra de acciones. Las etiquetas se alinean con los
 // botones físicos, que están a distancias iguales, así que el reparto es a
 // partes iguales y NO proporcional al texto: proporcional desalinearía la
-// etiqueta de su botón.
+// etiqueta de su botón. `n_acciones` se ignora desde que los huecos son
+// cuatro fijos; se deja en la firma porque quien la llama no tiene por qué
+// enterarse, y cambiarla no cambiaría ninguna respuesta.
 int16_t n0_hueco_barra(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones);
 
 // ¿Cabe esta etiqueta en su hueco? Una etiqueta recortada no dice qué hace el

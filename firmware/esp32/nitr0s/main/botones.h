@@ -45,6 +45,14 @@
 // con repeat++. Fuera de ella son dos eventos.
 #define BOTONES_AGRUPAR_MS 250
 
+// Lo que hay que mantener el botón de ENCENDIDO para que el aparato se apague.
+//
+// Es el doble que una pulsación larga normal, y a propósito: apagar no se
+// deshace con otra pulsación —hay que volver a mantener para encender— así
+// que equivocarse cuesta más que en cualquier otra tecla. 1200 ms es «lo
+// estoy haciendo adrede» sin llegar a ser incómodo.
+#define BOTONES_APAGAR_MS 1200
+
 // Las teclas se nombran por su POSICIÓN —n0_tecla_t, en el núcleo— y no por
 // lo que hacen. Antes este fichero tenía su propio enumerado con ABAJO,
 // ARRIBA, OK y ATRÁS, y eso era justo lo que impedía cambiar qué hace cada
@@ -84,6 +92,42 @@ bool botones_siguiente(n0_evento_t *ev);
 // dormir: dormirse con el dedo encima y despertar por esa misma pulsación es
 // un bucle de despertares.
 bool botones_alguno_pulsado(void);
+
+// --- El botón de encendido ---------------------------------------------------
+//
+// VA APARTE DEL MAPA, y no es un descuido. Las otras seis teclas se pueden
+// cambiar desde Ajustes; esta no, porque es la única que tiene que seguir
+// haciendo lo mismo cuando el aparato está apagado, y entonces no hay mapa
+// que leer: lo que hay es una pata armada en el despertar del sueño profundo.
+// Una tecla que se puede remapear y que además enciende el aparato sería dos
+// cosas distintas con el mismo nombre.
+//
+// Y HAY QUE DECIR LO QUE NO SE SABE: que el firmware pueda leer GPIO3 NO está
+// comprobado en esta unidad. Sale del perfil de FreeInk, no de una medición, y
+// puede que el botón vaya solo al hardware de alimentación y el ESP32 no lo
+// vea nunca. Si es así, esto no se dispara jamás y no estorba a nada; la
+// combinación de apagado del mapa de fábrica es el camino de repuesto.
+//
+// La medida que lo cierra ya está puesta: botones_vigilar() escribe una línea
+// cuando «encendido?» cambia. Pulsar el botón con la consola abierta contesta.
+
+// ¿Se ha mantenido el botón de encendido lo suficiente para apagar? Devuelve
+// true UNA vez por pulsación y se rearma al soltar, así que quien lo consulta
+// en un bucle no apaga dos veces.
+bool botones_apagado_pedido(void);
+
+// ¿Está el botón de encendido pulsado AHORA? Lo pregunta el arranque para
+// confirmar que quien despertó al aparato lo mantuvo pulsado de verdad, y no
+// que se lo rozó el bolsillo.
+bool botones_encendido_pulsado(void);
+
+// ¿Se mantiene pulsado durante `ms` seguidos? Bloquea ese tiempo y devuelve
+// false en cuanto se suelte.
+//
+// Se abre la pata ella sola y NO necesita botones_init: la llama el arranque
+// antes de que exista nada más, que es justo donde hay que decidir si este
+// encendido iba en serio. Es el mismo patrón que selector_piden_fabrica().
+bool botones_encendido_mantenido(uint32_t ms);
 
 // Registra por consola CUÁL de las siete patas de la placa está pulsada, y
 // solo cuando cambia. Existe para medir el mapa en ESTE aparato en vez de

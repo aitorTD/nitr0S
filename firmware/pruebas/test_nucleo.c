@@ -682,16 +682,29 @@ static void test_teclas(void) {
     COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_ELEGIR, "inferior 3 no elige");
     COMPRUEBA(t.larga[N0_TECLA_INF_3] == N0_ACT_ELEGIR_LARGO, "inferior 3 larga no es larga");
     COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_ATRAS, "inferior 4 no vuelve");
-    // Y las dos que no están comprobadas en el aparato nacen sin uso.
-    COMPRUEBA(t.corta[N0_TECLA_INF_1] >= N0_ACT__MAX, "inferior 1 nace con acción");
-    COMPRUEBA(t.corta[N0_TECLA_INF_2] >= N0_ACT__MAX, "inferior 2 nace con acción");
+    // Las dos de la izquierda de la fila de abajo son las dos direcciones que
+    // faltaban. No están comprobadas en el aparato, y darles acción es
+    // inofensivo si resulta que no existen: lo que no se puede es dejar sin
+    // izquierda y derecha a un aparato que va a tener teclado.
+    COMPRUEBA(t.corta[N0_TECLA_INF_1] == N0_ACT_IZQUIERDA, "inferior 1 no va a la izquierda");
+    COMPRUEBA(t.corta[N0_TECLA_INF_2] == N0_ACT_DERECHA, "inferior 2 no va a la derecha");
+    // Las cuatro direcciones repiten al mantenerlas, o bajar una lista larga
+    // es un suplicio.
+    COMPRUEBA(t.larga[N0_TECLA_INF_1] == t.corta[N0_TECLA_INF_1], "inferior 1 no repite");
+    COMPRUEBA(t.larga[N0_TECLA_INF_2] == t.corta[N0_TECLA_INF_2], "inferior 2 no repite");
 
     // Y de fábrica, las dos laterales a la vez sincronizan.
     COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_IZQ && t.combo[0].b == N0_TECLA_LAT_DER,
               "la combinación de fábrica no son las dos laterales");
     COMPRUEBA(t.combo[0].accion == N0_ACT_SINCRONIZAR,
               "la combinación de fábrica no sincroniza");
-    for (int i = 1; i < N0_COMBOS_MAX; i++)
+    // Y las dos de los extremos de la fila de abajo apagan. Es el camino de
+    // repuesto del botón de encendido, que no está comprobado que se pueda
+    // leer desde el firmware.
+    COMPRUEBA(t.combo[1].a == N0_TECLA_INF_1 && t.combo[1].b == N0_TECLA_INF_4,
+              "la combinación de apagado no son las dos de los extremos");
+    COMPRUEBA(t.combo[1].accion == N0_ACT_APAGAR, "la combinación 1 no apaga");
+    for (int i = 2; i < N0_COMBOS_MAX; i++)
         COMPRUEBA(t.combo[i].a == t.combo[i].b, "la combinación %d nace ocupada", i);
 
     // Quitar cada una de las cuatro imprescindibles tiene que cerrar la puerta,

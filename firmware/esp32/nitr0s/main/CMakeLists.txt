@@ -27,8 +27,10 @@ idf_component_register(
          "${NUCLEO}/fuente_pequena.c"
          "${NUCLEO}/fuente_reloj.c"
          "${NUCLEO}/fuente_logo.c"
+         "${NUCLEO}/fuente_marca.c"
          "${NUCLEO}/iconos.c"
          "${NUCLEO}/teclas.c"
+         "${NUCLEO}/portada.c"
          "${NUCLEO}/render.c"
          "${NUCLEO}/maquetas.c"
          "${NUCLEO}/lanzador.c"
@@ -94,3 +96,15 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)
 # grande que el buffer se sube en varios ciclos. Antes de eso, bajarlos habría
 # dejado el aparato sin sincronizar en silencio pasado cierto tamaño.
 target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_SINC_BUF=4096)
+
+# La versión, de git. Igual que en el Makefile del simulador: una constante
+# escrita a mano se queda atrás en el primer flasheo con prisa, y esta sale en
+# la pantalla de apagado, que es donde se mira qué lleva grabado el aparato.
+execute_process(COMMAND git rev-parse --short HEAD
+                WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
+                OUTPUT_VARIABLE NITR0S_GIT OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET)
+if(NITR0S_GIT)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE
+                               NITR0S_VERSION="0.1.0+${NITR0S_GIT}")
+endif()

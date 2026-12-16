@@ -23,6 +23,8 @@ extern const int n0_n_maquetas;
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
 
 #include "muestras.h"
+#include "../nucleo/portada.h"
+#include "../nucleo/version.h"
 
 
 int guion_ejecutar(const char *dir);
@@ -61,6 +63,27 @@ int main(int argc, char **argv) {
             }
         }
     }
-    printf("%d pantallas escritas en %s\n", n0_n_maquetas * n0_n_muestras - fallos, dir);
+    // La portada va aparte del bucle de maquetas: no es un árbol de vista y no
+    // depende de la maqueta, así que sale UNA vez y no tres.
+    {
+        extern const n0_fuente_t n0_fuente_marca, n0_fuente_pequena;
+        static const struct { const char *sufijo, *estado; } PORTADAS[] = {
+            {"apagado", "APAGADO"},
+            {"iniciando", "INICIANDO SISTEMA"},
+        };
+        for (size_t i = 0; i < sizeof(PORTADAS) / sizeof(PORTADAS[0]); i++) {
+            n0_lienzo_init(&l, g_bits, ANCHO, ALTO);
+            n0_portada(&l, &n0_fuente_marca, &n0_fuente_pequena,
+                       NITR0S_VERSION, PORTADAS[i].estado);
+            snprintf(ruta, sizeof(ruta), "%s/portada-%s.pbm", dir, PORTADAS[i].sufijo);
+            if (n0_pbm_escribir(&l, ruta) != 0) {
+                fprintf(stderr, "  no se pudo escribir %s\n", ruta);
+                fallos++;
+            }
+        }
+    }
+
+    printf("%d pantallas escritas en %s\n",
+           n0_n_maquetas * n0_n_muestras + 2 - fallos, dir);
     return fallos == 0 ? 0 : 1;
 }

@@ -4,6 +4,7 @@
 // Capacidades que necesita: store y sync_status. Nada más. Que la app más
 // usada necesite dos es la señal de que la lista cerrada está bien
 // dimensionada.
+#include "registro.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -78,12 +79,10 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
     switch (ev->accion) {
         case N0_ACT_SIGUIENTE:
-            e->sel = (int16_t)(e->sel + paso);
-            if (e->sel >= e->n) e->sel = (int16_t)(e->n - 1);
-            break;
         case N0_ACT_ANTERIOR:
-            e->sel = (int16_t)(e->sel - paso);
-            if (e->sel < 0) e->sel = 0;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_DERECHA:
+            e->sel = n0_mover_sel(e->sel, e->n, e->fpp, ev->accion, paso);
             break;
         case N0_ACT_ELEGIR: {
             bool hecho = e->marcas[e->sel] == N0_MARCA_HECHO;
@@ -119,8 +118,14 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
 
     int16_t b = n0_barra(v, p);
+    // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
+    // y el validador y la consola web las necesitan. Lo que ya no hacen es
+    // salir en la barra del aparato, porque las producen las teclas del canto
+    // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
+    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, e->marcas[e->sel] == N0_MARCA_HECHO ? "Desmarcar" : "Marcar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

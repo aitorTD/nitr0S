@@ -78,10 +78,30 @@ typedef enum {
     // de repartir el evento, igual que «atrás». Una app no tiene por qué saber
     // que existe una radio para que el usuario pueda encenderla.
     //
-    // Va al final a propósito. El valor de cada acción se guarda en la NVS
-    // dentro del mapa de teclas, así que meterla en medio habría cambiado el
-    // significado de lo ya guardado.
+    // Las acciones nuevas van SIEMPRE al final. El valor de cada una se
+    // guarda en la NVS dentro del mapa de teclas, así que meter una en medio
+    // cambia el significado de lo ya guardado sin cambiar un solo bit.
     N0_ACT_SINCRONIZAR,
+    // Las dos DIRECCIONES que faltaban. SIGUIENTE y ANTERIOR mueven por el eje
+    // vertical porque las teclas que las producen están en el canto vertical
+    // del aparato; estas dos mueven por el horizontal, y las producen las dos
+    // teclas de abajo a la izquierda. Qué significa «a la derecha» lo decide
+    // la pantalla, igual que con las otras dos: en una lista es la página
+    // siguiente, y en el teclado será la columna de al lado.
+    //
+    // No son «página anterior» y «página siguiente» a propósito. Llamarlas así
+    // habría metido la paginación —que es cómo se ve una lista— dentro del
+    // nombre de una tecla, y entonces el teclado habría necesitado otras dos.
+    N0_ACT_IZQUIERDA,
+    N0_ACT_DERECHA,
+    // Apagar. Como SINCRONIZAR, no la ve ninguna app: la atiende el lanzador.
+    // Existe como acción, y no solo como el botón de encendido, por dos
+    // razones. Una es que el botón de encendido de esta placa NO está
+    // comprobado que el firmware pueda leerlo (diseno/botones-del-aparato.md);
+    // si resulta que no, esto es la única forma de apagar desde el firmware.
+    // La otra es que así se puede poner en una combinación desde Ajustes, que
+    // es lo que alguien va a querer hacer de todas formas.
+    N0_ACT_APAGAR,
     N0_ACT__MAX,
 } n0_accion_t;
 

@@ -89,3 +89,26 @@ void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
     else if (app == &n0_app_estado)
         n0_estado_fijar_fpp(&l->ctx[a], fpp);
 }
+
+// --- Mover la selección, igual en las tres listas ----------------------------
+
+int16_t n0_mover_sel(int16_t sel, int16_t n, int16_t fpp, uint8_t accion, int16_t paso) {
+    if (n <= 0) return 0;
+    if (paso < 1) paso = 1;
+    int16_t pag = (int16_t)(fpp > 0 ? fpp : 1);
+    switch (accion) {
+        case N0_ACT_SIGUIENTE: sel = (int16_t)(sel + paso); break;
+        case N0_ACT_ANTERIOR: sel = (int16_t)(sel - paso); break;
+        // Una página arriba o abajo. NO salta al principio de la página: salta
+        // `fpp` filas desde donde estabas, así que la fila elegida se queda en
+        // el mismo sitio de la pantalla y la vista entera se desplaza. Saltar
+        // al principio movería la selección y la página a la vez, y entonces
+        // no se sabe a cuál de las dos cosas respondió la tecla.
+        case N0_ACT_DERECHA: sel = (int16_t)(sel + pag * paso); break;
+        case N0_ACT_IZQUIERDA: sel = (int16_t)(sel - pag * paso); break;
+        default: return sel;
+    }
+    if (sel < 0) sel = 0;
+    if (sel >= n) sel = (int16_t)(n - 1);
+    return sel;
+}

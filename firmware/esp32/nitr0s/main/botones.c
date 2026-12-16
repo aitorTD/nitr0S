@@ -165,6 +165,21 @@ bool botones_init(void) {
     if (!vigilancia_abrir())
         ESP_LOGW(ETQ, "no pude abrir las siete patas para vigilarlas");
 
+    // El botón de encendido, aparte del mapa. vigilancia_abrir() ya lo abre,
+    // pero se pide aquí también para no depender de ella: si algún día la
+    // vigilancia se apaga para ahorrar, apagar el aparato tiene que seguir
+    // funcionando.
+    {
+        gpio_config_t ce = {0};
+        ce.pin_bit_mask = 1ULL << PATA_BOTON_ENCENDIDO;
+        ce.mode = GPIO_MODE_INPUT;
+        ce.pull_up_en = GPIO_PULLUP_ENABLE;
+        if (gpio_config(&ce) != ESP_OK)
+            ESP_LOGW(ETQ, "no pude abrir GPIO%d: no se podrá apagar con el botón "
+                          "de encendido (queda la combinación del mapa)",
+                     PATA_BOTON_ENCENDIDO);
+    }
+
     g_abierto = true;
 
     const esp_timer_create_args_t ta = {.callback = muestrear, .name = "botones"};
@@ -453,11 +468,77 @@ static void paso(uint64_t ahora_us) {
 // Con el temporizador el muestreo es de 5 ms pase lo que pase en el bucle, así
 // que una pulsación de 20 ms ya entra. El cerrojo hace falta porque la cola la
 // llena el temporizador y la vacía el bucle.
+// --- El botón de encendido ---------------------------------------------------
+//
+// Su propia máquina de estados, de tres variables, y no pasa por la cola de
+// eventos ni por el mapa: ver botones.h para el porqué.
+//
+// No lleva antirrebote propio y no le hace falta: el umbral son 1200 ms, y un
+// rebote de contacto dura microsegundos. Lo que sí lleva es el pestillo
+// `g_apagar_servido`, para que mantener el dedo cinco segundos pida apagar
+// una vez y no mil.
+static uint64_t g_enc_desde_us;
+static bool g_apagar_pedido;
+static bool g_apagar_servido;
+
+static bool enc_pulsado(void) {
+    // Activo a nivel bajo, como todas las de esta placa.
+    return gpio_get_level(PATA_BOTON_ENCENDIDO) == 0;
+}
+
+static void paso_encendido(uint64_t ahora_us) {
+    if (!enc_pulsado()) {
+        g_enc_desde_us = 0;
+        g_apagar_servido = false;
+        return;
+    }
+    if (g_enc_desde_us == 0) g_enc_desde_us = ahora_us;
+    if (!g_apagar_servido &&
+        ahora_us - g_enc_desde_us >= (uint64_t)BOTONES_APAGAR_MS * 1000u) {
+        g_apagar_pedido = true;
+        g_apagar_servido = true;
+    }
+}
+
+bool botones_apagado_pedido(void) {
+    portENTER_CRITICAL(&g_cerrojo);
+    bool p = g_apagar_pedido;
+    g_apagar_pedido = false;
+    portEXIT_CRITICAL(&g_cerrojo);
+    return p;
+}
+
+bool botones_encendido_pulsado(void) { return enc_pulsado(); }
+
+bool botones_encendido_mantenido(uint32_t ms) {
+    // Se abre la pata aquí mismo: esto corre antes de botones_init.
+    gpio_config_t c = {0};
+    c.pin_bit_mask = 1ULL << PATA_BOTON_ENCENDIDO;
+    c.mode = GPIO_MODE_INPUT;
+    c.pull_up_en = GPIO_PULLUP_ENABLE;
+    if (gpio_config(&c) != ESP_OK) {
+        // Si no se puede ni leer la pata, lo seguro es ENCENDER. Quedarse
+        // apagado sin poder comprobar nada dejaría un aparato que no
+        // responde a su propio botón y sin forma de decirlo.
+        ESP_LOGW(ETQ, "no pude leer GPIO%d: doy el encendido por bueno",
+                 PATA_BOTON_ENCENDIDO);
+        return true;
+    }
+    // Se muestrea cada 20 ms y se sale en cuanto se suelta. Un dedo puesto a
+    // propósito aguanta de sobra; un roce no llega ni a la segunda muestra.
+    for (uint32_t t = 0; t < ms; t += 20) {
+        if (!enc_pulsado()) return false;
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    return true;
+}
+
 static void muestrear(void *arg) {
     (void)arg;
     uint64_t ahora = (uint64_t)esp_timer_get_time();
     portENTER_CRITICAL(&g_cerrojo);
     paso(ahora);
+    paso_encendido(ahora);
     portEXIT_CRITICAL(&g_cerrojo);
     // FUERA del cerrojo: esto escribe por consola, y escribir dentro de una
     // sección crítica no se hace. Va aquí y no en el bucle para que el

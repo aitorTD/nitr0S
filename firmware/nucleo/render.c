@@ -4,9 +4,18 @@
 #include <stdio.h>
 #include <string.h>
 
+// El mapa que manda: el de la maqueta, o el de fábrica si no lo trae.
+static const n0_teclas_t *mapa(const n0_maqueta_t *m) {
+    static n0_teclas_t fabrica;
+    static int hecho;
+    if (m->teclas) return m->teclas;
+    if (!hecho) { n0_teclas_defecto(&fabrica); hecho = 1; }
+    return &fabrica;
+}
+
 int16_t n0_hueco_barra(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones) {
-    if (n_acciones <= 0) return 0;
-    return (int16_t)((ancho_lienzo - 2 * m->margen_x) / n_acciones);
+    (void)n_acciones;
+    return (int16_t)((ancho_lienzo - 2 * m->margen_x) / N0_BARRA_HUECOS);
 }
 
 int n0_etiqueta_cabe(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones,
@@ -75,18 +84,25 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
     for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano) n++;
     if (n == 0) return;
 
-    int16_t ancho = (int16_t)((l->ancho - 2 * m->margen_x) / n);
+    int16_t ancho = (int16_t)((l->ancho - 2 * m->margen_x) / N0_BARRA_HUECOS);
     int16_t base = (int16_t)(y0 + (m->alto_barra + fb->ascenso) / 2);
     if (m->regla_cabecera) n0_hlinea(l, m->margen_x, y0, (int16_t)(l->ancho - 2 * m->margen_x), N0_TINTA);
 
-    int k = 0;
-    for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano, k++) {
+    const n0_teclas_t *t = mapa(m);
+    for (int16_t i = v->nodos[barra].hijo; i >= 0; i = v->nodos[i].hermano) {
+        // En qué hueco va: el de la tecla que produce esta acción. Si no la
+        // produce ninguna tecla de abajo —las laterales, o nada— la etiqueta
+        // NO se pinta. Pintarla en el primer hueco libre sería peor que no
+        // pintarla: diría que ese botón hace algo que no hace.
+        int tecla = n0_tecla_de_accion(t, (n0_accion_t)v->nodos[i].accion);
+        int k = tecla - (int)N0_TECLA_INF_1;
+        if (k < 0 || k >= N0_BARRA_HUECOS) continue;
+
         const char *et = v->nodos[i].a ? v->nodos[i].a : "";
         int16_t cx = (int16_t)(m->margen_x + k * ancho);
         int16_t w = n0_texto_ancho(fb, et);
-        // Centrado dentro de su hueco: la etiqueta se alinea con su botón, y
-        // cuántos botones hay sigue siendo Q7. Si aun así no cabe, se recorta
-        // con elipsis en vez de invadir al vecino.
+        // Centrado dentro de su hueco. Si no cabe se recorta con elipsis en
+        // vez de invadir al vecino, que sería invadir el botón de al lado.
         if (w > ancho - 6) {
             n0_texto_pintar_ancho(l, fb, (int16_t)(cx + 3), base, et, (int16_t)(ancho - 6), N0_TINTA);
         } else {

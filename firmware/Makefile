@@ -2,11 +2,18 @@
 # estrictas que se usarán en el aparato.
 CC      ?= gcc
 CFLAGS  ?= -std=c11 -pedantic -Wall -Wextra -Werror -O2 -g
+# La versión sale de git, no de una constante que alguien olvida subir. Si no
+# hay git —un tarball— queda el valor de emergencia de nucleo/version.h.
+VERSION := $(shell git rev-parse --short HEAD 2>/dev/null)
+ifneq ($(VERSION),)
+CFLAGS  += -DNITR0S_VERSION='"0.1.0+$(VERSION)"'
+endif
 NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/maquetas.c nucleo/lanzador.c nucleo/opfmt.c nucleo/fusion.c \
            nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/arbitro.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \
-           nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/iconos.c nucleo/teclas.c
+           nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_marca.c \
+           nucleo/iconos.c nucleo/teclas.c nucleo/portada.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/estado.c \
            apps/prevista.c apps/registro.c
 SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
