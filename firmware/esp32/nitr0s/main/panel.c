@@ -457,6 +457,78 @@ static panel_err_t pintar_completo(const uint8_t *bits, bool fregando) {
 #endif
 }
 
+// --- Calibrar ----------------------------------------------------------------
+//
+// Lo que el firmware de fábrica llama calibrar la pantalla. No es un ajuste de
+// nada: es llevar CADA píxel a negro y a blanco varias veces seguidas para
+// descargar la tinta que se ha quedado medio girada. Es el único remedio para
+// el «resquicio de pantallas anteriores», que no es quemado como en un móvil
+// —no hay nada roto— sino carga residual que una forma de onda normal no mueve
+// porque solo toca los píxeles que cambian.
+//
+// Tarda varios segundos y parpadea en blanco y negro. Es lo esperado: si no
+// parpadeara no estaría limpiando.
+
+#if PANEL_MAPEADO
+static bool plano_constante(uint8_t orden_plano, uint8_t valor) {
+    if (!orden(orden_plano)) return false;
+    uint8_t f[PANEL_FILA_BYTES];
+    memset(f, valor, sizeof(f));
+    g_lote_n = 0;
+    for (int g = 0; g < PANEL_PUERTAS_DIR; g++)
+        if (!lote_fila(f)) return false;
+    return lote_vaciar();
+}
+
+// Un barrido con los dos planos a un valor fijo. nuevo/viejo en el convenio del
+// panel: 0xFF es blanco, 0x00 es tinta.
+static bool barrido_plano(uint8_t nuevo, uint8_t viejo) {
+    if (!plano_constante(CMD_DTM2, nuevo)) return false;
+    if (!plano_constante(CMD_DTM1, viejo)) return false;
+
+    const uint8_t cdi[] = {CDI_COMPLETO};
+    if (!orden_con(CMD_CDI, cdi, sizeof(cdi))) return false;
+    const uint8_t cc[] = {CCSET_VAL};
+    if (!orden_con(CMD_CCSET, cc, sizeof(cc))) return false;
+    const uint8_t ts[] = {TSSET_COMPLETO};
+    if (!orden_con(CMD_TSSET, ts, sizeof(ts))) return false;
+
+    if (!orden(CMD_PON)) return false;
+    if (!ocupado_esperar()) return false;
+    const uint8_t psr[] = {PSR0, PSR1};
+    if (!orden_con(CMD_PSR, psr, sizeof(psr))) return false;
+
+    if (!orden(CMD_DRF)) return false;
+    if (!ocupado_empezar(500))
+        ESP_LOGW(ETQ, "el panel no cogió la línea de ocupado al calibrar");
+    if (!ocupado_esperar()) return false;
+    if (!orden(CMD_POF)) return false;
+    ocupado_esperar();
+    return true;
+}
+#endif
+
+panel_err_t panel_calibrar(int pasadas) {
+    if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
+    if (pasadas < 1) pasadas = 1;
+    if (pasadas > 8) pasadas = 8;  // más no limpia más y gasta batería de balde
+#if PANEL_MAPEADO
+    int64_t t0 = esp_timer_get_time();
+    ESP_LOGI(ETQ, "calibrando la pantalla: %d pasadas", pasadas);
+    for (int i = 0; i < pasadas; i++) {
+        // Negro entero desde blanco, y blanco entero desde negro. El orden
+        // importa poco; lo que importa es ACABAR EN BLANCO, porque lo que se
+        // pinte después compara contra el plano viejo que deje esto.
+        if (!barrido_plano(0x00, 0xFF)) return PANEL_COLGADO;
+        if (!barrido_plano(0xFF, 0x00)) return PANEL_COLGADO;
+    }
+    ESP_LOGI(ETQ, "calibrada en %d ms", (int)((esp_timer_get_time() - t0) / 1000));
+    return PANEL_OK;
+#else
+    return PANEL_SIN_MAPA;
+#endif
+}
+
 panel_err_t panel_pintar(const uint8_t *bits) { return pintar_completo(bits, false); }
 panel_err_t panel_pintar_limpiando(const uint8_t *bits) { return pintar_completo(bits, true); }
 

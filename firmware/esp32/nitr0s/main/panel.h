@@ -69,6 +69,16 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits);
 // placa y documentado por ellos como una regresión que sufrieron.
 panel_err_t panel_pintar_limpiando(const uint8_t *bits);
 
+// CALIBRAR: lo que el firmware de fábrica ofrece con ese nombre. No ajusta
+// nada; lleva cada píxel a negro y a blanco `pasadas` veces para descargar la
+// tinta que se quedó a medio girar. Es el remedio del «se ven resquicios de
+// pantallas anteriores»: no es quemado, no hay nada roto, es carga residual
+// que una forma de onda normal no toca porque solo mueve lo que cambia.
+//
+// Tarda segundos y parpadea. Acaba SIEMPRE en blanco, porque lo que se pinte
+// después compara contra el plano viejo que deja.
+panel_err_t panel_calibrar(int pasadas);
+
 // Apaga el panel y lo deja en sueño profundo. HAY QUE LLAMARLO antes de
 // dormir: un UC8279 al que se le quita el reloj sin mandarle dormir se queda
 // consumiendo, y la tinta ya retiene la imagen sin ayuda de nadie.

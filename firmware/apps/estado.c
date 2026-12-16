@@ -69,6 +69,11 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     if (ev->accion == N0_ACT_ELEGIR && c->sv->sync_forzar) return c->sv->sync_forzar(c);
+    // Calibrar va en la pulsación LARGA de OK, no en una fila propia: tarda
+    // varios segundos y parpadea entero, así que no conviene que se dispare
+    // por un toque despistado mientras se mira el estado.
+    if (ev->accion == N0_ACT_ELEGIR_LARGO && c->sv->pantalla_calibrar)
+        return c->sv->pantalla_calibrar(c);
     return N0_OK;
 }
 
@@ -82,6 +87,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_fila(v, l, "Último fallo", e->fallo, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, "Sincronizar");
+    if (c->sv->pantalla_calibrar)
+        n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Calibrar pantalla");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }

@@ -148,6 +148,33 @@ static bool sincronizar_ahora(void) {
     return ok;
 }
 
+// TOPE de rápidos seguidos antes de limpiar a la fuerza. Era 8 y se sube a 24
+// porque la limpieza ya no espera al tope: la hace el reposo. El tope queda
+// como red de seguridad para quien navega sin parar y nunca para.
+#define RAPIDOS_SEGUIDOS 24
+
+// La limpieza se hace cuando dejas de pulsar, no en medio.
+#define REPOSO_LIMPIAR_US 1500000ULL
+
+typedef enum { PINTA_COMPLETA, PINTA_RAPIDA, PINTA_LIMPIEZA } pinta_t;
+
+static unsigned rapidos = 0;
+
+static n0_err_t sv_pantalla_calibrar(n0_ctx_t *c) {
+    (void)c;
+    if (!panel_listo()) return N0_ERR_SIN_CAP;
+    panel_err_t e = panel_calibrar(2);
+    if (e != PANEL_OK) {
+        ESP_LOGE(ETQ, "no se pudo calibrar: %s", panel_err_str(e));
+        return N0_ERR_SIN_CAP;
+    }
+    // Calibrar deja el cristal BLANCO y el plano viejo blanco, así que lo que
+    // venga después tiene que ser un completo, no un rápido: el rápido
+    // compararía contra un plano que ya no describe lo que hay.
+    rapidos = RAPIDOS_SEGUIDOS;
+    return N0_OK;
+}
+
 static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
     if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
     return sincronizar_ahora() ? N0_OK : N0_ERR_ESTADO;
@@ -174,10 +201,7 @@ static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
 // directo y deja fantasmas; el completo pasa cada píxel por negro y blanco y
 // los limpia, pero tarda del orden de un segundo. Ocho es el compromiso: se
 // navega fluido y la limpieza se nota poco porque llega cuando ya hay restos.
-#define RAPIDOS_SEGUIDOS 8
-
-static void pintar(bool rapido) {
-    static unsigned rapidos = 0;
+static void pintar(pinta_t modo) {
     uint8_t *bits = malloc(PANEL_BYTES);
     if (!bits) {
         ESP_LOGE(ETQ, "sin memoria para el lienzo (%d B, libres %u)", (int)PANEL_BYTES,
@@ -193,7 +217,7 @@ static void pintar(bool rapido) {
         // rapido=false y por eso un fallo del rápido cae al completo en vez
         // de dejar la pantalla a medias.
         panel_err_t e;
-        if (rapido && rapidos < RAPIDOS_SEGUIDOS) {
+        if (modo == PINTA_RAPIDA && rapidos < RAPIDOS_SEGUIDOS) {
             e = panel_pintar_rapido(bits);
             if (e == PANEL_OK) {
                 rapidos++;
@@ -203,13 +227,13 @@ static void pintar(bool rapido) {
                 e = panel_pintar(bits);
                 rapidos = 0;
             }
-        } else if (rapido) {
-            // Toca limpiar. Y la limpieza NO es el mismo completo del arranque:
-            // ese siembra el plano viejo en blanco, y con semilla blanca el
-            // barrido solo redibuja lo que va a negro y deja el fondo aparcado
-            // con el fantasma puesto. El de fregar siembra el complemento, así
-            // que cada píxel pasa por una transición.
-            ESP_LOGI(ETQ, "toca barrido de limpieza tras %u rápidos", rapidos);
+        } else if (modo != PINTA_COMPLETA) {
+            // Limpieza. NO es el mismo completo del arranque: ese siembra el
+            // plano viejo en blanco, y con semilla blanca el barrido solo
+            // redibuja lo que va a negro y deja el fondo aparcado con el
+            // fantasma puesto. El de fregar siembra el complemento, así que
+            // cada píxel pasa por una transición.
+            ESP_LOGI(ETQ, "barrido de limpieza tras %u rápidos", rapidos);
             e = panel_pintar_limpiando(bits);
             rapidos = 0;
         } else {
@@ -334,6 +358,7 @@ void app_main(void) {
     S.sv.reloj_estado = reloj_servicio_estado;
     S.sv.sync_estado = sv_sync_estado;
     S.sv.sync_forzar = sv_sync_forzar;
+    S.sv.pantalla_calibrar = sv_pantalla_calibrar;
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);
@@ -345,11 +370,13 @@ void app_main(void) {
     if (S.hay_red && causa != N0_DESPERTAR_FALLO) sincronizar_ahora();
 
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
-    pintar(false);  // el primero completo: el rápido necesita un plano viejo
+    pintar(PINTA_COMPLETA);  // el primero: el rápido necesita un plano viejo
 
     // --- El bucle ------------------------------------------------------------
     size_t guardado_hasta = S.al.n;
     bool aviso_usb = false;
+    uint64_t ultimo_evento_us = reloj_ahora_us();
+    bool limpieza_hecha = true;  // nada que limpiar hasta que se navegue
     for (;;) {
         // Los botones ya NO se muestrean desde aquí. Lo hace su propio
         // temporizador a 5 ms, porque una vuelta de este bucle que pinta tarda
@@ -378,7 +405,23 @@ void app_main(void) {
 
         if (repintar) {
             n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
-            pintar(true);  // navegando: rápido, que es de lo que se queja uno
+            pintar(PINTA_RAPIDA);
+            ultimo_evento_us = reloj_ahora_us();
+            limpieza_hecha = false;
+        }
+
+        // LA LIMPIEZA VA AL REPOSO, y esto es por un informe de uso: «a veces
+        // al pulsar, la pantalla entera invierte colores y se pierde esa
+        // pulsación». Era esto. El barrido de limpieza invierte el cristal
+        // entero a propósito, y estaba cayendo en medio de la navegación, cada
+        // ocho teclas, justo donde más molesta.
+        //
+        // Ahora espera a que dejes de pulsar. Limpia igual, pero cuando no
+        // estorba. Y una sola vez por tanda de reposo, de ahí limpieza_hecha.
+        if (rapidos > 0 && !limpieza_hecha &&
+            reloj_ahora_us() - ultimo_evento_us > REPOSO_LIMPIAR_US) {
+            pintar(PINTA_LIMPIEZA);
+            limpieza_hecha = true;
         }
 
         n0_decision_t d = n0_arbitro_evaluar(&S.arb);

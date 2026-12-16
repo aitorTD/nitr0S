@@ -108,6 +108,10 @@ typedef struct {
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv);
     n0_err_t (*reloj_estado)(n0_ctx_t *, n0_reloj_estado_t *out);
     n0_err_t (*diag)(n0_ctx_t *, const char **ultimo_fallo, uint32_t *reinicios);
+    // Calibrar la pantalla: descargar la tinta residual que deja ver
+    // resquicios de lo anterior. Solo lo tiene el aparato de verdad; en el
+    // simulador y en el navegador es NULL y la app lo trata.
+    n0_err_t (*pantalla_calibrar)(n0_ctx_t *);
 } n0_servicios_t;
 
 struct n0_ctx {
