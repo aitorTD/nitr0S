@@ -480,10 +480,33 @@ panel_err_t panel_calibrar(int pasadas) {
 panel_err_t panel_pintar(const uint8_t *bits) { return pintar_completo(bits, false); }
 panel_err_t panel_pintar_limpiando(const uint8_t *bits) { return pintar_completo(bits, true); }
 
-panel_err_t panel_pintar_rapido(const uint8_t *bits) {
+// EL REFRESCO RÁPIDO, con la ventana como parámetro.
+//
+// La ventana va en coordenadas DEL LIENZO —lo que se ve mirando el aparato— y
+// aquí se traduce a las del panel, que es donde está el lío: el cristal está
+// montado girado y en espejo, así que una COLUMNA del lienzo es una PUERTA del
+// panel, y una fila del lienzo es una fuente.
+//
+// Eso tiene una consecuencia que no es de software: el barrido recorre
+// PUERTAS, o sea que lo que abarata el refresco es estrechar la ventana en X,
+// no en Y. Una franja horizontal fina no ahorra nada; una vertical sí. Está
+// medido en «mediciones» más abajo y por eso la función deja pasar cualquier
+// rectángulo: para poder medirlo en vez de creérselo.
+static panel_err_t rapido_en(const uint8_t *bits, int16_t rx, int16_t ry,
+                             int16_t rw, int16_t rh, int *ms_onda_out) {
     if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
     if (!bits) return PANEL_SIN_BUS;
 #if PANEL_MAPEADO
+    // Recortar a lo que existe. Una ventana que se sale no es un error del
+    // que haya que volver: es una ventana más pequeña.
+    if (rx < 0) { rw = (int16_t)(rw + rx); rx = 0; }
+    if (ry < 0) { rh = (int16_t)(rh + ry); ry = 0; }
+    if (rx > N0_PANEL_ANCHO - 1) rx = N0_PANEL_ANCHO - 1;
+    if (ry > N0_PANEL_ALTO - 1) ry = N0_PANEL_ALTO - 1;
+    if (rw < 1) rw = 1;
+    if (rh < 1) rh = 1;
+    if (rx + rw > N0_PANEL_ANCHO) rw = (int16_t)(N0_PANEL_ANCHO - rx);
+    if (ry + rh > N0_PANEL_ALTO) rh = (int16_t)(N0_PANEL_ALTO - ry);
     // EL REFRESCO RÁPIDO. Es lo que hace que el firmware de fábrica se sienta
     // fluido y el nuestro no: ellos solo usan el barrido completo para
     // limpiar, y para navegar usan este.
@@ -517,9 +540,14 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits) {
     //
     // Las coordenadas van en el espacio del PANEL, no en el del lienzo: el eje
     // de fuentes entero, y el de puertas desplazado por las 120 que no se ven.
-    const uint16_t x0 = 0, x1 = PANEL_FUENTES - 1;
-    const uint16_t y0 = PANEL_PUERTA_PRIMERA;
-    const uint16_t y1 = PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS - 1;
+    // Fuentes = filas del lienzo, directo. Puertas = columnas del lienzo PERO
+    // EN ESPEJO (PANEL_ESPEJO_PUERTA), así que la columna 0 del lienzo es la
+    // última puerta visible y no la primera. Equivocarse aquí no da error: da
+    // una franja refrescada en el lado contrario de la pantalla.
+    const uint16_t x0 = (uint16_t)ry;
+    const uint16_t x1 = (uint16_t)(ry + rh - 1);
+    const uint16_t y0 = (uint16_t)(PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS - rx - rw);
+    const uint16_t y1 = (uint16_t)(PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS - 1 - rx);
     const uint8_t ptl[] = {
         (uint8_t)(x0 >> 8), (uint8_t)(x0 & 0xF8),  // inicio alineado a byte
         (uint8_t)(x1 >> 8), (uint8_t)(x1 | 0x07),  // fin, hasta el fin del byte
@@ -558,16 +586,32 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits) {
     //       porque un gate es una columna del lienzo, no una fila)
     //   planos altos, onda baja  -> atacar el SPI: subir el reloj de los
     //       10 MHz de fábrica, o mandar solo lo que cambia
-    ESP_LOGI(ETQ, "refresco rápido: %d ms onda + %d+%d ms planos = %d ms",
-             (int)ms_onda, (int)ms_plano_nuevo, (int)ms_plano_viejo,
-             (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
+    if (ms_onda_out) *ms_onda_out = (int)ms_onda;
+    if (rw == N0_PANEL_ANCHO && rh == N0_PANEL_ALTO)
+        ESP_LOGI(ETQ, "refresco rápido: %d ms onda + %d+%d ms planos = %d ms",
+                 (int)ms_onda, (int)ms_plano_nuevo, (int)ms_plano_viejo,
+                 (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
+    else
+        ESP_LOGI(ETQ, "refresco parcial %dx%d en (%d,%d): %d ms onda + %d+%d ms planos = %d ms",
+                 rw, rh, rx, ry, (int)ms_onda, (int)ms_plano_nuevo, (int)ms_plano_viejo,
+                 (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
 
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;
     ocupado_esperar();
     return PANEL_OK;
 #else
+    (void)rx; (void)ry; (void)rw; (void)rh; (void)ms_onda_out;
     return PANEL_SIN_MAPA;
 #endif
+}
+
+panel_err_t panel_pintar_rapido(const uint8_t *bits) {
+    return rapido_en(bits, 0, 0, N0_PANEL_ANCHO, N0_PANEL_ALTO, NULL);
+}
+
+panel_err_t panel_pintar_parcial(const uint8_t *bits, int16_t x, int16_t y,
+                                 int16_t w, int16_t h, int *ms_onda) {
+    return rapido_en(bits, x, y, w, h, ms_onda);
 }
 
 void panel_dormir(void) {

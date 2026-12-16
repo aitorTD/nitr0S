@@ -114,3 +114,35 @@ escribe con la consola abierta.
   filas de menú, que ocupan todas.
 * **F-41** el reparto del tiempo, medido.
 * **F-42** la latencia que se nota no es la duración del refresco.
+
+---
+
+## El refresco parcial, ya escrito (16-12-2026)
+
+`panel_pintar_parcial(bits, x, y, w, h, &ms_onda)` refresca solo un rectángulo
+del lienzo. Es el mismo refresco rápido de siempre con la ventana PTL puesta a
+mano en vez de a la pantalla entera.
+
+**Lo que abarata un refresco parcial es estrechar la ventana en X, no en Y**, y
+eso no es una decisión de software: el barrido del panel recorre PUERTAS, y una
+puerta es una COLUMNA del lienzo porque el cristal está montado girado. Una
+banda horizontal fina cuesta casi lo mismo que la pantalla entera; un cuadrado
+pequeño cuesta su anchura en puertas.
+
+El primer uso es el aviso de sincronización: un cuadro de 64×64 en la esquina,
+que es 64 puertas de 480. Esperado, a 1,02 ms por puerta medidos en el barrido
+completo: unos 65 ms de onda en vez de 489.
+
+### Lo que sigue costando lo mismo
+
+Los dos volcados de plano, 59 + 59 ms. Se siguen mandando ENTEROS, porque el
+`PTIN` va después del `DTM2` igual que en el firmware de fábrica y cambiar ese
+orden es justo el tipo de cosa que deja la imagen mal sin decir por qué.
+
+O sea que un parcial de 64 px debería salir por unos 180 ms frente a los 607
+del rápido entero. La mitad de eso son los dos planos, y recortarlos es el
+siguiente paso: mandar solo las filas de puertas de la ventana, con el `PTIN`
+delante. Si sale bien, un parcial pequeño baja de 180 ms a unos 65.
+
+**Nada de esto está medido todavía en el aparato.** `ms_onda` está en la firma
+justo para eso.

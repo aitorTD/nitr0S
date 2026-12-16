@@ -112,6 +112,82 @@ static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
     return N0_OK;
 }
 
+
+// El lienzo que está en pantalla ahora mismo. Lo reserva reservar_lienzo() al
+// arrancar y el porqué está contado allí; aquí hace falta su nombre porque el
+// aviso de sincronización pinta encima de lo que ya hay.
+static uint8_t *g_lienzo;
+
+// --- El aviso de «estoy sincronizando» ---------------------------------------
+//
+// QUÉ FORMA TIENE Y POR QUÉ. El barrido del panel recorre PUERTAS, y una
+// puerta es una COLUMNA del lienzo porque el cristal está montado girado. O
+// sea que lo que abarata un refresco parcial es que la ventana sea ESTRECHA EN
+// X. Una banda horizontal de 60 px de alto cuesta lo mismo que la pantalla
+// entera; un cuadrado de 64x64 cuesta 64 puertas de 480.
+//
+// De ahí sale el aviso: un cuadro pequeño en una esquina, no una barra de
+// progreso a lo ancho. La forma no es una decisión de diseño, es el cristal.
+//
+// VA ALINEADO A BYTE en X a propósito: así guardar lo que había debajo y
+// devolverlo después es copiar bytes enteros, sin máscaras de bits.
+#define AVISO_X 400   // 400/8 = 50 bytes justos
+#define AVISO_Y 16
+#define AVISO_LADO 64
+
+// Lo que había debajo del aviso, para devolverlo cuando acabe.
+static uint8_t g_aviso_debajo[(AVISO_LADO / 8) * AVISO_LADO];
+static bool g_aviso_puesto;
+
+// Hasta que no haya habido un pintado completo no hay plano viejo válido en el
+// controlador, y sin eso el refresco parcial no pinta: redibuja contra basura.
+static bool g_pintado_alguna_vez;
+
+static void aviso_copiar(uint8_t *destino, const uint8_t *origen) {
+    for (int f = 0; f < AVISO_LADO; f++)
+        memcpy(destino + (size_t)f * (AVISO_LADO / 8),
+               origen + (size_t)(AVISO_Y + f) * PANEL_BYTES_POR_FILA + AVISO_X / 8,
+               AVISO_LADO / 8);
+}
+
+static void aviso_pegar(uint8_t *lienzo, const uint8_t *origen) {
+    for (int f = 0; f < AVISO_LADO; f++)
+        memcpy(lienzo + (size_t)(AVISO_Y + f) * PANEL_BYTES_POR_FILA + AVISO_X / 8,
+               origen + (size_t)f * (AVISO_LADO / 8), AVISO_LADO / 8);
+}
+
+static void aviso_sincronizando(bool encendido) {
+    if (!g_lienzo || !panel_listo() || !g_pintado_alguna_vez) return;
+
+    if (encendido) {
+        if (g_aviso_puesto) return;
+        aviso_copiar(g_aviso_debajo, g_lienzo);
+        n0_lienzo_t lz;
+        n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_rect_t caja = {AVISO_X, AVISO_Y, AVISO_LADO, AVISO_LADO};
+        n0_rect_lleno(&lz, caja, N0_TINTA);
+        // Tres puntos en blanco dentro del cuadro negro. No hace falta que
+        // diga «sincronizando»: a 64 px no cabría, y lo que hay que entender
+        // es que el aparato está a algo, no a qué.
+        for (int i = 0; i < 3; i++) {
+            n0_rect_t p = {(int16_t)(AVISO_X + 14 + i * 14), AVISO_Y + 28, 8, 8};
+            n0_rect_lleno(&lz, p, N0_PAPEL);
+        }
+        g_aviso_puesto = true;
+    } else {
+        if (!g_aviso_puesto) return;
+        aviso_pegar(g_lienzo, g_aviso_debajo);
+        g_aviso_puesto = false;
+    }
+
+    int ms = 0;
+    panel_err_t e = panel_pintar_parcial(g_lienzo, AVISO_X, AVISO_Y, AVISO_LADO,
+                                         AVISO_LADO, &ms);
+    if (e != PANEL_OK)
+        ESP_LOGW(ETQ, "el aviso de sincronización no se pudo pintar: %s",
+                 panel_err_str(e));
+}
+
 // Un ciclo entero: enciende la radio, sincroniza, la apaga. SIEMPRE la apaga,
 // también cuando falla. El cerrojo lleva nombre y caducidad, que es lo que
 // impide que un fallo de red deje el aparato despierto para siempre.
@@ -122,6 +198,7 @@ static bool sincronizar_ahora(void) {
     }
     int cer = n0_cerrojo_pedir(&S.arb, "sinc", 20000);
     bool ok = false;
+    aviso_sincronizando(true);
     if (red_encender()) {
         n0_sinc_res_t r = n0_sinc_ciclo(&S.sinc, &S.al, red_transporte());
         ok = (r == N0_SINC_OK);
@@ -145,6 +222,7 @@ static bool sincronizar_ahora(void) {
         guardado_sincronizar(S.al.log, S.al.n);
     }
     red_apagar();
+    aviso_sincronizando(false);
     n0_cerrojo_soltar(&S.arb, cer);
     n0_arbitro_sinc_resultado(&S.arb, ok);
     return ok;
@@ -319,6 +397,10 @@ static void pintar(pinta_t modo) {
             rapidos = 0;
         }
         if (e != PANEL_OK) ESP_LOGE(ETQ, "el panel falló: %s", panel_err_str(e));
+        else g_pintado_alguna_vez = true;
+        // Lo que se acaba de pintar ya no lleva el aviso: si estaba puesto,
+        // está en la pantalla vieja y no en esta.
+        g_aviso_puesto = false;
     } else {
         // Las dos: los bloques para mirarlos por encima, y la pantalla
         // exacta para herramientas/pantalla.py. El «ruido» de 64 KB por

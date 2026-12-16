@@ -66,6 +66,22 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits);
 // placa y documentado por ellos como una regresión que sufrieron.
 panel_err_t panel_pintar_limpiando(const uint8_t *bits);
 
+// Refresco rápido limitado a un RECTÁNGULO DEL LIENZO. Fuera de él la tinta no
+// se toca, así que lo que hubiera sigue estando: el lienzo que se manda tiene
+// que seguir siendo coherente con lo que hay en pantalla.
+//
+// Para qué sirve: para cambiar una esquina sin pagar el refresco entero.
+//
+// LO QUE ABARATA ESTO ES ESTRECHAR LA VENTANA EN X, NO EN Y, y eso no es una
+// decisión: el cristal está montado girado, el barrido recorre PUERTAS y una
+// puerta es una COLUMNA del lienzo. Una franja horizontal fina cuesta casi lo
+// mismo que la pantalla entera; una vertical, casi nada.
+//
+// `ms_onda`, si no es nulo, recibe lo que tardó el barrido. Está en la firma
+// porque la frase de arriba había que medirla, no suponerla.
+panel_err_t panel_pintar_parcial(const uint8_t *bits, int16_t x, int16_t y,
+                                 int16_t w, int16_t h, int *ms_onda);
+
 // CALIBRAR: lo que el firmware de fábrica ofrece con ese nombre. No ajusta
 // nada; lleva cada píxel a negro y a blanco `pasadas` veces para descargar la
 // tinta que se quedó a medio girar. Es el remedio del «se ven resquicios de
