@@ -3,7 +3,7 @@
 
 #include <string.h>
 
-#include "esp_adc/adc_oneshot.h"
+#include "driver/gpio.h"
 #include "esp_log.h"
 #include "patas.h"
 
@@ -14,12 +14,9 @@ static const char *ETQ = "botones";
 // MÁS VIEJO y no lo más nuevo, porque lo último que pulsó es lo que espera ver.
 #define COLA 8
 
-static adc_oneshot_unit_handle_t g_adc;
 static bool g_abierto;
 
 // Umbrales, calculados una vez desde los valores medidos de patas.h.
-static int g_umbral[BOTON__MAX];  // mínimo crudo que todavía cuenta como ese botón
-static int g_umbral_suelto;
 
 static struct {
     boton_t actual;      // el botón ya estabilizado
@@ -45,63 +42,99 @@ const char *boton_str(boton_t b) {
     }
 }
 
-// Los umbrales son el punto medio entre dos valores medidos vecinos. Escribir
-// los umbrales a mano obliga a recalcularlos de cabeza cada vez que se mide
-// otra vez la escalera, y es justo el sitio donde se cuela un número viejo.
-static void calcular_umbrales(void) {
-    g_umbral[BOTON_ATRAS] = (ADC_ATRAS + ADC_OK) / 2;
-    g_umbral[BOTON_OK] = (ADC_OK + ADC_ARRIBA) / 2;
-    g_umbral[BOTON_ARRIBA] = (ADC_ARRIBA + ADC_ABAJO) / 2;
-    g_umbral[BOTON_ABAJO] = 0;
-    g_umbral_suelto = (ADC_SUELTO + ADC_ATRAS) / 2;
-}
+// CUATRO PATAS DIGITALES, no una escalera. Esto se reescribió entero.
+//
+// Lo medido decía escalera de resistencias en GPIO5 por ADC. Lo de fuera —el
+// perfil del X4 Classic del SDK FreeInk, sacado del firmware de fábrica de
+// esta placa y confirmado en hardware— decía ocho patas digitales sueltas,
+// activas a nivel bajo. El conflicto quedó escrito en patas.h sin elegir
+// bando, a la espera de una prueba.
+//
+// La prueba llegó: con el firmware puesto en el aparato, NINGÚN botón
+// respondía. Si hubiera escalera en GPIO5, al menos uno habría funcionado —el
+// que la lleva a masa—. Que no funcione ninguno solo encaja con que la
+// escalera no exista.
+//
+// Qué era entonces lo que medimos. Los extremos eran reales: 4095 en reposo es
+// GPIO5 en alto por su resistencia de subida, y 0 es GPIO5 pulsado contra
+// masa. Los tres valores intermedios no tienen explicación en un pin digital
+// suelto, y lo más probable es que fueran lecturas a medio rebote que el
+// diagnóstico tomó por escalones de una escalera que fue a buscar.
+//
+// La lección, que es la de todo este fichero: medir con una hipótesis delante
+// encuentra la hipótesis. El diagnóstico preguntaba «¿qué escalón es este?» y
+// siempre obtenía un escalón.
+static const struct {
+    boton_t cual;
+    int pata;
+} MAPA[] = {
+    {BOTON_ARRIBA, PATA_BOTON_ARRIBA},  // lateral izquierda
+    {BOTON_ABAJO, PATA_BOTON_ABAJO},    // lateral derecha
+    {BOTON_OK, PATA_BOTON_OK},          // inferior «confirmar»
+    {BOTON_ATRAS, PATA_BOTON_ATRAS},    // inferior «atrás»
+};
+#define MAPA_N ((int)(sizeof(MAPA) / sizeof(MAPA[0])))
+
+// Quedan dos teclas físicas sin uso: las inferiores izquierda y derecha
+// (PATA_BOTON_IZQUIERDA y PATA_BOTON_DERECHA). No se mapean a nada todavía
+// porque el núcleo solo tiene cuatro acciones y inventarles un significado
+// aquí sería decidir diseño desde el driver. Están declaradas en patas.h para
+// cuando haya qué hacer con ellas.
 
 bool botones_init(void) {
     memset(&E, 0, sizeof(E));
     E.actual = BOTON_NINGUNO;
     E.candidato = BOTON_NINGUNO;
-    calcular_umbrales();
 
-    adc_oneshot_unit_init_cfg_t uni = {0};
-    uni.unit_id = ADC_UNIT_1;
-    if (adc_oneshot_new_unit(&uni, &g_adc) != ESP_OK) {
-        ESP_LOGE(ETQ, "no se pudo abrir ADC1: el aparato se queda SIN ENTRADA");
+    uint64_t mascara = 0;
+    for (int i = 0; i < MAPA_N; i++) mascara |= 1ULL << MAPA[i].pata;
+
+    // Entradas con resistencia de subida. Activos a nivel bajo: en reposo se
+    // lee 1 y pulsado 0.
+    //
+    // GPIO0 está en PATA_PROHIBIDA y aun así se usa, a propósito: lo prohibido
+    // es ESCRIBIRLO o tenerlo a masa en el instante del reinicio, porque es el
+    // botón BOOT. Leerlo como entrada es lo que hace el firmware de fábrica y
+    // no tiene ningún efecto sobre el arranque.
+    gpio_config_t c = {0};
+    c.pin_bit_mask = mascara;
+    c.mode = GPIO_MODE_INPUT;
+    c.pull_up_en = GPIO_PULLUP_ENABLE;
+    if (gpio_config(&c) != ESP_OK) {
+        ESP_LOGE(ETQ, "no se pudieron abrir las patas de los botones: "
+                      "el aparato se queda SIN ENTRADA");
         return false;
     }
-    adc_oneshot_chan_cfg_t can = {0};
-    // 12 dB para llegar a los 3,1 V de arriba de la escalera. Con menos
-    // atenuación, «atrás» y «suelto» se funden en el techo del convertidor y
-    // los dos se leen como 4095.
-    can.atten = ADC_ATTEN_DB_12;
-    can.bitwidth = ADC_BITWIDTH_DEFAULT;
-    if (adc_oneshot_config_channel(g_adc, BOTONES_CANAL_ADC, &can) != ESP_OK) {
-        ESP_LOGE(ETQ, "no se pudo configurar el canal %d", BOTONES_CANAL_ADC);
-        return false;
-    }
+
     g_abierto = true;
-    ESP_LOGI(ETQ, "GPIO%d por ADC1 canal %d; umbrales %d/%d/%d/%d suelto>%d",
-             PATA_BOTONES, BOTONES_CANAL_ADC, g_umbral[BOTON_ATRAS],
-             g_umbral[BOTON_OK], g_umbral[BOTON_ARRIBA], g_umbral[BOTON_ABAJO],
-             g_umbral_suelto);
+    ESP_LOGI(ETQ, "botones digitales: arriba=GPIO%d abajo=GPIO%d ok=GPIO%d atras=GPIO%d "
+                  "(activos a nivel bajo)",
+             PATA_BOTON_ARRIBA, PATA_BOTON_ABAJO, PATA_BOTON_OK, PATA_BOTON_ATRAS);
     return true;
 }
 
 void botones_cerrar(void) { g_abierto = false; }
 
+// La «lectura cruda» ya no es un valor de ADC: es un mapa de bits con una
+// posición por botón, 1 = pulsado. Se conserva el nombre y la firma porque es
+// lo que enseña el diagnóstico, y lo que hay que mirar cuando algo no
+// responde. -1 sigue queriendo decir «no está abierto».
 int botones_crudo(void) {
     if (!g_abierto) return -1;
-    int v = 0;
-    if (adc_oneshot_read(g_adc, BOTONES_CANAL_ADC, &v) != ESP_OK) return -1;
-    return v;
+    int bits = 0;
+    for (int i = 0; i < MAPA_N; i++)
+        if (gpio_get_level(MAPA[i].pata) == 0) bits |= 1 << MAPA[i].cual;
+    return bits;
 }
 
+// Con varios pulsados a la vez gana el primero del mapa. Es arbitrario y da
+// igual: dos dedos a la vez no es una intención, es un accidente, y lo que
+// importa es que el resultado sea estable y no parpadee entre los dos.
 boton_t botones_clasificar(int crudo) {
-    if (crudo < 0) return BOTON_NINGUNO;
-    if (crudo >= g_umbral_suelto) return BOTON_NINGUNO;
-    if (crudo >= g_umbral[BOTON_ATRAS]) return BOTON_ATRAS;
-    if (crudo >= g_umbral[BOTON_OK]) return BOTON_OK;
-    if (crudo >= g_umbral[BOTON_ARRIBA]) return BOTON_ARRIBA;
-    return BOTON_ABAJO;
+    if (crudo <= 0) return BOTON_NINGUNO;
+    for (int i = 0; i < MAPA_N; i++)
+        if (crudo & (1 << MAPA[i].cual)) return MAPA[i].cual;
+    return BOTON_NINGUNO;
 }
 
 // La acción semántica de cada botón. Es lo ÚNICO que ve el núcleo: él no sabe

@@ -43,7 +43,49 @@ bool panel_listo(void) { return g_listo; }
 #define CMD_DRF 0x12   // refrescar
 #define CMD_DTM2 0x13  // datos, plano nuevo
 #define CMD_TRES 0x61  // resolución
-#define CMD_CDI 0x50   // intervalo de borde
+#define CMD_CDI 0x50       // intervalo de borde
+#define CMD_GSST 0x65      // comienzo de puerta y fuente
+#define CMD_PFS 0x03       // secuencia de apagado
+#define CMD_GATE_SCAN 0xE1 // selección de barrido de puerta
+
+// LA GEOMETRÍA DEL PANEL, que NO es la del lienzo.
+//
+// El lienzo son 480x800 porque es como se mira el aparato. El panel se
+// direcciona al revés: 800 FUENTES (que caen a lo largo del lado largo del
+// cristal) por 600 PUERTAS direccionadas, de las que solo 480 existen de
+// verdad, y empiezan en la 120.
+//
+// De ahí salen las dos cosas que había que arreglar: la resolución que se le
+// declara, y que el lienzo hay que TRASPONERLO al volcarlo. Antes se le
+// mandaban las filas del lienzo tal cual y por eso la imagen salía girada.
+//
+// Valores del perfil XTEINK_X4_CLASSIC del SDK FreeInk, sacados por ingeniería
+// inversa del firmware de fábrica de esta placa.
+#define PANEL_FUENTES 800
+#define PANEL_PUERTAS_DIR 600
+#define PANEL_PUERTAS_VIS 480
+#define PANEL_PUERTA_PRIMERA 120
+#define PANEL_FILA_BYTES (PANEL_FUENTES / 8)  // 100
+
+#define PSR0 0x37
+#define PSR1 0x4D
+#define PFS_VAL 0x20
+#define GATE_SCAN 0x02
+#define CDI_COMPLETO 0x97
+
+// Si la imagen sale al revés o en espejo, se corrige AQUÍ y en ningún otro
+// sitio. El lienzo, el renderizador, el simulador y el navegador no se tocan:
+// el que está montado girado es el cristal, no el proyecto.
+//
+// La transposición base manda la columna x del lienzo a la puerta x, y la fila
+// y del lienzo a la fuente y. Los dos espejos cubren las cuatro orientaciones
+// posibles sin tener que volver a pensarlo.
+#ifndef PANEL_ESPEJO_FUENTE
+#define PANEL_ESPEJO_FUENTE 1  // invierte el eje largo (las 800 fuentes)
+#endif
+#ifndef PANEL_ESPEJO_PUERTA
+#define PANEL_ESPEJO_PUERTA 0  // invierte el eje corto (las 480 puertas)
+#endif
 
 static bool ocupado_esperar(void) {
     // El UC8279 deja OCUPADO en bajo mientras trabaja.
@@ -128,22 +170,50 @@ panel_err_t panel_init(void) {
     vTaskDelay(pdMS_TO_TICKS(10));
     if (!ocupado_esperar()) return PANEL_COLGADO;
 
-    // PSR: LUT DESDE OTP (bit 5 a cero), no desde registro. Es lo que deja
-    // este driver sin ninguna tabla de forma de onda de terceros dentro.
-    const uint8_t psr[] = {0x1F, 0x0D};
+    // LA SECUENCIA DEL FABRICANTE, no una inventada.
+    //
+    // La primera versión de esto puso TRES a 480x800 —las medidas del cristal
+    // tal y como se mira— y la foto del primer arranque enseñó el error:
+    // salía el 60% de arriba y el 40% de abajo seguía con el menú de fábrica.
+    // La cuenta: se direccionaron 800 puertas y el cristal solo tiene 480, así
+    // que las 320 sobrantes no existen y nunca se pintaron.
+    //
+    // El panel NO se direcciona como se mira. Son 800 fuentes por 600 puertas
+    // DIRECCIONADAS, de las que solo 480 son visibles, y las visibles empiezan
+    // en la puerta 120. Los valores salen del perfil del X4 Classic del SDK
+    // FreeInk, sacados del firmware de fábrica de esta placa.
+    const uint8_t psr[] = {PSR0, PSR1};
     if (!orden_con(CMD_PSR, psr, sizeof(psr))) return PANEL_SIN_BUS;
 
     const uint8_t tres[] = {
-        (uint8_t)(N0_PANEL_ANCHO >> 8), (uint8_t)(N0_PANEL_ANCHO & 0xFF),
-        (uint8_t)(N0_PANEL_ALTO >> 8), (uint8_t)(N0_PANEL_ALTO & 0xFF)};
+        (uint8_t)(PANEL_FUENTES >> 8), (uint8_t)(PANEL_FUENTES & 0xFF),
+        (uint8_t)(PANEL_PUERTAS_DIR >> 8), (uint8_t)(PANEL_PUERTAS_DIR & 0xFF)};
     if (!orden_con(CMD_TRES, tres, sizeof(tres))) return PANEL_SIN_BUS;
 
-    const uint8_t cdi[] = {0x97};
+    // GSST a cero: el desplazamiento de las puertas visibles NO se hace aquí,
+    // se hace mandando 120 filas en blanco antes de la imagen. Así lo hace el
+    // firmware de fábrica y así se queda, que es el camino probado.
+    const uint8_t gsst[] = {0x00, 0x00, 0x00, 0x00};
+    if (!orden_con(CMD_GSST, gsst, sizeof(gsst))) return PANEL_SIN_BUS;
+
+    const uint8_t pfs[] = {PFS_VAL};
+    if (!orden_con(CMD_PFS, pfs, sizeof(pfs))) return PANEL_SIN_BUS;
+
+    // El PLL (0x30) NO se manda. El X4 Pro lo programa; en el X4 Classic el
+    // gancho del firmware de fábrica no hace nada. Mandarlo sería programar
+    // una frecuencia de cuadro que nadie ha medido en esta variante.
+
+    const uint8_t gs[] = {GATE_SCAN};
+    if (!orden_con(CMD_GATE_SCAN, gs, sizeof(gs))) return PANEL_SIN_BUS;
+
+    const uint8_t cdi[] = {CDI_COMPLETO};
     orden_con(CMD_CDI, cdi, sizeof(cdi));
 
     g_listo = true;
-    ESP_LOGI(ETQ, "UC8279 abierto: %dx%d, %d bytes por fotograma",
-             N0_PANEL_ANCHO, N0_PANEL_ALTO, PANEL_BYTES);
+    ESP_LOGI(ETQ, "UC8279 abierto: lienzo %dx%d -> panel %dx%d visibles "
+                  "(%d puertas direccionadas, visibles desde %d), %d bytes",
+             N0_PANEL_ANCHO, N0_PANEL_ALTO, PANEL_FUENTES, PANEL_PUERTAS_VIS,
+             PANEL_PUERTAS_DIR, PANEL_PUERTA_PRIMERA, PANEL_BYTES);
     return PANEL_OK;
 #endif
 }
@@ -163,12 +233,41 @@ panel_err_t panel_pintar(const uint8_t *bits) {
     // que el renderizador, el simulador y el navegador sigan usando el mismo
     // formato: el que se gira es el panel, no el proyecto.
     if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
-    uint8_t fila[PANEL_BYTES_POR_FILA];
-    for (int y = 0; y < N0_PANEL_ALTO; y++) {
-        const uint8_t *src = bits + (size_t)y * PANEL_BYTES_POR_FILA;
-        for (int i = 0; i < PANEL_BYTES_POR_FILA; i++) fila[i] = (uint8_t)~src[i];
+
+    // Se mandan PANEL_PUERTAS_DIR filas de PANEL_FILA_BYTES, no las del
+    // lienzo. Las PANEL_PUERTA_PRIMERA primeras van en blanco: así es como el
+    // firmware de fábrica desplaza las puertas visibles, en vez de tocar GSST.
+    uint8_t fila[PANEL_FILA_BYTES];
+
+    // Blanco. En DTM2 este panel toma 1 como blanco, y por eso el lienzo se
+    // invierte al volcarlo: el núcleo usa 1 = tinta.
+    memset(fila, 0xFF, sizeof(fila));
+    for (int g = 0; g < PANEL_PUERTA_PRIMERA; g++)
+        if (!enviar(false, fila, sizeof(fila))) return PANEL_SIN_BUS;
+
+    // Y ahora la imagen, traspuesta. Para cada puerta visible se recorre una
+    // COLUMNA del lienzo, no una fila.
+    for (int g = 0; g < PANEL_PUERTAS_VIS; g++) {
+        int x = PANEL_ESPEJO_PUERTA ? (PANEL_PUERTAS_VIS - 1 - g) : g;
+        memset(fila, 0xFF, sizeof(fila));
+        for (int f = 0; f < PANEL_FUENTES; f++) {
+            int y = PANEL_ESPEJO_FUENTE ? (PANEL_FUENTES - 1 - f) : f;
+            // Bit del lienzo: 1 = tinta.
+            const uint8_t *src = bits + (size_t)y * PANEL_BYTES_POR_FILA + (x >> 3);
+            if (*src & (uint8_t)(0x80u >> (x & 7))) {
+                // Tinta: el panel quiere 0 aquí, así que se apaga el bit.
+                fila[f >> 3] &= (uint8_t)~(0x80u >> (f & 7));
+            }
+        }
         if (!enviar(false, fila, sizeof(fila))) return PANEL_SIN_BUS;
     }
+
+    // Lo que quede de puertas direccionadas, en blanco. Con 120 + 480 = 600
+    // no queda ninguna, pero la cuenta se escribe para que cambiar cualquiera
+    // de los tres números siga saliendo bien.
+    memset(fila, 0xFF, sizeof(fila));
+    for (int g = PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS; g < PANEL_PUERTAS_DIR; g++)
+        if (!enviar(false, fila, sizeof(fila))) return PANEL_SIN_BUS;
 
     if (!orden(CMD_DRF)) return PANEL_SIN_BUS;
     vTaskDelay(pdMS_TO_TICKS(100));

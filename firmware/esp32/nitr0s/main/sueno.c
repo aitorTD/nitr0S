@@ -50,30 +50,29 @@ bool sueno_fue_fallo(void) {
 
 // --- Despertar por botón -----------------------------------------------------
 //
-// Los cuatro botones son UNA pata con una escalera de resistencias, y eso tiene
-// una consecuencia que conviene tener escrita antes de que parezca un fallo:
+// AQUÍ HABÍA UN RAZONAMIENTO ENTERO SOBRE UNA ESCALERA QUE NO EXISTE.
 //
-// Con 12 dB de atenuación la escala llega a unos 3,1 V, así que los valores
-// medidos en el aparato salen a:
+// Decía que los cuatro botones eran una sola pata con resistencias, calculaba
+// a cuántos voltios quedaba cada uno con 12 dB de atenuación, y concluía con
+// elegancia que «atrás» no podría despertar al aparato porque sus 2,71 V
+// quedaban por encima del umbral digital. Hasta tenía una justificación de
+// diseño para ello: con el aparato dormido no hay pantalla de la que volver.
 //
-//     abajo  0     → 0,00 V     arriba 1514 → 1,15 V
-//     ok     2728  → 2,07 V     atrás  3580 → 2,71 V     suelto 4095 → 3,10 V
+// Era todo mentira, construida sobre una medición mal interpretada. Son cuatro
+// patas digitales sueltas, activas a nivel bajo, y las cuatro despiertan. Se
+// deja escrito porque el error no fue el número: fue lo convincente que sonaba
+// la explicación que se construyó encima, incluida la parte donde la
+// limitación se presentaba como una decisión.
 //
-// El umbral de «uno» de una entrada digital del S3 está en 0,75·VDD ≈ 2,48 V.
-// O sea: pulsar abajo, arriba u ok mete la pata POR DEBAJO del umbral y se ve
-// como un cero; pulsar ATRÁS la deja en 2,71 V, que sigue siendo un UNO.
-//
-// CONSECUENCIA ACEPTADA: del sueño profundo despiertan tres botones de cuatro.
-// «Atrás» no. Y está bien que no: con el aparato dormido no hay ninguna
-// pantalla de la que volver, así que «atrás» no significa nada. Las tres que
-// sí despiertan son justo las que quieren decir «enséñame algo».
-//
-// La alternativa sería dejar el ULP vigilando el ADC mientras se duerme, y eso
-// es gastar corriente permanentemente para atender un botón que no hace falta.
-#define MASCARA_DESPERTAR (1ULL << PATA_BOTONES)
+// La máscara sale del mapa, no de una lista escrita a mano, para que añadir un
+// botón en patas.h no deje este sitio atrás.
+#define MASCARA_DESPERTAR                                           \
+    ((1ULL << PATA_BOTON_ARRIBA) | (1ULL << PATA_BOTON_ABAJO) |     \
+     (1ULL << PATA_BOTON_OK) | (1ULL << PATA_BOTON_ATRAS))
 
 static void armar_botones(void) {
-    // ANY_LOW: la escalera descansa arriba, así que pulsar BAJA la pata.
+    // ANY_LOW: en reposo la resistencia de subida las deja altas, así que
+    // pulsar BAJA la pata.
     if (esp_sleep_enable_ext1_wakeup_io(MASCARA_DESPERTAR, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK)
         ESP_LOGW(ETQ, "no se pudo armar el despertar por botón");
 }
