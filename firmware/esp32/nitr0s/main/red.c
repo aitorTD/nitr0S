@@ -8,6 +8,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
 #include "esp_http_client.h"
+#include "esp_tls.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
@@ -194,7 +195,34 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     int leido = 0;
 
     esp_http_client_set_header(cli, "Content-Type", "application/octet-stream");
-    if (esp_http_client_open(cli, (int)n) != ESP_OK) goto fin;
+    esp_err_t abierta = esp_http_client_open(cli, (int)n);
+    if (abierta != ESP_OK) {
+        // NO VALE CON DECIR «no se pudo». Esto costó una sesión entera: el
+        // aparato decía «sin red (HTTP 0)» y el único rastro era un
+        // `mbedtls_ssl_handshake returned -0x7280` del propio ESP-IDF, que no
+        // dice ni qué host ni qué significa.
+        //
+        // -0x7280 es MBEDTLS_ERR_SSL_CONN_EOF: el nombre resolvió, el TCP se
+        // abrió, y el otro lado colgó a mitad del saludo. Con un servidor
+        // detrás de Tailscale eso quiere decir casi siempre una cosa concreta:
+        // se está llamando a un puerto que NO está publicado con Funnel —el
+        // 443 es Serve y solo contesta dentro de la tailnet— y el ingress,
+        // que encamina por SNI, cierra sin más. El aparato es un ESP32 y nunca
+        // va a estar en la tailnet, así que para él esa puerta no existe.
+        //
+        // Se dice aquí y no en el despliegue porque esto es lo que uno está
+        // mirando cuando pasa.
+        ESP_LOGE(ETQ, "no se abrió la conexión con %s: %s", url, esp_err_to_name(abierta));
+        if (abierta == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT ||
+            abierta == ESP_ERR_ESP_TLS_FAILED_CONNECT_TO_HOST)
+            ESP_LOGE(ETQ, "  no se llegó al servidor: ¿está encendido y en ese puerto?");
+        else
+            ESP_LOGE(ETQ, "  el nombre resuelve pero el TLS no se completa. Si el "
+                          "servidor va detrás de Tailscale, comprueba que ESE PUERTO "
+                          "esté publicado con Funnel: el 443 es Serve y solo contesta "
+                          "dentro de la tailnet, y este aparato nunca está en ella.");
+        goto fin;
+    }
     if (n > 0 && esp_http_client_write(cli, (const char *)cuerpo, (int)n) != (int)n) goto fin;
     if (esp_http_client_fetch_headers(cli) < 0) goto fin;
 

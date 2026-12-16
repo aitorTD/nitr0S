@@ -74,7 +74,8 @@ Para actualizar, el mismo comando. Es idempotente.
 ```sh
 sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user aitor
 sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db \
-     -provision 1 -provision-out /var/lib/nitr0s -provision-url https://<tu-nombre>.ts.net
+     -provision 1 -provision-out /var/lib/nitr0s \
+     -provision-url https://<tu-nombre>.ts.net:8443
 ```
 
 El primero pide la contraseña por la entrada estándar, así que no queda en el
@@ -89,24 +90,75 @@ El servicio escucha **solo en loopback** a propósito. Quien pone el TLS es
 Tailscale, y el autenticador es el HMAC y no el TLS, porque el TLS termina
 fuera de la Pi.
 
-Y hay **dos puertas distintas**, que es lo que conviene tener claro antes de
+Y hay **tres puertas distintas**, que es lo que conviene tener claro antes de
 tocar nada:
 
 | | Puerto | Qué expone | Quién llega |
 | --- | --- | --- | --- |
 | **Serve** | 443 | `/` — la consola y `/aparato/` | **Solo la tailnet** |
 | **Funnel** | 8443 | `/v1/agente` | **Todo internet** |
+| **Funnel** | 8443 | `/v1/sync` | **Todo internet** |
 
 ```sh
-tailscale serve --bg 8080                               # la consola, en la tailnet
-tailscale funnel --bg --set-path=/v1/agente 8080        # solo la API del agente, pública
-tailscale funnel status                                 # ver cómo está
+tailscale serve  --bg 8080
+tailscale funnel --bg --https=8443 --set-path=/v1/agente http://127.0.0.1:8080/v1/agente
+tailscale funnel --bg --https=8443 --set-path=/v1/sync   http://127.0.0.1:8080/v1/sync
+tailscale funnel status
 ```
 
-El reparto es deliberado: **el agente entra desde fuera** —Instinct vive en un
-reloj, no en la tailnet— así que su API tiene que ser pública, y se publica
-**solo ella**. La consola y la app del móvil no tienen por qué estarlo: son
-tuyas y tus aparatos están en tu tailnet.
+El reparto es deliberado: **el agente y el aparato entran desde fuera**
+—Instinct vive en un reloj y el Xteink es un ESP32, y ninguno de los dos puede
+estar en la tailnet— así que sus dos APIs tienen que ser públicas, y se publican
+**solo ellas**. La consola y la app del móvil no tienen por qué estarlo: son
+tuyas y tus aparatos sí están en tu tailnet.
+
+### Dos cosas de esos comandos que no son opcionales
+
+**La ruta va TAMBIÉN en el destino**, y es el error que más caro sale.
+`--set-path=/v1/sync 8080` **no** sirve: Tailscale **quita el punto de montaje**
+antes de reenviar, así que una petición a `/v1/sync/ops` le llega al servidor
+como `/ops`, y el servidor registra `/v1/sync/ops`. Resultado: 404 en todo,
+desde fuera y solo desde fuera, que es la clase de fallo que cuesta una tarde.
+Es comportamiento a propósito de Tailscale, no un fallo
+([tailscale#12413](https://github.com/tailscale/tailscale/issues/12413)), y la
+forma de convivir con él es repetir la ruta en el destino, que es lo que hacen
+los comandos de arriba.
+
+**`--https=8443` tampoco es opcional.** Sin él, Funnel publica en el 443, y el
+443 es el de Serve: la consola entera acabaría en internet sin que nadie lo
+pidiera. Funnel solo admite 443, 8443 y 10000.
+
+### El aparato no está en la tailnet, y nunca va a estarlo
+
+Es la consecuencia que faltaba escribir aquí, y por no estarlo se perdió una
+sesión entera persiguiendo un error de TLS.
+
+El Xteink es un ESP32: no corre WireGuard y no va a ser un nodo de la tailnet
+jamás. Para él el servidor es **un sitio de internet**, exactamente igual que
+para el reloj del agente. Si se le da la URL del 443 —que es lo que hacía el
+ejemplo de `-provision-url` de la sección anterior— pasa esto:
+
+1. El nombre `ts.net` **sí resuelve** públicamente, a las IPs del ingress de
+   Funnel.
+2. El aparato abre el TCP contra ese ingress, que es compartido y encamina por
+   SNI.
+3. En el 443 de ese nodo no hay nada público, así que el ingress **cierra**.
+4. El aparato dice `mbedtls_ssl_handshake returned -0x7280`, que es
+   `MBEDTLS_ERR_SSL_CONN_EOF`: «el otro lado colgó a mitad del saludo».
+
+No hay nada que arreglar en el firmware, y ningún ajuste de TLS lo iba a
+arreglar. Lo que hay que hacer es darle **la puerta pública y con su puerto**:
+
+```sh
+-provision-url https://<tu-nombre>.ts.net:8443
+```
+
+**Y publicar `/v1/sync` es seguro**, que es la pregunta que toca hacerse antes
+de abrir nada. `/v1/sync/ops` comprueba el HMAC del sobre con el secreto de 32
+bytes de ESE aparato antes de mirar nada más, y lleva antirreplay por
+`envelope_seq`. Quien no tiene el secreto no pasa de la primera comprobación.
+Es, de hecho, una puerta más dura que la consola, que lo único que tiene es una
+contraseña.
 
 ### Consecuencia: el móvil necesita Tailscale encendido
 
@@ -310,6 +362,17 @@ Tailscale que caduca.
 * ¿El ordenador sí y el móvil no? Entonces es el móvil: casi siempre la app de
   Tailscale instalada ahí, que resuelve el nombre a la IP de la tailnet
   (`100.x`) en vez de a la pública. Apagar Tailscale en el móvil y probar.
+
+Y la prueba que de verdad reproduce lo que ve el aparato: **apagar Tailscale en
+el ordenador** y probar desde ahí. Con Tailscale apagado el ordenador es un
+cliente de internet cualquiera, igual que el ESP32 y que el reloj del agente.
+Si así falla, falla para ellos, y no hay que tocar ningún firmware:
+
+```sh
+tailscale down
+curl -sS -o /dev/null -w '%{http_code}\n' https://<tu-nombre>.ts.net:8443/v1/agente/salud
+tailscale up
+```
 
 En la Pi:
 

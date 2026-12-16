@@ -57,6 +57,10 @@ idf_component_register(
              # componente, y así el arreglo viaja con el proyecto.
              vfs
              esp_driver_spi
+             # esp-tls lo pide red.c para nombrar los errores del saludo TLS.
+             # Sin eso el fallo salía como «sin red (HTTP 0)» y el único rastro
+             # era un -0x7280 de ESP-IDF, que no dice ni contra qué host.
+             esp-tls
              esp_adc
              esp_timer
              esp_hw_support
