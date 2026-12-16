@@ -153,25 +153,30 @@ static bool sincronizar_ahora(void) {
 // como red de seguridad para quien navega sin parar y nunca para.
 #define RAPIDOS_SEGUIDOS 24
 
-// La limpieza se hace cuando dejas de pulsar, no en medio.
-#define REPOSO_LIMPIAR_US 1500000ULL
+// La limpieza se hace cuando dejas de pulsar, no en medio. Y NO después de
+// cualquier navegación: hace falta que se haya acumulado fantasma.
+//
+// La primera versión decía «rapidos > 0», o sea que pulsabas UNA tecla,
+// parabas segundo y medio y te comías un barrido completo de 1,3 s en
+// negativo. Medido en el aparato: «barrido de limpieza tras 1 rápidos». Eso no
+// es limpiar, es molestar.
+#define REPOSO_LIMPIAR_US 4000000ULL
+#define LIMPIAR_DESDE 12
 
 typedef enum { PINTA_COMPLETA, PINTA_RAPIDA, PINTA_LIMPIEZA } pinta_t;
 
 static unsigned rapidos = 0;
 
+static bool calibrar_pedido = false;
+
+// La app solo PIDE calibrar; no calibra. Calibrar tarda seis segundos y el
+// lanzador le pone un plazo a los manejadores de evento: hacerlo aquí dentro
+// devolvía APP-04 (N0_ERR_PLAZO) y la pantalla decía «la app estado falló».
+// El lanzador tenía razón. Lo ejecuta el bucle, fuera del plazo.
 static n0_err_t sv_pantalla_calibrar(n0_ctx_t *c) {
     (void)c;
     if (!panel_listo()) return N0_ERR_SIN_CAP;
-    panel_err_t e = panel_calibrar(2);
-    if (e != PANEL_OK) {
-        ESP_LOGE(ETQ, "no se pudo calibrar: %s", panel_err_str(e));
-        return N0_ERR_SIN_CAP;
-    }
-    // Calibrar deja el cristal BLANCO y el plano viejo blanco, así que lo que
-    // venga después tiene que ser un completo, no un rápido: el rápido
-    // compararía contra un plano que ya no describe lo que hay.
-    rapidos = RAPIDOS_SEGUIDOS;
+    calibrar_pedido = true;
     return N0_OK;
 }
 
@@ -410,6 +415,18 @@ void app_main(void) {
             limpieza_hecha = false;
         }
 
+        if (calibrar_pedido) {
+            calibrar_pedido = false;
+            panel_err_t ec = panel_calibrar(2);
+            if (ec != PANEL_OK) ESP_LOGE(ETQ, "no se pudo calibrar: %s", panel_err_str(ec));
+            // Calibrar deja el cristal BLANCO y el plano viejo blanco, así que
+            // lo de después tiene que ser un completo: el rápido compararía
+            // contra un plano que ya no describe lo que hay.
+            pintar(PINTA_COMPLETA);
+            ultimo_evento_us = reloj_ahora_us();
+            limpieza_hecha = true;  // acabamos de limpiar a conciencia
+        }
+
         // LA LIMPIEZA VA AL REPOSO, y esto es por un informe de uso: «a veces
         // al pulsar, la pantalla entera invierte colores y se pierde esa
         // pulsación». Era esto. El barrido de limpieza invierte el cristal
@@ -418,7 +435,7 @@ void app_main(void) {
         //
         // Ahora espera a que dejes de pulsar. Limpia igual, pero cuando no
         // estorba. Y una sola vez por tanda de reposo, de ahí limpieza_hecha.
-        if (rapidos > 0 && !limpieza_hecha &&
+        if (rapidos >= LIMPIAR_DESDE && !limpieza_hecha &&
             reloj_ahora_us() - ultimo_evento_us > REPOSO_LIMPIAR_US) {
             pintar(PINTA_LIMPIEZA);
             limpieza_hecha = true;

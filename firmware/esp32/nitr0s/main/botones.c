@@ -286,10 +286,20 @@ static void paso(uint64_t ahora_us) {
             // Empieza una pulsación.
             E.pulsado_us = ahora_us;
             E.larga_emitida = false;
+            // AL PULSAR, no al soltar, para las teclas que no tienen acción
+            // larga propia: arriba y abajo. Mantenerlas repite, así que no hay
+            // nada que esperar a ver. Esperar al soltar regalaba los 150-200 ms
+            // que dura la pulsación, en CADA movimiento del menú, encima de los
+            // 685 ms que tarda el refresco. Se notaba, y con razón.
+            if (accion_de(E.actual, true) == accion_de(E.actual, false))
+                encolar(accion_de(E.actual, false), ahora_us);
         } else if (!E.larga_emitida) {
-            // Se soltó sin llegar a larga: es una pulsación corta, y es AHORA
-            // cuando se emite. Emitirla al pulsar haría imposible la larga.
-            encolar(accion_de(antes, false), ahora_us);
+            // Se soltó sin llegar a larga: pulsación corta, y es AHORA cuando
+            // se emite... pero SOLO si no se emitió ya al pulsar. Para OK y
+            // Atrás hay que esperar al soltar de verdad: emitir al pulsar
+            // haría imposible distinguir la larga.
+            if (accion_de(antes, true) != accion_de(antes, false))
+                encolar(accion_de(antes, false), ahora_us);
         }
         return;
     }
