@@ -28,6 +28,14 @@ typedef enum {
     N0_NODO_INSIGNIA,
     N0_NODO_BARRA,   // barra de acciones; su forma es decisión visual
     N0_NODO_ACCION,
+    // La pantalla de inicio. NO encaja en el esquema cabecera/cuerpo/barra del
+    // resto: es un tablero, con su reloj, su panel y su rejilla de apps. Por
+    // eso es una RAÍZ alternativa a N0_NODO_PANTALLA y no un nodo más dentro.
+    N0_NODO_TABLERO,
+    N0_NODO_RELOJ,    // hora grande, lugar y fecha
+    N0_NODO_TIEMPO,   // temperatura y cielo; con a=NULL sale «sin datos»
+    N0_NODO_PANEL,    // caja de borde discontinuo con título, contador y pie
+    N0_NODO_REJILLA,  // cuadrícula de apps; la enfocada invierte sus colores
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -81,6 +89,11 @@ typedef struct {
     const char *a;        // texto principal / etiqueta / código de error
     const char *b;        // texto secundario / valor / frase humana
     const char *c;        // QUÉ HACER: obligatorio en vacío y en error
+    // Cuarta cadena. La usa el tablero para su pie. Cuesta 1 KB sobre los 256
+    // nodos y se paga a gusto: la alternativa era reaprovechar un campo libre
+    // de otro nodo, que es justo el acoplamiento escondido del que avisan los
+    // comentarios de este fichero.
+    const char *d;
 } n0_nodo_t;
 
 typedef struct {
@@ -116,6 +129,27 @@ int16_t n0_error(n0_vista_t *v, int16_t padre, const char *codigo, const char *f
 int16_t n0_insignia(n0_vista_t *v, int16_t padre, n0_marca_t m);
 int16_t n0_barra(n0_vista_t *v, int16_t padre);
 int16_t n0_accion(n0_vista_t *v, int16_t barra, n0_accion_t a, const char *etiqueta);
+
+// --- El tablero de inicio ----------------------------------------------------
+//
+// Todo lo que puede faltar se pasa como NULL, y el renderizador dibuja un hueco
+// marcado en vez de inventarse un valor. Es deliberado: un aparato que enseña
+// 13 °C porque alguien puso 13 en una maqueta miente, y se tarda semanas en
+// descubrirlo.
+int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
+                   const char *bateria, const char *pie);
+int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
+                       const char *lugar, const char *fecha);
+int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo);
+int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
+                 const char *contador, const char *pie);
+int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,
+                   const char *contador, int16_t sel);
+// Una celda de la rejilla. Lleva el ID DE LA APP además de su nombre porque el
+// icono se elige por el id: así una app prevista conserva su dibujo el día que
+// se escriba de verdad, y cambiarle el rótulo no le cambia el icono.
+int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
+                 const char *id, const char *nota, n0_marca_t m);
 
 // Resultado de validar un árbol. El núcleo lo exige ANTES de pintar, que es lo
 // que convierte el cuidado de la sección 13 del brief en algo comprobable en

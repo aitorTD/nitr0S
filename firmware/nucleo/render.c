@@ -1,4 +1,5 @@
 #include "render.h"
+#include "iconos.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -283,12 +284,283 @@ static void bloque_centrado(n0_lienzo_t *l, const n0_maqueta_t *m, int16_t y0, i
     }
 }
 
+
+// --- El tablero de inicio ----------------------------------------------------
+//
+// No pasa por cabecera/cuerpo/barra: es una maqueta propia, en coordenadas
+// absolutas sobre 480x800. Lo que no hay se dibuja como HUECO MARCADO, nunca
+// como un valor de ejemplo.
+
+#define TAB_MARGEN 16
+#define TAB_SIN_DATO "—"
+
+static void linea_punteada(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, int16_t paso) {
+    for (int16_t i = 0; i < w; i += paso) {
+        int16_t t = (int16_t)(w - i < paso / 2 ? w - i : paso / 2);
+        if (t > 0) n0_hlinea(l, (int16_t)(x + i), y, t, N0_TINTA);
+    }
+}
+
+static void caja_punteada(n0_lienzo_t *l, n0_rect_t r) {
+    linea_punteada(l, r.x, r.y, r.w, 6);
+    linea_punteada(l, r.x, (int16_t)(r.y + r.h - 1), r.w, 6);
+    for (int16_t i = 0; i < r.h; i += 6) {
+        int16_t t = (int16_t)(r.h - i < 3 ? r.h - i : 3);
+        if (t > 0) {
+            n0_vlinea(l, r.x, (int16_t)(r.y + i), t, N0_TINTA);
+            n0_vlinea(l, (int16_t)(r.x + r.w - 1), (int16_t)(r.y + i), t, N0_TINTA);
+        }
+    }
+}
+
+// Rótulo de sección: el cuadradito de tinta, el título a la izquierda y el
+// contador a la derecha. Devuelve la y de debajo.
+static int16_t rotulo(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y,
+                      int16_t w, const char *titulo, const char *contador) {
+    int16_t base = (int16_t)(y + f->ascenso);
+    n0_rect_lleno(l, (n0_rect_t){x, (int16_t)(base - 8), 8, 8}, N0_TINTA);
+    if (titulo) n0_texto_pintar(l, f, (int16_t)(x + 14), base, titulo, N0_TINTA);
+    if (contador) {
+        int16_t aw = n0_texto_ancho(f, contador);
+        n0_texto_pintar(l, f, (int16_t)(x + w - aw), base, contador, N0_TINTA);
+    }
+    return (int16_t)(y + f->alto_linea);
+}
+
+// El rótulo de una celda de la rejilla, centrado abajo. Si no cabe en una
+// línea se parte por el último espacio que quepa y se pinta en dos: "Tests
+// UNED" cabe partido y no cabe entero, y un "Tests UN…" no dice qué app es.
+static void rotulo_celda(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t celda,
+                         const char *nom) {
+    int16_t disp = (int16_t)(celda.w - 6);
+    int16_t aw = n0_texto_ancho(f, nom);
+    if (aw <= disp) {
+        n0_texto_pintar(l, f, (int16_t)(celda.x + (celda.w - aw) / 2),
+                        (int16_t)(celda.y + celda.h - 9), nom, N0_TINTA);
+        return;
+    }
+    int corte = 0;
+    for (int i = 0; nom[i]; i++)
+        if (nom[i] == ' ' && n0_texto_ancho_n(f, nom, i) <= disp) corte = i;
+    if (corte == 0) {
+        // Una sola palabra que no cabe: se recorta, que es lo único que queda.
+        n0_texto_pintar_ancho(l, f, (int16_t)(celda.x + 3),
+                              (int16_t)(celda.y + celda.h - 9), nom, disp, N0_TINTA);
+        return;
+    }
+    int16_t y2 = (int16_t)(celda.y + celda.h - 7);
+    int16_t y1 = (int16_t)(y2 - f->alto_linea);
+    int16_t w1 = n0_texto_ancho_n(f, nom, corte);
+    n0_texto_pintar_n(l, f, (int16_t)(celda.x + (celda.w - w1) / 2), y1, nom, corte, N0_TINTA);
+    const char *resto = nom + corte + 1;
+    int16_t w2 = n0_texto_ancho(f, resto);
+    int16_t x2 = (int16_t)(celda.x + (celda.w - w2) / 2);
+    if (w2 > disp) x2 = (int16_t)(celda.x + 3);
+    n0_texto_pintar_ancho(l, f, x2, y2, resto, disp, N0_TINTA);
+}
+
+static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
+    // Las fuentes salen de la MAQUETA, no de un accesor global: quien decide
+    // los tamaños sigue siendo ella, igual que en el resto del renderizador.
+    const n0_fuente_t *fp = m->f_valor ? m->f_valor : m->f_cuerpo;
+    const n0_fuente_t *fc = m->f_cuerpo;
+    const n0_fuente_t *ft = m->f_titulo ? m->f_titulo : m->f_cuerpo;
+    const n0_fuente_t *fr = m->f_reloj ? m->f_reloj : ft;
+    const n0_nodo_t *t = &v->nodos[0];
+    const int16_t x0 = TAB_MARGEN;
+    const int16_t w = (int16_t)(l->ancho - 2 * TAB_MARGEN);
+    int16_t y = TAB_MARGEN;
+
+    // 1. Franja de estado: marca y estado a la izquierda, batería a la derecha.
+    int16_t base = (int16_t)(y + fp->ascenso);
+    int16_t cx = x0;
+    if (t->a) cx = (int16_t)(cx + n0_texto_pintar(l, fp, cx, base, t->a, N0_TINTA) + 8);
+    if (t->b) n0_texto_pintar(l, fp, cx, base, t->b, N0_TINTA);
+    {
+        const char *bat = t->c ? t->c : TAB_SIN_DATO;
+        int16_t pilas_w = 30;
+        int16_t aw = n0_texto_ancho(fp, bat);
+        n0_texto_pintar(l, fp, (int16_t)(x0 + w - pilas_w - 6 - aw), base, bat, N0_TINTA);
+        n0_rect_t caja = {(int16_t)(x0 + w - pilas_w), (int16_t)(base - 12), pilas_w, 14};
+        n0_rect_borde(l, caja, N0_TINTA);
+        // Sin medida de batería no se pintan barritas: una caja vacía dice
+        // «no lo sé», y cuatro barritas llenas dirían «lleno», que es mentira.
+        if (t->c) {
+            for (int k = 0; k < 4; k++)
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(caja.x + 3 + k * 6),
+                                             (int16_t)(caja.y + 3), 4, 8}, N0_TINTA);
+        }
+    }
+    y = (int16_t)(y + fp->alto_linea + 10);
+
+    // 2. El titular: reloj grande a la izquierda, tiempo y fecha a la derecha.
+    //
+    // Las dos columnas se apoyan en la MISMA línea de abajo, no en la de
+    // arriba. Es lo que hace que un bloque de tres renglones pequeños y un
+    // número enorme parezcan una sola pieza en vez de dos cosas sueltas.
+    const n0_nodo_t *reloj = NULL, *tiempo = NULL;
+    for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
+        if (v->nodos[i].tipo == N0_NODO_RELOJ) reloj = &v->nodos[i];
+        if (v->nodos[i].tipo == N0_NODO_TIEMPO) tiempo = &v->nodos[i];
+    }
+    {
+        const char *hora = (reloj && reloj->a) ? reloj->a : "--:--";
+        const char *lugar = reloj ? reloj->b : NULL;
+        const char *temp = (tiempo && tiempo->a) ? tiempo->a : TAB_SIN_DATO;
+        const char *cielo = (tiempo && tiempo->b) ? tiempo->b : "SIN DATOS DE TIEMPO";
+        const char *fecha = (reloj && reloj->c) ? reloj->c : TAB_SIN_DATO;
+
+        // La altura la fija un DÍGITO, no la cadena de hoy: con "--:--" los
+        // guiones suben poco y el titular entero se encogería, así que el
+        // bloque daría un salto al llegar la hora de verdad.
+        int16_t subida = n0_texto_subida(fr, "0");
+        int16_t alto_izq = (int16_t)(subida + (lugar ? 6 + fp->alto_linea : 0));
+        int16_t alto_der = (int16_t)(fc->alto_linea + 2 * fp->alto_linea);
+        // Las dos columnas se apoyan en la MISMA línea de abajo, y quien manda
+        // es la más alta. Es lo que hace que un número enorme y tres renglones
+        // pequeños parezcan una sola pieza en vez de dos cosas sueltas.
+        int16_t fondo = (int16_t)(y + (alto_izq > alto_der ? alto_izq : alto_der));
+
+        int16_t base_reloj = (int16_t)(fondo - (lugar ? 6 + fp->alto_linea : 0));
+        n0_texto_pintar(l, fr, x0, base_reloj, hora, N0_TINTA);
+        if (lugar) {
+            // El sitio que deja la fecha, que comparte renglón con el lugar.
+            // Medio ancho a ojo recortaba "GRANADA · ESTACIÓN CENTRAL" aunque
+            // sobrara hueco a su derecha.
+            int16_t libre_lugar = (int16_t)(w - n0_texto_ancho(fp, fecha) - 16);
+            if (libre_lugar < 40) libre_lugar = 40;
+            n0_texto_pintar_ancho(l, fp, x0, (int16_t)(fondo - fp->alto_linea + fp->ascenso),
+                                  lugar, libre_lugar, N0_TINTA);
+        }
+
+        // Columna derecha: temperatura, cielo y fecha, alineadas a la derecha.
+        int16_t yd = (int16_t)(fondo - alto_der);
+        int16_t aw = n0_texto_ancho(fc, temp);
+        n0_texto_pintar(l, fc, (int16_t)(x0 + w - aw), (int16_t)(yd + fc->ascenso), temp, N0_TINTA);
+        yd = (int16_t)(yd + fc->alto_linea);
+        aw = n0_texto_ancho(fp, cielo);
+        n0_texto_pintar(l, fp, (int16_t)(x0 + w - aw), (int16_t)(yd + fp->ascenso), cielo, N0_TINTA);
+        yd = (int16_t)(yd + fp->alto_linea);
+        aw = n0_texto_ancho(fp, fecha);
+        n0_texto_pintar(l, fp, (int16_t)(x0 + w - aw), (int16_t)(yd + fp->ascenso), fecha, N0_TINTA);
+
+        y = (int16_t)(fondo + 14);
+    }
+
+    // 3. La regla gruesa que separa la cabecera del resto.
+    n0_rect_lleno(l, (n0_rect_t){x0, y, w, 2}, N0_TINTA);
+    y = (int16_t)(y + 14);
+
+    // 4. El panel de borde discontinuo.
+    for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *n = &v->nodos[i];
+        if (n->tipo != N0_NODO_PANEL) continue;
+        int filas = 0;
+        for (int16_t k = n->hijo; k >= 0; k = v->nodos[k].hermano) filas++;
+        int16_t alto_filas = (int16_t)((filas ? filas : 1) * (fc->alto_linea + 6));
+        int16_t alto_pie = (int16_t)(n->c ? fp->alto_linea + 4 : 0);
+        n0_rect_t caja = {x0, y, w,
+                          (int16_t)(10 + fp->alto_linea + 6 + alto_filas + alto_pie + 10)};
+        caja_punteada(l, caja);
+        int16_t yi = (int16_t)(y + 10);
+        yi = rotulo(l, fp, (int16_t)(x0 + 10), yi, (int16_t)(w - 20), n->a, n->b);
+        n0_hlinea(l, (int16_t)(x0 + 10), yi, (int16_t)(w - 20), N0_TINTA);
+        yi = (int16_t)(yi + 6);
+        if (filas == 0) {
+            // HUECO MARCADO. No hay de dónde leer todavía, y decirlo es más
+            // honrado que dejar el panel vacío como si no hubiera nada que ver.
+            n0_texto_pintar(l, fc, (int16_t)(x0 + 10), (int16_t)(yi + fc->ascenso),
+                            TAB_SIN_DATO "  sin datos todavía", N0_TINTA);
+            yi = (int16_t)(yi + fc->alto_linea + 6);
+        }
+        for (int16_t k = n->hijo; k >= 0; k = v->nodos[k].hermano) {
+            const n0_nodo_t *f = &v->nodos[k];
+            n0_rect_t mk = {(int16_t)(x0 + 10), (int16_t)(yi + 6), 12, 12};
+            n0_rect_borde(l, mk, N0_TINTA);
+            if (f->marca == N0_MARCA_HECHO)
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(mk.x + 3), (int16_t)(mk.y + 3), 6, 6}, N0_TINTA);
+            int16_t sw = f->b ? n0_texto_ancho(fp, f->b) : 0;
+            n0_texto_pintar_ancho(l, fc, (int16_t)(x0 + 30), (int16_t)(yi + fc->ascenso),
+                                  f->a ? f->a : "", (int16_t)(w - 50 - sw), N0_TINTA);
+            if (f->b)
+                n0_texto_pintar(l, fp, (int16_t)(x0 + w - 10 - sw), (int16_t)(yi + fc->ascenso),
+                                f->b, N0_TINTA);
+            yi = (int16_t)(yi + fc->alto_linea + 6);
+        }
+        if (n->c) {
+            int16_t aw = n0_texto_ancho(fp, n->c);
+            n0_texto_pintar(l, fp, (int16_t)(x0 + w - 10 - aw), (int16_t)(yi + 4 + fp->ascenso),
+                            n->c, N0_TINTA);
+        }
+        y = (int16_t)(caja.y + caja.h + 16);
+    }
+
+    // 5. El pie, que se calcula ANTES de la rejilla porque la rejilla se
+    // reparte el hueco que queda entre el panel y él.
+    int16_t y_pie = (int16_t)(l->alto - TAB_MARGEN - fp->alto_linea);
+    n0_hlinea(l, x0, (int16_t)(y_pie - 10), w, N0_TINTA);
+    {
+        // Sin pie tampoco se deja el hueco en blanco: una franja vacía parece
+        // una pantalla a medio pintar, y esto dice que falta el dato.
+        const char *pie = t->d ? t->d : TAB_SIN_DATO "  SIN SINCRONIZAR";
+        int16_t aw = n0_texto_ancho(fp, pie);
+        n0_texto_pintar(l, fp, (int16_t)(x0 + (w - aw) / 2), (int16_t)(y_pie + fp->ascenso),
+                        pie, N0_TINTA);
+    }
+
+    // 6. La rejilla de apps. Cuatro columnas; la enfocada invierte.
+    for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *n = &v->nodos[i];
+        if (n->tipo != N0_NODO_REJILLA) continue;
+        int celdas = 0;
+        for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
+        const int16_t cols = 4, hueco = 10;
+        int16_t lado = (int16_t)((w - (cols - 1) * hueco) / cols);
+        int16_t filas_rej = (int16_t)((celdas + cols - 1) / cols);
+        int16_t alto_rej = (int16_t)(fp->alto_linea + 6 + filas_rej * lado +
+                                     (filas_rej - 1) * hueco);
+        // Centrada en lo que sobra. El día que el panel de recordatorios tenga
+        // contenido de verdad sobrará menos y la rejilla subirá sola.
+        int16_t libre = (int16_t)((y_pie - 10 - 16) - y - alto_rej);
+        if (libre > 0) y = (int16_t)(y + libre / 2);
+        y = rotulo(l, fp, x0, y, w, n->a, n->b);
+        y = (int16_t)(y + 6);
+        int16_t k = 0;
+        for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano, k++) {
+            const n0_nodo_t *cel = &v->nodos[c];
+            int16_t col = (int16_t)(k % cols), fil = (int16_t)(k / cols);
+            n0_rect_t celda = {(int16_t)(x0 + col * (lado + hueco)),
+                               (int16_t)(y + fil * (lado + hueco)), lado, lado};
+            n0_rect_borde(l, celda, N0_TINTA);
+            // Icono arriba, rótulo abajo, como en la maqueta. El icono ocupa
+            // poco más de la mitad del lado para que el rótulo respire.
+            int16_t lado_ico = (int16_t)(lado * 7 / 16);
+            n0_icono(l, cel->d,
+                     (n0_rect_t){(int16_t)(celda.x + (lado - lado_ico) / 2),
+                                 (int16_t)(celda.y + 10), lado_ico, lado_ico},
+                     N0_TINTA);
+            rotulo_celda(l, fp, celda, cel->a ? cel->a : "");
+            // La celda enfocada invierte ELLA SOLA, no la pantalla entera: es
+            // la región más pequeña que acusa la pulsación (brief §12.1) y en
+            // el panel real es la diferencia entre un barrido y un parpadeo.
+            if (k == n->sel) n0_invertir(l, celda);
+        }
+        y = (int16_t)(y + filas_rej * lado + (filas_rej - 1) * hueco + 8);
+    }
+}
+
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
     n0_vista_err_t e = n0_vista_validar(v);
     if (e != N0_VISTA_OK) return e;
 
     n0_limpiar(l);
     const n0_nodo_t *p = &v->nodos[0];
+
+    // El tablero de inicio tiene maqueta propia y no pasa por lo de abajo.
+    if (p->tipo == N0_NODO_TABLERO) {
+        tablero(l, v, m);
+        return N0_VISTA_OK;
+    }
 
     int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + alto_barra(m)) : m->margen_y;
     int16_t y_barra = m->barra_arriba ? m->margen_y : (int16_t)(l->alto - m->margen_y - m->alto_barra);

@@ -16,6 +16,7 @@
 extern const n0_fuente_t n0_fuente_cuerpo;
 extern const n0_fuente_t n0_fuente_titulo;
 extern const n0_fuente_t n0_fuente_pequena;
+extern const n0_fuente_t n0_fuente_reloj;
 
 // A — densa. Más filas por pantalla, reglas finas entre ellas, selección por
 // barra invertida. Pensada para la lista de la compra en el supermercado,
@@ -37,6 +38,7 @@ const n0_maqueta_t n0_maqueta_densa = {
     .f_cuerpo = &n0_fuente_cuerpo,
     .f_barra = &n0_fuente_pequena,
     .f_valor = &n0_fuente_pequena,
+    .f_reloj = &n0_fuente_reloj,
 };
 
 // B — holgada. Menos filas, más aire, sin reglas. Pensada para leerse de un
@@ -59,6 +61,7 @@ const n0_maqueta_t n0_maqueta_holgada = {
     .f_cuerpo = &n0_fuente_cuerpo,
     .f_barra = &n0_fuente_pequena,
     .f_valor = &n0_fuente_pequena,
+    .f_reloj = &n0_fuente_reloj,
 };
 
 // C — cuña arriba. Barra de etiquetas ARRIBA y selección marcada con una cuña
@@ -82,6 +85,7 @@ const n0_maqueta_t n0_maqueta_cuna = {
     .f_cuerpo = &n0_fuente_cuerpo,
     .f_barra = &n0_fuente_pequena,
     .f_valor = &n0_fuente_pequena,
+    .f_reloj = &n0_fuente_reloj,
 };
 
 const n0_maqueta_t *const n0_maquetas[] = {

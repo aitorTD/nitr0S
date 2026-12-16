@@ -70,6 +70,21 @@ void n0_rect_borde(n0_lienzo_t *l, n0_rect_t r, uint8_t v) {
     n0_vlinea(l, (int16_t)(r.x + r.w - 1), r.y, r.h, v);
 }
 
+void n0_linea(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t v) {
+    int16_t dx = (int16_t)(x1 > x0 ? x1 - x0 : x0 - x1);
+    int16_t dy = (int16_t)(y1 > y0 ? y1 - y0 : y0 - y1);
+    int16_t sx = (int16_t)(x0 < x1 ? 1 : -1);
+    int16_t sy = (int16_t)(y0 < y1 ? 1 : -1);
+    int32_t err = (int32_t)dx - dy;
+    for (;;) {
+        n0_punto(l, x0, y0, v);
+        if (x0 == x1 && y0 == y1) break;
+        int32_t e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; x0 = (int16_t)(x0 + sx); }
+        if (e2 < dx) { err += dx; y0 = (int16_t)(y0 + sy); }
+    }
+}
+
 void n0_invertir(n0_lienzo_t *l, n0_rect_t r) {
     for (int16_t y = r.y; y < r.y + r.h; y++)
         for (int16_t x = r.x; x < r.x + r.w; x++)

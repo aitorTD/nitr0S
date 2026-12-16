@@ -55,6 +55,67 @@ void n0_lista_rotulo(n0_vista_t *v, int16_t lista, const char *rotulo) {
         v->nodos[lista].a = rotulo;
 }
 
+int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
+                   const char *bateria, const char *pie) {
+    int16_t i = nuevo(v, -1, N0_NODO_TABLERO);
+    if (i >= 0) {
+        v->nodos[i].a = marca;
+        v->nodos[i].b = estado;
+        v->nodos[i].c = bateria;
+        v->nodos[i].d = pie;
+    }
+    return i;
+}
+
+int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
+                       const char *lugar, const char *fecha) {
+    int16_t i = nuevo(v, padre, N0_NODO_RELOJ);
+    if (i >= 0) {
+        v->nodos[i].a = hora;
+        v->nodos[i].b = lugar;
+        v->nodos[i].c = fecha;
+    }
+    return i;
+}
+
+int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo) {
+    int16_t i = nuevo(v, padre, N0_NODO_TIEMPO);
+    if (i >= 0) {
+        v->nodos[i].a = temp;
+        v->nodos[i].b = cielo;
+    }
+    return i;
+}
+
+int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
+                 const char *contador, const char *pie) {
+    int16_t i = nuevo(v, padre, N0_NODO_PANEL);
+    if (i >= 0) {
+        v->nodos[i].a = titulo;
+        v->nodos[i].b = contador;
+        v->nodos[i].c = pie;
+    }
+    return i;
+}
+
+int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,
+                   const char *contador, int16_t sel) {
+    int16_t i = nuevo(v, padre, N0_NODO_REJILLA);
+    if (i >= 0) {
+        v->nodos[i].a = titulo;
+        v->nodos[i].b = contador;
+        v->nodos[i].sel = sel;
+    }
+    return i;
+}
+
+int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
+                 const char *id, const char *nota, n0_marca_t m) {
+    int16_t i = n0_fila(v, rejilla, nombre, nota, m);
+    if (i >= 0) v->nodos[i].d = id;
+    return i;
+}
+
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m) {
     int16_t i = nuevo(v, padre, N0_NODO_FILA);
     if (i >= 0) {
@@ -145,7 +206,10 @@ static bool vacio_str(const char *s) { return s == NULL || s[0] == '\0'; }
 
 n0_vista_err_t n0_vista_validar(const n0_vista_t *v) {
     if (v->desbordado) return N0_VISTA_DESBORDADA;
-    if (v->n == 0 || v->nodos[0].tipo != N0_NODO_PANTALLA) return N0_VISTA_SIN_PANTALLA;
+    if (v->n == 0) return N0_VISTA_SIN_PANTALLA;
+    // Dos raíces válidas: la pantalla normal y el tablero de inicio.
+    if (v->nodos[0].tipo != N0_NODO_PANTALLA && v->nodos[0].tipo != N0_NODO_TABLERO)
+        return N0_VISTA_SIN_PANTALLA;
 
     int acciones = 0;
     bool hay_atras = false;

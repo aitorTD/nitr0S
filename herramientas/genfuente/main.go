@@ -29,7 +29,25 @@ import (
 
 // Cobertura obligatoria: ASCII imprimible más lo que el español necesita.
 // §12.1: acentos, ñ, ¿ y ¡ son cobertura obligatoria.
-func runas() []rune {
+//
+// Una fuente puede renunciar a esa cobertura SOLO si no va a pintar texto
+// libre. El reloj del tablero es el caso: pinta "12:20" y nada más, así que
+// con doce glifos basta y a 62 px eso son 4 KB en vez de 150 KB. Es lo que
+// hace -runas, y la cobertura reducida queda escrita en la cabecera del
+// fichero generado para que no se use por error en otro sitio.
+func runas(soloEstas string) []rune {
+	if soloEstas != "" {
+		vistas := map[rune]bool{}
+		var rs []rune
+		for _, r := range soloEstas {
+			if !vistas[r] {
+				vistas[r] = true
+				rs = append(rs, r)
+			}
+		}
+		sort.Slice(rs, func(i, j int) bool { return rs[i] < rs[j] })
+		return rs
+	}
 	var rs []rune
 	for r := rune(32); r <= 126; r++ {
 		rs = append(rs, r)
@@ -52,6 +70,7 @@ func main() {
 	nombre := flag.String("nombre", "fuente16", "nombre del símbolo en C")
 	salida := flag.String("salida", "", "fichero .c de salida")
 	origen := flag.String("origen", "", "qué poner en el comentario de procedencia")
+	soloRunas := flag.String("runas", "", "cobertura reducida: solo estos caracteres (vacío = cobertura completa)")
 	flag.Parse()
 	if *ttf == "" || *salida == "" {
 		log.Fatal("hacen falta -ttf y -salida")
@@ -81,7 +100,7 @@ func main() {
 	ascenso := m.Ascent.Ceil()
 
 	var gs []glifo
-	for _, r := range runas() {
+	for _, r := range runas(*soloRunas) {
 		dr, mask, maskp, avance, ok := cara.Glyph(fixed.P(0, 0), r)
 		if !ok {
 			log.Fatalf("la fuente no tiene el glifo %q (U+%04X); el español lo necesita", r, r)
@@ -109,6 +128,9 @@ func main() {
 	fmt.Fprintf(&b, "// Tamaño: %gpx. Alto de línea: %d. Ascenso: %d. Glifos: %d.\n", *px, alto, ascenso, len(gs))
 	if *origen != "" {
 		fmt.Fprintf(&b, "// Procedencia: %s\n", *origen)
+	}
+	if *soloRunas != "" {
+		fmt.Fprintf(&b, "// COBERTURA REDUCIDA: solo %q. No sirve para texto libre.\n", *soloRunas)
 	}
 	fmt.Fprintf(&b, "//\n// ESTA FUENTE ES UN MARCADOR DE POSICIÓN, NO UNA PROPUESTA VISUAL.\n")
 	fmt.Fprintf(&b, "// La familia, los pesos y los tamaños son decisiones del autor (brief §12.2)\n")

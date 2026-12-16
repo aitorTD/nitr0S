@@ -120,7 +120,55 @@ static void pantalla_estado(n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
+// El tablero de inicio, las dos veces que importa: como está HOY, con todos
+// los datos por llegar, y como quedará cuando lleguen. La segunda no es una
+// mentira piadosa: está aquí para poder juzgar la maqueta, y por eso vive en
+// las muestras del simulador y no en el firmware.
+static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *contador) {
+    static const char *const ids[] = {"tests", "listas", "tareas", "noticias",
+                                      "horario", "clima", "estado", "pomodoro"};
+    static const char *const nom[] = {"Tests UNED", "Compra", "Tareas", "Noticias",
+                                      "Horario", "Clima", "Ajustes", "Pomodoro"};
+    int16_t r = n0_rejilla(v, t, "APLICACIONES", contador, sel);
+    for (int i = 0; i < 8; i++)
+        n0_celda(v, r, nom[i], ids[i], NULL, N0_MARCA_NINGUNA);
+}
+
+static void barra_inicio(n0_vista_t *v, int16_t t) {
+    int16_t b = n0_barra(v, t);
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
+    n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
+}
+
+static void pantalla_inicio(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t t = n0_tablero(v, "nitr0S", NULL, NULL, NULL);
+    n0_reloj_vista(v, t, NULL, NULL, NULL);
+    n0_tiempo(v, t, NULL, NULL);
+    n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
+    rejilla_apps(v, t, 0, NULL);
+    barra_inicio(v, t);
+}
+
+static void pantalla_inicio_lleno(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t t = n0_tablero(v, "nitr0S", "· OK", "100%", "SINCRONIZADO A LAS 12:30");
+    n0_reloj_vista(v, t, "12:20", "GRANADA · CENTRO", "Sábado, 12 dic 2026");
+    n0_tiempo(v, t, "13 °C", "NUBLADO · 84%");
+    int16_t p = n0_panel(v, t, "RECORDATORIOS", "4 PENDIENTES", "SYNC 12:30");
+    n0_fila(v, p, "Medicamento", "14:00", N0_MARCA_HECHO);
+    n0_fila(v, p, "Cita tutoría UNED", "18:30", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Repasar Tema 4", "20:15", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Comprar recambios SD", "21:30", N0_MARCA_NINGUNA);
+    rejilla_apps(v, t, 1, "[08 HUECOS]");
+    barra_inicio(v, t);
+}
+
 const n0_muestra_t n0_muestras[] = {
+    {"inicio", pantalla_inicio},
+    {"inicio-lleno", pantalla_inicio_lleno},
     {"compra", m_compra},
     {"tareas", pantalla_tareas},
     {"tests", pantalla_tests},

@@ -67,6 +67,20 @@ int16_t n0_texto_ancho(const n0_fuente_t *f, const char *s) {
     return n0_texto_ancho_n(f, s, -1);
 }
 
+int16_t n0_texto_subida(const n0_fuente_t *f, const char *s) {
+    int16_t alto = 0;
+    uint32_t cp;
+    int n;
+    while (s && (n = n0_utf8(s, &cp)) > 0) {
+        s += n;
+        const n0_glifo_t *g = buscar(f, cp);
+        // yo es el borde de arriba del mapa respecto a la línea base, y es
+        // negativo para todo lo que sube. Un glifo vacío (el espacio) no sube.
+        if (g && g->h > 0 && -g->yo > alto) alto = (int16_t)(-g->yo);
+    }
+    return alto ? alto : f->ascenso;
+}
+
 static void glifo_pintar(n0_lienzo_t *l, const n0_fuente_t *f, const n0_glifo_t *g,
                          int16_t x, int16_t y, uint8_t color) {
     if (g->w <= 0 || g->h <= 0) return;
@@ -83,9 +97,14 @@ static void glifo_pintar(n0_lienzo_t *l, const n0_fuente_t *f, const n0_glifo_t 
 
 int16_t n0_texto_pintar(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y,
                         const char *s, uint8_t color) {
+    return n0_texto_pintar_n(l, f, x, y, s, -1, color);
+}
+
+int16_t n0_texto_pintar_n(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y,
+                          const char *s, int n, uint8_t color) {
     int16_t x0 = x;
     int i = 0;
-    while (s[i] != 0) {
+    while (s[i] != 0 && (n < 0 || i < n)) {
         uint32_t cp;
         int k = n0_utf8(&s[i], &cp);
         if (k == 0) break;

@@ -595,6 +595,18 @@ static void test_sobre(void) {
 //
 // Lo que se comprueba aquí es que esconderla DE VERDAD le da su sitio al
 // cuerpo, y no deja un hueco muerto abajo.
+// Una muestra por su nombre. Depender de su POSICIÓN en la tabla hace que
+// añadir una pantalla nueva cambie en silencio lo que mide otra prueba.
+static void (*buscar_muestra(const char *nombre))(n0_vista_t *) {
+    for (int i = 0; i < n0_n_muestras; i++) {
+        const char *a = n0_muestras[i].nombre, *b = nombre;
+        while (*a && *a == *b) { a++; b++; }
+        if (*a == 0 && *b == 0) return n0_muestras[i].construir;
+    }
+    COMPRUEBA(0, "no existe la muestra \"%s\"", nombre);
+    return n0_muestras[0].construir;
+}
+
 static void test_modo_sin_barra(void) {
     static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
     n0_lienzo_t l;
@@ -632,7 +644,12 @@ static void test_modo_sin_barra(void) {
         }
         // La franja de abajo, con una pantalla que no llena el cuerpo, tiene
         // que quedar limpia: es el sitio que ocupaba la barra.
-        n0_muestras[0].construir(&v);
+        //
+        // La muestra se busca POR NOMBRE. Antes se cogía la primera de la
+        // tabla, y el día que se añadió una muestra delante la prueba pasó a
+        // medir otra pantalla: el tablero de inicio sí pinta ahí abajo, y con
+        // razón, porque su pie no es una barra de etiquetas de botón.
+        buscar_muestra("compra")(&v);
         n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         n0_render(&l, &v, &sin);
         int tinta = 0;

@@ -35,6 +35,10 @@ void n0_rect_lleno(n0_lienzo_t *l, n0_rect_t r, uint8_t v);
 void n0_rect_borde(n0_lienzo_t *l, n0_rect_t r, uint8_t v);
 void n0_hlinea(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, uint8_t v);
 void n0_vlinea(n0_lienzo_t *l, int16_t x, int16_t y, int16_t h, uint8_t v);
+// Línea entre dos puntos cualesquiera, Bresenham entero. Existe por los
+// iconos de la pantalla de inicio: son trazos de línea y la mitad son
+// diagonales, que con hlinea y vlinea no se pueden hacer.
+void n0_linea(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t v);
 
 // Invertir es el acuse de recibo más barato que existe en e-ink: una barra de
 // selección invertida es todo el truco (brief, técnicas de respuesta).

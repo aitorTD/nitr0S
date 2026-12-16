@@ -53,6 +53,12 @@ typedef struct {
     // valor se recortaba, y la etiqueta es lo que identifica la fila, así que
     // es la que manda. Si es nula se usa la del cuerpo.
     const n0_fuente_t *f_valor;
+    // Fuente del reloj del tablero de inicio, y solo de él. Es la pieza más
+    // grande de la pantalla principal y no cabe en ninguno de los tamaños de
+    // arriba: el título son 34 px y aquí hacen falta más de 60. Tiene
+    // COBERTURA REDUCIDA (dígitos, dos puntos y guion), así que no sirve para
+    // ningún otro texto. Si es nula se usa la del título.
+    const n0_fuente_t *f_reloj;
 } n0_maqueta_t;
 
 // Ancho de un hueco de la barra de acciones. Las etiquetas se alinean con los

@@ -40,9 +40,21 @@ int n0_utf8(const char *s, uint32_t *cp);
 int16_t n0_texto_ancho(const n0_fuente_t *f, const char *s);
 int16_t n0_texto_ancho_n(const n0_fuente_t *f, const char *s, int n);
 
+// Cuánto sube el texto por encima de la línea base, de verdad. NO es el
+// ascenso de la fuente: el ascenso reserva sitio para tildes y para letras que
+// esta cadena puede no tener, y en un titular grande esos píxeles de más se
+// ven como un hueco. Sirve para apoyar una pieza grande contra el borde de
+// arriba sin dejar aire de sobra.
+int16_t n0_texto_subida(const n0_fuente_t *f, const char *s);
+
 // Pinta en (x, línea base y). Devuelve el ancho pintado.
 int16_t n0_texto_pintar(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y,
                         const char *s, uint8_t color);
+
+// Igual, pero solo los n primeros BYTES. Es lo que hace falta para partir una
+// cadena por un espacio sin copiarla a ningún sitio.
+int16_t n0_texto_pintar_n(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y,
+                          const char *s, int n, uint8_t color);
 
 // Pinta recortando a un ancho máximo, con elipsis si no cabe. Devuelve true si
 // hubo que recortar: quien llama puede decidir paginar en vez de truncar.

@@ -296,27 +296,46 @@ static void vista_error(n0_vista_t *v, const char *codigo, const char *app, cons
 // ninguna app, tendría un estado vacío que dice qué hacer.
 static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     n0_vista_init(v);
-    int16_t p = n0_pantalla(v, "nitr0S");
+    // EL TABLERO. Todo lo que no se sabe va a NULL y el renderizador lo pinta
+    // como hueco marcado. Hoy no se sabe casi nada, y es la verdad:
+    //
+    //   batería  el medidor cuelga del I2C (CW2017 en 0x63) y el driver está
+    //            sin escribir. Las patas ya se conocen: dossier F-34.
+    //   hora     el aparato SÍ la tiene, pero los servicios no la exponen:
+    //            reloj_estado solo dice si es fiable, no qué hora es.
+    //   tiempo   no existe en ninguna parte del proyecto, ni aquí ni en el
+    //            servidor. Hace falta la cadena entera.
+    //   agenda   las tareas existen, pero son de su app: el inicio no tiene
+    //            vista cruzada y hace falta un servicio que la dé.
+    int16_t t = n0_tablero(v, "nitr0S", NULL, NULL, NULL);
+    n0_reloj_vista(v, t, NULL, NULL, NULL);
+    n0_tiempo(v, t, NULL, NULL);
+    n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
+
     int n = inicio_n(l);
     if (n == 0) {
-        n0_vacio(v, p, "No hay ninguna app instalada.",
+        n0_vacio(v, t, "No hay ninguna app instalada.",
                  "Copia sus carpetas a /nitr0s/apps en la tarjeta.");
     } else {
         if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
         if (l->sel_inicio < 0) l->sel_inicio = 0;
-        int16_t li = n0_lista(v, p, l->sel_inicio, 0, 1, N0_LISTA_ABRE);
+        int16_t r = n0_rejilla(v, t, "APLICACIONES", NULL, l->sel_inicio);
         for (int i = 0; i < n; i++) {
-            const n0_ranura_t *r = &l->apps[i];
-            n0_fila(v, li, r->app->nombre ? r->app->nombre : r->app->id,
-                    r->en_cuarentena ? "desactivada tras fallar" : NULL,
-                    r->en_cuarentena ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA);
+            const n0_ranura_t *ra = &l->apps[i];
+            n0_celda(v, r, ra->app->nombre ? ra->app->nombre : ra->app->id,
+                     ra->app->id,
+                     ra->en_cuarentena ? "off" : NULL,
+                     ra->en_cuarentena ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA);
         }
     }
-    int16_t b = n0_barra(v, p);
+
+    // Las acciones siguen declaradas aunque el tablero no las dibuje como
+    // barra: son el contrato con la consola web y con el validador, que no
+    // deja pasar una pantalla sin salida.
+    int16_t b = n0_barra(v, t);
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
-    // «Atrás» desde el inicio es dormir: el aparato no tiene a dónde volver.
     n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
 }
 
