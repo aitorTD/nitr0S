@@ -340,16 +340,42 @@ es exactamente lo contrario.
 > barrido rápido no revela nada (F-38). Dice que **estrecharla a la selección
 > no es la palanca** que parece.
 
-**F-41. Dónde se va el tiempo de un refresco rápido: pendiente de medir.** Hay
-dos sospechosos y llevan a arreglos opuestos, así que elegir sin medir sería
-adivinar:
+**F-41. Dónde se va el tiempo, MEDIDO el 2026-12-16.** Desde que sueltas la
+tecla hasta que cambia el cristal pasan unos 865 ms, repartidos así:
 
-* **La forma de onda** del barrido rápido.
-* **El SPI**: dos subidas de plano completo por refresco (F-38b), que a los
-  10 MHz de fábrica son 60 000 bytes × 2.
+| | ms | % | Qué es |
+| --- | --- | --- | --- |
+| Forma de onda | **489** | 57 % | El barrido rápido del panel. No se ha movido un milisegundo en ninguna build. |
+| Subida de planos | **198** | 23 % | Dos planos completos (F-38b). ~96 de SPI y ~100 de CPU transponiendo. |
+| Pintar el lienzo | **~150** | 17 % | `n0_pintar` más el malloc de 48 KB. **No estaba contado**: apareció al cuadrar los tiempos del log. |
+| Antirrebote | 30 | 3 % | |
 
-El firmware escribe el desglose por consola en cada refresco rápido
-(`refresco rápido: N ms onda + N+N ms planos`). Falta leerlo en el aparato.
+Dos cosas que se aprendieron midiendo y no se habrían acertado razonando:
+
+* **Agrupar el SPI sirvió menos de lo previsto**: los planos bajaron de 114 a
+  98 ms, no a los ~51 que salían de contar solo el coste por transacción. Lo
+  que queda no es SPI sino **CPU**: la transposición lee el lienzo saltando de
+  60 en 60 bytes y destroza la caché. 384 000 lecturas dispersas por plano.
+* **Había un tramo entero sin contar.** El registro del panel mide desde que
+  empieza a hablar con el controlador, así que los ~150 ms de pintar el lienzo
+  eran invisibles. Se dedujeron de que las cuentas del log no cuadraban con el
+  instante de la pulsación.
+
+> El reloj de 10 MHz **no es nuestro**: es el del perfil de fábrica de esta
+> placa. El controlador está especificado hasta 20, pero con el SPI siendo ya
+> menos de la mitad del coste de los planos, subirlo compra poco.
+
+**F-42. La latencia percibida no es la duración del refresco.** Medido el
+2026-12-16: las teclas de navegar emitían su acción al SOLTAR, no al pulsar,
+así que regalaban los 150-200 ms que dura la pulsación en CADA movimiento.
+Arriba y abajo no tienen acción larga propia —mantenerlas repite— así que no
+hay nada que esperar a ver y pueden emitir al pulsar. OK y Atrás no: sin
+esperar al soltar no se distingue la pulsación larga.
+
+**F-43. Un manejador de evento tiene plazo.** El lanzador mide cada gancho y
+devuelve `N0_ERR_PLAZO` (APP-04) si se pasa del presupuesto. Calibrar tarda
+6 249 ms, así que hacerlo dentro del manejador sacaba «la app estado falló».
+Lo que tarda segundos se PIDE desde la app y lo ejecuta el bucle.
 
 > El reloj de 10 MHz **no es nuestro**: es el que trae el perfil de fábrica de
 > esta placa, recuperado de su imagen. El controlador está especificado hasta
