@@ -23,51 +23,77 @@ Para verlo sin aparato:
 Hay dos muestras: `inicio` (como está hoy) e `inicio-lleno` (con datos de
 mentira, solo para juzgar la maqueta).
 
-## Lo que falta, por orden de lo que más se nota
+## La pasada de diseño del 16-12-2026
 
-### 1. No se parece a la maqueta
+El autor dio cuatro pegas el 16-12-2026: que no se parecía a la maqueta, que
+los iconos eran de poca calidad, que había texto que se cortaba y que las
+tipografías elegidas no salían. Las cuatro están hechas. Queda escrito aquí lo
+que se decidió, no solo lo que se cambió.
 
-Dicho por el autor el 16-12-2026, y es verdad. Lo que hay es la ESTRUCTURA de
-la maqueta —las mismas piezas en el mismo sitio— con el acabado de un
-renderizador de listas. Falta la pasada de diseño de verdad: pesos, aire,
-jerarquía, el tratamiento de la franja de estado y del panel.
+### La tipografía del aparato es JetBrains Mono, entera
 
-Referencias en el repositorio: `diseno/maqueta-pantalla-principal.html` y
-`diseno/sistema-de-diseno.md`.
+La tabla que había aquí antes —Geist Pixel para el logo, Michroma para
+títulos, Cantata One para el resto, JetBrains Mono para los datos— era del
+cuaderno y **no era lo que dice la maqueta**. Al mirar
+`maqueta-pantalla-principal.html` clase por clase, resulta que casi todo lleva
+`font-mono`: el reloj, la temperatura, los rótulos de sección, las filas de
+recordatorios, los nombres de las apps y el pie. Inter solo está como familia
+por defecto de la página, y Cantata One no aparece en ningún sitio.
 
-### 2. Las tipografías no son las elegidas
+Así que el aparato va entero en JetBrains Mono, en tres pesos: Medium a 16 px
+para rótulos y valores, Regular a 22 px para el texto de las filas, Bold a
+30 px para los titulares y la temperatura, y el reloj como ya estaba, Bold a
+62 px. Inter y Michroma se quedan en la consola web, que es donde la maqueta
+las usa.
 
-El aparato pinta con **DejaVu Sans**, que el propio generador marca como
-MARCADOR DE POSICIÓN. Las elegidas están escritas en el cuaderno y ya están en
-el repositorio, en `firmware/wasm/`, porque la consola web sí las usa:
+Michroma se probó para los titulares y se descartó con una medida: «Teclas y
+combinaciones» a 34 px ocupa 512 px y el panel tiene 480.
 
-| Sitio                        | Elegida        | Fichero en el repo     |
-|------------------------------|----------------|------------------------|
-| Logo nitr0S                  | Geist Pixel    | `GeistPixel.woff2`     |
-| Títulos y textos secundarios | Michroma       | `Michroma.woff2`       |
-| Resto de textos              | Cantata One    | *no está*              |
-| Datos y reloj                | JetBrains Mono | `JetBrainsMono.woff2`  |
+El logotipo lleva fuente propia —`fuente_logo.c`, seis glifos— pero **no es
+Geist Pixel**. La razón está en `firmware/README.md`: su rejilla solo cae en
+píxeles enteros a 26 px y múltiplos, y su cero lleva barra mientras que el del
+resto de la pantalla lleva punto. Es el mismo palo, un peso por encima.
 
-El reloj YA usa JetBrains Mono Bold, porque hubo que generar una fuente nueva
-para él de todas formas. Las demás siguen en DejaVu.
+De paso: pasar de DejaVu a JetBrains Mono **ahorra** 3,7 KB de flash, y el
+texto de las filas bajó de 26 px a 22 px sin perder legibilidad, porque una
+monoespaciada necesita menos cuerpo para el mismo ancho de columna.
 
-El obstáculo es de formato, no de licencia: `herramientas/genfuente` lee
-TrueType y OpenType, y eso son woff2. Hace falta descomprimirlas primero.
+### Los iconos: el problema era el grosor, no el dibujo
 
-### 3. Los iconos son de poca calidad
+`nucleo/iconos.c` pintaba cada trazo dos veces, la segunda desplazada **solo en
+x**. Para una línea vertical eso da dos píxeles de ancho; para una horizontal
+da la misma línea de un píxel, un poco más larga. O sea: el grosor del trazo
+dependía de su dirección, y por eso los dibujos salían con unos lados gordos y
+otros finos. Ahora hay un pincel de 2x2 y todos los trazos miden igual.
 
-Son trazos de línea sobre una caja de 24x24 (`nucleo/iconos.c`), dibujados a
-mano contra los SVG de la maqueta. Se ven, pero no están a la altura. Opciones,
-de menos a más trabajo: redibujarlos con más cuidado sobre la misma rejilla;
-subir la rejilla a 48 y aprovechar que el panel tiene 217 PPI; o pasar a mapas
-de bits y renunciar a que escalen.
+Lo demás vino detrás: la rejilla pasó de 24 a 48 —la celda mide unos 45 px, así
+que a 24 cada unidad caía casi en un píxel y el redondeo se comía los
+detalles—, y se añadió un primitivo de **arco** por el método del punto medio,
+con máscara de octantes. Las ruedas del carro y la esfera del cronómetro eran
+octógonos y ahora son circunferencias; el sol y la nube, que eran una polilínea
+abollada de ocho tramos, son tres lóbulos y un arco, como en el SVG de la
+maqueta.
 
-### 4. Hay texto que se corta
+### Lo que se corta
 
-«GRANADA · ESTACIÓN CENTRAL» no cabe al lado de la fecha y se recorta. El
-renderizador ya le da todo el ancho que la fecha deja libre, así que el
-problema es de contenido y de tamaño de fuente, no de colocación: a 18 px no
-caben las dos cosas en 480 px. El autor dice que «estación central» sobra.
+«GRANADA · ESTACIÓN CENTRAL» ya no existe: es «GRANADA», que es lo que el autor
+dijo que bastaba.
+
+Queda texto que se recorta con elipsis en las filas largas de Tareas y Tests
+—«Entregar la práctica…»—, y **eso se queda así**. El reparto de la fila ya le
+da a la etiqueta todo el ancho que el valor de la derecha no usa; el título
+simplemente no cabe. Una elipsis es la respuesta correcta a eso, no un defecto
+de acabado. El defecto sería recortar algo que sí cabía, y de eso hay una
+prueba (`n0_etiqueta_cabe`).
+
+### Lo único de la maqueta que falta a propósito
+
+La maqueta pone un dibujo de nube a la izquierda de «13°C». No está, y no por
+olvido: el nodo `N0_NODO_TIEMPO` solo lleva dos cadenas, temperatura y cielo, y
+no hay nada que diga qué hay en el cielo de forma que un dibujo pueda elegirse
+sin adivinar. Pintar siempre una nube sería inventarse el dato, que es
+justo lo que esta pantalla no hace. Entra el día que haya cadena de tiempo de
+verdad, con su código, junto con la fila «Tiempo» de la tabla de abajo.
 
 ## Decisiones ya tomadas que conviene no deshacer sin pensarlo
 

@@ -132,8 +132,7 @@ func main() {
 	if *soloRunas != "" {
 		fmt.Fprintf(&b, "// COBERTURA REDUCIDA: solo %q. No sirve para texto libre.\n", *soloRunas)
 	}
-	fmt.Fprintf(&b, "//\n// ESTA FUENTE ES UN MARCADOR DE POSICIÓN, NO UNA PROPUESTA VISUAL.\n")
-	fmt.Fprintf(&b, "// La familia, los pesos y los tamaños son decisiones del autor (brief §12.2)\n")
+	fmt.Fprintf(&b, "//\n// La familia, los pesos y los tamaños son decisiones del autor (brief §12.2)\n")
 	fmt.Fprintf(&b, "// y se cambian regenerando este fichero, sin tocar el renderizador.\n\n")
 	fmt.Fprintf(&b, "#include \"fuente.h\"\n\n")
 

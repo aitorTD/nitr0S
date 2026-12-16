@@ -59,6 +59,12 @@ typedef struct {
     // COBERTURA REDUCIDA (dígitos, dos puntos y guion), así que no sirve para
     // ningún otro texto. Si es nula se usa la del título.
     const n0_fuente_t *f_reloj;
+    // Fuente del LOGOTIPO, y solo de él: la palabra «nitr0S» de la franja de
+    // estado del tablero. Existe porque la marca es lo único de la pantalla
+    // que no es texto corriente, y en la maqueta va en un peso que no se usa
+    // en ningún otro sitio. También tiene COBERTURA REDUCIDA: seis glifos.
+    // Si es nula se usa la del valor, y la marca deja de distinguirse.
+    const n0_fuente_t *f_logo;
 } n0_maqueta_t;
 
 // Ancho de un hueco de la barra de acciones. Las etiquetas se alinean con los

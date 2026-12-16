@@ -11,6 +11,7 @@
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
 #include "../nucleo/render.h"
+#include "../nucleo/iconos.h"
 
 static int fallos = 0;
 static int hechas = 0;
@@ -876,6 +877,55 @@ static void test_etiquetas_caben(void) {
 }
 
 
+// --- Los iconos tienen el mismo grosor en todas las direcciones --------------
+//
+// Esto fija el arreglo del 16-12-2026. Antes el trazo se pintaba dos veces, la
+// segunda desplazada SOLO en x: una línea vertical salía de dos píxeles y una
+// horizontal seguía siendo de uno. El dibujo tenía unos lados gordos y otros
+// finos, y eso era la mitad de «los iconos son de poca calidad».
+//
+// Se mide sobre el icono de tareas, que empieza por una caja: se cuenta el
+// grosor del lado de arriba (horizontal) y el del lado de la izquierda
+// (vertical) y tienen que ser el mismo número.
+static int16_t grosor_vertical(const n0_lienzo_t *l, int16_t x, int16_t y) {
+    int16_t n = 0;
+    while (y + n < l->alto && n0_leer(l, x, (int16_t)(y + n))) n++;
+    return n;
+}
+
+static int16_t grosor_horizontal(const n0_lienzo_t *l, int16_t x, int16_t y) {
+    int16_t n = 0;
+    while (x + n < l->ancho && n0_leer(l, (int16_t)(x + n), y)) n++;
+    return n;
+}
+
+static void test_los_iconos_tienen_un_grosor_solo(void) {
+    enum { LADO = 48 };
+    static uint8_t bits[(LADO / 8) * LADO];
+    n0_lienzo_t l;
+    n0_lienzo_init(&l, bits, LADO, LADO);
+    n0_limpiar(&l);
+    n0_icono(&l, "tareas", (n0_rect_t){0, 0, LADO, LADO}, N0_TINTA);
+
+    // El primer píxel de tinta bajando por el centro: el lado de arriba.
+    int16_t cx = LADO / 2, y = 0;
+    while (y < LADO && !n0_leer(&l, cx, y)) y++;
+    COMPRUEBA(y < LADO, "el icono de tareas no pintó nada en la columna del centro");
+    int16_t arriba = grosor_vertical(&l, cx, y);
+
+    // El primer píxel de tinta yendo hacia la derecha por el centro: el lado
+    // de la izquierda.
+    int16_t cy = LADO / 2, x = 0;
+    while (x < LADO && !n0_leer(&l, x, cy)) x++;
+    COMPRUEBA(x < LADO, "el icono de tareas no pintó nada en la fila del centro");
+    int16_t izquierda = grosor_horizontal(&l, x, cy);
+
+    COMPRUEBA(arriba == izquierda,
+              "el trazo horizontal mide %d y el vertical %d: el grosor no puede "
+              "depender de la dirección", arriba, izquierda);
+    COMPRUEBA(arriba == 2, "el trazo tenía que medir 2 px y mide %d", arriba);
+}
+
 // --- La pantalla principal enseña las ocho del diseño ------------------------
 //
 // El orden de la tabla del registro ES la posición de cada icono en la
@@ -1345,6 +1395,7 @@ int main(void) {
     test_el_texto_no_se_sale();
     test_modo_sin_barra();
     test_presupuesto_de_memoria();
+    test_los_iconos_tienen_un_grosor_solo();
     test_las_ocho_apps_del_diseno();
     test_una_app_prevista_se_abre_y_lo_dice();
     test_tareas_no_ensena_la_compra();

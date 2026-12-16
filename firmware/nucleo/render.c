@@ -373,15 +373,20 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     const n0_fuente_t *fc = m->f_cuerpo;
     const n0_fuente_t *ft = m->f_titulo ? m->f_titulo : m->f_cuerpo;
     const n0_fuente_t *fr = m->f_reloj ? m->f_reloj : ft;
+    const n0_fuente_t *fl = m->f_logo ? m->f_logo : fp;
     const n0_nodo_t *t = &v->nodos[0];
     const int16_t x0 = TAB_MARGEN;
     const int16_t w = (int16_t)(l->ancho - 2 * TAB_MARGEN);
     int16_t y = TAB_MARGEN;
 
     // 1. Franja de estado: marca y estado a la izquierda, batería a la derecha.
-    int16_t base = (int16_t)(y + fp->ascenso);
+    // La marca va en su propia fuente y manda ella en dónde cae la línea
+    // base: es la pieza más alta de la franja, y apoyar el resto en la suya
+    // es lo que hace que «nitr0S · OK» se lea como una sola cosa.
+    int16_t alto_franja = fl->alto_linea > fp->alto_linea ? fl->alto_linea : fp->alto_linea;
+    int16_t base = (int16_t)(y + (fl->ascenso > fp->ascenso ? fl->ascenso : fp->ascenso));
     int16_t cx = x0;
-    if (t->a) cx = (int16_t)(cx + n0_texto_pintar(l, fp, cx, base, t->a, N0_TINTA) + 8);
+    if (t->a) cx = (int16_t)(cx + n0_texto_pintar(l, fl, cx, base, t->a, N0_TINTA) + 8);
     if (t->b) n0_texto_pintar(l, fp, cx, base, t->b, N0_TINTA);
     {
         const char *bat = t->c ? t->c : TAB_SIN_DATO;
@@ -398,7 +403,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
                                              (int16_t)(caja.y + 3), 4, 8}, N0_TINTA);
         }
     }
-    y = (int16_t)(y + fp->alto_linea + 10);
+    y = (int16_t)(y + alto_franja + 10);
 
     // 2. El titular: reloj grande a la izquierda, tiempo y fecha a la derecha.
     //
@@ -422,7 +427,10 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         // bloque daría un salto al llegar la hora de verdad.
         int16_t subida = n0_texto_subida(fr, "0");
         int16_t alto_izq = (int16_t)(subida + (lugar ? 6 + fp->alto_linea : 0));
-        int16_t alto_der = (int16_t)(fc->alto_linea + 2 * fp->alto_linea);
+        // La temperatura va en la fuente del titular, no en la del cuerpo: en
+        // la maqueta es la segunda pieza en tamaño después del reloj, y con la
+        // del cuerpo quedaba al mismo peso que el cielo y la fecha de debajo.
+        int16_t alto_der = (int16_t)(ft->alto_linea + 2 * fp->alto_linea);
         // Las dos columnas se apoyan en la MISMA línea de abajo, y quien manda
         // es la más alta. Es lo que hace que un número enorme y tres renglones
         // pequeños parezcan una sola pieza en vez de dos cosas sueltas.
@@ -442,9 +450,9 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
 
         // Columna derecha: temperatura, cielo y fecha, alineadas a la derecha.
         int16_t yd = (int16_t)(fondo - alto_der);
-        int16_t aw = n0_texto_ancho(fc, temp);
-        n0_texto_pintar(l, fc, (int16_t)(x0 + w - aw), (int16_t)(yd + fc->ascenso), temp, N0_TINTA);
-        yd = (int16_t)(yd + fc->alto_linea);
+        int16_t aw = n0_texto_ancho(ft, temp);
+        n0_texto_pintar(l, ft, (int16_t)(x0 + w - aw), (int16_t)(yd + ft->ascenso), temp, N0_TINTA);
+        yd = (int16_t)(yd + ft->alto_linea);
         aw = n0_texto_ancho(fp, cielo);
         n0_texto_pintar(l, fp, (int16_t)(x0 + w - aw), (int16_t)(yd + fp->ascenso), cielo, N0_TINTA);
         yd = (int16_t)(yd + fp->alto_linea);

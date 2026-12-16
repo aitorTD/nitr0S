@@ -51,20 +51,41 @@ Para regenerar el material de la prueba cruzada, desde `servidor/`:
 NITR0S_FIXTURE=$PWD/../firmware/pruebas/datos go test ./internal/merge/ -run Fixture
 ```
 
-## La tipografía es un marcador de posición
+## La tipografía
 
-`fuente_cuerpo.c` y `fuente_titulo.c` están **generados** por
-`herramientas/genfuente` a partir de DejaVu, y **no son una propuesta visual**:
-la familia, los pesos y los tamaños son decisiones del autor (§12.2). Cambiarlos
-es regenerar esos ficheros, sin tocar el renderizador:
+Desde el 16-12-2026 el aparato va entero en **JetBrains Mono**, que es lo que
+pide la maqueta de la pantalla principal: ahí todo —el reloj, la temperatura,
+los rótulos, las filas de recordatorios y los nombres de las apps— es
+monoespaciada, y hasta entonces el aparato pintaba DejaVu, que era un marcador
+de posición. Inter se queda donde la maqueta la usa de verdad, que es la
+consola web, no el aparato.
+
+| Fichero | Peso | Tamaño | Para qué |
+|---|---|---|---|
+| `fuente_pequena.c` | Medium | 16 px | rótulos, valores de fila, barra de acciones, rejilla |
+| `fuente_cuerpo.c` | Regular | 22 px | el texto de las filas |
+| `fuente_titulo.c` | Bold | 30 px | el titular de cada pantalla y la temperatura |
+| `fuente_reloj.c` | Bold | 62 px | **solo** el reloj del tablero; 13 glifos |
+| `fuente_logo.c` | Bold | 20 px | **solo** la palabra «nitr0S»; 6 glifos |
+
+Los cinco están **generados** por `herramientas/genfuente`, así que cambiar de
+familia o de tamaño es regenerarlos, sin tocar el renderizador:
 
 ```sh
-go run ../herramientas/genfuente -ttf <tu-fuente.ttf> -px 18 \
+go run ../herramientas/genfuente -ttf <tu-fuente.ttf> -px 22 \
   -nombre n0_fuente_cuerpo -salida nucleo/fuente_cuerpo.c
 ```
 
-Cuesta unos 4 KB de flash a 18 px y 6 KB a 26 px, con 119 glifos que incluyen
-la cobertura obligatoria del español: acentos, `ñ`, `¿` y `¡`.
+Cuesta unos 3 KB de flash a 16 px y 6,5 KB a 30 px, con 120 glifos que incluyen
+la cobertura obligatoria del español: acentos, `ñ`, `¿` y `¡`. Las dos de
+cobertura reducida (`-runas`) cuestan 2 KB y 250 bytes.
+
+El logotipo **no** va en Geist Pixel, aunque la maqueta pida una tipografía de
+píxeles ahí. Su rejilla de píxeles cae en 1000/38 unidades por em, así que solo
+sale limpia a 26 px y múltiplos, que a esa altura de la franja de estado es
+demasiado grande; y su cero lleva barra, que choca con el cero con punto del
+resto de la pantalla. La marca va en el mismo palo que todo lo demás, un peso
+por encima, que es lo que la distingue.
 
 ## Lo que el núcleo exige y no se puede saltar
 

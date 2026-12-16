@@ -184,8 +184,8 @@ lo único que pide es que el aviso de copyright viaje con el código.
 
 Con una salvedad que merece una línea y no una nota al pie: **el MIT cubre el
 código del autor, no lo que el repositorio lleva de otros.** Las tipografías
-del móvil son OFL y las de mapa de bits del aparato derivan de DejaVu, así que
-mantienen sus propios términos. El inventario, con qué es cada cosa y qué
+del móvil son OFL y las de mapa de bits del aparato derivan de JetBrains Mono,
+que también es OFL, así que mantienen sus propios términos. El inventario, con qué es cada cosa y qué
 obliga, está en [`TERCEROS.md`](TERCEROS.md).
 
 Ahí está también lo que todavía no ha entrado y no podrá ser MIT: las tablas

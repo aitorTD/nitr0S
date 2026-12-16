@@ -31,18 +31,17 @@ llamándose igual.
 
 ## Tipografías de mapa de bits del aparato
 
-`firmware/nucleo/fuente_cuerpo.c`, `fuente_titulo.c`, `fuente_pequena.c`.
+`firmware/nucleo/fuente_pequena.c`, `fuente_cuerpo.c`, `fuente_titulo.c`,
+`fuente_reloj.c` y `fuente_logo.c`.
 
 Son tablas de glifos de 1 bit generadas por `herramientas/genfuente` a partir
-de **DejaVu Sans** y **DejaVu Sans Bold**, así que son obra derivada y llevan
-los términos de DejaVu —una licencia libre, basada en el copyright de las
-Bitstream Vera, con su propia cláusula de nombre reservado—. La herramienta no
-lo es: es código del autor y es MIT.
+de **JetBrains Mono** —la misma `JetBrainsMono.woff2` de la tabla de arriba, en
+los pesos Regular, Medium y Bold—, así que son obra derivada y les vale la
+OFL 1.1 de la fuente original, con su cláusula de nombre reservado. La
+herramienta no lo es: es código del autor y es MIT.
 
-> Los tres ficheros dicen en su cabecera, en mayúsculas, que son **marcadores
-> de posición**. La familia definitiva es una decisión pendiente del autor
-> (brief §12.2), y se cambia regenerándolos. Cuando se cambie, esta entrada
-> cambia con ella.
+Hasta el 16-12-2026 salían de **DejaVu Sans**, como marcadores de posición.
+Ya no: la familia del aparato está decidida y es la de la maqueta.
 
 ## Fondo
 

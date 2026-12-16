@@ -1,93 +1,132 @@
 #include "iconos.h"
 
-// Un trazo. x0,y0 -> x1,y1 en la rejilla de 0..24. Un trazo con los cuatro
-// valores a -1 cierra la lista.
-typedef struct {
-    int8_t x0, y0, x1, y1;
-} trazo_t;
+// La rejilla es de 48, no de 24.
+//
+// La maqueta define los iconos sobre 24x24, pero la celda de la rejilla mide
+// unos 45 px y el icono poco más de 20: a escala 24 cada unidad caía casi
+// justo en un píxel, así que el redondeo se comía la mitad de los detalles y
+// dos trazos que en la maqueta están a una unidad acababan encima. Con 48 las
+// coordenadas de la maqueta son el doble y hay medio paso de margen, que es
+// justo lo que hacía falta.
+#define REJILLA 48
 
-#define FIN {-1, -1, -1, -1}
+// Una pieza: o un segmento, o un arco de circunferencia.
+//
+// Los arcos existen porque las ruedas del carro y la esfera del cronómetro
+// SON círculos, y aproximarlos con un octógono de segmentos es exactamente lo
+// que hacía que estos dibujos parecieran de peor calidad que los de la
+// maqueta. Un arco también resuelve el sol y la nube, que son tres lóbulos.
+enum { TRAZO, ARCO };
+
+// Octantes de un arco, en el sentido de las agujas del reloj y empezando a
+// las 12. ARC_TODO es la circunferencia entera.
+#define O0 0x01  // 12 -> 1:30
+#define O1 0x02  // 1:30 -> 3
+#define O2 0x04  // 3 -> 4:30
+#define O3 0x08  // 4:30 -> 6
+#define O4 0x10  // 6 -> 7:30
+#define O5 0x20  // 7:30 -> 9
+#define O6 0x40  // 9 -> 10:30
+#define O7 0x80  // 10:30 -> 12
+#define ARC_TODO 0xFF
+
+// Todas las coordenadas de la rejilla son positivas y ninguna pasa de 48, y
+// la máscara de octantes llega a 255, así que los cuatro campos son sin signo.
+typedef struct {
+    uint8_t tipo;
+    uint8_t a, b, c, d;  // TRAZO: x0,y0,x1,y1. ARCO: cx,cy,radio,octantes
+} pieza_t;
+
+#define FIN {0xFF, 0, 0, 0, 0}
+#define L(x0, y0, x1, y1) {TRAZO, (x0), (y0), (x1), (y1)}
+#define A(cx, cy, r, oct) {ARCO, (cx), (cy), (r), (oct)}
 
 // Un rectángulo son cuatro trazos. El macro existe para que la tabla se lea
 // como lo que dibuja y no como dieciséis números seguidos.
-#define CAJA(x, y, w, h)                              \
-    {(x), (y), (int8_t)((x) + (w)), (y)},             \
-    {(int8_t)((x) + (w)), (y), (int8_t)((x) + (w)), (int8_t)((y) + (h))}, \
-    {(int8_t)((x) + (w)), (int8_t)((y) + (h)), (x), (int8_t)((y) + (h))}, \
-    {(x), (int8_t)((y) + (h)), (x), (y)}
+#define CAJA(x, y, w, h)                                                     \
+    L((x), (y), (uint8_t)((x) + (w)), (y)),                                  \
+    L((uint8_t)((x) + (w)), (y), (uint8_t)((x) + (w)), (uint8_t)((y) + (h))), \
+    L((uint8_t)((x) + (w)), (uint8_t)((y) + (h)), (x), (uint8_t)((y) + (h))), \
+    L((x), (uint8_t)((y) + (h)), (x), (y))
 
-// Birrete: lo que la maqueta pone en Tests UNED.
-static const trazo_t ico_tests[] = {
-    {2, 8, 12, 3}, {12, 3, 22, 8}, {22, 8, 12, 13}, {12, 13, 2, 8},
-    {6, 10, 6, 17}, {6, 17, 12, 19}, {12, 19, 18, 17}, {18, 17, 18, 10},
-    {22, 8, 22, 15},
+// Birrete. La maqueta: el rombo, el cuenco de debajo y la borla a la derecha.
+static const pieza_t ico_tests[] = {
+    L(4, 16, 24, 6), L(24, 6, 44, 16), L(44, 16, 24, 26), L(24, 26, 4, 16),
+    L(12, 21, 12, 33), L(12, 33, 24, 38), L(24, 38, 36, 33), L(36, 33, 36, 21),
+    L(44, 16, 44, 30),
     FIN,
 };
 
-// Carro de la compra.
-static const trazo_t ico_listas[] = {
-    {2, 3, 5, 3}, {5, 3, 8, 14}, {8, 14, 19, 14}, {19, 14, 21, 6}, {21, 6, 6, 6},
-    CAJA(6, 17, 3, 3), CAJA(16, 17, 3, 3),
+// Carro de la compra. Las ruedas son círculos, no cuadraditos.
+static const pieza_t ico_listas[] = {
+    L(4, 6, 11, 6), L(11, 6, 15, 28), L(15, 28, 38, 28), L(38, 28, 42, 12), L(42, 12, 12, 12),
+    A(16, 41, 4, ARC_TODO), A(36, 41, 4, ARC_TODO),
     FIN,
 };
 
 // Casilla marcada.
-static const trazo_t ico_tareas[] = {
-    CAJA(4, 4, 16, 16),
-    {8, 12, 11, 15}, {11, 15, 16, 9},
+static const pieza_t ico_tareas[] = {
+    CAJA(8, 8, 32, 32),
+    L(16, 24, 21, 29), L(21, 29, 32, 18),
     FIN,
 };
 
-// Periódico doblado.
-static const trazo_t ico_noticias[] = {
-    {4, 6, 20, 6}, {20, 6, 20, 20}, {20, 20, 4, 20}, {4, 20, 2, 18},
-    {2, 18, 2, 4}, {2, 4, 18, 4}, {18, 4, 18, 6},
-    {7, 9, 11, 9}, {7, 13, 17, 13}, {7, 16, 13, 16},
+// Periódico doblado: la hoja de delante y el canto de la de detrás.
+static const pieza_t ico_noticias[] = {
+    L(8, 12, 36, 12), L(36, 12, 40, 16), L(40, 16, 40, 36), L(40, 36, 36, 40), L(36, 40, 8, 40),
+    L(8, 40, 4, 36), L(4, 36, 4, 12), L(4, 12, 8, 8), L(8, 8, 36, 8),
+    L(14, 18, 22, 18), L(14, 26, 34, 26), L(14, 32, 26, 32),
     FIN,
 };
 
 // Calendario.
-static const trazo_t ico_horario[] = {
-    CAJA(3, 4, 18, 17),
-    {3, 9, 21, 9},
-    {8, 2, 8, 6}, {16, 2, 16, 6},
-    {8, 13, 8, 15}, {12, 13, 12, 15}, {16, 13, 16, 15},
-    {8, 17, 8, 19}, {12, 17, 12, 19},
+static const pieza_t ico_horario[] = {
+    CAJA(6, 8, 36, 34),
+    L(6, 18, 42, 18),
+    L(16, 4, 16, 12), L(32, 4, 32, 12),
+    L(16, 26, 16, 30), L(24, 26, 24, 30), L(32, 26, 32, 30),
+    L(16, 34, 16, 38), L(24, 34, 24, 38),
     FIN,
 };
 
-// Sol tras nube.
-static const trazo_t ico_clima[] = {
-    {12, 2, 12, 5}, {5, 5, 7, 7}, {20, 12, 22, 12}, {19, 5, 17, 7},
-    {15, 8, 11, 10},
-    {7, 19, 17, 19}, {17, 19, 20, 16}, {20, 16, 18, 12}, {18, 12, 14, 11},
-    {14, 11, 10, 12}, {10, 12, 8, 15}, {8, 15, 5, 16}, {5, 16, 4, 18}, {4, 18, 7, 19},
+// Sol tras nube. Es el único que había que rehacer entero: la nube de antes
+// era una polilínea de ocho tramos que a este tamaño salía abollada, y los
+// rayos del sol estaban donde no toca. Ahora son los tres lóbulos y el arco
+// de la maqueta, cada uno con los octantes que se ven.
+static const pieza_t ico_clima[] = {
+    // El sol: solo la parte que asoma por encima de la nube, y cuatro rayos.
+    A(26, 26, 10, O6 | O7 | O0),
+    L(24, 4, 24, 8), L(10, 10, 13, 13), L(38, 10, 35, 13), L(40, 24, 44, 24),
+    // La nube: lóbulo izquierdo, lóbulo de arriba, lóbulo derecho y la base.
+    A(14, 30, 8, O4 | O5 | O6 | O7),
+    A(23, 21, 9, O6 | O7 | O0 | O1),
+    A(33, 29, 9, O0 | O1 | O2 | O3),
+    L(14, 38, 34, 38),
     FIN,
 };
 
 // Deslizadores: los ajustes.
-static const trazo_t ico_estado[] = {
-    {4, 20, 4, 14}, {4, 10, 4, 4},
-    {12, 20, 12, 12}, {12, 8, 12, 4},
-    {20, 20, 20, 16}, {20, 12, 20, 4},
-    CAJA(2, 10, 4, 4), CAJA(10, 8, 4, 4), CAJA(18, 12, 4, 4),
+static const pieza_t ico_estado[] = {
+    L(8, 40, 8, 28), L(8, 20, 8, 8),
+    L(24, 40, 24, 24), L(24, 16, 24, 8),
+    L(40, 40, 40, 32), L(40, 24, 40, 8),
+    CAJA(4, 20, 8, 8), CAJA(20, 16, 8, 8), CAJA(36, 24, 8, 8),
     FIN,
 };
 
-// Cronómetro.
-static const trazo_t ico_pomodoro[] = {
-    {12, 5, 18, 8}, {18, 8, 20, 14}, {20, 14, 17, 19}, {17, 19, 11, 21},
-    {11, 21, 6, 18}, {6, 18, 4, 12}, {4, 12, 7, 7}, {7, 7, 12, 5},
-    {12, 9, 12, 13}, {12, 13, 15, 15},
-    {10, 2, 14, 2}, {12, 2, 12, 5},
-    {19, 6, 21, 8},
+// Cronómetro: la esfera es una circunferencia de verdad.
+static const pieza_t ico_pomodoro[] = {
+    A(24, 27, 16, ARC_TODO),
+    L(24, 18, 24, 27), L(24, 27, 30, 31),
+    L(20, 4, 28, 4), L(24, 4, 24, 11),
+    L(38, 12, 42, 16),
     FIN,
 };
 
 // El genérico: cuadrado con la esquina doblada.
-static const trazo_t ico_generico[] = {
-    {4, 3, 15, 3}, {15, 3, 20, 8}, {20, 8, 20, 21}, {20, 21, 4, 21}, {4, 21, 4, 3},
-    {15, 3, 15, 8}, {15, 8, 20, 8},
+static const pieza_t ico_generico[] = {
+    L(8, 6, 30, 6), L(30, 6, 40, 16), L(40, 16, 40, 42), L(40, 42, 8, 42), L(8, 42, 8, 6),
+    L(30, 6, 30, 16), L(30, 16, 40, 16),
     FIN,
 };
 
@@ -96,7 +135,7 @@ static int mismo(const char *a, const char *b) {
     return *a == 0 && *b == 0;
 }
 
-static const trazo_t *dibujo(const char *id) {
+static const pieza_t *dibujo(const char *id) {
     if (!id) return ico_generico;
     if (mismo(id, "tests")) return ico_tests;
     if (mismo(id, "listas")) return ico_listas;
@@ -109,22 +148,75 @@ static const trazo_t *dibujo(const char *id) {
     return ico_generico;
 }
 
+// Dónde cae una coordenada de la rejilla dentro de la caja.
+static int16_t en(int16_t origen, uint8_t u, int16_t lado) {
+    return (int16_t)(origen + (u * lado + REJILLA / 2) / REJILLA);
+}
+
+// El trazo de 2 px, que es el arreglo de fondo de todo esto.
+//
+// Antes se pintaba la línea dos veces, la segunda desplazada SOLO en x. Para
+// una línea vertical eso da dos píxeles de ancho, pero para una horizontal da
+// la misma línea de un píxel un poco más larga: el grosor dependía de la
+// dirección del trazo, y por eso los dibujos salían con unos lados gordos y
+// otros finos. El pincel de 2x2 pinta igual en todas las direcciones.
+static void brocha(n0_lienzo_t *l, int16_t x, int16_t y, uint8_t tinta) {
+    n0_punto(l, x, y, tinta);
+    n0_punto(l, (int16_t)(x + 1), y, tinta);
+    n0_punto(l, x, (int16_t)(y + 1), tinta);
+    n0_punto(l, (int16_t)(x + 1), (int16_t)(y + 1), tinta);
+}
+
+static void trazo(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t tinta) {
+    n0_linea(l, x0, y0, x1, y1, tinta);
+    n0_linea(l, (int16_t)(x0 + 1), y0, (int16_t)(x1 + 1), y1, tinta);
+    n0_linea(l, x0, (int16_t)(y0 + 1), x1, (int16_t)(y1 + 1), tinta);
+    n0_linea(l, (int16_t)(x0 + 1), (int16_t)(y0 + 1), (int16_t)(x1 + 1), (int16_t)(y1 + 1), tinta);
+}
+
+// Arco por el método del punto medio, entero y sin raíces. Cada paso da los
+// ocho puntos simétricos; el octante de cada uno está fijado por el signo y
+// por si manda x o y, así que filtrar por máscara es gratis.
+static void arco(n0_lienzo_t *l, int16_t cx, int16_t cy, int16_t r, uint8_t oct, uint8_t tinta) {
+    if (r <= 0) return;
+    int16_t x = 0, y = r;
+    int16_t d = (int16_t)(1 - r);
+    while (x <= y) {
+        if (oct & O0) brocha(l, (int16_t)(cx + x), (int16_t)(cy - y), tinta);
+        if (oct & O1) brocha(l, (int16_t)(cx + y), (int16_t)(cy - x), tinta);
+        if (oct & O2) brocha(l, (int16_t)(cx + y), (int16_t)(cy + x), tinta);
+        if (oct & O3) brocha(l, (int16_t)(cx + x), (int16_t)(cy + y), tinta);
+        if (oct & O4) brocha(l, (int16_t)(cx - x), (int16_t)(cy + y), tinta);
+        if (oct & O5) brocha(l, (int16_t)(cx - y), (int16_t)(cy + x), tinta);
+        if (oct & O6) brocha(l, (int16_t)(cx - y), (int16_t)(cy - x), tinta);
+        if (oct & O7) brocha(l, (int16_t)(cx - x), (int16_t)(cy - y), tinta);
+        if (d < 0) {
+            d = (int16_t)(d + 2 * x + 3);
+        } else {
+            d = (int16_t)(d + 2 * (x - y) + 5);
+            y--;
+        }
+        x++;
+    }
+}
+
 void n0_icono(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta) {
     if (caja.w <= 0 || caja.h <= 0) return;
-    int16_t lado = caja.w < caja.h ? caja.w : caja.h;
+    // El pincel es de 2 px y pinta hacia abajo y a la derecha, así que el
+    // dibujo ocupa un píxel más de lo que dice la rejilla. Restarlo aquí es
+    // lo que mantiene el icono centrado en su celda.
+    int16_t lado = (int16_t)((caja.w < caja.h ? caja.w : caja.h) - 1);
+    if (lado <= 0) return;
     int16_t ox = (int16_t)(caja.x + (caja.w - lado) / 2);
     int16_t oy = (int16_t)(caja.y + (caja.h - lado) / 2);
-    const trazo_t *t = dibujo(id);
-    for (; t->x0 >= 0; t++) {
-        // Redondeo al centro del píxel: sin el +12 los trazos de la mitad
-        // derecha se van medio píxel a la izquierda y el dibujo pierde simetría.
-        int16_t x0 = (int16_t)(ox + (t->x0 * lado + 12) / 24);
-        int16_t y0 = (int16_t)(oy + (t->y0 * lado + 12) / 24);
-        int16_t x1 = (int16_t)(ox + (t->x1 * lado + 12) / 24);
-        int16_t y1 = (int16_t)(oy + (t->y1 * lado + 12) / 24);
-        n0_linea(l, x0, y0, x1, y1, tinta);
-        // Segundo pase desplazado: el panel no tiene grises y un trazo de un
-        // píxel a 217 PPI casi no se ve (brief §12.1, nada fino importante).
-        n0_linea(l, (int16_t)(x0 + 1), y0, (int16_t)(x1 + 1), y1, tinta);
+    for (const pieza_t *p = dibujo(id); p->tipo != 0xFF; p++) {
+        if (p->tipo == TRAZO) {
+            trazo(l, en(ox, p->a, lado), en(oy, p->b, lado),
+                  en(ox, p->c, lado), en(oy, p->d, lado), tinta);
+        } else {
+            // El radio se escala igual que una coordenada, pero sin origen.
+            int16_t r = (int16_t)((p->c * lado + REJILLA / 2) / REJILLA);
+            arco(l, en(ox, p->a, lado), en(oy, p->b, lado), r, p->d, tinta);
+        }
     }
 }
