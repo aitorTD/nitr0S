@@ -29,3 +29,4 @@ provision.json
 /firmware/esp32/*/sdkconfig
 /firmware/esp32/*/sdkconfig.old
 /firmware/esp32/*/dependencies.lock
+firmware/nitr0transponer

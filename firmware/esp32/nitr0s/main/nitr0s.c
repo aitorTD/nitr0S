@@ -22,6 +22,7 @@
 #include "botones.h"
 #include "consolapantalla.h"
 #include "driver/usb_serial_jtag.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -131,9 +132,10 @@ static bool sincronizar_ahora(void) {
         // cero el aparato no se cuelga hoy, se cuelga el día que el servidor
         // mande una cadena de certificados un poco más larga. Es el número
         // que hay que mirar antes de añadir cualquier estática nueva.
-        ESP_LOGI(ETQ, "montón: %u libres, mínimo histórico %u",
+        ESP_LOGI(ETQ, "montón: %u libres, mínimo histórico %u, hueco mayor %u",
                  (unsigned)esp_get_free_heap_size(),
-                 (unsigned)esp_get_minimum_free_heap_size());
+                 (unsigned)esp_get_minimum_free_heap_size(),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
         if (ok) {
             S.ciclos_ok++;
             ajustes_fijar_marca(S.sinc.enviado_bytes);
@@ -206,11 +208,40 @@ static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
 // directo y deja fantasmas; el completo pasa cada píxel por negro y blanco y
 // los limpia, pero tarda del orden de un segundo. Ocho es el compromiso: se
 // navega fluido y la limpieza se nota poco porque llega cuando ya hay restos.
+// EL LIENZO SE RESERVA AL ARRANCAR Y NO SE SUELTA.
+//
+// Antes se pedía y se soltaba en cada pintado. Eso funcionó hasta que no:
+// el 16-12-2026 el aparato dijo «sin memoria para el lienzo (48 000 B, libres
+// 95 148)». Sobraba memoria y aun así no cabía, porque lo que hace falta son
+// 48 000 bytes SEGUIDOS y el montón llevaba horas con la radio y el TLS
+// entrando y saliendo. Un hueco grande solo está garantizado una vez: nada más
+// arrancar, antes de que se levante nada.
+//
+// El precio es que durante la sincronización hay 48 KB menos. Por eso la línea
+// del «mínimo histórico» que imprime el ciclo de sincronización pasa a ser el
+// número a vigilar, y por eso ahora también se imprime EL HUECO MÁS GRANDE,
+// que es el que decide de verdad si una reserva cabe.
+static uint8_t *g_lienzo;
+
+static void reservar_lienzo(void) {
+    g_lienzo = heap_caps_malloc(PANEL_BYTES, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    if (g_lienzo)
+        ESP_LOGI(ETQ, "lienzo reservado: %d B (libres %u, hueco mayor %u)",
+                 (int)PANEL_BYTES, (unsigned)esp_get_free_heap_size(),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+    else
+        ESP_LOGE(ETQ, "no cabe el lienzo ni recién arrancado (%d B, hueco mayor %u)",
+                 (int)PANEL_BYTES,
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+}
+
 static void pintar(pinta_t modo) {
-    uint8_t *bits = malloc(PANEL_BYTES);
+    // Si la reserva del arranque falló se intenta igual: es peor no pintar.
+    uint8_t *bits = g_lienzo ? g_lienzo : malloc(PANEL_BYTES);
     if (!bits) {
-        ESP_LOGE(ETQ, "sin memoria para el lienzo (%d B, libres %u)", (int)PANEL_BYTES,
-                 (unsigned)esp_get_free_heap_size());
+        ESP_LOGE(ETQ, "sin memoria para el lienzo (%d B, libres %u, hueco mayor %u)",
+                 (int)PANEL_BYTES, (unsigned)esp_get_free_heap_size(),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
         return;
     }
     n0_lienzo_t lz;
@@ -253,7 +284,7 @@ static void pintar(pinta_t modo) {
         consola_pantalla(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         consola_pantalla_base64(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     }
-    free(bits);
+    if (bits != g_lienzo) free(bits);
 }
 
 // --- Arranque ----------------------------------------------------------------
@@ -265,6 +296,11 @@ void app_main(void) {
     n0_causa_t causa = sueno_causa();
     ESP_LOGI(ETQ, "arranque: %s, %u B de montón", n0_causa_str(causa),
              (unsigned)esp_get_free_heap_size());
+
+    // 1a. El lienzo, antes que nada. Es la reserva más grande del firmware y
+    //     la única que necesita un hueco seguido de 48 KB; pedirla ahora es la
+    //     única forma de que esté garantizada.
+    reservar_lienzo();
 
     // 1b. El selector de firmware. Va aquí, lo primero que se mira después de
     //     la contabilidad, porque su razón de ser es sacarte de un firmware
