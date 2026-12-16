@@ -316,6 +316,52 @@ refresco completo en cada tecla, escribir sería inviable.
 > la calle. «Se ve fluido» y «tarda X ms» no son la misma frase, y el diseño
 > de la interfaz necesita la segunda.
 
+## La consecuencia de la transposición, que no es evidente
+
+**F-40. La ventana parcial sirve para franjas verticales, no para filas de
+menú.** Es consecuencia directa de F-35, y conviene tenerla escrita porque la
+intuición dice justo lo contrario.
+
+El panel está montado **girado** respecto a cómo usamos el aparato. Una línea
+del panel —un *gate*— es una **columna** del lienzo en vertical, no una fila.
+Así que una fila de menú, que es una banda horizontal de ancho completo:
+
+* **toca los 480 gates**, o sea que el barrido de la forma de onda los recorre
+  todos igual que si se refrescara la pantalla entera;
+* **toca las 600 líneas del panel**, así que tampoco se puede ahorrar SPI
+  saltándose líneas: todas contienen parte de la banda.
+
+O sea que **refrescar «solo el elemento seleccionado» no ahorra casi nada en
+vertical**, aunque en el mismo panel apaisado ahorraría mucho. Lo que sí
+estrecharía el barrido es una franja **vertical** estrecha, y una fila de menú
+es exactamente lo contrario.
+
+> Esto no dice que la ventana `PTL` sobre: hace falta igual, porque sin ella el
+> barrido rápido no revela nada (F-38). Dice que **estrecharla a la selección
+> no es la palanca** que parece.
+
+**F-41. Dónde se va el tiempo de un refresco rápido: pendiente de medir.** Hay
+dos sospechosos y llevan a arreglos opuestos, así que elegir sin medir sería
+adivinar:
+
+* **La forma de onda** del barrido rápido.
+* **El SPI**: dos subidas de plano completo por refresco (F-38b), que a los
+  10 MHz de fábrica son 60 000 bytes × 2.
+
+El firmware escribe el desglose por consola en cada refresco rápido
+(`refresco rápido: N ms onda + N+N ms planos`). Falta leerlo en el aparato.
+
+> El reloj de 10 MHz **no es nuestro**: es el que trae el perfil de fábrica de
+> esta placa, recuperado de su imagen. El controlador está especificado hasta
+> 20 MHz, así que subirlo es una posibilidad real si los planos resultan ser lo
+> caro — pero es desviarse de lo que hace el fabricante, y eso en este panel ya
+> nos ha costado dos tardes. Primero la medida.
+
+> **Nota al margen, por cómo empezó el error de los botones.** El mismo fichero
+> de perfiles de FreeInk marca el X4 **Classic** como `DigitalButtons` y el
+> *otro* X4 —el de ESP32-C3 con SSD1677— como `XteinkAdcLadder`. La escalera de
+> resistencias existe de verdad: en otra placa.
+
 ## Energía y comportamiento de fábrica
 
 | | Hecho | Valor |

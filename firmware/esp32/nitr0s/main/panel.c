@@ -443,8 +443,10 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits) {
     // anterior al terminar (ver plano_viejo_al_dia). El controlador necesita
     // ese plano para saber qué píxeles cambian, así que el primer pintado
     // TIENE que ser completo y esta función no sirve para el primero.
+    int64_t t_spi = esp_timer_get_time();
     if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
     if (!volcar_imagen(bits)) return PANEL_SIN_BUS;
+    int64_t ms_plano_nuevo = (esp_timer_get_time() - t_spi) / 1000;
 
     const uint8_t cdi[] = {CDI_RAPIDO};
     if (!orden_con(CMD_CDI, cdi, sizeof(cdi))) return PANEL_SIN_BUS;
@@ -488,14 +490,28 @@ panel_err_t panel_pintar_rapido(const uint8_t *bits) {
     if (!ocupado_empezar(500))
         ESP_LOGW(ETQ, "el panel no cogió la línea de ocupado tras el refresco rápido");
     if (!ocupado_esperar()) return PANEL_COLGADO;
-    ESP_LOGI(ETQ, "refresco rápido en %d ms",
-             (int)((esp_timer_get_time() - t0) / 1000));
+    int64_t ms_onda = (esp_timer_get_time() - t0) / 1000;
 
     orden(CMD_PTOUT);
 
     // Igual que en el completo, y por la misma razón: el próximo rápido
     // compara contra esto.
+    int64_t t_viejo = esp_timer_get_time();
     if (!plano_viejo_al_dia(bits)) return PANEL_SIN_BUS;
+    int64_t ms_plano_viejo = (esp_timer_get_time() - t_viejo) / 1000;
+
+    // EL DESGLOSE, y está aquí para contestar una pregunta concreta: si lo que
+    // queda por arreglar es la FORMA DE ONDA o el SPI. Son dos arreglos
+    // distintos y opuestos, y ahora mismo elegir sería adivinar.
+    //
+    //   onda alta, planos bajos  -> atacar la forma de onda (ventana parcial,
+    //       y en este panel eso solo sirve para franjas VERTICALES estrechas,
+    //       porque un gate es una columna del lienzo, no una fila)
+    //   planos altos, onda baja  -> atacar el SPI: subir el reloj de los
+    //       10 MHz de fábrica, o mandar solo lo que cambia
+    ESP_LOGI(ETQ, "refresco rápido: %d ms onda + %d+%d ms planos = %d ms",
+             (int)ms_onda, (int)ms_plano_nuevo, (int)ms_plano_viejo,
+             (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
 
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;
     ocupado_esperar();
