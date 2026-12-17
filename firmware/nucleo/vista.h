@@ -116,6 +116,13 @@ typedef struct {
     uint8_t marca;        // n0_marca_t, en N0_NODO_FILA
     uint8_t modo;         // n0_lista_modo_t, en N0_NODO_LISTA
     uint8_t accion;       // n0_accion_t, en N0_NODO_ACCION
+    // Si está entrando corriente, en N0_NODO_TABLERO. Es un campo propio y no
+    // un valor escondido en otro: los cuatro uint8_t de arriba ocupaban cuatro
+    // bytes y el relleno hasta el primer int16_t se comía el quinto, así que
+    // este no agranda el nodo ni un byte. Reaprovechar `marca` habría costado
+    // lo mismo y habría dejado el acoplamiento escondido del que avisa el
+    // comentario de abajo.
+    uint8_t cargando;
     int16_t hijo;         // índice del primer hijo, -1 si no hay
     int16_t hermano;      // índice del siguiente hermano, -1 si no hay
     int16_t sel;          // índice seleccionado, en lista y pregunta
@@ -185,7 +192,7 @@ int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
 // pintaba llena en cuanto hubiera cualquier lectura, y una pila llena con un
 // «12%» al lado es peor que no pintar nada. Sin llamar a esto, la pila sale
 // vacía, que es lo que dice «no lo sé».
-void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct);
+void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct, bool cargando);
 
 int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
                        const char *lugar, const char *fecha);

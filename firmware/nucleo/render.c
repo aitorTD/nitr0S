@@ -355,6 +355,11 @@ static void bloque_centrado(n0_lienzo_t *l, const n0_maqueta_t *m, int16_t y0, i
 #define TAB_MARGEN 16
 #define TAB_SIN_DATO "—"
 
+// La fuente del porcentaje de batería. Va aquí y no en la maqueta porque no
+// es una decisión de maqueta: el tablero tiene un diseño y es el mismo en las
+// tres: la pila se lee de un vistazo o no sirve de nada.
+extern const n0_fuente_t n0_fuente_pila;
+
 static void linea_punteada(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, int16_t paso) {
     for (int16_t i = 0; i < w; i += paso) {
         int16_t t = (int16_t)(w - i < paso / 2 ? w - i : paso / 2);
@@ -586,11 +591,46 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     if (t->a) cx = (int16_t)(cx + n0_texto_pintar(l, fl, cx, base, t->a, N0_TINTA) + 8);
     if (t->b) n0_texto_pintar(l, fp, cx, base, t->b, N0_TINTA);
     {
+        // EL PORCENTAJE VA EN NEGRITA Y A 20 px, no en la fuente pequeña.
+        //
+        // A 16 px y peso medio se leía fino: es un dato de una sola ojeada,
+        // puesto en la esquina y rodeado de blanco, y a esa distancia un trazo
+        // de un píxel en tinta electrónica se pierde. En negrita de 20 px
+        // además empareja con el logotipo del otro extremo de la franja, que
+        // es la otra cosa que se mira sin leer.
+        //
+        // La fuente solo lleva dígitos y el signo de tanto por ciento. El
+        // guion de «no lo sé» no está en ella, así que ese sigue yendo en la
+        // pequeña: no es un dato, es la ausencia de uno, y no tiene por qué
+        // pesar lo mismo.
         const char *bat = t->c ? t->c : TAB_SIN_DATO;
+        const n0_fuente_t *fb = t->c ? &n0_fuente_pila : fp;
         int16_t pilas_w = 30;
-        int16_t aw = n0_texto_ancho(fp, bat);
-        n0_texto_pintar(l, fp, (int16_t)(x0 + w - pilas_w - 6 - aw), base, bat, N0_TINTA);
+        int16_t aw = n0_texto_ancho(fb, bat);
         n0_rect_t caja = {(int16_t)(x0 + w - pilas_w), (int16_t)(base - 12), pilas_w, 14};
+
+        // EL RAYO DE CARGANDO, a la izquierda de la pila.
+        //
+        // Va fuera de la caja y no dentro, que es donde lo pintan los
+        // teléfonos: dentro tendría que ir encima de las barritas, y en un
+        // panel de un bit eso no son dos cosas superpuestas, es una mancha.
+        // Fuera se lee de un vistazo que hay dos datos, cuánto queda y que
+        // está entrando corriente.
+        int16_t hueco_rayo = 0;
+        if (t->cargando) {
+            static const uint8_t RAYO[14] = {0x06, 0x0C, 0x18, 0x30, 0x7E, 0x7C,
+                                             0x18, 0x30, 0x60, 0x40, 0x00, 0x00,
+                                             0x00, 0x00};
+            int16_t rx = (int16_t)(caja.x - 11), ry = (int16_t)(caja.y);
+            for (int16_t fy = 0; fy < 10; fy++)
+                for (int16_t fx = 0; fx < 7; fx++)
+                    if (RAYO[fy] & (0x40 >> fx))
+                        n0_punto(l, (int16_t)(rx + fx), (int16_t)(ry + fy + 2), N0_TINTA);
+            hueco_rayo = 13;
+        }
+
+        n0_texto_pintar(l, fb, (int16_t)(x0 + w - pilas_w - 6 - hueco_rayo - aw),
+                        (int16_t)(base), bat, N0_TINTA);
         n0_rect_borde(l, caja, N0_TINTA);
         // Sin medida de batería no se pintan barritas: una caja vacía dice
         // «no lo sé», y cuatro barritas llenas dirían «lleno», que es mentira.

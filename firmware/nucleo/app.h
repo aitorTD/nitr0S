@@ -199,7 +199,11 @@ typedef struct {
     n0_err_t (*texto_fijar)(n0_ctx_t *, uint32_t ds, n0_id_t id, const char *texto);
     n0_err_t (*sync_estado)(n0_ctx_t *, n0_sync_estado_t *out);
     n0_err_t (*sync_forzar)(n0_ctx_t *);
-    n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv);
+    // `cargando` puede ser NULL si a quien pregunta le da igual. Va en este
+    // servicio y no en otro porque son el mismo dato mirado dos veces: un
+    // porcentaje que sube no se distingue de uno que baja sin saber si hay
+    // cable, y quien pinta la pila necesita los dos a la vez o pinta mentiras.
+    n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv, bool *cargando);
     n0_err_t (*reloj_estado)(n0_ctx_t *, n0_reloj_estado_t *out);
     n0_err_t (*diag)(n0_ctx_t *, const char **ultimo_fallo, uint32_t *reinicios);
     // Calibrar la pantalla: descargar la tinta residual que deja ver

@@ -231,10 +231,13 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
     // salir en la barra del aparato, porque las producen las teclas del canto
     // y la barra son las cuatro de abajo.
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
-    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    // Las dos laterales. No se pintan en la barra —la barra son los cuatro de
+    // abajo—, pero se declaran: es lo que lee la consola web, y es lo que hace
+    // que un mapa de teclas cambiado las siga encontrando.
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR,
               e->marcas[e->sel] == N0_MARCA_HECHO ? "Desmarcar" : "Marcar");
     n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Apuntar");

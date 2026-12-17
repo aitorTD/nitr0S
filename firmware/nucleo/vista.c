@@ -68,12 +68,13 @@ int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
     return i;
 }
 
-void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct) {
+void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct, bool cargando) {
     if (tablero < 0 || tablero >= v->n) return;
     if (v->nodos[tablero].tipo != N0_NODO_TABLERO) return;
     if (pct < 0) pct = -1;
     if (pct > 100) pct = 100;
     v->nodos[tablero].sel = pct;
+    v->nodos[tablero].cargando = cargando ? 1 : 0;
 }
 
 int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,

@@ -196,12 +196,14 @@ static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
     if (n == 0) return N0_OK;
     int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
 
-    // EL INICIO ES UNA REJILLA, Y SE MUEVE COMO UNA REJILLA. Arriba y abajo
-    // saltan una FILA entera; izquierda y derecha, una celda. Antes solo había
-    // arriba y abajo y movían de una en una por una lista plana, así que las
-    // dos teclas laterales —que son las que hacen izquierda y derecha— no
-    // hacían absolutamente nada en la pantalla de inicio. Parecían rotas, y a
-    // efectos de quien las pulsa lo estaban.
+    // EL INICIO ES UNA REJILLA, Y SE MUEVE COMO UNA REJILLA. Izquierda y
+    // derecha —la fila de abajo— van de celda en celda; las dos laterales
+    // saltan una FILA entera, que es lo que evita tener que recorrer las ocho
+    // apps para llegar a la última.
+    //
+    // Es el mismo reparto que en una lista: el pulgar va cosa por cosa y el
+    // canto da el salto grande. Lo único que cambia es cuánto mide el salto,
+    // porque aquí una «página» es una fila.
     //
     // Los topes se calculan sobre la celda que se pide, no sobre el índice
     // suelto: bajar desde una fila incompleta lleva a la última app que haya,
@@ -383,9 +385,10 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     static char bateria[12];
     const char *bat = NULL;
     int16_t nivel = -1;
+    bool cargando = false;
     if (l->sv && l->sv->bateria) {
         int pct = 0, mv = 0;
-        if (l->sv->bateria(&l->propio, &pct, &mv) == N0_OK) {
+        if (l->sv->bateria(&l->propio, &pct, &mv, &cargando) == N0_OK) {
             if (pct < 0) pct = 0;
             if (pct > 100) pct = 100;
             snprintf(bateria, sizeof(bateria), "%d%%", pct);
@@ -395,7 +398,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     }
 
     int16_t t = n0_tablero(v, "nitr0S", NULL, bat, NULL);
-    n0_tablero_nivel(v, t, nivel);
+    n0_tablero_nivel(v, t, nivel, cargando);
     n0_reloj_vista(v, t, NULL, NULL, NULL);
     n0_tiempo(v, t, NULL, NULL);
     n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
@@ -421,10 +424,10 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     // barra: son el contrato con la consola web y con el validador, que no
     // deja pasar una pantalla sin salida.
     int16_t b = n0_barra(v, t);
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
-    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Anterior");
+    n0_accion(v, b, N0_ACT_DERECHA, "Siguiente");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Fila -");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Fila +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
     n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
 }

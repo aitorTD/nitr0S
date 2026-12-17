@@ -115,10 +115,11 @@ static n0_err_t sync_forzar(n0_ctx_t *c) {
     return N0_OK;
 }
 
-static n0_err_t bateria(n0_ctx_t *c, int *pct, int *mv) {
+static n0_err_t bateria(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
     if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
     *pct = 72;
     *mv = 3894;
+    if (cargando) *cargando = true;
     return N0_OK;
 }
 

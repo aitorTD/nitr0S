@@ -84,16 +84,16 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 
     switch (e->vista) {
         case VISTA_BANCOS:
-            if (ev->accion == N0_ACT_SIGUIENTE) e->sel_banco = (int16_t)((e->sel_banco + paso) % 2);
-            if (ev->accion == N0_ACT_ANTERIOR) e->sel_banco = (int16_t)((e->sel_banco + 2 - paso % 2) % 2);
+            if (ev->accion == N0_ACT_DERECHA) e->sel_banco = (int16_t)((e->sel_banco + paso) % 2);
+            if (ev->accion == N0_ACT_IZQUIERDA) e->sel_banco = (int16_t)((e->sel_banco + 2 - paso % 2) % 2);
             if (ev->accion == N0_ACT_ELEGIR) empezar_sesion(e);
             break;
 
         case VISTA_SESION: {
             const pregunta_t *p = &e->preguntas[e->i];
-            if (ev->accion == N0_ACT_SIGUIENTE)
+            if (ev->accion == N0_ACT_DERECHA)
                 e->sel_op = (int16_t)((e->sel_op + paso) % p->n_opciones);
-            if (ev->accion == N0_ACT_ANTERIOR)
+            if (ev->accion == N0_ACT_IZQUIERDA)
                 e->sel_op = (int16_t)((e->sel_op + p->n_opciones - paso % p->n_opciones) % p->n_opciones);
             if (ev->accion == N0_ACT_ELEGIR) {
                 // Modo examen: se guarda la respuesta y NO se corrige ahora.
@@ -127,8 +127,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_fila(v, l, "Farmacología, tema 3", sub[0], N0_MARCA_VENCIDO);
         n0_fila(v, l, "Anatomía, miembro superior", "al día", N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-        n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
         n0_accion(v, b, N0_ACT_ELEGIR, "Empezar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -143,8 +143,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         for (int i = 0; i < q->n_opciones; i++)
             n0_fila(v, pr, q->opciones[i], NULL, N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-        n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
         n0_accion(v, b, N0_ACT_ELEGIR, "Responder");
         n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
         return N0_OK;

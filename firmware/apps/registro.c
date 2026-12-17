@@ -92,20 +92,38 @@ void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
 
 // --- Mover la selección, igual en las tres listas ----------------------------
 
+// EN UNA LISTA VERTICAL, «DERECHA» ES BAJAR.
+//
+// No hay teclas de arriba y abajo en este aparato: hay cuatro de movimiento y
+// dos sentidos, adelante y atrás. Lo que significa «adelante» lo pone la
+// pantalla, no la tecla. En una lista, la siguiente cosa está debajo, así que
+// derecha baja y izquierda sube; en el teclado, la siguiente celda está al
+// lado, así que derecha va al lado. Es lo mismo que hacer que la rueda de un
+// ratón signifique una cosa en una página y otra en un mapa.
+//
+// Esto estaba al revés: la fila de abajo paginaba y las laterales movían fila
+// a fila. Con el aparato en la mano no funciona, porque el dedo que recorre
+// una lista es el del pulgar, que cae en la fila de abajo, y el que da el
+// salto grande es el del canto, que se usa mucho menos.
+//
+// LAS DOS LATERALES DAN EL SALTO GRANDE: una página entera. En el inicio es
+// una fila de la rejilla y en el teclado una fila de teclas. Siempre son «lo
+// mismo pero de golpe», y por eso en el menú principal se puede ir a la
+// última app sin recorrerlas todas.
 int16_t n0_mover_sel(int16_t sel, int16_t n, int16_t fpp, uint8_t accion, int16_t paso) {
     if (n <= 0) return 0;
     if (paso < 1) paso = 1;
     int16_t pag = (int16_t)(fpp > 0 ? fpp : 1);
     switch (accion) {
-        case N0_ACT_SIGUIENTE: sel = (int16_t)(sel + paso); break;
-        case N0_ACT_ANTERIOR: sel = (int16_t)(sel - paso); break;
-        // Una página arriba o abajo. NO salta al principio de la página: salta
-        // `fpp` filas desde donde estabas, así que la fila elegida se queda en
-        // el mismo sitio de la pantalla y la vista entera se desplaza. Saltar
-        // al principio movería la selección y la página a la vez, y entonces
-        // no se sabe a cuál de las dos cosas respondió la tecla.
-        case N0_ACT_DERECHA: sel = (int16_t)(sel + pag * paso); break;
-        case N0_ACT_IZQUIERDA: sel = (int16_t)(sel - pag * paso); break;
+        case N0_ACT_DERECHA: sel = (int16_t)(sel + paso); break;
+        case N0_ACT_IZQUIERDA: sel = (int16_t)(sel - paso); break;
+        // Una página entera. NO salta al principio de la página: salta `fpp`
+        // filas desde donde estabas, así que la fila elegida se queda en el
+        // mismo sitio de la pantalla y la vista entera se desplaza. Saltar al
+        // principio movería la selección y la página a la vez, y entonces no
+        // se sabe a cuál de las dos cosas respondió la tecla.
+        case N0_ACT_SIGUIENTE: sel = (int16_t)(sel + pag * paso); break;
+        case N0_ACT_ANTERIOR: sel = (int16_t)(sel - pag * paso); break;
         default: return sel;
     }
     if (sel < 0) sel = 0;

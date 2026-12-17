@@ -86,8 +86,10 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     memset(e, 0, sizeof(*e));
 
     int pct = 0, mv = 0;
-    if (c->sv->bateria && c->sv->bateria(c, &pct, &mv) == N0_OK) {
-        snprintf(e->bateria, sizeof(e->bateria), "%d%% (%d mV)", pct, mv);
+    bool cargando = false;
+    if (c->sv->bateria && c->sv->bateria(c, &pct, &mv, &cargando) == N0_OK) {
+        snprintf(e->bateria, sizeof(e->bateria), "%d%% (%d mV)%s", pct, mv,
+                 cargando ? " cargando" : "");
     } else {
         snprintf(e->bateria, sizeof(e->bateria), "sin lectura");
     }
@@ -395,10 +397,13 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     }
 
     switch (ev->accion) {
-        case N0_ACT_SIGUIENTE:
+        // Lista vertical: derecha baja, izquierda sube. Esta da la vuelta por
+        // los dos extremos porque son seis filas en una página y dar la vuelta
+        // es más corto que volver sobre tus pasos.
+        case N0_ACT_DERECHA:
             e->sel = (int16_t)((e->sel + ev->repeat) % FILAS_ESTADO);
             return N0_OK;
-        case N0_ACT_ANTERIOR:
+        case N0_ACT_IZQUIERDA:
             e->sel = (int16_t)((e->sel - ev->repeat % FILAS_ESTADO + FILAS_ESTADO) %
                                FILAS_ESTADO);
             return N0_OK;
@@ -443,6 +448,11 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     for (int16_t i = 0; i < EDIT_FILAS; i++)
         n0_fila(v, l, e->izq[i], e->der[i], N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
+    // El editor de teclas es lo ÚNICO con un eje horizontal de verdad: cada
+    // fila lleva un valor que se recorre hacia delante y hacia atrás. Por eso
+    // aquí izquierda y derecha cambian el valor, como en cualquier cosa
+    // horizontal, y cambiar de fila lo hacen las laterales. En una lista
+    // normal es al revés, porque allí no hay eje horizontal que respetar.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Antes");
@@ -469,8 +479,10 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (c->sv->teclas_leer)
         n0_fila(v, l, "Teclas y combinaciones", NULL, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Elegir");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

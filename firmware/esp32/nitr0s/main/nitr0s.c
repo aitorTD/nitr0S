@@ -83,12 +83,13 @@ static n0_dueno_t dueno(uint16_t t) {
 
 // --- Servicios que pone la plataforma ----------------------------------------
 
-static n0_err_t sv_bateria(n0_ctx_t *c, int *pct, int *mv) {
+static n0_err_t sv_bateria(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
     if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
     energia_t e;
     if (!energia_leer(&e)) return N0_ERR_NO_ENCONTRADO;
     if (pct) *pct = e.pct;
     if (mv) *mv = e.mv;
+    if (cargando) *cargando = e.cargando;
     return N0_OK;
 }
 

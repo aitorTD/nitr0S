@@ -677,16 +677,17 @@ static void test_teclas(void) {
     n0_accion_t falta = N0_ACT__MAX;
     COMPRUEBA(n0_teclas_utilizable(&t, &falta), "el mapa de fábrica no es utilizable");
 
-    // El mapa de fábrica es el que eligió el autor con el aparato en la mano
-    // el 16-12-2026, después de medir qué pata es cada tecla.
-    COMPRUEBA(t.corta[N0_TECLA_LAT_SUP] == N0_ACT_IZQUIERDA, "la lateral de arriba no va a la izquierda");
-    COMPRUEBA(t.corta[N0_TECLA_LAT_INF] == N0_ACT_DERECHA, "la lateral de abajo no va a la derecha");
+    // El mapa de fábrica es el que eligió el autor con el aparato en la mano.
+    // La fila de abajo lleva el eje que se recorre cosa por cosa —el del
+    // pulgar— y las laterales el salto grande.
+    COMPRUEBA(t.corta[N0_TECLA_LAT_SUP] == N0_ACT_ANTERIOR, "la lateral de arriba no retrocede");
+    COMPRUEBA(t.corta[N0_TECLA_LAT_INF] == N0_ACT_SIGUIENTE, "la lateral de abajo no avanza");
     COMPRUEBA(t.corta[N0_TECLA_INF_1] == N0_ACT_ATRAS, "inferior 1 no vuelve");
     COMPRUEBA(t.larga[N0_TECLA_INF_1] == N0_ACT_ATRAS_LARGO, "inferior 1 larga no es larga");
     COMPRUEBA(t.corta[N0_TECLA_INF_2] == N0_ACT_ELEGIR, "inferior 2 no elige");
     COMPRUEBA(t.larga[N0_TECLA_INF_2] == N0_ACT_ELEGIR_LARGO, "inferior 2 larga no es larga");
-    COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_SIGUIENTE, "inferior 3 no baja");
-    COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_ANTERIOR, "inferior 4 no sube");
+    COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_IZQUIERDA, "inferior 3 no retrocede");
+    COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_DERECHA, "inferior 4 no avanza");
     // Las cuatro direcciones repiten al mantenerlas, o bajar una lista larga
     // es un suplicio.
     COMPRUEBA(t.larga[N0_TECLA_LAT_SUP] == t.corta[N0_TECLA_LAT_SUP], "la lateral de arriba no repite");
@@ -1591,7 +1592,7 @@ static int tinta_de_la_pila(int16_t nivel) {
     n0_vista_t v;
     n0_vista_init(&v);
     int16_t t = n0_tablero(&v, "nitr0S", NULL, "x", NULL);
-    n0_tablero_nivel(&v, t, nivel);
+    n0_tablero_nivel(&v, t, nivel, false);
     n0_rejilla(&v, t, "APLICACIONES", NULL, 0);
     n0_celda(&v, 1, "Compra", "listas", NULL, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(&v, t);
@@ -1622,6 +1623,38 @@ static void test_la_pila_dibuja_lo_que_queda(void) {
     // Y un 5% enseña algo: redondear hacia abajo dejaría la pila vacía con el
     // aparato encendido, que se lee como un dibujo roto.
     COMPRUEBA(tinta_de_la_pila(5) > cero, "con un 5%% la pila sale vacía");
+}
+
+// EL MODELO DE MOVIMIENTO, EN UNA SOLA PRUEBA.
+//
+// No hay teclas de arriba y abajo: hay dos ejes y lo que significan lo pone la
+// pantalla. En una lista vertical, derecha BAJA una fila e izquierda SUBE una;
+// las dos laterales saltan una página entera. Esto estaba al revés y con el
+// aparato en la mano no funcionaba: el dedo que recorre una lista es el pulgar,
+// que cae en la fila de abajo, no el del canto.
+static void test_en_una_lista_derecha_es_bajar(void) {
+    const int16_t n = 40, fpp = 10;
+    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_DERECHA, 1) == 1, "derecha no baja una fila");
+    COMPRUEBA(n0_mover_sel(5, n, fpp, N0_ACT_IZQUIERDA, 1) == 4, "izquierda no sube una fila");
+    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_SIGUIENTE, 1) == fpp,
+              "la lateral de abajo no salta una página");
+    COMPRUEBA(n0_mover_sel(20, n, fpp, N0_ACT_ANTERIOR, 1) == 20 - fpp,
+              "la lateral de arriba no salta una página");
+    // Los topes, por los dos extremos: nada saca la selección de la lista.
+    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_IZQUIERDA, 9) == 0, "se sale por arriba");
+    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_ANTERIOR, 9) == 0, "se sale por arriba paginando");
+    COMPRUEBA(n0_mover_sel(n - 1, n, fpp, N0_ACT_DERECHA, 9) == n - 1, "se sale por abajo");
+    COMPRUEBA(n0_mover_sel(n - 1, n, fpp, N0_ACT_SIGUIENTE, 9) == n - 1,
+              "se sale por abajo paginando");
+    // Una lista vacía no mueve nada ni se va a un índice negativo.
+    COMPRUEBA(n0_mover_sel(0, 0, fpp, N0_ACT_DERECHA, 1) == 0, "una lista vacía se movió");
+
+    // Y EL SALTO GRANDE TIENE QUE SER MÁS GRANDE. Es lo que hace que las dos
+    // laterales valgan para algo; si alguien iguala los dos ejes, sobran dos
+    // teclas y nadie se entera hasta tenerlo en la mano.
+    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_SIGUIENTE, 1) >
+                  n0_mover_sel(0, n, fpp, N0_ACT_DERECHA, 1),
+              "la lateral no salta más que la fila de abajo");
 }
 
 int main(void) {
@@ -1664,6 +1697,7 @@ int main(void) {
     test_la_barra_ensena_lo_que_hace_mantener();
     test_la_rejilla_de_inicio_se_mueve_en_cruz();
     test_la_pila_dibuja_lo_que_queda();
+    test_en_una_lista_derecha_es_bajar();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }

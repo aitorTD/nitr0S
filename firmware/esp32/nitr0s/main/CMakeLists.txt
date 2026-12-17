@@ -28,6 +28,7 @@ idf_component_register(
          "${NUCLEO}/fuente_pequena.c"
          "${NUCLEO}/fuente_reloj.c"
          "${NUCLEO}/fuente_logo.c"
+         "${NUCLEO}/fuente_pila.c"
          "${NUCLEO}/fuente_marca.c"
          "${NUCLEO}/iconos.c"
          "${NUCLEO}/teclas.c"

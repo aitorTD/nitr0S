@@ -9,39 +9,44 @@ void n0_teclas_defecto(n0_teclas_t *t) {
         t->corta[i] = N0_ACT__MAX;
         t->larga[i] = N0_ACT__MAX;
     }
-    // EL MAPA LO ELIGIÓ EL AUTOR CON EL APARATO EN LA MANO, el 16-12-2026,
-    // después de medir qué pata es cada tecla. Es su mapa, no una deducción:
-    // dónde cae cómodo un pulgar no se razona desde aquí.
+    // EL MAPA LO ELIGIÓ EL AUTOR CON EL APARATO EN LA MANO. Es su mapa, no
+    // una deducción: dónde cae cómodo un pulgar no se razona desde aquí.
     //
-    //   lateral de arriba (GPIO0)  izquierda
-    //   lateral de abajo  (GPIO7)  derecha
+    //   lateral de arriba (GPIO7)  arriba / página anterior
+    //   lateral de abajo  (GPIO0)  abajo  / página siguiente
     //   abajo 1ª          (GPIO9)  atrás      — la más a la izquierda
     //   abajo 2ª          (GPIO8)  elegir
-    //   abajo 3ª          (GPIO5)  abajo
-    //   abajo 4ª          (GPIO2)  arriba     — la más a la derecha
+    //   abajo 3ª          (GPIO5)  izquierda
+    //   abajo 4ª          (GPIO2)  derecha    — la más a la derecha
     //
-    // Las dos laterales van en el MISMO canto, una encima de otra, y llevan
-    // las dos direcciones que no están en la fila de abajo. Así el teclado
-    // tiene las cuatro sin repetir ninguna, y en una lista salen gratis la
-    // página anterior y la siguiente.
+    // NO HAY TECLAS DE ARRIBA Y ABAJO, y eso es el modelo entero. Hay cuatro
+    // teclas de movimiento y dos ejes, y lo que significa cada eje lo pone la
+    // pantalla: en una lista vertical, derecha baja e izquierda sube; en el
+    // teclado, derecha es la celda de al lado; en el editor de teclas,
+    // derecha es el valor siguiente. Quien lo usa no tiene que aprenderse
+    // seis significados, tiene que aprenderse uno: adelante y atrás.
     //
-    // Lo que estuvo escrito aquí antes —y que esto corrige— era un mapa
-    // deducido de una suposición sobre dónde estaba cada tecla, y la
-    // suposición era falsa: la fila de abajo va 9, 8, 5, 2 y el firmware creía
-    // que iba 5, 2, 8, 9. Las cuatro etiquetas de la barra llevaban desde el
-    // principio encima del botón equivocado.
-    t->corta[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;
-    t->larga[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;  // mantener repite
-    t->corta[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
-    t->larga[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
+    // Las dos de la fila de abajo llevan ese eje porque son las que recorre
+    // el pulgar, que es el dedo que va cosa por cosa. Las dos laterales
+    // llevan el SALTO GRANDE —una página en una lista, una fila en la rejilla
+    // de inicio, una fila de teclas en el teclado—, que se usa mucho menos y
+    // cae en el canto. Por eso en el menú principal se llega a la última app
+    // sin recorrerlas todas.
+    //
+    // Y por eso el teclado no necesita ningún modo: las cuatro direcciones
+    // salen de las cuatro teclas sin repetir ninguna.
+    t->corta[N0_TECLA_LAT_SUP] = N0_ACT_ANTERIOR;
+    t->larga[N0_TECLA_LAT_SUP] = N0_ACT_ANTERIOR;  // mantener repite
+    t->corta[N0_TECLA_LAT_INF] = N0_ACT_SIGUIENTE;
+    t->larga[N0_TECLA_LAT_INF] = N0_ACT_SIGUIENTE;
     t->corta[N0_TECLA_INF_1] = N0_ACT_ATRAS;
     t->larga[N0_TECLA_INF_1] = N0_ACT_ATRAS_LARGO;
     t->corta[N0_TECLA_INF_2] = N0_ACT_ELEGIR;
     t->larga[N0_TECLA_INF_2] = N0_ACT_ELEGIR_LARGO;
-    t->corta[N0_TECLA_INF_3] = N0_ACT_SIGUIENTE;
-    t->larga[N0_TECLA_INF_3] = N0_ACT_SIGUIENTE;  // mantener repite
-    t->corta[N0_TECLA_INF_4] = N0_ACT_ANTERIOR;
-    t->larga[N0_TECLA_INF_4] = N0_ACT_ANTERIOR;
+    t->corta[N0_TECLA_INF_3] = N0_ACT_IZQUIERDA;
+    t->larga[N0_TECLA_INF_3] = N0_ACT_IZQUIERDA;
+    t->corta[N0_TECLA_INF_4] = N0_ACT_DERECHA;
+    t->larga[N0_TECLA_INF_4] = N0_ACT_DERECHA;
 
     for (int i = 0; i < N0_COMBOS_MAX; i++) {
         t->combo[i].a = 0;
