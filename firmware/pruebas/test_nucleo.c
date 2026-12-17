@@ -670,6 +670,47 @@ static void test_sincronizar_es_del_shell(void) {
               "sin servicios, sincronizar debería decir que no se puede");
 }
 
+// Poner a punto son DOS cosas, y la que importa de verdad es que la segunda
+// se haga aunque la primera falle: sin red, la pantalla se calibra igual. Un
+// aparato que no hace nada porque una de las dos mitades no se puede es peor
+// que uno que hace la mitad que sí.
+static int g_calibradas;
+static n0_err_t calibra_falsa(n0_ctx_t *c) {
+    (void)c;
+    g_calibradas++;
+    return N0_OK;
+}
+static n0_err_t sinc_que_falla(n0_ctx_t *c) {
+    (void)c;
+    g_sinc_pedidas++;
+    return N0_ERR_ESTADO;
+}
+
+static void test_poner_a_punto_hace_las_dos(void) {
+    static n0_servicios_t sv;
+    memset(&sv, 0, sizeof(sv));
+    sv.sync_forzar = sinc_falsa;
+    sv.pantalla_calibrar = calibra_falsa;
+
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    n0_evento_t ev = {.tipo = N0_EV_ACCION, .accion = N0_ACT_PONER_A_PUNTO, .repeat = 1};
+
+    g_sinc_pedidas = 0;
+    g_calibradas = 0;
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK, "poner a punto falla");
+    COMPRUEBA(g_sinc_pedidas == 1, "poner a punto no sincronizó");
+    COMPRUEBA(g_calibradas == 1, "poner a punto no calibró");
+
+    // Sin red: se calibra IGUAL, y el error que sale es el de la red.
+    sv.sync_forzar = sinc_que_falla;
+    g_sinc_pedidas = 0;
+    g_calibradas = 0;
+    COMPRUEBA(n0_evento(&l, &ev) == N0_ERR_ESTADO, "sin red debería decir que algo falló");
+    COMPRUEBA(g_sinc_pedidas == 1, "sin red ni siquiera se intentó sincronizar");
+    COMPRUEBA(g_calibradas == 1, "sin red se saltó la calibración, que no depende de la red");
+}
+
 static void test_teclas(void) {
     n0_teclas_t t;
     n0_teclas_defecto(&t);
@@ -707,11 +748,15 @@ static void test_teclas(void) {
     for (int i = 0; i < N0_TECLA__MAX; i++)
         COMPRUEBA(t.corta[i] != N0_ACT__MAX, "la tecla %d nace sin uso", i);
 
-    // Y de fábrica, las dos laterales a la vez sincronizan.
-    COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_SUP && t.combo[0].b == N0_TECLA_LAT_INF,
-              "la combinación de fábrica no son las dos laterales");
-    COMPRUEBA(t.combo[0].accion == N0_ACT_SINCRONIZAR,
-              "la combinación de fábrica no sincroniza");
+    // Y de fábrica, las dos del pulgar a la vez ponen el aparato a punto.
+    // Están en las del pulgar y no en las laterales a propósito: las
+    // laterales son izquierda y derecha, las que más se pulsan seguidas, y
+    // una combinación encima de ellas obliga a esperar antes de responder a
+    // cada una por separado.
+    COMPRUEBA(t.combo[0].a == N0_TECLA_INF_3 && t.combo[0].b == N0_TECLA_INF_4,
+              "la combinación de fábrica no son las dos del pulgar");
+    COMPRUEBA(t.combo[0].accion == N0_ACT_PONER_A_PUNTO,
+              "la combinación de fábrica no pone el aparato a punto");
     // Y NINGUNA MÁS. La de apagar se quitó cuando se comprobó que el botón de
     // encendido se lee: un repuesto que nadie necesita es algo que algún día
     // se pulsa sin querer, y lo que apaga el aparato no puede ser eso.
@@ -1694,6 +1739,7 @@ int main(void) {
     test_tareas_vacia_dice_que_hacer();
     test_teclas();
     test_sincronizar_es_del_shell();
+    test_poner_a_punto_hace_las_dos();
     test_teclado_se_mueve_y_da_la_vuelta();
     test_teclado_escribe_tildes_y_mayuscula_inicial();
     test_teclado_borra_caracteres_y_no_bytes();

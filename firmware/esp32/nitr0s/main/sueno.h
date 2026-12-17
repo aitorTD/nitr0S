@@ -52,6 +52,17 @@ void sueno_apagar(void);
 // provocar en un bolsillo, y encender el aparato no debería serlo.
 bool sueno_vengo_de_apagado(void);
 
+// Las patas que se encontraron YA BAJAS la última vez que se fue a dormir, y
+// que por eso se quedaron fuera de la máscara de despertar. Cero si no pasó.
+//
+// Esto existe para que se pueda diagnosticar un fallo que solo ocurre SIN
+// CABLE: una pata atascada abajo despierta al aparato en el mismo instante en
+// que se duerme, y el aparato se pasa la vida arrancando. Con el cable puesto
+// no duerme nunca, así que el síntoma desaparece justo cuando uno se sienta a
+// mirarlo. Guardarlo en memoria RTC es la única forma de que el próximo
+// arranque con cable pueda contar lo que pasó sin cable.
+uint64_t sueno_patas_caidas(void);
+
 // Volver al apagado sin pintar nada, porque el despertar no estaba pedido de
 // verdad. La pantalla de apagado ya está puesta desde antes: la tinta no se
 // ha movido. NO VUELVE.

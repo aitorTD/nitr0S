@@ -113,6 +113,16 @@ typedef enum {
     // La otra es que así se puede poner en una combinación desde Ajustes, que
     // es lo que alguien va a querer hacer de todas formas.
     N0_ACT_APAGAR,
+    // Poner a punto: sincronizar Y calibrar la pantalla, en ese orden y de una
+    // vez. Son las dos cosas que uno hace cuando algo «se ve raro» o «está
+    // desactualizado», y hasta ahora vivían en sitios distintos: una en una
+    // combinación de teclas y la otra enterrada en Ajustes. Pedido por el
+    // autor el 17-12-2026 para las dos teclas del pulgar.
+    //
+    // Calibrar al final no es casualidad: deja el cristal blanco y obliga a un
+    // pintado completo, así que lo que se haya traído la sincronización ya
+    // está dentro cuando se repinta.
+    N0_ACT_PONER_A_PUNTO,
     N0_ACT__MAX,
 } n0_accion_t;
 

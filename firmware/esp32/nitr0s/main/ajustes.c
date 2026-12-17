@@ -134,7 +134,7 @@ uint64_t ajustes_marca(void) {
 // creía 5, 2, 8, 9. Un mapa guardado con el orden viejo sigue siendo
 // utilizable y sigue diciendo lo mismo; lo que pasa es que ahora se lo dice a
 // otros botones.
-#define CLAVE_TECLAS "teclas4"
+#define CLAVE_TECLAS "teclas5"
 
 bool ajustes_teclas(n0_teclas_t *out) {
     n0_teclas_defecto(out);

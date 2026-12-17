@@ -113,8 +113,8 @@ modo**:
 | Inferior 1, mantenida | | cierra y **guarda** |
 | Inferior 2 (GPIO8) | abajo, 2ª | **escribe** la celda |
 | Inferior 2, mantenida | | escribe su **cara alterna** (la tilde) |
-| Inferior 3 (GPIO5) | abajo, 3ª | fila de **abajo**, repitiendo |
-| Inferior 4 (GPIO2) | abajo, 4ª | fila de **arriba**, repitiendo |
+| Inferior 3 (GPIO5) | abajo, 3ª | fila de **arriba**, repitiendo |
+| Inferior 4 (GPIO2) | abajo, 4ª | fila de **abajo**, repitiendo |
 
 Las dos laterales mueven en horizontal aunque estén una encima de otra, y las
 dos de la derecha mueven en vertical aunque estén en fila. Parece del revés
@@ -131,7 +131,7 @@ Y como son las mismas acciones de siempre, **la barra de cuatro huecos enseña
 el teclado sola**, cada etiqueta encima de su tecla de verdad:
 
 ```
-   Borrar      Escribir    Abajo       Arriba
+   Borrar      Escribir    Arriba      Abajo
   ·Guardar    ·Tilde/May
 ```
 

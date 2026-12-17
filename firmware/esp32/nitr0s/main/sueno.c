@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
@@ -22,6 +24,11 @@ static RTC_DATA_ATTR uint32_t g_firma;
 // validado ya.
 static RTC_DATA_ATTR uint32_t g_apagado;
 #define APAGADO_SI 0x4150414Du  // «APAM»
+
+// Qué patas se encontraron bajas al ir a dormir. Ver sueno.h.
+static RTC_DATA_ATTR uint64_t g_caidas;
+
+uint64_t sueno_patas_caidas(void) { return g_caidas; }
 
 bool sueno_vengo_de_apagado(void) { return g_apagado == APAGADO_SI; }
 
@@ -87,11 +94,67 @@ bool sueno_fue_fallo(void) {
      (1ULL << PATA_INF_3) | (1ULL << PATA_INF_4) |                  \
      (1ULL << PATA_BOTON_ENCENDIDO))
 
-static void armar_botones(void) {
+// LA RESISTENCIA DE SUBIDA NO SOBREVIVE AL SUEÑO PROFUNDO POR SÍ SOLA.
+//
+// Las patas se configuran en botones.c con gpio_config() y su pull-up, y eso
+// vale mientras el chip está despierto. En sueño profundo el periférico GPIO
+// digital se apaga: la que manda entonces es la copia RTC de la pata, que es
+// OTRA, y que por omisión no tiene resistencia ninguna. Una pata sin
+// resistencia FLOTA, y una pata que flota se lee baja tan a menudo como alta.
+//
+// Con ANY_LOW eso significa: el aparato se duerme y despierta en el mismo
+// instante, arranca entero, pinta la pantalla —un barrido completo, que es
+// esa inversión de colores de un segundo— y a los pocos segundos vuelve a
+// dormirse. Para siempre. Que es exactamente lo que se vio el 17-12-2026.
+static void sujetar_patas(uint64_t mascara) {
+    for (int p = 0; p < 32; p++) {
+        if (!(mascara & (1ULL << p))) continue;
+        rtc_gpio_pullup_en((gpio_num_t)p);
+        rtc_gpio_pulldown_dis((gpio_num_t)p);
+    }
+    // Y el dominio RTC encendido, porque es quien alimenta esas resistencias.
+    // Cuesta corriente; cuesta menos que arrancar cada cuatro segundos.
+    esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+}
+
+// Devuelve la máscara que de verdad se puede armar: la de diseño MENOS las
+// patas que ya están bajas antes de dormir.
+//
+// Armar ANY_LOW con una pata ya baja es pedir que te despierten ahora mismo.
+// Pasa con una tecla atascada, con un cable mal, y pasaba con el pull-up
+// perdido de aquí arriba. Sea cual sea la causa, la respuesta correcta es la
+// misma: esa pata hoy no despierta a nadie, y las demás sí.
+static uint64_t mascara_sana(void) {
+    uint64_t buena = 0, caidas = 0;
+    for (int p = 0; p < 32; p++) {
+        if (!(MASCARA_DESPERTAR & (1ULL << p))) continue;
+        if (gpio_get_level((gpio_num_t)p) == 0) caidas |= 1ULL << p;
+        else buena |= 1ULL << p;
+    }
+    g_caidas = caidas;
+    if (caidas)
+        ESP_LOGW(ETQ, "patas bajas al dormir (0x%08x): fuera de la máscara",
+                 (unsigned)caidas);
+    return buena;
+}
+
+// Arma el despertar por botón. Devuelve false si no quedó ni una pata: con
+// ninguna, dormir profundo sería no volver nunca.
+static bool armar_botones(void) {
+    uint64_t m = mascara_sana();
+    if (!m) {
+        ESP_LOGE(ETQ, "TODAS las patas están bajas: no duermo profundo, "
+                      "porque de ahí no se vuelve");
+        return false;
+    }
+    sujetar_patas(m);
     // ANY_LOW: en reposo la resistencia de subida las deja altas, así que
     // pulsar BAJA la pata.
-    if (esp_sleep_enable_ext1_wakeup_io(MASCARA_DESPERTAR, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK)
+    if (esp_sleep_enable_ext1_wakeup_io(m, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK) {
         ESP_LOGW(ETQ, "no se pudo armar el despertar por botón");
+        return false;
+    }
+    return true;
 }
 
 void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
@@ -113,8 +176,17 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
              (unsigned)g_cont.suenos_forzados,
              g_cont.ultimo_culpable[0] ? g_cont.ultimo_culpable : "nadie");
 
-    armar_botones();
+    bool hay_teclas = armar_botones();
     if (espera > 0) esp_sleep_enable_timer_wakeup((uint64_t)espera * 1000u);
+
+    // Sin ninguna tecla que despierte, el sueño profundo deja de ser dormir y
+    // pasa a ser apagarse sin avisar. Se degrada a ligero con un plazo corto:
+    // se gasta más, pero el bucle de arriba sigue girando y el aparato sigue
+    // respondiendo en cuanto la pata se recupere.
+    if (!hay_teclas) {
+        if (espera == 0 || espera > 2000) esp_sleep_enable_timer_wakeup(2000u * 1000u);
+        d = N0_DORMIR_LIGERO;
+    }
 
     if (d == N0_DORMIR_LIGERO) {
         // Ligero: la RAM se conserva y se vuelve de la llamada siguiente, así
@@ -139,6 +211,10 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
 // esa es la diferencia entera entre apagado y dormido: en el bolsillo, un
 // aparato dormido se despierta con cualquier roce y uno apagado no.
 static void armar_solo_encendido(void) {
+    // Misma historia que en armar_botones(): sin sujetar la pata, un aparato
+    // apagado se enciende solo en el bolsillo. Aquí es peor todavía, porque
+    // apagado se supone que es apagado.
+    sujetar_patas(1ULL << PATA_BOTON_ENCENDIDO);
     if (esp_sleep_enable_ext1_wakeup_io(1ULL << PATA_BOTON_ENCENDIDO,
                                         ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK)
         ESP_LOGE(ETQ, "no pude armar el despertar por el botón de encendido: "

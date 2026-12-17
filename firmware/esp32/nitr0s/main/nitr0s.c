@@ -22,6 +22,7 @@
 #include "botones.h"
 #include "consolapantalla.h"
 #include "driver/usb_serial_jtag.h"
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -262,9 +263,17 @@ static bool sincronizar_ahora(void) {
 #define REPOSO_LIMPIAR_US 6000000ULL
 #define LIMPIAR_DESDE 4
 
-typedef enum { PINTA_COMPLETA, PINTA_RAPIDA, PINTA_LIMPIEZA } pinta_t;
+// PINTA_DESPERTAR es «completa, salvo que no haga falta ninguna»: compara
+// contra la firma que sobrevivió al sueño y, si el cristal ya enseña esto, no
+// toca el panel. Si cambió algo, barre entero, porque del plano viejo del
+// controlador —que sí se pierde— no se puede fiar un refresco rápido.
+typedef enum { PINTA_COMPLETA, PINTA_RAPIDA, PINTA_LIMPIEZA, PINTA_DESPERTAR } pinta_t;
 
-static unsigned rapidos = 0;
+// También en memoria RTC, y por la misma razón que la firma: si la cuenta se
+// pusiera a cero en cada despertar, con el aparato usándose a ratos cortos
+// —que es como se usa— nunca llegaría al barrido de limpieza y el fantasma se
+// iría acumulando sin que nada lo fregara jamás.
+static RTC_DATA_ATTR unsigned rapidos;
 
 // --- La ventana que de verdad cambió ----------------------------------------
 //
@@ -289,8 +298,25 @@ static unsigned rapidos = 0;
 // entero son 607 ms medidos y el coste es casi proporcional al ancho.
 #define VENTANA_MAX 160
 
-static uint32_t g_col[COLS_BYTE];
-static bool g_col_val = false;
+// LA FIRMA DE LO QUE HAY EN EL CRISTAL, EN MEMORIA RTC.
+//
+// La tinta no se borra al dormir: lo que se pintó sigue puesto, y sigue puesto
+// cuando el aparato despierta y arranca de cero. Lo único que se perdía era el
+// SABERLO, y por eso cada despertar empezaba con un barrido completo —segundo
+// y pico de inversión de colores— para volver a enseñar, casi siempre, lo
+// mismo que ya estaba.
+//
+// Son 240 bytes en memoria RTC: una firma por columna de byte. Con ellos, al
+// despertar se dibuja el lienzo, se compara, y si no cambió nada no se toca el
+// panel. Cero barridos, cero parpadeo, y el aparato aparece encendido en vez
+// de aparecer encendiéndose.
+//
+// Al arrancar de verdad la sección .rtc.data se pone a cero, así que la firma
+// no vale y el primer pintado es entero. Que es lo correcto: de un cristal que
+// lleva quién sabe cuánto apagado no se sabe nada.
+static RTC_DATA_ATTR uint32_t g_col[COLS_BYTE];
+static RTC_DATA_ATTR uint32_t g_col_firma;
+#define FIRMA_COL 0x434F4C31u  // «COL1»
 
 static void firmas_col(const uint8_t *bits, uint32_t *out) {
     for (int c = 0; c < COLS_BYTE; c++) {
@@ -308,9 +334,9 @@ typedef enum { CAMBIO_NADA, CAMBIO_ESTRECHO, CAMBIO_ANCHO } cambio_t;
 static cambio_t que_cambio(const uint8_t *bits, int16_t *x, int16_t *w) {
     uint32_t nueva[COLS_BYTE];
     firmas_col(bits, nueva);
-    if (!g_col_val) {
+    if (g_col_firma != FIRMA_COL) {
         memcpy(g_col, nueva, sizeof(nueva));
-        g_col_val = true;
+        g_col_firma = FIRMA_COL;
         return CAMBIO_ANCHO;  // el primero siempre entero: no hay con qué comparar
     }
     int c0 = -1, c1 = -1;
@@ -450,7 +476,7 @@ static void pintar(pinta_t modo) {
         // esté puesto, una ventana estrecha no lo borraría y se quedaría ahí
         // colgado: con el aviso puesto se barre entero.
         if (g_aviso_puesto && cam != CAMBIO_ANCHO) cam = CAMBIO_ANCHO;
-        if (cam == CAMBIO_NADA && modo == PINTA_RAPIDA) {
+        if (cam == CAMBIO_NADA && (modo == PINTA_RAPIDA || modo == PINTA_DESPERTAR)) {
             // Nada cambió: no se barre. Un barrido que no cambia nada es
             // medio segundo de parpadeo para enseñar lo mismo. Solo vale
             // para el rápido: una limpieza se pide precisamente para
@@ -481,7 +507,7 @@ static void pintar(pinta_t modo) {
                 e = panel_pintar(bits);
                 rapidos = 0;
             }
-        } else if (modo != PINTA_COMPLETA) {
+        } else if (modo == PINTA_LIMPIEZA) {
             // Limpieza. NO es el mismo completo del arranque: ese siembra el
             // plano viejo en blanco, y con semilla blanca el barrido solo
             // redibuja lo que va a negro y deja el fondo aparcado con el
@@ -499,7 +525,7 @@ static void pintar(pinta_t modo) {
             // Si el barrido falló, lo que hay en el cristal ya no es lo que
             // dice la firma. Se invalida para que el siguiente pintado sea
             // entero en vez de una ventana calculada sobre una mentira.
-            g_col_val = false;
+            g_col_firma = 0;
         } else {
             g_pintado_alguna_vez = true;
         }
@@ -532,8 +558,27 @@ extern const n0_fuente_t n0_fuente_pequena;
 // Y se pinta con un refresco COMPLETO a propósito, aunque tarde 1,3 s. Esta
 // pantalla es casi toda tinta, el rápido no la asentaría bien y además es la
 // que más tiempo va a estar puesta: un fantasma aquí se queda semanas.
+// DÓNDE ESTABAS, EN MEMORIA RTC.
+//
+// Del sueño profundo se vuelve ARRANCANDO: la RAM se pierde a propósito, y con
+// ella la selección de la pantalla de inicio. El efecto, visto el 17-12-2026,
+// es que el aparato «se despista»: estabas en la segunda aplicación, lo dejas
+// un rato, le das a una tecla y vuelve a la primera. No es un fallo de la
+// navegación; es que ese aparato de después no es el mismo de antes y no tenía
+// forma de saberlo.
+//
+// Cuatro bytes en memoria RTC arreglan el síntoma entero. No se guarda la pila
+// de apps —eso sí que se pierde, y debe perderse, porque una app a medias no
+// se puede reconstruir de cuatro bytes—, solo por dónde ibas en el inicio.
+static RTC_DATA_ATTR int32_t g_sel_inicio;
+static RTC_DATA_ATTR uint32_t g_sel_firma;
+#define SEL_FIRMA 0x53454C30u  // «SEL0»
+
 static void apagar_de_verdad(void) {
     ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
+    // Apagar SÍ olvida dónde estabas. Encender es empezar, y quien enciende
+    // espera la primera aplicación, no la que dejó ayer a medias.
+    g_sel_firma = 0;
 
     // Primero se cierran las apps y se vuelca el registro. Da igual por dónde
     // haya entrado la orden —la acción APAGAR o el botón de encendido—: lo
@@ -592,6 +637,12 @@ void app_main(void) {
     bool vengo_de_apagado = false;
     ESP_LOGI(ETQ, "arranque: %s, %u B de montón, %s", n0_causa_str(causa),
              (unsigned)esp_get_free_heap_size(), NITR0S_VERSION);
+    // Lo que se vio al dormir la última vez. Casi siempre no hay nada que
+    // contar; cuando lo hay, es la explicación de por qué el aparato no para
+    // de arrancar, y es lo primero que se quiere leer al enchufar el cable.
+    if (sueno_patas_caidas())
+        ESP_LOGW(ETQ, "la última vez que me dormí había patas bajas: 0x%08x",
+                 (unsigned)sueno_patas_caidas());
 
     // 1·0. ¿VENIMOS DE ESTAR APAGADOS? Entonces hay que mantener el botón.
     //
@@ -801,25 +852,36 @@ void app_main(void) {
 
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
     n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    pintar(PINTA_COMPLETA);  // el primero: el rápido necesita un plano viejo
 
-    // Y AHORA se sincroniza, no antes.
-    //
-    // Esto estaba encima del primer pintado, y era el grueso de «al encender
-    // tarda mucho»: encender la radio y esperar IP son hasta RED_ESPERA_MS
-    // —doce segundos— y, con el servidor caído, se pagaban ENTEROS antes de
-    // que apareciera nada. Doce segundos de pantalla de apagado mientras el
-    // aparato ya estaba encendido del todo.
-    //
-    // El orden bueno es este: primero lo que ya se sabe, que está en la flash
-    // y no cuesta nada, y luego lo que haya que traer. Quien enciende quiere
-    // ver sus listas; si una está desactualizada doce segundos, se actualiza
-    // sola y se repinta. Lo que no se arregla solo es mirar un cristal apagado
-    // sin saber si el botón ha hecho algo.
-    if (S.hay_red && causa != N0_DESPERTAR_FALLO) {
-        sincronizar_ahora();
-        pintar(PINTA_RAPIDA);  // por si trajo algo; si no cambió nada, no pinta
+    // Y donde estabas, si venías de dormir. La condición de arriba importa:
+    // en un arranque de verdad la memoria RTC puede traer basura de antes del
+    // corte, y de ahí la firma; y aunque fuera buena, encender es empezar.
+    if (causa != N0_DESPERTAR_ARRANQUE && g_sel_firma == SEL_FIRMA &&
+        g_sel_inicio > 0 && g_sel_inicio < cargadas) {
+        S.lanz.sel_inicio = (int16_t)g_sel_inicio;
+        ESP_LOGD(ETQ, "vuelvo a la aplicación %d", (int)g_sel_inicio);
     }
+
+    // Del sueño se vuelve SIN BARRER si nada cambió; de un arranque de verdad,
+    // entero y sin preguntar.
+    pintar(causa == N0_DESPERTAR_ARRANQUE ? PINTA_COMPLETA : PINTA_DESPERTAR);
+
+    // AL ENCENDER NO SE SINCRONIZA. Pedido por el autor el 17-12-2026, y es
+    // la conclusión de haber movido esto dos veces.
+    //
+    // Primero estaba ENCIMA del primer pintado, y era el grueso de «al
+    // encender tarda mucho»: encender la radio y esperar IP son hasta
+    // RED_ESPERA_MS —doce segundos— y, con el servidor caído, se pagaban
+    // enteros antes de que apareciera nada. Luego se movió aquí abajo, y así
+    // al menos se veía la pantalla mientras tanto. Pero seguía estando: el
+    // aparato tardaba lo mismo en estar listo del todo, y encender algo para
+    // que se quede pensando no es encenderlo.
+    //
+    // Lo que se guarda está en la flash y se lee en milisegundos; lo que falta
+    // por traer no es urgente casi nunca. Y cuando lo es, hay dos teclas para
+    // pedirlo: las dos del pulgar sincronizan y calibran de una vez. Que la
+    // red sea algo que se pide y no algo que te pasa es la diferencia entre
+    // un aparato que enciende y uno que arranca.
 
     // --- El bucle ------------------------------------------------------------
     size_t guardado_hasta = S.al.n;
@@ -937,6 +999,11 @@ void app_main(void) {
         // Antes de dormir, la pila de apps se desenrolla y el panel se manda
         // dormir. La tinta retiene lo último que se pintó sin gastar nada.
         n0_desenrollar(&S.lanz);
+        // Lo último que se sabe de dónde estabas, antes de que la RAM deje de
+        // existir. Va después de desenrollar porque desenrollar es justo lo
+        // que deja el inicio como pantalla activa.
+        g_sel_inicio = S.lanz.sel_inicio;
+        g_sel_firma = SEL_FIRMA;
         panel_dormir();
         sueno_ejecutar(&S.arb, d);
         // Del sueño LIGERO se vuelve aquí; del profundo no se vuelve.

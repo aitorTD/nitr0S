@@ -20,8 +20,8 @@ subida: en reposo se lee 1 y pulsada 0. No hay escalera de resistencias ni ADC
 | GPIO7 | Lateral, la de **abajo** | **Derecha** (repite) |
 | GPIO9 | Inferior, 1ª (la más a la izquierda) | **Atrás** / mantener: Atrás largo |
 | GPIO8 | Inferior, 2ª | **Elegir** / mantener: Elegir largo |
-| GPIO5 | Inferior, 3ª | **Abajo** (repite) |
-| GPIO2 | Inferior, 4ª (la más a la derecha) | **Arriba** (repite) |
+| GPIO5 | Inferior, 3ª | **Página anterior** (repite) |
+| GPIO2 | Inferior, 4ª (la más a la derecha) | **Página siguiente** (repite) |
 | GPIO3 | Encendido | **Apagar y encender**, manteniéndolo |
 
 ### Dos cosas que estaban mal, y una era gorda
@@ -119,7 +119,9 @@ que es lo que permite que dos teclas pulsadas con unos milisegundos de
 diferencia cuenten como simultáneas.
 
 **Y una tecla que está en una combinación espera 80 ms en vez de 30.** Es el
-precio de que las dos laterales sincronicen sin dejar de responder al pulsar.
+precio de que las dos del pulgar pongan el aparato a punto sin dejar de
+responder al pulsar. Y es la razón de que la combinación no esté en las
+laterales, que son las que más se usan.
 Dos pulgares no caen a la vez: caen con unas decenas de milisegundos entre
 medias, así que hay que esperar un poco a ver si llega la segunda. Esperar a
 soltar habría costado los 150-200 ms que dura una pulsación, y justo en las dos
@@ -138,8 +140,8 @@ De fábrica:
 | Lateral abajo (GPIO7) | `DERECHA` | repite `DERECHA` |
 | Inferior 1 (GPIO9) | `ATRAS` | `ATRAS_LARGO` |
 | Inferior 2 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` — en las listas, **abre el teclado** |
-| Inferior 3 (GPIO5) | `ABAJO` (`SIGUIENTE`) | repite |
-| Inferior 4 (GPIO2) | `ARRIBA` (`ANTERIOR`) | repite |
+| Inferior 3 (GPIO5) | `ANTERIOR` | repite |
+| Inferior 4 (GPIO2) | `SIGUIENTE` | repite |
 
 **El mapa sale de dónde está cada tecla, y de cómo se coge el aparato.** Lo
 eligió quien lo usa, no una tabla: la mano derecha cae sobre las dos de la
@@ -157,8 +159,21 @@ será cambiar de columna.
 
 Una combinación de fábrica:
 
-* **Las dos laterales a la vez sincronizan** (`N0_ACT_SINCRONIZAR`). Enciende
-  la radio, sube lo que haya, baja lo que haya y la apaga.
+* **Las dos del pulgar a la vez ponen el aparato a punto**
+  (`N0_ACT_PONER_A_PUNTO`): sincroniza —enciende la radio, sube lo que haya,
+  baja lo que haya y la apaga— y después calibra la pantalla.
+
+  Son las dos cosas que uno hace cuando algo «se ve raro» o «está
+  desactualizado», y hasta el 17-12-2026 vivían en sitios distintos: una en una
+  combinación y la otra enterrada en Ajustes. Calibrar va al final a propósito:
+  deja el cristal blanco y obliga a un pintado entero, así que lo que haya
+  traído la sincronización ya está dentro cuando se repinta.
+
+  **Estaba en las dos laterales y se movió a las del pulgar.** Las laterales
+  son ahora izquierda y derecha, o sea las dos teclas que más se pulsan
+  seguidas: una combinación encima de ellas obliga a esperar 80 ms antes de
+  responder a cada una por separado, y eso se nota al recorrer una lista. Las
+  del pulgar son las del salto de página, las que menos se pulsan seguidas.
 
 Las otras tres vienen vacías. **Hubo una segunda** —las dos de abajo más
 separadas para apagar—, como red de seguridad por si el MCU no llegaba a leer

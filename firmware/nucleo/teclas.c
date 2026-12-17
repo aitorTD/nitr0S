@@ -59,16 +59,19 @@ void n0_teclas_defecto(n0_teclas_t *t) {
         t->combo[i].accion = N0_ACT__MAX;
     }
 
-    // Las dos laterales a la vez SINCRONIZAN. Pedido por el autor el
-    // 16-12-2026, y de fábrica porque es la única acción que uno quiere poder
-    // hacer sin haber entrado antes en ningún sitio a configurarla.
+    // Las dos del PULGAR a la vez ponen el aparato a punto: sincroniza y
+    // calibra la pantalla. Pedido por el autor el 17-12-2026.
     //
-    // Son justo las dos teclas que más se usan, así que esto obliga a esperar
-    // un poco antes de responder a cada una por separado. Cuánto, y por qué no
-    // cuesta los 200 ms de esperar a soltar, está en botones.c.
-    t->combo[0].a = N0_TECLA_LAT_SUP;
-    t->combo[0].b = N0_TECLA_LAT_INF;
-    t->combo[0].accion = N0_ACT_SINCRONIZAR;
+    // Estaba en las dos laterales, y se ha movido por dos razones. La primera
+    // la dijo él: las del pulgar son las del salto grande, las que menos se
+    // pulsan seguidas, y por tanto donde menos probable es apretar las dos sin
+    // querer. La segunda es que las laterales son ahora izquierda y derecha, o
+    // sea las dos teclas que más se usan: tenerlas en una combinación obligaba
+    // a esperar antes de responder a cada una por separado, y eso se nota al
+    // recorrer una lista.
+    t->combo[0].a = N0_TECLA_INF_3;
+    t->combo[0].b = N0_TECLA_INF_4;
+    t->combo[0].accion = N0_ACT_PONER_A_PUNTO;
 
     // AQUÍ HUBO UNA COMBINACIÓN PARA APAGAR, y se ha quitado. Existía como
     // camino de repuesto por si el firmware no llegaba a leer el botón de
@@ -156,6 +159,7 @@ const char *n0_accion_str(n0_accion_t a) {
         case N0_ACT_ELEGIR_LARGO: return "Elegir (largo)";
         case N0_ACT_ATRAS_LARGO: return "Atrás (largo)";
         case N0_ACT_SINCRONIZAR: return "Sincronizar";
+        case N0_ACT_PONER_A_PUNTO: return "Poner a punto";
         case N0_ACT_IZQUIERDA: return "Izquierda";
         case N0_ACT_DERECHA: return "Derecha";
         case N0_ACT_APAGAR: return "Apagar";
