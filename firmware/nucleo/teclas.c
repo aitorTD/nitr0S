@@ -10,14 +10,14 @@ void n0_teclas_defecto(n0_teclas_t *t) {
         t->larga[i] = N0_ACT__MAX;
     }
     // EL MAPA LO ELIGIÓ EL AUTOR CON EL APARATO EN LA MANO. Es su mapa, no
-    // una deducción: dónde cae cómodo un pulgar no se razona desde aquí.
+    // una deducción: dónde cae cómodo un dedo no se razona desde aquí.
     //
-    //   lateral de arriba (GPIO7)  arriba / página anterior
-    //   lateral de abajo  (GPIO0)  abajo  / página siguiente
-    //   abajo 1ª          (GPIO9)  atrás      — la más a la izquierda
+    //   lateral de arriba (GPIO0)  izquierda  — una cosa atrás
+    //   lateral de abajo  (GPIO7)  derecha    — una cosa adelante
+    //   abajo 1ª          (GPIO9)  atrás        — la más a la izquierda
     //   abajo 2ª          (GPIO8)  elegir
-    //   abajo 3ª          (GPIO5)  izquierda
-    //   abajo 4ª          (GPIO2)  derecha    — la más a la derecha
+    //   abajo 3ª          (GPIO5)  página atrás
+    //   abajo 4ª          (GPIO2)  página adelante — la más a la derecha
     //
     // NO HAY TECLAS DE ARRIBA Y ABAJO, y eso es el modelo entero. Hay cuatro
     // teclas de movimiento y dos ejes, y lo que significa cada eje lo pone la
@@ -26,27 +26,32 @@ void n0_teclas_defecto(n0_teclas_t *t) {
     // derecha es el valor siguiente. Quien lo usa no tiene que aprenderse
     // seis significados, tiene que aprenderse uno: adelante y atrás.
     //
-    // Las dos de la fila de abajo llevan ese eje porque son las que recorre
-    // el pulgar, que es el dedo que va cosa por cosa. Las dos laterales
-    // llevan el SALTO GRANDE —una página en una lista, una fila en la rejilla
-    // de inicio, una fila de teclas en el teclado—, que se usa mucho menos y
-    // cae en el canto. Por eso en el menú principal se llega a la última app
-    // sin recorrerlas todas.
+    // EL EJE FINO VA EN EL CANTO y el salto grande en la fila de abajo. Se
+    // probó al revés —el pulgar cosa por cosa, el canto el salto— y se
+    // descartó con el aparato en la mano: la mano sostiene el aparato por el
+    // canto, así que esos dos dedos ya están puestos y recorrer una lista con
+    // ellos no obliga a mover la mano. La fila de abajo pide bajar el pulgar,
+    // y eso se hace de vez en cuando, que es justo la frecuencia de un salto
+    // de página.
+    //
+    // Las laterales están una encima de otra en el mismo canto: la de arriba
+    // retrocede y la de abajo avanza, que en una lista vertical es subir y
+    // bajar, y en el teclado es la columna de al lado.
     //
     // Y por eso el teclado no necesita ningún modo: las cuatro direcciones
     // salen de las cuatro teclas sin repetir ninguna.
-    t->corta[N0_TECLA_LAT_SUP] = N0_ACT_ANTERIOR;
-    t->larga[N0_TECLA_LAT_SUP] = N0_ACT_ANTERIOR;  // mantener repite
-    t->corta[N0_TECLA_LAT_INF] = N0_ACT_SIGUIENTE;
-    t->larga[N0_TECLA_LAT_INF] = N0_ACT_SIGUIENTE;
+    t->corta[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;
+    t->larga[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;  // mantener repite
+    t->corta[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
+    t->larga[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
     t->corta[N0_TECLA_INF_1] = N0_ACT_ATRAS;
     t->larga[N0_TECLA_INF_1] = N0_ACT_ATRAS_LARGO;
     t->corta[N0_TECLA_INF_2] = N0_ACT_ELEGIR;
     t->larga[N0_TECLA_INF_2] = N0_ACT_ELEGIR_LARGO;
-    t->corta[N0_TECLA_INF_3] = N0_ACT_IZQUIERDA;
-    t->larga[N0_TECLA_INF_3] = N0_ACT_IZQUIERDA;
-    t->corta[N0_TECLA_INF_4] = N0_ACT_DERECHA;
-    t->larga[N0_TECLA_INF_4] = N0_ACT_DERECHA;
+    t->corta[N0_TECLA_INF_3] = N0_ACT_ANTERIOR;
+    t->larga[N0_TECLA_INF_3] = N0_ACT_ANTERIOR;
+    t->corta[N0_TECLA_INF_4] = N0_ACT_SIGUIENTE;
+    t->larga[N0_TECLA_INF_4] = N0_ACT_SIGUIENTE;
 
     for (int i = 0; i < N0_COMBOS_MAX; i++) {
         t->combo[i].a = 0;

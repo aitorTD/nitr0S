@@ -678,16 +678,16 @@ static void test_teclas(void) {
     COMPRUEBA(n0_teclas_utilizable(&t, &falta), "el mapa de fábrica no es utilizable");
 
     // El mapa de fábrica es el que eligió el autor con el aparato en la mano.
-    // La fila de abajo lleva el eje que se recorre cosa por cosa —el del
-    // pulgar— y las laterales el salto grande.
-    COMPRUEBA(t.corta[N0_TECLA_LAT_SUP] == N0_ACT_ANTERIOR, "la lateral de arriba no retrocede");
-    COMPRUEBA(t.corta[N0_TECLA_LAT_INF] == N0_ACT_SIGUIENTE, "la lateral de abajo no avanza");
+    // El eje fino va en el CANTO, que es por donde ya se sostiene el aparato,
+    // y el salto grande en la fila de abajo, que obliga a bajar el pulgar.
+    COMPRUEBA(t.corta[N0_TECLA_LAT_SUP] == N0_ACT_IZQUIERDA, "la lateral de arriba no retrocede");
+    COMPRUEBA(t.corta[N0_TECLA_LAT_INF] == N0_ACT_DERECHA, "la lateral de abajo no avanza");
     COMPRUEBA(t.corta[N0_TECLA_INF_1] == N0_ACT_ATRAS, "inferior 1 no vuelve");
     COMPRUEBA(t.larga[N0_TECLA_INF_1] == N0_ACT_ATRAS_LARGO, "inferior 1 larga no es larga");
     COMPRUEBA(t.corta[N0_TECLA_INF_2] == N0_ACT_ELEGIR, "inferior 2 no elige");
     COMPRUEBA(t.larga[N0_TECLA_INF_2] == N0_ACT_ELEGIR_LARGO, "inferior 2 larga no es larga");
-    COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_IZQUIERDA, "inferior 3 no retrocede");
-    COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_DERECHA, "inferior 4 no avanza");
+    COMPRUEBA(t.corta[N0_TECLA_INF_3] == N0_ACT_ANTERIOR, "inferior 3 no salta atrás");
+    COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_SIGUIENTE, "inferior 4 no salta adelante");
     // Las cuatro direcciones repiten al mantenerlas, o bajar una lista larga
     // es un suplicio.
     COMPRUEBA(t.larga[N0_TECLA_LAT_SUP] == t.corta[N0_TECLA_LAT_SUP], "la lateral de arriba no repite");

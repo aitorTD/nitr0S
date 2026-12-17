@@ -32,10 +32,10 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
     // salir en la barra del aparato, porque las producen las teclas del canto
     // y la barra son las cuatro de abajo.
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
-    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Marcar");
     // Mantener «elegir» abre el teclado. Sale en la barra como segunda línea
     // del mismo hueco, que es la única forma de que mantener un botón deje
@@ -64,10 +64,10 @@ static void pantalla_tareas(n0_vista_t *v) {
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
     // salir en la barra del aparato, porque las producen las teclas del canto
     // y la barra son las cuatro de abajo.
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
-    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Desmarcar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -85,10 +85,10 @@ static void pantalla_tests(n0_vista_t *v) {
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
     // salir en la barra del aparato, porque las producen las teclas del canto
     // y la barra son las cuatro de abajo.
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
-    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Empezar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -163,10 +163,10 @@ static void barra_inicio(n0_vista_t *v, int16_t t) {
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
     // salir en la barra del aparato, porque las producen las teclas del canto
     // y la barra son las cuatro de abajo.
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Pág. -");
-    n0_accion(v, b, N0_ACT_DERECHA, "Pág. +");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
     n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
 }

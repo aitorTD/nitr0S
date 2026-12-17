@@ -65,14 +65,22 @@
 // Las dos laterales están en el MISMO canto, una encima de otra, no una a cada
 // lado como se suponía.
 //
-// Y CUÁL DE LAS DOS ES LA DE ARRIBA se corrigió el 17-12-2026, con el aparato
-// en la mano: era GPIO7. En la sesión de medida solo se apuntó que las dos
-// respondían, no cuál estaba encima, y se puso GPIO0 arriba por el orden en
-// que salieron en la consola —que no es un dato—. Con izquierda y derecha
-// colgando de ellas, el error se nota enseguida: se movía al revés.
+// CUÁL DE LAS DOS ES LA DE ARRIBA: GPIO0. Lo dijo el teclado.
+//
+// Costó dos intentos porque hasta el teclado no había forma de verlo. En la
+// sesión de medida solo se apuntó que las dos respondían, no cuál estaba
+// encima. Luego se probó con izquierda y derecha colgando de ellas, y «va al
+// revés» no vale como prueba: nadie sabe de memoria si la de arriba tiene que
+// ir a la izquierda o a la derecha, así que la respuesta se confundió con la
+// pregunta y se cambió hacia el lado equivocado.
+//
+// En el teclado no hay esa duda. La rejilla se ve, las filas están una encima
+// de otra, y «sube» o «baja» se comprueba de un vistazo. Por eso esto queda
+// cerrado aquí y no se vuelve a tocar: si algún día parece invertido otra
+// vez, lo que hay que mirar es el mapa de teclas, no estas dos líneas.
 
-#define PATA_LAT_SUP 7  // lateral, la de arriba
-#define PATA_LAT_INF 0  // lateral, la de abajo
+#define PATA_LAT_SUP 0  // lateral, la de arriba
+#define PATA_LAT_INF 7  // lateral, la de abajo
 #define PATA_INF_1 9    // fila de abajo, la primera por la izquierda
 #define PATA_INF_2 8
 #define PATA_INF_3 5
