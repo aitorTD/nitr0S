@@ -7,6 +7,27 @@
 set(NUCLEO ../../../nucleo)
 set(APPS ../../../apps)
 
+# LA CA DE CASA, Y POR QUÉ NO ESTÁ EN EL REPOSITORIO.
+#
+# ca-de-casa.pem es el certificado —público— de la CA que firma el servidor de
+# la Pi en la red local. La clave privada no sale de la Pi nunca; esto solo es
+# el certificado, y un certificado de CA es público por definición.
+#
+# Aun así no se versiona, porque lleva dentro las direcciones de la red de
+# quien lo generó, y la red de casa de alguien no tiene por qué vivir en el
+# historial de un repositorio. Se trae de la Pi, que lo deja legible:
+#
+#   scp usuario@pi:/etc/nitr0s/ca.crt firmware/esp32/nitr0s/main/ca-de-casa.pem
+#
+# Si no está, se compila con el ejemplo —que es texto, no un certificado— y el
+# firmware se da cuenta: usa el paquete de CA públicas y lo dice en el arranque
+# en vez de fallar con un error de TLS que no se parece a su causa.
+if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/ca-de-casa.pem")
+    configure_file("${CMAKE_CURRENT_LIST_DIR}/ca-de-casa.pem.ejemplo"
+                   "${CMAKE_CURRENT_LIST_DIR}/ca-de-casa.pem" COPYONLY)
+    message(STATUS "sin ca-de-casa.pem: se usa el ejemplo, no habrá CA de casa")
+endif()
+
 idf_component_register(
     SRCS "nitr0s.c"
          "botones.c"
@@ -53,10 +74,7 @@ idf_component_register(
          "${APPS}/libros.c"
          "${APPS}/registro.c"
     INCLUDE_DIRS "."
-    # La CA de casa, dentro del binario. Es el certificado —público— de la CA
-    # que firma el servidor de la Pi en la red local; la clave se queda en la
-    # Pi. Va EMBED_TXTFILES y no un array en C porque así se actualiza
-    # copiando un fichero, sin pasar por un generador.
+    # La CA de casa, dentro del binario. Ver el bloque de arriba del fichero.
     EMBED_TXTFILES "ca-de-casa.pem"
     # Uno a uno, como en el diagnóstico: en ESP-IDF v6 los drivers están
     # separados y pedir de menos falla al compilar, que es donde tiene que

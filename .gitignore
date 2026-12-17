@@ -34,3 +34,9 @@ firmware/nitr0transponer
 # El sdkconfig lo genera idf.py desde sdkconfig.defaults, que sí está en git.
 # aparato.sh lo tira y lo rehace cuando los defaults son más nuevos.
 firmware/esp32/*/sdkconfig.viejo
+
+# El certificado de la CA de casa. Es público, pero lleva dentro las
+# direcciones de la red de quien lo genere, y eso no tiene por qué vivir en el
+# historial de nadie. Se trae de la Pi:
+#   scp usuario@pi:/etc/nitr0s/ca.crt firmware/esp32/nitr0s/main/ca-de-casa.pem
+firmware/esp32/nitr0s/main/ca-de-casa.pem
