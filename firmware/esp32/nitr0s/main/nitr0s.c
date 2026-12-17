@@ -796,30 +796,25 @@ void app_main(void) {
         ESP_LOGW(ETQ, "sin panel (%s): las pantallas van por la consola",
                  panel_err_str(pe));
 
-    // «ENCENDIENDO», lo antes que se puede decir.
+    // AQUÍ HABÍA UNA PANTALLA QUE DECÍA «ENCENDIENDO», Y SE HA QUITADO.
     //
-    // Hasta aquí, el cristal sigue enseñando la pantalla de apagado: la tinta
-    // conserva lo último que recibió, así que desde que sueltas el botón hasta
-    // que aparece algo, el aparato parece muerto. Y lo que queda por hacer no
-    // es poco —leer el registro, cargar las apps, el primer barrido completo—,
-    // así que ese «parece muerto» duraba segundos y la reacción normal es
-    // volver a mantener el botón, que es lo único que no hay que hacer.
+    // Tenía razón de ser y ha dejado de tenerla, que es la mejor forma de que
+    // algo sobre. Se puso cuando entre soltar el botón y ver algo pasaban
+    // doce segundos —la sincronización estaba en medio del arranque—, y en
+    // doce segundos un aparato que no reacciona parece roto: la reacción
+    // normal es volver a mantener el botón, que es justo lo que no hay que
+    // hacer.
     //
-    // Esto cuesta un barrido completo (1,3 s), y se paga a gusto: es la
-    // diferencia entre un aparato que tarda y un aparato que no responde. Solo
-    // en arranque en frío; despertar del sueño normal ya enseña la app en el
-    // cristal y meterle un barrido en medio sería un parpadeo gratis.
-    if (causa == N0_DESPERTAR_ARRANQUE && g_lienzo) {
-        n0_lienzo_t lz;
-        n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION,
-                   "ENCENDIENDO");
-        if (panel_listo()) {
-            if (panel_pintar(g_lienzo) == PANEL_OK) g_pintado_alguna_vez = true;
-        } else {
-            consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        }
-    }
+    // Pero la pantalla costaba un barrido completo, 1339 ms medidos, y el
+    // arranque de verdad costaba otro. Dos inversiones de la pantalla entera,
+    // una detrás de otra, para enseñar la segunda. Quitada la sincronización
+    // del arranque, lo que queda por hacer hasta el primer pintado son cuatro
+    // décimas: leer la flash y cargar las apps. El aviso tardaba más en
+    // aparecer que lo que avisaba.
+    //
+    // Encender pasa de ~3,1 s con dos parpadeos a ~1,7 s con uno. Eso no es
+    // optimizar: es lo que pidió el autor el 17-12-2026 al decir que encender
+    // y apagar no van fluidos.
 
     // 6. Las apps, con la misma tabla de servicios que en el simulador más lo
     //    que solo existe aquí.
