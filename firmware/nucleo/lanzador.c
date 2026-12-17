@@ -195,20 +195,51 @@ static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
     int n = inicio_n(l);
     if (n == 0) return N0_OK;
     int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
+
+    // EL INICIO ES UNA REJILLA, Y SE MUEVE COMO UNA REJILLA. Arriba y abajo
+    // saltan una FILA entera; izquierda y derecha, una celda. Antes solo había
+    // arriba y abajo y movían de una en una por una lista plana, así que las
+    // dos teclas laterales —que son las que hacen izquierda y derecha— no
+    // hacían absolutamente nada en la pantalla de inicio. Parecían rotas, y a
+    // efectos de quien las pulsa lo estaban.
+    //
+    // Los topes se calculan sobre la celda que se pide, no sobre el índice
+    // suelto: bajar desde una fila incompleta lleva a la última app que haya,
+    // no a ninguna parte, y subir desde la primera fila no se lleva el cursor
+    // a la columna 0.
+    int16_t sel = l->sel_inicio;
     switch (ev->accion) {
-        case N0_ACT_SIGUIENTE:
-            l->sel_inicio = (int16_t)(l->sel_inicio + paso);
-            if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
+        case N0_ACT_SIGUIENTE: {  // ABAJO: una fila
+            int16_t d = (int16_t)(sel + paso * N0_REJILLA_COLS);
+            if (d >= n) {
+                // Si la fila de abajo existe pero está incompleta, se cae en su
+                // última celda. Si no existe, no se mueve: nada que hacer.
+                int16_t ultima_fila = (int16_t)(((n - 1) / N0_REJILLA_COLS) * N0_REJILLA_COLS);
+                d = (sel < ultima_fila) ? (int16_t)(n - 1) : sel;
+            }
+            sel = d;
             break;
-        case N0_ACT_ANTERIOR:
-            l->sel_inicio = (int16_t)(l->sel_inicio - paso);
-            if (l->sel_inicio < 0) l->sel_inicio = 0;
+        }
+        case N0_ACT_ANTERIOR: {  // ARRIBA: una fila
+            int16_t d = (int16_t)(sel - paso * N0_REJILLA_COLS);
+            if (d < 0) d = sel;
+            sel = d;
+            break;
+        }
+        case N0_ACT_DERECHA:
+            sel = (int16_t)(sel + paso);
+            if (sel >= n) sel = (int16_t)(n - 1);
+            break;
+        case N0_ACT_IZQUIERDA:
+            sel = (int16_t)(sel - paso);
+            if (sel < 0) sel = 0;
             break;
         case N0_ACT_ELEGIR:
             return n0_abrir(l, l->apps[l->sel_inicio].app->id, true);
         default:
             break;
     }
+    l->sel_inicio = sel;
     return N0_OK;
 }
 
@@ -374,6 +405,8 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     int16_t b = n0_barra(v, t);
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
+    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
     n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
 }

@@ -64,9 +64,15 @@
 //
 // Las dos laterales están en el MISMO canto, una encima de otra, no una a cada
 // lado como se suponía.
+//
+// Y CUÁL DE LAS DOS ES LA DE ARRIBA se corrigió el 17-12-2026, con el aparato
+// en la mano: era GPIO7. En la sesión de medida solo se apuntó que las dos
+// respondían, no cuál estaba encima, y se puso GPIO0 arriba por el orden en
+// que salieron en la consola —que no es un dato—. Con izquierda y derecha
+// colgando de ellas, el error se nota enseguida: se movía al revés.
 
-#define PATA_LAT_SUP 0  // lateral, la de arriba
-#define PATA_LAT_INF 7  // lateral, la de abajo
+#define PATA_LAT_SUP 7  // lateral, la de arriba
+#define PATA_LAT_INF 0  // lateral, la de abajo
 #define PATA_INF_1 9    // fila de abajo, la primera por la izquierda
 #define PATA_INF_2 8
 #define PATA_INF_3 5

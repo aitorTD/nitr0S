@@ -185,6 +185,13 @@ int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
 int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo);
 int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
                  const char *contador, const char *pie);
+// CUÁNTAS COLUMNAS TIENE LA REJILLA. Está aquí y no en el renderizador porque
+// no es un detalle de dibujo: es lo que hace que «derecha» signifique la celda
+// de al lado y «abajo» la de la fila siguiente. Mientras el número vivió solo
+// en render.c, el lanzador movía la selección de una en una por una lista
+// plana y las teclas de izquierda y derecha no hacían NADA en el inicio.
+#define N0_REJILLA_COLS 4
+
 int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,
                    const char *contador, int16_t sel);
 // Una celda de la rejilla. Lleva el ID DE LA APP además de su nombre porque el

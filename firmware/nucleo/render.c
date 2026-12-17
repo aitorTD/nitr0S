@@ -726,7 +726,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         if (n->tipo != N0_NODO_REJILLA) continue;
         int celdas = 0;
         for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
-        const int16_t cols = 4, hueco = 10;
+        const int16_t cols = N0_REJILLA_COLS, hueco = 10;
         int16_t lado = (int16_t)((w - (cols - 1) * hueco) / cols);
         int16_t filas_rej = (int16_t)((celdas + cols - 1) / cols);
         int16_t alto_rej = (int16_t)(fp->alto_linea + 6 + filas_rej * lado +

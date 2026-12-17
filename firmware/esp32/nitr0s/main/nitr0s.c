@@ -579,6 +579,10 @@ void app_main(void) {
     //    contado aunque todo lo de abajo falle.
     n0_contabilidad_t *cont = sueno_contabilidad();
     n0_causa_t causa = sueno_causa();
+    // Este arranque viene de un apagado de verdad, no de un enchufe. Cambia dos
+    // cosas: no se abre la ventana de reconfigurar por consola, y hay prisa por
+    // enseñar algo, porque el cristal está enseñando «APAGADO».
+    bool vengo_de_apagado = false;
     ESP_LOGI(ETQ, "arranque: %s, %u B de montón, %s", n0_causa_str(causa),
              (unsigned)esp_get_free_heap_size(), NITR0S_VERSION);
 
@@ -599,6 +603,7 @@ void app_main(void) {
             sueno_seguir_apagado();  // no vuelve
         }
         ESP_LOGI(ETQ, "encendido a propósito");
+        vengo_de_apagado = true;
         // La causa deja de ser «botón»: para todo lo de abajo esto es un
         // arranque en frío, porque lo es. La RAM se perdió, el registro hay
         // que releerlo, y quien enciende espera ver datos de hoy.
@@ -651,7 +656,14 @@ void app_main(void) {
     //     La ventana solo en arranque en frío: ver ajustes_ventana_reconfigurar.
     if (hay_ajustes) {
         ajustes_decir();
-        if (causa == N0_DESPERTAR_ARRANQUE && ajustes_ventana_reconfigurar(3)) {
+        // La ventana de reconfigurar NO se abre al encender con el botón. Son
+        // tres segundos esperando una tecla por el puerto serie, y quien
+        // enciende el aparato con el botón no tiene ninguna consola delante:
+        // son tres segundos de pantalla de apagado puesta mientras parece que
+        // no pasa nada. En un arranque de enchufe sí se abre, que es cuando
+        // hay un ordenador al otro lado.
+        if (causa == N0_DESPERTAR_ARRANQUE && !vengo_de_apagado &&
+            ajustes_ventana_reconfigurar(3)) {
             esp_restart();
         }
     }
@@ -708,6 +720,31 @@ void app_main(void) {
         ESP_LOGW(ETQ, "sin panel (%s): las pantallas van por la consola",
                  panel_err_str(pe));
 
+    // «ENCENDIENDO», lo antes que se puede decir.
+    //
+    // Hasta aquí, el cristal sigue enseñando la pantalla de apagado: la tinta
+    // conserva lo último que recibió, así que desde que sueltas el botón hasta
+    // que aparece algo, el aparato parece muerto. Y lo que queda por hacer no
+    // es poco —leer el registro, cargar las apps, el primer barrido completo—,
+    // así que ese «parece muerto» duraba segundos y la reacción normal es
+    // volver a mantener el botón, que es lo único que no hay que hacer.
+    //
+    // Esto cuesta un barrido completo (1,3 s), y se paga a gusto: es la
+    // diferencia entre un aparato que tarda y un aparato que no responde. Solo
+    // en arranque en frío; despertar del sueño normal ya enseña la app en el
+    // cristal y meterle un barrido en medio sería un parpadeo gratis.
+    if (causa == N0_DESPERTAR_ARRANQUE && g_lienzo) {
+        n0_lienzo_t lz;
+        n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION,
+                   "ENCENDIENDO");
+        if (panel_listo()) {
+            if (panel_pintar(g_lienzo) == PANEL_OK) g_pintado_alguna_vez = true;
+        } else {
+            consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        }
+    }
+
     // 6. Las apps, con la misma tabla de servicios que en el simulador más lo
     //    que solo existe aquí.
     S.sv = N0_SERVICIOS_ALMACEN;
@@ -727,12 +764,26 @@ void app_main(void) {
     int cargadas = n0_registrar_apps(&S.lanz);
     ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
 
-    // Al arrancar se sincroniza una vez: lo primero que quiere ver quien
-    // enciende el aparato es lo que haya apuntado desde la consola o el móvil.
-    if (S.hay_red && causa != N0_DESPERTAR_FALLO) sincronizar_ahora();
-
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
     pintar(PINTA_COMPLETA);  // el primero: el rápido necesita un plano viejo
+
+    // Y AHORA se sincroniza, no antes.
+    //
+    // Esto estaba encima del primer pintado, y era el grueso de «al encender
+    // tarda mucho»: encender la radio y esperar IP son hasta RED_ESPERA_MS
+    // —doce segundos— y, con el servidor caído, se pagaban ENTEROS antes de
+    // que apareciera nada. Doce segundos de pantalla de apagado mientras el
+    // aparato ya estaba encendido del todo.
+    //
+    // El orden bueno es este: primero lo que ya se sabe, que está en la flash
+    // y no cuesta nada, y luego lo que haya que traer. Quien enciende quiere
+    // ver sus listas; si una está desactualizada doce segundos, se actualiza
+    // sola y se repinta. Lo que no se arregla solo es mirar un cristal apagado
+    // sin saber si el botón ha hecho algo.
+    if (S.hay_red && causa != N0_DESPERTAR_FALLO) {
+        sincronizar_ahora();
+        pintar(PINTA_RAPIDA);  // por si trajo algo; si no cambió nada, no pinta
+    }
 
     // --- El bucle ------------------------------------------------------------
     size_t guardado_hasta = S.al.n;

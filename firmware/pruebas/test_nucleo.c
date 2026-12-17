@@ -1531,6 +1531,60 @@ static void test_la_barra_ensena_lo_que_hace_mantener(void) {
     COMPRUEBA(tinta > 20, "la barra no enseña lo que hace mantener el botón");
 }
 
+// La rejilla de inicio se mueve EN DOS DIMENSIONES. Arriba y abajo saltan una
+// fila; izquierda y derecha, una celda. Esta prueba existe porque izquierda y
+// derecha no estaban: las dos teclas laterales no hacían nada en la pantalla
+// de inicio y parecían rotas.
+static void test_la_rejilla_de_inicio_se_mueve_en_cruz(void) {
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    int n = n0_registrar_apps(&l);
+    COMPRUEBA(n > N0_REJILLA_COLS, "hacen falta más de una fila de apps para esto");
+
+    // Desde la primera celda: derecha avanza de una en una.
+    for (int i = 1; i < N0_REJILLA_COLS; i++) {
+        n0_evento(&l, &(n0_evento_t){.tipo = N0_EV_ACCION, .accion = N0_ACT_DERECHA});
+        COMPRUEBA(l.sel_inicio == i, "derecha %d veces deja el cursor en %d", i, l.sel_inicio);
+    }
+    // Y abajo salta la fila entera, no una celda.
+    n0_evento(&l, &(n0_evento_t){.tipo = N0_EV_ACCION, .accion = N0_ACT_SIGUIENTE});
+    COMPRUEBA(l.sel_inicio == 2 * N0_REJILLA_COLS - 1,
+              "abajo tenía que saltar una fila y dejó el cursor en %d", l.sel_inicio);
+    // Arriba vuelve por donde vino, a la MISMA columna.
+    n0_evento(&l, &(n0_evento_t){.tipo = N0_EV_ACCION, .accion = N0_ACT_ANTERIOR});
+    COMPRUEBA(l.sel_inicio == N0_REJILLA_COLS - 1,
+              "arriba tenía que devolver a la columna de antes, y dejó %d", l.sel_inicio);
+    // Izquierda deshace la derecha.
+    n0_evento(&l, &(n0_evento_t){.tipo = N0_EV_ACCION, .accion = N0_ACT_IZQUIERDA});
+    COMPRUEBA(l.sel_inicio == N0_REJILLA_COLS - 2, "izquierda dejó el cursor en %d", l.sel_inicio);
+
+    // Ningún movimiento puede sacar el cursor de las apps que hay. Se prueba a
+    // lo bruto: muchas pulsaciones de cada dirección y el cursor siempre dentro.
+    const n0_accion_t dirs[4] = {N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE,
+                                 N0_ACT_IZQUIERDA, N0_ACT_DERECHA};
+    for (int d = 0; d < 4; d++) {
+        for (int k = 0; k < 40; k++) {
+            n0_evento(&l, &(n0_evento_t){.tipo = N0_EV_ACCION, .accion = dirs[d]});
+            COMPRUEBA(l.sel_inicio >= 0 && l.sel_inicio < n,
+                      "la dirección %d sacó el cursor a %d con %d apps", d, l.sel_inicio, n);
+        }
+    }
+
+    // Y la de inicio DECLARA las cuatro, que es lo que la consola web y el
+    // validador leen para saber que esas teclas hacen algo.
+    n0_lienzo_t lz;
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int d = 0; d < 4; d++) {
+        bool hay = false;
+        for (int i = 0; i < v->n; i++)
+            if (v->nodos[i].tipo == N0_NODO_ACCION && v->nodos[i].accion == dirs[d]) hay = true;
+        COMPRUEBA(hay, "el inicio no declara la dirección %d", d);
+    }
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -1569,6 +1623,7 @@ int main(void) {
     test_teclado_respeta_el_tope();
     test_teclado_cierra_y_cancela();
     test_la_barra_ensena_lo_que_hace_mantener();
+    test_la_rejilla_de_inicio_se_mueve_en_cruz();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }
