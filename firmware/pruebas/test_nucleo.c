@@ -1585,6 +1585,45 @@ static void test_la_rejilla_de_inicio_se_mueve_en_cruz(void) {
     }
 }
 
+// El dibujo de la pila dice cuánto queda. Antes se pintaba llena en cuanto
+// hubiera cualquier lectura, así que un 12% salía con la pila a tope.
+static int tinta_de_la_pila(int16_t nivel) {
+    n0_vista_t v;
+    n0_vista_init(&v);
+    int16_t t = n0_tablero(&v, "nitr0S", NULL, "x", NULL);
+    n0_tablero_nivel(&v, t, nivel);
+    n0_rejilla(&v, t, "APLICACIONES", NULL, 0);
+    n0_celda(&v, 1, "Compra", "listas", NULL, N0_MARCA_NINGUNA);
+    int16_t b = n0_barra(&v, t);
+    n0_accion(&v, b, N0_ACT_ELEGIR, "Abrir");
+    n0_accion(&v, b, N0_ACT_ATRAS, "Dormir");
+
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_t l;
+    n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    if (n0_render(&l, &v, n0_maquetas[0]) != N0_VISTA_OK) return -1;
+    // La esquina de arriba a la derecha, donde va la caja de la pila.
+    int tinta = 0;
+    for (int16_t y = 0; y < 60; y++)
+        for (int16_t x = (int16_t)(l.ancho - 50); x < l.ancho; x++)
+            if (n0_leer(&l, x, y)) tinta++;
+    return tinta;
+}
+
+static void test_la_pila_dibuja_lo_que_queda(void) {
+    int vacia = tinta_de_la_pila(-1);   // sin lectura
+    int cero = tinta_de_la_pila(0);
+    int media = tinta_de_la_pila(50);
+    int llena = tinta_de_la_pila(100);
+    COMPRUEBA(vacia > 0, "la caja de la pila no se pintó");
+    COMPRUEBA(cero == vacia, "con 0%% tenía que salir la caja sola");
+    COMPRUEBA(media > cero, "con 50%% no se pintó ninguna barrita");
+    COMPRUEBA(llena > media, "la pila llena tenía que llevar más tinta que media");
+    // Y un 5% enseña algo: redondear hacia abajo dejaría la pila vacía con el
+    // aparato encendido, que se lee como un dibujo roto.
+    COMPRUEBA(tinta_de_la_pila(5) > cero, "con un 5%% la pila sale vacía");
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -1624,6 +1663,7 @@ int main(void) {
     test_teclado_cierra_y_cancela();
     test_la_barra_ensena_lo_que_hace_mantener();
     test_la_rejilla_de_inicio_se_mueve_en_cruz();
+    test_la_pila_dibuja_lo_que_queda();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }

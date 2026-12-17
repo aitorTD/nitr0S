@@ -63,8 +63,17 @@ int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
         v->nodos[i].b = estado;
         v->nodos[i].c = bateria;
         v->nodos[i].d = pie;
+        v->nodos[i].sel = -1;  // sin nivel: el dibujo de la pila sale vacío
     }
     return i;
+}
+
+void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct) {
+    if (tablero < 0 || tablero >= v->n) return;
+    if (v->nodos[tablero].tipo != N0_NODO_TABLERO) return;
+    if (pct < 0) pct = -1;
+    if (pct > 100) pct = 100;
+    v->nodos[tablero].sel = pct;
 }
 
 int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,

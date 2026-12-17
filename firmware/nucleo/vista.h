@@ -180,6 +180,13 @@ int16_t n0_accion(n0_vista_t *v, int16_t barra, n0_accion_t a, const char *etiqu
 // descubrirlo.
 int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
                    const char *bateria, const char *pie);
+// Cuánta batería queda, 0..100, para el dibujo de la pila. Va aparte del texto
+// porque el dibujo necesita el NÚMERO: mientras solo hubo texto, la pila se
+// pintaba llena en cuanto hubiera cualquier lectura, y una pila llena con un
+// «12%» al lado es peor que no pintar nada. Sin llamar a esto, la pila sale
+// vacía, que es lo que dice «no lo sé».
+void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct);
+
 int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
                        const char *lugar, const char *fecha);
 int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo);

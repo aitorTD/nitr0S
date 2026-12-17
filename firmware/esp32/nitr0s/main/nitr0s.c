@@ -38,6 +38,7 @@
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
 #include "../../../nucleo/portada.h"
+#include "energia.h"
 #include "../../../nucleo/sinc.h"
 #include "../../../nucleo/version.h"
 
@@ -84,13 +85,11 @@ static n0_dueno_t dueno(uint16_t t) {
 
 static n0_err_t sv_bateria(n0_ctx_t *c, int *pct, int *mv) {
     if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
-    (void)pct;
-    (void)mv;
-    // TODAVÍA NO SE MIDE: el medidor cuelga del I2C y no se sabe en qué patas.
-    // Devolver un número inventado sería peor que no devolver ninguno —la app
-    // de Estado ya sabe decir «sin lectura»— porque un 100% falso es
-    // exactamente lo que impide notar que la batería se está yendo.
-    return N0_ERR_NO_ENCONTRADO;
+    energia_t e;
+    if (!energia_leer(&e)) return N0_ERR_NO_ENCONTRADO;
+    if (pct) *pct = e.pct;
+    if (mv) *mv = e.mv;
+    return N0_OK;
 }
 
 static n0_err_t sv_diag(n0_ctx_t *c, const char **ultimo_fallo, uint32_t *reinicios) {
@@ -694,10 +693,28 @@ void app_main(void) {
     // 4. El árbitro. Si la causa está racionada —el movimiento en un bolsillo—
     //    se vuelve a dormir sin encender ni el panel ni la radio.
     n0_arbitro_init(&S.arb, cont, reloj_ahora_us);
-    // La batería todavía no se mide (el medidor cuelga del I2C sin mapear), así
-    // que se deja el valor con el que el árbitro no deniega la radio. Es una
-    // SUPOSICIÓN y está aquí escrita: en cuanto haya lectura, esta línea se va.
-    S.arb.bateria_pct = 100;
+
+    // La batería, de verdad. El árbitro la usa para no encender la radio con
+    // el aparato casi vacío, así que se lee ANTES de preguntarle si se sigue.
+    //
+    // Si no hay medidor se deja en 100. No es optimismo: es que el suelo de
+    // batería sirve para no gastar lo poco que queda, y aplicarlo sobre un
+    // número que nadie ha medido dejaría el aparato sin sincronizar para
+    // siempre por una lectura que no existe. Un fallo del medidor no puede
+    // apagar funciones.
+    energia_init();
+    {
+        energia_t e;
+        if (energia_leer(&e)) {
+            S.arb.bateria_pct = e.pct;
+            ESP_LOGI(ETQ, "batería: %d%% (%d mV)%s%s", e.pct, e.mv,
+                     e.cargando ? ", cargando" : "",
+                     e.estimado ? ", estimado de la tensión" : "");
+        } else {
+            S.arb.bateria_pct = 100;
+            ESP_LOGW(ETQ, "sin lectura de batería: el árbitro la da por llena");
+        }
+    }
     if (!n0_arbitro_despertar(&S.arb, causa)) {
         ESP_LOGW(ETQ, "causa racionada: a dormir otra vez");
         sueno_ejecutar(&S.arb, N0_DORMIR_PROFUNDO);

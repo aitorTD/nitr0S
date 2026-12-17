@@ -13,6 +13,7 @@ idf_component_register(
          "panel.c"
          "panel_transponer.c"
          "reloj.c"
+         "energia.c"
          "red.c"
          "sueno.c"
          "guardado.c"
@@ -52,6 +53,7 @@ idf_component_register(
     # separados y pedir de menos falla al compilar, que es donde tiene que
     # fallar.
     REQUIRES esp_driver_gpio
+             esp_driver_i2c
              esp_driver_usb_serial_jtag
              # vfs lo arrastra usb_serial_jtag_vfs.h, que incluye esp_vfs.h sin
              # que su propio componente declare la dependencia. Sin esta línea

@@ -183,7 +183,11 @@ static void pantalla_inicio(n0_vista_t *v) {
 
 static void pantalla_inicio_lleno(n0_vista_t *v) {
     n0_vista_init(v);
-    int16_t t = n0_tablero(v, "nitr0S", "· OK", "100%", "SINCRONIZADO A LAS 12:30");
+    int16_t t = n0_tablero(v, "nitr0S", "· OK", "62%", "SINCRONIZADO A LAS 12:30");
+    // 62% y no 100%: la maqueta de la pantalla llena es la que se mira para
+    // saber si el dibujo de la pila funciona, y con la pila llena no se
+    // distingue de la que la pintaba siempre llena hubiera lo que hubiera.
+    n0_tablero_nivel(v, t, 62);
     n0_reloj_vista(v, t, "12:20", "GRANADA", "Sábado, 12 dic 2026");
     n0_tiempo(v, t, "13°C", "NUBLADO · 84%");
     int16_t p = n0_panel(v, t, "RECORDATORIOS", "4 PENDIENTES", "SYNC 12:30");

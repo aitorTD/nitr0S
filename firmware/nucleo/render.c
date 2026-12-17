@@ -594,8 +594,16 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         n0_rect_borde(l, caja, N0_TINTA);
         // Sin medida de batería no se pintan barritas: una caja vacía dice
         // «no lo sé», y cuatro barritas llenas dirían «lleno», que es mentira.
-        if (t->c) {
-            for (int k = 0; k < 4; k++)
+        //
+        // Y CON MEDIDA SE PINTAN LAS QUE TOCAN. Cuatro barritas son cuatro
+        // cuartos, y se redondea HACIA ARRIBA mientras quede algo: con un 5%
+        // sale una barrita, no ninguna. Una pila dibujada vacía con el aparato
+        // todavía encendido se lee como «se ha roto el dibujo», no como «queda
+        // poco», y lo de «queda poco» ya lo dice el número de al lado.
+        if (t->sel >= 0) {
+            int barras = (t->sel * 4 + 99) / 100;
+            if (barras > 4) barras = 4;
+            for (int k = 0; k < barras; k++)
                 n0_rect_lleno(l, (n0_rect_t){(int16_t)(caja.x + 3 + k * 6),
                                              (int16_t)(caja.y + 3), 4, 8}, N0_TINTA);
         }

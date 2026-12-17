@@ -369,15 +369,33 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     // EL TABLERO. Todo lo que no se sabe va a NULL y el renderizador lo pinta
     // como hueco marcado. Hoy no se sabe casi nada, y es la verdad:
     //
-    //   batería  el medidor cuelga del I2C (CW2017 en 0x63) y el driver está
-    //            sin escribir. Las patas ya se conocen: dossier F-34.
     //   hora     el aparato SÍ la tiene, pero los servicios no la exponen:
     //            reloj_estado solo dice si es fiable, no qué hora es.
     //   tiempo   no existe en ninguna parte del proyecto, ni aquí ni en el
     //            servidor. Hace falta la cadena entera.
     //   agenda   las tareas existen, pero son de su app: el inicio no tiene
     //            vista cruzada y hace falta un servicio que la dé.
-    int16_t t = n0_tablero(v, "nitr0S", NULL, NULL, NULL);
+    //
+    // LA BATERÍA SÍ SE SABE. El servicio la lee del medidor del I2C; si no
+    // contesta, devuelve error y aquí se queda en NULL, que es lo que el
+    // renderizador pinta como pila vacía con un guion. El shell la pide y no
+    // una app porque el tablero es suyo.
+    static char bateria[12];
+    const char *bat = NULL;
+    int16_t nivel = -1;
+    if (l->sv && l->sv->bateria) {
+        int pct = 0, mv = 0;
+        if (l->sv->bateria(&l->propio, &pct, &mv) == N0_OK) {
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
+            snprintf(bateria, sizeof(bateria), "%d%%", pct);
+            bat = bateria;
+            nivel = (int16_t)pct;
+        }
+    }
+
+    int16_t t = n0_tablero(v, "nitr0S", NULL, bat, NULL);
+    n0_tablero_nivel(v, t, nivel);
     n0_reloj_vista(v, t, NULL, NULL, NULL);
     n0_tiempo(v, t, NULL, NULL);
     n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
