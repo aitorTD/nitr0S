@@ -75,6 +75,46 @@ static void al_evento(void *arg, esp_event_base_t base, int32_t id, void *datos)
     }
 }
 
+// La CA de casa, empotrada por EMBED_TXTFILES (ver CMakeLists.txt).
+extern const char ca_de_casa_pem_start[] asm("_binary_ca_de_casa_pem_start");
+extern const char ca_de_casa_pem_end[] asm("_binary_ca_de_casa_pem_end");
+
+static bool hay_ca_de_casa(void) {
+    // El fichero trae una explicación en texto mientras nadie haya puesto el
+    // certificado de verdad. Lo que decide no es que tenga bytes, es que tenga
+    // un certificado.
+    size_t n = (size_t)(ca_de_casa_pem_end - ca_de_casa_pem_start);
+    return n > 32 && strstr(ca_de_casa_pem_start, "-----BEGIN CERTIFICATE-----") != NULL;
+}
+
+// ¿El servidor configurado es el de casa, o uno público?
+//
+// La diferencia no es de confianza: es de QUIÉN PUEDE FIRMARLO. Una CA pública
+// no firma, ni debe firmar, un certificado para 192.168.0.36 ni para un
+// nombre .local, porque nadie puede demostrar que esa dirección sea suya. Así
+// que un servidor que se llama así solo puede ir con certificado propio, y uno
+// que se llama nitros.example.com solo puede ir con el paquete público.
+//
+// Por eso esto no es una preferencia ni un ajuste más: se deduce del nombre, y
+// no hay forma de configurarlo mal.
+static bool de_casa(const char *url) {
+    if (!url) return false;
+    const char *h = strstr(url, "://");
+    h = h ? h + 3 : url;
+    // El host acaba en el primer «:», «/» o fin de cadena.
+    size_t n = 0;
+    while (h[n] && h[n] != ':' && h[n] != '/') n++;
+    if (n == 0) return false;
+    if (n >= 6 && memcmp(h + n - 6, ".local", 6) == 0) return true;
+    // ¿IPv4 literal? Solo dígitos y puntos, y al menos un punto.
+    bool punto = false;
+    for (size_t i = 0; i < n; i++) {
+        if (h[i] == '.') punto = true;
+        else if (h[i] < '0' || h[i] > '9') return false;
+    }
+    return punto;
+}
+
 bool red_init(void) {
     if (g_init) return true;
     if (!ajustes_servidor(g_url, sizeof(g_url))) {
@@ -95,7 +135,21 @@ bool red_init(void) {
     if (esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, al_evento, NULL, NULL) != ESP_OK)
         return false;
     g_init = true;
-    ESP_LOGI(ETQ, "servidor: %s", g_url);
+    // Qué certificado se le va a exigir al servidor. Se dice en el arranque y
+    // no al fallar, porque el caso malo —servidor de casa sin CA empotrada— da
+    // un error de TLS que no se parece en nada a su causa.
+    if (de_casa(g_url)) {
+        if (hay_ca_de_casa())
+            ESP_LOGI(ETQ, "servidor: %s (certificado de la CA de casa)", g_url);
+        else
+            ESP_LOGE(ETQ, "servidor: %s, pero NO HAY CA DE CASA empotrada. "
+                          "Una CA pública no firma una IP ni un .local, así que "
+                          "el saludo TLS va a fallar. Falta copiar ca.crt de la "
+                          "Pi a firmware/esp32/nitr0s/main/ca-de-casa.pem y "
+                          "volver a flashear.", g_url);
+    } else {
+        ESP_LOGI(ETQ, "servidor: %s (paquete de CA públicas)", g_url);
+    }
     return true;
 }
 
@@ -160,6 +214,7 @@ void red_apagar(void) {
 
 // --- El transporte -----------------------------------------------------------
 
+
 static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
                 uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
     (void)ctx;
@@ -175,14 +230,18 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     cfg.url = url;
     cfg.method = HTTP_METHOD_POST;
     cfg.timeout_ms = RED_ESPERA_MS;
-    // El paquete de certificados de ESP-IDF: el servidor va por HTTPS con un
-    // certificado de Let's Encrypt, así que no hace falta clavar ninguno a
-    // mano. Clavar uno obligaría a reflashear el aparato cada noventa días.
-    //
-    // Es un PUNTERO A FUNCIÓN, no una bandera: se le pasa la función que monta
-    // el paquete, no un «sí». Puesto a 1 compilaba contra unas cabeceras de
-    // mentira mal escritas y habría reventado contra las de verdad.
-    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    if (de_casa(g_url) && hay_ca_de_casa()) {
+        // La CA de casa. Ver el comentario largo de de_casa().
+        cfg.cert_pem = ca_de_casa_pem_start;
+    } else {
+        // El paquete de certificados de ESP-IDF, para un servidor público.
+        //
+        // Es un PUNTERO A FUNCIÓN, no una bandera: se le pasa la función que
+        // monta el paquete, no un «sí». Puesto a 1 compilaba contra unas
+        // cabeceras de mentira mal escritas y habría reventado contra las de
+        // verdad.
+        cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    }
 
     esp_http_client_handle_t cli = esp_http_client_init(&cfg);
     if (!cli) return -1;

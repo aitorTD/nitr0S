@@ -53,6 +53,11 @@ idf_component_register(
          "${APPS}/libros.c"
          "${APPS}/registro.c"
     INCLUDE_DIRS "."
+    # La CA de casa, dentro del binario. Es el certificado —público— de la CA
+    # que firma el servidor de la Pi en la red local; la clave se queda en la
+    # Pi. Va EMBED_TXTFILES y no un array en C porque así se actualiza
+    # copiando un fichero, sin pasar por un generador.
+    EMBED_TXTFILES "ca-de-casa.pem"
     # Uno a uno, como en el diagnóstico: en ESP-IDF v6 los drivers están
     # separados y pedir de menos falla al compilar, que es donde tiene que
     # fallar.

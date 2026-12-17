@@ -9,12 +9,22 @@ Type=simple
 User=nitr0s
 Group=nitr0s
 WorkingDirectory=/var/lib/nitr0s
-ExecStart=/usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -listen 127.0.0.1:8080 -device-id 1
+ExecStart=/usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -listen 127.0.0.1:8080 -device-id 1 -listen-tls 0.0.0.0:9443 -tls-cert /var/lib/nitr0s/tls/servidor.crt -tls-key /var/lib/nitr0s/tls/servidor.key
 Restart=on-failure
 RestartSec=5
 
-# Escucha solo en loopback: quien lo expone es Tailscale Funnel, y el
-# autenticador es el HMAC, no el TLS.
+# Dos oídos, y no es lo mismo quien los abre.
+#
+# 127.0.0.1:8080 lo expone Tailscale Funnel, que le pone el TLS por delante.
+# Eso vale para la consola y para el móvil, que hablan desde dentro del
+# tailnet.
+#
+# 0.0.0.0:9443 es para el APARATO, que no puede estar en ningún tailnet: ni
+# resuelve el nombre ni llegaría al puerto, y por eso su sincronización daba
+# HTTP 0 desde el primer día. Va con TLS propio, firmado por una CA que vive
+# en esta Pi y clavada dentro del firmware, porque una CA pública no firma un
+# certificado para una IP de casa. El autenticador sigue siendo el HMAC; el
+# TLS es para que lo que se sincroniza no viaje legible por el wifi.
 
 # Endurecimiento. La Pi es un aparato de casa sin vigilancia, así que el
 # servicio solo puede tocar su propio directorio de datos.

@@ -43,6 +43,61 @@ if [ -f aparato.html ] && [ -f aparato.wasm ]; then
     done
     echo "aparato del móvil instalado en /var/lib/nitr0s/web"
 fi
+# --- El certificado de la red de casa ----------------------------------------
+#
+# El aparato no puede entrar en el tailnet, así que para él Tailscale no existe
+# y hacía falta una puerta en la red local. Esa puerta va con TLS, y el
+# certificado tiene que ser PROPIO: una CA pública no firma —ni debe firmar— un
+# certificado para 192.168.0.36.
+#
+# Se genera aquí, en la Pi, UNA SOLA VEZ. La clave privada no sale de este
+# disco nunca; lo que viaja al firmware es solo ca.crt, que es público por
+# definición. Y si ya existe no se toca, porque regenerarla dejaría al aparato
+# —que lleva la vieja clavada dentro— sin poder hablar hasta un reflasheo.
+#
+# P-256 y no Ed25519 porque quien tiene que verificar esto es mbedTLS dentro de
+# un ESP32, y ahí Ed25519 en X.509 no existe.
+TLSDIR=/var/lib/nitr0s/tls
+if [ -f "$TLSDIR/ca.crt" ] && [ -f "$TLSDIR/servidor.crt" ]; then
+    echo "certificado propio: ya estaba, no se toca"
+    echo "  caduca: $(openssl x509 -in "$TLSDIR/servidor.crt" -noout -enddate | cut -d= -f2)"
+else
+    echo "certificado propio: no había, lo genero"
+    install -d -o nitr0s -g nitr0s -m 0750 "$TLSDIR"
+
+    # Las direcciones de esta Pi, tal y como las tiene ahora mismo. Van al
+    # certificado como IP y TAMBIÉN como nombre: mbedTLS compara el host de la
+    # URL con los nombres del certificado como texto, y el host de una URL con
+    # IP es el texto «192.168.0.36». Poner una IP de nombre es impropio contra
+    # una CA pública; contra la nuestra es lo que hace que funcione.
+    SANS="DNS:$(hostname),DNS:$(hostname).local,DNS:localhost,IP:127.0.0.1"
+    for ip in $(ip -4 -br addr show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1); do
+        SANS="$SANS,IP:$ip,DNS:$ip"
+    done
+    echo "  nombres del certificado: $SANS"
+
+    openssl ecparam -name prime256v1 -genkey -noout -out "$TLSDIR/ca.key"
+    openssl req -x509 -new -key "$TLSDIR/ca.key" -sha256 -days 3650         -subj "/CN=nitr0S CA de casa" -out "$TLSDIR/ca.crt"
+
+    openssl ecparam -name prime256v1 -genkey -noout -out "$TLSDIR/servidor.key"
+    openssl req -new -key "$TLSDIR/servidor.key"         -subj "/CN=nitr0S servidor" -out "$TLSDIR/servidor.csr"
+
+    EXT="$(mktemp)"
+    cat > "$EXT" <<EXTFIN
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = $SANS
+EXTFIN
+    openssl x509 -req -in "$TLSDIR/servidor.csr" -CA "$TLSDIR/ca.crt"         -CAkey "$TLSDIR/ca.key" -CAcreateserial -sha256 -days 3650         -extfile "$EXT" -out "$TLSDIR/servidor.crt"
+    rm -f "$EXT" "$TLSDIR/servidor.csr"
+
+    chown nitr0s:nitr0s "$TLSDIR"/*
+    chmod 0600 "$TLSDIR/ca.key" "$TLSDIR/servidor.key"
+    chmod 0644 "$TLSDIR/ca.crt" "$TLSDIR/servidor.crt"
+    echo "  generado. El firmware necesita $TLSDIR/ca.crt clavado dentro."
+fi
+
 install -m 0644 nitr0sd.service /etc/systemd/system/nitr0sd.service
 
 systemctl daemon-reload

@@ -62,6 +62,9 @@ func main() {
 		deviceID  = flag.Uint64("device-id", 1, "aparato cuyos estados de entrega muestra la consola")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
 		webDir    = flag.String("web-dir", "/var/lib/nitr0s/web", "directorio con aparato.html y aparato.wasm")
+		listenTLS = flag.String("listen-tls", "", "dirección adicional donde escuchar con TLS propio, p.ej. 0.0.0.0:9443")
+		tlsCert   = flag.String("tls-cert", "", "certificado para -listen-tls (PEM)")
+		tlsKey    = flag.String("tls-key", "", "clave privada para -listen-tls (PEM)")
 	)
 	flag.Parse()
 
@@ -70,6 +73,7 @@ func main() {
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
 		statusOnly: *status, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
 		webDir: *webDir,
+		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
 	if err := run(o); err != nil {
 		fmt.Fprintf(os.Stderr, "nitr0sd: %v\n", err)
@@ -79,6 +83,7 @@ func main() {
 
 type opciones struct {
 	dbPath, listen, outDir, serverURL, addUser, webDir string
+	listenTLS, tlsCert, tlsKey                         string
 	serverID, datasetID, provisionDev, deviceID        uint64
 	statusOnly, secureCookie                           bool
 }
@@ -149,7 +154,41 @@ func run(o opciones) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	errc := make(chan error, 1)
+	// EL SEGUNDO OÍDO, EL DE LA RED DE CASA.
+	//
+	// El de arriba escucha en loopback y lo expone Tailscale, que le pone el
+	// TLS por delante. Eso vale para el móvil y para la consola, que hablan
+	// desde dentro del tailnet; no vale para el APARATO, que no puede estar en
+	// ningún tailnet: ni resuelve el nombre ni llegaría al puerto. Para él no
+	// había ninguna puerta, y por eso la sincronización daba HTTP 0 desde que
+	// existe.
+	//
+	// Así que se abre una segunda, en la red local y con TLS propio. No es el
+	// mismo TLS: el certificado lo firma una CA que vive en la Pi y que va
+	// clavada en el firmware, porque una CA pública no firma —ni debe firmar—
+	// un certificado para 192.168.0.36. Que sea nuestra no lo hace más débil:
+	// lo hace más estrecho. Solo ese certificado vale, y no los cientos que
+	// trae el paquete público.
+	//
+	// Es un servidor aparte y no el mismo escuchando en dos sitios porque
+	// http.Server es de un solo Addr. Comparten el mux, o sea que sirven
+	// exactamente lo mismo.
+	var srvTLS *http.Server
+	if o.listenTLS != "" {
+		if o.tlsCert == "" || o.tlsKey == "" {
+			return fmt.Errorf("-listen-tls necesita -tls-cert y -tls-key")
+		}
+		srvTLS = &http.Server{
+			Addr:              o.listenTLS,
+			Handler:           mux,
+			ReadHeaderTimeout: srv.ReadHeaderTimeout,
+			ReadTimeout:       srv.ReadTimeout,
+			WriteTimeout:      srv.WriteTimeout,
+			IdleTimeout:       srv.IdleTimeout,
+		}
+	}
+
+	errc := make(chan error, 2)
 	go func() {
 		fmt.Printf("nitr0sd %s — %s/%s, go %s\n",
 			version, runtime.GOOS, runtime.GOARCH, runtime.Version())
@@ -158,6 +197,13 @@ func run(o opciones) error {
 		fmt.Printf("escuchando en http://%s (el TLS lo pone Funnel por delante)\n", o.listen)
 		errc <- srv.ListenAndServe()
 	}()
+	if srvTLS != nil {
+		go func() {
+			fmt.Printf("escuchando en https://%s con certificado propio (%s)\n",
+				srvTLS.Addr, o.tlsCert)
+			errc <- srvTLS.ListenAndServeTLS(o.tlsCert, o.tlsKey)
+		}()
+	}
 
 	select {
 	case err := <-errc:
@@ -169,6 +215,9 @@ func run(o opciones) error {
 		fmt.Println("\nparando; se termina lo que haya en vuelo")
 		cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		if srvTLS != nil {
+			_ = srvTLS.Shutdown(cctx)
+		}
 		return srv.Shutdown(cctx)
 	}
 }
