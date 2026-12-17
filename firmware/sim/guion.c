@@ -89,6 +89,13 @@ static n0_servicios_t componer(void) {
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.diag = ALMACEN_FALSO.diag;
     sv.sync_forzar = ALMACEN_FALSO.sync_forzar;
+    // Los libros tampoco salen del almacén: viven en la tarjeta, y aquí la
+    // tarjeta es de mentira.
+    sv.libros_n = ALMACEN_FALSO.libros_n;
+    sv.libros_info = ALMACEN_FALSO.libros_info;
+    sv.libros_texto = ALMACEN_FALSO.libros_texto;
+    sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
+    sv.libros_portada = ALMACEN_FALSO.libros_portada;
     return sv;
 }
 
@@ -205,6 +212,12 @@ int guion_ejecutar(const char *dir) {
         {NULL, 0, 0, 1, "18-inicio"},
         {"estado", 0, 0, 0, "19-estado"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "20-estado-sincroniza"},
+        {NULL, 0, 0, 1, "21-inicio"},
+        {"libros", 0, 0, 0, "22-libros-estanteria"},
+        {NULL, N0_ACT_DERECHA, 1, 0, "23-libros-baja"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "24-libros-leyendo"},
+        {NULL, N0_ACT_DERECHA, 1, 0, "25-libros-pagina-2"},
+        {NULL, N0_ACT_ATRAS, 0, 0, "26-libros-cierra"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 
@@ -217,6 +230,7 @@ int guion_ejecutar(const char *dir) {
             // El shell le dice a la app cuántas filas caben: la maqueta no es
             // cosa de la app. Cuáles tienen lista lo sabe el registro.
             n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+            n0_apps_fijar_caja(&l, &n0_maqueta_densa, ANCHO, ALTO);
         } else if (p->cerrar) {
             n0_cerrar(&l);
         } else {

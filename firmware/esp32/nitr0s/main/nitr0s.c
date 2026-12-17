@@ -39,6 +39,8 @@
 #include "../../../nucleo/lanzador.h"
 #include "../../../nucleo/portada.h"
 #include "energia.h"
+#include "libroteca.h"
+#include "tarjeta.h"
 #include "../../../nucleo/sinc.h"
 #include "../../../nucleo/version.h"
 
@@ -556,6 +558,11 @@ static void apagar_de_verdad(void) {
         ESP_LOGE(ETQ, "sin memoria para la pantalla de apagado: apago igual");
     }
 
+    // La tarjeta, desmontada. Una FAT a medio escribir es una FAT rota, y la
+    // tarjeta es de quien usa el aparato: lleva sus libros y los escribió
+    // desde un ordenador. De aquí abajo ya no se vuelve.
+    tarjeta_desmontar();
+
     // La radio antes que el panel: encendida consume más que todo lo demás
     // junto, y el aparato no va a volver a mirarla.
     red_apagar();
@@ -776,6 +783,16 @@ void app_main(void) {
     S.sv.teclas_fijar = sv_teclas_fijar;
     S.sv.teclas_escuchar = sv_teclas_escuchar;
     S.sv.apagar = sv_apagar;
+    // Los libros solo si hay tarjeta. Sin ella los punteros se quedan nulos y
+    // la app lo dice: «aquí no hay tarjeta» no es lo mismo que «no tienes
+    // libros», y la diferencia se nota cuando alguien va a copiar libros.
+    if (tarjeta_init()) {
+        S.sv.libros_n = libroteca_n;
+        S.sv.libros_info = libroteca_info;
+        S.sv.libros_texto = libroteca_texto;
+        S.sv.libros_marcar = libroteca_marcar;
+        S.sv.libros_portada = libroteca_portada;
+    }
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);
@@ -783,6 +800,7 @@ void app_main(void) {
     ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
 
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
+    n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     pintar(PINTA_COMPLETA);  // el primero: el rápido necesita un plano viejo
 
     // Y AHORA se sincroniza, no antes.
@@ -843,6 +861,7 @@ void app_main(void) {
 
         if (repintar) {
             n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
+    n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
             pintar(PINTA_RAPIDA);
             ultimo_evento_us = reloj_ahora_us();
             limpieza_hecha = false;

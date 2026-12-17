@@ -114,6 +114,11 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     sv.sync_estado = sync_estado_real;
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.diag = ALMACEN_FALSO.diag;
+    sv.libros_n = ALMACEN_FALSO.libros_n;
+    sv.libros_info = ALMACEN_FALSO.libros_info;
+    sv.libros_texto = ALMACEN_FALSO.libros_texto;
+    sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
+    sv.libros_portada = ALMACEN_FALSO.libros_portada;
     (void)sv_sync_forzar;
 
     n0_lanzador_t l;
@@ -136,6 +141,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     printf("\n[1] Listas antes de sincronizar\n");
     n0_abrir(&l, "listas", true);
     n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+            n0_apps_fijar_caja(&l, &n0_maqueta_densa, ANCHO, ALTO);
     PINTAR("listas-vacia");
     printf("    %d entidades, estado vacío diseñado\n", SIS.al.fus.n);
     n0_cerrar(&l);
@@ -156,6 +162,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     printf("\n[3] Listas después de sincronizar\n");
     n0_abrir(&l, "listas", true);
     n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+            n0_apps_fijar_caja(&l, &n0_maqueta_densa, ANCHO, ALTO);
     PINTAR("listas-con-datos");
     int tras_bajar = SIS.al.fus.n;
     printf("    %d entidades bajadas del servidor\n", tras_bajar);

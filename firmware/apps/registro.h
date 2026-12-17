@@ -9,6 +9,7 @@
 #define NITR0S_REGISTRO_H
 
 #include "../nucleo/lanzador.h"
+#include "../nucleo/render.h"
 
 // Cuántas apps trae el sistema. Es lo que la pantalla de inicio enseña.
 int n0_apps_n(void);
@@ -22,6 +23,7 @@ int n0_registrar_apps(n0_lanzador_t *l);
 // tienen lista. Si no lo es, no hace nada: quien llama no tiene por qué saber
 // qué apps paginan.
 void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp);
+void n0_apps_fijar_caja(n0_lanzador_t *l, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 
 // Mover la selección de una lista con las CUATRO direcciones, y devolver la
 // nueva. Arriba y abajo mueven una fila; izquierda y derecha mueven una

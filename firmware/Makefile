@@ -15,7 +15,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c \
            nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/estado.c \
-           apps/prevista.c apps/registro.c
+           apps/prevista.c apps/libros.c apps/registro.c
 SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c

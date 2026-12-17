@@ -21,6 +21,7 @@ extern const n0_app_t n0_app_horario;
 extern const n0_app_t n0_app_clima;
 extern const n0_app_t n0_app_estado;
 extern const n0_app_t n0_app_pomodoro;
+extern const n0_app_t n0_app_libros;
 
 // Las arenas. Las de verdad necesitan sitio; las previstas no reservan nada,
 // así que darles 4 KiB cada una serían 24 KiB de una Pi… de un ESP32-S3
@@ -33,6 +34,11 @@ static char arena_tests[ARENA_APP];
 static char arena_listas[ARENA_APP];
 static char arena_tareas[ARENA_APP];
 static char arena_estado[ARENA_APP];
+// Libros necesita más que las demás: cuatro portadas de 72×96 son 3,4 KB y el
+// trozo de texto en memoria otros 3. Es la app más cara del aparato y se ve
+// aquí, que es donde hay que verlo.
+#define ARENA_LIBROS 10240
+static char arena_libros[ARENA_LIBROS];
 static char arena_prevista[4][ARENA_PREVISTA];
 
 typedef struct {
@@ -52,11 +58,16 @@ static entrada_t tabla(int i) {
         // Ajustes NO es una prevista: es la app de estado y diagnóstico, que
         // ya existía y que enseña justo lo que se busca en unos ajustes.
         case 6: return (entrada_t){&n0_app_estado, arena_estado, ARENA_APP};
-        default: return (entrada_t){&n0_app_pomodoro, arena_prevista[3], ARENA_PREVISTA};
+        case 7: return (entrada_t){&n0_app_pomodoro, arena_prevista[3], ARENA_PREVISTA};
+        // La novena, y la que estrena la tercera fila de la rejilla. Va al
+        // final y no en medio porque el orden de esta tabla es el orden de la
+        // pantalla de inicio, y mover una app de sitio le cambia el botón a
+        // quien ya se lo sabe.
+        default: return (entrada_t){&n0_app_libros, arena_libros, ARENA_LIBROS};
     }
 }
 
-#define N_APPS 8
+#define N_APPS 9
 
 int n0_apps_n(void) { return N_APPS; }
 
@@ -77,6 +88,20 @@ int n0_registrar_apps(n0_lanzador_t *l) {
 void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tareas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_estado_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_libros_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
+
+// La app de libros no quiere un número de filas: quiere el RECTÁNGULO, porque
+// lo que pagina es texto corrido y la cuenta depende del ancho y de la fuente.
+// Pedirlo aparte es más honrado que colarlo en «filas por página», que es otra
+// cosa.
+void n0_apps_fijar_caja(n0_lanzador_t *l, const n0_maqueta_t *m, int16_t ancho, int16_t alto) {
+    int a = n0_activa(l);
+    if (a < 0) return;
+    if (l->apps[a].app != &n0_app_libros) return;
+    int16_t w = 0, h = 0;
+    n0_caja_cuerpo(m, ancho, alto, &w, &h);
+    n0_libros_fijar_caja(&l->ctx[a], m, w, h);
+}
 
 void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
     int a = n0_activa(l);

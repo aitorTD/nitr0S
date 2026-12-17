@@ -42,6 +42,11 @@ typedef enum {
     // con el teclado del sistema. Es justo el caso para el que se separó el
     // árbol del dibujo.
     N0_NODO_ENTRADA,
+    // Un libro de la tarjeta: portada, título y por dónde vas. Es un nodo
+    // propio y no una fila con adornos porque lleva una IMAGEN, y una fila no
+    // puede llevar imágenes sin que todas las listas del aparato paguen el
+    // sitio.
+    N0_NODO_LIBRO,
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -138,10 +143,31 @@ typedef struct {
     const char *d;
 } n0_nodo_t;
 
+// LAS PORTADAS SON TODAS DEL MISMO TAMAÑO, y lo fija el núcleo.
+//
+// No es pereza: quien convierte la imagen es la plataforma, que es la que
+// tiene el fichero delante, y para convertirla necesita saber a qué tamaño.
+// Dejarlo abierto obligaría a llevar el ancho y el alto en cada nodo y a que
+// el renderizador se defendiera de una portada de 4000 píxeles.
+//
+// 72 × 96 son 9 bytes por fila y 864 por portada. Con cuatro libros visibles
+// son 3,4 KB, que en un aparato con unas decenas de KB libres es lo máximo
+// que se puede gastar en adornos.
+#define N0_PORTADA_ANCHO 72
+#define N0_PORTADA_ALTO 96
+#define N0_PORTADA_BYTES (((N0_PORTADA_ANCHO + 7) / 8) * N0_PORTADA_ALTO)
+
+// Cuántas imágenes caben en una pantalla. Van en un array aparte y el nodo
+// guarda un índice, en vez de llevar cada nodo un puntero: un puntero en cada
+// uno de los 256 nodos son 2 KB para que lo usen cuatro.
+#define N0_VISTA_IMAGENES 8
+
 typedef struct {
     n0_nodo_t nodos[N0_MAX_NODOS];
     int16_t n;
     bool desbordado;  // se intentó pasar del tope: el árbol no vale
+    const uint8_t *imagenes[N0_VISTA_IMAGENES];
+    int16_t n_imagenes;
 } n0_vista_t;
 
 void n0_vista_init(n0_vista_t *v);
@@ -213,6 +239,16 @@ int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,
 // se escriba de verdad, y cambiarle el rótulo no le cambia el icono.
 int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
                  const char *id, const char *nota, n0_marca_t m);
+
+// UN LIBRO. `portada` son N0_PORTADA_BYTES ya en un bit, o NULL si el libro no
+// trae ninguna —y entonces se pinta un lomo con el título, que dice «esto es
+// un libro sin portada» y no «aquí falta algo»—. `pct` es por dónde vas, 0..100.
+//
+// La vista NO copia la portada: guarda el puntero, así que los bits tienen que
+// seguir vivos mientras se pinta. Es lo mismo que ya pasa con todas las
+// cadenas de esta estructura.
+int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *autor,
+                 int16_t pct, const uint8_t *portada);
 
 // Resultado de validar un árbol. El núcleo lo exige ANTES de pintar, que es lo
 // que convierte el cuidado de la sección 13 del brief en algo comprobable en

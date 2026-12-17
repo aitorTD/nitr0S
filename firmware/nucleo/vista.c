@@ -5,7 +5,9 @@
 void n0_vista_init(n0_vista_t *v) {
     v->n = 0;
     v->desbordado = false;
+    v->n_imagenes = 0;
 }
+
 
 static int16_t nuevo(n0_vista_t *v, int16_t padre, n0_nodo_tipo_t t) {
     if (v->n >= N0_MAX_NODOS) {
@@ -123,6 +125,28 @@ int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
                  const char *id, const char *nota, n0_marca_t m) {
     int16_t i = n0_fila(v, rejilla, nombre, nota, m);
     if (i >= 0) v->nodos[i].d = id;
+    return i;
+}
+
+int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *autor,
+                 int16_t pct, const uint8_t *portada) {
+    int16_t i = nuevo(v, padre, N0_NODO_LIBRO);
+    if (i < 0) return i;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    v->nodos[i].a = titulo;
+    v->nodos[i].b = autor;
+    v->nodos[i].pagina = pct;
+    // Sin portada, o si ya no caben más en esta pantalla, el nodo se queda con
+    // -1 y el renderizador pinta un lomo. Quedarse sin hueco NO es un error
+    // del árbol: es una pantalla con más libros de los que se pueden adornar,
+    // y lo que no puede pasar es que por eso no se vea el libro.
+    v->nodos[i].sel = -1;
+    if (portada && v->n_imagenes < N0_VISTA_IMAGENES) {
+        v->imagenes[v->n_imagenes] = portada;
+        v->nodos[i].sel = v->n_imagenes;
+        v->n_imagenes++;
+    }
     return i;
 }
 

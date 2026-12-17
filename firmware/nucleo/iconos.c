@@ -65,6 +65,16 @@ static const pieza_t ico_listas[] = {
 };
 
 // Casilla marcada.
+// Un libro abierto visto de frente: las dos tapas, el lomo en medio y tres
+// renglones a cada lado. Con menos renglones parecía una carpeta.
+static const pieza_t ico_libros[] = {
+    CAJA(5, 10, 38, 30),
+    L(24, 10, 24, 40),
+    L(10, 18, 20, 18), L(10, 25, 20, 25), L(10, 32, 20, 32),
+    L(28, 18, 38, 18), L(28, 25, 38, 25), L(28, 32, 38, 32),
+    FIN,
+};
+
 static const pieza_t ico_tareas[] = {
     CAJA(8, 8, 32, 32),
     L(16, 24, 21, 29), L(21, 29, 32, 18),
@@ -145,6 +155,7 @@ static const pieza_t *dibujo(const char *id) {
     if (mismo(id, "clima")) return ico_clima;
     if (mismo(id, "estado")) return ico_estado;
     if (mismo(id, "pomodoro")) return ico_pomodoro;
+    if (mismo(id, "libros")) return ico_libros;
     return ico_generico;
 }
 

@@ -14,6 +14,8 @@ idf_component_register(
          "panel_transponer.c"
          "reloj.c"
          "energia.c"
+         "tarjeta.c"
+         "libroteca.c"
          "red.c"
          "sueno.c"
          "guardado.c"
@@ -48,6 +50,7 @@ idf_component_register(
          "${APPS}/tests.c"
          "${APPS}/estado.c"
          "${APPS}/prevista.c"
+         "${APPS}/libros.c"
          "${APPS}/registro.c"
     INCLUDE_DIRS "."
     # Uno a uno, como en el diagnóstico: en ESP-IDF v6 los drivers están
@@ -55,6 +58,9 @@ idf_component_register(
     # fallar.
     REQUIRES esp_driver_gpio
              esp_driver_i2c
+             esp_driver_sdmmc
+             sdmmc
+             fatfs
              esp_driver_usb_serial_jtag
              # vfs lo arrastra usb_serial_jtag_vfs.h, que incluye esp_vfs.h sin
              # que su propio componente declare la dependencia. Sin esta línea

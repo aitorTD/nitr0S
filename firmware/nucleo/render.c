@@ -38,6 +38,13 @@ int16_t n0_cuerpo_y(const n0_maqueta_t *m) {
     return (int16_t)(y_cab + m->alto_cabecera);
 }
 
+void n0_caja_cuerpo(const n0_maqueta_t *m, int16_t ancho_lienzo, int16_t alto_lienzo,
+                    int16_t *ancho, int16_t *alto) {
+    if (ancho) *ancho = (int16_t)(ancho_lienzo - 2 * m->margen_x);
+    if (alto)
+        *alto = (int16_t)(alto_lienzo - m->alto_cabecera - alto_barra(m) - 2 * m->margen_y);
+}
+
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo) {
     int16_t util = (int16_t)(alto_lienzo - m->alto_cabecera - alto_barra(m) - 2 * m->margen_y);
     if (util <= 0 || m->alto_fila <= 0) return 0;
@@ -149,9 +156,159 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
     }
 }
 
+// --- Texto corrido: una página de libro --------------------------------------
+//
+// Parte por ESPACIOS y por saltos de línea, nunca por mitad de palabra, y se
+// para cuando se acaba el alto. Es la misma función que pinta y que mide: si
+// fueran dos, una página se pintaría hasta un sitio y el pase de página
+// saltaría a otro, y el libro se iría descuadrando renglón a renglón sin que
+// nadie supiera por qué.
+//
+// Con `l` nulo no pinta, solo mide. Devuelve el byte de `txt` por el que se
+// quedó, que es por donde empieza la página siguiente.
+static uint32_t parrafo(n0_lienzo_t *l, const n0_fuente_t *f, const char *txt, int16_t x,
+                        int16_t y0, int16_t ancho, int16_t alto) {
+    if (!txt || !f) return 0;
+    const int16_t INTERLINEA = 4;
+    int16_t salto = (int16_t)(f->alto_linea + INTERLINEA);
+    uint32_t i = 0;
+    int16_t y = y0;
+
+    while (txt[i] && y + f->alto_linea <= y0 + alto) {
+        // Un salto de línea del fichero se respeta: es del autor, no del
+        // ancho de la pantalla. Dos seguidos son un párrafo y dejan hueco.
+        if (txt[i] == '\n') {
+            i++;
+            y = (int16_t)(y + salto);
+            continue;
+        }
+        if (txt[i] == '\r') { i++; continue; }
+
+        // Cuánto cabe en este renglón. Se avanza palabra a palabra y se
+        // recuerda el último corte bueno; así nunca se parte una palabra.
+        uint32_t fin = i, corte = 0;
+        while (txt[fin] && txt[fin] != '\n') {
+            uint32_t sig = fin;
+            while (txt[sig] && txt[sig] != ' ' && txt[sig] != '\n') sig++;
+            if (n0_texto_ancho_n(f, txt + i, (int)(sig - i)) > ancho) break;
+            corte = sig;
+            while (txt[sig] == ' ') sig++;
+            if (sig == fin) break;
+            fin = sig;
+        }
+        // Una palabra sola más ancha que el renglón: se corta a lo bruto, o el
+        // libro se queda clavado en ella para siempre.
+        if (corte == i) {
+            corte = i;
+            while (txt[corte] && n0_texto_ancho_n(f, txt + i, (int)(corte + 1 - i)) <= ancho)
+                corte++;
+            if (corte == i) corte = i + 1;
+        }
+        if (l)
+            n0_texto_pintar_n(l, f, x, (int16_t)(y + f->ascenso), txt + i, (int)(corte - i),
+                              N0_TINTA);
+        i = corte;
+        while (txt[i] == ' ') i++;
+        if (txt[i] == '\n') i++;
+        y = (int16_t)(y + salto);
+    }
+    return i;
+}
+
+uint32_t n0_texto_cabe_en(const n0_maqueta_t *m, int16_t ancho, int16_t alto, const char *txt) {
+    if (!m) return 0;
+    return parrafo(NULL, m->f_cuerpo, txt, 0, 0, ancho, alto);
+}
+
+// LA ESTANTERÍA: una lista cuyas filas son libros.
+//
+// Es una lista de verdad —lleva su selección, su página y su cuenta— y por eso
+// entra por el mismo nodo que las demás; lo único que cambia es que cada fila
+// es alta y lleva portada. Hacerlo así es lo que le da gratis la paginación,
+// el cursor y la barra de acciones, que ya funcionan.
+#define LIB_ALTO (N0_PORTADA_ALTO + 16)
+
+static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
+                       int16_t nodo, int16_t y0, int16_t alto) {
+    const n0_nodo_t *ln = &v->nodos[nodo];
+    int16_t fpp = (int16_t)(alto / LIB_ALTO);
+    if (fpp < 1) fpp = 1;
+    int16_t y = y0, idx = 0, pintadas = 0;
+
+    for (int16_t i = ln->hijo; i >= 0; i = v->nodos[i].hermano, idx++) {
+        if (ln->pagina > 0 && idx < ln->pagina * fpp) continue;
+        if (pintadas >= fpp || y + LIB_ALTO > y0 + alto) break;
+        const n0_nodo_t *b = &v->nodos[i];
+        n0_rect_t fila = {m->margen_x, y, (int16_t)(l->ancho - 2 * m->margen_x), LIB_ALTO};
+
+        // La portada, con su marco. El marco va SIEMPRE, con portada y sin
+        // ella: es lo que dice dónde acaba el libro, y sin él una portada
+        // clara se derrama sobre el fondo.
+        n0_rect_t tapa = {(int16_t)(fila.x + 4), (int16_t)(y + 8), N0_PORTADA_ANCHO,
+                          N0_PORTADA_ALTO};
+        n0_rect_borde(l, tapa, N0_TINTA);
+        if (b->sel >= 0 && b->sel < v->n_imagenes && v->imagenes[b->sel]) {
+            const uint8_t *bits = v->imagenes[b->sel];
+            const int16_t paso = (N0_PORTADA_ANCHO + 7) / 8;
+            for (int16_t py = 0; py < N0_PORTADA_ALTO; py++)
+                for (int16_t px = 0; px < N0_PORTADA_ANCHO; px++)
+                    if (bits[py * paso + px / 8] & (0x80 >> (px % 8)))
+                        n0_punto(l, (int16_t)(tapa.x + px), (int16_t)(tapa.y + py), N0_TINTA);
+        } else {
+            // SIN PORTADA SE PINTA UN LOMO, no un hueco. Dos rayas paralelas
+            // al borde izquierdo: se lee como la pasta de un libro de verdad y
+            // dice «este libro no trae portada», no «aquí falta algo».
+            n0_vlinea(l, (int16_t)(tapa.x + 8), (int16_t)(tapa.y + 6),
+                      (int16_t)(N0_PORTADA_ALTO - 12), N0_TINTA);
+            n0_vlinea(l, (int16_t)(tapa.x + 11), (int16_t)(tapa.y + 6),
+                      (int16_t)(N0_PORTADA_ALTO - 12), N0_TINTA);
+        }
+
+        int16_t tx = (int16_t)(tapa.x + N0_PORTADA_ANCHO + 14);
+        int16_t tw = (int16_t)(fila.x + fila.w - tx - 8);
+        int16_t ty = (int16_t)(tapa.y + m->f_cuerpo->ascenso + 4);
+        n0_texto_pintar_ancho(l, m->f_cuerpo, tx, ty, b->a ? b->a : "", tw, N0_TINTA);
+        const n0_fuente_t *fp = m->f_valor ? m->f_valor : m->f_cuerpo;
+        if (b->b && b->b[0]) {
+            ty = (int16_t)(ty + m->f_cuerpo->alto_linea + 2);
+            n0_texto_pintar_ancho(l, fp, tx, ty, b->b, tw, N0_TINTA);
+        }
+
+        // POR DÓNDE VAS: una barra y el número. La barra sola no sirve —a
+        // medio libro, media barra y media barra se parecen demasiado— y el
+        // número solo tampoco: lo que se mira de reojo es la barra.
+        int16_t by = (int16_t)(tapa.y + N0_PORTADA_ALTO - 14);
+        char pct[8];
+        snprintf(pct, sizeof(pct), "%d%%", b->pagina);
+        int16_t pw = n0_texto_ancho(fp, pct);
+        n0_texto_pintar(l, fp, (int16_t)(fila.x + fila.w - 8 - pw),
+                        (int16_t)(by + fp->ascenso), pct, N0_TINTA);
+        n0_rect_t barra = {tx, (int16_t)(by + 3), (int16_t)(tw - pw - 10), 10};
+        if (barra.w > 10) {
+            n0_rect_borde(l, barra, N0_TINTA);
+            int16_t lleno = (int16_t)((barra.w - 4) * b->pagina / 100);
+            if (lleno > 0)
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(barra.x + 2), (int16_t)(barra.y + 2),
+                                             lleno, 6},
+                              N0_TINTA);
+        }
+
+        if (idx == ln->sel) n0_invertir(l, fila);
+        y = (int16_t)(y + LIB_ALTO);
+        pintadas++;
+    }
+}
+
 static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                   int16_t nodo, int16_t y0, int16_t alto) {
     const n0_nodo_t *ln = &v->nodos[nodo];
+    // Una lista de libros se pinta como estantería. Se mira el primer hijo y
+    // no una bandera del nodo: el tipo de los hijos ES el dato, y una bandera
+    // que contradiga a los hijos sería una tercera cosa que mantener.
+    if (ln->hijo >= 0 && v->nodos[ln->hijo].tipo == N0_NODO_LIBRO) {
+        estanteria(l, v, m, nodo, y0, alto);
+        return;
+    }
     int16_t fpp = n0_filas_por_pagina(m, l->alto);
     int16_t y = y0;
     int16_t idx = 0;
@@ -907,6 +1064,10 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 }
                 break;
             }
+            case N0_NODO_TEXTO:
+                parrafo(l, m->f_cuerpo, n->a, m->margen_x, y_cuerpo,
+                        (int16_t)(l->ancho - 2 * m->margen_x), alto_cuerpo);
+                break;
             case N0_NODO_ENTRADA:
                 entrada(l, m, n, y_entrada);
                 break;

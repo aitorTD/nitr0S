@@ -80,6 +80,26 @@ typedef enum {
 #define N0_COMBOS_MAX 4
 
 // Dos teclas a la vez. Con a == b la combinación está vacía y no se mira.
+// UN LIBRO DE LA TARJETA.
+//
+// `id` es el nombre del fichero sin extensión, y es lo que se usa para pedir
+// su texto y para guardar por dónde va. No es un n0_id_t: un libro no es una
+// entidad del registro, no se sincroniza y no tiene versiones.
+//
+// `leido` y `bytes` son BYTES, no páginas ni por cientos. Las páginas dependen
+// del tamaño de letra y de la pantalla, así que guardar una página haría que
+// cambiar la letra te moviera la marca de lectura.
+#define N0_LIBRO_ID 32
+#define N0_LIBRO_TITULO 64
+
+typedef struct {
+    char id[N0_LIBRO_ID];
+    char titulo[N0_LIBRO_TITULO];
+    uint32_t bytes;
+    uint32_t leido;
+    bool portada;  // hay portada en la tarjeta
+} n0_libro_t;
+
 typedef struct {
     uint8_t a, b;    // n0_tecla_t
     uint8_t accion;  // n0_accion_t, o N0_ACT__MAX para «ninguna»
@@ -228,6 +248,38 @@ typedef struct {
     // En el simulador y en el navegador es NULL, y entonces la acción contesta
     // N0_ERR_ESTADO en vez de fingir que apagó algo.
     n0_err_t (*apagar)(n0_ctx_t *);
+
+    // --- Los libros de la tarjeta --------------------------------------
+    //
+    // Es el primer servicio que saca datos de la TARJETA y no del registro, y
+    // por eso no se parece a los de arriba: no hay entidades, ni versiones, ni
+    // fusión. Un libro es un fichero que alguien copió a la tarjeta desde un
+    // ordenador; el aparato no lo creó y no lo va a sincronizar. Lo único suyo
+    // es por dónde va leyendo, y eso sí es un dato del aparato.
+    //
+    // La app no sabe que hay una tarjeta, ni ficheros, ni FAT. Pide el libro
+    // número i y un trozo de su texto. En el simulador esto se sirve de un
+    // directorio del escritorio y en el navegador no existe, que es como tiene
+    // que ser: un servicio que falta se trata, uno que miente no.
+    n0_err_t (*libros_n)(n0_ctx_t *, int *n);
+    n0_err_t (*libros_info)(n0_ctx_t *, int i, n0_libro_t *out);
+    // Un trozo de texto desde el byte `desde`. Pone hasta `tope` bytes y dice
+    // cuántos puso; cero significa que se acabó el libro.
+    //
+    // Se lee POR TROZOS y no entero porque un libro no cabe: el montón libre
+    // del aparato son unas decenas de KB y una novela son cientos. Paginar
+    // sobre un trozo es lo que hace que el tamaño del libro no importe.
+    n0_err_t (*libros_texto)(n0_ctx_t *, const char *id, uint32_t desde, char *buf,
+                             uint32_t tope, uint32_t *puestos);
+    // Por dónde va. Se guarda en la tarjeta, al lado del libro: así el libro y
+    // su marca viajan juntos, y sacar la tarjeta y ponerla en otro aparato
+    // conserva la lectura.
+    n0_err_t (*libros_marcar)(n0_ctx_t *, const char *id, uint32_t leido);
+    // La portada, ya en un bit y al tamaño que se pide. La convierte quien
+    // tiene el fichero delante, no la app: el formato de lo que hay en la
+    // tarjeta es cosa de la plataforma, igual que el formato de la NVS.
+    n0_err_t (*libros_portada)(n0_ctx_t *, const char *id, uint8_t *bits, int16_t ancho,
+                               int16_t alto);
 } n0_servicios_t;
 
 struct n0_ctx {

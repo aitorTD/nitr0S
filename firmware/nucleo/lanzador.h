@@ -13,7 +13,11 @@
 #include "arbitro.h"
 #include "render.h"
 
-#define N0_MAX_APPS 8
+// Doce ranuras: nueve apps y hueco para tres más sin volver a tocar esto. La
+// rejilla de inicio son cuatro columnas, así que doce son tres filas justas, y
+// ese es el tope de verdad: la cuarta fila no cabe en la pantalla con el
+// reloj y los recordatorios encima.
+#define N0_MAX_APPS 12
 #define N0_MAX_PILA 8
 #define N0_CUARENTENA 2  // dos fallos consecutivos: umbral único del proyecto
 

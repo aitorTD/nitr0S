@@ -957,22 +957,27 @@ static void test_los_iconos_tienen_un_grosor_solo(void) {
 // cuáles son y en qué orden, para que mover una sea una decisión y no un
 // descuido.
 static void test_las_ocho_apps_del_diseno(void) {
-    static const char *ESPERADAS[8] = {
-        "tests", "listas", "tareas", "noticias",
-        "horario", "clima", "estado", "pomodoro",
+    // Ocho eran las del diseño original; «libros» es la novena y estrena la
+    // tercera fila de la rejilla. El orden de esta lista es el orden de la
+    // pantalla de inicio, y por eso se comprueba: mover una app de sitio le
+    // cambia el botón a quien ya se lo sabe.
+    static const char *ESPERADAS[9] = {
+        "tests", "listas", "tareas", "noticias", "horario",
+        "clima", "estado", "pomodoro", "libros",
     };
+    const int N = (int)(sizeof(ESPERADAS) / sizeof(ESPERADAS[0]));
     n0_lanzador_t l;
     n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
     int n = n0_registrar_apps(&l);
-    COMPRUEBA(n == 8, "tenían que cargarse las ocho apps, se cargaron %d", n);
-    COMPRUEBA(n0_apps_n() == 8, "n0_apps_n() dice %d", n0_apps_n());
-    for (int i = 0; i < n && i < 8; i++) {
+    COMPRUEBA(n == N, "tenían que cargarse las %d apps, se cargaron %d", N, n);
+    COMPRUEBA(n0_apps_n() == N, "n0_apps_n() dice %d", n0_apps_n());
+    for (int i = 0; i < n && i < N; i++) {
         COMPRUEBA(strcmp(l.apps[i].app->id, ESPERADAS[i]) == 0,
                   "la app %d tenía que ser %s y es %s", i, ESPERADAS[i], l.apps[i].app->id);
     }
-    // N0_MAX_APPS tiene que dar para las ocho: si no, la última se cae en
-    // silencio y la rejilla enseña siete sin que nadie lo pida.
-    COMPRUEBA(N0_MAX_APPS >= 8, "N0_MAX_APPS es %d y hacen falta 8", N0_MAX_APPS);
+    // N0_MAX_APPS tiene que dar para todas: si no, la última se cae en
+    // silencio y la rejilla enseña una menos sin que nadie lo pida.
+    COMPRUEBA(N0_MAX_APPS >= N, "N0_MAX_APPS es %d y hacen falta %d", N0_MAX_APPS, N);
 }
 
 // Una app prevista se abre, dice qué va a ser y dice que no está. Lo que NO

@@ -136,6 +136,92 @@ static n0_err_t diag(n0_ctx_t *c, const char **ultimo, uint32_t *reinicios) {
     return N0_OK;
 }
 
+// --- Unos libros de mentira --------------------------------------------------
+//
+// Existen para poder mirar la estantería sin el aparato y sin tarjeta, que es
+// de lo que va el simulador. El texto es el mismo párrafo repetido: lo que se
+// comprueba aquí es la maqueta —dónde cae la portada, si el título se corta,
+// si la barra de avance cuadra—, no el contenido.
+static const struct {
+    const char *id, *titulo;
+    uint32_t bytes, leido;
+    bool portada;
+} LIBROS_FALSOS[] = {
+    {"moby-dick", "Moby Dick", 1200000, 384000, true},
+    {"la-regenta", "La Regenta", 1800000, 36000, true},
+    {"el-quijote", "Don Quijote de la Mancha", 2100000, 2100000, false},
+    {"ensayo-sobre-la-ceguera", "Ensayo sobre la ceguera", 620000, 0, true},
+};
+#define N_LIBROS_FALSOS ((int)(sizeof(LIBROS_FALSOS) / sizeof(LIBROS_FALSOS[0])))
+
+static n0_err_t libros_n(n0_ctx_t *c, int *n) {
+    (void)c;
+    if (n) *n = N_LIBROS_FALSOS;
+    return N0_OK;
+}
+
+static n0_err_t libros_info(n0_ctx_t *c, int i, n0_libro_t *out) {
+    (void)c;
+    if (i < 0 || i >= N_LIBROS_FALSOS || !out) return N0_ERR_ARG;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->id, sizeof(out->id), "%s", LIBROS_FALSOS[i].id);
+    snprintf(out->titulo, sizeof(out->titulo), "%s", LIBROS_FALSOS[i].titulo);
+    out->bytes = LIBROS_FALSOS[i].bytes;
+    out->leido = LIBROS_FALSOS[i].leido;
+    out->portada = LIBROS_FALSOS[i].portada;
+    return N0_OK;
+}
+
+static n0_err_t libros_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
+                             uint32_t tope, uint32_t *puestos) {
+    (void)c;
+    (void)id;
+    (void)desde;
+    static const char PARRAFO[] =
+        "Llamadme Ismael. Hace unos años, no importa cuántos exactamente, "
+        "teniendo poco o ningún dinero en el bolsillo, y nada en particular "
+        "que me interesara en tierra, pensé en navegar un poco y ver la parte "
+        "acuática del mundo. Es un modo que tengo de echar fuera la "
+        "melancolía y regular la circulación.\n\n";
+    uint32_t n = 0;
+    while (n + sizeof(PARRAFO) - 1 < tope) {
+        memcpy(buf + n, PARRAFO, sizeof(PARRAFO) - 1);
+        n += (uint32_t)(sizeof(PARRAFO) - 1);
+    }
+    if (puestos) *puestos = n;
+    return N0_OK;
+}
+
+static n0_err_t libros_marcar(n0_ctx_t *c, const char *id, uint32_t leido) {
+    (void)c;
+    (void)id;
+    (void)leido;
+    return N0_OK;
+}
+
+// Una portada de mentira que no es un cuadrado negro: un marco, una banda
+// arriba y unas rayas donde iría el título. Sirve para ver si el dibujo cae
+// donde tiene que caer, que es lo único que se puede comprobar sin tarjeta.
+static n0_err_t libros_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t ancho,
+                               int16_t alto) {
+    (void)c;
+    if (!bits || ancho <= 0 || alto <= 0) return N0_ERR_ARG;
+    int paso = (ancho + 7) / 8;
+    memset(bits, 0, (size_t)paso * alto);
+    int semilla = id ? (int)strlen(id) : 0;
+    for (int16_t y = 0; y < alto; y++) {
+        for (int16_t x = 0; x < ancho; x++) {
+            int tinta = 0;
+            if (y >= alto / 6 && y < alto / 6 + alto / 12) tinta = 1;  // la banda
+            if (y > alto * 2 / 3 && y < alto * 2 / 3 + 3) tinta = 1;
+            if (y > alto * 2 / 3 + 8 && y < alto * 2 / 3 + 11 && x < ancho * 2 / 3) tinta = 1;
+            if (((x + y + semilla) % 17) == 0 && y > alto / 3 && y < alto * 3 / 5) tinta = 1;
+            if (tinta) bits[y * paso + x / 8] |= (uint8_t)(0x80 >> (x % 8));
+        }
+    }
+    return N0_OK;
+}
+
 const n0_servicios_t ALMACEN_FALSO = {
     .lista_abrir = lista_abrir,
     .lista_siguiente = lista_siguiente,
@@ -146,4 +232,9 @@ const n0_servicios_t ALMACEN_FALSO = {
     .bateria = bateria,
     .reloj_estado = reloj_estado,
     .diag = diag,
+    .libros_n = libros_n,
+    .libros_info = libros_info,
+    .libros_texto = libros_texto,
+    .libros_marcar = libros_marcar,
+    .libros_portada = libros_portada,
 };
