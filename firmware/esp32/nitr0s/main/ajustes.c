@@ -317,14 +317,15 @@ void ajustes_decir(void) {
     }
 }
 
-bool ajustes_olvidar_red(void) {
+bool ajustes_olvidar(bool wifi, bool url) {
+    if (!wifi && !url) return true;
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     // nvs_erase_key devuelve NOT_FOUND si la clave no estaba, y eso no es un
     // fallo: olvidar lo que ya no existe es el resultado que se pedía.
-    esp_err_t a = nvs_erase_key(h, "ssid");
-    esp_err_t b = nvs_erase_key(h, "clave");
-    esp_err_t c = nvs_erase_key(h, "url");
+    esp_err_t a = wifi ? nvs_erase_key(h, "ssid") : ESP_OK;
+    esp_err_t b = wifi ? nvs_erase_key(h, "clave") : ESP_OK;
+    esp_err_t c = url ? nvs_erase_key(h, "url") : ESP_OK;
     bool mal = (a != ESP_OK && a != ESP_ERR_NVS_NOT_FOUND) ||
                (b != ESP_OK && b != ESP_ERR_NVS_NOT_FOUND) ||
                (c != ESP_OK && c != ESP_ERR_NVS_NOT_FOUND);
@@ -359,10 +360,34 @@ bool ajustes_ventana_reconfigurar(unsigned segundos) {
     while (usb_serial_jtag_read_bytes(basura, sizeof(basura), pdMS_TO_TICKS(50)) > 0) {
     }
 
-    printf("\nVale. Lo de la red se vuelve a preguntar; la identidad se queda.\n");
+    // QUÉ se quiere cambiar, en vez de borrarlo todo.
+    //
+    // Esto borraba el wifi Y el servidor y volvía a preguntar las tres cosas.
+    // Cambiar a qué servidor habla el aparato obligaba entonces a teclear otra
+    // vez la contraseña del wifi, que es la que uno no se sabe de memoria y la
+    // que acaba apuntada en un papel por culpa de cosas como esta. Son dos
+    // ajustes distintos y no tenían por qué ir juntos.
+    printf("\n  1) el servidor\n  2) el wifi\n  3) las dos cosas\n");
+    printf("qué cambio (1/2/3, Enter = nada): ");
     fflush(stdout);
-    if (!ajustes_olvidar_red()) {
-        printf("no pude borrar los ajustes de red; no toco nada.\n");
+    char que[8];
+    if (!linea("", que, sizeof(que)) || que[0] == 0) {
+        printf("nada entonces. Sigo con lo que hay.\n");
+        fflush(stdout);
+        return false;
+    }
+    bool toca_url = (que[0] == '1' || que[0] == '3');
+    bool toca_wifi = (que[0] == '2' || que[0] == '3');
+    if (!toca_url && !toca_wifi) {
+        printf("no te he entendido. Sigo con lo que hay.\n");
+        fflush(stdout);
+        return false;
+    }
+
+    printf("\nVale. La identidad se queda en cualquier caso.\n");
+    fflush(stdout);
+    if (!ajustes_olvidar(toca_wifi, toca_url)) {
+        printf("no pude borrar los ajustes; no toco nada.\n");
         fflush(stdout);
         return false;
     }

@@ -857,9 +857,21 @@ void app_main(void) {
         ESP_LOGD(ETQ, "vuelvo a la aplicación %d", (int)g_sel_inicio);
     }
 
-    // Del sueño se vuelve SIN BARRER si nada cambió; de un arranque de verdad,
-    // entero y sin preguntar.
-    pintar(causa == N0_DESPERTAR_ARRANQUE ? PINTA_COMPLETA : PINTA_DESPERTAR);
+    // EL PRIMER PINTADO, Y LA DEUDA DE LIMPIEZA QUE SE TRAIGA.
+    //
+    // De un arranque de verdad, entero y sin preguntar. Del sueño, sin barrer
+    // si nada cambió.
+    //
+    // Pero antes de eso hay que mirar si se debe una limpieza, porque `rapidos`
+    // sobrevive al sueño y la deuda también. Si se debe, se paga AHORA: el
+    // aparato acaba de despertar, nadie está pulsando todavía, y un barrido
+    // aquí vale infinitamente menos que el mismo barrido metido en medio de la
+    // primera pulsación.
+    pinta_t primero;
+    if (rapidos >= LIMPIAR_DESDE) primero = PINTA_LIMPIEZA;
+    else if (causa == N0_DESPERTAR_ARRANQUE) primero = PINTA_COMPLETA;
+    else primero = PINTA_DESPERTAR;
+    pintar(primero);
 
     // AL ENCENDER NO SE SINCRONIZA. Pedido por el autor el 17-12-2026, y es
     // la conclusión de haber movido esto dos veces.
@@ -994,6 +1006,27 @@ void app_main(void) {
         // Antes de dormir, la pila de apps se desenrolla y el panel se manda
         // dormir. La tinta retiene lo último que se pintó sin gastar nada.
         n0_desenrollar(&S.lanz);
+
+        // LA LIMPIEZA QUE SE DEBA, ANTES DE DORMIR. Y esto es un arreglo de un
+        // fallo que metí yo.
+        //
+        // `rapidos` cuenta refrescos sucios desde la última limpieza y vive en
+        // memoria RTC para que la deuda no se borre al dormir. Pero la
+        // limpieza solo se disparaba tras seis segundos de reposo DESPIERTO, y
+        // el aparato se duerme antes de llegar a seis. O sea que la cuenta
+        // subía y no bajaba nunca: pasados 24, el rápido deja de valer y cada
+        // pulsación se convierte en un barrido completo de 1339 ms. Para
+        // siempre, y empeorando la sensación de que el aparato no responde,
+        // incluida la de que apagar tarda, porque la orden de apagar espera a
+        // que termine el pintado que haya en curso.
+        //
+        // Aquí es donde toca pagarla: se va a dormir, la pantalla se va a
+        // quedar quieta un buen rato y no hay nadie pulsando. Solo en el
+        // profundo: el ligero vuelve enseguida y sería un parpadeo en medio.
+        if (d == N0_DORMIR_PROFUNDO && rapidos >= LIMPIAR_DESDE) {
+            pintar(PINTA_LIMPIEZA);
+        }
+
         // Lo último que se sabe de dónde estabas, antes de que la RAM deje de
         // existir. Va después de desenrollar porque desenrollar es justo lo
         // que deja el inicio como pantalla activa.

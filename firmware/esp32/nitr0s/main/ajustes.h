@@ -83,12 +83,17 @@ bool ajustes_pedir_por_consola(void);
 // la consola acaba pegado en un informe de fallos tarde o temprano.
 void ajustes_decir(void);
 
-// Borra SOLO lo de la red —SSID, contraseña y URL— y deja la identidad en pie.
+// Borra lo que se le pida de la red y deja la identidad en pie.
 //
-// Separado del resto a propósito: cambiar de router o de servidor no debería
-// costar un device_id nuevo. El secreto se acuerda con el servidor una vez y
-// tirarlo obliga a volver a la consola del servidor a por otro.
-bool ajustes_olvidar_red(void);
+// Separado de la identidad a propósito: cambiar de router o de servidor no
+// debería costar un device_id nuevo. El secreto se acuerda con el servidor una
+// vez y tirarlo obliga a volver a la consola del servidor a por otro.
+//
+// Y el wifi separado del servidor por la misma razón una vuelta más abajo:
+// cambiar a qué servidor habla el aparato obligaba a teclear otra vez la
+// contraseña del wifi, que es justo la que nadie se sabe de memoria y la que
+// acaba apuntada en un papel por culpa de cosas como esa.
+bool ajustes_olvidar(bool wifi, bool url);
 
 // Abre una ventana de `segundos` en la consola: si llega cualquier tecla,
 // olvida la red y la vuelve a pedir. Devuelve true si se reconfiguró algo, y
