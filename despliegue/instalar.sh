@@ -98,6 +98,21 @@ EXTFIN
     echo "  generado. El firmware necesita $TLSDIR/ca.crt clavado dentro."
 fi
 
+# Y una copia del certificado de la CA donde se pueda LEER sin ser root.
+#
+# $TLSDIR vive dentro de /var/lib/nitr0s, que es 0750 del usuario nitr0s para
+# que nadie más toque la base de datos. Eso está bien para la clave privada y
+# fatal para el certificado: hay que poder traérselo con scp para empotrarlo en
+# el firmware, y pedir sudo para copiar un fichero público es pedirlo para
+# nada.
+#
+# Se copia en cada instalación, no solo al generarlo, para que una CA
+# regenerada a mano no deje aquí la de antes.
+install -d -m 0755 /etc/nitr0s
+install -m 0644 "$TLSDIR/ca.crt" /etc/nitr0s/ca.crt
+echo "certificado de la CA, legible, en /etc/nitr0s/ca.crt"
+echo "  para el firmware:  scp $(whoami)@$(hostname -I 2>/dev/null | awk '{print $1}'):/etc/nitr0s/ca.crt firmware/esp32/nitr0s/main/ca-de-casa.pem"
+
 install -m 0644 nitr0sd.service /etc/systemd/system/nitr0sd.service
 
 systemctl daemon-reload
