@@ -47,6 +47,9 @@ typedef struct {
     int16_t fpp;      // libros por página de la estantería
     bool leyendo;
     int abierto;      // índice en `libros`
+    // Se ha pedido convertir el libro `abierto` y todavía no está. No es un
+    // error: es el rato que tarda un .epub en volverse texto la primera vez.
+    bool preparando;
 
     char texto[TROZO + 1];
     uint32_t texto_desde;  // byte del libro en el que empieza `texto`
@@ -128,12 +131,30 @@ static n0_err_t traer(n0_ctx_t *c, uint32_t desde) {
     return N0_OK;
 }
 
+// ABRIR UN LIBRO QUE A LO MEJOR NO ESTÁ LISTO.
+//
+// Un .epub de la tarjeta no se puede leer a trozos: hay que convertirlo entero
+// a texto la primera vez, y eso tarda segundos —3,3 s para un libro de 208 KB
+// en quince capítulos—. Un manejador de evento tiene 50 ms, así que la app no
+// puede hacerlo ni esperarlo: lo PIDE, y quien tiene el bucle lo hace fuera del
+// plazo y vuelve a entregar este mismo evento. A la segunda, `traer` funciona.
+//
+// Se mira el fallo de `traer` y no el `bytes` del libro a propósito: `bytes` es
+// una copia que la app hizo al arrancar y no se entera de que la conversión ha
+// terminado, mientras que `traer` pregunta por el fichero de verdad.
 static n0_err_t abrir_libro(n0_ctx_t *c, int i) {
     estado_t *e = est(c);
     e->abierto = i;
-    e->leyendo = true;
     e->n_comienzos = 0;
-    return traer(c, e->libros[i].leido);
+    n0_err_t r = traer(c, e->libros[i].leido);
+    if (r == N0_ERR_ESTADO && c->sv->libros_preparar) {
+        e->preparando = true;
+        e->leyendo = false;
+        return c->sv->libros_preparar(c, e->libros[i].id);
+    }
+    e->preparando = false;
+    e->leyendo = (r == N0_OK);
+    return r;
 }
 
 static void cerrar_libro(n0_ctx_t *c) {
@@ -141,6 +162,7 @@ static void cerrar_libro(n0_ctx_t *c) {
     if (c->sv->libros_marcar)
         c->sv->libros_marcar(c, e->libros[e->abierto].id, e->libros[e->abierto].leido);
     e->leyendo = false;
+    e->preparando = false;
     e->portadas_de_pagina = -1;  // el porcentaje cambió: hay que repintar
 }
 
@@ -245,6 +267,20 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
+
+    // PREPARANDO. Es la pantalla que se ve mientras un .epub se convierte a
+    // texto, y existe para que ese rato no parezca que el aparato se ha
+    // colgado: dice qué está pasando, cuánto dura y que es solo la primera vez.
+    if (e->preparando) {
+        n0_libro_t *b = &e->libros[e->abierto];
+        int16_t p = n0_pantalla(v, b->titulo);
+        n0_vacio(v, p, "Preparando el libro...",
+                 "Un .epub se convierte a texto la primera vez que se abre. "
+                 "Tarda unos segundos y solo pasa una vez.");
+        int16_t b0 = n0_barra(v, p);
+        n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
+        return N0_OK;
+    }
 
     if (e->leyendo) {
         n0_libro_t *b = &e->libros[e->abierto];

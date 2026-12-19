@@ -284,6 +284,22 @@ typedef struct {
     // tarjeta es cosa de la plataforma, igual que el formato de la NVS.
     n0_err_t (*libros_portada)(n0_ctx_t *, const char *id, uint8_t *bits, int16_t ancho,
                                int16_t alto);
+    // PEDIR que se prepare un libro, que no es lo mismo que prepararlo.
+    //
+    // Un .epub hay que convertirlo a texto la primera vez que se abre, y eso
+    // tarda SEGUNDOS: el libro de la tarjeta del autor son 208 KB de texto en
+    // quince capítulos y se tarda 3,3 s en sacarlos. Un manejador de evento
+    // tiene 50 ms de plazo (N0_PRESUP_EVENTO_US), así que hacerlo dentro
+    // devolvía APP-04 aunque la conversión hubiera salido bien, y la pantalla
+    // decía que la app había fallado.
+    //
+    // Es exactamente el caso de pantalla_calibrar, y se resuelve igual: la app
+    // pide, y quien tiene el bucle lo hace fuera del plazo y vuelve a entregar
+    // el evento. Devolver N0_OK aquí significa «anotado», no «hecho».
+    //
+    // Puede no existir: en el simulador y en el navegador no hay nada que
+    // convertir, y una app que lo trata como opcional funciona en los tres.
+    n0_err_t (*libros_preparar)(n0_ctx_t *, const char *id);
 } n0_servicios_t;
 
 struct n0_ctx {

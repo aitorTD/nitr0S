@@ -34,4 +34,8 @@ void libroteca_releer(void);
 // quieto y mudo medio minuto, que es indistinguible de haberse colgado.
 void libroteca_al_trabajar(void (*cb)(int pct));
 
+// Convierte el libro si hace falta. TARDA SEGUNDOS: no se llama desde un
+// manejador de evento, sino desde el bucle, cuando la app lo ha pedido.
+bool libroteca_preparar(const char *id);
+
 #endif

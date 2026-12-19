@@ -711,6 +711,86 @@ static void test_poner_a_punto_hace_las_dos(void) {
     COMPRUEBA(g_calibradas == 1, "sin red se saltó la calibración, que no depende de la red");
 }
 
+// --- Abrir un libro que todavía no está convertido ---------------------------
+//
+// Un .epub de la tarjeta tarda segundos en volverse texto, y un manejador de
+// evento tiene 50 ms. Si la app intenta convertirlo dentro, el lanzador le da
+// APP-04 y la pantalla dice que la app ha fallado aunque el libro se haya
+// convertido perfectamente. Pasó, con el aparato delante.
+//
+// Lo que esta prueba fija es el trato: la app PIDE y vuelve sin error. Quien
+// tenga el bucle lo hará fuera del plazo y volverá a entregar el evento.
+static int g_preparar_pedidas;
+static bool g_libro_listo;
+static char g_preparado[N0_LIBRO_ID];
+
+static n0_err_t libros_n_falso(n0_ctx_t *c, int *n) {
+    (void)c;
+    *n = 1;
+    return N0_OK;
+}
+
+static n0_err_t libros_info_falso(n0_ctx_t *c, int i, n0_libro_t *out) {
+    (void)c;
+    if (i != 0) return N0_ERR_NO_ENCONTRADO;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->id, sizeof(out->id), "unlibro");
+    snprintf(out->titulo, sizeof(out->titulo), "Un libro");
+    out->bytes = 0;  // sin convertir: todavía no se sabe cuánto texto tiene
+    return N0_OK;
+}
+
+static n0_err_t libros_texto_falso(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
+                                   uint32_t tope, uint32_t *puestos) {
+    (void)c;
+    (void)id;
+    (void)desde;
+    if (!g_libro_listo) return N0_ERR_ESTADO;  // «todavía no, pídelo»
+    const char *t = "Habia una vez.";
+    uint32_t n = (uint32_t)strlen(t);
+    if (n > tope) n = tope;
+    memcpy(buf, t, n);
+    *puestos = n;
+    return N0_OK;
+}
+
+static n0_err_t libros_preparar_falso(n0_ctx_t *c, const char *id) {
+    (void)c;
+    g_preparar_pedidas++;
+    snprintf(g_preparado, sizeof(g_preparado), "%s", id ? id : "");
+    return N0_OK;
+}
+
+static void test_libro_sin_convertir_se_pide(void) {
+    static n0_servicios_t sv;
+    memset(&sv, 0, sizeof(sv));
+    sv.libros_n = libros_n_falso;
+    sv.libros_info = libros_info_falso;
+    sv.libros_texto = libros_texto_falso;
+    sv.libros_preparar = libros_preparar_falso;
+
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    COMPRUEBA(n0_registrar_apps(&l) > 0, "no se cargó ninguna app");
+    COMPRUEBA(n0_abrir(&l, "libros", true) == N0_OK, "no se pudo abrir la app de libros");
+
+    g_preparar_pedidas = 0;
+    g_libro_listo = false;
+    g_preparado[0] = 0;
+
+    n0_evento_t ev = {.tipo = N0_EV_ACCION, .accion = N0_ACT_ELEGIR, .repeat = 1};
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK,
+              "abrir un libro sin convertir no puede devolver error: solo se pide prepararlo");
+    COMPRUEBA(g_preparar_pedidas == 1, "no se pidió preparar el libro");
+    COMPRUEBA(strcmp(g_preparado, "unlibro") == 0, "se pidió preparar otro libro");
+
+    // Y una vez preparado, el MISMO evento abre el libro. Es lo que hace el
+    // bucle del aparato después de convertir.
+    g_libro_listo = true;
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK, "con el libro ya convertido debería abrirse");
+    COMPRUEBA(g_preparar_pedidas == 1, "no hacía falta volver a pedir la conversión");
+}
+
 static void test_teclas(void) {
     n0_teclas_t t;
     n0_teclas_defecto(&t);
@@ -1740,6 +1820,7 @@ int main(void) {
     test_teclas();
     test_sincronizar_es_del_shell();
     test_poner_a_punto_hace_las_dos();
+    test_libro_sin_convertir_se_pide();
     test_teclado_se_mueve_y_da_la_vuelta();
     test_teclado_escribe_tildes_y_mayuscula_inicial();
     test_teclado_borra_caracteres_y_no_bytes();

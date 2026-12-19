@@ -50,7 +50,11 @@ static const char *ETQ = "libros";
 typedef struct {
     char origen[224];  // la ruta del fichero de verdad, .txt o .epub
     bool es_epub;
-    bool listo;  // si es epub: ya está convertido en la caché
+    bool listo;    // si es epub: ya está convertido en la caché
+    // Ya se intentó convertirlo y no se pudo. Hace falta distinguirlo de «aún
+    // no se ha intentado», porque si no la app pide prepararlo, falla, vuelve
+    // a pedirlo y se queda enseñando «Preparando el libro...» para siempre.
+    bool fallido;
 } fuente_t;
 
 static n0_libro_t g_libros[LIBROTECA_MAX];
@@ -266,7 +270,10 @@ static bool preparar(int i) {
     fuente_t *fu = &g_fuente[i];
     n0_libro_t *b = &g_libros[i];
     if (fu->listo) return true;
-    if (!fu->es_epub) return false;
+    if (!fu->es_epub) {
+        fu->fallido = true;
+        return false;
+    }
 
     char cache[224], tit[224];
     if (!ruta(cache, sizeof(cache), b->id, ".txt")) return false;
@@ -276,10 +283,14 @@ static bool preparar(int i) {
     char titulo[N0_LIBRO_TITULO];
     if (!epub_a_texto(fu->origen, cache, titulo, sizeof(titulo), g_avisar)) {
         ESP_LOGW(ETQ, "no pude convertir %s", fu->origen);
+        fu->fallido = true;
         return false;
     }
     long tam = tam_de(cache);
-    if (tam <= 0) return false;
+    if (tam <= 0) {
+        fu->fallido = true;
+        return false;
+    }
     b->bytes = (uint32_t)tam;
     if (b->leido > b->bytes) b->leido = 0;
     fu->listo = true;
@@ -324,6 +335,20 @@ n0_err_t libroteca_info(n0_ctx_t *c, int i, n0_libro_t *out) {
     return N0_OK;
 }
 
+// DEJAR UN LIBRO LEGIBLE, QUE TARDA. Esto es lo que convierte un .epub, y por
+// eso no lo llama ningún manejador de evento: lo llama el bucle del aparato
+// cuando la app lo ha pedido con el servicio libros_preparar. Ver app.h.
+//
+// Devuelve true también si ya estaba listo: preparar algo preparado es que
+// esté preparado, no un error.
+bool libroteca_preparar(const char *id) {
+    if (!id) return false;
+    asegurar();
+    int i = indice_de(id);
+    if (i < 0) return false;
+    return preparar(i);
+}
+
 n0_err_t libroteca_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf, uint32_t tope,
                          uint32_t *puestos) {
     (void)c;
@@ -331,10 +356,16 @@ n0_err_t libroteca_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
     asegurar();
     int i = indice_de(id);
     if (i < 0) return N0_ERR_NO_ENCONTRADO;
-    // Un .epub no se puede leer a trozos —deflate no se rebobina—, así que la
-    // primera vez que se abre se convierte entero a texto en la caché. Ver
-    // epub.h. A partir de ahí esto es el mismo fseek de siempre.
-    if (!preparar(i)) return N0_ERR_ESTADO;
+    // AQUÍ NO SE CONVIERTE NADA. Un .epub no se puede leer a trozos —deflate no
+    // se rebobina—, así que la primera vez hay que convertirlo entero a texto
+    // en la caché; pero eso tarda segundos y esto se llama desde el manejador
+    // de un evento, que tiene 50 ms de plazo. Convertir aquí dentro devolvía
+    // APP-04 con la conversión ya hecha y bien. Ver libroteca_preparar.
+    // N0_ERR_ESTADO significa «todavía no, pídelo»; N0_ERR_ALMACEN significa
+    // «ya se intentó y este libro no se puede abrir». La app los trata
+    // distinto, y por eso no son el mismo error.
+    if (!g_fuente[i].listo)
+        return g_fuente[i].fallido ? N0_ERR_ALMACEN : N0_ERR_ESTADO;
 
     char r[224];
     const char *abrir;

@@ -408,6 +408,20 @@ static n0_err_t sv_pantalla_calibrar(n0_ctx_t *c) {
     return N0_OK;
 }
 
+// PREPARAR UN LIBRO: aquí solo se anota. Convertir un .epub tarda segundos y
+// esto se llama desde un manejador de evento, que tiene 50 ms. Es el mismo caso
+// que sv_pantalla_calibrar, y se resuelve igual: lo hace el bucle.
+static char g_preparar_id[N0_LIBRO_ID];
+static bool preparar_pedido = false;
+
+static n0_err_t sv_libros_preparar(n0_ctx_t *c, const char *id) {
+    (void)c;
+    if (!id || !id[0]) return N0_ERR_ARG;
+    snprintf(g_preparar_id, sizeof(g_preparar_id), "%s", id);
+    preparar_pedido = true;
+    return N0_OK;
+}
+
 static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
     if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
     return sincronizar_ahora() ? N0_OK : N0_ERR_ESTADO;
@@ -866,6 +880,7 @@ void app_main(void) {
         S.sv.libros_texto = libroteca_texto;
         S.sv.libros_marcar = libroteca_marcar;
         S.sv.libros_portada = libroteca_portada;
+        S.sv.libros_preparar = sv_libros_preparar;
     }
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
@@ -943,6 +958,41 @@ void app_main(void) {
             n0_err_t e = n0_evento(&S.lanz, &ev);
             if (e != N0_OK) ESP_LOGW(ETQ, "la app devolvió %s", n0_err_codigo(e));
             repintar = true;
+
+            // SI LA APP HA PEDIDO PREPARAR UN LIBRO, se hace AQUÍ: fuera del
+            // plazo del manejador y dentro todavía del bucle de eventos.
+            //
+            // Y antes de hacerlo se pinta, porque lo que la app acaba de
+            // devolver es la pantalla de «Preparando el libro...» y de nada
+            // sirve enseñarla cuando ya ha terminado. Son tres segundos
+            // mirando el cristal: tienen que decir qué pasa.
+            //
+            // Después se vuelve a entregar EL MISMO evento. El libro ya está
+            // convertido, así que esta vez la app lo abre y se lee. Que sea el
+            // mismo evento y no una llamada a abrir el libro es lo que hace
+            // que la app siga siendo la única que decide qué significa pulsar.
+            if (preparar_pedido) {
+                preparar_pedido = false;
+                pintar(PINTA_RAPIDA);
+                bool listo = libroteca_preparar(g_preparar_id);
+                if (!listo)
+                    ESP_LOGW(ETQ, "no se pudo preparar el libro %s", g_preparar_id);
+                n0_err_t e2 = n0_evento(&S.lanz, &ev);
+                if (e2 != N0_OK)
+                    ESP_LOGW(ETQ, "la app devolvió %s al reabrir", n0_err_codigo(e2));
+                // Si la conversión falló, la app puede haberlo vuelto a pedir
+                // al reabrir. No se le hace caso: ya se intentó una vez por
+                // pulsación, y libroteca se acuerda de que ese libro no se
+                // puede abrir, así que la próxima vez dará un error de verdad
+                // en vez de «Preparando el libro...» para siempre.
+                preparar_pedido = false;
+                // Convertir deja la pantalla con el aviso de trabajo puesto y
+                // pintado a trozos: lo de después tiene que ser un completo.
+                pintar(PINTA_COMPLETA);
+                ultimo_evento_us = reloj_ahora_us();
+                limpieza_hecha = true;
+                repintar = false;
+            }
         }
 
         // Lo que se haya escrito va a la flash ANTES de pintar y antes de
