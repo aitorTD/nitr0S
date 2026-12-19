@@ -124,17 +124,46 @@ static void titulo_de(const char *nombre, size_t quitar, char *dst, size_t tope)
 // El id es el nombre sin extensión, y es lo que nombra todo lo de la caché.
 // Los caracteres que en un nombre de fichero dan problemas se cambian por
 // «_»: los libros de la carpeta de origen traen espacios, comas y apóstrofos.
+//
+// UN NOMBRE LARGO NO PUEDE HACER DESAPARECER UN LIBRO. Antes esto devolvía
+// `false` y el libro se saltaba, y el resultado fue que la tarjeta de quien
+// pidió esta función tenía dos libros y la estantería salía vacía: los dos
+// nombres pasaban del tope. Un tope de longitud es una cosa nuestra, interna,
+// y no puede decidir qué libros existen. Así que ahora el nombre largo se
+// recorta y se le pega una firma del nombre entero, que es lo que impide que
+// dos libros recortados al mismo trozo acaben compartiendo caché y marca de
+// lectura —compartir la marca sería perder por dónde ibas en uno de los dos.
+static uint32_t firma_de(const char *s) {
+    uint32_t h = 2166136261u;  // FNV-1a de 32 bits
+    for (; *s; s++) {
+        h ^= (unsigned char)*s;
+        h *= 16777619u;
+    }
+    return h;
+}
+
 static bool id_de(const char *nombre, size_t quitar, char *dst) {
     size_t len = strlen(nombre);
     size_t fin = len > quitar ? len - quitar : len;
-    if (fin == 0 || fin >= N0_LIBRO_ID) return false;
-    for (size_t i = 0; i < fin; i++) {
+    if (fin == 0) return false;
+
+    // El recorte deja sitio para «_» más ocho dígitos hexadecimales.
+    const size_t TOPE = N0_LIBRO_ID - 1;
+    bool recortado = fin > TOPE;
+    size_t copiar = recortado ? TOPE - 9 : fin;
+
+    for (size_t i = 0; i < copiar; i++) {
         char c = nombre[i];
         bool bien = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                     (c >= '0' && c <= '9') || c == '-' || c == '.';
         dst[i] = bien ? c : '_';
     }
-    dst[fin] = 0;
+    dst[copiar] = 0;
+    if (recortado) {
+        snprintf(dst + copiar, N0_LIBRO_ID - copiar, "_%08x",
+                 (unsigned)firma_de(nombre));
+        ESP_LOGI(ETQ, "nombre largo, el id va recortado: %s -> %s", nombre, dst);
+    }
     return true;
 }
 
@@ -162,7 +191,7 @@ static void anotar(const char *carpeta, const char *nombre, bool es_epub) {
     memset(fu, 0, sizeof(*fu));
 
     if (!id_de(nombre, quitar, b->id)) {
-        ESP_LOGW(ETQ, "nombre demasiado largo, me lo salto: %s", nombre);
+        ESP_LOGW(ETQ, "nombre sin nada aprovechable, me lo salto: %s", nombre);
         return;
     }
     if (snprintf(fu->origen, sizeof(fu->origen), "%s/%s", carpeta, nombre) >=

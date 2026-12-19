@@ -89,7 +89,11 @@ typedef enum {
 // `leido` y `bytes` son BYTES, no páginas ni por cientos. Las páginas dependen
 // del tamaño de letra y de la pantalla, así que guardar una página haría que
 // cambiar la letra te moviera la marca de lectura.
-#define N0_LIBRO_ID 32
+// 96 y no 32. El 32 era un número puesto a ojo cuando los libros de ejemplo
+// se llamaban «Moby Dick», y el primer libro de verdad que se metió en la
+// tarjeta ya no cabía: «Secretos_y_mentiras_-_Nativel_Preciado» son 38
+// caracteres. Un nombre de fichero largo es lo normal, no el caso raro.
+#define N0_LIBRO_ID 96
 #define N0_LIBRO_TITULO 64
 
 typedef struct {
