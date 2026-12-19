@@ -27,4 +27,11 @@ n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t a
 // propio firmware escribe algo, no para refrescar.
 void libroteca_releer(void);
 
+// A quién avisar mientras se convierte un .epub, con el porcentaje hecho.
+//
+// Convertir un libro tarda —hay que descomprimirlo entero— y pasa dentro de
+// una llamada que la app cree instantánea. Sin esto el aparato se queda
+// quieto y mudo medio minuto, que es indistinguible de haberse colgado.
+void libroteca_al_trabajar(void (*cb)(int pct));
+
 #endif

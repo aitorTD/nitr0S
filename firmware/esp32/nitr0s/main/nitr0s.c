@@ -193,6 +193,20 @@ static void aviso_sincronizando(bool encendido) {
                  panel_err_str(e));
 }
 
+// Convertir un .epub tarda: hay que descomprimirlo entero, y eso pasa dentro
+// de una llamada que la app cree instantánea. Sin avisar, el aparato se queda
+// quieto y mudo medio minuto, que es indistinguible de haberse colgado.
+//
+// Se usa el MISMO cuadro de «estoy a algo» que la sincronización, y se pinta
+// una sola vez: repintarlo en cada porcentaje serían cien refrescos parciales
+// de 180 ms, o sea dieciocho segundos de panel para contar algo que nadie está
+// mirando con un cronómetro. El cuadro dice «espera», no «va por el 43%», y
+// eso es lo que hace falta saber.
+static void aviso_libro(int pct) {
+    if (pct <= 0) aviso_sincronizando(true);
+    else if (pct >= 100) aviso_sincronizando(false);
+}
+
 // Un ciclo entero: enciende la radio, sincroniza, la apaga. SIEMPRE la apaga,
 // también cuando falla. El cerrojo lleva nombre y caducidad, que es lo que
 // impide que un fallo de red deje el aparato despierto para siempre.
@@ -833,6 +847,7 @@ void app_main(void) {
     // la app lo dice: «aquí no hay tarjeta» no es lo mismo que «no tienes
     // libros», y la diferencia se nota cuando alguien va a copiar libros.
     if (tarjeta_init()) {
+        libroteca_al_trabajar(aviso_libro);
         S.sv.libros_n = libroteca_n;
         S.sv.libros_info = libroteca_info;
         S.sv.libros_texto = libroteca_texto;

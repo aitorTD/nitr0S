@@ -37,6 +37,7 @@ idf_component_register(
          "energia.c"
          "tarjeta.c"
          "libroteca.c"
+         "epub.c"
          "red.c"
          "sueno.c"
          "guardado.c"
