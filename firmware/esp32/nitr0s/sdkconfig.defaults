@@ -4,15 +4,45 @@
 # de 8×16 cuando el panel no está disponible.
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
-# LA PSRAM SE DEJA APAGADA, por lo mismo que en el diagnóstico: el aparato
-# lleva 8 MB embebidos que casi seguro son OCTAL, encenderlos en QUAD llama a
-# abort() y deja el aparato en bucle de reinicio. Y nitr0S no la necesita: toda
-# su memoria es estática y cabe en la SRAM interna.
+# LA PSRAM SE ENCIENDE, Y EN OCTAL. Aquí ponía que eran «casi seguro OCTAL» y
+# que encenderlos en QUAD llama a abort(); ya no hay que adivinar, porque el
+# propio aparato lo dice:
 #
-#   registro 80 KB + valores 32 KB + lienzo 48 KB + respuesta 16 KB = 176 KB
+#   Features: Wi-Fi, BT 5 (LE), Dual Core + LP Core, 240MHz,
+#             Embedded PSRAM 8MB (AP_3v3)
 #
-# Cuando se sepa el modo de verdad, encenderla será una decisión aparte.
-CONFIG_SPIRAM=n
+# AP_3v3 es la PSRAM octal de APMemory: es un ESP32-S3R8. Y las patas que el
+# modo octal necesita —GPIO 33..37— no las usa nada en este aparato: patas.h ya
+# las tenía en PATA_PROHIBIDA por este mismo motivo.
+#
+# QUÉ LA HIZO FALTA. El lector de .epub necesita 43 KB SEGUIDOS para
+# descomprimir —32 KB de diccionario deflate más el descompresor—, y con el
+# lienzo de 48 KB reservado quedaban 70 KB libres pero el hueco mayor era de
+# 31. Memoria de sobra y ni un sitio donde ponerla: eso es fragmentación, y no
+# se arregla pidiendo menos.
+#
+# CÓMO, QUE ES LO QUE IMPORTA:
+#
+#   USE_CAPS_ALLOC y no USE_MALLOC. Con USE_MALLOC un malloc() grande puede
+#   acabar en PSRAM sin que nadie lo haya pedido, y por ahí pasa el lienzo del
+#   panel, que se va por DMA al SPI. Con CAPS_ALLOC, malloc() sigue dando SRAM
+#   interna EXACTAMENTE como hasta ahora, y a la PSRAM solo llega quien la pide
+#   por su nombre con heap_caps_malloc(MALLOC_CAP_SPIRAM). Encender 8 MB no
+#   cambia ni un byte de lo que ya funcionaba.
+#
+#   IGNORE_NOTFOUND, que es la red. Si la PSRAM no arrancara, sin esto el
+#   sistema llama a abort() y el aparato se queda en bucle de reinicio —el
+#   único fallo del que cuesta volver—. Con esto arranca sin ella y lo dice por
+#   la consola: lo peor que puede pasar es que el aparato quede como estaba.
+#
+# No se toca el gestor de arranque: en el ESP32-S3 la PSRAM la inicializa la
+# aplicación, no el bootloader, mientras no se pida XIP ni ejecutar desde ella.
+# La regla del brief —NUNCA un bootloader nuevo— sigue intacta.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_CAPS_ALLOC=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
 
 # 16 MB, medidos en la unidad (dossier F-21).
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y

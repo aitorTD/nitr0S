@@ -6,6 +6,7 @@
 #include <string.h>
 #include <strings.h>  // strcasecmp: en ESP-IDF lo arrastra string.h, pero eso es suerte
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "miniz.h"
 
@@ -564,6 +565,16 @@ static bool a_disco(zip_t *z, const char *nombre, tinfl_decompressor *inf,
     return ok;
 }
 
+// Memoria grande: la PSRAM primero, la interna si no hay. Ver el comentario
+// de los 43 KB, más abajo, para por qué el orden es ese.
+static void *pedir(size_t n) {
+#ifdef MALLOC_CAP_SPIRAM
+    void *p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+    if (p) return p;
+#endif
+    return malloc(n);
+}
+
 bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
                   size_t cap_titulo, void (*progreso)(int pct)) {
     if (titulo && cap_titulo) titulo[0] = 0;
@@ -571,9 +582,20 @@ bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
     zip_t z = {0};
     if (!zip_abrir(&z, ruta)) return false;
 
-    // Los 43 KB. Se piden una vez y se sueltan al salir por donde sea.
-    tinfl_decompressor *inf = malloc(sizeof(tinfl_decompressor));
-    uint8_t *dict = malloc(TINFL_LZ_DICT_SIZE);
+    // LOS 43 KB, Y DE DÓNDE SALEN. Se piden una vez y se sueltan al salir por
+    // donde sea.
+    //
+    // De la PSRAM si la hay, porque son 43 KB SEGUIDOS y en la SRAM interna no
+    // los hay: con el lienzo del panel puesto quedan ~70 KB libres repartidos
+    // en huecos de 31. Fue exactamente así como falló la primera conversión en
+    // el aparato de verdad, y lo que hizo encender los 8 MB embebidos.
+    //
+    // Y de la interna si no la hay, que es el caso del simulador y el de un
+    // aparato cuya PSRAM no arrancara: aquí no se da por supuesta. Pedir con
+    // MALLOC_CAP_SPIRAM cuando no hay PSRAM devuelve NULL, no basura, así que
+    // la vuelta atrás es mirar el NULL y pedirlo otra vez sin exigir dónde.
+    tinfl_decompressor *inf = pedir(sizeof(tinfl_decompressor));
+    uint8_t *dict = pedir(TINFL_LZ_DICT_SIZE);
     char *tmp_opf = malloc(256), *tmp_items = malloc(256), *tmp_spine = malloc(256);
     bool ok = false;
     FILE *items = NULL, *spine = NULL, *salida = NULL;

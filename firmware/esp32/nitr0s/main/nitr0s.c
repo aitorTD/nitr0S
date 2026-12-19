@@ -651,6 +651,19 @@ void app_main(void) {
     bool vengo_de_apagado = false;
     ESP_LOGI(ETQ, "arranque: %s, %u B de montón, %s", n0_causa_str(causa),
              (unsigned)esp_get_free_heap_size(), NITR0S_VERSION);
+    // LA PSRAM, DICHA EN VOZ ALTA. Va encendida en octal y con
+    // IGNORE_NOTFOUND, o sea que si no arrancara el aparato seguiría
+    // funcionando y nadie se enteraría hasta que un .epub volviera a fallar
+    // por falta de memoria. Esta línea es para enterarse antes.
+    {
+        size_t psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+        if (psram > 0)
+            ESP_LOGI(ETQ, "PSRAM: %u KB libres (hueco mayor %u KB)",
+                     (unsigned)(psram / 1024),
+                     (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
+        else
+            ESP_LOGW(ETQ, "sin PSRAM: los .epub grandes no se podrán convertir");
+    }
     // Lo que se vio al dormir la última vez. Casi siempre no hay nada que
     // contar; cuando lo hay, es la explicación de por qué el aparato no para
     // de arrancar, y es lo primero que se quiere leer al enchufar el cable.
