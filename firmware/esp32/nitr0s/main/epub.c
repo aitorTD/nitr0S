@@ -7,6 +7,8 @@
 #include <strings.h>  // strcasecmp: en ESP-IDF lo arrastra string.h, pero eso es suerte
 
 #include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "miniz.h"
 
@@ -156,11 +158,22 @@ static bool zip_sacar(zip_t *z, const entrada_t *e, tinfl_decompressor *inf,
                       uint8_t *dict, volcar_t salida, void *ctx) {
     if (fseek(z->f, e->datos, SEEK_SET) != 0) return false;
 
+    // EL BUFFER DE LECTURA NO VA EN LA PILA. Va pegado al diccionario, en los
+    // ENTRADA bytes que se piden de más: ver el comentario de los 43 KB.
+    //
+    // Estaba en la pila y ahí reventó, con el aparato delante y el mensaje más
+    // claro que hay: «***ERROR*** A stack overflow in task main has been
+    // detected». La tarea main tiene 8 KB y esto se llevaba 2 —4 si el
+    // compilador no solapa las dos ramas—, encima de una función que ya gasta
+    // un par de KB en nombres de fichero y etiquetas, y debajo de FatFs. Dos
+    // kilobytes en la pila de la tarea que lo hace TODO es un préstamo que
+    // tarde o temprano se reclama.
+    uint8_t *buf = dict + TINFL_LZ_DICT_SIZE;
+
     if (e->metodo == 0) {  // guardado tal cual
-        uint8_t buf[ENTRADA];
         uint32_t queda = e->tam_comp;
         while (queda) {
-            size_t n = queda < sizeof(buf) ? queda : sizeof(buf);
+            size_t n = queda < ENTRADA ? queda : ENTRADA;
             if (fread(buf, 1, n, z->f) != n) return false;
             salida(ctx, buf, n);
             queda -= (uint32_t)n;
@@ -173,12 +186,12 @@ static bool zip_sacar(zip_t *z, const entrada_t *e, tinfl_decompressor *inf,
     }
 
     tinfl_init(inf);
-    uint8_t entrada[ENTRADA];
+    uint8_t *entrada = buf;
     size_t dict_ofs = 0;
     uint32_t queda = e->tam_comp;
     tinfl_status st = TINFL_STATUS_NEEDS_MORE_INPUT;
     for (;;) {
-        size_t n = queda < sizeof(entrada) ? queda : sizeof(entrada);
+        size_t n = queda < ENTRADA ? queda : ENTRADA;
         if (n && fread(entrada, 1, n, z->f) != n) return false;
         queda -= (uint32_t)n;
         const uint8_t *p = entrada;
@@ -595,7 +608,7 @@ bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
     // MALLOC_CAP_SPIRAM cuando no hay PSRAM devuelve NULL, no basura, así que
     // la vuelta atrás es mirar el NULL y pedirlo otra vez sin exigir dónde.
     tinfl_decompressor *inf = pedir(sizeof(tinfl_decompressor));
-    uint8_t *dict = pedir(TINFL_LZ_DICT_SIZE);
+    uint8_t *dict = pedir(TINFL_LZ_DICT_SIZE + ENTRADA);
     char *tmp_opf = malloc(256), *tmp_items = malloc(256), *tmp_spine = malloc(256);
     bool ok = false;
     FILE *items = NULL, *spine = NULL, *salida = NULL;
@@ -746,5 +759,12 @@ fin:
     free(tmp_items);
     free(tmp_spine);
     zip_cerrar(&z);
+    // CUÁNTA PILA HA SOBRADO. Esto no es curiosidad: convertir un .epub es lo
+    // más hondo que hace este firmware —FatFs debajo de deflate debajo del
+    // analizador— y ya desbordó la pila de main una vez. Un número en la
+    // consola cada vez que se convierte un libro es la única forma de
+    // enterarse de que el margen se está comiendo ANTES de que reviente.
+    ESP_LOGI(ETQ, "pila libre al acabar: %u B",
+             (unsigned)(uxTaskGetStackHighWaterMark(NULL)));
     return ok;
 }

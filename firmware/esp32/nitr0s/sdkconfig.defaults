@@ -78,7 +78,23 @@ CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
 # en el mismo camino. El árbol de vista (10 KB) vive en un estático del
 # lanzador y no en la pila —eso ya está comprobado—, pero 3,5 KB para todo lo
 # demás es ir justo por ahorrar 4 KB de los 512 que tiene el chip.
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+#
+# DE 8 KB A 16, porque 8 tampoco bastaron. nitr0S lo hace todo en esta tarea, y
+# desde que hay libros eso incluye convertir un .epub, que es lo más hondo que
+# llega el firmware: el analizador de XHTML llama a deflate, deflate llama a
+# fread, y fread cae en FatFs sobre el SDMMC. Con 8 KB desbordó, con el aparato
+# delante y el libro de verdad en la tarjeta:
+#
+#   ***ERROR*** A stack overflow in task main has been detected.
+#
+# Los 2 KB del buffer de lectura ya se han sacado de la pila —están pegados al
+# diccionario, en el montón—, y solo con eso probablemente cabría. Pero
+# «cabría» no es una medida: lo que hay debajo es FatFs, que no es nuestro y
+# puede gastar lo que quiera en la siguiente versión de ESP-IDF, y un
+# desbordamiento de pila no se ve venir: es un reinicio en mitad de un libro.
+# epub.c dice por consola cuánta pila ha sobrado en cada conversión, para que
+# el margen deje de ser una opinión.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 
 # --- La radio, dimensionada para lo que este aparato hace con ella -----------
 #
