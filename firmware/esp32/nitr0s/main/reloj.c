@@ -25,7 +25,13 @@ void reloj_init(void) {
     struct timeval tv;
     if (gettimeofday(&tv, NULL) == 0 && (int64_t)tv.tv_sec >= RELOJ_SUELO) {
         g_puesta = true;
-        ESP_LOGI(ETQ, "la hora sobrevivió al sueño: %lld", (long long)tv.tv_sec);
+        // El monótono va con la hora de pared a propósito: es la pareja de la
+        // línea «me duermo» del bucle, y restando las dos parejas se saca
+        // cuánto se desvía el reloj por cada sueño. Dormido lo lleva el
+        // oscilador RC interno, que se calibra al arrancar y se mueve con la
+        // temperatura; sin esta resta, corregirlo sería inventar.
+        ESP_LOGI(ETQ, "la hora sobrevivió al sueño: pared %lld s, monótono %llu ms",
+                 (long long)tv.tv_sec, (unsigned long long)(esp_timer_get_time() / 1000));
     } else {
         ESP_LOGW(ETQ, "sin hora de pared: los recordatorios se pintarán sin hora");
     }

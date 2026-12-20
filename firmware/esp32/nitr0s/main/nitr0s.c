@@ -1043,6 +1043,22 @@ static bool pintar_portada(const char *rotulo) {
     // de aquí el refresco rápido ya vale. Importa al encender: el tablero que
     // viene detrás se pinta en 607 ms y no en 1339.
     g_pintado_alguna_vez = true;
+
+    // Y LA FIRMA, QUE FALTABA, Y COSTÓ UN «SE QUEDA EN ENCENDIENDO».
+    //
+    // Esta función pinta en el panel SIN pasar por pintar(), así que no tocaba
+    // g_col. Y g_col vive en memoria RTC: sobrevive al apagón. O sea que al
+    // encender, el primer pintado comparaba el tablero contra la firma del
+    // tablero DE ANTES de apagarse, decía «no ha cambiado nada» y no pintaba.
+    // El cristal se quedaba enseñando «ENCENDIENDO» hasta que pulsabas algo,
+    // que es justo como llegó el informe.
+    //
+    // Se apunta lo que se acaba de pintar, que es la verdad: así el pintado
+    // siguiente ve que el cristal enseña una portada, no un tablero, y lo
+    // cambia entero. No se invalida y ya está porque la firma no es una
+    // bandera: es una descripción de lo que hay en el cristal.
+    firmas_col(g_lienzo, g_col);
+    g_col_firma = FIRMA_COL;
     return true;
 }
 
@@ -1801,7 +1817,15 @@ void app_main(void) {
         // Aquí es donde toca pagarla: se va a dormir, la pantalla se va a
         // quedar quieta un buen rato y no hay nadie pulsando. Solo en el
         // profundo: el ligero vuelve enseguida y sería un parpadeo en medio.
-        if (d == N0_DORMIR_PROFUNDO && rapidos >= LIMPIAR_DESDE) {
+        //
+        // Y VALE PARA EL FORZADO TAMBIÉN, no solo para el profundo ordinario.
+        // Se escapaba, y es la explicación de «le doy un toque al botón y la
+        // pantalla se invierte porque sí»: un sueño forzado se iba sin pagar la
+        // deuda, la deuda sobrevive en memoria RTC, y el PRIMER pintado del
+        // despertar siguiente la pagaba —un barrido en negativo— justo cuando
+        // acabas de pulsar para usar el aparato. Lo único que sigue fuera es el
+        // ligero, que vuelve enseguida y sería un parpadeo en medio.
+        if (d != N0_DORMIR_LIGERO && rapidos >= LIMPIAR_DESDE) {
             pintar(PINTA_LIMPIEZA);
         }
 
@@ -1810,6 +1834,21 @@ void app_main(void) {
         // que deja el inicio como pantalla activa.
         g_sel_inicio = S.lanz.sel_inicio;
         g_sel_firma = SEL_FIRMA;
+
+        // LA HORA ANTES DE DORMIR, PARA PODER MEDIR LO QUE SE DESVÍA.
+        //
+        // El informe del 20-12-2026: «en el aparato son las 20:51 y realmente
+        // son las 20:35, y si le doy un solo click al botón de apagar adelanta
+        // o retrasa 1 minuto». Dormido, la hora la lleva el temporizador RTC
+        // con el oscilador RC interno (CONFIG_RTC_CLK_SRC_INT_RC), que se
+        // calibra al arrancar pero se mueve con la temperatura.
+        //
+        // No se va a arreglar adivinando. Con esta línea y la de su pareja al
+        // despertar se puede restar: cuánto dice el RTC que durmió contra
+        // cuánto pasó de verdad. Hasta entonces, cualquier arreglo sería una
+        // corrección inventada encima de un error que no se ha medido.
+        ESP_LOGI(ETQ, "me duermo: pared %lld s, monótono %llu ms",
+                 (long long)reloj_ahora_s(), (unsigned long long)(reloj_ahora_us() / 1000));
         panel_dormir();
         sueno_ejecutar(&S.arb, d);
         // Del sueño LIGERO se vuelve aquí; del profundo no se vuelve.
