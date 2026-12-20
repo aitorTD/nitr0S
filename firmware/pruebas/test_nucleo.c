@@ -504,6 +504,80 @@ static void test_recibidas_no_entran_en_el_registro_propio(void) {
 }
 
 
+// Lo que el gancho recibe son BYTES, y esto está aquí porque ya se confundió
+// con el número de operaciones. El aparato guardó los 28 primeros bytes de un
+// lote de 28 operaciones, al arrancar eso era un marco cortado, y dio la
+// región entera por ilegible y la borró: guardaba y tiraba en el mismo viaje.
+// La prueba antigua pasaba porque usaba UNA operación, y con una sola los dos
+// números se parecen lo bastante como para no cantar.
+static size_t g_gancho_n;
+static int g_gancho_veces;
+static uint8_t g_gancho_copia[4096];
+
+static void gancho_de_prueba(const uint8_t *log, size_t n) {
+    g_gancho_veces++;
+    g_gancho_n = n;
+    if (n <= sizeof(g_gancho_copia)) memcpy(g_gancho_copia, log, n);
+}
+
+static void test_lo_recibido_se_pasa_al_gancho_en_bytes(void) {
+    static uint8_t log[4096], val_a[4096];
+    static uint8_t ajenas[4096];
+    n0_almacen_t a;
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, val_a, sizeof(val_a));
+
+    // Cinco operaciones del servidor, que es lo que de verdad llega.
+    const char *palabras[5] = {"pan", "leche", "huevos", "arroz", "sal"};
+    size_t n = 0;
+    for (int i = 0; i < 5; i++) {
+        n0_op_t op;
+        memset(&op, 0, sizeof(op));
+        op.schema = N0_OP_SCHEMA;
+        op.kind = N0_OP_FIJAR;
+        op.autor = 0xC0;
+        op.autor_tipo = N0_AUTOR_CONSOLA;
+        op.lamport = (uint64_t)(i + 1);
+        op.tipo_entidad = 10;
+        op.entidad = (n0_entidad_t){0xC0, (uint32_t)(i + 1)};
+        op.campo = 1;
+        op.version_campo = 1;
+        op.n_valor = (uint16_t)strlen(palabras[i]);
+        memcpy(op.valor, palabras[i], op.n_valor);
+        n += n0_op_codificar(ajenas + n, sizeof(ajenas) - n, &op);
+    }
+    COMPRUEBA(n > 5, "cinco operaciones ocupan más de cinco bytes (%zu)", n);
+
+    // Y detrás, cola SIN ESTRENAR: así es como sale de la flash.
+    memset(ajenas + n, 0xFF, 64);
+
+    g_gancho_n = 0;
+    g_gancho_veces = 0;
+    n0_almacen_al_recibir(gancho_de_prueba);
+    size_t devuelto = n0_almacen_recibir(&a, ajenas, n + 64);
+    n0_almacen_al_recibir(NULL);
+
+    COMPRUEBA(g_gancho_veces == 1, "el gancho se llama una vez, y se llamó %d", g_gancho_veces);
+    COMPRUEBA(devuelto == n, "recibir devuelve el prefijo EN BYTES: %zu, y son %zu", devuelto, n);
+    COMPRUEBA(g_gancho_n == n, "al gancho le llegan BYTES (%zu), no operaciones (5)", g_gancho_n);
+    COMPRUEBA(memcmp(g_gancho_copia, ajenas, n) == 0,
+              "y le llegan tal cual vinieron, con sus marcos");
+
+    // Y lo que le llegó al gancho se puede volver a aplicar: es lo que hace el
+    // aparato al arrancar con lo que tenía guardado.
+    static uint8_t log_b[4096], val_b[4096];
+    n0_almacen_t b;
+    n0_almacen_init(&b, log_b, sizeof(log_b), 0xD0, dueno_prueba, val_b, sizeof(val_b));
+    size_t otra = n0_almacen_recibir(&b, g_gancho_copia, g_gancho_n);
+    COMPRUEBA(otra == n, "al rearrancar se vuelve a leer entero (%zu de %zu)", otra, n);
+    for (int i = 0; i < 5; i++) {
+        n0_entidad_t e = {0xC0, (uint32_t)(i + 1)};
+        COMPRUEBA(n0_fusion_entidad(&b.fus, e) != NULL,
+                  "la entidad %d sobrevivió al apagón", i + 1);
+    }
+    COMPRUEBA(n0_sinc_tope_lamport(g_gancho_copia, g_gancho_n) == 5,
+              "y la marca de agua sale del propio registro guardado");
+}
+
 // --- Presupuesto de memoria --------------------------------------------------
 //
 // Esto existe porque ya pasó: el estado fusionado guardaba un valor de 4 KB en
@@ -1906,6 +1980,7 @@ int main(void) {
     test_almacen();
     test_almacen_lleno();
     test_recibidas_no_entran_en_el_registro_propio();
+    test_lo_recibido_se_pasa_al_gancho_en_bytes();
     test_lo_propio_que_vuelve_adelanta_los_contadores();
     test_cargar_en_el_mismo_sitio();
     test_sha256_vectores();

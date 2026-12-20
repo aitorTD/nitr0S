@@ -181,7 +181,20 @@ size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
     // está el gancho de abajo. Durante meses no lo hubo, y entonces esta línea
     // era todo lo que le pasaba a lo que mandaba el servidor —fusionarse en
     // RAM— y al cortar la corriente no quedaba nada.
-    size_t validos = n0_fusion_aplicar_log(&a->fus, log, n);
+    // EL PREFIJO EN BYTES, y se saca con n0_op_recuperar() y no con lo que
+    // devuelve n0_fusion_aplicar_log(): eso son OPERACIONES APLICADAS, que es
+    // otra unidad. Tomar una por la otra no da un error, da algo peor: el
+    // gancho de abajo recibió «28» creyendo que eran bytes cuando eran 28
+    // operaciones, guardó los 28 primeros bytes de un lote de mil y pico, y al
+    // arrancar esos 28 bytes eran un marco cortado que no decodificaba. El
+    // aparato entonces daba la región por ilegible y la borraba entera: lo
+    // guardaba y lo tiraba en el mismo viaje.
+    //
+    // Las dos recorren el registro igual —las dos saltan los marcos de esquema
+    // desconocido y las dos paran en el primero que no cuadra—, así que el
+    // prefijo que devuelve ésta es exactamente hasta dónde llegó la otra.
+    size_t validos = n0_op_recuperar(log, n, NULL, NULL);
+    n0_fusion_aplicar_log(&a->fus, log, validos);
 
     // Pero los contadores SÍ tienen que mirar lo PROPIO que acaba de volver, y
     // antes no lo miraban. Los dos identificadores que este aparato reparte
@@ -212,9 +225,9 @@ size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
     // arreglaría ningún orden y sí gastaría números por nada.
     size_t off = 0;
     n0_op_t op;
-    while (off < n) {
+    while (off < validos) {
         size_t k = 0;
-        if (n0_op_decodificar(log + off, n - off, &op, &k) != N0_DEC_OK) break;
+        if (n0_op_decodificar(log + off, validos - off, &op, &k) != N0_DEC_OK) break;
         if (op.autor == a->device_id && op.lamport > a->lamport) a->lamport = op.lamport;
         if (op.entidad.creador == a->device_id && op.entidad.seq > a->creator_seq)
             a->creator_seq = op.entidad.seq;
