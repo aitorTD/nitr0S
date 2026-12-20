@@ -40,3 +40,7 @@ firmware/esp32/*/sdkconfig.viejo
 # historial de nadie. Se trae de la Pi:
 #   scp usuario@pi:/etc/nitr0s/ca.crt firmware/esp32/nitr0s/main/ca-de-casa.pem
 firmware/esp32/nitr0s/main/ca-de-casa.pem
+
+# Lo que deja python al compilar un guion de herramientas/.
+__pycache__/
+*.pyc
