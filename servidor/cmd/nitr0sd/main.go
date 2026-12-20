@@ -74,7 +74,7 @@ func main() {
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
 		statusOnly: *status, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
-		webDir: *webDir,
+		webDir:    *webDir,
 		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
 	if err := run(o); err != nil {
