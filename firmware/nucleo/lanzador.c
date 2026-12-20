@@ -499,32 +499,46 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     // mejor que un hueco, y una edad calculada con un reloj dudoso sería un
     // número con pinta de cierto.
     static char temp_buf[12], cielo_buf[40];
-    const char *temp = NULL, *cielo = NULL;
+    const char *temp = NULL, *cielo = NULL, *icono = NULL;
     n0_tiempo_dato_t tp;
     if (n0_almacen_tiempo(&tp)) {
         snprintf(temp_buf, sizeof(temp_buf), "%d°", (int)tp.grados);
         temp = temp_buf;
         const char *que_cielo = "";
         switch (tp.cielo) {
-            case N0_CIELO_SOL:    que_cielo = "DESPEJADO"; break;
-            case N0_CIELO_NUBE:   que_cielo = "NUBES"; break;
-            case N0_CIELO_LLUVIA: que_cielo = "LLUVIA"; break;
+            case N0_CIELO_SOL:    que_cielo = "DESPEJADO"; icono = "tiempo-sol"; break;
+            case N0_CIELO_NUBE:   que_cielo = "NUBES";     icono = "tiempo-nube"; break;
+            case N0_CIELO_LLUVIA: que_cielo = "LLUVIA";    icono = "tiempo-lluvia"; break;
             default: break;
         }
+
+        // LA EDAD SOLO CUANDO EL PARTE YA NO SIRVE, y antes salía siempre.
+        //
+        // «NUBES · HACE 2 H» es ruido: el tablero se mira de reojo para saber
+        // si hace falta chaqueta, y a las dos horas el parte sigue siendo
+        // bueno. Decirlo cada vez enseña a no leerlo, y entonces el día que
+        // ponga «HACE 3 DÍAS» tampoco se leerá.
+        //
+        // Pero callarla del todo tampoco vale: este aparato puede pasar días
+        // sin red, y un parte de anteayer sin nada al lado se lee como el de
+        // ahora. Eso no es un hueco de información, es información falsa.
+        //
+        // Seis horas es el corte, y sale del origen: la Pi pide el clima cada
+        // pocos minutos, así que un parte de más de seis horas no es «un poco
+        // viejo», es que hace seis horas que no hay red.
         char edad[24];
         edad[0] = 0;
         if (h.ahora_s > 0 && tp.medido_s > 0) {
             int64_t seg = h.ahora_s - tp.medido_s;
             // Una medida en el futuro es un reloj mal puesto, no una profecía:
-            // se trata como recién medida en vez de escribir «hace -3 h».
-            if (seg < 0) seg = 0;
-            hace_cuanto(edad, sizeof(edad), (int32_t)(seg / 60));
+            // se calla en vez de escribir «hace -3 h».
+            if (seg >= 6 * 3600) hace_cuanto(edad, sizeof(edad), (int32_t)(seg / 60));
         }
         if (edad[0]) snprintf(cielo_buf, sizeof(cielo_buf), "%s · %s", que_cielo, edad);
         else snprintf(cielo_buf, sizeof(cielo_buf), "%s", que_cielo);
         cielo = cielo_buf;
     }
-    n0_tiempo(v, t, temp, cielo);
+    n0_tiempo(v, t, temp, cielo, icono);
     n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
 
     int n = inicio_n(l);

@@ -119,9 +119,11 @@ que es lo que permite que dos teclas pulsadas con unos milisegundos de
 diferencia cuenten como simultáneas.
 
 **Y una tecla que está en una combinación espera 80 ms en vez de 30.** Es el
-precio de que las dos del pulgar pongan el aparato a punto sin dejar de
-responder al pulsar. Y es la razón de que la combinación no esté en las
-laterales, que son las que más se usan.
+precio de que las dos del canto pongan el aparato a punto sin dejar de
+responder al pulsar. Y se paga justo en las dos teclas que más se usan, porque
+las del canto son izquierda y derecha: 50 ms más en cada pulsación. Sobre los
+560-610 ms que cuesta un refresco del panel es menos de un diez por ciento, así
+que no es lo que hace que navegar se sienta lento, pero está ahí.
 Dos pulgares no caen a la vez: caen con unas decenas de milisegundos entre
 medias, así que hay que esperar un poco a ver si llega la segunda. Esperar a
 soltar habría costado los 150-200 ms que dura una pulsación, y justo en las dos
@@ -159,7 +161,7 @@ será cambiar de columna.
 
 Una combinación de fábrica:
 
-* **Las dos del pulgar a la vez ponen el aparato a punto**
+* **Las dos del canto a la vez ponen el aparato a punto**
   (`N0_ACT_PONER_A_PUNTO`): sincroniza —enciende la radio, sube lo que haya,
   baja lo que haya y la apaga— y después calibra la pantalla.
 
@@ -169,11 +171,12 @@ Una combinación de fábrica:
   deja el cristal blanco y obliga a un pintado entero, así que lo que haya
   traído la sincronización ya está dentro cuando se repinta.
 
-  **Estaba en las dos laterales y se movió a las del pulgar.** Las laterales
-  son ahora izquierda y derecha, o sea las dos teclas que más se pulsan
-  seguidas: una combinación encima de ellas obliga a esperar 80 ms antes de
-  responder a cada una por separado, y eso se nota al recorrer una lista. Las
-  del pulgar son las del salto de página, las que menos se pulsan seguidas.
+  **Dónde vive la combinación ha ido y venido.** Empezó en las dos del canto;
+  el 17-12-2026 se movió a las del pulgar, porque son las del salto de página
+  —las que menos se pulsan seguidas— y porque el canto es izquierda y derecha;
+  el 20-12-2026 volvió al canto, pedido por el autor: «la sincronización con la
+  Pi quiero que sea con los botones del lateral». El precio de volver está
+  arriba, medido: 50 ms más en izquierda y derecha.
 
 Las otras tres vienen vacías. **Hubo una segunda** —las dos de abajo más
 separadas para apagar—, como red de seguridad por si el MCU no llegaba a leer

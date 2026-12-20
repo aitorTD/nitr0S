@@ -59,18 +59,32 @@ void n0_teclas_defecto(n0_teclas_t *t) {
         t->combo[i].accion = N0_ACT__MAX;
     }
 
-    // Las dos del PULGAR a la vez ponen el aparato a punto: sincroniza y
-    // calibra la pantalla. Pedido por el autor el 17-12-2026.
+    // LAS DOS DEL CANTO a la vez ponen el aparato a punto: sincroniza con la Pi
+    // Y calibra la pantalla, las dos cosas en el mismo viaje. Lo de las dos
+    // cosas a la vez es lo que hace N0_ACT_PONER_A_PUNTO desde que existe, y es
+    // también lo que el autor volvió a pedir el 20-12-2026: la calibración es
+    // un barrido que de todas formas hay que pagar, y pagarlo mientras la radio
+    // está encendida es pagarlo gratis.
     //
-    // Estaba en las dos laterales, y se ha movido por dos razones. La primera
-    // la dijo él: las del pulgar son las del salto grande, las que menos se
-    // pulsan seguidas, y por tanto donde menos probable es apretar las dos sin
-    // querer. La segunda es que las laterales son ahora izquierda y derecha, o
-    // sea las dos teclas que más se usan: tenerlas en una combinación obligaba
-    // a esperar antes de responder a cada una por separado, y eso se nota al
-    // recorrer una lista.
-    t->combo[0].a = N0_TECLA_INF_3;
-    t->combo[0].b = N0_TECLA_INF_4;
+    // DÓNDE VIVE ESTA COMBINACIÓN: ha ido y venido, y conviene dejar escrito el
+    // porqué de cada mudanza para no deshacerla sin querer.
+    //
+    //   · empezó en las dos del canto;
+    //   · el 17-12-2026 se movió a las dos del PULGAR, con dos argumentos: son
+    //     las del salto grande, las que menos se pulsan seguidas, y las del
+    //     canto son izquierda y derecha, o sea las dos que más se usan;
+    //   · el 20-12-2026 vuelve al canto, pedido por el autor: «la
+    //     sincronización con la Pi quiero que sea con los botones del lateral».
+    //
+    // LO QUE CUESTA VOLVER, dicho para que esté medido y no se descubra otra
+    // vez: una tecla que participa en una combinación no puede responder a los
+    // 30 ms del antirrebote, porque a los 30 ms todavía no se sabe si viene la
+    // otra detrás; espera 80 (BOTONES_COMBO_MS). O sea que izquierda y derecha
+    // tardan 50 ms más en responder. Sobre los 560-610 ms que cuesta un
+    // refresco del panel eso es menos de un diez por ciento, así que no es lo
+    // que hace que navegar se sienta lento; pero está ahí y es el precio.
+    t->combo[0].a = N0_TECLA_LAT_SUP;
+    t->combo[0].b = N0_TECLA_LAT_INF;
     t->combo[0].accion = N0_ACT_PONER_A_PUNTO;
 
     // AQUÍ HUBO UNA COMBINACIÓN PARA APAGAR, y se ha quitado. Existía como

@@ -175,7 +175,7 @@ static void pantalla_inicio(n0_vista_t *v) {
     n0_vista_init(v);
     int16_t t = n0_tablero(v, "nitr0S", NULL, NULL, NULL);
     n0_reloj_vista(v, t, NULL, NULL, NULL);
-    n0_tiempo(v, t, NULL, NULL);
+    n0_tiempo(v, t, NULL, NULL, NULL);
     n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
     rejilla_apps(v, t, 0, NULL);
     barra_inicio(v, t);
@@ -189,7 +189,7 @@ static void pantalla_inicio_lleno(n0_vista_t *v) {
     // distingue de la que la pintaba siempre llena hubiera lo que hubiera.
     n0_tablero_nivel(v, t, 62, true);
     n0_reloj_vista(v, t, "12:20", "GRANADA", "Sábado, 12 dic 2026");
-    n0_tiempo(v, t, "13°C", "NUBLADO · 84%");
+    n0_tiempo(v, t, "13°", "NUBES", "tiempo-nube");
     int16_t p = n0_panel(v, t, "RECORDATORIOS", "4 PENDIENTES", "SYNC 12:30");
     n0_fila(v, p, "Medicamento", "14:00", N0_MARCA_HECHO);
     n0_fila(v, p, "Cita tutoría UNED", "18:30", N0_MARCA_NINGUNA);

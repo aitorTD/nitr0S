@@ -117,7 +117,9 @@ typedef enum {
     // vez. Son las dos cosas que uno hace cuando algo «se ve raro» o «está
     // desactualizado», y hasta ahora vivían en sitios distintos: una en una
     // combinación de teclas y la otra enterrada en Ajustes. Pedido por el
-    // autor el 17-12-2026 para las dos teclas del pulgar.
+    // autor el 17-12-2026, y confirmado el 20-12-2026 al mudar la combinación
+    // a las dos teclas del canto: calibrar es un barrido que de todas formas
+    // hay que pagar, y pagarlo con la radio encendida es pagarlo gratis.
     //
     // Calibrar al final no es casualidad: deja el cristal blanco y obliga a un
     // pintado completo, así que lo que se haya traído la sincronización ya
@@ -232,7 +234,13 @@ void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct, bool cargando
 
 int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
                        const char *lugar, const char *fecha);
-int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo);
+// El parte del tiempo. `icono` es el id de un dibujo de iconos.c
+// —«tiempo-sol», «tiempo-nube», «tiempo-lluvia»— y va en el nodo y no se
+// deduce del texto a propósito: el texto es para leer y el icono es para
+// reconocer de un vistazo, y sacar el segundo del primero ataría el dibujo al
+// idioma. Con NULL no se pinta icono y queda solo la temperatura.
+int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo,
+                  const char *icono);
 int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
                  const char *contador, const char *pie);
 // CUÁNTAS COLUMNAS TIENE LA REJILLA. Está aquí y no en el renderizador porque

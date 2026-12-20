@@ -140,6 +140,57 @@ static const pieza_t ico_generico[] = {
     FIN,
 };
 
+// --- El parte del tiempo ------------------------------------------------------
+//
+// TRES DIBUJOS Y NO UNO, y son distintos del de la app «clima» a propósito. El
+// de la app es un rótulo: dice «aquí se mira el tiempo» y por eso lleva sol y
+// nube a la vez, que es el símbolo universal de «meteorología». Estos tres son
+// un DATO: dicen qué tiempo hace ahora mismo, y mezclar sol y nube en uno de
+// ellos sería decir dos cosas a la vez.
+//
+// Son exactamente tres porque la Pi reduce los 29 códigos de Open-Meteo a
+// tres, y eso no es una simplificación de pantalla: en un panel de un bit, un
+// cuarto estado no se distingue de los otros tres a 44 píxeles de lado.
+//
+// Llenan más caja que los de la rejilla —el sol toca los bordes— porque van
+// solos junto a la temperatura y no en una cuadrícula de nueve: aquí no hay
+// vecinos con los que alinearse, hay un número grande al lado con el que
+// competir en peso.
+
+// Sol: el disco entero y ocho rayos. Los rayos son lo que lo hace legible de
+// lejos; sin ellos, un círculo a 44 px es un círculo.
+static const pieza_t ico_tiempo_sol[] = {
+    A(24, 24, 10, ARC_TODO),
+    L(24, 2, 24, 8), L(24, 40, 24, 46),
+    L(2, 24, 8, 24), L(40, 24, 46, 24),
+    L(8, 8, 13, 13), L(35, 35, 40, 40),
+    L(40, 8, 35, 13), L(13, 35, 8, 40),
+    FIN,
+};
+
+// Nube: tres lóbulos y la base. Los lóbulos se cierran JUSTO en la línea de
+// abajo —de ahí que los radios no sean iguales— porque un lóbulo que acaba un
+// píxel antes deja la nube con una muesca que a este tamaño se ve.
+static const pieza_t ico_tiempo_nube[] = {
+    A(14, 30, 8, O4 | O5 | O6 | O7),
+    A(23, 21, 9, O6 | O7 | O0 | O1),
+    A(33, 29, 9, O0 | O1 | O2 | O3),
+    L(14, 38, 34, 38),
+    FIN,
+};
+
+// Lluvia: la misma nube subida, y tres trazos inclinados debajo. Inclinados y
+// no verticales porque verticales se leen como los flecos de un toldo; con la
+// inclinación se leen como lo que caen.
+static const pieza_t ico_tiempo_lluvia[] = {
+    A(14, 24, 8, O4 | O5 | O6 | O7),
+    A(23, 15, 9, O6 | O7 | O0 | O1),
+    A(33, 23, 9, O0 | O1 | O2 | O3),
+    L(14, 32, 34, 32),
+    L(17, 36, 13, 45), L(26, 36, 22, 45), L(35, 36, 31, 45),
+    FIN,
+};
+
 static int mismo(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
     return *a == 0 && *b == 0;
@@ -156,6 +207,12 @@ static const pieza_t *dibujo(const char *id) {
     if (mismo(id, "estado")) return ico_estado;
     if (mismo(id, "pomodoro")) return ico_pomodoro;
     if (mismo(id, "libros")) return ico_libros;
+    // Los del parte del tiempo. Llevan prefijo para que nunca se crucen con el
+    // identificador de una app: una app que se llamara «sol» se quedaría con
+    // el dibujo del parte y nadie entendería por qué.
+    if (mismo(id, "tiempo-sol")) return ico_tiempo_sol;
+    if (mismo(id, "tiempo-nube")) return ico_tiempo_nube;
+    if (mismo(id, "tiempo-lluvia")) return ico_tiempo_lluvia;
     return ico_generico;
 }
 

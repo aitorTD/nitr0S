@@ -854,6 +854,20 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         int16_t yd = (int16_t)(fondo - alto_der);
         int16_t aw = n0_texto_ancho(ft, temp);
         n0_texto_pintar(l, ft, (int16_t)(x0 + w - aw), (int16_t)(yd + ft->ascenso), temp, N0_TINTA);
+        // EL DIBUJO DEL TIEMPO, a la izquierda del número y a su misma altura.
+        //
+        // A la izquierda y no encima porque la cabecera reparte el ancho entre
+        // dos columnas y el alto ya está contado: meterlo arriba obligaría a
+        // recalcular `alto_der` y empujaría el reloj de al lado hacia abajo
+        // para que las dos columnas siguieran apoyadas en la misma línea.
+        //
+        // Cuadrado del alto del renglón de la temperatura: así el icono y el
+        // número son la misma pieza y no un dibujo con un número al lado.
+        if (tiempo && tiempo->c) {
+            int16_t lado = ft->alto_linea;
+            int16_t ix = (int16_t)(x0 + w - aw - 8 - lado);
+            if (ix > x0) n0_icono(l, tiempo->c, (n0_rect_t){ix, yd, lado, lado}, N0_TINTA);
+        }
         yd = (int16_t)(yd + ft->alto_linea);
         aw = n0_texto_ancho(fp, cielo);
         n0_texto_pintar(l, fp, (int16_t)(x0 + w - aw), (int16_t)(yd + fp->ascenso), cielo, N0_TINTA);

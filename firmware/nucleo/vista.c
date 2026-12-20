@@ -90,11 +90,13 @@ int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
     return i;
 }
 
-int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo) {
+int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *cielo,
+                  const char *icono) {
     int16_t i = nuevo(v, padre, N0_NODO_TIEMPO);
     if (i >= 0) {
         v->nodos[i].a = temp;
         v->nodos[i].b = cielo;
+        v->nodos[i].c = icono;
     }
     return i;
 }

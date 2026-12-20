@@ -902,13 +902,13 @@ static void test_teclas(void) {
     for (int i = 0; i < N0_TECLA__MAX; i++)
         COMPRUEBA(t.corta[i] != N0_ACT__MAX, "la tecla %d nace sin uso", i);
 
-    // Y de fábrica, las dos del pulgar a la vez ponen el aparato a punto.
-    // Están en las del pulgar y no en las laterales a propósito: las
-    // laterales son izquierda y derecha, las que más se pulsan seguidas, y
-    // una combinación encima de ellas obliga a esperar antes de responder a
-    // cada una por separado.
-    COMPRUEBA(t.combo[0].a == N0_TECLA_INF_3 && t.combo[0].b == N0_TECLA_INF_4,
-              "la combinación de fábrica no son las dos del pulgar");
+    // Y de fábrica, LAS DOS DEL CANTO a la vez ponen el aparato a punto.
+    // Están en el canto porque el autor lo pidió así el 20-12-2026, después de
+    // haber estado tres días en las del pulgar. El precio está escrito en
+    // teclas.c: izquierda y derecha tardan 80 ms en vez de 30 en responder,
+    // porque mientras pueden ser media combinación hay que esperar a la otra.
+    COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_SUP && t.combo[0].b == N0_TECLA_LAT_INF,
+              "la combinación de fábrica no son las dos del canto");
     COMPRUEBA(t.combo[0].accion == N0_ACT_PONER_A_PUNTO,
               "la combinación de fábrica no pone el aparato a punto");
     // Y NINGUNA MÁS. La de apagar se quitó cuando se comprobó que el botón de
@@ -1910,8 +1910,23 @@ static void test_el_tablero_dice_el_tiempo(void) {
     const n0_nodo_t *w = tiempo_de(n0_ultima_vista());
     COMPRUEBA(w && w->a && strcmp(w->a, "7°") == 0,
               "la temperatura pone \"%s\"", (w && w->a) ? w->a : "(nada)");
-    COMPRUEBA(w && w->b && strstr(w->b, "NUBES") && strstr(w->b, "HACE 2 H"),
-              "el cielo pone \"%s\" y tenía que decir nubes y hace 2 h",
+    // A las dos horas el parte SIGUE SIENDO BUENO, así que no lleva edad:
+    // «NUBES · HACE 2 H» cada vez enseña a no leer esa línea, y entonces el día
+    // que ponga «HACE 3 DÍAS» tampoco se leerá.
+    COMPRUEBA(w && w->b && strcmp(w->b, "NUBES") == 0,
+              "el cielo pone \"%s\" y a las dos horas tenía que poner solo NUBES",
+              (w && w->b) ? w->b : "(nada)");
+    COMPRUEBA(w && w->c && strcmp(w->c, "tiempo-nube") == 0,
+              "el icono es \"%s\" y tenía que ser el de nube",
+              (w && w->c) ? w->c : "(nada)");
+
+    // A las OCHO sí: la Pi pide el clima cada pocos minutos, así que un parte
+    // de más de seis horas no es «un poco viejo», es que no hay red.
+    g_hora_falsa.ahora_s = MEDIDO + 8 * 3600;
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    w = tiempo_de(n0_ultima_vista());
+    COMPRUEBA(w && w->b && strstr(w->b, "NUBES") && strstr(w->b, "HACE 8 H"),
+              "con ocho horas pone \"%s\" y tenía que avisar de que es viejo",
               (w && w->b) ? w->b : "(nada)");
 
     // SIN HORA DE FIAR se enseña el clima pero SIN edad. Una edad calculada con
@@ -1928,18 +1943,35 @@ static void test_el_tablero_dice_el_tiempo(void) {
     g_hora_falsa.ahora_s = MEDIDO - 3600;
     n0_pintar(&l, &lz, n0_maquetas[0]);
     w = tiempo_de(n0_ultima_vista());
-    COMPRUEBA(w && w->b && strstr(w->b, "AHORA MISMO"),
-              "con la medida en el futuro pone \"%s\"", (w && w->b) ? w->b : "(nada)");
+    COMPRUEBA(w && w->b && strcmp(w->b, "NUBES") == 0,
+              "con la medida en el futuro pone \"%s\" y no tenía que decir ninguna edad",
+              (w && w->b) ? w->b : "(nada)");
+
+    // Cada cielo, su dibujo. Son tres y no uno porque el de la app «clima» es un
+    // rótulo —sol y nube a la vez, «aquí se mira el tiempo»— y estos son un
+    // dato: qué hace ahora. Mezclarlos sería decir dos cosas a la vez.
+    g_hora_falsa.ahora_s = MEDIDO;
+    const struct { uint8_t v; const char *ico; } cielos[3] = {
+        {0, "tiempo-sol"}, {1, "tiempo-nube"}, {2, "tiempo-lluvia"}};
+    for (int i = 0; i < 3; i++) {
+        const uint8_t uno_cielo[1] = {cielos[i].v};
+        mete_campo_tiempo(&a, buf, sizeof(buf), e, (uint64_t)(10 + i), 1, uno_cielo, 1);
+        n0_pintar(&l, &lz, n0_maquetas[0]);
+        w = tiempo_de(n0_ultima_vista());
+        COMPRUEBA(w && w->c && strcmp(w->c, cielos[i].ico) == 0,
+                  "el cielo %d trae el icono \"%s\" y tenía que ser \"%s\"",
+                  (int)cielos[i].v, (w && w->c) ? w->c : "(nada)", cielos[i].ico);
+    }
 
     // Bajo cero, con su signo. Es lo que un entero sin signo se come callando.
     const uint8_t menos3[2] = {0xFF, 0xFD};
-    mete_campo_tiempo(&a, buf, sizeof(buf), e, 5, 2, menos3, 2);
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 20, 2, menos3, 2);
     COMPRUEBA(n0_almacen_tiempo(&tp) && tp.grados == -3,
               "bajo cero da %d y debería dar -3", (int)tp.grados);
 
     // Y borrado, no hay parte: el hueco marcado vuelve.
     const uint8_t uno[1] = {1};
-    mete_campo_tiempo(&a, buf, sizeof(buf), e, 6, N0_CAMPO_BORRADO, uno, 1);
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 21, N0_CAMPO_BORRADO, uno, 1);
     COMPRUEBA(!n0_almacen_tiempo(&tp), "un parte borrado no es un parte");
 
     n0_almacen_activar(NULL);

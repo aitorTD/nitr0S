@@ -47,6 +47,13 @@
 
 static const char *ETQ = "nitr0s";
 
+// Las tipografías que usa este fichero por su cuenta: el aviso de
+// sincronización y la portada de encender y apagar. Las de las pantallas las
+// elige la maqueta, no esto.
+extern const n0_fuente_t n0_fuente_marca;
+extern const n0_fuente_t n0_fuente_pequena;
+extern const n0_fuente_t n0_fuente_cuerpo;
+
 // El conjunto de datos que se sincroniza. Es el mismo número que usan el
 // simulador y la consola: 2001.
 #define DATASET 2001u
@@ -206,23 +213,35 @@ static uint8_t *g_lienzo;
 
 // --- El aviso de «estoy sincronizando» ---------------------------------------
 //
-// QUÉ FORMA TIENE Y POR QUÉ. El barrido del panel recorre PUERTAS, y una
+// QUÉ FORMA TIENE Y QUÉ CUESTA. El barrido del panel recorre PUERTAS, y una
 // puerta es una COLUMNA del lienzo porque el cristal está montado girado. O
 // sea que lo que abarata un refresco parcial es que la ventana sea ESTRECHA EN
-// X. Una banda horizontal de 60 px de alto cuesta lo mismo que la pantalla
-// entera; un cuadrado de 64x64 cuesta 64 puertas de 480.
+// X: el alto no se paga, el ancho sí, y casi en proporción.
 //
-// De ahí sale el aviso: un cuadro pequeño en una esquina, no una barra de
-// progreso a lo ancho. La forma no es una decisión de diseño, es el cristal.
+// ESTO ERA UN CUADRADO DE 64 PX EN LA ESQUINA, con tres puntos dentro y sin una
+// palabra, porque a 64 px no cabía ninguna. Costaba 64 puertas de 480, que son
+// unos 80 ms. El autor pidió el 20-12-2026 una caja de texto en el CENTRO que
+// ponga SINCRONIZANDO, y eso cambia el precio: la caja mide 240 px de ancho,
+// o sea la mitad de las puertas, unos 300 ms. Y se pagan DOS VECES por
+// sincronización, al poner el aviso y al quitarlo.
+//
+// Se paga a gusto. Un cuadrito en una esquina con tres puntos hay que saberse
+// lo que significa; «SINCRONIZANDO» en medio de la pantalla no hay que
+// aprendérselo. Seiscientos milisegundos sobre una sincronización que ya dura
+// dos segundos y medio no cambian nada, y el aviso es justo para los segundos
+// en los que el aparato no responde.
 //
 // VA ALINEADO A BYTE en X a propósito: así guardar lo que había debajo y
-// devolverlo después es copiar bytes enteros, sin máscaras de bits.
-#define AVISO_X 400   // 400/8 = 50 bytes justos
-#define AVISO_Y 16
-#define AVISO_LADO 64
+// devolverlo después es copiar bytes enteros, sin máscaras de bits. 120 y 240
+// son los dos múltiplos de 8 que dejan la caja centrada en un panel de 480.
+#define AVISO_X 120   // 120/8 = 15 bytes justos; 480-240-120 = 120 al otro lado
+#define AVISO_ANCHO 240
+#define AVISO_ALTO 88
+#define AVISO_Y ((N0_PANEL_ALTO - AVISO_ALTO) / 2)
 
-// Lo que había debajo del aviso, para devolverlo cuando acabe.
-static uint8_t g_aviso_debajo[(AVISO_LADO / 8) * AVISO_LADO];
+// Lo que había debajo del aviso, para devolverlo cuando acabe. 2640 bytes, y
+// son estáticos como todo lo demás de este fichero.
+static uint8_t g_aviso_debajo[(AVISO_ANCHO / 8) * AVISO_ALTO];
 static bool g_aviso_puesto;
 
 // Hasta que no haya habido un pintado completo no hay plano viejo válido en el
@@ -230,16 +249,16 @@ static bool g_aviso_puesto;
 static bool g_pintado_alguna_vez;
 
 static void aviso_copiar(uint8_t *destino, const uint8_t *origen) {
-    for (int f = 0; f < AVISO_LADO; f++)
-        memcpy(destino + (size_t)f * (AVISO_LADO / 8),
+    for (int f = 0; f < AVISO_ALTO; f++)
+        memcpy(destino + (size_t)f * (AVISO_ANCHO / 8),
                origen + (size_t)(AVISO_Y + f) * PANEL_BYTES_POR_FILA + AVISO_X / 8,
-               AVISO_LADO / 8);
+               AVISO_ANCHO / 8);
 }
 
 static void aviso_pegar(uint8_t *lienzo, const uint8_t *origen) {
-    for (int f = 0; f < AVISO_LADO; f++)
+    for (int f = 0; f < AVISO_ALTO; f++)
         memcpy(lienzo + (size_t)(AVISO_Y + f) * PANEL_BYTES_POR_FILA + AVISO_X / 8,
-               origen + (size_t)f * (AVISO_LADO / 8), AVISO_LADO / 8);
+               origen + (size_t)f * (AVISO_ANCHO / 8), AVISO_ANCHO / 8);
 }
 
 static void aviso_sincronizando(bool encendido) {
@@ -250,15 +269,21 @@ static void aviso_sincronizando(bool encendido) {
         aviso_copiar(g_aviso_debajo, g_lienzo);
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_rect_t caja = {AVISO_X, AVISO_Y, AVISO_LADO, AVISO_LADO};
+        n0_rect_t caja = {AVISO_X, AVISO_Y, AVISO_ANCHO, AVISO_ALTO};
+        // Caja negra con marco blanco por dentro. El marco no es adorno: sobre
+        // un tablero que ya tiene reglas y cajas punteadas, un rectángulo negro
+        // a secas se lee como parte del dibujo; con un filo blanco alrededor se
+        // lee como algo que se ha puesto encima.
         n0_rect_lleno(&lz, caja, N0_TINTA);
-        // Tres puntos en blanco dentro del cuadro negro. No hace falta que
-        // diga «sincronizando»: a 64 px no cabría, y lo que hay que entender
-        // es que el aparato está a algo, no a qué.
-        for (int i = 0; i < 3; i++) {
-            n0_rect_t p = {(int16_t)(AVISO_X + 14 + i * 14), AVISO_Y + 28, 8, 8};
-            n0_rect_lleno(&lz, p, N0_PAPEL);
-        }
+        n0_rect_borde(&lz, (n0_rect_t){(int16_t)(AVISO_X + 5), (int16_t)(AVISO_Y + 5),
+                                       AVISO_ANCHO - 10, AVISO_ALTO - 10}, N0_PAPEL);
+        const char *texto = "SINCRONIZANDO";
+        int16_t aw = n0_texto_ancho(&n0_fuente_cuerpo, texto);
+        int16_t tx = (int16_t)(AVISO_X + (AVISO_ANCHO - aw) / 2);
+        if (tx < AVISO_X + 10) tx = AVISO_X + 10;
+        int16_t ty = (int16_t)(AVISO_Y + (AVISO_ALTO - n0_fuente_cuerpo.alto_linea) / 2 +
+                               n0_fuente_cuerpo.ascenso);
+        n0_texto_pintar(&lz, &n0_fuente_cuerpo, tx, ty, texto, N0_PAPEL);
         g_aviso_puesto = true;
     } else {
         if (!g_aviso_puesto) return;
@@ -267,8 +292,8 @@ static void aviso_sincronizando(bool encendido) {
     }
 
     int ms = 0;
-    panel_err_t e = panel_pintar_parcial(g_lienzo, AVISO_X, AVISO_Y, AVISO_LADO,
-                                         AVISO_LADO, &ms);
+    panel_err_t e = panel_pintar_parcial(g_lienzo, AVISO_X, AVISO_Y, AVISO_ANCHO,
+                                         AVISO_ALTO, &ms);
     if (e != PANEL_OK)
         ESP_LOGW(ETQ, "el aviso de sincronización no se pudo pintar: %s",
                  panel_err_str(e));
@@ -760,9 +785,6 @@ static void pintar(pinta_t modo) {
 
 // --- Apagar ------------------------------------------------------------------
 
-extern const n0_fuente_t n0_fuente_marca;
-extern const n0_fuente_t n0_fuente_pequena;
-
 // Deja la pantalla de apagado puesta y DUERME PARA SIEMPRE. No vuelve.
 //
 // El orden importa y no es el obvio: primero se pinta y LUEGO se duerme el
@@ -790,6 +812,34 @@ static RTC_DATA_ATTR int32_t g_sel_inicio;
 static RTC_DATA_ATTR uint32_t g_sel_firma;
 #define SEL_FIRMA 0x53454C30u  // «SEL0»
 
+// La portada con un rótulo abajo. Se pinta en DOS momentos y por eso es una
+// función: al apagar, diciendo cómo se vuelve a encender, y al encender con el
+// botón, diciendo que ya se puede soltar.
+//
+// Devuelve si llegó al cristal. Si no hay panel no es un fallo del que haya que
+// volverse: el aparato funciona por la consola serie y lo dice al arrancar.
+static bool pintar_portada(const char *rotulo) {
+    if (!g_lienzo) reservar_lienzo();
+    if (!g_lienzo) return false;
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, rotulo);
+    if (!panel_listo()) {
+        consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        return false;
+    }
+    panel_err_t e = panel_pintar(g_lienzo);
+    if (e != PANEL_OK) {
+        ESP_LOGE(ETQ, "no pude pintar la portada: %s", panel_err_str(e));
+        return false;
+    }
+    // Un completo deja el plano viejo del controlador al día, así que a partir
+    // de aquí el refresco rápido ya vale. Importa al encender: el tablero que
+    // viene detrás se pinta en 607 ms y no en 1339.
+    g_pintado_alguna_vez = true;
+    return true;
+}
+
 static void apagar_de_verdad(void) {
     ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
     // Apagar SÍ olvida dónde estabas. Encender es empezar, y quien enciende
@@ -802,41 +852,21 @@ static void apagar_de_verdad(void) {
     n0_desenrollar(&S.lanz);
     guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
 
-    if (!g_lienzo) reservar_lienzo();
-    uint8_t *bits = g_lienzo;
-    if (bits) {
-        n0_lienzo_t lz;
-        n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        // LO QUE PONE AQUÍ IMPORTA MÁS DE LO QUE PARECE, y ponía «APAGADO».
-        //
-        // Encender cuesta sus segundos: hay que mantener el botón 1200 ms para
-        // que el aparato se crea que es a propósito, y desde ahí hasta el
-        // primer pintado van otros dos segundos largos —el barrido completo
-        // del panel son 1339 ms medidos y no hay forma de abaratarlo—. En todo
-        // ese rato la tinta sigue enseñando esta pantalla, porque la tinta no
-        // se borra.
-        //
-        // O sea que durante tres segundos y pico, con el dedo en el botón, lo
-        // que se lee es la palabra «APAGADO». No es que falte información: es
-        // que la que hay dice lo contrario de lo que está pasando, y la
-        // reacción natural es soltar y volver a pulsar, que es exactamente lo
-        // que no hay que hacer.
-        //
-        // Decir cómo se enciende no cuesta ni un refresco —es la misma pantalla
-        // que ya se pinta al apagar— y convierte esos tres segundos en una
-        // instrucción que encaja con lo que estás haciendo.
-        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION,
-                   "MANTÉN EL BOTÓN PARA ENCENDER");
-        if (panel_listo()) {
-            panel_err_t e = panel_pintar(bits);
-            if (e != PANEL_OK)
-                ESP_LOGE(ETQ, "no pude pintar la pantalla de apagado: %s", panel_err_str(e));
-        } else {
-            consola_pantalla(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        }
-    } else {
-        ESP_LOGE(ETQ, "sin memoria para la pantalla de apagado: apago igual");
-    }
+    // LO QUE PONE AQUÍ IMPORTA MÁS DE LO QUE PARECE, y ponía «APAGADO».
+    //
+    // Encender cuesta sus segundos: hay que mantener el botón 1200 ms para que
+    // el aparato se crea que es a propósito, y en todo ese rato la tinta sigue
+    // enseñando esta pantalla, porque la tinta no se borra. O sea que con el
+    // dedo en el botón lo que se lee es la palabra «APAGADO»: no es que falte
+    // información, es que la que hay dice lo contrario de lo que está pasando,
+    // y la reacción natural es soltar y volver a pulsar.
+    //
+    // Decir cómo se enciende no cuesta ni un refresco —es la misma pantalla que
+    // ya se pintaba— y convierte esa espera en una instrucción que encaja con
+    // lo que estás haciendo. El relevo lo coge el arranque, que en cuanto da el
+    // botón por mantenido cambia este rótulo por «ENCENDIENDO».
+    if (!pintar_portada("MANTÉN EL BOTÓN PARA ENCENDER"))
+        ESP_LOGW(ETQ, "la pantalla de apagado no llegó al cristal: apago igual");
 
     // La tarjeta, desmontada. Una FAT a medio escribir es una FAT rota, y la
     // tarjeta es de quien usa el aparato: lleva sus libros y los escribió
@@ -914,6 +944,37 @@ void app_main(void) {
         // arranque en frío, porque lo es. La RAM se perdió, el registro hay
         // que releerlo, y quien enciende espera ver datos de hoy.
         causa = N0_DESPERTAR_ARRANQUE;
+    }
+
+    // 1·0·1. «ENCENDIENDO», Y AQUÍ ARRIBA POR UNA RAZÓN MEDIDA.
+    //
+    // Pedido por el autor el 20-12-2026: «que cuando ponga apagado y yo
+    // mantenga el botón cambie el texto de apagado a encendiendo para saber que
+    // tengo que dejar de pulsar». Es exactamente el problema: sin esto no hay
+    // forma de saber que el botón ya ha contado.
+    //
+    // VA LO SEGUNDO DE TODO, antes de la NVS, del registro y de las apps,
+    // porque lo que se gana es TIEMPO HASTA QUE SE VE ALGO y ese tiempo se
+    // cuenta desde el dedo. Puesto donde estaba el panel —después de leer la
+    // flash— el aviso habría aparecido a los 3,4 s, que es cuando ya se ve el
+    // tablero: habría avisado de algo que ya había pasado.
+    //
+    // LO QUE CUESTA: un barrido completo de 1339 ms que antes no se hacía. Pero
+    // no se paga entero, porque deja el plano viejo del controlador al día y el
+    // tablero de después pasa de 1339 ms a 607: el arranque crece unos 600 ms y
+    // el primer aviso baja de 3,4 s a 2,6.
+    //
+    // SOLO al encender con el botón. Al despertar de un sueño corto no hay nada
+    // que avisar —la pantalla ya enseña el tablero— y un barrido aquí sería el
+    // parpadeo que costó quitar.
+    bool panel_abierto = false;
+    if (vengo_de_apagado) {
+        panel_err_t pe0 = panel_init();
+        panel_abierto = (pe0 == PANEL_OK);
+        if (!panel_abierto)
+            ESP_LOGW(ETQ, "sin panel al encender (%s)", panel_err_str(pe0));
+        else if (!pintar_portada("ENCENDIENDO"))
+            ESP_LOGW(ETQ, "no se pudo avisar de que estaba encendiendo");
     }
 
     // 1a. El lienzo, antes que nada. Es la reserva más grande del firmware y
@@ -1088,10 +1149,14 @@ void app_main(void) {
             ESP_LOGI(ETQ, "mapa de teclas: el guardado en ajustes");
         }
     }
-    panel_err_t pe = panel_init();
-    if (pe != PANEL_OK)
-        ESP_LOGW(ETQ, "sin panel (%s): las pantallas van por la consola",
-                 panel_err_str(pe));
+    // El panel, si no lo abrió ya el aviso de encendido de arriba. Abrirlo dos
+    // veces no es idempotente: spi_bus_initialize() falla a la segunda.
+    if (!panel_abierto) {
+        panel_err_t pe = panel_init();
+        if (pe != PANEL_OK)
+            ESP_LOGW(ETQ, "sin panel (%s): las pantallas van por la consola",
+                     panel_err_str(pe));
+    }
 
     // AQUÍ HABÍA UNA PANTALLA QUE DECÍA «ENCENDIENDO», Y SE HA QUITADO.
     //
@@ -1169,6 +1234,11 @@ void app_main(void) {
     // primera pulsación.
     pinta_t primero;
     if (rapidos >= LIMPIAR_DESDE) primero = PINTA_LIMPIEZA;
+    // Si el aviso de «ENCENDIENDO» ya barrió entero, el plano viejo del
+    // controlador está al día y el tablero entra con un rápido: 607 ms en vez
+    // de 1339. Sin esto el encendido pagaría los dos barridos enteros, que es
+    // justo lo que se quitó en su día.
+    else if (vengo_de_apagado && g_pintado_alguna_vez) primero = PINTA_RAPIDA;
     else if (causa == N0_DESPERTAR_ARRANQUE) primero = PINTA_COMPLETA;
     else primero = PINTA_DESPERTAR;
     pintar(primero);
@@ -1186,7 +1256,7 @@ void app_main(void) {
     //
     // Lo que se guarda está en la flash y se lee en milisegundos; lo que falta
     // por traer no es urgente casi nunca. Y cuando lo es, hay dos teclas para
-    // pedirlo: las dos del pulgar sincronizan y calibran de una vez. Que la
+    // pedirlo: las dos del canto sincronizan y calibran de una vez. Que la
     // red sea algo que se pide y no algo que te pasa es la diferencia entre
     // un aparato que enciende y uno que arranca.
 
