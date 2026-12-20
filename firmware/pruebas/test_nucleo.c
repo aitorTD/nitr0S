@@ -184,6 +184,78 @@ static void test_maquetas(void) {
 }
 
 
+// MOVER EL CURSOR TIENE QUE CAMBIAR UNA FRANJA ESTRECHA, Y ESTO ES UNA PRUEBA
+// DE RENDIMIENTO DISFRAZADA DE PRUEBA DE DIBUJO.
+//
+// En el aparato, el cristal va montado girado: una COLUMNA del lienzo es una
+// puerta del panel, y lo que cuesta un refresco escala con el ANCHO de lo que
+// cambia. El firmware mira qué columnas de byte han cambiado y, si caben en
+// una franja estrecha, refresca solo esa franja (ver que_cambio en nitr0s.c).
+//
+// Mientras la selección se acusó invirtiendo la fila entera, ese mecanismo no
+// se activaba NUNCA al navegar: bajar una fila cambiaba las 60 columnas y
+// costaba un refresco de pantalla completa, 607 ms por pulsación. Eso era «la
+// lentitud al navegar».
+//
+// Así que lo que de verdad hay que sostener no es «la cuña se pinta», que es
+// un detalle de gusto, sino «mover el cursor cambia poca anchura». Eso es lo
+// que mide esto, contando columnas de byte distintas entre dos pintados que
+// solo se diferencian en qué fila está elegida.
+#define COLS_BYTE_LIENZO (N0_PANEL_ANCHO / 8)
+
+static void pintar_lista_con_sel(uint8_t *bits, const n0_maqueta_t *m, int16_t sel) {
+    n0_vista_t v;
+    n0_lienzo_t l;
+    static const char *const cosas[] = {"Leche entera", "Pan de centeno", "Pilas AAA",
+                                        "Bolsas de basura", "Café molido", "Champú"};
+    n0_vista_init(&v);
+    int16_t p = n0_pantalla(&v, "Compra");
+    int16_t li = n0_lista(&v, p, sel, 0, 1, N0_LISTA_ABRE);
+    for (int k = 0; k < 6; k++)
+        n0_fila(&v, li, cosas[k], NULL, k == 0 ? N0_MARCA_HECHO : N0_MARCA_NINGUNA);
+    barra_minima(&v, p);
+    memset(bits, 0, (size_t)COLS_BYTE_LIENZO * N0_PANEL_ALTO);
+    n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_render(&l, &v, m);
+}
+
+static int columnas_distintas(const uint8_t *a, const uint8_t *b) {
+    int n = 0;
+    for (int c = 0; c < COLS_BYTE_LIENZO; c++) {
+        for (int y = 0; y < N0_PANEL_ALTO; y++) {
+            size_t i = (size_t)y * COLS_BYTE_LIENZO + (size_t)c;
+            if (a[i] != b[i]) { n++; break; }
+        }
+    }
+    return n;
+}
+
+// Tope en columnas de byte. Tres son 24 px de los 480 del ancho: el 5%. La
+// cuña ocupa dos y queda una de holgura para que mover el acuse un píxel no
+// rompa la prueba.
+#define COLS_AL_MOVER 3
+
+static void test_mover_el_cursor_cambia_poca_anchura(void) {
+    static uint8_t antes[COLS_BYTE_LIENZO * N0_PANEL_ALTO];
+    static uint8_t despues[COLS_BYTE_LIENZO * N0_PANEL_ALTO];
+
+    for (int i = 0; i < n0_n_maquetas; i++) {
+        const n0_maqueta_t *m = n0_maquetas[i];
+        // Solo se le exige a las maquetas del APARATO, que son las que no
+        // invierten la fila. Una pantalla normal refresca gratis y ahí la
+        // barra invertida se lee mejor; no hay nada que sostener.
+        if (m->sel_invertida) continue;
+        pintar_lista_con_sel(antes, m, 1);
+        pintar_lista_con_sel(despues, m, 2);
+        int n = columnas_distintas(antes, despues);
+        COMPRUEBA(n > 0, "la maqueta %s pinta igual con el cursor en otra fila", m->nombre);
+        COMPRUEBA(n <= COLS_AL_MOVER,
+                  "en la maqueta %s bajar una fila cambia %d columnas de byte (%d px): "
+                  "con más de %d el aparato refresca la pantalla entera en cada pulsación",
+                  m->nombre, n, n * 8, COLS_AL_MOVER);
+    }
+}
+
 // --- El lanzador: aquí viven los invariantes ---------------------------------
 
 static uint64_t g_reloj_us;
@@ -2440,6 +2512,7 @@ int main(void) {
     test_utf8();
     test_lienzo();
     test_maquetas();
+    test_mover_el_cursor_cambia_poca_anchura();
     test_carga();
     test_cuarentena();
     test_plazo_es_un_fallo();

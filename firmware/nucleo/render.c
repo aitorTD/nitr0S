@@ -61,6 +61,51 @@ static const char *marca_txt(n0_marca_t m) {
     }
 }
 
+// --- EL ACUSE DE LA SELECCIÓN, EN UN SOLO SITIO ------------------------------
+//
+// Estaba repetido en tres sitios —la lista, la estantería y las opciones de
+// una pregunta— y los tres hacían n0_invertir de la fila entera. Juntarlo no
+// es orden por el orden: es que la decisión de CÓMO se acusa una selección
+// tiene un coste físico y hay que poder cambiarla en un sitio.
+//
+// EL COSTE. El cristal está montado girado: una COLUMNA del lienzo es una
+// PUERTA del panel, y el barrido recorre puertas. Lo que cuesta un refresco
+// escala con el ANCHO de lo que cambia, no con su alto. Invertir una fila
+// entera cambia las 480 columnas, así que mover el cursor UNA FILA obligaba a
+// refrescar la pantalla entera: 607 ms medidos, en cada pulsación. Y de ahí
+// venía lo de que el aparato pareciera que no te oye y luego se moviera dos
+// veces: el segundo botón entraba en la cola mientras el primero barría.
+//
+// Una cuña de 10 px en el borde izquierdo cambia DOS columnas de byte. El
+// mismo movimiento pasa a ser una ventana de 16 px.
+//
+// Y es, además, lo que pedía el brief desde el principio (§12.1): «el acuse de
+// una pulsación cabe en la región más pequeña posible». La barra invertida se
+// había colado por ser la más barata de PINTAR, que en tinta electrónica no es
+// lo mismo que la más barata de MOSTRAR.
+//
+// La barra invertida se queda para las maquetas de pantalla normal, donde
+// refrescar no cuesta nada y una fila en negativo se lee mejor.
+//
+// LA CUÑA VA EN EL MARGEN, NO DENTRO DE LA FILA, y esto se aprendió pintándolo:
+// metida dentro, hay que correr a la derecha la marca de estado, la portada de
+// un libro y la letra de una opción para que no queden debajo, y la «x» de
+// «comprado» acababa pegada a la primera letra del texto. Fuera, en los 14 px
+// de margen que ya existen y donde no hay nada, no desplaza absolutamente
+// nada: el resto de la pantalla se pinta igual que antes.
+//
+// Y de paso cae en las columnas de byte 0 y 1, que son las que menos cuestan
+// de describir como ventana.
+static void acuse_seleccion(n0_lienzo_t *l, const n0_maqueta_t *m, n0_rect_t fila) {
+    if (m->sel_invertida) {
+        n0_invertir(l, fila);
+        return;
+    }
+    int16_t x = (int16_t)((m->margen_x - N0_ANCHO_CUNA) / 2);
+    if (x < 1) x = 1;
+    n0_rect_lleno(l, (n0_rect_t){x, fila.y, N0_ANCHO_CUNA, fila.h}, N0_TINTA);
+}
+
 // La cabecera lleva el indicador de página a la derecha. Va AQUÍ y no al pie
 // del cuerpo porque allí se solapaba con la última fila: se pagina, así que
 // decir en qué página estás es obligatorio, y lo obligatorio necesita sitio
@@ -293,7 +338,7 @@ static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
                               N0_TINTA);
         }
 
-        if (idx == ln->sel) n0_invertir(l, fila);
+        if (idx == ln->sel) acuse_seleccion(l, m, fila);
         y = (int16_t)(y + LIB_ALTO);
         pintadas++;
     }
@@ -325,9 +370,9 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         int16_t tx = (int16_t)(m->margen_x + m->sangria_marca);
         int16_t base = (int16_t)(y + (m->alto_fila + m->f_cuerpo->ascenso) / 2 - 2);
 
-        // Si la selección se marca con cuña, la cuña ocupa el borde izquierdo,
-        // así que la marca de estado se corre para no quedar debajo.
-        int16_t mx = (int16_t)(m->margen_x + (m->sel_invertida ? 2 : N0_ANCHO_CUNA + 6));
+        // La marca de estado va donde siempre: la cuña de selección vive en el
+        // margen, fuera de la fila, así que no hay nada que esquivar.
+        int16_t mx = (int16_t)(m->margen_x + 2);
 
         // La marca de estado va a la izquierda, delante del texto.
         const char *mk = marca_txt((n0_marca_t)f->marca);
@@ -399,16 +444,17 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         }
         (void)mk;
 
-        if (sel) {
-            if (m->sel_invertida) {
-                // Una barra de selección invertida es todo el truco: es el
-                // acuse de recibo más barato que admite un e-ink.
-                n0_invertir(l, fila);
-            } else {
-                n0_rect_lleno(l, (n0_rect_t){m->margen_x, y, N0_ANCHO_CUNA, m->alto_fila}, N0_TINTA);
-            }
-        }
-        if (m->regla_filas && !sel) {
+        if (sel) acuse_seleccion(l, m, fila);
+        // LA REGLA VA EN TODAS LAS FILAS, también en la seleccionada, salvo
+        // cuando la selección invierte: ahí la regla saldría en blanco dentro
+        // de la barra negra y parecería un corte.
+        //
+        // Antes se saltaba siempre la de la fila seleccionada, y eso tenía un
+        // coste escondido: mover el cursor una fila quitaba una línea de 452 px
+        // de ancho y ponía otra, o sea que cambiaba la pantalla DE LADO A LADO
+        // aunque el acuse fuese una cuña de 10 px. La ventana se calculaba
+        // entera y no se ahorraba nada.
+        if (m->regla_filas && (!sel || !m->sel_invertida)) {
             n0_hlinea(l, m->margen_x, (int16_t)(y + m->alto_fila - 1), fila.w, N0_TINTA);
         }
         y = (int16_t)(y + m->alto_fila);
@@ -1041,8 +1087,9 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 break;
             case N0_NODO_PREGUNTA: {
                 // Enunciado arriba, opciones debajo como filas seleccionables.
-                // La opción marcada se acusa invirtiendo su fila, que es el
-                // acuse más barato que admite un e-ink.
+                // La opción marcada se acusa como en cualquier lista, por
+                // acuse_seleccion: con el mismo gesto, para que elegir aquí se
+                // parezca a elegir en cualquier otro sitio del aparato.
                 int16_t y = (int16_t)(y_cuerpo + m->f_cuerpo->ascenso + 4);
                 n0_texto_pintar_ancho(l, m->f_cuerpo, m->margen_x, y, n->a ? n->a : "",
                                       (int16_t)(l->ancho - 2 * m->margen_x), N0_TINTA);
@@ -1053,11 +1100,13 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                                       (int16_t)(l->ancho - 2 * m->margen_x), m->alto_fila};
                     char letra[8];
                     snprintf(letra, sizeof(letra), "%c)", (char)('a' + k));
-                    n0_texto_pintar(l, m->f_cuerpo, (int16_t)(m->margen_x + 6), y, letra, N0_TINTA);
-                    n0_texto_pintar_ancho(l, m->f_cuerpo, (int16_t)(m->margen_x + m->sangria_marca),
-                                          y, v->nodos[o].a ? v->nodos[o].a : "",
+                    n0_texto_pintar(l, m->f_cuerpo, (int16_t)(m->margen_x + 6), y, letra,
+                                    N0_TINTA);
+                    n0_texto_pintar_ancho(l, m->f_cuerpo,
+                                          (int16_t)(m->margen_x + m->sangria_marca), y,
+                                          v->nodos[o].a ? v->nodos[o].a : "",
                                           (int16_t)(fila.w - m->sangria_marca - 6), N0_TINTA);
-                    if (k == n->sel) n0_invertir(l, fila);
+                    if (k == n->sel) acuse_seleccion(l, m, fila);
                     y = (int16_t)(y + m->alto_fila);
                 }
                 break;

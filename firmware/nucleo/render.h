@@ -16,7 +16,18 @@
 #include "vista.h"
 
 // Ancho de la cuña de selección, cuando la maqueta no invierte la fila.
-#define N0_ANCHO_CUNA 5
+//
+// ERA 5 Y SE SUBE A 10 porque la cuña ha dejado de ser una alternativa a la
+// barra invertida para pasar a ser EL acuse de selección del aparato (ver
+// n0_maqueta_densa). Siendo lo único que dice dónde está el cursor, 5 px a
+// 217 PPI son medio milímetro: se ve, pero hay que buscarlo. A 10 px se lee
+// de reojo, que es como se lee esto.
+//
+// Diez y no más: lo que cuesta un refresco en este cristal escala con el
+// ANCHO de lo que cambia, y la cuña empieza en margen_x = 14, así que con 10
+// ocupa las columnas de byte 1 y 2 —una ventana de 16 px— y con 18 ya serían
+// tres. La frontera está en los múltiplos de 8, no en el gusto.
+#define N0_ANCHO_CUNA 10
 
 // LA BARRA TIENE CUATRO HUECOS, SIEMPRE, Y CADA UNO ES UNA TECLA DE ABAJO.
 //

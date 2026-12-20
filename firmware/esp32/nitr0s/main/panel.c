@@ -6,6 +6,7 @@
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -132,6 +133,33 @@ static bool orden_con(uint8_t c, const uint8_t *datos, size_t n) {
     return orden(c) && enviar(false, datos, n);
 }
 
+// EL PLANO YA TRASPUESTO, GUARDADO, Y POR QUÉ EXISTE.
+//
+// Cada refresco manda la MISMA imagen dos veces: una al plano nuevo (DTM2),
+// que es lo que se va a ver, y otra al plano viejo (DTM1) al terminar, que es
+// contra lo que comparará el refresco siguiente (ver plano_viejo_al_dia). Son
+// los mismos 60 000 bytes, y hasta ahora se calculaban dos veces: se traspasaba
+// el lienzo entero, se mandaba, y luego se volvía a traspasar el mismo lienzo
+// entero para volver a mandar exactamente lo mismo.
+//
+// Traspasar no es gratis. El lienzo son 48 KB en la PSRAM y la transposición
+// lo recorre una vez por cada bloque de ocho puertas, o sea sesenta veces,
+// leyendo un byte de cada sesenta. Hacerlo dos veces por pulsación era la
+// mitad de ese trabajo tirada a la basura.
+//
+// Son 60 000 bytes más de memoria. Van a la PSRAM, que sobra —hay 8 MB— y que
+// aquí se lee y se escribe de corrido, que es como no duele. Si no hubiera
+// sitio, g_plano se queda nulo y todo sigue funcionando: se traspone dos veces,
+// como antes.
+#define PANEL_PLANO_BYTES ((size_t)PANEL_PUERTAS_DIR * PANEL_FILA_BYTES)
+
+#if PANEL_MAPEADO
+
+static uint8_t *g_plano;
+static size_t g_plano_n;
+static bool g_plano_vale;
+#endif
+
 panel_err_t panel_init(void) {
     g_listo = false;
 
@@ -227,6 +255,18 @@ panel_err_t panel_init(void) {
     const uint8_t cdi[] = {CDI_COMPLETO};
     orden_con(CMD_CDI, cdi, sizeof(cdi));
 
+    // El sitio para el plano traspuesto. PSRAM primero: son 60 KB y en la
+    // interna no sobran. Si no hay, se trabaja sin él (ver volcar_imagen).
+    if (!g_plano) {
+        g_plano = heap_caps_malloc(PANEL_PLANO_BYTES, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+        if (!g_plano)
+            g_plano = heap_caps_malloc(PANEL_PLANO_BYTES, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+        if (!g_plano)
+            ESP_LOGW(ETQ, "sin sitio para el plano traspuesto (%u B): se traspondrá dos veces "
+                          "por refresco",
+                     (unsigned)PANEL_PLANO_BYTES);
+    }
+
     g_listo = true;
     ESP_LOGI(ETQ, "UC8279 abierto: lienzo %dx%d -> panel %dx%d visibles "
                   "(%d puertas direccionadas, visibles desde %d), %d bytes",
@@ -263,11 +303,20 @@ panel_err_t panel_init(void) {
 static uint8_t g_lote[LOTE_FILAS * PANEL_FILA_BYTES];
 static size_t g_lote_n;
 
+// Cuánto de un volcado se fue en el bus. Lo cuenta lote_vaciar y lo lee el
+// desglose del refresco rápido, que es la medida que faltaba: un «plano» son
+// dos cosas muy distintas —traspasar el lienzo y mandarlo— y mientras se
+// midieran juntas elegir qué arreglar era adivinar.
+static int64_t g_us_spi;
+
 static bool lote_vaciar(void) {
     if (g_lote_n == 0) return true;
     size_t n = g_lote_n;
     g_lote_n = 0;  // antes de mandar: si falla, no se reintenta a medias
-    return enviar(false, g_lote, n);
+    int64_t t = esp_timer_get_time();
+    bool ok = enviar(false, g_lote, n);
+    g_us_spi += esp_timer_get_time() - t;
+    return ok;
 }
 
 static bool lote_fila(void *ctx, const uint8_t *fila) {
@@ -283,11 +332,39 @@ static bool lote_fila(void *ctx, const uint8_t *fila) {
 // con la versión obvia en las cuatro orientaciones.
 static bool volcar_plano(const uint8_t *bits, bool invertir) {
     g_lote_n = 0;  // por si una llamada anterior se quedó a medias
+    g_plano_vale = false;  // lo que va a ir al bus no es la imagen tal cual
     if (!panel_transponer(bits, invertir, lote_fila, NULL)) return false;
     return lote_vaciar();
 }
 
-static bool volcar_imagen(const uint8_t *bits) { return volcar_plano(bits, false); }
+// Igual que volcar_plano(bits, false) pero dejando copia de lo traspuesto.
+static bool guardar_fila(void *ctx, const uint8_t *fila) {
+    if (g_plano_n + PANEL_FILA_BYTES <= PANEL_PLANO_BYTES) {
+        memcpy(g_plano + g_plano_n, fila, PANEL_FILA_BYTES);
+        g_plano_n += PANEL_FILA_BYTES;
+    }
+    return lote_fila(ctx, fila);
+}
+
+static bool volcar_imagen(const uint8_t *bits) {
+    if (!g_plano) return volcar_plano(bits, false);
+    g_lote_n = 0;
+    g_plano_n = 0;
+    g_plano_vale = false;
+    if (!panel_transponer(bits, false, guardar_fila, NULL)) return false;
+    if (!lote_vaciar()) return false;
+    g_plano_vale = (g_plano_n == PANEL_PLANO_BYTES);
+    return true;
+}
+
+// Mandar otra vez lo último que traspuso volcar_imagen, sin volver a traspasar.
+static bool volcar_guardado(void) {
+    if (!g_plano_vale) return false;
+    g_lote_n = 0;
+    for (size_t o = 0; o < PANEL_PLANO_BYTES; o += PANEL_FILA_BYTES)
+        if (!lote_fila(NULL, g_plano + o)) return false;
+    return lote_vaciar();
+}
 #endif
 
 // Dejar el plano VIEJO igual a lo que se acaba de mostrar.
@@ -305,6 +382,9 @@ static bool volcar_imagen(const uint8_t *bits) { return volcar_plano(bits, false
 #if PANEL_MAPEADO
 static bool plano_viejo_al_dia(const uint8_t *bits) {
     if (!orden(CMD_DTM1)) return false;
+    // Lo que va aquí es, byte a byte, lo que acaba de ir al plano nuevo. Si
+    // está guardado se reenvía y no se traspone nada.
+    if (volcar_guardado()) return true;
     return volcar_imagen(bits);
 }
 #endif
@@ -420,6 +500,7 @@ static panel_err_t pintar_completo(const uint8_t *bits, bool fregando) {
 #if PANEL_MAPEADO
 static bool plano_constante(uint8_t orden_plano, uint8_t valor) {
     if (!orden(orden_plano)) return false;
+    g_plano_vale = false;  // lo guardado ya no es lo que tiene el controlador
     uint8_t f[PANEL_FILA_BYTES];
     memset(f, valor, sizeof(f));
     g_lote_n = 0;
@@ -516,9 +597,11 @@ static panel_err_t rapido_en(const uint8_t *bits, int16_t rx, int16_t ry,
     // ese plano para saber qué píxeles cambian, así que el primer pintado
     // TIENE que ser completo y esta función no sirve para el primero.
     int64_t t_spi = esp_timer_get_time();
+    g_us_spi = 0;
     if (!orden(CMD_DTM2)) return PANEL_SIN_BUS;
     if (!volcar_imagen(bits)) return PANEL_SIN_BUS;
     int64_t ms_plano_nuevo = (esp_timer_get_time() - t_spi) / 1000;
+    int64_t ms_bus_nuevo = g_us_spi / 1000;
 
     const uint8_t cdi[] = {CDI_RAPIDO};
     if (!orden_con(CMD_CDI, cdi, sizeof(cdi))) return PANEL_SIN_BUS;
@@ -574,8 +657,10 @@ static panel_err_t rapido_en(const uint8_t *bits, int16_t rx, int16_t ry,
     // Igual que en el completo, y por la misma razón: el próximo rápido
     // compara contra esto.
     int64_t t_viejo = esp_timer_get_time();
+    g_us_spi = 0;
     if (!plano_viejo_al_dia(bits)) return PANEL_SIN_BUS;
     int64_t ms_plano_viejo = (esp_timer_get_time() - t_viejo) / 1000;
+    int64_t ms_bus_viejo = g_us_spi / 1000;
 
     // EL DESGLOSE, y está aquí para contestar una pregunta concreta: si lo que
     // queda por arreglar es la FORMA DE ONDA o el SPI. Son dos arreglos
@@ -586,14 +671,26 @@ static panel_err_t rapido_en(const uint8_t *bits, int16_t rx, int16_t ry,
     //       porque un gate es una columna del lienzo, no una fila)
     //   planos altos, onda baja  -> atacar el SPI: subir el reloj de los
     //       10 MHz de fábrica, o mandar solo lo que cambia
+    //
+    // Y DENTRO DE CADA PLANO, otro desglose que faltaba y sin el cual lo de
+    // arriba no se puede usar: un plano son 60 000 bytes que hay que CALCULAR
+    // —traspasar el lienzo, que es CPU y memoria externa— y luego MANDAR. Si
+    // el plano tarda 200 ms y el bus solo 50, subir el reloj del SPI no
+    // arreglaría casi nada. Por eso ahora se dice cuánto de cada plano se fue
+    // en el bus: el resto es transposición.
+    //
+    // A 10 MHz, 60 000 bytes son 48 ms de bus. Ese es el suelo.
     if (ms_onda_out) *ms_onda_out = (int)ms_onda;
     if (rw == N0_PANEL_ANCHO && rh == N0_PANEL_ALTO)
-        ESP_LOGI(ETQ, "refresco rápido: %d ms onda + %d+%d ms planos = %d ms",
-                 (int)ms_onda, (int)ms_plano_nuevo, (int)ms_plano_viejo,
-                 (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
+        ESP_LOGI(ETQ, "refresco rápido: %d ms onda + %d+%d ms planos (%d+%d en el bus) = %d ms",
+                 (int)ms_onda, (int)ms_plano_nuevo, (int)ms_plano_viejo, (int)ms_bus_nuevo,
+                 (int)ms_bus_viejo, (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
     else
-        ESP_LOGI(ETQ, "refresco parcial %dx%d en (%d,%d): %d ms onda + %d+%d ms planos = %d ms",
+        ESP_LOGI(ETQ,
+                 "refresco parcial %dx%d en (%d,%d): %d ms onda + %d+%d ms planos "
+                 "(%d+%d en el bus) = %d ms",
                  rw, rh, rx, ry, (int)ms_onda, (int)ms_plano_nuevo, (int)ms_plano_viejo,
+                 (int)ms_bus_nuevo, (int)ms_bus_viejo,
                  (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
 
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;

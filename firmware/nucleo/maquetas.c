@@ -20,11 +20,23 @@ extern const n0_fuente_t n0_fuente_reloj;
 extern const n0_fuente_t n0_fuente_logo;
 
 // A — densa. Más filas por pantalla, reglas finas entre ellas, selección por
-// barra invertida. Pensada para la lista de la compra en el supermercado,
-// donde lo que se quiere es ver mucho de un vistazo.
+// cuña lateral. Pensada para la lista de la compra en el supermercado, donde
+// lo que se quiere es ver mucho de un vistazo.
+//
+// LA SELECCIÓN DEJÓ DE SER UNA BARRA INVERTIDA el 20-12-2026, y no por gusto.
+// Es la maqueta que usa el aparato, y en este cristal el coste de un refresco
+// escala con el ANCHO de lo que cambia, porque va montado girado y el barrido
+// recorre columnas del lienzo. Una fila invertida cambia las 480 columnas, así
+// que bajar una fila costaba un refresco entero —607 ms medidos— en cada
+// pulsación: eso era «la lentitud al navegar». La cuña cambia 16 px de ancho.
+//
+// Lo que se pierde es contraste: una fila en negativo se ve desde más lejos
+// que una cuña. Lo que se gana es que el aparato conteste. Y el brief §12.1 ya
+// pedía que «el acuse de una pulsación quepa en la región más pequeña
+// posible», que es exactamente esto.
 const n0_maqueta_t n0_maqueta_densa = {
     .nombre = "densa",
-    .descripcion = "más filas por página, reglas entre filas, selección invertida",
+    .descripcion = "más filas por página, reglas entre filas, selección por cuña",
     .margen_x = 14,
     .margen_y = 10,
     .alto_cabecera = 54,
@@ -33,7 +45,7 @@ const n0_maqueta_t n0_maqueta_densa = {
     .sangria_marca = 32,
     .regla_cabecera = 1,
     .regla_filas = 1,
-    .sel_invertida = 1,
+    .sel_invertida = 0,
     .barra_arriba = 0,
     .f_titulo = &n0_fuente_titulo,
     .f_cuerpo = &n0_fuente_cuerpo,
@@ -67,10 +79,14 @@ const n0_maqueta_t n0_maqueta_holgada = {
     .f_logo = &n0_fuente_logo,
 };
 
-// C — cuña arriba. Barra de etiquetas ARRIBA y selección marcada con una cuña
-// lateral en vez de invirtiendo la fila. Existe para poner a prueba una
-// pregunta concreta: invertir una fila entera deja más fantasma que pintar una
-// cuña de 5 píxeles, y eso solo se puede juzgar en el panel real.
+// C — cuña arriba. Como la densa en lo de la cuña, y se diferencia ya solo en
+// que pone la barra de etiquetas ARRIBA y da más aire a cada fila.
+//
+// Nació para poner a prueba una pregunta concreta —si invertir una fila entera
+// deja más fantasma que pintar una cuña— y la pregunta se contestó por otro
+// lado: la fila invertida no solo ensucia más, cuesta un refresco de pantalla
+// entera por pulsación. La densa se quedó con la cuña, así que esta ya no es
+// la alternativa a nada: es otra disposición.
 const n0_maqueta_t n0_maqueta_cuna = {
     .nombre = "cuna",
     .descripcion = "barra de etiquetas arriba, selección por cuña lateral",

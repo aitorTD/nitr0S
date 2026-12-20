@@ -146,3 +146,90 @@ delante. Si sale bien, un parcial pequeño baja de 180 ms a unos 65.
 
 **Nada de esto está medido todavía en el aparato.** `ms_onda` está en la firma
 justo para eso.
+
+---
+
+## La lentitud al navegar, y por qué era de diseño (20-12-2026)
+
+El autor: *«arregla la lentitud al navegar»*. Lo que se arregló no estaba en el
+driver.
+
+### El hallazgo
+
+F-40 ya lo decía y nadie sacó la consecuencia: **la ventana parcial no sirve
+«con filas de menú, que ocupan todas» las puertas.** La selección de una lista
+se acusaba invirtiendo la fila entera, de margen a margen. Medido contándolo en
+el lienzo, bajar una fila cambiaba **59 de las 60 columnas de byte**, o sea 472
+píxeles de ancho de los 480 que hay.
+
+Así que `que_cambio()` devolvía `CAMBIO_ANCHO` en **cada pulsación**, la
+ventana no se usaba nunca, y navegar costaba un refresco rápido entero: 607 ms
+por tecla. De ahí venía también lo de que el aparato pareciera que no te oye y
+luego se moviera dos veces: la segunda pulsación entraba en la cola mientras la
+primera barría, y las dos se resolvían en un solo pintado.
+
+No era el SPI, ni la cola de botones, ni la transposición. El reparto medido
+—489 ms de onda contra 118 ms de planos— ya decía que lo caro era la onda, y la
+onda la paga el ANCHO de lo que cambia.
+
+### Lo que se cambió
+
+**La selección ya no invierte la fila: pinta una cuña de 10 px.** Y la cuña va
+en el margen izquierdo, en los 14 px donde no hay nada, no dentro de la fila:
+metida dentro obligaba a correr a la derecha la marca de «comprado», la portada
+de un libro y la letra de una opción. Fuera no desplaza nada.
+
+**La regla entre filas se pinta también en la fila seleccionada.** Antes se
+saltaba, que con barra invertida tiene sentido —saldría en blanco dentro del
+negro— pero con cuña significaba quitar una línea de 452 px y poner otra: la
+pantalla cambiaba de lado a lado aunque el acuse fuesen 10 px. Era la mitad del
+problema y no se veía.
+
+**El tope de ventana sube de 160 a 256 px.** El 160 se justificaba diciendo que
+por encima «no compensa el preámbulo», y el preámbulo son cuatro órdenes. Lo
+que lo decide de verdad es el tablero de inicio: cuatro columnas de 115 px de
+paso, así que moverse una casilla de lado cambia dos casillas, 220 px. Con 160
+eso caía al barrido entero; con 256 entra por la ventana.
+
+### La cuenta, a 1,02 ms por puerta
+
+| Gesto | Ancho que cambia | Antes | Ahora |
+|---|---|---|---|
+| Bajar una fila de lista | 472 px → 16 px | 607 ms | ~135 ms |
+| Moverse de lado en el tablero | 220 px | 607 ms | ~350 ms |
+| Moverse en vertical en el tablero | 105 px | 607 ms | ~230 ms |
+
+De los ~135 ms de una fila de lista, **118 son los dos volcados de plano**, que
+se mandan enteros pase lo que pase. Ese es ahora el suelo, y recortarlo —mandar
+solo las puertas de la ventana, con el `PTIN` delante del `DTM2`— es el
+siguiente paso, el que no se escribe sin el aparato delante.
+
+### Dos cosas más, de las baratas
+
+**El plano traspuesto se guarda.** Cada refresco mandaba la misma imagen dos
+veces —al plano nuevo y, al terminar, al viejo— y la traspasaba dos veces.
+Ahora se traspasa una y se reenvía lo guardado: 60 KB de PSRAM a cambio de la
+mitad del trabajo de CPU por refresco.
+
+**La firma por columnas recorre el lienzo una vez.** Las dos vueltas estaban al
+revés —columna fuera, fila dentro— así que para cada una de las 60 columnas se
+recorrían los 48 KB del lienzo leyendo un byte de cada 60, y el lienzo vive en
+la PSRAM, donde eso es traerse una línea de caché para aprovechar un byte.
+Sesenta pasadas. Con las vueltas al derecho se lee de corrido, una vez, y el
+resultado es byte a byte el mismo.
+
+### Lo que lo sostiene
+
+`test_mover_el_cursor_cambia_poca_anchura` en `pruebas/test_nucleo.c` pinta la
+misma lista con el cursor en dos filas seguidas y cuenta las columnas de byte
+distintas. Exige tres o menos. Devolviendo la regla a su condición anterior, la
+prueba falla diciendo **59 columnas (472 px)**, que es exactamente el defecto
+que se arregló.
+
+### Lo que NO se ha comprobado
+
+Nada de esto se ha visto en el cristal: el Mac no estaba conectado. Las cifras
+de la tabla son la cuenta de 1,02 ms por puerta aplicada a anchos medidos en el
+lienzo, no cronómetros. Y el desglose del registro del panel ahora separa, en
+cada plano, cuánto se fue en el bus y cuánto en traspasar, que es la medida que
+faltaba para decidir si tocar el reloj del SPI sirve de algo.

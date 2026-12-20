@@ -479,10 +479,22 @@ static RTC_DATA_ATTR unsigned rapidos;
 // por cada columna de bytes, 240 bytes en total. La resolución es de 8 px en
 // x, que sobra para decidir, y el alto no se acota porque no se paga.
 #define COLS_BYTE (N0_PANEL_ANCHO / 8)
-// Por encima de este ancho no compensa: se paga el preámbulo de una ventana
-// para acabar barriendo media pantalla. El número sale de que un rápido
-// entero son 607 ms medidos y el coste es casi proporcional al ancho.
-#define VENTANA_MAX 160
+// Hasta dónde se estira una ventana antes de rendirse y barrer entero.
+//
+// ERA 160 Y SE SUBE A 256, y el 160 estaba mal razonado. Decía que por encima
+// no compensa «porque se paga el preámbulo de una ventana para acabar
+// barriendo media pantalla», y el preámbulo son cuatro órdenes de nueve bytes:
+// nada. Una ventana NUNCA es más cara que el barrido entero, así que el tope
+// solo tiene sentido como lo que es, el ancho a partir del cual el ahorro deja
+// de merecer el fantasma extra que deja la forma de onda rápida.
+//
+// 256 son 32 columnas de byte, poco más de la mitad del ancho. Lo que lo
+// decide es el TABLERO DE INICIO: las aplicaciones van en cuatro columnas de
+// unos 115 px de paso, así que moverse una casilla de lado cambia DOS
+// casillas, unos 230 px. Con el tope en 160 eso caía al barrido entero —607 ms
+// por pulsación— y con 256 entra por la ventana. Moverse en vertical ya
+// entraba, porque cambia una sola columna de casillas.
+#define VENTANA_MAX 256
 
 // LA FIRMA DE LO QUE HAY EN EL CRISTAL, EN MEMORIA RTC.
 //
@@ -504,14 +516,28 @@ static RTC_DATA_ATTR uint32_t g_col[COLS_BYTE];
 static RTC_DATA_ATTR uint32_t g_col_firma;
 #define FIRMA_COL 0x434F4C31u  // «COL1»
 
+// EL ORDEN DE LAS DOS VUELTAS NO ES INDIFERENTE, y esto es media firma de
+// coste por cada pintado.
+//
+// La cuenta es la misma —FNV-1a por columna, en orden de y creciente— pero
+// antes la vuelta de fuera era la columna y la de dentro la fila, así que para
+// cada una de las 60 columnas se recorría EL LIENZO ENTERO leyendo un byte de
+// cada 60. El lienzo son 48 KB y vive en la PSRAM: cada uno de esos bytes se
+// trae una línea de caché de 32 para aprovechar uno, y la línea ya no está
+// cuando le toca el turno a la columna de al lado. Sesenta pasadas de 48 KB.
+//
+// Con las vueltas al revés el lienzo se lee UNA VEZ y de corrido, que es como
+// la memoria externa quiere que la lean, y los 60 acumuladores viven en la
+// pila, o sea en memoria interna. El resultado es byte a byte el mismo: cada
+// columna sigue viendo sus bytes en el mismo orden.
 static void firmas_col(const uint8_t *bits, uint32_t *out) {
-    for (int c = 0; c < COLS_BYTE; c++) {
-        uint32_t h = 2166136261u;  // FNV-1a: no hace falta más, solo comparar
-        for (int y = 0; y < N0_PANEL_ALTO; y++) {
-            h ^= bits[(size_t)y * COLS_BYTE + (size_t)c];
-            h *= 16777619u;
+    for (int c = 0; c < COLS_BYTE; c++) out[c] = 2166136261u;
+    for (int y = 0; y < N0_PANEL_ALTO; y++) {
+        const uint8_t *fila = bits + (size_t)y * COLS_BYTE;
+        for (int c = 0; c < COLS_BYTE; c++) {
+            out[c] ^= fila[c];
+            out[c] *= 16777619u;
         }
-        out[c] = h;
     }
 }
 
