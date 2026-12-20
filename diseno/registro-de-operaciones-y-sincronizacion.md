@@ -203,6 +203,70 @@ El presupuesto pertenece a este documento y su aplicación al árbitro de sueño
 * No sincronizar por debajo del suelo de batería, reservando lo justo para pintar una pantalla y dormir; y **serializar las escrituras en la tarjeta contra las ráfagas de radio**, porque el peor evento de corriente es una escritura en SD a la vez que una transmisión WiFi al 10%.
 * Objetivo de vivacidad del brief: **≥95% de las sincronizaciones acaban en 8 s de radio encendida.**
 
+### 5.5. Sincronizar desde fuera de casa, que el 20-12-2026 no se podía
+
+Con el aparato en Jaén y la Pi en casa, la sincronización fallaba así:
+
+```
+E (423156) red: no se abrió la conexión con https://192.168.0.36:9443/v1/sync/ops: ESP_ERR_HTTP_CONNECT
+I (423166) nitr0s: sincronización: sin red (HTTP 0), 63 entidades, 1 viaje(s)
+```
+
+No era un fallo: **el aparato marcaba un número que en esa red no es de nadie.** Y no había manera
+de arreglarlo desde donde estaba, porque se acumulaban cuatro cosas: la URL guardada es una IP de
+la LAN de casa; el certificado del servidor solo cubre los nombres de casa, y una CA pública no
+firma ni debe firmar una IP privada; el ESP32 no puede entrar en la tailnet; y Funnel publicaba
+únicamente `/v1/agente`.
+
+**La parte buena es que el firmware ya estaba preparado y nadie se acordaba.** `de_casa()`, en
+`red.c`, decide el ancla de confianza **deduciéndola del nombre**: una IP literal o un `.local`
+solo pueden ir con la CA de casa clavada, y cualquier otro nombre va con el paquete de CA
+públicas de ESP-IDF. O sea que un nombre `.ts.net` ya validaba el certificado de Let's Encrypt
+que pone Funnel, **sin tocar una línea ni reflashear**. El `CAMBIAME.ts.net` que llevaba meses en
+`main.go` no era un apunte suelto.
+
+Así que fueron dos pasos y ninguno en el firmware:
+
+```
+sudo tailscale funnel --bg --https=8443 \
+     --set-path=/v1/sync/ops http://127.0.0.1:8080/v1/sync/ops
+```
+
+y cambiar la URL del aparato a `https://nitros.<tailnet>.ts.net:8443` por la consola de arranque,
+con la opción 1, que toca el servidor y deja en paz el wifi y la identidad.
+
+**Se publica `/v1/sync/ops` y nada más.** Es la única ruta que pide el firmware (`nucleo/sinc.c`),
+y `/v1/sync/events` existe en el servidor pero el aparato no la toca, así que no hay razón para
+exponerla. Se comprueba que la frontera está donde se dice:
+
+```
+POST /v1/sync/ops     -> 401  {"code":"NET-01","message":"firma no válida o aparato desconocido"}
+POST /v1/sync/events  -> 404
+```
+
+**Lo que cuesta, que es el precio y conviene no disimularlo: el sincronizador queda alcanzable
+desde internet.** Lo que lo defiende es exactamente lo que dice §5.2 —el HMAC es el autenticador,
+el TLS es confidencialidad— y esa frase deja de ser teórica el día que alguien de fuera puede
+llamar a la puerta. Un 401 a un sobre sin firmar es la demostración de que funciona. Pero una ruta
+pública se escanea, y **cualquier fallo de interpretación anterior a comprobar el HMAC pasa a ser
+alcanzable desde fuera**: por eso se publica una ruta y no un prefijo.
+
+Medido en el aparato, en una red ajena y con la Pi al otro lado de España:
+
+```
+I (59763) reloj: hora puesta por SNTP: 1797802206
+I (64323) reloj: el reloj adelantaba 0 s en 5 s (0 ppm), según la cabecera Date
+I (73143) nitr0s: sincronización: ok (HTTP 200), 64 entidades, 2 viaje(s)
+```
+
+Las dos fuentes de hora coinciden, que era el cruce que importaba: si SNTP y la cabecera `Date`
+dieran derivas distintas, el problema no sería el reloj. Los 0 ppm de ahí no miden nada todavía
+—SNTP acababa de poner la hora cinco segundos antes—, y la medida de verdad llegará tras unas
+horas dormido.
+
+**Y lo que sigue sin estar hecho:** el aparato no sincroniza solo. Esto le quita la excusa de la
+red, no la de que haya que pulsar dos botones.
+
 ---
 
 ## 6. Entidades de v1 y su propiedad
