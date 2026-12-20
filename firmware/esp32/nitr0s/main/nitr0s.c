@@ -551,16 +551,33 @@ static cambio_t que_cambio(const uint8_t *bits, int16_t *x, int16_t *w) {
         g_col_firma = FIRMA_COL;
         return CAMBIO_ANCHO;  // el primero siempre entero: no hay con qué comparar
     }
-    int c0 = -1, c1 = -1;
+    int c0 = -1, c1 = -1, cuantas = 0;
     for (int c = 0; c < COLS_BYTE; c++)
         if (nueva[c] != g_col[c]) {
             if (c0 < 0) c0 = c;
             c1 = c;
+            cuantas++;
         }
     memcpy(g_col, nueva, sizeof(nueva));
     if (c0 < 0) return CAMBIO_NADA;
     int ancho = (c1 - c0 + 1) * 8;
-    if (ancho > VENTANA_MAX) return CAMBIO_ANCHO;
+    if (ancho > VENTANA_MAX) {
+        // POR QUÉ SE DICE CUÁNTAS COLUMNAS CAMBIARON Y NO SOLO EL ANCHO.
+        //
+        // Esto es una CAJA ENVOLVENTE, y una caja no distingue dos casos que
+        // piden arreglos opuestos: «cambió una franja ancha de verdad» y
+        // «cambiaron dos cosas pequeñas en extremos opuestos». Lo segundo es
+        // lo que pasa cuando la cuña del cursor está en la columna 0 y el
+        // porcentaje de batería en la 59: dos columnas de sesenta, y la caja
+        // las cuenta como la pantalla entera.
+        //
+        // El 20-12-2026 se midió en el aparato que la ventana parcial apenas
+        // abarata nada (562 ms contra 602), así que este log no está para
+        // afinar la ventana: está para saber QUÉ se repinta de más.
+        ESP_LOGI(ETQ, "cambio ancho: columnas %d..%d (%d px), %d de %d cambiaron",
+                 c0, c1, ancho, cuantas, COLS_BYTE);
+        return CAMBIO_ANCHO;
+    }
     *x = (int16_t)(c0 * 8);
     *w = (int16_t)ancho;
     return CAMBIO_ESTRECHO;

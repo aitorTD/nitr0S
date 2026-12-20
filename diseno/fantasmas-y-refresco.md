@@ -233,3 +233,70 @@ de la tabla son la cuenta de 1,02 ms por puerta aplicada a anchos medidos en el
 lienzo, no cronómetros. Y el desglose del registro del panel ahora separa, en
 cada plano, cuánto se fue en el bus y cuánto en traspasar, que es la medida que
 faltaba para decidir si tocar el reloj del SPI sirve de algo.
+
+## Medido en el cristal: la cuenta de arriba estaba mal (20-12-2026, por la noche)
+
+Se grabó el firmware y se midió. **La ventana parcial casi no abarata nada**, y
+la cuenta de «1,02 ms por puerta» era falsa.
+
+| Ventana | Onda | Planos | Total |
+|---|---|---|---|
+| 104 × 800 | 449 ms | 63 + 50 | **562 ms** |
+| 184 × 800 | 459 ms | 63 + 50 | 572 ms |
+| 208 × 800 | 459 ms | 63 + 50 | 572 ms |
+| 224 × 800 | 469 ms | 63 + 50 | 582 ms |
+| 240 × 88  | 449 ms | 65 + 50 | 564 ms |
+| 480 × 800 (entera) | 489 ms | 63 + 50 | **602 ms** |
+
+Estrechar la ventana de 480 px a 104 px ahorra **40 ms de 602**, un 7 %. Con
+seis puntos en vez de uno, la forma de onda sale así:
+
+> **onda ≈ 438 ms fijos + 0,106 ms por píxel de ancho**
+
+A 480 px la parte variable son 51 ms: el **91 % del coste de la onda no depende
+de la ventana**.
+
+De dónde salía el 1,02. De dividir 489 ms entre 480 puertas y suponer que la
+recta pasa por el origen. Con un solo punto medido, una división no es una
+pendiente: es una suposición con cara de dato. Ese es el error, y no es de
+cálculo —el 1,02 está bien dividido— sino de haberle creído a un punto.
+
+La ventana de puertas sí se manda bien: `PTL` pone el eje de fuentes entero y
+el de puertas desplazado y en espejo, y la franja refrescada sale donde tiene
+que salir. El panel simplemente **corre su forma de onda casi entera aunque la
+ventana sea estrecha**.
+
+### Qué queda, con los tamaños puestos
+
+* **438 ms de onda fija.** Es la tabla de OTP del panel. Bajarla pide una LUT
+  propia por registro (`PSR0` con el bit 5 puesto y la tabla por `CMD_LUT*`),
+  que es justo lo que este driver evita a propósito: ponerlo mal deja a `BUSY`
+  esperando una tabla que no llega. Es el premio gordo y el riesgo gordo.
+* **113 ms de planos, de los que 96 son bus.** Se mandan **60 000 bytes dos
+  veces en cada refresco, sea cual sea la ventana**. Con la ventana puesta, las
+  puertas que importan son un **tramo contiguo** del plano traspuesto —una
+  puerta es una fila de 100 bytes—, así que mandar solo la ventana es un
+  `memcpy` con otro origen y otra longitud, no un algoritmo nuevo: 104 puertas
+  son 10 400 bytes en vez de 60 000. Eso baja los planos a unos 25 ms. Es el
+  arreglo barato y seguro, y es el siguiente.
+* **51 ms del ancho de ventana.** Ya exprimido por la cuña.
+
+Techo realista sin tocar la LUT: **unos 475 ms** por pulsación, contra 602. Un
+21 %, no el 78 % que decía la tabla de arriba. Conviene decirlo claro: **lo de
+`e82b1f8` no arregla la lentitud**. Reduce lo que se repinta, que es correcto y
+hacía falta, pero el cristal cobra casi lo mismo.
+
+### Y una sospecha que la caja envolvente explica
+
+Navegando, casi todos los repintados salieron como `refresco rápido` —ventana
+entera— y no como parciales. `que_cambio()` devuelve una **caja envolvente**
+sobre las columnas de byte, así que **dos cambios pequeños en extremos opuestos
+cuentan como la pantalla entera**: la cuña del cursor en la columna 0 y el
+porcentaje de batería en la 59 son dos columnas de sesenta, y la caja las lee
+como 480 px. El aparato estaba enchufado y cargando mientras se medía, o sea
+que el indicador de batería se movía solo.
+
+Por eso `que_cambio()` ahora dice también **cuántas** columnas cambiaron, no
+solo entre cuáles. Con eso se distingue «una franja ancha de verdad» de «dos
+cosas pequeñas lejos», que piden arreglos opuestos y hasta ahora eran el mismo
+número.
