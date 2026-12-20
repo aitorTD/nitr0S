@@ -1,0 +1,53 @@
+#!/bin/sh
+# nitr0s-alta — da de alta UN aparato y escribe su provision.json por la salida.
+#
+# POR QUÉ EXISTE. El alta de un aparato tiene que correr como el usuario
+# `nitr0s`, porque la base de datos es suya y está en 0750. Hasta ahora eso
+# significaba teclear la contraseña de sudo cada vez, y la alternativa obvia
+# —abrir permisos de lectura sobre /var/lib/nitr0s— es justo la que no se puede
+# hacer: ahí dentro están los secretos de TODOS los aparatos, y el alta solo
+# necesita escribir uno.
+#
+# Así que lo que se abre no es el fichero, es UN COMANDO. Este, que acepta un
+# único argumento y comprueba que son dígitos. La regla de sudoers que lo deja
+# correr sin contraseña no lleva comodines y no puede llevarlos: no hacen falta,
+# porque quien valida los argumentos es este guion y no sudo. Un comodín en
+# sudoers sobre `nitr0sd` habría dejado pasar cualquier otra bandera —otro -db,
+# otro -provision-out, levantar un servidor— y eso no es un permiso acotado, es
+# el usuario `nitr0s` entero.
+#
+# QUÉ PUEDE HACER QUIEN TENGA ESTE PERMISO: dar de alta un aparato, o sea
+# añadir un secreto nuevo a un device_id. No puede leer los secretos que ya
+# hay, ni borrarlos, ni tocar nada más de la base de datos.
+#
+# Y NO LLEVA -provision-url a propósito. La URL que el servidor mete en el
+# provision.json no la usa nadie: herramientas/aprovisionar.py solo lee de ahí
+# el device_id y el secret_hex, y la URL del aparato se pone por su consola.
+# Una bandera que no hace falta es una bandera que no se puede equivocar.
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo "uso: nitr0s-alta <device_id>" >&2
+    echo "un solo argumento, y numérico." >&2
+    exit 2
+fi
+
+case "$1" in
+    '' | *[!0-9]*)
+        echo "el device_id tiene que ser un número decimal: «$1» no lo es" >&2
+        exit 2
+        ;;
+esac
+
+# El provision.json se escribe en un directorio temporal propio y se borra al
+# salir, pase lo que pase. El secreto sale por la salida estándar y ahí acaba
+# nuestra responsabilidad: quien llama decide qué hacer con él.
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT INT TERM
+
+/usr/local/bin/nitr0sd \
+    -db /var/lib/nitr0s/nitr0s.db \
+    -provision "$1" \
+    -provision-out "$TMP" >/dev/null
+
+cat "$TMP/provision.json"

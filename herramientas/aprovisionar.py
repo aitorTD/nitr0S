@@ -28,8 +28,10 @@ trae pyserial:
 
     . $HOME/esp/esp-idf/export.sh
 
-Pedirá la contraseña de sudo del servidor: la base de datos la lee solo el
-usuario `nitr0s` y hay que correr el alta como él.
+Si el servidor se instaló con despliegue/instalar.sh del 19-12-2026 o posterior,
+no pide ninguna contraseña: allí queda un comando `nitr0s-alta` acotado y una
+regla de sudoers para él solo. Si no, pedirá la contraseña de sudo del
+servidor, porque la base de datos la lee solo el usuario `nitr0s`.
 """
 
 import argparse
@@ -46,6 +48,7 @@ except ImportError:
 
 DB = "/var/lib/nitr0s/nitr0s.db"
 NITR0SD = "/usr/local/bin/nitr0sd"
+ALTA = "/usr/local/sbin/nitr0s-alta"
 
 
 # CUALQUIER TIRADA LARGA DE HEXADECIMAL SE TAPA ANTES DE IMPRIMIRLA.
@@ -159,14 +162,31 @@ def dar_de_alta(ssh, device_id, url):
     el provision.json en el servidor nada más leerlo. Lo que vuelve por la
     tubería es el JSON entero y nunca se imprime.
     """
-    orden = (
-        f"sudo -u nitr0s {NITR0SD} -db {DB} -provision {device_id} "
-        f"-provision-out /tmp -provision-url '{url}' >/dev/null && "
-        "sudo cat /tmp/provision.json && sudo rm -f /tmp/provision.json"
-    )
     print(f"--- dando de alta el aparato {device_id} en {ssh} ---")
-    print("    (te pedirá la contraseña de sudo del servidor)")
-    r = subprocess.run(["ssh", "-t", ssh, orden], capture_output=True, text=True)
+
+    # PRIMERO SIN CONTRASEÑA. instalar.sh deja en el servidor el comando
+    # `nitr0s-alta` y una regla de sudoers que lo deja correr sin contraseña,
+    # acotada a ese comando y sin comodines. Con -n, sudo falla en vez de
+    # quedarse esperando en un prompt que nadie va a contestar, que es lo que
+    # pasa cuando esto lo lanza algo que no es una persona con un teclado.
+    #
+    # Y si no está la regla, se pide. No se da por supuesta: un servidor
+    # instalado antes del 19-12-2026 no la tiene, y el guion tiene que seguir
+    # funcionando ahí.
+    sin_clave = f"sudo -n -u nitr0s {ALTA} {device_id}"
+    r = subprocess.run(["ssh", "-o", "BatchMode=yes", ssh, sin_clave],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("    no se puede sin contraseña; te la va a pedir el servidor")
+        print("    (para no volver a verla: vuelve a correr despliegue/desplegar.sh)")
+        con_clave = (
+            f"sudo -u nitr0s {NITR0SD} -db {DB} -provision {device_id} "
+            f"-provision-out /tmp -provision-url '{url}' >/dev/null && "
+            "sudo cat /tmp/provision.json && sudo rm -f /tmp/provision.json"
+        )
+        r = subprocess.run(["ssh", "-t", ssh, con_clave], capture_output=True, text=True)
+    else:
+        print("    sin contraseña, con nitr0s-alta")
     if r.returncode != 0:
         sys.exit(f"el alta falló en el servidor:\n{r.stderr.strip()}")
     try:

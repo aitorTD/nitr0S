@@ -113,6 +113,48 @@ install -m 0644 "$TLSDIR/ca.crt" /etc/nitr0s/ca.crt
 echo "certificado de la CA, legible, en /etc/nitr0s/ca.crt"
 echo "  para el firmware:  scp $(whoami)@$(hostname -I 2>/dev/null | awk '{print $1}'):/etc/nitr0s/ca.crt firmware/esp32/nitr0s/main/ca-de-casa.pem"
 
+# --- El alta de aparatos sin contraseña --------------------------------------
+#
+# El alta tiene que correr como `nitr0s`, porque la base de datos es suya, y eso
+# obligaba a teclear la contraseña de sudo cada vez que un aparato y el servidor
+# dejaban de reconocerse. Pedido por el autor el 19-12-2026: «quita el sudo».
+#
+# Lo que se abre NO es la base de datos. Ahí dentro están los secretos de todos
+# los aparatos y el alta solo necesita escribir uno, así que dar permiso de
+# lectura sobre el fichero sería pagar de más por algo que no se necesita. Lo
+# que se abre es UN COMANDO, nitr0s-alta, que acepta un argumento y comprueba
+# que son dígitos.
+#
+# Por eso la regla no lleva comodines, y es importante que no los lleve: un
+# comodín sobre `nitr0sd` habría dejado pasar cualquier otra bandera —otro -db,
+# otro -provision-out, levantar un servidor— y eso no es un permiso acotado,
+# es el usuario `nitr0s` entero. Aquí quien valida los argumentos es el guion.
+#
+# LO QUE ESTO CONCEDE, dicho sin adornos: quien pueda entrar por ssh como este
+# usuario podrá dar de alta un aparato sin saber la contraseña. No podrá leer
+# los secretos que ya hay, ni borrarlos, ni tocar nada más. Si eso no se quiere,
+# se borra /etc/sudoers.d/nitr0s-alta y todo vuelve a pedir contraseña; el guion
+# de aprovisionar lo intenta sin contraseña y, si no puede, la pide.
+install -m 0755 nitr0s-alta /usr/local/sbin/nitr0s-alta
+
+QUIEN="${SUDO_USER:-}"
+if [ -n "$QUIEN" ] && [ "$QUIEN" != "root" ]; then
+    # visudo -cf comprueba la sintaxis ANTES de dejar el fichero en su sitio: un
+    # sudoers con una errata deja la máquina sin sudo, y esta máquina está al
+    # otro lado de la casa.
+    REGLA="$(mktemp)"
+    printf '%s ALL=(nitr0s) NOPASSWD: /usr/local/sbin/nitr0s-alta\n' "$QUIEN" > "$REGLA"
+    if visudo -cf "$REGLA" >/dev/null 2>&1; then
+        install -m 0440 "$REGLA" /etc/sudoers.d/nitr0s-alta
+        echo "alta de aparatos sin contraseña para «$QUIEN» (solo nitr0s-alta)"
+    else
+        echo "OJO: la regla de sudoers no pasa visudo; no la instalo" >&2
+    fi
+    rm -f "$REGLA"
+else
+    echo "sin SUDO_USER: no instalo la regla de sudoers del alta"
+fi
+
 install -m 0644 nitr0sd.service /etc/systemd/system/nitr0sd.service
 
 systemctl daemon-reload
