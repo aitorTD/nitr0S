@@ -111,9 +111,35 @@ static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
     if (!out) return N0_ERR_ARG;
     const n0_contabilidad_t *k = sueno_contabilidad();
     if (k->fallos_sinc_seguidos >= N0_FALLOS_ANTES_DE_ESPERA) *out = N0_SYNC_FALLANDO;
-    else if (S.ciclos_ok == 0) *out = N0_SYNC_NUNCA;
+    // «NUNCA» MIRA LA CONTABILIDAD, NO `ciclos_ok`.
+    //
+    // `ciclos_ok` vive en la RAM del programa y el aparato reinicia cada vez
+    // que despierta del sueño profundo, así que valía cero casi siempre: el
+    // tablero ponía «SIN SINCRONIZAR» al encender aunque se hubiera puesto al
+    // día dos minutos antes. Es exactamente lo que se veía en la pantalla, y
+    // no era que no sincronizara: era que no se acordaba.
+    else if (k->ultima_sinc_s == 0 && S.ciclos_ok == 0) *out = N0_SYNC_NUNCA;
     else if (S.sinc.enviado_bytes < S.al.n) *out = N0_SYNC_PENDIENTE;
     else *out = N0_SYNC_AL_DIA;
+    return N0_OK;
+}
+
+static n0_err_t sv_tablero_hora(n0_ctx_t *c, n0_tablero_hora_t *out) {
+    if (!(c->capacidades & N0_CAP_TIME_STATUS)) return N0_ERR_SIN_CAP;
+    if (!out) return N0_ERR_ARG;
+    reloj_texto_tablero(out->hora, (int)sizeof(out->hora), out->fecha,
+                        (int)sizeof(out->fecha));
+    out->sinc_min = -1;
+    const n0_contabilidad_t *k = sueno_contabilidad();
+    int64_t ahora = reloj_ahora_s();
+    // Hacen falta las dos: la hora de entonces y la de ahora. Y la resta tiene
+    // que salir positiva —un reloj que se ajusta hacia atrás a mitad de camino
+    // dejaría un «hace -3 min», que no es un dato, es un fallo a la vista.
+    if (k->ultima_sinc_s > 0 && ahora > 0 && ahora >= k->ultima_sinc_s) {
+        int64_t min = (ahora - k->ultima_sinc_s) / 60;
+        if (min > 0x7fffffff) min = 0x7fffffff;
+        out->sinc_min = (int32_t)min;
+    }
     return N0_OK;
 }
 
@@ -263,6 +289,13 @@ static bool sincronizar_ahora(void) {
         if (ok) {
             S.ciclos_ok++;
             ajustes_fijar_marca(S.sinc.enviado_bytes);
+            // CUÁNDO fue, a la memoria RTC, para que el tablero pueda decirlo
+            // después de dormir. Se apunta la hora de pared y no el monótono
+            // porque el monótono se pone a cero en cada despertar: una resta
+            // sobre él daría «hace 4 segundos» recién encendido el aparato.
+            // Si no hay hora fiable se queda a 0 y el tablero no dice cuándo,
+            // que es lo honrado: sin reloj no hay «hace cuánto».
+            sueno_contabilidad()->ultima_sinc_s = reloj_ahora_s();
         }
         // Lo que haya bajado el servidor ya está en el registro en RAM; a la
         // flash va ahora, antes de apagar nada.
@@ -922,6 +955,7 @@ void app_main(void) {
     S.sv.bateria = sv_bateria;
     S.sv.diag = sv_diag;
     S.sv.reloj_estado = reloj_servicio_estado;
+    S.sv.tablero_hora = sv_tablero_hora;
     S.sv.sync_estado = sv_sync_estado;
     S.sv.sync_forzar = sv_sync_forzar;
     S.sv.pantalla_calibrar = sv_pantalla_calibrar;

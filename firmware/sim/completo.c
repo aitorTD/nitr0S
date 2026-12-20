@@ -61,6 +61,9 @@ static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
 // árbitro puede decir que no.
 static n0_err_t sv_sync_forzar(n0_ctx_t *c, ...) { (void)c; return N0_ERR_SIN_CAP; }
 
+// Cuándo fue la última sincronización buena, para el pie del tablero.
+static time_t g_ultima_sinc;
+
 static n0_err_t sync_forzar_real(n0_ctx_t *c) {
     if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
     if (!n0_arbitro_puede_sincronizar(&SIS.arb)) {
@@ -78,6 +81,36 @@ static n0_err_t sync_forzar_real(n0_ctx_t *c) {
            n0_sinc_str(r), SIS.sinc.ultimo_http, SIS.al.fus.n);
     if (r != N0_SINC_OK) return N0_ERR_ESTADO;
     SIS.ciclos_ok++;
+    g_ultima_sinc = time(NULL);
+    return N0_OK;
+}
+
+// La hora del tablero, igual que en el aparato pero con el reloj del
+// anfitrión. Está aquí y no en el núcleo por lo mismo que allí: una fecha en
+// español necesita un calendario y un huso, y el núcleo no incluye <time.h>.
+//
+// Si esto no existiera, el simulador enseñaría "--:--" y «SIN SINCRONIZAR»
+// mientras el aparato enseña la hora, y entonces mirar el simulador dejaría de
+// servir para saber qué se ve en la pantalla, que es para lo que está.
+static const char *DIAS[7] = {"Domingo", "Lunes",   "Martes", "Miércoles",
+                              "Jueves",  "Viernes", "Sábado"};
+static const char *MESES_ES[12] = {"ene", "feb", "mar", "abr", "may", "jun",
+                                   "jul", "ago", "sep", "oct", "nov", "dic"};
+
+static n0_err_t tablero_hora_real(n0_ctx_t *c, n0_tablero_hora_t *out) {
+    if (!(c->capacidades & N0_CAP_TIME_STATUS)) return N0_ERR_SIN_CAP;
+    if (!out) return N0_ERR_ARG;
+    out->hora[0] = out->fecha[0] = 0;
+    out->sinc_min = -1;
+    time_t ahora = time(NULL);
+    struct tm t;
+    if (localtime_r(&ahora, &t)) {
+        snprintf(out->hora, sizeof(out->hora), "%02d:%02d", t.tm_hour, t.tm_min);
+        snprintf(out->fecha, sizeof(out->fecha), "%s, %d %s %d", DIAS[t.tm_wday],
+                 t.tm_mday, MESES_ES[t.tm_mon], t.tm_year + 1900);
+    }
+    if (g_ultima_sinc > 0 && ahora >= g_ultima_sinc)
+        out->sinc_min = (int32_t)((ahora - g_ultima_sinc) / 60);
     return N0_OK;
 }
 
@@ -112,6 +145,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     sv = N0_SERVICIOS_ALMACEN;
     sv.sync_forzar = sync_forzar_real;
     sv.sync_estado = sync_estado_real;
+    sv.tablero_hora = tablero_hora_real;
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.diag = ALMACEN_FALSO.diag;
     sv.libros_n = ALMACEN_FALSO.libros_n;

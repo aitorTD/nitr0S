@@ -76,6 +76,14 @@ typedef struct {
     uint32_t movimiento_en_ventana;
     uint64_t ventana_desde_us;
     uint32_t fallos_sinc_seguidos;
+    // Segundos Unix de la última sincronización buena, 0 si ninguna. Vive aquí
+    // y no en la RAM del programa porque tiene que sobrevivir al sueño: el
+    // aparato se duerme a los pocos segundos y, si esto se perdiera, el
+    // tablero diría «sin sincronizar» cada vez que se enciende aunque acabe de
+    // ponerse al día. En NVS tampoco: sería una escritura de flash por ciclo
+    // para un dato que no importa después de un corte de corriente, que es
+    // justo cuando la hora de pared también deja de ser fiable.
+    int64_t ultima_sinc_s;
 } n0_contabilidad_t;
 
 typedef struct {

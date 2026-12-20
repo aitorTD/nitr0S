@@ -143,3 +143,30 @@ void reloj_formato_instante(int64_t s, char *buf, int cap) {
                  tc.tm_hour, tc.tm_min);
     }
 }
+
+// --- La hora del tablero -----------------------------------------------------
+
+static const char *DIAS[7] = {"Domingo", "Lunes",   "Martes", "Miércoles",
+                              "Jueves",  "Viernes", "Sábado"};
+static const char *MESES_ES[12] = {"ene", "feb", "mar", "abr", "may", "jun",
+                                   "jul", "ago", "sep", "oct", "nov", "dic"};
+
+void reloj_texto_tablero(char *hora, int n_hora, char *fecha, int n_fecha) {
+    if (hora && n_hora > 0) hora[0] = 0;
+    if (fecha && n_fecha > 0) fecha[0] = 0;
+    // VACÍO Y NO "--:--". Quien dibuja la ausencia de un dato es el
+    // renderizador, que ya tiene su hueco marcado; si lo rellenáramos aquí, el
+    // día que se quiera cambiar ese dibujo habría que cambiarlo en dos sitios.
+    if (!g_puesta) return;
+
+    time_t ahora = (time_t)reloj_ahora_s();
+    if (ahora <= 0) return;
+    struct tm t;
+    if (!localtime_r(&ahora, &t)) return;
+    if (t.tm_wday < 0 || t.tm_wday > 6 || t.tm_mon < 0 || t.tm_mon > 11) return;
+
+    if (hora && n_hora > 0) snprintf(hora, (size_t)n_hora, "%02d:%02d", t.tm_hour, t.tm_min);
+    if (fecha && n_fecha > 0)
+        snprintf(fecha, (size_t)n_fecha, "%s, %d %s %d", DIAS[t.tm_wday], t.tm_mday,
+                 MESES_ES[t.tm_mon], t.tm_year + 1900);
+}

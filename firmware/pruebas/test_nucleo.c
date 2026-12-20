@@ -1716,6 +1716,109 @@ static void test_la_rejilla_de_inicio_se_mueve_en_cruz(void) {
     }
 }
 
+// EL TABLERO DICE LA HORA Y CUÁNDO SE SINCRONIZÓ.
+//
+// Esta prueba existe porque durante meses no lo decía: el aparato tenía la
+// hora puesta desde la primera sincronización y la pantalla de inicio seguía
+// enseñando "--:--" y "SIN SINCRONIZAR", porque nadie había conectado los
+// datos con el tablero. Un hueco marcado es honrado cuando de verdad falta el
+// dato; con el dato delante es un fallo.
+static n0_tablero_hora_t g_hora_falsa;
+static n0_sync_estado_t g_sync_falso;
+static n0_err_t tablero_hora_falso(n0_ctx_t *c, n0_tablero_hora_t *out) {
+    (void)c;
+    *out = g_hora_falsa;
+    return N0_OK;
+}
+static n0_err_t sync_estado_falso(n0_ctx_t *c, n0_sync_estado_t *out) {
+    (void)c;
+    *out = g_sync_falso;
+    return N0_OK;
+}
+
+// El tablero de la vista que está en pantalla, o NULL.
+static const n0_nodo_t *tablero_de(const n0_vista_t *v, const n0_nodo_t **reloj) {
+    const n0_nodo_t *t = NULL;
+    if (reloj) *reloj = NULL;
+    for (int i = 0; i < v->n; i++) {
+        if (v->nodos[i].tipo == N0_NODO_TABLERO) t = &v->nodos[i];
+        if (reloj && v->nodos[i].tipo == N0_NODO_RELOJ) *reloj = &v->nodos[i];
+    }
+    return t;
+}
+
+static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
+    static n0_servicios_t sv;
+    memset(&sv, 0, sizeof(sv));
+    sv.tablero_hora = tablero_hora_falso;
+    sv.sync_estado = sync_estado_falso;
+
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    n0_lienzo_t lz;
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+
+    // 1. Con hora y recién sincronizado.
+    snprintf(g_hora_falsa.hora, sizeof(g_hora_falsa.hora), "20:32");
+    snprintf(g_hora_falsa.fecha, sizeof(g_hora_falsa.fecha), "Sábado, 20 dic 2026");
+    g_hora_falsa.sinc_min = 3;
+    g_sync_falso = N0_SYNC_AL_DIA;
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    const n0_nodo_t *reloj = NULL;
+    const n0_nodo_t *t = tablero_de(n0_ultima_vista(), &reloj);
+    COMPRUEBA(t && reloj, "el inicio no trae tablero y reloj");
+    COMPRUEBA(reloj->a && strcmp(reloj->a, "20:32") == 0,
+              "el reloj del tablero pone \"%s\"", reloj->a ? reloj->a : "(nada)");
+    COMPRUEBA(reloj->c && strstr(reloj->c, "dic") != NULL,
+              "la fecha del tablero pone \"%s\"", reloj->c ? reloj->c : "(nada)");
+    COMPRUEBA(t->d && strstr(t->d, "AL DÍA") && strstr(t->d, "3 MIN"),
+              "el pie pone \"%s\" y tenía que decir al día y hace 3 min",
+              t->d ? t->d : "(nada)");
+
+    // 2. Lo que se veía en el aparato: sincronizado hace un minuto pero el
+    //    estado dice NUNCA. El pie se queda en el hueco marcado y NO inventa
+    //    un «al día» que nadie ha afirmado.
+    g_sync_falso = N0_SYNC_NUNCA;
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    t = tablero_de(n0_ultima_vista(), NULL);
+    COMPRUEBA(t && t->d == NULL, "con NUNCA el pie tenía que quedar vacío y pone \"%s\"",
+              (t && t->d) ? t->d : "(nada)");
+
+    // 3. Fallando: se dice que falla y NO se añade el «hace cuánto», que
+    //    hablaría de la última buena y se leería como si acabara de ir bien.
+    g_sync_falso = N0_SYNC_FALLANDO;
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    t = tablero_de(n0_ultima_vista(), NULL);
+    COMPRUEBA(t && t->d && strstr(t->d, "FALLA") && !strstr(t->d, "HACE"),
+              "fallando el pie pone \"%s\"", (t && t->d) ? t->d : "(nada)");
+
+    // 4. Las escalas del «hace cuánto». La de días salta a las 48 h para que
+    //    nunca salga «HACE 1 DÍAS».
+    g_sync_falso = N0_SYNC_AL_DIA;
+    const struct { int32_t min; const char *dice; } CASOS[] = {
+        {0, "AHORA MISMO"}, {1, "HACE 1 MIN"}, {59, "HACE 59 MIN"},
+        {60, "HACE 1 H"},   {47 * 60, "HACE 47 H"}, {48 * 60, "HACE 2 DÍAS"},
+    };
+    for (size_t i = 0; i < sizeof(CASOS) / sizeof(CASOS[0]); i++) {
+        g_hora_falsa.sinc_min = CASOS[i].min;
+        n0_pintar(&l, &lz, n0_maquetas[0]);
+        t = tablero_de(n0_ultima_vista(), NULL);
+        COMPRUEBA(t && t->d && strstr(t->d, CASOS[i].dice),
+                  "con %d min el pie pone \"%s\" y esperaba \"%s\"", (int)CASOS[i].min,
+                  (t && t->d) ? t->d : "(nada)", CASOS[i].dice);
+    }
+
+    // 5. SIN EL SERVICIO todo vuelve a ser hueco marcado. Es lo que pasa en el
+    //    navegador, que no tiene reloj de aparato, y tiene que seguir pintando.
+    memset(&sv, 0, sizeof(sv));
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    t = tablero_de(n0_ultima_vista(), &reloj);
+    COMPRUEBA(t && reloj && reloj->a == NULL && t->d == NULL,
+              "sin servicio el tablero tenía que quedarse sin hora y sin pie");
+}
+
 // El dibujo de la pila dice cuánto queda. Antes se pintaba llena en cuanto
 // hubiera cualquier lectura, así que un 12% salía con la pila a tope.
 static int tinta_de_la_pila(int16_t nivel) {
@@ -1828,6 +1931,7 @@ int main(void) {
     test_teclado_cierra_y_cancela();
     test_la_barra_ensena_lo_que_hace_mantener();
     test_la_rejilla_de_inicio_se_mueve_en_cruz();
+    test_el_tablero_dice_la_hora_y_la_sincronizacion();
     test_la_pila_dibuja_lo_que_queda();
     test_en_una_lista_derecha_es_bajar();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);

@@ -379,14 +379,19 @@ static void vista_error(n0_vista_t *v, const char *codigo, const char *app, cons
 static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     n0_vista_init(v);
     // EL TABLERO. Todo lo que no se sabe va a NULL y el renderizador lo pinta
-    // como hueco marcado. Hoy no se sabe casi nada, y es la verdad:
+    // como hueco marcado. Lo que falta hoy, y es la verdad:
     //
-    //   hora     el aparato SÍ la tiene, pero los servicios no la exponen:
-    //            reloj_estado solo dice si es fiable, no qué hora es.
     //   tiempo   no existe en ninguna parte del proyecto, ni aquí ni en el
-    //            servidor. Hace falta la cadena entera.
+    //            servidor. Hace falta la cadena entera: de dónde se saca, cómo
+    //            llega al aparato y dónde se guarda mientras tanto.
     //   agenda   las tareas existen, pero son de su app: el inicio no tiene
     //            vista cruzada y hace falta un servicio que la dé.
+    //
+    // LA HORA Y EL PIE SÍ SE SABEN, desde que existe `tablero_hora`. Antes
+    // iban a NULL con una nota que decía que el aparato tenía la hora pero no
+    // la exponía, y eso era exactamente el fallo: un aparato en hora enseñando
+    // "--:--" no se lee como «falta un servicio», se lee como que el reloj no
+    // funciona.
     //
     // LA BATERÍA SÍ SE SABE. El servicio la lee del medidor del I2C; si no
     // contesta, devuelve error y aquí se queda en NULL, que es lo que el
@@ -407,9 +412,61 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         }
     }
 
-    int16_t t = n0_tablero(v, "nitr0S", NULL, bat, NULL);
+    // LA HORA, LA FECHA Y EL PIE. Los tres salen del mismo servicio porque son
+    // la misma lectura del reloj: preguntar la hora dos veces podría dar las
+    // 23:59 arriba y el día de mañana abajo.
+    static n0_tablero_hora_t h;
+    static char pie_buf[56];
+    const char *hora = NULL, *fecha = NULL, *pie = NULL;
+    h.hora[0] = h.fecha[0] = 0;
+    h.sinc_min = -1;
+    if (l->sv && l->sv->tablero_hora && l->sv->tablero_hora(&l->propio, &h) == N0_OK) {
+        if (h.hora[0]) hora = h.hora;
+        if (h.fecha[0]) fecha = h.fecha;
+    }
+
+    // El pie junta DOS datos: en qué estado está la sincronización, que lo
+    // dice sync_estado, y cuándo fue la última, que lo dice tablero_hora. Sin
+    // el segundo el pie es un adjetivo sin fecha —«al día» desde cuándo—, y
+    // sin el primero son unos minutos sin decir de qué.
+    n0_sync_estado_t se = N0_SYNC_NUNCA;
+    if (l->sv && l->sv->sync_estado && l->sv->sync_estado(&l->propio, &se) == N0_OK) {
+        const char *que = NULL;
+        switch (se) {
+            case N0_SYNC_AL_DIA:     que = "AL DÍA"; break;
+            case N0_SYNC_PENDIENTE:  que = "SIN ENVIAR"; break;
+            case N0_SYNC_FALLANDO:   que = "FALLA LA SINCRONIZACIÓN"; break;
+            // NUNCA se queda en NULL: el hueco marcado del renderizador ya
+            // dice «SIN SINCRONIZAR», y repetirlo aquí sería escribir el mismo
+            // texto en dos sitios para que digan lo mismo.
+            case N0_SYNC_NUNCA:      break;
+        }
+        if (que) {
+            char cuando[24];
+            // Escalas redondas y no la cuenta exacta: en un tablero que se mira
+            // de reojo «hace 2 h» dice lo mismo que «hace 127 min» y se lee de
+            // un vistazo. El salto a días está en 48 h y no en 24 para que
+            // nunca salga «HACE 1 DÍAS».
+            cuando[0] = 0;
+            if (h.sinc_min == 0)
+                snprintf(cuando, sizeof(cuando), "AHORA MISMO");
+            else if (h.sinc_min > 0 && h.sinc_min < 60)
+                snprintf(cuando, sizeof(cuando), "HACE %d MIN", (int)h.sinc_min);
+            else if (h.sinc_min >= 60 && h.sinc_min < 48 * 60)
+                snprintf(cuando, sizeof(cuando), "HACE %d H", (int)(h.sinc_min / 60));
+            else if (h.sinc_min >= 48 * 60)
+                snprintf(cuando, sizeof(cuando), "HACE %d DÍAS", (int)(h.sinc_min / 1440));
+            if (cuando[0] && se != N0_SYNC_FALLANDO)
+                snprintf(pie_buf, sizeof(pie_buf), "%s · %s", que, cuando);
+            else
+                snprintf(pie_buf, sizeof(pie_buf), "%s", que);
+            pie = pie_buf;
+        }
+    }
+
+    int16_t t = n0_tablero(v, "nitr0S", NULL, bat, pie);
     n0_tablero_nivel(v, t, nivel, cargando);
-    n0_reloj_vista(v, t, NULL, NULL, NULL);
+    n0_reloj_vista(v, t, hora, NULL, fecha);
     n0_tiempo(v, t, NULL, NULL);
     n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
 

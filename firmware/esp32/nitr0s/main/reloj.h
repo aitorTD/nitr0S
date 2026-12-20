@@ -57,4 +57,15 @@ n0_err_t reloj_servicio_estado(n0_ctx_t *c, n0_reloj_estado_t *out);
 // instala con n0_almacen_formato_instante().
 void reloj_formato_instante(int64_t s, char *buf, int cap);
 
+// La hora y la fecha del tablero de inicio, ya escritas: "20:32" y
+// "Sábado, 20 dic 2026". Sin hora fiable las deja VACÍAS, que es lo que el
+// tablero lee como «no lo sé».
+//
+// Está aquí y no en el núcleo porque una fecha en español necesita un
+// calendario y un huso, y el núcleo no incluye <time.h> en ninguna parte. Los
+// nombres de los días y de los meses van a mano y no con strftime porque
+// strftime depende de la localización, y en un firmware la localización es C:
+// saldría «Saturday».
+void reloj_texto_tablero(char *hora, int n_hora, char *fecha, int n_fecha);
+
 #endif

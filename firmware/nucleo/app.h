@@ -183,6 +183,29 @@ typedef struct n0_ctx n0_ctx_t;
 typedef enum { N0_SYNC_NUNCA = 0, N0_SYNC_AL_DIA, N0_SYNC_PENDIENTE, N0_SYNC_FALLANDO } n0_sync_estado_t;
 typedef enum { N0_RELOJ_FIABLE = 0, N0_RELOJ_DUDOSO } n0_reloj_estado_t;
 
+// Lo que el tablero de inicio necesita para pintar su cabecera y su pie, y que
+// no da ningún otro servicio: `reloj_estado` dice SI la hora vale, no cuál es,
+// y `sync_estado` dice en qué estado está la sincronización, no cuándo fue.
+//
+// POR QUÉ LA HORA VA ESCRITA Y LO DE LA SINCRONIZACIÓN EN MINUTOS. El núcleo
+// no sabe de husos ni de calendarios a propósito: no incluye <time.h> en
+// ninguna parte, igual que pasa con n0_almacen_formato_instante(). Una fecha
+// en español necesita un calendario y un huso, así que la escribe la
+// plataforma; «hace tres minutos» es una resta y una cadena, así que eso lo
+// hace el núcleo y se dice igual en el aparato, en el simulador y en el
+// navegador.
+//
+// Una cadena VACÍA es «no lo sé», y el tablero pinta su hueco marcado. Aquí no
+// se rellena con "--:--": quien decide cómo se dibuja la ausencia de un dato
+// es el renderizador, no el reloj.
+typedef struct {
+    char hora[8];      // "20:32"
+    char fecha[40];    // "Sábado, 20 dic 2026"
+    // Minutos desde la última sincronización buena. -1 es «ninguna que yo
+    // sepa», que no es lo mismo que 0: cero son los primeros sesenta segundos.
+    int32_t sinc_min;
+} n0_tablero_hora_t;
+
 // La identidad de una entidad es el par (creador, seq) de 16 bytes. La app lo
 // trata como opaco: lo recibe al iterar y lo devuelve al escribir.
 typedef struct {
@@ -229,6 +252,11 @@ typedef struct {
     // cable, y quien pinta la pila necesita los dos a la vez o pinta mentiras.
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv, bool *cargando);
     n0_err_t (*reloj_estado)(n0_ctx_t *, n0_reloj_estado_t *out);
+    // La hora de pared escrita y cuánto hace de la última sincronización. Lo
+    // pide el shell para su tablero; una app normal no lo necesita, y quien no
+    // lo tenga lo deja NULO: el tablero pinta entonces sus huecos marcados,
+    // que es lo que hizo durante meses con el aparato en hora.
+    n0_err_t (*tablero_hora)(n0_ctx_t *, n0_tablero_hora_t *out);
     n0_err_t (*diag)(n0_ctx_t *, const char **ultimo_fallo, uint32_t *reinicios);
     // Calibrar la pantalla: descargar la tinta residual que deja ver
     // resquicios de lo anterior. Solo lo tiene el aparato de verdad; en el
