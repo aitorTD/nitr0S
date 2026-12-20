@@ -528,7 +528,28 @@ func (s *Servidor) emitir(a ctxAgente, rec recurso, kind opfmt.OpKind, e opfmt.E
 	if a.AuthorID == 0 {
 		return errors.New("un agente sin identificador no puede escribir")
 	}
-	lam, err := s.db.NextLamport(a.AuthorID)
+	// EL LAMPORT SALE DEL CONTADOR DEL SERVIDOR, NO DEL DEL AGENTE.
+	//
+	// Esto pedía `NextLamport(a.AuthorID)`, o sea que cada agente llevaba su
+	// propia secuencia. Y la marca de agua del sobre de sincronización es UN
+	// escalar: solo puede describir UNA secuencia. Así que la consulta que
+	// alimenta al aparato —store.OpsDeSalida— no tenía forma de incluirlas, y lo
+	// que escribía un agente se guardaba en la Pi, la consola lo enseñaba, y al
+	// aparato no llegaba NUNCA. Crear, editar y borrar por la API no hacían nada
+	// de la Pi para afuera: ni un error, ni un aviso.
+	//
+	// Con el contador del servidor, toda la cadena de salida —consola y
+	// agentes— comparte una sola secuencia creciente, y entonces «mándame lo que
+	// haya por encima de N» vuelve a significar algo.
+	//
+	// EL `author_id` NO SE TOCA, y esto es lo importante: sigue siendo el del
+	// agente. Es el registro de autoría, y de ahí saca store.Auditoria el nombre
+	// de quién escribió cada cosa. Cambiarlo dejaba los apuntes sin dueño, que
+	// es justo lo contrario de «lo escribió Instinct sigue siendo cierto dentro
+	// de un año». Que el agente no tenga secuencia propia no le quita identidad:
+	// el brief lo dice en su tabla de principales, un agente es un PRINCIPAL de
+	// autenticación, no un PAR de replicación.
+	lam, err := s.db.NextLamport(s.cfg.ServerID)
 	if err != nil {
 		return err
 	}

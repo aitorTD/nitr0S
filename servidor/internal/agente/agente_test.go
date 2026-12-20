@@ -785,3 +785,91 @@ func TestSaludCuentaTodasLasRutasQueSeRegistran(t *testing.T) {
 		}
 	}
 }
+
+// LO QUE ESCRIBE UN AGENTE TIENE QUE SALIR HACIA EL APARATO.
+//
+// Esta prueba existe porque durante semanas no salía. El agente escribía con su
+// propio author_id, o sea en una secuencia de lamport aparte, y la consulta que
+// alimenta la sincronización solo mira la cadena del servidor —no puede mirar
+// otra, porque la marca de agua del sobre es UN escalar—. Así que crear, editar
+// y borrar por la API funcionaban de la Pi para adentro y de la Pi para afuera
+// no hacían nada: ni un error, ni un aviso, simplemente no llegaban.
+//
+// Se comprueba por donde se rompía, que es la consulta de salida, y no solo por
+// el 201 de la respuesta: el 201 ya salía bien cuando el fallo estaba vivo.
+func TestLoQueEscribeUnAgenteEntraEnLaCadenaDeSalida(t *testing.T) {
+	f := nuevo(t)
+
+	// PRIMERO UNA OPERACIÓN DE LA CONSOLA, que es lo que hace que esta prueba
+	// sirva de algo. La consola saca su lamport del contador del servidor; si
+	// el agente sacara el suyo de otro contador, las dos empezarían en 1 y la
+	// cadena de salida tendría números repetidos. Sin esta operación de por
+	// medio, un agente solo en una base vacía da 1, 2, 3... y parece correcto
+	// aunque el contador esté mal.
+	lam, err := f.db.NextLamport(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.PutOps([]opfmt.Op{{
+		Schema: opfmt.SchemaVersion, Kind: opfmt.OpCreate,
+		AuthorID: 1, AuthorKind: opfmt.AuthorConsole, Lamport: lam,
+		EntityType: 1, Entity: opfmt.EntityID{CreatorID: 1, CreatorSeq: 1},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	creado := f.ok("POST", "/v1/agente/items", `{"texto":"pilas AAA"}`)
+	clave, _ := creado["clave"].(string)
+	if clave == "" {
+		t.Fatalf("sin clave en la respuesta: %v", creado)
+	}
+	f.ok("PATCH", "/v1/agente/items/"+clave, `{"texto":"pilas AA"}`)
+	f.ok("DELETE", "/v1/agente/items/"+clave, "")
+
+	ops, err := f.db.OpsDeSalida(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Crear, cambiar el texto dos veces (la creación mete el suyo) y borrar.
+	if len(ops) < 4 {
+		t.Fatalf("la cadena de salida lleva %d operaciones y tenían que ser 4 o más: "+
+			"lo que escribe el agente no está saliendo", len(ops))
+	}
+	var deAgente int
+	for _, op := range ops {
+		if op.AuthorKind != opfmt.AuthorAgent {
+			continue // la de la consola que hemos metido a mano
+		}
+		// El author_id sigue siendo el del AGENTE: es el registro de autoría y
+		// de ahí saca la auditoría de quién fue. Lo que cambió es de qué
+		// contador sale el lamport, no quién firma.
+		if op.AuthorID != f.id {
+			t.Errorf("la operación va con author_id %d y la escribió el agente %d", op.AuthorID, f.id)
+		}
+		deAgente++
+	}
+	if deAgente == 0 {
+		t.Fatal("ninguna operación del agente en la cadena de salida")
+	}
+
+	// Y los lamport tienen que ser estrictamente crecientes y sin repetir: es lo
+	// que hace que «mándame lo que haya por encima de N» signifique algo.
+	for i := 1; i < len(ops); i++ {
+		if ops[i].Lamport <= ops[i-1].Lamport {
+			t.Fatalf("lamport %d después de %d: la cadena no avanza",
+				ops[i].Lamport, ops[i-1].Lamport)
+		}
+	}
+
+	// La entidad sigue siendo DEL AGENTE aunque la operación sea del servidor:
+	// es lo que mantiene cierto «lo escribió Instinct».
+	var vistaDelAgente bool
+	for _, op := range ops {
+		if op.AuthorKind == opfmt.AuthorAgent && op.Entity.CreatorID == f.id {
+			vistaDelAgente = true
+		}
+	}
+	if !vistaDelAgente {
+		t.Errorf("ninguna entidad de la cadena tiene al agente %d de creador", f.id)
+	}
+}

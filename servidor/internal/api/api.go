@@ -292,7 +292,7 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	// la marca de agua del flujo DEL RECEPTOR que el remitente dice tener: lo
 	// contrario no serviría de nada, porque nadie necesita que le cuenten su
 	// propio registro.
-	pendientes, err := s.db.OpsSince(s.cfg.ServerID, env.AckedThrough)
+	pendientes, err := s.db.OpsDeSalida(env.AckedThrough)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
 		return
@@ -320,7 +320,7 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	// lleva longitud, así que una respuesta que no quepa en el buffer del
 	// aparato no se detecta, se corta, y el HMAC deja de cuadrar. Lo que sobre
 	// se lo lleva en el ciclo siguiente, que es para lo que está la marca de
-	// agua: el aparato dirá hasta dónde recibió y OpsSince seguirá por ahí.
+	// agua: el aparato dirá hasta dónde recibió y OpsDeSalida seguirá por ahí.
 	out, metidas, err := wire.MarshalUpTo(resp, pendientes, secrets[0],
 		wire.MaxOpsPorRespuesta)
 	if err != nil {

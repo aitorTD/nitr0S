@@ -3,6 +3,8 @@ package store
 import (
 	"database/sql"
 	"fmt"
+
+	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 )
 
 // --- Pasos: migraciones de DATOS ----------------------------------------------
@@ -45,6 +47,86 @@ var pasos = []paso{
 			}
 			n, _ := res.RowsAffected()
 			return n, nil
+		},
+	},
+	{
+		// Las operaciones que ya escribió un agente llevaban un lamport sacado
+		// del contador DEL AGENTE, no del servidor, y por eso no salían hacia el
+		// aparato: la cadena de salida es una sola secuencia y las suyas estaban
+		// en otra. El arreglo está en agente.emitir(), pero solo vale para lo
+		// que se escriba a partir de ahora; lo que ya estaba escrito se quedaría
+		// fuera para siempre, que es justo el dato que el dueño creía guardado.
+		//
+		// Se les da un número nuevo POR ENCIMA del tope de la cadena, en su
+		// orden de siempre. Así entran, y además quedan por encima de la marca
+		// de agua del aparato, con lo que en la siguiente sincronización le
+		// llegan. Que es lo que tenía que haber pasado el día que se escribieron.
+		//
+		// NO SE TOCA EL author_id: es el registro de autoría y de ahí saca
+		// Auditoria() de quién fue cada apunte. Tampoco el creador de la entidad,
+		// así que no cambian ni las claves de la API ni de quién es cada cosa.
+		//
+		// Se renumeran UNA A UNA y no con un «+tope» de golpe porque con dos
+		// agentes un desplazamiento igual para todos les daría el mismo número a
+		// dos operaciones distintas, y entonces la cadena dejaría de ser
+		// estrictamente creciente.
+		nombre: "ops-de-agente-a-la-cadena-del-servidor",
+		hacer: func(tx *sql.Tx) (int64, error) {
+			// El tope de la cadena de salida tal como está hoy.
+			var tope sql.NullInt64
+			if err := tx.QueryRow(`SELECT MAX(lamport) FROM ops WHERE author_kind<>?`,
+				int(opfmt.AuthorDevice)).Scan(&tope); err != nil {
+				return 0, err
+			}
+			// Las de agente que están POR DEBAJO del tope son las que no pueden
+			// estar donde están. Se cogen en su orden original.
+			filas, err := tx.Query(`SELECT author_id,lamport FROM ops
+				WHERE author_kind=? AND lamport<=? ORDER BY author_id,lamport`,
+				int(opfmt.AuthorAgent), tope.Int64)
+			if err != nil {
+				return 0, err
+			}
+			type clave struct{ autor, lam int64 }
+			var mover []clave
+			for filas.Next() {
+				var c clave
+				if err := filas.Scan(&c.autor, &c.lam); err != nil {
+					filas.Close()
+					return 0, err
+				}
+				mover = append(mover, c)
+			}
+			filas.Close()
+			if err := filas.Err(); err != nil {
+				return 0, err
+			}
+			if len(mover) == 0 {
+				return 0, nil
+			}
+			siguiente := tope.Int64
+			for _, c := range mover {
+				siguiente++
+				if _, err := tx.Exec(`UPDATE ops SET lamport=? WHERE author_id=? AND lamport=?`,
+					siguiente, c.autor, c.lam); err != nil {
+					return 0, err
+				}
+			}
+			// Y el contador del servidor tiene que quedar por encima de lo que
+			// se acaba de meter, o la siguiente operación de la consola
+			// reutilizaría un número que ya está en la cadena.
+			var servidor sql.NullInt64
+			if err := tx.QueryRow(`SELECT author_id FROM ops WHERE author_kind=? LIMIT 1`,
+				int(opfmt.AuthorConsole)).Scan(&servidor); err != nil && err != sql.ErrNoRows {
+				return 0, err
+			}
+			if servidor.Valid {
+				if _, err := tx.Exec(`INSERT INTO counters (author_id,lamport) VALUES (?,?)
+					ON CONFLICT(author_id) DO UPDATE SET lamport=max(lamport,excluded.lamport)`,
+					servidor.Int64, siguiente); err != nil {
+					return 0, err
+				}
+			}
+			return int64(len(mover)), nil
 		},
 	},
 }

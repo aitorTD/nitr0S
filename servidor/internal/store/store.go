@@ -216,7 +216,8 @@ func scanOps(rows *sql.Rows) ([]opfmt.Op, error) {
 	return out, rows.Err()
 }
 
-// OpsSince devuelve las operaciones de un autor por encima de una marca de agua.
+// OpsDeSalida devuelve la cadena de salida del servidor por encima de una marca
+// de agua: lo que el aparato todavía no tiene.
 //
 // La marca de agua es UN escalar por par, así que todas las operaciones del lado
 // del servidor comparten una sola secuencia de lamport bajo el mismo author_id,
@@ -224,11 +225,31 @@ func scanOps(rows *sql.Rows) ([]opfmt.Op, error) {
 // tabla de principales del brief: aparato, humano y agente son PRINCIPALES de
 // autenticación, no PARES de replicación. Si el asistente fuese un par aparte,
 // una marca de agua escalar no podría describir su estado.
-func (d *DB) OpsSince(authorID, after uint64) ([]opfmt.Op, error) {
+//
+// QUÉ ENTRA Y POR QUÉ NO SE FILTRA POR author_id.
+//
+// Esto filtraba por `author_id = ServerID`, y por eso lo que escribía un agente
+// —que lleva SU author_id, porque es su registro de autoría y de ahí sale la
+// auditoría— no salía nunca hacia el aparato. Se guardaba en la Pi, la consola
+// lo enseñaba, y crear, editar y borrar por la API no hacían nada de la Pi para
+// afuera. Ni un error: simplemente no estaban en esta consulta.
+//
+// Lo que define la cadena de salida no es quién firma, es DE QUÉ CONTADOR sale
+// el lamport. Consola y agentes sacan el suyo del contador del servidor —ver
+// agente.emitir()—, así que forman una sola secuencia creciente y «por encima
+// de N» significa algo. Lo que se excluye es lo que escribió un APARATO, que
+// tiene su propio contador y además no hace falta: nadie necesita que le
+// cuenten su propio registro.
+//
+// LÍMITE CONOCIDO: con un segundo aparato, lo que escriba uno no le llegaría al
+// otro, porque esto excluye todo lo de clase aparato. Hoy hay uno. El día que
+// haya dos hace falta un número de cadena propio en el sobre, y eso es cambiar
+// el formato, el servidor y el firmware a la vez.
+func (d *DB) OpsDeSalida(after uint64) ([]opfmt.Op, error) {
 	rows, err := d.sql.Query(`SELECT author_id,lamport,author_kind,kind,entity_creator,
 		entity_seq,entity_type,field_id,field_version,wall_clock,value
-		FROM ops WHERE author_id=? AND lamport>? ORDER BY lamport`,
-		int64(authorID), int64(after))
+		FROM ops WHERE author_kind<>? AND lamport>? ORDER BY lamport`,
+		int(opfmt.AuthorDevice), int64(after))
 	if err != nil {
 		return nil, err
 	}
