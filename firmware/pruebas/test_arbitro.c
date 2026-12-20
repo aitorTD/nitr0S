@@ -162,6 +162,93 @@ static void test_suelo_de_bateria_y_espera(void) {
     COMPRUEBA(n0_arbitro_puede_sincronizar(&a), "y se vuelve a sincronizar");
 }
 
+// --- El techo de inactividad y el absoluto -----------------------------------
+//
+// El 20-12-2026 el techo pasó a ser DE INACTIVIDAD: lo reinicia cada pulsación.
+// Eso arregla un aparato que se dormía a mitad de escribir una palabra, y abre
+// la puerta a un aparato que no se duerme nunca, que es el fallo que este
+// fichero existe para impedir. Lo que la cierra es el techo absoluto, y estas
+// dos pruebas son las que dicen que sigue cerrada.
+static void test_pulsar_aplaza_el_techo(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+    n0_cerrojo_pedir(&a, "entrada", 10000);
+
+    // Casi en el techo, se pulsa, y el reloj vuelve a empezar.
+    avanzar_ms(N0_TECHO_DESPERTAR_MS - 1000);
+    n0_arbitro_actividad(&a);
+    n0_cerrojo_pedir(&a, "entrada", 10000);
+    avanzar_ms(2000);
+    n0_decision_t d = n0_arbitro_evaluar(&a);
+    COMPRUEBA(d == N0_SEGUIR, "pulsar aplaza el techo, salió %s", n0_decision_str(d));
+
+    // Y sin pulsar más, se duerme igual.
+    avanzar_ms(N0_TECHO_DESPERTAR_MS + 1);
+    d = n0_arbitro_evaluar(&a);
+    COMPRUEBA(d == N0_DORMIR_A_LA_FUERZA, "sin pulsar se duerme a la fuerza, salió %s",
+              n0_decision_str(d));
+}
+
+static void test_pulsar_sin_parar_no_hace_eterno_el_despertar(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+    uint64_t desde = g_us;
+
+    // Una tecla atascada en un bolso: señal de vida cada segundo, para siempre.
+    // Tiene que dormirse igual, y antes del techo absoluto más un paso.
+    n0_decision_t d = N0_SEGUIR;
+    int vueltas = 0;
+    while (vueltas++ < 2000) {
+        n0_arbitro_actividad(&a);
+        n0_cerrojo_pedir(&a, "entrada", 10000);
+        avanzar_ms(1000);
+        d = n0_arbitro_evaluar(&a);
+        if (d != N0_SEGUIR) break;
+    }
+    COMPRUEBA(d == N0_DORMIR_A_LA_FUERZA,
+              "pulsando sin parar se acaba durmiendo a la fuerza, salió %s",
+              n0_decision_str(d));
+    uint32_t ms = (uint32_t)((g_us - desde) / 1000u);
+    COMPRUEBA(ms <= N0_TECHO_ABSOLUTO_MS + 1000,
+              "y dentro del techo absoluto: %u ms de %u", ms, (unsigned)N0_TECHO_ABSOLUTO_MS);
+
+    // La contabilidad tiene que contar la VIGILIA, no lo que se llevaba quieto.
+    n0_arbitro_dormir(&a, d);
+    COMPRUEBA(c.ms_despierto_peor >= N0_TECHO_ABSOLUTO_MS - 2000,
+              "la contabilidad apunta la vigilia entera: %u ms", c.ms_despierto_peor);
+    COMPRUEBA(c.veces_sobre_techo == 1, "y una vez sobre el techo absoluto");
+}
+
+// Una sesión de uso normal NO es un fallo de nadie, y la contabilidad no debe
+// contarla como si alguien se hubiera quedado un cerrojo.
+static void test_una_sesion_normal_no_cuenta_como_sobre_el_techo(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+
+    // Treinta pulsaciones a un segundo: treinta segundos de uso, el doble del
+    // techo de inactividad viejo.
+    for (int i = 0; i < 30; i++) {
+        n0_arbitro_actividad(&a);
+        n0_cerrojo_pedir(&a, "entrada", 10000);
+        avanzar_ms(1000);
+        COMPRUEBA(n0_arbitro_evaluar(&a) == N0_SEGUIR, "pulsación %d: sigue despierto", i);
+    }
+    avanzar_ms(N0_TECHO_DESPERTAR_MS + 1);
+    n0_decision_t d = n0_arbitro_evaluar(&a);
+    n0_arbitro_dormir(&a, d);
+    COMPRUEBA(c.veces_sobre_techo == 0,
+              "usar el aparato treinta segundos no es pasarse del techo");
+}
+
 // --- La prueba exhaustiva ----------------------------------------------------
 //
 // Miles de secuencias aleatorias de eventos. El invariante tiene que
@@ -210,7 +297,7 @@ static void test_exhaustiva(void) {
         }
         COMPRUEBA(d != N0_SEGUIR, "iteración %d: el árbitro no llegó a dormir nunca", it);
 
-        uint32_t ms = (uint32_t)((g_us - a.despierto_desde_us) / 1000u);
+        uint32_t ms = (uint32_t)((g_us - a.vigilia_us) / 1000u);
         if (ms > peor_ms) peor_ms = ms;
         n0_arbitro_dormir(&a, d);
 
@@ -237,6 +324,9 @@ static void test_exhaustiva(void) {
 int main(void) {
     printf("pruebas del árbitro de sueño\n");
     test_cerrojo_no_impide_dormir();
+    test_pulsar_aplaza_el_techo();
+    test_pulsar_sin_parar_no_hace_eterno_el_despertar();
+    test_una_sesion_normal_no_cuenta_como_sobre_el_techo();
     test_caducidad();
     test_soltar_por_dueno();
     test_movimiento_racionado();

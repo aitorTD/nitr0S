@@ -63,6 +63,20 @@ bool sueno_vengo_de_apagado(void);
 // arranque con cable pueda contar lo que pasó sin cable.
 uint64_t sueno_patas_caidas(void);
 
+// Las patas que CAUSARON este despertar, o 0 si no venimos de un despertar por
+// botón.
+//
+// POR QUÉ HACE FALTA SABERLO. Del sueño profundo se vuelve reiniciando, y
+// arrancar —panel incluido— lleva más de un segundo. Para cuando el muestreo
+// de botones empieza a mirar, la tecla que despertó al aparato ya se ha
+// soltado, así que esa pulsación NO LLEGA A NINGUNA APP: se gasta entera en
+// encender. Desde fuera eso es «le doy a un botón y no reacciona, tengo que
+// darle otra vez», que es como llegó el informe.
+//
+// Con la máscara se puede entregar esa pulsación igual, que es lo que la
+// persona pulsó y lo que espera que pase.
+uint64_t sueno_patas_que_despertaron(void);
+
 // Volver al apagado sin pintar nada, porque el despertar no estaba pedido de
 // verdad. La pantalla de apagado ya está puesta desde antes: la tinta no se
 // ha movido. NO VUELVE.

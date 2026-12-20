@@ -561,6 +561,39 @@ static void muestrear(void *arg) {
 
 // Se queda por compatibilidad: ya no muestrea nadie desde el bucle. Dejarla
 // vacía en vez de borrarla evita que quien la llame crea que hace falta.
+// LA PULSACIÓN QUE DESPERTÓ AL APARATO, ENTREGADA COMO PULSACIÓN.
+//
+// Del sueño profundo se vuelve reiniciando, y arrancar lleva más de un
+// segundo. Para cuando el muestreo empieza a mirar, la tecla ya está suelta:
+// esa pulsación se gastaba entera en encender y no llegaba a ninguna app. El
+// informe lo contaba así: «al darle a algún botón no reacciona, tengo que
+// darle otra vez».
+//
+// Se entrega la acción CORTA, nunca la larga: lo único que se sabe es qué pata
+// causó el despertar, no cuánto se mantuvo. Inventar una pulsación larga sería
+// inventarse una intención, y las largas de este aparato borran y guardan.
+//
+// La pata del botón de encendido no está en PATA_DE y por eso no entra sola:
+// encender no es una orden para la app que haya debajo.
+void botones_encolar_despertar(uint64_t patas) {
+    if (!patas) return;
+    uint8_t m = 0;
+    for (int i = 0; i < N0_TECLA__MAX; i++)
+        if (patas & (1ULL << PATA_DE[i])) m |= (uint8_t)(1u << i);
+    if (!m) return;
+
+    uint64_t ahora_us = esp_timer_get_time();
+    if (cuantas(m) > 1) {
+        // Dos a la vez sí se respetan: el combo de los pulgares es sincronizar
+        // y calibrar, y despertar con los dos es pedir justo eso.
+        uint8_t acc = combo_de(m);
+        if (acc < N0_ACT__MAX) encolar(acc, ahora_us);
+        return;
+    }
+    int t = sola(m);
+    if (t >= 0) encolar(g_mapa.corta[t], ahora_us);
+}
+
 void botones_tic(uint64_t ahora_us) { (void)ahora_us; }
 
 bool botones_siguiente(n0_evento_t *ev) {

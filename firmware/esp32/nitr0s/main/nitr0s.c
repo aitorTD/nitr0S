@@ -425,6 +425,11 @@ static bool sincronizar_ahora(void) {
 // trozo que cambió en vez de la pantalla entera; está escrita en
 // diseno/fantasmas-y-refresco.md y necesita el aparato delante para medirla.
 #define REPOSO_LIMPIAR_US 6000000ULL
+
+// Lo que se queda el aparato despierto tras una pulsación. Ver el comentario
+// largo donde se pide, en el bucle de eventos: lo que lo fija no es una cifra
+// redonda, es que un refresco cuesta 602 ms medidos.
+#define ENTRADA_CERROJO_MS 10000
 #define LIMPIAR_DESDE 4
 
 // Cada cuántos tics del reloj se barre a conciencia. 30 son media hora, que es
@@ -1318,6 +1323,23 @@ void app_main(void) {
             ESP_LOGI(ETQ, "mapa de teclas: el guardado en ajustes");
         }
     }
+
+    // La tecla con la que acaban de encender el aparato, entregada como lo que
+    // es: una pulsación. Va aquí, con el mapa ya puesto y antes del primer
+    // pintado, para que la primera pantalla que se ve YA sea la de después de
+    // esa tecla y no la de antes. Si no venimos de un despertar por botón, la
+    // máscara es 0 y esto no hace nada.
+    //
+    // De un APAGADO no se entrega nada: de ahí solo se vuelve manteniendo el
+    // botón de encendido, y encender no es una orden para nadie más.
+    if (!sueno_vengo_de_apagado()) {
+        uint64_t patas = sueno_patas_que_despertaron();
+        if (patas) {
+            ESP_LOGI(ETQ, "me despertó la máscara 0x%llx: entrego esa pulsación",
+                     (unsigned long long)patas);
+            botones_encolar_despertar(patas);
+        }
+    }
     // El panel, si no lo abrió ya el aviso de encendido de arriba. Abrirlo dos
     // veces no es idempotente: spi_bus_initialize() falla a la segunda.
     if (!panel_abierto) {
@@ -1418,6 +1440,23 @@ void app_main(void) {
     else if (vengo_de_apagado && g_pintado_alguna_vez) primero = PINTA_RAPIDA;
     else if (causa == N0_DESPERTAR_ARRANQUE) primero = PINTA_COMPLETA;
     else primero = PINTA_DESPERTAR;
+
+    // LA TECLA DEL DESPERTAR SE ENTREGA ANTES DE ESTE PINTADO, no en el bucle.
+    //
+    // Si se dejara al bucle se pintaría dos veces: primero la pantalla de
+    // antes de la tecla y, 600 ms después, la de después. Dos barridos para
+    // enseñar un paso. Entregándola aquí, lo primero que aparece en el cristal
+    // ya es el resultado de lo que la persona pulsó.
+    {
+        n0_evento_t evd;
+        while (botones_siguiente(&evd)) {
+            n0_arbitro_actividad(&S.arb);
+            n0_err_t ed = n0_evento(&S.lanz, &evd);
+            if (ed != N0_OK)
+                ESP_LOGW(ETQ, "la app devolvió %s con la tecla del despertar",
+                         n0_err_codigo(ed));
+        }
+    }
     pintar(primero);
 
     // AL ENCENDER NO SE SINCRONIZA. Pedido por el autor el 17-12-2026, y es
@@ -1446,6 +1485,7 @@ void app_main(void) {
     bool aviso_usb = false;
     uint64_t ultimo_evento_us = reloj_ahora_us();
     bool limpieza_hecha = true;  // nada que limpiar hasta que se navegue
+    int cer_entrada = -1;        // uno solo, renovado en cada pulsación
     for (;;) {
         // Los botones ya NO se muestrean desde aquí. Lo hace su propio
         // temporizador a 5 ms, porque una vuelta de este bucle que pinta tarda
@@ -1462,7 +1502,22 @@ void app_main(void) {
         bool repintar = false;
         n0_evento_t ev;
         while (botones_siguiente(&ev)) {
-            n0_cerrojo_pedir(&S.arb, "entrada", 3000);
+            // SEÑAL DE VIDA, Y UN SOLO CERROJO QUE SE RENUEVA.
+            //
+            // Antes esto pedía un cerrojo nuevo de 3 s por pulsación y no lo
+            // soltaba nunca: ocho ranuras, una por tecla, y a partir de la
+            // novena `pedir` devolvía -1. Funcionaba de casualidad, porque los
+            // de antes iban caducando.
+            //
+            // Los 3 s eran el fallo gordo. Un refresco son 602 ms medidos, así
+            // que tres segundos son cuatro pulsaciones: si te paras a mirar el
+            // teclado de la pantalla, el árbitro duerme el aparato y te
+            // llevas la pila de apps y el borrador por delante. Diez segundos
+            // son dieciséis pulsaciones de margen para pensar, y siguen siendo
+            // un plazo acotado que caduca solo.
+            n0_arbitro_actividad(&S.arb);
+            n0_cerrojo_soltar(&S.arb, cer_entrada);
+            cer_entrada = n0_cerrojo_pedir(&S.arb, "entrada", ENTRADA_CERROJO_MS);
             n0_err_t e = n0_evento(&S.lanz, &ev);
             if (e != N0_OK) ESP_LOGW(ETQ, "la app devolvió %s", n0_err_codigo(e));
             repintar = true;

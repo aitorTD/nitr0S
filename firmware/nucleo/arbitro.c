@@ -36,6 +36,7 @@ void n0_arbitro_init(n0_arbitro_t *a, n0_contabilidad_t *cont, uint64_t (*ahora_
     a->cont = cont;
     a->ahora_us = ahora_us;
     a->techo_ms = N0_TECHO_DESPERTAR_MS;
+    a->techo_absoluto_ms = N0_TECHO_ABSOLUTO_MS;
     a->estado = N0_ENERGIA_PROFUNDO;
     a->bateria_pct = 100;
 }
@@ -45,6 +46,7 @@ bool n0_arbitro_despertar(n0_arbitro_t *a, n0_causa_t causa) {
     a->estado = N0_ENERGIA_ACTIVO;
     a->causa_actual = causa;
     a->despierto_desde_us = t;
+    a->vigilia_us = t;
     a->ultimo_caducado[0] = 0;  // la culpa no se hereda del despertar anterior
     if (a->cont && causa < N0_DESPERTAR__MAX) a->cont->despertares[causa]++;
 
@@ -61,6 +63,14 @@ bool n0_arbitro_despertar(n0_arbitro_t *a, n0_causa_t causa) {
         }
     }
     return true;
+}
+
+void n0_arbitro_actividad(n0_arbitro_t *a) {
+    // No se deja pasar del absoluto: si ya se agotó, reiniciar el reloj de la
+    // inactividad solo serviría para esconder que hay que dormir.
+    uint64_t t = ahora(a);
+    if (t - a->vigilia_us >= (uint64_t)a->techo_absoluto_ms * 1000u) return;
+    a->despierto_desde_us = t;
 }
 
 static void limpiar_caducados(n0_arbitro_t *a) {
@@ -128,10 +138,15 @@ static const char *mas_viejo(n0_arbitro_t *a) {
 
 n0_decision_t n0_arbitro_evaluar(n0_arbitro_t *a) {
     limpiar_caducados(a);
-    uint64_t despierto_ms = (ahora(a) - a->despierto_desde_us) / 1000u;
+    uint64_t t = ahora(a);
+    uint64_t quieto_ms = (t - a->despierto_desde_us) / 1000u;
+    uint64_t vigilia_ms = (t - a->vigilia_us) / 1000u;
 
-    // El techo manda sobre cualquier cerrojo. Esta línea es el invariante.
-    if (despierto_ms >= a->techo_ms) return N0_DORMIR_A_LA_FUERZA;
+    // Los dos techos mandan sobre cualquier cerrojo. Estas dos líneas son el
+    // invariante: el de inactividad se reinicia pulsando, el absoluto no se
+    // reinicia con nada, y por eso el segundo es el que lo sostiene.
+    if (vigilia_ms >= a->techo_absoluto_ms) return N0_DORMIR_A_LA_FUERZA;
+    if (quieto_ms >= a->techo_ms) return N0_DORMIR_A_LA_FUERZA;
 
     if (n0_cerrojos_vivos(a) > 0) return N0_SEGUIR;
 
@@ -143,12 +158,18 @@ n0_decision_t n0_arbitro_evaluar(n0_arbitro_t *a) {
 
 void n0_arbitro_dormir(n0_arbitro_t *a, n0_decision_t d) {
     if (d == N0_SEGUIR) return;
-    uint32_t ms = (uint32_t)((ahora(a) - a->despierto_desde_us) / 1000u);
+    // La contabilidad va con la VIGILIA, no con lo que se lleva quieto: lo que
+    // gasta batería es haber estado encendido, no haber estado sin pulsar.
+    uint32_t ms = (uint32_t)((ahora(a) - a->vigilia_us) / 1000u);
 
     if (a->cont) {
         a->cont->ms_despierto_total += ms;
         if (ms > a->cont->ms_despierto_peor) a->cont->ms_despierto_peor = ms;
-        if (ms >= a->techo_ms) a->cont->veces_sobre_techo++;
+        // Contra el ABSOLUTO, no contra el de inactividad. Una sesión larga de
+        // uso pasa de los quince segundos a propósito y no es un fallo de
+        // nadie; contarla aquí convertiría este número en «veces que alguien
+        // usó el aparato», que no sirve para diagnosticar nada.
+        if (ms >= a->techo_absoluto_ms) a->cont->veces_sobre_techo++;
         if (d == N0_DORMIR_A_LA_FUERZA) {
             a->cont->suenos_forzados++;
             // Un sueño forzado SIN culpable con nombre es un sueño forzado que

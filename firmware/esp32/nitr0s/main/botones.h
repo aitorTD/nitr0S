@@ -87,6 +87,13 @@ void botones_fijar_mapa(const n0_teclas_t *m);
 // solo a los BOTONES_ESCUCHA_MS; no hay forma de desarmarlo y no hace falta.
 void botones_escuchar(void);
 
+// Mete en la cola la pulsación que causó este despertar, a partir de la
+// máscara de patas de sueno_patas_que_despertaron(). Ver el comentario largo
+// en botones.c: sin esto, la tecla con la que enciendes el aparato no llega a
+// ninguna app y hay que pulsar dos veces. Pide el mapa de teclas cargado, o
+// sea que va DESPUÉS de botones_init().
+void botones_encolar_despertar(uint64_t patas);
+
 // Ya no hace nada: el muestreo va en su propio temporizador de 5 ms desde que
 // se midió que el bucle, bloqueado 600 ms pintando, se comía las pulsaciones
 // cortas. Se deja declarada y vacía para que quien la llame no crea que hace

@@ -30,6 +30,14 @@ static RTC_DATA_ATTR uint64_t g_caidas;
 
 uint64_t sueno_patas_caidas(void) { return g_caidas; }
 
+uint64_t sueno_patas_que_despertaron(void) {
+    switch (esp_sleep_get_wakeup_cause()) {
+        case ESP_SLEEP_WAKEUP_EXT1:
+        case ESP_SLEEP_WAKEUP_GPIO: return esp_sleep_get_ext1_wakeup_status();
+        default: return 0;
+    }
+}
+
 bool sueno_vengo_de_apagado(void) { return g_apagado == APAGADO_SI; }
 
 n0_contabilidad_t *sueno_contabilidad(void) {

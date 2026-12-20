@@ -17,9 +17,34 @@
 #define N0_MAX_CERROJOS 8
 #define N0_NOMBRE_DUENO 16
 
-// Techo por despertar. Pasado esto se DUERME A LA FUERZA, pase lo que pase, y
-// se anota a quién había que culpar. Es una cifra de diseño, no una medida.
+// Techo de INACTIVIDAD. Pasado esto sin que nadie toque una tecla se DUERME A
+// LA FUERZA, pase lo que pase, y se anota a quién había que culpar.
+//
+// EL 20-12-2026 ESTO ERA UN TECHO DESDE EL DESPERTAR, Y HACÍA EL APARATO
+// INUTILIZABLE. Quince segundos desde que se enciende la pantalla, pulsaras lo
+// que pulsaras: con un refresco de 602 ms medidos, son unas veinticinco
+// pulsaciones, y escribir «leche» en el teclado de la pantalla son muchas más.
+// A mitad de palabra el árbitro dormía el aparato, el lanzador desenrollaba la
+// pila de apps y el sueño profundo se llevaba la RAM: volvías a la pantalla de
+// inicio con el borrador borrado. El informe decía «cuando añado un ítem no se
+// guarda» y «vuelve a la pantalla principal y borra el progreso».
+//
+// El techo existe para cazar a QUIEN SE QUEDÓ UN CERROJO, no a quien está
+// usando el aparato. Una persona pulsando botones no es una fuga; es la razón
+// de ser de la pantalla. Así que el reloj de este techo se reinicia con cada
+// pulsación de verdad (n0_arbitro_actividad), y lo que acota el caso malo —una
+// tecla atascada en un bolso— es el techo ABSOLUTO de abajo, que no se
+// reinicia con nada.
 #define N0_TECHO_DESPERTAR_MS 15000
+
+// Techo ABSOLUTO por despertar. Este no lo reinicia nada: es el que mantiene
+// cierto el invariante de que siempre se vuelve a dormir.
+//
+// Cinco minutos. Es lo que cuesta escribir unos cuantos ítems con un refresco
+// de medio segundo, y es un caso malo asumible: una tecla atascada cuesta
+// cinco minutos de vigilia, no un día. El presupuesto de despertares por
+// movimiento acota aparte las veces que puede repetirse.
+#define N0_TECHO_ABSOLUTO_MS (5u * 60u * 1000u)
 
 // Presupuesto de despertares por movimiento en una ventana. El IMU puede
 // dispararse en un bolsillo todo el día; sin tope, la batería se va en eso.
@@ -89,9 +114,16 @@ typedef struct {
 typedef struct {
     n0_energia_t estado;
     n0_cerrojo_t cerrojos[N0_MAX_CERROJOS];
+    // Dos relojes, y la diferencia importa. `despierto_desde_us` es desde la
+    // última señal de vida y lo reinicia n0_arbitro_actividad; `vigilia_us` es
+    // desde el despertar y no lo reinicia nada. El primero decide cuándo
+    // dormir; el segundo es el tope que no se negocia. La contabilidad de
+    // batería usa el segundo: el primero mentiría sobre lo que se gastó.
     uint64_t despierto_desde_us;
+    uint64_t vigilia_us;
     n0_causa_t causa_actual;
     uint32_t techo_ms;
+    uint32_t techo_absoluto_ms;
     n0_contabilidad_t *cont;  // en memoria RTC
     uint64_t (*ahora_us)(void);
     int bateria_pct;
@@ -107,6 +139,15 @@ void n0_arbitro_init(n0_arbitro_t *a, n0_contabilidad_t *cont, uint64_t (*ahora_
 // Empieza un despertar. Devuelve false si esta causa está racionada y hay que
 // volver a dormir inmediatamente sin hacer nada.
 bool n0_arbitro_despertar(n0_arbitro_t *a, n0_causa_t causa);
+
+// SEÑAL DE VIDA: alguien ha pulsado una tecla. Reinicia el reloj del techo de
+// inactividad, nunca el absoluto.
+//
+// Solo la llama la entrada DE VERDAD. Que la llame el propio firmware por su
+// trabajo interno —pintar, sincronizar, un temporizador— convertiría el techo
+// en un cerrojo eterno con otro nombre, que es exactamente lo que este fichero
+// existe para que no pase.
+void n0_arbitro_actividad(n0_arbitro_t *a);
 
 // Pide estar despierto. `ms` es obligatorio y se acota al techo: no existe el
 // cerrojo eterno. Devuelve el índice, o -1 si no hay sitio.
