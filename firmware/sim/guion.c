@@ -84,8 +84,18 @@ static n0_dueno_t dueno(uint16_t tipo) {
 // La tabla de servicios se COMPONE: los datos los da el almacén de verdad, y
 // la batería y el diagnóstico siguen siendo de mentira porque no hay hardware.
 // Que esto sea una tabla de punteros y no herencia es lo que lo hace posible.
+// El plazo del guion. No hay bucle aquí, así que se apunta y nada más: lo
+// cumple un paso del guion, igual que el segundo ELEGIR del wifi hace de
+// segundo reparto. Que haya que hacerlo a mano es lo que enseña la costura.
+static n0_err_t guion_avisar_en(n0_ctx_t *c, uint32_t ms) {
+    (void)c;
+    (void)ms;
+    return N0_OK;
+}
+
 static n0_servicios_t componer(void) {
     n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
+    sv.avisar_en = guion_avisar_en;
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.diag = ALMACEN_FALSO.diag;
     sv.sync_forzar = ALMACEN_FALSO.sync_forzar;
@@ -124,6 +134,7 @@ typedef struct {
     n0_accion_t accion;
     uint8_t repeat;
     int cerrar;
+    int plazo;            // cumplir el plazo pendiente en vez de pulsar nada
     const char *nombre;   // nombre del fotograma
 } paso_t;
 
@@ -201,26 +212,35 @@ int guion_ejecutar(const char *dir) {
     }
 
     const paso_t GUION[] = {
-        {"listas", 0, 0, 0, "01-listas-abre"},
-        {NULL, N0_ACT_SIGUIENTE, 2, 0, "02-listas-baja-dos"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "03-listas-marca"},
-        {NULL, N0_ACT_SIGUIENTE, 1, 0, "04-listas-baja"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "05-listas-marca-otra"},
-        {NULL, 0, 0, 1, "06-inicio"},
-        {"tareas", 0, 0, 0, "07-tareas-abre"},
-        {NULL, N0_ACT_SIGUIENTE, 1, 0, "08-tareas-baja"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "09-tareas-marca"},
-        {NULL, 0, 0, 1, "10-inicio"},
-        {"tests", 0, 0, 0, "11-tests-bancos"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "12-tests-pregunta-1"},
-        {NULL, N0_ACT_SIGUIENTE, 1, 0, "13-tests-elige-b"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "14-tests-pregunta-2"},
-        {NULL, N0_ACT_SIGUIENTE, 2, 0, "15-tests-elige-c"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "16-tests-pregunta-3"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "17-tests-resultado"},
-        {NULL, 0, 0, 1, "18-inicio"},
-        {"estado", 0, 0, 0, "19-estado"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "20-estado-sincroniza"},
+        {"listas", 0, 0, 0, 0, "01-listas-abre"},
+        // DERECHA y no SIGUIENTE: en una lista, siguiente es la PÁGINA
+        // siguiente y derecha es la fila de abajo. Con SIGUIENTE el cursor
+        // saltaba al final y los dos ELEGIR caían en la misma fila, o sea
+        // marcar y deshacer.
+        {NULL, N0_ACT_DERECHA, 2, 0, 0, "02-listas-baja-dos"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "03-listas-marca"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "04-listas-baja"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "05-listas-marca-otra"},
+        // El margen de arrepentimiento: lo que se acaba de marcar sigue en la
+        // lista y la barra ofrece deshacerlo. Cumplido el plazo, se va.
+        {NULL, 0, 0, 0, 1, "06-listas-margen-cumplido"},
+        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "07-listas-completados"},
+        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "08-listas-vuelve"},
+        {NULL, 0, 0, 1, 0, "09-inicio"},
+        {"tareas", 0, 0, 0, 0, "10-tareas-abre"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "11-tareas-baja"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "12-tareas-marca"},
+        {NULL, 0, 0, 1, 0, "13-inicio"},
+        {"tests", 0, 0, 0, 0, "14-tests-bancos"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "15-tests-pregunta-1"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "16-tests-elige-b"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "17-tests-pregunta-2"},
+        {NULL, N0_ACT_SIGUIENTE, 2, 0, 0, "18-tests-elige-c"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "19-tests-pregunta-3"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "20-tests-resultado"},
+        {NULL, 0, 0, 1, 0, "21-inicio"},
+        {"estado", 0, 0, 0, 0, "22-estado"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "23-estado-sincroniza"},
         // El wifi. Seis bajadas desde «Batería» hasta la fila de Wifi, que es
         // la séptima: cuatro de información, sincronizar y calibrar.
         //
@@ -229,18 +249,18 @@ int guion_ejecutar(const char *dir) {
         // entregar el mismo evento; aquí no hay bucle, así que el evento
         // siguiente hace de ese segundo reparto. Que el guion tenga que
         // hacerlo a mano es justo lo que enseña dónde está la costura.
-        {NULL, N0_ACT_DERECHA, 6, 0, "21-estado-fila-wifi"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "22-wifi-buscando"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "23-wifi-redes"},
-        {NULL, N0_ACT_DERECHA, 1, 0, "24-wifi-otra-red"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "25-wifi-clave"},
-        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, "26-wifi-vuelve"},
-        {NULL, 0, 0, 1, "27-inicio"},
-        {"libros", 0, 0, 0, "28-libros-estanteria"},
-        {NULL, N0_ACT_DERECHA, 1, 0, "29-libros-baja"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "30-libros-leyendo"},
-        {NULL, N0_ACT_DERECHA, 1, 0, "31-libros-pagina-2"},
-        {NULL, N0_ACT_ATRAS, 0, 0, "32-libros-cierra"},
+        {NULL, N0_ACT_DERECHA, 6, 0, 0, "24-estado-fila-wifi"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "25-wifi-buscando"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "26-wifi-redes"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "27-wifi-otra-red"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-wifi-clave"},
+        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "29-wifi-vuelve"},
+        {NULL, 0, 0, 1, 0, "30-inicio"},
+        {"libros", 0, 0, 0, 0, "31-libros-estanteria"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "32-libros-baja"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "33-libros-leyendo"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "34-libros-pagina-2"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "35-libros-cierra"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 
@@ -256,6 +276,9 @@ int guion_ejecutar(const char *dir) {
             n0_apps_fijar_caja(&l, &n0_maqueta_densa, ANCHO, ALTO);
         } else if (p->cerrar) {
             n0_cerrar(&l);
+        } else if (p->plazo) {
+            n0_evento_t ev = {N0_EV_PLAZO, 0, 0, 0};
+            n0_evento(&l, &ev);
         } else {
             n0_evento_t ev = {N0_EV_ACCION, (uint8_t)p->accion, p->repeat, 0};
             n0_err_t e = n0_evento(&l, &ev);

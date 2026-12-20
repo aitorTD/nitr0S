@@ -310,7 +310,7 @@ n0_err_t n0_evento(n0_lanzador_t *l, const n0_evento_t *ev) {
     // siempre.
     if (ev->tipo == N0_EV_ACCION &&
         (ev->accion == N0_ACT_ATRAS || ev->accion == N0_ACT_ATRAS_LARGO) &&
-        !(a->retiene_atras && a->retiene_atras(&l->ctx[i]))) {
+        !(a->retiene_atras && a->retiene_atras(&l->ctx[i], (n0_accion_t)ev->accion))) {
         return n0_cerrar(l);
     }
     if (!a->al_evento) return N0_OK;

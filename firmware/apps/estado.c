@@ -592,7 +592,9 @@ static n0_err_t wifi_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
 // editor de teclas, donde atrás GUARDA el borrador. Antes las dos cosas
 // cerraban la app: la contraseña se perdía entera por una letra y el mapa de
 // teclas se tiraba en silencio. Ver retiene_atras en app.h.
-static bool retiene_atras(n0_ctx_t *c) {
+static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
+    (void)a;  // aquí las dos son de la app o ninguna: no hay pantalla que
+              // quiera la larga y suelte la corta
     const estado_t *e = (const estado_t *)c->estado;
     return e && (e->escribiendo || e->editando);
 }

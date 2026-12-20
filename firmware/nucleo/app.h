@@ -209,6 +209,20 @@ typedef enum {
     // que vale igual para «qué tecla es esta» que para «estas dos juntas».
     // Con arg == 0 quiere decir que se agotó la espera y no se pulsó nada.
     N0_EV_TECLA,
+    // SE CUMPLIÓ EL PLAZO QUE PEDISTE con `avisar_en`. Llega UNA vez y solo a
+    // la app que lo pidió, y solo si sigue abierta.
+    //
+    // Es el único evento que no lo provoca ni una persona ni un dato: lo
+    // provoca el paso del tiempo. Existe por el margen de arrepentimiento de
+    // las listas —marcar algo hecho lo manda a Completados, pero no de
+    // inmediato— y está escrito en general porque «haz esto dentro de N
+    // milisegundos» no tiene nada de particular de esa app.
+    //
+    // NO ES UN RELOJ. No se repite, no se puede pedir uno periódico y el
+    // aparato puede dormirse antes de que llegue: si eso pasa, no llega y ya
+    // está. Lo que dependa de él tiene que seguir siendo correcto si no
+    // llegara nunca, igual que el cerrojo del árbitro, que tampoco es eterno.
+    N0_EV_PLAZO,
 } n0_ev_tipo_t;
 
 typedef struct {
@@ -415,6 +429,27 @@ typedef struct {
     // Cómo fue el último intento: 0 ninguno todavía, 1 bien, -1 mal. Lo lee la
     // app cuando se le vuelve a entregar el evento, para decirlo en pantalla.
     n0_err_t (*wifi_ultimo)(n0_ctx_t *, int *resultado);
+
+    // --- Un plazo -------------------------------------------------------
+    //
+    // «Vuelve a llamarme dentro de `ms`», y llega como N0_EV_PLAZO. Es lo
+    // único que una app puede pedirle al tiempo.
+    //
+    // Quien lo implemente tiene DOS obligaciones, y la segunda es la que lo
+    // hace servir de algo: entregar el evento cuando toque, y mantener el
+    // aparato despierto hasta entonces, pidiendo un cerrojo al árbitro. Sin
+    // lo segundo el plazo es una promesa que el sueño se lleva por delante.
+    //
+    // Y UNA PROHIBICIÓN: el cerrojo caduca, como todos. Un plazo largo no
+    // puede impedir dormir para siempre, así que quien lo implemente lo
+    // acota. Unos segundos es lo que esto es.
+    //
+    // Pedirlo dos veces sustituye al anterior: una app tiene un plazo, no una
+    // cola. Puede no existir —en el navegador no hay bucle propio— y quien lo
+    // use tiene que seguir siendo correcto sin él: entonces lo que fuera a
+    // pasar al cumplirse el plazo pasa en el acto, que es la degradación
+    // honrada de «dentro de cinco segundos».
+    n0_err_t (*avisar_en)(n0_ctx_t *, uint32_t ms);
 } n0_servicios_t;
 
 struct n0_ctx {
@@ -465,7 +500,15 @@ typedef struct {
     //
     // Se pregunta en cada evento y no se guarda: lo que retiene no es la app,
     // es la pantalla que tenga puesta en ese momento.
-    bool (*retiene_atras)(n0_ctx_t *);
+    //
+    // SE PREGUNTA POR UNA ACCIÓN CONCRETA, atrás o mantener-atrás, y no «por
+    // atrás» en general. La diferencia hizo falta en cuanto las listas
+    // quisieron mandar a Completados con mantener-atrás: una pantalla puede
+    // querer quedarse con la larga y soltar la corta, y de hecho es lo normal
+    // —la corta es la salida, y la salida no se toca—. Preguntando por las
+    // dos a la vez, quedarse con la larga obligaba a quedarse también con la
+    // única forma de salir.
+    bool (*retiene_atras)(n0_ctx_t *, n0_accion_t);
 } n0_app_t;
 
 #endif

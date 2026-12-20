@@ -10,6 +10,7 @@
 #include "../nucleo/sinc.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
+#include "../apps/completar.h"
 #include "../nucleo/render.h"
 #include "../nucleo/iconos.h"
 #include "../nucleo/teclado.h"
@@ -1311,6 +1312,18 @@ static const n0_nodo_t *fila_con_texto(const n0_vista_t *v, const char *texto) {
     return NULL;
 }
 
+// La etiqueta de una acción de la barra, que es lo que la pantalla PROMETE que
+// hace cada tecla. Comprobarla no es comprobar la decoración: una barra que
+// dice «Marcar» cuando la tecla deshace es una mentira, y en un aparato sin
+// nada escrito en los botones la barra es lo único que hay.
+static const n0_nodo_t *accion_con_etiqueta(const n0_vista_t *v, const char *texto) {
+    for (int i = 0; i < v->n; i++) {
+        const n0_nodo_t *nd = &v->nodos[i];
+        if (nd->tipo == N0_NODO_ACCION && nd->a && strcmp(nd->a, texto) == 0) return nd;
+    }
+    return NULL;
+}
+
 // Un formateador de prueba: fija y sin husos, porque lo que se comprueba aquí
 // es el camino —ocho bytes, decodificados, entregados a la plataforma— y no la
 // aritmética del calendario, que es de quien instale el de verdad.
@@ -1427,6 +1440,9 @@ static void test_tareas_no_ensena_la_compra(void) {
     // tener hora. La fila sigue estando; lo que no esta es la segunda linea.
     n0_almacen_formato_instante(formato_que_no_sabe);
     n0_abrir(&l, "tareas", true);
+    // El recordatorio se marcó hecho más arriba, así que vive en Completados.
+    // Se llega manteniendo atrás, que es lo que hace el aparato.
+    { n0_evento_t ir = {N0_EV_ACCION, N0_ACT_ATRAS_LARGO, 1, 0}; n0_evento(&l, &ir); }
     pintar_la_de_arriba(&l);
     v = n0_ultima_vista();
     const n0_nodo_t *sin = fila_con_texto(v, "Llamar al medico");
@@ -2340,6 +2356,193 @@ static void wf_hasta_la_fila(n0_lanzador_t *l, n0_servicios_t *sv, uint8_t *log,
     wf_accion(l, N0_ACT_DERECHA, 6);
 }
 
+// LO QUE SE TECLEA EN LA COMPRA SE GUARDA, y esta prueba existe porque el
+// autor dijo el 20-12-2026 que no: *«cuando añado un ítem desde el aparato no
+// se guarda, mantengo pulsado para guardar y vuelve a la pantalla de inicio»*.
+//
+// Las dos mitades de esa frase son la misma avería. Mantener atrás es
+// «Guardar» según la barra del teclado, pero el lanzador se quedaba con atrás
+// y atrás-largo para cerrar la app ANTES de dárselos a nadie, así que lo
+// escrito se iba con la app. Se arregló con el gancho retiene_atras (e632816),
+// y esto es lo que lo sostiene de punta a punta: por el lanzador, por la app y
+// hasta el almacén.
+static void tecleado_se_guarda_en(const char *app_id) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    n0_lanzador_t l;
+    n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
+
+    n0_almacen_init(&al, log, sizeof(log), 0xC0, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    COMPRUEBA(n0_abrir(&l, app_id, true) == N0_OK, "no abre «%s»", app_id);
+
+    // Mantener «elegir» abre el teclado, que es como se añade.
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    pintar_la_de_arriba(&l);
+    bool hay_teclado = false;
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_ENTRADA) hay_teclado = true;
+    COMPRUEBA(hay_teclado, "mantener elegir en «%s» tenía que abrir el teclado", app_id);
+
+    // «ab»: la primera celda y la segunda. Sale «Ab» porque un artículo es
+    // prosa y la entrada pone sola la mayúscula inicial.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+
+    // Y mantener atrás, que es lo que la barra llama «Guardar».
+    wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);
+
+    COMPRUEBA(n0_activa(&l) >= 0, "guardar cerró «%s»; tenía que quedarse en la lista", app_id);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Ab") != NULL,
+              "en «%s» se tecleó «ab» y se mantuvo atrás para guardar, y no está en la lista",
+              app_id);
+
+    n0_almacen_activar(NULL);
+}
+
+static void test_lo_tecleado_se_guarda(void) {
+    tecleado_se_guarda_en("listas");
+    tecleado_se_guarda_en("tareas");
+}
+
+// --- Completados, y el margen para arrepentirse -----------------------------
+//
+// Pedido por el autor el 20-12-2026: *«cuando marque algo como hecho debería
+// irse a otra lista que sea completados... que cuando se complete haya un
+// retardo de 5 segundos por si lo he marcado sin querer»*.
+//
+// Lo que se comprueba aquí no es que la pantalla se vea bonita, es la cadena
+// entera de consecuencias: que marcar escriba EN EL ACTO —el dato no espera
+// cinco segundos en memoria—, que la fila siga saliendo mientras dure el
+// margen, que la misma tecla lo deshaga, que al cumplirse el plazo desaparezca
+// de la lista y aparezca en la otra, y que desde la otra se pueda devolver.
+static int mg_pedidos;
+static uint32_t mg_ms;
+
+static n0_err_t mg_avisar_en(n0_ctx_t *c, uint32_t ms) {
+    (void)c;
+    mg_pedidos++;
+    mg_ms = ms;
+    return N0_OK;
+}
+
+static void mg_accion(n0_lanzador_t *l, n0_accion_t a) {
+    n0_evento_t ev = {N0_EV_ACCION, (uint8_t)a, 1, 0};
+    n0_evento(l, &ev);
+}
+
+static void mg_plazo(n0_lanzador_t *l) {
+    n0_evento_t ev = {N0_EV_PLAZO, 0, 0, 0};
+    n0_evento(l, &ev);
+}
+
+static void test_lo_marcado_se_va_a_completados_tras_su_margen(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    n0_lanzador_t l;
+    n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
+    sv.avisar_en = mg_avisar_en;
+    mg_pedidos = 0;
+    mg_ms = 0;
+
+    n0_almacen_init(&al, log, sizeof(log), 0xC1, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+
+    n0_ctx_t sembrador = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0};
+    COMPRUEBA(sv.crear(&sembrador, 1001u, "Leche", NULL) == N0_OK, "no se pudo sembrar");
+    COMPRUEBA(sv.crear(&sembrador, 1001u, "Pan", NULL) == N0_OK, "no se pudo sembrar");
+
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    COMPRUEBA(n0_abrir(&l, "listas", true) == N0_OK, "no abre la compra");
+
+    // 1. Marcar escribe YA, y la fila se queda a la vista durante su margen.
+    mg_accion(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(mg_pedidos == 1, "marcar tenía que pedir un plazo, pidió %d", mg_pedidos);
+    COMPRUEBA(mg_ms == N0_MARGEN_HECHO_MS, "el margen se pidió de %u ms", (unsigned)mg_ms);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Leche");
+    COMPRUEBA(f != NULL, "dentro de su margen la fila tiene que seguir en la lista");
+    COMPRUEBA(f && f->marca == N0_MARCA_HECHO, "y tiene que verse marcada, que es lo que es");
+    COMPRUEBA(accion_con_etiqueta(n0_ultima_vista(), "Deshacer") != NULL,
+              "durante el margen la barra tiene que ofrecer deshacerlo");
+
+    // 2. La misma tecla lo deshace.
+    mg_accion(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    f = fila_con_texto(n0_ultima_vista(), "Leche");
+    COMPRUEBA(f && f->marca != N0_MARCA_HECHO, "deshacer tenía que quitarle la marca");
+
+    // 3. Marcar y dejar correr el plazo: se va de la lista.
+    mg_accion(&l, N0_ACT_ELEGIR);
+    mg_plazo(&l);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Leche") == NULL,
+              "cumplido el margen, lo hecho ya no está en la lista");
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Pan") != NULL,
+              "y lo que no se marcó tiene que seguir donde estaba");
+
+    // 4. Está en Completados, y se llega manteniendo atrás.
+    mg_accion(&l, N0_ACT_ATRAS_LARGO);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Leche") != NULL,
+              "lo completado tiene que estar en Completados");
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Pan") == NULL,
+              "y lo pendiente no puede estar en las dos listas a la vez");
+
+    // 5. Desde allí se devuelve a la lista.
+    COMPRUEBA(accion_con_etiqueta(n0_ultima_vista(), "Devolver") != NULL,
+              "en Completados elegir tiene que devolver a la lista");
+    mg_accion(&l, N0_ACT_ELEGIR);
+    mg_accion(&l, N0_ACT_ATRAS_LARGO);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Leche") != NULL,
+              "lo devuelto tiene que volver a la lista de pendientes");
+
+    // 6. Y atrás a secas sale de la app, se esté en la lista que se esté. Es
+    //    el invariante del brief, y aquí es donde se podría haber roto.
+    mg_accion(&l, N0_ACT_ATRAS_LARGO);  // a Completados
+    mg_accion(&l, N0_ACT_ATRAS);
+    COMPRUEBA(n0_activa(&l) < 0, "desde Completados, atrás tiene que sacar de la app");
+
+    n0_almacen_activar(NULL);
+}
+
+// Sin servicio de plazo no hay margen, y lo marcado se va en el acto. Es el
+// caso del navegador y del simulador, y tiene que seguir siendo usable: lo que
+// no puede pasar es que la fila se quede puesta para siempre fingiendo una
+// cuenta atrás que nadie lleva.
+static void test_sin_plazo_lo_marcado_se_va_en_el_acto(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    n0_lanzador_t l;
+    n0_servicios_t sv = N0_SERVICIOS_ALMACEN;  // sin avisar_en
+
+    n0_almacen_init(&al, log, sizeof(log), 0xC2, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+    n0_ctx_t sembrador = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0};
+    sv.crear(&sembrador, 1001u, "Leche", NULL);
+
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    n0_abrir(&l, "listas", true);
+    mg_accion(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Leche") == NULL,
+              "sin plazo que avise, lo marcado se va en el acto y no se queda colgado");
+    mg_accion(&l, N0_ACT_ATRAS_LARGO);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Leche") != NULL,
+              "y se recupera desde Completados, que es donde fue");
+
+    n0_almacen_activar(NULL);
+}
+
 static void test_el_wifi_pide_buscar_y_recoge_el_resultado(void) {
     static uint8_t log[4096], val[4096];
     static n0_almacen_t al;
@@ -2544,6 +2747,9 @@ int main(void) {
     test_libro_sin_convertir_se_pide();
     test_teclado_se_mueve_y_da_la_vuelta();
     test_teclado_escribe_tildes_y_mayuscula_inicial();
+    test_lo_tecleado_se_guarda();
+    test_lo_marcado_se_va_a_completados_tras_su_margen();
+    test_sin_plazo_lo_marcado_se_va_en_el_acto();
     test_el_wifi_pide_buscar_y_recoge_el_resultado();
     test_la_clave_tecleada_llega_entera_con_su_red();
     test_el_wifi_apagado_no_ensena_redes();

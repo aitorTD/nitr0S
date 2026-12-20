@@ -7,7 +7,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | - | --- | ----- | ------ |
 | 1 | **Tests UNED** | birrete | Existe (`apps/tests.c`) |
 | 2 | **Compra** | carrito | Existe (`apps/listas.c`, id `listas`) |
-| 3 | **Tareas** | casilla marcada | Prevista |
+| 3 | **Tareas** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
 | 4 | **Noticias** | periódico | Prevista |
 | 5 | **Horario** | calendario | Prevista |
 | 6 | **Clima** | sol tras nube | Prevista |
@@ -70,3 +70,13 @@ que parecer un juego, no siete y una.
 En el **aparato** no hay iconos: la misma pantalla es una lista de ocho filas
 con sus nombres. Es el árbol de vista haciendo lo que tiene que hacer — una
 descripción, dos renderizadores.
+
+## Completados: Compra y Tareas se miran por los dos lados
+
+Lo marcado como hecho deja de salir en la lista y sale en **Completados**, que
+se abre manteniendo «Atrás». No es una lista nueva ni un conjunto de datos
+nuevo: es el mismo, filtrado por la marca, y por eso la lógica vive en
+`apps/completar.c` y las dos apps la comparten. Entre marcar y desaparecer hay
+cinco segundos para arrepentirse. Lo que se decidió y por qué, incluido por qué
+«Atrás» a secas sigue saliendo de la app:
+[completados-y-el-margen.md](completados-y-el-margen.md).

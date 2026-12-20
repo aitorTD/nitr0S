@@ -612,6 +612,46 @@ static n0_err_t sv_pantalla_calibrar(n0_ctx_t *c) {
 static char g_preparar_id[N0_LIBRO_ID];
 static bool preparar_pedido = false;
 
+// --- El plazo que pide una app ----------------------------------------------
+//
+// «Vuelve a llamarme dentro de N ms», y llega como N0_EV_PLAZO. Lo pide el
+// margen de arrepentimiento de las listas: marcar algo hecho lo manda a
+// Completados, pero no de golpe.
+//
+// LAS DOS MITADES. Apuntar el instante es la fácil; la que hace que esto
+// funcione es el CERROJO. Sin él, el árbitro duerme el aparato a los pocos
+// segundos de la última tecla —que es exactamente el caso— y el plazo no se
+// cumple nunca. Con él, el aparato se queda despierto justo lo que dure.
+//
+// Y el cerrojo CADUCA, como todos los del árbitro: medio segundo más que el
+// plazo. Un cerrojo eterno es un aparato que no duerme, y «el aparato se quedó
+// sin batería en el bolsillo» es el fallo más caro que puede tener esto.
+#define PLAZO_TOPE_MS 10000u
+
+static uint64_t g_plazo_us;
+static int g_plazo_cerrojo = -1;
+
+static void plazo_quitar(void) {
+    g_plazo_us = 0;
+    if (g_plazo_cerrojo >= 0) {
+        n0_cerrojo_soltar(&S.arb, g_plazo_cerrojo);
+        g_plazo_cerrojo = -1;
+    }
+}
+
+static n0_err_t sv_avisar_en(n0_ctx_t *c, uint32_t ms) {
+    (void)c;
+    if (ms == 0) return N0_ERR_ARG;
+    if (ms > PLAZO_TOPE_MS) ms = PLAZO_TOPE_MS;
+    // Uno solo: pedir otro sustituye al anterior, y el cerrojo viejo se suelta
+    // antes de pedir el nuevo para no ir dejando cerrojos por el camino.
+    plazo_quitar();
+    g_plazo_cerrojo = n0_cerrojo_pedir(&S.arb, "plazo", ms + 500);
+    if (g_plazo_cerrojo < 0) return N0_ERR_CUOTA;  // sin cerrojo no hay promesa
+    g_plazo_us = reloj_ahora_us() + (uint64_t)ms * 1000;
+    return N0_OK;
+}
+
 static n0_err_t sv_libros_preparar(n0_ctx_t *c, const char *id) {
     (void)c;
     if (!id || !id[0]) return N0_ERR_ARG;
@@ -1307,6 +1347,7 @@ void app_main(void) {
     S.sv.wifi_info = sv_wifi_info;
     S.sv.wifi_conectar = sv_wifi_conectar;
     S.sv.wifi_ultimo = sv_wifi_ultimo;
+    S.sv.avisar_en = sv_avisar_en;
     S.sv.teclas_leer = sv_teclas_leer;
     S.sv.teclas_fijar = sv_teclas_fijar;
     S.sv.teclas_escuchar = sv_teclas_escuchar;
@@ -1548,6 +1589,21 @@ void app_main(void) {
                     }
                 }
             }
+        }
+
+        // EL PLAZO QUE PIDIÓ UNA APP. Ver avisar_en en app.h.
+        //
+        // Se mira aquí, en el bucle, y no con un temporizador aparte: lo que
+        // hay que hacer al cumplirse es entregar un evento y repintar, y las
+        // dos cosas son de este hilo. Un temporizador que las hiciera desde
+        // otro estaría pintando mientras este pinta.
+        if (g_plazo_us != 0 && reloj_ahora_us() >= g_plazo_us) {
+            plazo_quitar();
+            n0_evento_t evp = {N0_EV_PLAZO, 0, 0, 0};
+            n0_evento(&S.lanz, &evp);
+            // Sin tocar ultimo_evento_us: esto no es una pulsación, y hacerlo
+            // pasar por una retrasaría el barrido de limpieza del reposo.
+            pintar(PINTA_RAPIDA);
         }
 
         if (calibrar_pedido) {

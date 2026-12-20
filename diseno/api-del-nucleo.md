@@ -183,6 +183,8 @@ typedef struct {
 
 `radio_request` pide, no concede: **la decisión sigue siendo del árbitro de sueño**, que puede negarla y cuyo invariante manda sobre cualquier app.
 
+**Añadido el 20-12-2026: `avisar_en(n0_ctx_t *, uint32_t ms)`**, que pide que se entregue `N0_EV_PLAZO` dentro de N milisegundos. Lo mismo que `radio_request`: pide, no concede. Quien lo implementa tiene que **pedir un cerrojo al árbitro** para que el aparato no se duerma antes de cumplirlo —sin eso el servicio no sirve para nada, porque el caso en que se usa es justo el de «nadie ha tocado una tecla en cinco segundos»— y ese cerrojo **tiene que caducar**. Es opcional, como todos: una app que lo use tiene que seguir siendo correcta si llega nulo o si el plazo no llega nunca. Por qué existe y qué se construyó encima: [completados-y-el-margen.md](completados-y-el-margen.md).
+
 Y lo que **no** está en la tabla, repetido porque es el error más tentador: **nada de sincronizar.** Las apps escriben en `store`, `store` añade al registro de operaciones, `sync` lo drena según su calendario, y las apps se **suscriben** a «este conjunto de datos cambió» vía `on_dataset_changed`. Exponer la sincronización invertiría la dependencia y destruiría en silencio el funcionamiento sin red, porque una app que se olvidara de llamarla perdería datos sin avisar.
 
 ---

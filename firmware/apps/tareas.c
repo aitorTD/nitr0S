@@ -17,6 +17,7 @@
 // por qué están.
 
 #include "registro.h"
+#include "completar.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -42,6 +43,9 @@ typedef struct {
     bool corrigiendo;
     n0_id_t editada;
     n0_entrada_t ed;
+    // Lo hecho y lo que queda, igual que en Compra: ver completar.h.
+    n0_completar_t comp;
+    int16_t otros;
 } estado_t;
 
 // Tope VISIBLE de un recordatorio. Más largo que un artículo de la compra
@@ -57,11 +61,19 @@ static n0_err_t releer(n0_ctx_t *c) {
     n0_err_t r = c->sv->lista_abrir(c, DS_RECORDATORIOS, &it);
     if (r != N0_OK) return r;
     e->n = 0;
-    while (e->n < MAX_VISIBLES) {
+    e->otros = 0;
+    for (;;) {
         const char *t = NULL, *cuando = NULL;
         n0_id_t id = {0, 0};
         uint8_t m = 0;
         if (c->sv->lista_siguiente(c, it, &t, &cuando, &id, &m) != N0_OK) break;
+        // Se recorre todo y se filtra: lo que no sale aquí sale en la otra
+        // lista, y hay que contarlo para poder decir cuánto hay allí.
+        if (!n0_completar_visible(&e->comp, id, m)) {
+            e->otros++;
+            continue;
+        }
+        if (e->n >= MAX_VISIBLES) continue;
         e->ids[e->n] = id;
         // Copia propia: el almacén reutiliza sus dos buffers en cada llamada, y
         // guardar los punteros hace que todas las filas acaben enseñando lo
@@ -124,11 +136,21 @@ static n0_err_t cerrar_teclado(n0_ctx_t *c) {
 // Con el teclado abierto, atrás borra y mantener atrás guarda. Sin esto las
 // dos cerraban la app y tiraban lo escrito, aunque la barra lo prometiera.
 // Ver retiene_atras en app.h.
-static bool retiene_atras(n0_ctx_t *c) { return est(c)->editando; }
+static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
+    estado_t *e = est(c);
+    if (e->editando) return true;
+    // Solo la larga, que es la que alterna entre pendientes y completados. La
+    // corta NUNCA: es la salida, y la salida no se toca.
+    return a == N0_ACT_ATRAS_LARGO;
+}
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_DATOS_CAMBIADOS) return releer(c);
+    if (ev->tipo == N0_EV_PLAZO) {
+        n0_completar_plazo(&e->comp);
+        return releer(c);
+    }
 
     if (e->editando) {
         if (!n0_entrada_evento(&e->ed, ev)) return N0_OK;
@@ -141,6 +163,17 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         return N0_OK;
     }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
+
+    // Mantener atrás ALTERNA entre las dos listas; atrás a secas sale de la
+    // app desde las dos. Ver el comentario gemelo en listas.c: que atrás no
+    // vuelva a la otra lista es lo que mantiene cierto el invariante de que
+    // atrás siempre saca de aquí.
+    if (ev->accion == N0_ACT_ATRAS_LARGO) {
+        e->comp.mirando_hechos = !e->comp.mirando_hechos;
+        e->sel = 0;
+        e->pagina = 0;
+        return releer(c);
+    }
 
     // Antes del corte por lista vacía: apuntar el primero es justo lo que
     // hace falta cuando no hay ninguno.
@@ -167,10 +200,25 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             // escribe aquí, y es justo lo que la tabla de propiedad le da:
             // «hecho / no hecho» quiere autoridad del aparato, porque es el
             // que tienes en la mano cuando la cosa pasa.
-            bool hecho = e->marcas[e->sel] == N0_MARCA_HECHO;
-            n0_err_t r = c->sv->marcar(c, DS_RECORDATORIOS, e->ids[e->sel], !hecho);
+            // EL CURSOR SIGUE A LA FILA, y hace falta porque esta pulsación
+            // puede quitar otra de en medio: solo hay UN margen, así que
+            // marcar algo manda definitivamente a Completados lo que estuviera
+            // en el margen anterior y todo lo de debajo sube un puesto. Sin
+            // esto el cursor se quedaba en su número y acababa encima de otra
+            // cosa, que es la peor forma de perder una pulsación: la siguiente
+            // marca lo que no era.
+            n0_id_t objetivo = e->ids[e->sel];
+            n0_err_t r = n0_completar_elegir(c, &e->comp, DS_RECORDATORIOS, objetivo);
             if (r != N0_OK) return r;
-            return releer(c);
+            r = releer(c);
+            if (r != N0_OK) return r;
+            for (int16_t i = 0; i < e->n; i++)
+                if (n0_completar_misma(e->ids[i], objetivo)) {
+                    e->sel = i;
+                    break;
+                }
+            if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
+            return N0_OK;
         }
         default:
             break;
@@ -181,7 +229,8 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : "Tareas");
+    const char *titulo = e->comp.mirando_hechos ? "Completados" : "Tareas";
+    int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : titulo);
 
     if (e->editando) {
         if (e->n > 0) {
@@ -210,19 +259,30 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // El estado vacío dice qué falta Y qué hacer: sin el segundo, el
         // núcleo rechaza el árbol. Y nombra los DOS sitios desde los que se
         // escriben, porque los dos existen.
-        n0_vacio(v, p, "No hay nada apuntado.",
-                 "Mantén «Elegir» para apuntar el primero.");
-        int16_t b0 = n0_barra(v, p);
+        int16_t b0;
+        if (e->comp.mirando_hechos) {
+            n0_vacio(v, p, "Todavía no hay nada completado.",
+                     "Marca algo en la lista y vendrá aquí.");
+            b0 = n0_barra(v, p);
+            n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
+            return N0_OK;
+        }
+        n0_vacio(v, p,
+                 e->otros > 0 ? "No queda nada pendiente." : "No hay nada apuntado.",
+                 e->otros > 0 ? "Mantén «Atrás» para ver lo completado."
+                              : "Mantén «Elegir» para apuntar el primero.");
+        b0 = n0_barra(v, p);
         // La barra del estado vacío declara lo de mantener: es la única
         // acción que hay aquí y tiene que verse, no solo leerse en la frase.
         n0_accion(v, b0, N0_ACT_ELEGIR_LARGO, "Apuntar");
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
+        if (e->otros > 0) n0_accion(v, b0, N0_ACT_ATRAS_LARGO, "Hechos");
         return N0_OK;
     }
 
     int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
     int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-    n0_lista_rotulo(v, l, "Recordatorios");
+    n0_lista_rotulo(v, l, e->comp.mirando_hechos ? "Completados" : "Recordatorios");
     for (int16_t i = 0; i < e->n; i++) {
         // La hora va de secundaria cuando la hay. Una cadena vacía no es
         // «sin hora» para el renderizador, es una cadena vacía que ocupa
@@ -244,9 +304,18 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
     n0_accion(v, b, N0_ACT_ELEGIR,
-              e->marcas[e->sel] == N0_MARCA_HECHO ? "Desmarcar" : "Marcar");
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Apuntar");
+              n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    if (e->comp.mirando_hechos) {
+        n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Volver");
+        return N0_OK;
+    }
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Apuntar");
+    // «Hechos» y no «Completados» porque la barra son cuatro huecos en 480 px
+    // y la palabra larga sale cortada, que es peor que una corta: una etiqueta
+    // a medias no dice qué hace el botón. La pantalla a la que lleva sí se
+    // llama Completados, que es donde hay sitio para decirlo entero.
+    n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Hechos");
     return N0_OK;
 }
 
