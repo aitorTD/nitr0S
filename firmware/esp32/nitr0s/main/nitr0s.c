@@ -463,25 +463,57 @@ static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
 // que es el que decide de verdad si una reserva cabe.
 static uint8_t *g_lienzo;
 
+// EL LIENZO VA A LA PSRAM, Y PUEDE IR PORQUE NADIE LO MANDA POR DMA.
+//
+// Esto se aprendió del peor modo: con la PSRAM recién encendida y la pila de
+// main subida a 16 KB, los 48 KB SEGUIDOS de SRAM interna que el lienzo
+// necesitaba dejaron de existir, y el aparato se quedó con la pantalla
+// congelada repitiendo «sin memoria para el lienzo» en cada tecla. Encender 8
+// MB de memoria y quedarse sin sitio para el lienzo: lo que faltaba no era
+// memoria, era memoria INTERNA Y SEGUIDA, que es la más cara que hay aquí.
+//
+// Y el lienzo no la necesita. Al panel no se le manda NUNCA el lienzo: panel.c
+// lee fila a fila, las copia a su lote estático —ese sí interno y de DMA— y
+// manda el lote. El lienzo solo lo tocan la CPU al pintarlo y la CPU al
+// copiarlo, y para eso la caché de la PSRAM basta y sobra. Los 80 MHz en octal
+// se notan en microsegundos frente a los 607 ms que tarda un refresco.
+//
+// Se queda la vuelta atrás a la interna por si algún día la PSRAM no arranca
+// —IGNORE_NOTFOUND lo permite—, y entonces esto vuelve a ser lo que era.
 static void reservar_lienzo(void) {
-    g_lienzo = heap_caps_malloc(PANEL_BYTES, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    g_lienzo = heap_caps_malloc(PANEL_BYTES, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+    const char *donde = "PSRAM";
+    if (!g_lienzo) {
+        g_lienzo = heap_caps_malloc(PANEL_BYTES, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+        donde = "SRAM interna";
+    }
+    // LOS NÚMEROS QUE SE DAN SON LOS DE LA INTERNA. Con la PSRAM encendida, el
+    // «hueco mayor» de MALLOC_CAP_8BIT son 8 MB y no dice nada: el aparato se
+    // quedó congelado enseñando «hueco mayor 8257536» mientras lo que faltaba
+    // eran 48 KB internos. Un diagnóstico que mide lo que no falta es peor que
+    // ninguno.
     if (g_lienzo)
-        ESP_LOGI(ETQ, "lienzo reservado: %d B (libres %u, hueco mayor %u)",
-                 (int)PANEL_BYTES, (unsigned)esp_get_free_heap_size(),
-                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+        ESP_LOGI(ETQ, "lienzo reservado en %s: %d B (interna: %u libres, hueco mayor %u)",
+                 donde, (int)PANEL_BYTES,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     else
-        ESP_LOGE(ETQ, "no cabe el lienzo ni recién arrancado (%d B, hueco mayor %u)",
+        ESP_LOGE(ETQ, "no cabe el lienzo ni recién arrancado (%d B, interna: hueco mayor %u)",
                  (int)PANEL_BYTES,
-                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 }
 
 static void pintar(pinta_t modo) {
-    // Si la reserva del arranque falló se intenta igual: es peor no pintar.
-    uint8_t *bits = g_lienzo ? g_lienzo : malloc(PANEL_BYTES);
+    // Si la reserva del arranque falló se intenta igual: es peor no pintar. Y
+    // se intenta por el mismo camino, PSRAM primero: con un malloc() a secas
+    // esto solo miraba la SRAM interna, que es justo la que puede faltar.
+    if (!g_lienzo) reservar_lienzo();
+    uint8_t *bits = g_lienzo;
     if (!bits) {
-        ESP_LOGE(ETQ, "sin memoria para el lienzo (%d B, libres %u, hueco mayor %u)",
-                 (int)PANEL_BYTES, (unsigned)esp_get_free_heap_size(),
-                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+        ESP_LOGE(ETQ, "sin memoria para el lienzo (%d B, interna: %u libres, hueco mayor %u)",
+                 (int)PANEL_BYTES,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
         return;
     }
     n0_lienzo_t lz;
@@ -567,7 +599,6 @@ static void pintar(pinta_t modo) {
         consola_pantalla(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         consola_pantalla_base64(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     }
-    if (bits != g_lienzo) free(bits);
 }
 
 // --- Apagar ------------------------------------------------------------------
@@ -614,7 +645,8 @@ static void apagar_de_verdad(void) {
     n0_desenrollar(&S.lanz);
     guardado_sincronizar(S.al.log, S.al.n);
 
-    uint8_t *bits = g_lienzo ? g_lienzo : malloc(PANEL_BYTES);
+    if (!g_lienzo) reservar_lienzo();
+    uint8_t *bits = g_lienzo;
     if (bits) {
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
@@ -626,7 +658,6 @@ static void apagar_de_verdad(void) {
         } else {
             consola_pantalla(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         }
-        if (bits != g_lienzo) free(bits);
     } else {
         ESP_LOGE(ETQ, "sin memoria para la pantalla de apagado: apago igual");
     }
