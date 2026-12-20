@@ -7,6 +7,9 @@ typedef enum { ESP_EXT1_WAKEUP_ANY_LOW = 0, ESP_EXT1_WAKEUP_ANY_HIGH = 1 } esp_s
 esp_err_t esp_sleep_enable_timer_wakeup(uint64_t);
 esp_err_t esp_sleep_enable_ext1_wakeup_io(uint64_t, esp_sleep_ext1_wakeup_mode_t);
 esp_sleep_source_t esp_sleep_get_wakeup_cause(void);
+// Las patas que causaron el despertar, una por bit. En ESP-IDF v6.1 vale para
+// EXT1 y para el despertar por GPIO del sueño ligero.
+uint64_t esp_sleep_get_ext1_wakeup_status(void);
 esp_err_t esp_sleep_disable_wakeup_source(esp_sleep_source_t);
 void esp_deep_sleep_start(void);
 esp_err_t esp_light_sleep_start(void);
