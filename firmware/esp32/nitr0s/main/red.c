@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>  // strcasecmp, que no está en <string.h>
 
 #include "ajustes.h"
 #include "esp_crt_bundle.h"
@@ -214,6 +215,32 @@ void red_apagar(void) {
 
 // --- El transporte -----------------------------------------------------------
 
+// La cabecera `Date` de la RESPUESTA, que es por donde entra la hora de pared.
+//
+// POR QUÉ UN MANEJADOR DE EVENTOS Y NO esp_http_client_get_header().
+//
+// Porque esp_http_client_get_header() lee las cabeceras de la PETICIÓN, no las
+// de la respuesta: por dentro mira client->request->headers. O sea que le
+// estábamos preguntando a nuestro propio POST por un `Date` que nunca
+// mandamos. Siempre contestaba que no lo tenía, y la hora de pared no se ponía
+// NUNCA: el aparato enseñaba "--:--" en la pantalla de inicio con el servidor
+// mandándole la fecha en cada respuesta. Y no dejaba ni un rastro en el
+// registro, porque «esa cabecera no está» no es un error y la función se iba
+// de puntillas.
+//
+// Sí existe esp_http_client_get_response_header(), pero va detrás de
+// CONFIG_ESP_HTTP_CLIENT_SAVE_RESPONSE_HEADERS, que guarda TODAS las cabeceras
+// de TODAS las respuestas para poder consultarlas luego. Esto no guarda nada:
+// mira la cabecera al pasar y la suelta.
+//
+// La comparación es SIN DISTINGUIR MAYÚSCULAS porque los nombres de cabecera
+// son así por norma, y en HTTP/2 van en minúsculas siempre.
+static esp_err_t al_evento_http(esp_http_client_event_t *evt) {
+    if (evt && evt->event_id == HTTP_EVENT_ON_HEADER && evt->header_key &&
+        evt->header_value && strcasecmp(evt->header_key, "Date") == 0)
+        reloj_fijar_desde_http(evt->header_value);
+    return ESP_OK;
+}
 
 static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
                 uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
@@ -230,6 +257,8 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     cfg.url = url;
     cfg.method = HTTP_METHOD_POST;
     cfg.timeout_ms = RED_ESPERA_MS;
+    // Para pescar el `Date` de la respuesta al vuelo. Ver al_evento_http().
+    cfg.event_handler = al_evento_http;
     if (de_casa(g_url) && hay_ca_de_casa()) {
         // La CA de casa. Ver el comentario largo de de_casa().
         cfg.cert_pem = ca_de_casa_pem_start;
@@ -250,7 +279,6 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     // declaración es C válido, pero deja la variable sin inicializar en un
     // camino y sin que se vea de un vistazo cuál.
     int fallo = -1;
-    char *fecha = NULL;
     int leido = 0;
 
     esp_http_client_set_header(cli, "Content-Type", "application/octet-stream");
@@ -287,10 +315,9 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
 
     *http = esp_http_client_get_status_code(cli);
 
-    // La hora de pared, gratis, de la cabecera del propio servidor. Va aquí y
-    // no en un SNTP aparte porque esta petición ya se estaba haciendo.
-    if (esp_http_client_get_header(cli, "Date", &fecha) == ESP_OK && fecha)
-        reloj_fijar_desde_http(fecha);
+    // La hora de pared ya entró por al_evento_http() mientras se leían las
+    // cabeceras, y sale gratis: esta petición ya se estaba haciendo, así que
+    // no hace falta ni SNTP ni otro agujero en el cortafuegos.
 
     leido = esp_http_client_read_response(cli, (char *)resp, (int)cap);
     if (leido < 0) goto fin;

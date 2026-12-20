@@ -5,8 +5,21 @@
 #include "esp_err.h"
 typedef void *esp_http_client_handle_t;
 typedef enum { HTTP_METHOD_GET=0, HTTP_METHOD_POST=1 } esp_http_client_method_t;
+typedef enum { HTTP_EVENT_ERROR=0, HTTP_EVENT_ON_CONNECTED, HTTP_EVENT_HEADERS_SENT,
+               HTTP_EVENT_ON_HEADER, HTTP_EVENT_ON_DATA, HTTP_EVENT_ON_FINISH,
+               HTTP_EVENT_DISCONNECTED } esp_http_client_event_id_t;
+typedef struct {
+    esp_http_client_event_id_t event_id;
+    esp_http_client_handle_t client;
+    void *data;
+    int data_len;
+    void *user_data;
+    char *header_key;
+    char *header_value;
+} esp_http_client_event_t;
 typedef struct { const char *url; int method, timeout_ms; int disable_auto_redirect;
                  const char *cert_pem;
+                 esp_err_t (*event_handler)(esp_http_client_event_t *evt);
                  esp_err_t (*crt_bundle_attach)(void *conf); } esp_http_client_config_t;
 esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t*);
 esp_err_t esp_http_client_cleanup(esp_http_client_handle_t);
