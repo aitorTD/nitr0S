@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""aprovisionar.py — da de alta el aparato en el servidor y le mete el secreto.
+
+POR QUÉ EXISTE. El 19-12-2026 el aparato habló por primera vez con el servidor
+de casa y contestó «no autorizado (HTTP 401)», que es lo que da un servidor que
+no conoce al aparato. Darlo de alta genera un secreto NUEVO, y meterlo en el
+aparato son tres pasos que hay que encadenar sin equivocarse: correr `nitr0sd
+-provision` en el servidor, sacar el `secret_hex` del provision.json, y
+teclearlo en la ventana de tres segundos del arranque antes de que se cierre.
+Hacerlo a mano es teclear sesenta y cuatro caracteres hexadecimales contra un
+reloj, y equivocarse en uno da el mismo 401 de antes sin decir cuál era.
+
+EL SECRETO NO SE IMPRIME. Vive en una variable de este proceso y en la NVS del
+aparato, y no pasa por la pantalla, ni por un fichero del Mac, ni por el
+portapapeles. El provision.json que escribe el servidor se borra allí mismo.
+Esa es la razón de que esto sea un guion y no una lista de comandos para pegar:
+una lista de comandos obliga a que el secreto pase por donde se lea.
+
+USO:
+
+    python3 herramientas/aprovisionar.py aitor@192.168.0.36
+
+    python3 herramientas/aprovisionar.py aitor@192.168.0.36 \\
+        --url https://192.168.0.36:9443 --puerto /dev/cu.usbmodem101
+
+Hace falta el entorno de ESP-IDF cargado, porque el `python` del sistema no
+trae pyserial:
+
+    . $HOME/esp/esp-idf/export.sh
+
+Pedirá la contraseña de sudo del servidor: la base de datos la lee solo el
+usuario `nitr0s` y hay que correr el alta como él.
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+try:
+    import serial
+except ImportError:
+    sys.exit("falta pyserial: carga el entorno de ESP-IDF (. $HOME/esp/esp-idf/export.sh)")
+
+DB = "/var/lib/nitr0s/nitr0s.db"
+NITR0SD = "/usr/local/bin/nitr0sd"
+
+
+class Consola:
+    """El puerto serie del aparato, con espera por texto.
+
+    Se lee a pelo y no con readline() porque las preguntas de la consola NO
+    acaban en salto de línea: «URL del servidor (sin barra final): » deja el
+    cursor donde se escribe, así que readline() se quedaría esperando el salto
+    que nunca llega y la ventana de tres segundos se cerraría mientras tanto.
+    """
+
+    def __init__(self, puerto, ver=True):
+        self.s = serial.Serial(puerto, 115200, timeout=1)
+        self.buf = ""
+        self.ver = ver
+
+    def reiniciar(self):
+        self.s.setRTS(True)
+        self.s.setDTR(False)
+        time.sleep(0.2)
+        self.s.setRTS(False)
+        time.sleep(0.1)
+        self.s.reset_input_buffer()
+        self.buf = ""
+
+    def esperar(self, texto, tope):
+        t = time.time()
+        while time.time() - t < tope:
+            n = self.s.in_waiting
+            trozo = self.s.read(n if n else 1)
+            if not trozo:
+                continue
+            txt = trozo.decode("utf-8", "replace")
+            if self.ver:
+                sys.stdout.write(txt)
+                sys.stdout.flush()
+            self.buf += txt
+            if texto is None:
+                continue
+            if texto in self.buf:
+                return True
+        return texto is None
+
+    def decir(self, linea, eco="(...)"):
+        """Escribe una línea. `eco` es lo que se enseña en vez de lo escrito."""
+        if self.ver:
+            sys.stdout.write(eco + "\n")
+            sys.stdout.flush()
+        self.s.write(linea.encode() + b"\n")
+        self.s.flush()
+
+    def cerrar(self):
+        self.s.close()
+
+
+def device_id_del_arranque(c):
+    """Reinicia y saca el device_id que el aparato dice al arrancar."""
+    print("--- reiniciando para leer el device_id ---")
+    c.reiniciar()
+    if not c.esperar("pulsa cualquier tecla", 25):
+        sys.exit("el aparato no llegó a la ventana de reconfigurar")
+    m = re.search(r"device_id (\d+)", c.buf)
+    if not m:
+        sys.exit("el aparato no dijo su device_id: ¿está sin aprovisionar?")
+    return int(m.group(1))
+
+
+def dar_de_alta(ssh, device_id, url):
+    """Da de alta el aparato en el servidor y devuelve el secreto en hex.
+
+    Corre el alta como el usuario `nitr0s` —la base de datos es suya— y borra
+    el provision.json en el servidor nada más leerlo. Lo que vuelve por la
+    tubería es el JSON entero y nunca se imprime.
+    """
+    orden = (
+        f"sudo -u nitr0s {NITR0SD} -db {DB} -provision {device_id} "
+        f"-provision-out /tmp -provision-url '{url}' >/dev/null && "
+        "sudo cat /tmp/provision.json && sudo rm -f /tmp/provision.json"
+    )
+    print(f"--- dando de alta el aparato {device_id} en {ssh} ---")
+    print("    (te pedirá la contraseña de sudo del servidor)")
+    r = subprocess.run(["ssh", "-t", ssh, orden], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"el alta falló en el servidor:\n{r.stderr.strip()}")
+    try:
+        doc = json.loads(r.stdout[r.stdout.index("{"):r.stdout.rindex("}") + 1])
+    except (ValueError, json.JSONDecodeError):
+        sys.exit(f"no entendí lo que devolvió el servidor:\n{r.stdout.strip()}")
+    secreto = doc.get("secret_hex", "")
+    if len(secreto) != 64:
+        sys.exit("el secreto que dio el servidor no tiene 64 caracteres hexadecimales")
+    print(f"    aparato {doc['device_id']} dado de alta, secreto de 32 bytes recibido")
+    return secreto
+
+
+def meter_identidad(c, device_id, secreto):
+    """Reinicia y teclea la identidad nueva por la ventana de reconfigurar."""
+    print("--- metiendo la identidad en el aparato ---")
+    c.reiniciar()
+    if not c.esperar("pulsa cualquier tecla", 25):
+        sys.exit("no salió la ventana de reconfigurar")
+    c.decir("x", eco="x")
+    if not c.esperar("Enter = nada", 10):
+        sys.exit("no salió el menú de qué cambiar")
+    c.decir("4", eco="4")
+    if not c.esperar("device_id", 10):
+        sys.exit("no pidió el device_id: ¿este firmware tiene la opción 4?")
+    c.decir(str(device_id), eco=str(device_id))
+    if not c.esperar("secreto (hexadecimal", 10):
+        sys.exit("no pidió el secreto")
+    c.decir(secreto, eco="<64 caracteres hexadecimales, no se enseñan>")
+    c.esperar(None, 25)
+
+
+def main():
+    p = argparse.ArgumentParser(description="da de alta el aparato y le mete el secreto")
+    p.add_argument("ssh", help="usuario@servidor, p. ej. aitor@192.168.0.36")
+    p.add_argument("--puerto", default="/dev/cu.usbmodem101", help="puerto serie del aparato")
+    p.add_argument("--url", default=None, help="URL que va en el provision.json del servidor")
+    a = p.parse_args()
+
+    url = a.url or "https://%s:9443" % a.ssh.split("@")[-1]
+
+    c = Consola(a.puerto)
+    try:
+        device_id = device_id_del_arranque(c)
+        secreto = dar_de_alta(a.ssh, device_id, url)
+        meter_identidad(c, device_id, secreto)
+    finally:
+        secreto = None
+        c.cerrar()
+
+    print()
+    print("Listo. El aparato se reinicia con la identidad nueva.")
+    print("Para probarlo: pulsa a la vez las dos teclas de la DERECHA de la fila")
+    print("de abajo (las de pasar página). Eso sincroniza y calibra la pantalla.")
+
+
+if __name__ == "__main__":
+    main()
