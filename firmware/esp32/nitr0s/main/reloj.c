@@ -87,13 +87,37 @@ static void apuntar_puesta(int64_t segundos) {
 #define RELOJ_SNTP_ESPERA_MS 4000
 #define RELOJ_SNTP_SERVIDOR "pool.ntp.org"
 
-// Una vez por despertar. Repetirla en cada reconexión serían cuatro segundos de
-// radio encendida para corregir unos milisegundos.
-static bool g_sntp_hecho;
+// CADA MEDIA HORA DE VIGILIA, Y NO «UNA VEZ POR DESPERTAR».
+//
+// Lo primero que se escribió aquí fue una vez por despertar, con el argumento
+// de que repetirla en cada reconexión serían cuatro segundos de radio para
+// corregir unos milisegundos. El argumento daba por hecho que entre una
+// corrección y la siguiente el reloj se mueve poco, y el 20-12-2026 se midió
+// que no: con el cable puesto, el aparato estuvo horas despierto y el reloj se
+// fue SEIS MINUTOS sin que nada pudiera corregirlo, porque SNTP ya había
+// corrido en ese despertar y no volvía a correr.
+//
+// Media hora es un techo al error, no una cura: lo que lo produce está en el
+// arranque (ver el comentario de reloj_init) y hay que arreglarlo aparte. Pero
+// un techo de media hora de desvío es la diferencia entre una hora que sirve
+// para mirarla y una que no.
+//
+// Se cuenta con el monótono del esp_timer y NO con la hora de pared, que es
+// justo lo que está en duda: preguntar «¿cuánto hace que puse la hora?» a un
+// reloj que no sabe la hora es circular. El contador se reinicia en cada
+// arranque, y eso es lo que se quiere: el arranque es donde entra el error, así
+// que la primera sincronización tras arrancar siempre pregunta.
+#define RELOJ_SNTP_REPETIR_US (30ll * 60 * 1000000)
+static int64_t g_sntp_ultima_us;
+static bool g_sntp_alguna;
 
 bool reloj_poner_en_hora_por_red(void) {
-    if (g_sntp_hecho) return false;
-    g_sntp_hecho = true;
+    int64_t vigilia_us = esp_timer_get_time();
+    if (g_sntp_alguna && vigilia_us - g_sntp_ultima_us < RELOJ_SNTP_REPETIR_US) return false;
+    // Se apunta ANTES de preguntar y no después: si el servidor de hora no
+    // contesta, lo que no se quiere es reintentarlo en cada sincronización.
+    g_sntp_alguna = true;
+    g_sntp_ultima_us = vigilia_us;
 
     int64_t creia = 0;
     struct timeval antes;
@@ -125,11 +149,37 @@ bool reloj_poner_en_hora_por_red(void) {
     return true;
 }
 
+// QUE LA HORA «SOBREVIVA» NO QUIERE DECIR QUE SOBREVIVA INTACTA.
+//
+// Medido el 20-12-2026 con el aparato enchufado, o sea sin dormir ni una vez:
+// se reinició cuatro veces con siete segundos entre reinicio y reinicio y la
+// hora de pared salió +366 s, +387 s, +374 s y +398 s respecto a la real. No
+// crece con el tiempo —en uno de los pasos fue hacia ATRÁS trece segundos—:
+// salta en cada arranque. Y un arranque anterior, él solo, había metido unos
+// trescientos segundos de golpe.
+//
+// Eso descarta la explicación fácil, que era la deriva del oscilador: ninguna
+// deriva va hacia atrás, y ganar seis minutos en seis no es un oscilador, es un
+// error del cien por cien. Lo que encaja es cómo se reconstruye la hora al
+// arrancar: con CONFIG_RTC_CLK_SRC_INT_RC la hora de pared sale del contador
+// del RTC multiplicado por un factor que se MIDE EN CADA ARRANQUE
+// (CONFIG_RTC_CLK_CAL_CYCLES=1024). El contador no se reinicia, así que un
+// factor que cambia medio por ciento entre dos arranques mueve la hora
+// reconstruida decenas de segundos, en cualquiera de los dos sentidos, y cada
+// encendido vuelve a tirar el dado. De ahí los dieciséis minutos de un día de
+// uso con muchos encendidos, y de ahí que «un solo clic al botón de apagar
+// adelanta o retrasa un minuto», que es la misma cosa vista de cerca.
+//
+// NO ESTÁ ARREGLADO. El arreglo pasa por que el factor deje de remedirse en
+// cada arranque —guardarlo en memoria RTC la primera vez y reponerlo— o por
+// dejar de confiar la hora a esa reconstrucción. Las dos cosas tocan el reloj
+// por debajo y piden medirse en varios ciclos de apagado, no a las once de la
+// noche. Mientras tanto, el techo de media hora de ahí arriba.
 void reloj_init(void) {
     setenv("TZ", RELOJ_HUSO, 1);
     tzset();
     // Si el RTC ya trae algo posterior al suelo, es que venimos de dormir y no
-    // de un corte: la hora sigue valiendo.
+    // de un corte: la hora sigue valiendo. Vale, pero puede no ser exacta.
     struct timeval tv;
     if (gettimeofday(&tv, NULL) == 0 && (int64_t)tv.tv_sec >= RELOJ_SUELO) {
         g_puesta = true;
