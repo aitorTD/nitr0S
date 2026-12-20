@@ -1821,6 +1821,130 @@ static const n0_nodo_t *tablero_de(const n0_vista_t *v, const n0_nodo_t **reloj)
     return t;
 }
 
+// El clima del tablero. Llega como una entidad más del conjunto —lo escribe la
+// Pi, que es la única que puede salir a internet— así que aquí se mete a mano
+// como lo metería la sincronización, y se comprueba que el tablero lo lee.
+//
+// LOS TAMAÑOS SON LA PRUEBA. El servidor escribe el cielo en un byte, los
+// grados y la humedad en dos con signo y orden de red, y la hora de la medida
+// en ocho. Si alguno cambia a un lado y no al otro, el aparato descarta el
+// parte y la pantalla de inicio se queda sin clima sin decir por qué.
+static const n0_nodo_t *tiempo_de(const n0_vista_t *v) {
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_TIEMPO) return &v->nodos[i];
+    return NULL;
+}
+
+static void mete_campo_tiempo(n0_almacen_t *a, uint8_t *buf, size_t cap,
+                              n0_entidad_t e, uint64_t lam, uint16_t campo,
+                              const uint8_t *val, uint16_t n) {
+    n0_op_t op;
+    memset(&op, 0, sizeof(op));
+    op.schema = N0_OP_SCHEMA;
+    op.kind = N0_OP_FIJAR;
+    op.autor = 0xC0;
+    op.autor_tipo = N0_AUTOR_CONSOLA;
+    op.lamport = lam;
+    op.tipo_entidad = 40;
+    op.entidad = e;
+    op.campo = campo;
+    // La versión sube con cada escritura, que es lo que hace la consola de
+    // verdad: dejarla fija en 1 haría que reescribir un campo no ganara, y
+    // entonces la prueba del bajo cero no probaría nada.
+    op.version_campo = lam;
+    op.n_valor = n;
+    memcpy(op.valor, val, n);
+    size_t k = n0_op_codificar(buf, cap, &op);
+    n0_almacen_recibir(a, buf, k);
+}
+
+static void test_el_tablero_dice_el_tiempo(void) {
+    static uint8_t log[8192], val_a[8192], buf[512];
+    static n0_almacen_t a;
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, val_a, sizeof(val_a));
+    n0_almacen_activar(&a);
+
+    n0_entidad_t e = {0xC0, 1};
+    // 7°, nublado, 81%, medido a las 1797740000.
+    const uint8_t grados[2] = {0x00, 0x07};
+    const uint8_t humedad[2] = {0x00, 0x51};
+    // Los ocho bytes se arman con desplazamientos y no a mano: un dígito mal
+    // puesto en una constante hexadecimal da una fecha plausible y la prueba
+    // pasaría diciendo una edad falsa.
+    const int64_t MEDIDO = 1797740000;
+    uint8_t medido[8];
+    for (int i = 0; i < 8; i++) medido[i] = (uint8_t)((uint64_t)MEDIDO >> (56 - 8 * i));
+    const uint8_t cielo[1] = {1};  // N0_CIELO_NUBE
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 1, 2, grados, 2);
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 2, 3, humedad, 2);
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 3, 4, medido, 8);
+
+    // Sin el cielo NO hay parte: medio dato de clima es peor que ninguno,
+    // porque no hay icono que pintar y el hueco marcado deja de salir.
+    n0_tiempo_dato_t tp;
+    COMPRUEBA(!n0_almacen_tiempo(&tp), "sin cielo no tendría que haber parte");
+
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 4, 1, cielo, 1);
+    COMPRUEBA(n0_almacen_tiempo(&tp), "con los cuatro campos tendría que haber parte");
+    COMPRUEBA(tp.grados == 7, "grados %d, deberían ser 7", (int)tp.grados);
+    COMPRUEBA(tp.cielo == N0_CIELO_NUBE, "cielo %d, debería ser nube", (int)tp.cielo);
+    COMPRUEBA(tp.humedad == 81, "humedad %d, debería ser 81", (int)tp.humedad);
+    COMPRUEBA(tp.medido_s == MEDIDO, "medido %lld y debería ser %lld",
+              (long long)tp.medido_s, (long long)MEDIDO);
+
+    // Y ahora el tablero, que es donde se ve.
+    static n0_servicios_t sv;
+    memset(&sv, 0, sizeof(sv));
+    sv.tablero_hora = tablero_hora_falso;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    n0_lienzo_t lz;
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+
+    // Dos horas después de la medida.
+    memset(&g_hora_falsa, 0, sizeof(g_hora_falsa));
+    g_hora_falsa.sinc_min = -1;
+    g_hora_falsa.ahora_s = MEDIDO + 2 * 3600;
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    const n0_nodo_t *w = tiempo_de(n0_ultima_vista());
+    COMPRUEBA(w && w->a && strcmp(w->a, "7°") == 0,
+              "la temperatura pone \"%s\"", (w && w->a) ? w->a : "(nada)");
+    COMPRUEBA(w && w->b && strstr(w->b, "NUBES") && strstr(w->b, "HACE 2 H"),
+              "el cielo pone \"%s\" y tenía que decir nubes y hace 2 h",
+              (w && w->b) ? w->b : "(nada)");
+
+    // SIN HORA DE FIAR se enseña el clima pero SIN edad. Una edad calculada con
+    // un reloj dudoso sería un número con pinta de cierto, y el aparato declara
+    // su reloj dudoso cada vez que se va la corriente.
+    g_hora_falsa.ahora_s = 0;
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    w = tiempo_de(n0_ultima_vista());
+    COMPRUEBA(w && w->a && strcmp(w->a, "7°") == 0, "sin reloj la temperatura sigue");
+    COMPRUEBA(w && w->b && strcmp(w->b, "NUBES") == 0,
+              "sin reloj el cielo va sin edad y pone \"%s\"", (w && w->b) ? w->b : "(nada)");
+
+    // Una medida EN EL FUTURO es un reloj mal puesto, no una profecía.
+    g_hora_falsa.ahora_s = MEDIDO - 3600;
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    w = tiempo_de(n0_ultima_vista());
+    COMPRUEBA(w && w->b && strstr(w->b, "AHORA MISMO"),
+              "con la medida en el futuro pone \"%s\"", (w && w->b) ? w->b : "(nada)");
+
+    // Bajo cero, con su signo. Es lo que un entero sin signo se come callando.
+    const uint8_t menos3[2] = {0xFF, 0xFD};
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 5, 2, menos3, 2);
+    COMPRUEBA(n0_almacen_tiempo(&tp) && tp.grados == -3,
+              "bajo cero da %d y debería dar -3", (int)tp.grados);
+
+    // Y borrado, no hay parte: el hueco marcado vuelve.
+    const uint8_t uno[1] = {1};
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 6, N0_CAMPO_BORRADO, uno, 1);
+    COMPRUEBA(!n0_almacen_tiempo(&tp), "un parte borrado no es un parte");
+
+    n0_almacen_activar(NULL);
+}
+
 static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
     static n0_servicios_t sv;
     memset(&sv, 0, sizeof(sv));
@@ -2007,6 +2131,7 @@ int main(void) {
     test_la_barra_ensena_lo_que_hace_mantener();
     test_la_rejilla_de_inicio_se_mueve_en_cruz();
     test_el_tablero_dice_la_hora_y_la_sincronizacion();
+    test_el_tablero_dice_el_tiempo();
     test_la_pila_dibuja_lo_que_queda();
     test_en_una_lista_derecha_es_bajar();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);

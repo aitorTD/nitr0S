@@ -3,6 +3,16 @@
 #include <stdio.h>
 #include <string.h>
 
+// EL SHELL LEE DATOS, y esta línea es la decisión. Hasta ahora el lanzador solo
+// hablaba por la tabla de servicios y no sabía que existiera un almacén; el
+// tablero de inicio es justo lo que rompe esa regla, porque es una vista
+// CRUZADA de contenido: el clima hoy y la agenda mañana. La alternativa era un
+// servicio de plataforma por cada dato, que es inventar un segundo camino para
+// lo que ya llega por el primero y, de paso, obligar a cada plataforma a
+// reimplementarlo. El almacén activo es estado del núcleo, así que esto no
+// cruza ninguna costura: no sube de capa, se mueve dentro de la suya.
+#include "almacen.h"
+
 // Todas las capacidades que este núcleo conoce. Una que no esté aquí se
 // RECHAZA al cargar: ignorarla la concedería en silencio como "ninguna" y el
 // fallo aparecería en el aparato en vez de en la publicación.
@@ -376,16 +386,38 @@ static void vista_error(n0_vista_t *v, const char *codigo, const char *app, cons
 // La pantalla de inicio. La construye el lanzador y cumple las mismas reglas
 // que exige a las apps: tiene acciones, tiene vuelta atrás y, si no hubiera
 // ninguna app, tendría un estado vacío que dice qué hacer.
+// CUÁNTO HACE, en escalas redondas y no en la cuenta exacta: en un tablero que
+// se mira de reojo «hace 2 h» dice lo mismo que «hace 127 min» y se lee de un
+// vistazo. El salto a días está en 48 h y no en 24 para que nunca salga «HACE
+// 1 DÍAS».
+//
+// Está sacado a función porque hace falta en DOS sitios —el pie dice cuándo se
+// sincronizó y el clima cuándo se midió— y dos copias de una escala acaban
+// diciendo cosas distintas: la primera que se toque deja de cuadrar con la
+// otra y nadie se entera hasta que las ve juntas en la misma pantalla.
+//
+// Con minutos negativos no escribe nada: «no lo sé» no es «hace cero».
+static void hace_cuanto(char *out, size_t n, int32_t min) {
+    out[0] = 0;
+    if (min < 0) return;
+    if (min == 0) snprintf(out, n, "AHORA MISMO");
+    else if (min < 60) snprintf(out, n, "HACE %d MIN", (int)min);
+    else if (min < 48 * 60) snprintf(out, n, "HACE %d H", (int)(min / 60));
+    else snprintf(out, n, "HACE %d DÍAS", (int)(min / 1440));
+}
+
 static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     n0_vista_init(v);
     // EL TABLERO. Todo lo que no se sabe va a NULL y el renderizador lo pinta
     // como hueco marcado. Lo que falta hoy, y es la verdad:
     //
-    //   tiempo   no existe en ninguna parte del proyecto, ni aquí ni en el
-    //            servidor. Hace falta la cadena entera: de dónde se saca, cómo
-    //            llega al aparato y dónde se guarda mientras tanto.
     //   agenda   las tareas existen, pero son de su app: el inicio no tiene
     //            vista cruzada y hace falta un servicio que la dé.
+    //
+    // EL TIEMPO YA NO FALTA, y la nota que había aquí decía que no existía «ni
+    // aquí ni en el servidor», lo cual era falso: el servidor lo baja desde el
+    // principio. Lo que faltaba era el último tramo —que el aparato lo leyera—
+    // y es lo que hace ahora, del propio almacén.
     //
     // LA HORA Y EL PIE SÍ SE SABEN, desde que existe `tablero_hora`. Antes
     // iban a NULL con una nota que decía que el aparato tenía la hora pero no
@@ -443,19 +475,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         }
         if (que) {
             char cuando[24];
-            // Escalas redondas y no la cuenta exacta: en un tablero que se mira
-            // de reojo «hace 2 h» dice lo mismo que «hace 127 min» y se lee de
-            // un vistazo. El salto a días está en 48 h y no en 24 para que
-            // nunca salga «HACE 1 DÍAS».
-            cuando[0] = 0;
-            if (h.sinc_min == 0)
-                snprintf(cuando, sizeof(cuando), "AHORA MISMO");
-            else if (h.sinc_min > 0 && h.sinc_min < 60)
-                snprintf(cuando, sizeof(cuando), "HACE %d MIN", (int)h.sinc_min);
-            else if (h.sinc_min >= 60 && h.sinc_min < 48 * 60)
-                snprintf(cuando, sizeof(cuando), "HACE %d H", (int)(h.sinc_min / 60));
-            else if (h.sinc_min >= 48 * 60)
-                snprintf(cuando, sizeof(cuando), "HACE %d DÍAS", (int)(h.sinc_min / 1440));
+            hace_cuanto(cuando, sizeof(cuando), h.sinc_min);
             if (cuando[0] && se != N0_SYNC_FALLANDO)
                 snprintf(pie_buf, sizeof(pie_buf), "%s · %s", que, cuando);
             else
@@ -467,7 +487,44 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     int16_t t = n0_tablero(v, "nitr0S", NULL, bat, pie);
     n0_tablero_nivel(v, t, nivel, cargando);
     n0_reloj_vista(v, t, hora, NULL, fecha);
-    n0_tiempo(v, t, NULL, NULL);
+
+    // EL CLIMA, del almacén. No hay servicio de plataforma para esto y no debe
+    // haberlo: el parte es un dato del conjunto, no una lectura del hardware,
+    // y pedirlo por la tabla de servicios habría sido inventar un segundo
+    // camino para algo que ya llega por el primero.
+    //
+    // Lo único que pone la plataforma es la hora, que es lo que convierte la
+    // fecha de la medida en una edad. Sin hora de fiar se enseña el clima SIN
+    // edad en vez de no enseñarlo: la temperatura de hace un rato sigue siendo
+    // mejor que un hueco, y una edad calculada con un reloj dudoso sería un
+    // número con pinta de cierto.
+    static char temp_buf[12], cielo_buf[40];
+    const char *temp = NULL, *cielo = NULL;
+    n0_tiempo_dato_t tp;
+    if (n0_almacen_tiempo(&tp)) {
+        snprintf(temp_buf, sizeof(temp_buf), "%d°", (int)tp.grados);
+        temp = temp_buf;
+        const char *que_cielo = "";
+        switch (tp.cielo) {
+            case N0_CIELO_SOL:    que_cielo = "DESPEJADO"; break;
+            case N0_CIELO_NUBE:   que_cielo = "NUBES"; break;
+            case N0_CIELO_LLUVIA: que_cielo = "LLUVIA"; break;
+            default: break;
+        }
+        char edad[24];
+        edad[0] = 0;
+        if (h.ahora_s > 0 && tp.medido_s > 0) {
+            int64_t seg = h.ahora_s - tp.medido_s;
+            // Una medida en el futuro es un reloj mal puesto, no una profecía:
+            // se trata como recién medida en vez de escribir «hace -3 h».
+            if (seg < 0) seg = 0;
+            hace_cuanto(edad, sizeof(edad), (int32_t)(seg / 60));
+        }
+        if (edad[0]) snprintf(cielo_buf, sizeof(cielo_buf), "%s · %s", que_cielo, edad);
+        else snprintf(cielo_buf, sizeof(cielo_buf), "%s", que_cielo);
+        cielo = cielo_buf;
+    }
+    n0_tiempo(v, t, temp, cielo);
     n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
 
     int n = inicio_n(l);

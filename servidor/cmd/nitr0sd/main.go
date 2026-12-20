@@ -28,6 +28,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/api"
 	"github.com/aitorTD/nitr0S/servidor/internal/consola"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
+	"github.com/aitorTD/nitr0S/servidor/internal/parte"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
 	"github.com/aitorTD/nitr0S/servidor/internal/wire"
@@ -41,6 +42,7 @@ var esquemaV1 = merge.MapSchema{
 	12: merge.OwnerShared, // recordatorio: igual que la compra, gana el aparato
 	20: merge.OwnerServer, // banco de preguntas
 	30: merge.OwnerDevice, // ajustes del aparato
+	40: merge.OwnerServer, // parte del tiempo: lo baja la Pi, el aparato no opina
 }
 
 // version la estampa despliegue/desplegar.sh con -ldflags, a partir del
@@ -138,7 +140,8 @@ func run(o opciones) error {
 	agente.New(h, agente.Config{Schema: esquemaV1, ServerID: o.serverID}).Rutas(mux)
 	// El aparato del móvil: la misma página de wasm servida desde la Pi, con
 	// credenciales propias. Va detrás de la sesión de consola.
-	cons.RutasAparato(mux, o.webDir, o.datasetID, tiempo.Nuevo())
+	clima := tiempo.Nuevo()
+	cons.RutasAparato(mux, o.webDir, o.datasetID, clima)
 
 	srv := &http.Server{
 		Addr:    o.listen,
@@ -153,6 +156,17 @@ func run(o opciones) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	// EL PARTE DEL TIEMPO, AL REGISTRO. El Xteink no puede bajarse el clima:
+	// solo habla con la Pi y no tiene dónde guardar la clave de una API ajena.
+	// Así que lo baja esto y lo escribe como una entidad más, y al aparato le
+	// llega por donde le llega todo, sin una petición extra.
+	//
+	// Va en su propia hebra y no para nada si falla: el clima es adorno del
+	// tablero, y un aparato sin clima funciona entero.
+	go parte.Nuevo(h, clima, parte.Config{
+		ServerID: o.serverID, Esquema: esquemaV1, Cada: 10 * time.Minute,
+	}).Bucle(ctx)
 
 	// EL SEGUNDO OÍDO, EL DE LA RED DE CASA.
 	//

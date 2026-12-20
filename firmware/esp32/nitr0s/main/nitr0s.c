@@ -182,6 +182,11 @@ static n0_err_t sv_tablero_hora(n0_ctx_t *c, n0_tablero_hora_t *out) {
     out->sinc_min = -1;
     const n0_contabilidad_t *k = sueno_contabilidad();
     int64_t ahora = reloj_ahora_s();
+    // La hora de pared, para quien tenga que calcular la EDAD de un dato que
+    // trae su propia fecha dentro. Va a 0 si el reloj no es de fiar, y eso no
+    // es un hueco: con 0 el tablero enseña el dato SIN edad, que es mejor que
+    // una edad calculada con un reloj dudoso.
+    out->ahora_s = ahora;
     // Hacen falta las dos: la hora de entonces y la de ahora. Y la resta tiene
     // que salir positiva —un reloj que se ajusta hacia atrás a mitad de camino
     // dejaría un «hace -3 min», que no es un dato, es un fallo a la vista.
@@ -388,11 +393,33 @@ static bool sincronizar_ahora(void) {
 #define REPOSO_LIMPIAR_US 6000000ULL
 #define LIMPIAR_DESDE 4
 
+// Cada cuántos tics del reloj se barre a conciencia. 30 son media hora, que es
+// la escala en la que se nota la suciedad de un dígito refrescado por ventana.
+// Más a menudo sería parpadear por nada; menos, dejar el reloj emborronándose.
+#define TICS_POR_BARRIDO 30
+
 // PINTA_DESPERTAR es «completa, salvo que no haga falta ninguna»: compara
 // contra la firma que sobrevivió al sueño y, si el cristal ya enseña esto, no
 // toca el panel. Si cambió algo, barre entero, porque del plano viejo del
 // controlador —que sí se pierde— no se puede fiar un refresco rápido.
-typedef enum { PINTA_COMPLETA, PINTA_RAPIDA, PINTA_LIMPIEZA, PINTA_DESPERTAR } pinta_t;
+//
+// PINTA_RELOJ es el repintado del minuto, y tiene modo propio por una razón
+// concreta: NO cuenta para la deuda de fantasma. Un tic mueve un dígito —unos
+// 40 px de ancho— y su suciedad se queda ahí dentro; contarlo como un rápido
+// de navegación haría que un aparato QUIETO sobre la mesa se barriera entero
+// cada cuatro minutos, que es el parpadeo más tonto posible: metro y medio de
+// inversión de colores para enseñar que ha pasado un minuto.
+//
+// A cambio, quien lo usa barre a conciencia cada media hora. Es lo que hace
+// cualquier reloj de tinta electrónica, y es la frecuencia correcta: la
+// suciedad de un dígito se nota a las horas, no a los minutos.
+typedef enum {
+    PINTA_COMPLETA,
+    PINTA_RAPIDA,
+    PINTA_LIMPIEZA,
+    PINTA_DESPERTAR,
+    PINTA_RELOJ,
+} pinta_t;
 
 // También en memoria RTC, y por la misma razón que la firma: si la cuenta se
 // pusiera a cero en cada despertar, con el aparato usándose a ratos cortos
@@ -647,14 +674,33 @@ static void pintar(pinta_t modo) {
         // esté puesto, una ventana estrecha no lo borraría y se quedaría ahí
         // colgado: con el aviso puesto se barre entero.
         if (g_aviso_puesto && cam != CAMBIO_ANCHO) cam = CAMBIO_ANCHO;
-        if (cam == CAMBIO_NADA && (modo == PINTA_RAPIDA || modo == PINTA_DESPERTAR)) {
+        if (cam == CAMBIO_NADA &&
+            (modo == PINTA_RAPIDA || modo == PINTA_DESPERTAR || modo == PINTA_RELOJ)) {
             // Nada cambió: no se barre. Un barrido que no cambia nada es
             // medio segundo de parpadeo para enseñar lo mismo. Solo vale
             // para el rápido: una limpieza se pide precisamente para
             // refrescar lo que YA hay.
             return;
         }
-        if (modo == PINTA_RAPIDA && cam == CAMBIO_ESTRECHO && rapidos < RAPIDOS_SEGUIDOS) {
+        if (modo == PINTA_RELOJ) {
+            // El minuto. Si cambió poco —lo normal: un dígito— va por ventana
+            // y no suma deuda. Si cambió mucho es que la pantalla de turno
+            // enseña algo más que la hora, y entonces se barre a conciencia:
+            // con el aparato quieto no hay prisa y el cristal queda limpio.
+            if (cam == CAMBIO_ESTRECHO) {
+                int ms = 0;
+                e = panel_pintar_parcial(bits, vx, 0, vw, N0_PANEL_ALTO, &ms);
+                if (e != PANEL_OK) {
+                    ESP_LOGW(ETQ, "la ventana del reloj falló (%s): barro entero",
+                             panel_err_str(e));
+                    e = panel_pintar_limpiando(bits);
+                    rapidos = 0;
+                }
+            } else {
+                e = panel_pintar_limpiando(bits);
+                rapidos = 0;
+            }
+        } else if (modo == PINTA_RAPIDA && cam == CAMBIO_ESTRECHO && rapidos < RAPIDOS_SEGUIDOS) {
             int ms = 0;
             e = panel_pintar_parcial(bits, vx, 0, vw, N0_PANEL_ALTO, &ms);
             if (e == PANEL_OK) {
@@ -761,7 +807,26 @@ static void apagar_de_verdad(void) {
     if (bits) {
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, "APAGADO");
+        // LO QUE PONE AQUÍ IMPORTA MÁS DE LO QUE PARECE, y ponía «APAGADO».
+        //
+        // Encender cuesta sus segundos: hay que mantener el botón 1200 ms para
+        // que el aparato se crea que es a propósito, y desde ahí hasta el
+        // primer pintado van otros dos segundos largos —el barrido completo
+        // del panel son 1339 ms medidos y no hay forma de abaratarlo—. En todo
+        // ese rato la tinta sigue enseñando esta pantalla, porque la tinta no
+        // se borra.
+        //
+        // O sea que durante tres segundos y pico, con el dedo en el botón, lo
+        // que se lee es la palabra «APAGADO». No es que falte información: es
+        // que la que hay dice lo contrario de lo que está pasando, y la
+        // reacción natural es soltar y volver a pulsar, que es exactamente lo
+        // que no hay que hacer.
+        //
+        // Decir cómo se enciende no cuesta ni un refresco —es la misma pantalla
+        // que ya se pinta al apagar— y convierte esos tres segundos en una
+        // instrucción que encaja con lo que estás haciendo.
+        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION,
+                   "MANTÉN EL BOTÓN PARA ENCENDER");
         if (panel_listo()) {
             panel_err_t e = panel_pintar(bits);
             if (e != PANEL_OK)
@@ -903,8 +968,17 @@ void app_main(void) {
         // son tres segundos de pantalla de apagado puesta mientras parece que
         // no pasa nada. En un arranque de enchufe sí se abre, que es cuando
         // hay un ordenador al otro lado.
+        //
+        // Y TAMPOCO SE ABRE SIN UN ORDENADOR DELANTE. «Arranque de enchufe» no
+        // es lo mismo que «arranque con consola»: un cargador de pared o una
+        // batería externa también arrancan el aparato, y ahí los tres segundos
+        // de espera son tres segundos de pantalla de apagado puesta esperando
+        // una tecla que nadie puede teclear. usb_serial_jtag_is_connected()
+        // mira si llegan paquetes SOF, así que solo dice que sí con un
+        // ordenador de verdad —es la misma comprobación con la que el bucle
+        // decide no dormirse, y allí lleva tiempo acertando.
         if (causa == N0_DESPERTAR_ARRANQUE && !vengo_de_apagado &&
-            ajustes_ventana_reconfigurar(3)) {
+            usb_serial_jtag_is_connected() && ajustes_ventana_reconfigurar(3)) {
             esp_restart();
         }
     }
@@ -1118,6 +1192,10 @@ void app_main(void) {
 
     // --- El bucle ------------------------------------------------------------
     size_t guardado_hasta = S.al.n;
+    // Por qué minuto iba el reloj la última vez que se pintó. -1 es «todavía
+    // no lo sé», y el primer paso por el bucle solo lo apunta.
+    int64_t min_pintado = -1;
+    unsigned tics_reloj = 0;
     bool aviso_usb = false;
     uint64_t ultimo_evento_us = reloj_ahora_us();
     bool limpieza_hecha = true;  // nada que limpiar hasta que se navegue
@@ -1195,6 +1273,48 @@ void app_main(void) {
             pintar(PINTA_RAPIDA);
             ultimo_evento_us = reloj_ahora_us();
             limpieza_hecha = false;
+        }
+
+        // EL MINUTO. Hasta ahora el reloj del tablero se quedaba congelado
+        // entre pulsación y pulsación: la pantalla solo se repintaba con
+        // eventos, así que marcaba la hora a la que tocaste algo por última
+        // vez. Un reloj que miente sobre la hora es peor que no tener reloj.
+        //
+        // Se mira el MINUTO y no los segundos porque el tablero solo enseña
+        // minutos: repintar cada segundo serían sesenta refrescos para que
+        // cambie algo una vez.
+        //
+        // Y se pinta SIEMPRE, sin mirar en qué pantalla estamos. No hace falta
+        // mirarlo: si la de turno no enseña la hora, el lienzo sale idéntico,
+        // que_cambio() dice que no cambió nada y esto no llega a tocar el
+        // panel. El coste de un tic en una app cualquiera son las firmas de
+        // 240 columnas, que son microsegundos.
+        //
+        // CON LA BATERÍA SOLA ESTO CASI NO CORRE, y hay que decirlo: el
+        // aparato se duerme a los pocos segundos y el bucle deja de existir.
+        // La hora que queda en el cristal es la del momento de dormirse, y se
+        // pone al día al despertar. Despertar cada minuto solo para repintar
+        // costaría la batería entera, y no es lo que hace un aparato que vive
+        // meses con una carga.
+        {
+            int64_t ahora_tic = reloj_ahora_s();
+            int64_t min_ahora = ahora_tic > 0 ? ahora_tic / 60 : -1;
+            if (min_ahora >= 0 && min_ahora != min_pintado) {
+                bool primero = min_pintado < 0;
+                min_pintado = min_ahora;
+                // El primero no pinta: solo apunta por dónde va el reloj. Sin
+                // esto, el arranque haría un refresco de más para enseñar lo
+                // que el pintado inicial acababa de poner.
+                if (!primero) {
+                    if (++tics_reloj >= TICS_POR_BARRIDO) {
+                        tics_reloj = 0;
+                        pintar(PINTA_LIMPIEZA);
+                        limpieza_hecha = true;
+                    } else {
+                        pintar(PINTA_RELOJ);
+                    }
+                }
+            }
         }
 
         if (calibrar_pedido) {

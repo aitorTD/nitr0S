@@ -9,6 +9,14 @@
 #define CAMPO_CUANDO 4
 #define TIPO_ITEM 10
 #define TIPO_RECORDATORIO 12
+// El parte del tiempo. 40 y no 30 porque 30 ya son los ajustes del aparato en
+// la tabla de propiedad del estado del servidor, y los números son los mismos
+// a los dos lados de la sincronización o no son nada.
+#define TIPO_TIEMPO 40
+#define CAMPO_CIELO 1
+#define CAMPO_GRADOS 2
+#define CAMPO_HUMEDAD 3
+#define CAMPO_MEDIDO 4
 
 // --- De conjunto de datos a tipo de entidad ----------------------------------
 //
@@ -165,6 +173,76 @@ n0_err_t n0_almacen_fijar(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo,
 n0_err_t n0_almacen_borrar(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo) {
     uint8_t uno = 1;
     return emitir(a, N0_OP_BORRAR, e, tipo, N0_CAMPO_BORRADO, &uno, 1);
+}
+
+// Dos bytes con signo en orden de red, que es como los escribe el servidor.
+// Se lee a mano y no con un cast porque el aparato no garantiza alineación y
+// porque el formato de la red no es el de la máquina, aunque hoy coincida.
+static bool leer_i16(const n0_fusion_t *f, const n0_ent_t *e, uint16_t campo, int16_t *out) {
+    uint16_t n = 0;
+    const uint8_t *v = n0_ent_valor(f, e, campo, &n);
+    if (!v || n != 2) return false;
+    *out = (int16_t)(((uint16_t)v[0] << 8) | v[1]);
+    return true;
+}
+
+static bool leer_i64(const n0_fusion_t *f, const n0_ent_t *e, uint16_t campo, int64_t *out) {
+    uint16_t n = 0;
+    const uint8_t *v = n0_ent_valor(f, e, campo, &n);
+    if (!v || n != 8) return false;
+    uint64_t u = 0;
+    for (int i = 0; i < 8; i++) u = (u << 8) | v[i];
+    *out = (int64_t)u;
+    return true;
+}
+
+static bool esta_borrada(const n0_fusion_t *f, const n0_ent_t *e) {
+    uint16_t n = 0;
+    const uint8_t *v = n0_ent_valor(f, e, N0_CAMPO_BORRADO, &n);
+    return v && n > 0 && v[0] == 1;
+}
+
+bool n0_almacen_tiempo(n0_tiempo_dato_t *out) {
+    if (!out || !g_al) return false;
+    const n0_fusion_t *f = &g_al->fus;
+
+    // Se queda con el parte MÁS RECIENTE y no con el primero que aparezca. En
+    // condiciones normales hay uno solo —el servidor reescribe la misma
+    // entidad—, pero si alguna vez hubiera dos, enseñar el de ayer porque está
+    // antes en la tabla sería un fallo silencioso y de los peores: un dato
+    // viejo con pinta de fresco.
+    const n0_ent_t *mejor = NULL;
+    int64_t mejor_medido = 0;
+    for (int i = 0; i < f->n; i++) {
+        const n0_ent_t *e = &f->ents[i];
+        if (e->tipo != TIPO_TIEMPO) continue;
+        if (esta_borrada(f, e)) continue;
+        int64_t medido = 0;
+        leer_i64(f, e, CAMPO_MEDIDO, &medido);
+        if (!mejor || medido > mejor_medido) {
+            mejor = e;
+            mejor_medido = medido;
+        }
+    }
+    if (!mejor) return false;
+
+    // El cielo es OBLIGATORIO: sin él no hay icono que pintar y media ficha de
+    // clima es peor que ninguna. Los grados y la humedad son opcionales porque
+    // el renderizador sabe dejarlos fuera.
+    uint16_t nc = 0;
+    const uint8_t *cielo = n0_ent_valor(f, mejor, CAMPO_CIELO, &nc);
+    if (!cielo || nc != 1 || cielo[0] > N0_CIELO_LLUVIA) return false;
+
+    out->cielo = cielo[0];
+    out->medido_s = mejor_medido;
+    out->grados = 0;
+    out->humedad = -1;
+    int16_t g = 0;
+    if (leer_i16(f, mejor, CAMPO_GRADOS, &g)) out->grados = g;
+    int16_t hum = 0;
+    if (leer_i16(f, mejor, CAMPO_HUMEDAD, &hum) && hum >= 0 && hum <= 100)
+        out->humedad = hum;
+    return true;
 }
 
 static void (*g_al_recibir)(const uint8_t *, size_t);

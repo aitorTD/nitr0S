@@ -204,6 +204,12 @@ typedef struct {
     // Minutos desde la última sincronización buena. -1 es «ninguna que yo
     // sepa», que no es lo mismo que 0: cero son los primeros sesenta segundos.
     int32_t sinc_min;
+    // La hora de pared en segundos Unix, o 0 si el aparato no tiene ninguna de
+    // fiar. Hace falta para la EDAD de los datos que traen su propia fecha
+    // dentro —el parte del tiempo trae la hora de la medida—, y va aquí porque
+    // el núcleo no incluye <time.h> a propósito: restar dos instantes sí lo
+    // sabe hacer, saber qué hora es no.
+    int64_t ahora_s;
 } n0_tablero_hora_t;
 
 // La identidad de una entidad es el par (creador, seq) de 16 bytes. La app lo

@@ -1,0 +1,207 @@
+package parte_test
+
+import (
+	"context"
+	"encoding/binary"
+	"path/filepath"
+	"testing"
+
+	"github.com/aitorTD/nitr0S/servidor/internal/merge"
+	"github.com/aitorTD/nitr0S/servidor/internal/parte"
+	"github.com/aitorTD/nitr0S/servidor/internal/store"
+	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
+)
+
+type fuenteFalsa struct {
+	d   tiempo.Dato
+	err error
+	n   int // cuántas veces se la ha preguntado
+}
+
+func (f *fuenteFalsa) Actual(context.Context) (tiempo.Dato, error) {
+	f.n++
+	return f.d, f.err
+}
+
+var esquema = merge.MapSchema{parte.TipoTiempo: merge.OwnerServer}
+
+func abrir(t *testing.T) *store.DB {
+	t.Helper()
+	db, err := store.Open(filepath.Join(t.TempDir(), "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func estado(t *testing.T, db *store.DB) *merge.Set {
+	t.Helper()
+	ops, err := db.Ops()
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := merge.New(esquema)
+	set.ApplyAll(ops)
+	return set
+}
+
+// El parte tiene que acabar en el registro como una entidad más, con sus cuatro
+// campos y en el formato que el aparato sabe leer: el cielo en un byte, los
+// grados y la humedad en dos con signo y orden de red, y la hora de la MEDIDA
+// en ocho. Si alguno de esos tamaños cambia sin cambiar nucleo/almacen.c, el
+// aparato descarta el parte entero y la pantalla de inicio se queda sin clima
+// sin decir por qué: esta prueba es la que avisa.
+func TestElParteSePublicaComoEntidad(t *testing.T) {
+	db := abrir(t)
+	f := &fuenteFalsa{d: tiempo.Dato{
+		Grados: 7, Condicion: "Nublado", Humedad: 81, Icono: tiempo.Nube,
+		Ciudad: "Granada", MedidoEn: 1797740000,
+	}}
+	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
+
+	if err := p.Publicar(context.Background()); err != nil {
+		t.Fatalf("publicar: %v", err)
+	}
+
+	var n int
+	for _, e := range estado(t, db).Entities() {
+		if e.Type != parte.TipoTiempo {
+			continue
+		}
+		n++
+		if v, ok := e.Field(parte.CampoCielo); !ok || len(v) != 1 || v[0] != parte.CieloNube {
+			t.Errorf("cielo %v, debería ser un byte con el %d", v, parte.CieloNube)
+		}
+		if v, ok := e.Field(parte.CampoGrados); !ok || len(v) != 2 ||
+			int16(binary.BigEndian.Uint16(v)) != 7 {
+			t.Errorf("grados %v, deberían ser 7 en dos bytes de red", v)
+		}
+		if v, ok := e.Field(parte.CampoHumedad); !ok || len(v) != 2 ||
+			int16(binary.BigEndian.Uint16(v)) != 81 {
+			t.Errorf("humedad %v, debería ser 81 en dos bytes de red", v)
+		}
+		if v, ok := e.Field(parte.CampoMedido); !ok || len(v) != 8 ||
+			int64(binary.BigEndian.Uint64(v)) != 1797740000 {
+			t.Errorf("medido %v, debería ser 1797740000 en ocho bytes de red", v)
+		}
+	}
+	if n != 1 {
+		t.Fatalf("hay %d partes en el registro y tiene que haber uno", n)
+	}
+}
+
+// Una temperatura bajo cero tiene que sobrevivir al viaje. Es el caso que un
+// entero sin signo se come en silencio: -3 se convertiría en 65533 y el aparato
+// pintaría «65533°» tan contento.
+func TestBajoCeroViajaConSuSigno(t *testing.T) {
+	db := abrir(t)
+	f := &fuenteFalsa{d: tiempo.Dato{
+		Grados: -3, Icono: tiempo.Sol, Humedad: 40, MedidoEn: 1797740000,
+	}}
+	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
+	if err := p.Publicar(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range estado(t, db).Entities() {
+		if e.Type != parte.TipoTiempo {
+			continue
+		}
+		v, _ := e.Field(parte.CampoGrados)
+		if got := int16(binary.BigEndian.Uint16(v)); got != -3 {
+			t.Fatalf("grados %d, deberían ser -3", got)
+		}
+	}
+}
+
+// Publicar dos veces la MISMA medida no puede escribir nada nuevo. Sin esto,
+// cada vuelta del bucle metería cuatro operaciones en el registro, el aparato
+// se las bajaría todas y la región de entrada se llenaría de partes idénticos.
+func TestLaMismaMedidaNoSeRepublica(t *testing.T) {
+	db := abrir(t)
+	f := &fuenteFalsa{d: tiempo.Dato{
+		Grados: 7, Icono: tiempo.Nube, Humedad: 81, MedidoEn: 1797740000,
+	}}
+	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
+	if err := p.Publicar(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ops1, _ := db.Ops()
+	for i := 0; i < 3; i++ {
+		if err := p.Publicar(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ops2, _ := db.Ops()
+	if len(ops1) != len(ops2) {
+		t.Fatalf("el registro pasó de %d a %d operaciones republicando lo mismo",
+			len(ops1), len(ops2))
+	}
+
+	// Y una medida NUEVA sí entra, en la MISMA entidad: el registro no puede
+	// convertirse en un historial del tiempo.
+	f.d.MedidoEn = 1797743600
+	f.d.Grados = 9
+	if err := p.Publicar(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ops3, _ := db.Ops()
+	if len(ops3) <= len(ops2) {
+		t.Fatal("una medida nueva tiene que escribir en el registro")
+	}
+	var n int
+	for _, e := range estado(t, db).Entities() {
+		if e.Type == parte.TipoTiempo {
+			n++
+			v, _ := e.Field(parte.CampoGrados)
+			if got := int16(binary.BigEndian.Uint16(v)); got != 9 {
+				t.Errorf("grados %d, deberían ser los nuevos: 9", got)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("hay %d partes y tiene que seguir habiendo uno", n)
+	}
+}
+
+// Sin hora de medida no hay parte: la edad es medio dato y un clima sin edad en
+// un aparato que puede pasar días sin red es un número sin fecha.
+func TestSinHoraDeMedidaNoSePublica(t *testing.T) {
+	db := abrir(t)
+	f := &fuenteFalsa{d: tiempo.Dato{Grados: 7, Icono: tiempo.Nube}}
+	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
+	if err := p.Publicar(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if ops, _ := db.Ops(); len(ops) != 0 {
+		t.Fatalf("se escribieron %d operaciones sin hora de medida", len(ops))
+	}
+}
+
+// Un icono que no es ninguno de los tres sería un cuarto estado que el aparato
+// no sabe dibujar. No se manda a medias.
+func TestUnCieloDesconocidoNoSePublica(t *testing.T) {
+	db := abrir(t)
+	f := &fuenteFalsa{d: tiempo.Dato{
+		Grados: 7, Icono: "granizo", MedidoEn: 1797740000,
+	}}
+	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
+	if err := p.Publicar(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if ops, _ := db.Ops(); len(ops) != 0 {
+		t.Fatalf("se escribieron %d operaciones con un cielo que no existe", len(ops))
+	}
+}
+
+// Y si nunca se ha podido bajar nada, el fallo se devuelve tal cual para que
+// quien llama pueda distinguirlo de un fallo de verdad. Un servidor recién
+// arrancado sin internet no está roto: todavía no tiene nada que contar.
+func TestSinDatoDevuelveSuPropioError(t *testing.T) {
+	db := abrir(t)
+	f := &fuenteFalsa{err: tiempo.ErrSinDato}
+	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
+	if err := p.Publicar(context.Background()); err != tiempo.ErrSinDato {
+		t.Fatalf("devolvió %v y debería devolver ErrSinDato", err)
+	}
+}

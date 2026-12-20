@@ -53,6 +53,39 @@ n0_err_t n0_almacen_borrar(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo);
 // la cola sin estrenar detrás, y necesita saber dónde acaba lo bueno.
 size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n);
 
+// --- El parte del tiempo ------------------------------------------------------
+//
+// El clima LLEGA COMO CONTENIDO, igual que la compra y los recordatorios: el
+// servidor lo baja de internet y lo escribe como una entidad más del conjunto
+// de datos. Eso no es comodidad, es la única forma que encaja con este
+// aparato: el Xteink solo habla con la Pi, no tiene DNS propio ni sitio donde
+// guardar la clave de una API de terceros, y darle un segundo interlocutor
+// sería darle una segunda forma de quedarse sin datos.
+//
+// Y al llegar como contenido se guarda solo: cae en el registro de entrada con
+// todo lo demás y sobrevive al apagón sin una línea de código extra. Un clima
+// de hace seis horas con su edad escrita es más útil que un hueco, que es
+// justo lo que el servidor ya decidió al guardar la hora de la MEDIDA en vez
+// de la de la descarga.
+//
+// El cielo es un conjunto CERRADO de tres porque el aparato tiene tres iconos
+// dibujados y un panel de un bit no admite inventarse un cuarto en caliente.
+// Los 29 códigos del origen se reducen en el servidor, en un sitio, y no en
+// cada renderizador.
+typedef enum { N0_CIELO_SOL = 0, N0_CIELO_NUBE = 1, N0_CIELO_LLUVIA = 2 } n0_cielo_t;
+
+typedef struct {
+    int16_t grados;
+    uint8_t cielo;     // n0_cielo_t
+    int16_t humedad;   // %, -1 si no viene
+    int64_t medido_s;  // unix UTC de la MEDIDA, 0 si no se sabe
+} n0_tiempo_dato_t;
+
+// Lee el parte del almacén activo. Devuelve false si no hay ninguno, que no es
+// lo mismo que uno viejo: sin parte no se pinta clima, con uno viejo se pinta
+// con su edad al lado.
+bool n0_almacen_tiempo(n0_tiempo_dato_t *out);
+
 // Quién se entera de lo que acaba de entrar, para poder GUARDARLO.
 //
 // Esto existe porque lo recibido no entra en el registro de salida —cada lado

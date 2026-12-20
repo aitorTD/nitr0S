@@ -103,6 +103,9 @@ static n0_err_t tablero_hora_real(n0_ctx_t *c, n0_tablero_hora_t *out) {
     out->hora[0] = out->fecha[0] = 0;
     out->sinc_min = -1;
     time_t ahora = time(NULL);
+    // El anfitrión siempre tiene hora de pared, así que aquí nunca es 0. En el
+    // aparato sí puede serlo, y el tablero tiene que saber enseñarse sin ella.
+    out->ahora_s = (int64_t)ahora;
     struct tm t;
     if (localtime_r(&ahora, &t)) {
         snprintf(out->hora, sizeof(out->hora), "%02d:%02d", t.tm_hour, t.tm_min);
