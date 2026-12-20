@@ -53,6 +53,9 @@ typedef enum {
     N0_SOBRE_FIRMA,
 } n0_sobre_err_t;
 
+// El nombre de cada causa, para poder decirla por la consola.
+const char *n0_sobre_str(n0_sobre_err_t e);
+
 // Verifica la firma y devuelve dónde empiezan las operaciones.
 n0_sobre_err_t n0_sobre_desempaquetar(const uint8_t *src, size_t n, n0_sobre_t *s,
                                       const uint8_t **ops, size_t *n_ops_bytes,
@@ -82,6 +85,17 @@ typedef struct {
     // Diagnóstico, que es lo que la app de Estado enseña.
     uint32_t fallos_seguidos;
     int ultimo_http;
+    // POR QUÉ no se pudo leer la última respuesta, cuando no se pudo.
+    //
+    // «respuesta ilegible» a secas cuesta una tarde: las tres causas se
+    // arreglan en sitios distintos. CORTO es que no cabía o llegó a medias;
+    // MAGIC_MAL es que lo que contestó no era un sobre —una página de error de
+    // un proxy, por ejemplo—; FIRMA es que el sobre es bueno pero está firmado
+    // con otro secreto, que es lo que pasa cuando el aparato y el servidor
+    // tienen identidades distintas. Saber cuál de las tres es la diferencia
+    // entre mirar el buffer, mirar la red o mirar el alta del aparato.
+    n0_sobre_err_t ultimo_sobre;
+    size_t ultimo_n_resp;
     int64_t hora_servidor;  // la que vino en el último 401, para ajustar el reloj
 } n0_sinc_t;
 

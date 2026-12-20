@@ -71,6 +71,16 @@ void n0_sinc_init(n0_sinc_t *s, uint64_t device_id, uint64_t dataset,
     memcpy(s->secreto, secreto, s->n_secreto);
 }
 
+const char *n0_sobre_str(n0_sobre_err_t e) {
+    switch (e) {
+        case N0_SOBRE_OK: return "bien";
+        case N0_SOBRE_CORTO: return "corto: llegó a medias o no cabía";
+        case N0_SOBRE_MAGIC_MAL: return "no es un sobre: lo que contestó es otra cosa";
+        case N0_SOBRE_FIRMA: return "firma: el sobre es bueno pero el secreto no es el mismo";
+    }
+    return "?";
+}
+
 const char *n0_sinc_str(n0_sinc_res_t r) {
     switch (r) {
         case N0_SINC_OK: return "ok";
@@ -190,7 +200,10 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
     const uint8_t *ops = NULL;
     size_t n_ops = 0;
     n0_sobre_t rsob;
-    if (n0_sobre_desempaquetar(resp, n, &rsob, &ops, &n_ops, s->secreto, s->n_secreto) != N0_SOBRE_OK) {
+    s->ultimo_n_resp = n;
+    s->ultimo_sobre = n0_sobre_desempaquetar(resp, n, &rsob, &ops, &n_ops,
+                                             s->secreto, s->n_secreto);
+    if (s->ultimo_sobre != N0_SOBRE_OK) {
         s->fallos_seguidos++;
         return N0_SINC_RESPUESTA_MALA;
     }

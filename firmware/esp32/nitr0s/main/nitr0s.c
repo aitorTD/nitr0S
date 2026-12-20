@@ -223,6 +223,12 @@ static bool sincronizar_ahora(void) {
         ok = (r == N0_SINC_OK);
         ESP_LOGI(ETQ, "sincronización: %s (HTTP %d), %d entidades",
                  n0_sinc_str(r), S.sinc.ultimo_http, S.al.fus.n);
+        // Si la respuesta no se pudo leer, POR QUÉ. Las tres causas se
+        // arreglan en sitios distintos y el mensaje de arriba no distingue.
+        if (r == N0_SINC_RESPUESTA_MALA)
+            ESP_LOGE(ETQ, "la respuesta no se pudo abrir: %s (%u bytes)",
+                     n0_sobre_str(S.sinc.ultimo_sobre),
+                     (unsigned)S.sinc.ultimo_n_resp);
         // El suelo del montón DURANTE el ciclo, que es el momento más caro de
         // todo el firmware: la radio y el TLS a la vez. Si esto se acerca a
         // cero el aparato no se cuelga hoy, se cuelga el día que el servidor
