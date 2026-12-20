@@ -116,16 +116,40 @@ class Consola:
         self.s.close()
 
 
-def device_id_del_arranque(c):
-    """Reinicia y saca el device_id que el aparato dice al arrancar."""
+def device_id_del_arranque(c, dado=None):
+    """Reinicia y saca el device_id, y dice si el aparato ya está pidiendo uno.
+
+    Devuelve (device_id, sin_identidad). `sin_identidad` es que el aparato ha
+    arrancado sin identidad y está pidiéndola ya por la consola, en vez de
+    esperar en la ventana de reconfigurar: entonces no hay que pulsar nada ni
+    elegir la opción 4, porque la pregunta ya está en pantalla.
+
+    ESE CASO NO ES RARO, ES EL DE UNA EJECUCIÓN QUE SE CORTÓ. Si este guion
+    falla entre borrar la identidad y meter la nueva, el aparato se queda sin
+    identidad, y entonces ya no dice ningún device_id al arrancar: no hay de
+    dónde leerlo y volver a correr esto no bastaría. Por eso existe
+    --device-id, y por eso lo primero que se imprime es el número: apuntado,
+    una ejecución cortada se reanuda; sin apuntar, hay que inventarse uno y dar
+    de alta un aparato nuevo en el servidor.
+    """
     print("--- reiniciando para leer el device_id ---")
     c.reiniciar()
-    if not c.esperar("pulsa cualquier tecla", 25):
-        sys.exit("el aparato no llegó a la ventana de reconfigurar")
-    m = re.search(r"device_id (\d+)", c.buf)
-    if not m:
-        sys.exit("el aparato no dijo su device_id: ¿está sin aprovisionar?")
-    return int(m.group(1))
+    listo = c.esperar("pulsa cualquier tecla", 25)
+    pidiendo = "device_id (decimal)" in c.buf
+    if not listo and not pidiendo:
+        sys.exit("el aparato no llegó ni a la ventana de reconfigurar ni a pedir identidad")
+
+    m = re.search(r"identidad: device_id (\d+)", c.buf)
+    if m:
+        return int(m.group(1)), False
+    if dado:
+        print(f"    el aparato no dice ningún device_id; uso el que me has dado: {dado}")
+        return dado, pidiendo
+    sys.exit(
+        "el aparato no dice ningún device_id y no me has dado uno.\n"
+        "Si una ejecución anterior se cortó, vuelve a correr esto con\n"
+        "  --device-id <el número que se imprimió entonces>"
+    )
 
 
 def dar_de_alta(ssh, device_id, url):
@@ -156,18 +180,26 @@ def dar_de_alta(ssh, device_id, url):
     return secreto
 
 
-def meter_identidad(c, device_id, secreto):
-    """Reinicia y teclea la identidad nueva por la ventana de reconfigurar."""
+def meter_identidad(c, device_id, secreto, ya_pidiendo=False):
+    """Teclea la identidad nueva.
+
+    Si el aparato ya está sin identidad no hay ventana que abrir ni opción que
+    elegir: la pregunta sale sola en cada arranque.
+    """
     print("--- metiendo la identidad en el aparato ---")
     c.reiniciar()
-    if not c.esperar("pulsa cualquier tecla", 25):
-        sys.exit("no salió la ventana de reconfigurar")
-    c.decir("x", eco="x")
-    if not c.esperar("Enter = nada", 10):
-        sys.exit("no salió el menú de qué cambiar")
-    c.decir("4", eco="4")
-    if not c.esperar("device_id", 10):
-        sys.exit("no pidió el device_id: ¿este firmware tiene la opción 4?")
+    if ya_pidiendo:
+        if not c.esperar("device_id (decimal)", 25):
+            sys.exit("el aparato no pidió el device_id como se esperaba")
+    else:
+        if not c.esperar("pulsa cualquier tecla", 25):
+            sys.exit("no salió la ventana de reconfigurar")
+        c.decir("x", eco="x")
+        if not c.esperar("Enter = nada", 10):
+            sys.exit("no salió el menú de qué cambiar")
+        c.decir("4", eco="4")
+        if not c.esperar("device_id", 10):
+            sys.exit("no pidió el device_id: ¿este firmware tiene la opción 4?")
     c.decir(str(device_id), eco=str(device_id))
     if not c.esperar("secreto (hexadecimal", 10):
         sys.exit("no pidió el secreto")
@@ -189,15 +221,22 @@ def main():
     p.add_argument("ssh", help="usuario@servidor, p. ej. aitor@192.168.0.36")
     p.add_argument("--puerto", default="/dev/cu.usbmodem101", help="puerto serie del aparato")
     p.add_argument("--url", default=None, help="URL que va en el provision.json del servidor")
+    p.add_argument("--device-id", type=int, default=None,
+                   help="para reanudar una ejecución que se cortó, o para un aparato "
+                        "que todavía no tiene identidad")
     a = p.parse_args()
 
     url = a.url or "https://%s:9443" % a.ssh.split("@")[-1]
 
     c = Consola(a.puerto)
     try:
-        device_id = device_id_del_arranque(c)
+        device_id, pidiendo = device_id_del_arranque(c, a.device_id)
+        print()
+        print(f"    APUNTA ESTE NÚMERO: device_id {device_id}")
+        print("    Si esto se corta a medias, hace falta para reanudar.")
+        print()
         secreto = dar_de_alta(a.ssh, device_id, url)
-        meter_identidad(c, device_id, secreto)
+        meter_identidad(c, device_id, secreto, pidiendo)
     finally:
         secreto = None
         c.cerrar()
