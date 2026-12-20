@@ -1835,20 +1835,13 @@ void app_main(void) {
         g_sel_inicio = S.lanz.sel_inicio;
         g_sel_firma = SEL_FIRMA;
 
-        // LA HORA ANTES DE DORMIR, PARA PODER MEDIR LO QUE SE DESVÍA.
+        // AQUÍ SE PUSO UNA LÍNEA DE REGISTRO CON LA HORA, Y SE QUITÓ EN EL
+        // ACTO: no se puede leer. Con el cable puesto el aparato NO DUERME —a
+        // propósito, unas líneas más arriba—, así que un registro justo antes
+        // de dormirse es un registro que nunca se imprime con nadie delante.
         //
-        // El informe del 20-12-2026: «en el aparato son las 20:51 y realmente
-        // son las 20:35, y si le doy un solo click al botón de apagar adelanta
-        // o retrasa 1 minuto». Dormido, la hora la lleva el temporizador RTC
-        // con el oscilador RC interno (CONFIG_RTC_CLK_SRC_INT_RC), que se
-        // calibra al arrancar pero se mueve con la temperatura.
-        //
-        // No se va a arreglar adivinando. Con esta línea y la de su pareja al
-        // despertar se puede restar: cuánto dice el RTC que durmió contra
-        // cuánto pasó de verdad. Hasta entonces, cualquier arreglo sería una
-        // corrección inventada encima de un error que no se ha medido.
-        ESP_LOGI(ETQ, "me duermo: pared %lld s, monótono %llu ms",
-                 (long long)reloj_ahora_s(), (unsigned long long)(reloj_ahora_us() / 1000));
+        // La deriva del reloj se mide donde sí se puede: al recibir la hora del
+        // servidor, en reloj.c. Sincronizar funciona con el cable puesto.
         panel_dormir();
         sueno_ejecutar(&S.arb, d);
         // Del sueño LIGERO se vuelve aquí; del profundo no se vuelve.

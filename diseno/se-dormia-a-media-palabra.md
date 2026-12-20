@@ -184,6 +184,40 @@ dejaba colar porque allí era un `printf` normal. Ahora pega un `""` delante,
 reproduce la concatenación y lo caza donde se escribe. Comprobado metiendo el
 error a mano en otro fichero.
 
+## El reloj, y por qué no se ha arreglado
+
+Informe del 20-12-2026: *«en el aparato son las 20:51 y realmente son las 20:35,
+si le doy un solo click al botón de apagar adelanta o retrasa 1 minuto».*
+
+Dormido, la hora la lleva el temporizador RTC con el **oscilador RC interno**
+(`CONFIG_RTC_CLK_SRC_INT_RC`, calibrado con 1024 ciclos al arrancar). Ese
+oscilador se mueve con la temperatura, y esa es la hipótesis obvia. Pero las
+cuentas no cuadran del todo: 16 minutos sobre unas tres horas y media son un 7 %
+de error, y eso es **más** que la tolerancia sin calibrar del RC. O sea que puede
+haber además una cuenta mal hecha, y no se sabe cuál.
+
+Así que **no se ha corregido nada**. Una corrección inventada encima de un error
+que nadie ha medido es peor que el error, porque lo esconde.
+
+### Dónde se puede medir, y dónde no
+
+El primer intento fue apuntar la hora justo antes de dormirse y justo al
+despertar. **No sirve, y el motivo es bonito:** con el cable puesto el aparato no
+duerme —a propósito, para que el puerto serie no desaparezca a mitad de un
+flasheo—, así que un registro tomado alrededor del sueño es un registro que
+nunca se imprime con alguien delante. Se escribió y se quitó en el acto; queda el
+comentario en su sitio para que no se vuelva a intentar.
+
+La medida buena está en `reloj.c`, al **recibir la hora del servidor**: cuántos
+segundos le sobraban al reloj del aparato y sobre cuánto tiempo, en ppm. Esa es
+la única referencia que existe, porque un reloj no puede medir su propio error, y
+se puede leer por consola porque **sincronizar sí funciona con el cable puesto**.
+`g_puesta_en_s` vive en memoria RTC, así que el lapso cuenta aunque por medio
+haya habido veinte sueños.
+
+Para tomarla: usar el aparato unas horas sin cable, enchufarlo al ordenador,
+abrir la consola y pulsar los dos botones laterales.
+
 ## Lo que falta
 
 * **Verlo en el aparato.** Hay que grabar con cable y probar sin cable, porque

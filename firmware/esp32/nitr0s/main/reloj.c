@@ -8,6 +8,7 @@
 #include <time.h>
 
 #include "esp_log.h"
+#include "esp_attr.h"
 #include "esp_timer.h"
 
 static const char *ETQ = "reloj";
@@ -17,6 +18,22 @@ static const char *ETQ = "reloj";
 // entonces vuelve a ser DUDOSA, que es lo correcto.
 static bool g_puesta;
 
+// LA DERIVA, MEDIDA CONTRA LA ÚNICA REFERENCIA QUE HAY.
+//
+// El aparato no tiene con qué comprobarse a sí mismo: dormido lleva la hora con
+// el oscilador RC interno, y un reloj no puede medir su propio error. La única
+// hora de verdad que entra aquí es la cabecera Date del servidor, o sea que la
+// medida tiene que tomarse AHÍ: cuánto había que corregirle, y cuánto tiempo
+// llevaba sin corregir.
+//
+// Se guarda en memoria RTC porque sobrevive al sueño, que es justo el rato en
+// el que se desvía. Y se guarda en vez de solo escribirlo en el registro porque
+// el registro no se puede leer: con el cable puesto el aparato no duerme, así
+// que un log sobre el sueño es un log que nunca se imprime con nadie mirando.
+static RTC_DATA_ATTR int64_t g_puesta_en_s;  // cuándo se puso por última vez
+static RTC_DATA_ATTR uint32_t g_deriva_firma;
+#define DERIVA_FIRMA 0x44455231u  // «DER1»
+
 void reloj_init(void) {
     setenv("TZ", RELOJ_HUSO, 1);
     tzset();
@@ -25,13 +42,7 @@ void reloj_init(void) {
     struct timeval tv;
     if (gettimeofday(&tv, NULL) == 0 && (int64_t)tv.tv_sec >= RELOJ_SUELO) {
         g_puesta = true;
-        // El monótono va con la hora de pared a propósito: es la pareja de la
-        // línea «me duermo» del bucle, y restando las dos parejas se saca
-        // cuánto se desvía el reloj por cada sueño. Dormido lo lleva el
-        // oscilador RC interno, que se calibra al arrancar y se mueve con la
-        // temperatura; sin esta resta, corregirlo sería inventar.
-        ESP_LOGI(ETQ, "la hora sobrevivió al sueño: pared %lld s, monótono %llu ms",
-                 (long long)tv.tv_sec, (unsigned long long)(esp_timer_get_time() / 1000));
+        ESP_LOGI(ETQ, "la hora sobrevivió al sueño: %lld", (long long)tv.tv_sec);
     } else {
         ESP_LOGW(ETQ, "sin hora de pared: los recordatorios se pintarán sin hora");
     }
@@ -101,10 +112,28 @@ bool reloj_fijar_desde_http(const char *cabecera_date) {
     time_t segundos = timegm(&t);
     if ((int64_t)segundos < RELOJ_SUELO) return false;
 
+    // ANTES DE PISARLA, SE MIDE. Lo que el aparato creía menos lo que es, y
+    // sobre cuánto tiempo: eso es la deriva, y es lo único que distingue «el
+    // oscilador va lento» de «hay una cuenta mal hecha en alguna parte».
+    if (g_puesta && g_deriva_firma == DERIVA_FIRMA && g_puesta_en_s > 0) {
+        struct timeval antes;
+        if (gettimeofday(&antes, NULL) == 0) {
+            int64_t sobra = (int64_t)antes.tv_sec - (int64_t)segundos;
+            int64_t lapso = (int64_t)segundos - g_puesta_en_s;
+            if (lapso > 0)
+                ESP_LOGI(ETQ, "el reloj %s %lld s en %lld s (%lld ppm)",
+                         sobra >= 0 ? "adelantaba" : "atrasaba",
+                         (long long)(sobra < 0 ? -sobra : sobra), (long long)lapso,
+                         (long long)(sobra * 1000000 / lapso));
+        }
+    }
+
     struct timeval tv = {.tv_sec = segundos, .tv_usec = 0};
     if (settimeofday(&tv, NULL) != 0) return false;
     if (!g_puesta) ESP_LOGI(ETQ, "hora de pared puesta: %lld", (long long)segundos);
     g_puesta = true;
+    g_puesta_en_s = segundos;
+    g_deriva_firma = DERIVA_FIRMA;
     return true;
 }
 

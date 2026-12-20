@@ -50,6 +50,17 @@ bool reloj_fijar_desde_http(const char *cabecera_date);
 int64_t reloj_ahora_s(void);
 bool reloj_fiable(void);
 
+// LA DERIVA SE MIDE Y SE ESCRIBE EN EL REGISTRO, no se expone aquí.
+//
+// Quien la necesita para arreglar algo la lee por la consola serie, y se puede:
+// la medida se toma al recibir la hora del servidor, o sea al sincronizar, y
+// sincronizar sí se puede hacer con el cable puesto. Lo que no se puede con el
+// cable puesto es dormir, y por eso la medida NO se toma alrededor del sueño
+// aunque sea ahí donde el reloj se desvía.
+//
+// Un reloj no puede medir su propio error: la única hora de verdad que entra en
+// el aparato es la cabecera Date, así que esa es la referencia y no hay otra.
+
 // El servicio que ven las apps.
 n0_err_t reloj_servicio_estado(n0_ctx_t *c, n0_reloj_estado_t *out);
 
