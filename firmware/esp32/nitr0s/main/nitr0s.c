@@ -1026,20 +1026,22 @@ static void apagar_de_verdad(void) {
     n0_desenrollar(&S.lanz);
     guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
 
-    // LO QUE PONE AQUÍ IMPORTA MÁS DE LO QUE PARECE, y ponía «APAGADO».
+    // AQUÍ PONE «APAGADO», Y SON DOS PALABRAS Y NO UNA INSTRUCCIÓN.
     //
-    // Encender cuesta sus segundos: hay que mantener el botón 1200 ms para que
-    // el aparato se crea que es a propósito, y en todo ese rato la tinta sigue
-    // enseñando esta pantalla, porque la tinta no se borra. O sea que con el
-    // dedo en el botón lo que se lee es la palabra «APAGADO»: no es que falte
-    // información, es que la que hay dice lo contrario de lo que está pasando,
-    // y la reacción natural es soltar y volver a pulsar.
+    // Aquí llegó a poner «MANTÉN EL BOTÓN PARA ENCENDER», con este
+    // razonamiento: encender pide mantener el botón 1200 ms, la tinta no se
+    // borra, así que con el dedo en el botón lo que se lee es «APAGADO», que
+    // dice lo contrario de lo que está pasando. El autor lo quitó el
+    // 20-12-2026, y queda escrito aquí para que no vuelva a entrar solo.
     //
-    // Decir cómo se enciende no cuesta ni un refresco —es la misma pantalla que
-    // ya se pintaba— y convierte esa espera en una instrucción que encaja con
-    // lo que estás haciendo. El relevo lo coge el arranque, que en cuanto da el
-    // botón por mantenido cambia este rótulo por «ENCENDIENDO».
-    if (!pintar_portada("MANTÉN EL BOTÓN PARA ENCENDER"))
+    // Su diseño son dos estados y ya está: APAGADO mientras lo está, y
+    // ENCENDIENDO en cuanto el botón cuenta, que es la señal de que se puede
+    // soltar. El aviso de arriba no era un tercer estado, era este mismo
+    // haciendo dos trabajos, y una pantalla de apagado que te da órdenes no
+    // dice lo que más falta hace saber: que está apagado.
+    //
+    // Quien coge el relevo es el arranque, en 1·0·1, que pinta «ENCENDIENDO».
+    if (!pintar_portada("APAGADO"))
         ESP_LOGW(ETQ, "la pantalla de apagado no llegó al cristal: apago igual");
 
     // La tarjeta, desmontada. Una FAT a medio escribir es una FAT rota, y la

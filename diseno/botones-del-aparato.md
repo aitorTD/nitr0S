@@ -335,6 +335,16 @@ que se va a ver durante días. Y se usa el refresco completo, aunque tarde 1,3 s
 porque es la pantalla que más tiempo va a estar puesta y un fantasma aquí se
 queda semanas.
 
+**Y pone «APAGADO», que son dos palabras y no una instrucción.** Llegó a poner
+«MANTÉN EL BOTÓN PARA ENCENDER», razonando que encender pide 1,2 s de botón y
+que en todo ese rato la tinta sigue enseñando esta pantalla, así que con el dedo
+puesto lees lo contrario de lo que está pasando. El autor lo quitó el
+20-12-2026: su diseño son **dos estados y ya está**, APAGADO mientras lo está y
+ENCENDIENDO en cuanto el botón cuenta, que es la señal de que se puede soltar.
+El aviso no era un tercer estado, era esta pantalla haciendo dos trabajos, y una
+pantalla de apagado que da órdenes no dice lo que más falta hace saber: que está
+apagado.
+
 Al encender, el botón despierta el aparato por `ext1` y lo primero que hace el
 arranque es **volver a mirar si se sigue apretando** durante esos 1,2 s. Si no,
 vuelve al sueño sin pintar nada: el aparato apagado en un bolsillo no se
