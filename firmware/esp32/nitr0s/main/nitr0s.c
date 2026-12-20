@@ -66,6 +66,56 @@ static uint8_t g_valores[32 * 1024];       // el almacén de valores del fusiona
 // CMakeLists de este componente. Tener aquí otro habría sido 16 KB que nadie
 // usaba, y el compilador del aparato lo dijo al primer intento.
 
+// --- Lo que baja del servidor ------------------------------------------------
+//
+// Esto es el ESPEJO EN RAM de la región de entrada, y tiene que ser la región
+// ENTERA y no el trozo que acaba de llegar: guardado_anadir() escribe por
+// desplazamiento absoluto dentro de la partición, así que quien llama es el
+// dueño de la copia completa. De ahí el orden del gancho de abajo: primero se
+// copia el trozo al final del espejo, después se añade a la flash.
+//
+// NO ES ESTÁTICO como el resto de la memoria de este fichero, y es la
+// excepción: son 112 KB y la SRAM interna no los tiene. Va a la PSRAM, igual
+// que el lienzo. Si no cabe, el aparato arranca, funciona y sincroniza; lo que
+// no hace es recordar lo ajeno, y eso se dice por la consola en vez de
+// disimularlo.
+static uint8_t *g_recibido;
+static size_t g_recibido_n;
+static bool g_recibido_lleno;
+
+// El gancho que el almacén llama con lo que acaba de fusionar del servidor.
+// Recibe el PREFIJO VÁLIDO —lo que la fusión supo leer— y no los bytes que
+// entraron: guardar lo que no se sabe leer sería guardar basura y volver a
+// tropezar con ella en el arranque siguiente.
+static void al_recibir(const uint8_t *log, size_t n) {
+    if (!g_recibido || !log || n == 0) return;
+    if (!guardado_hay(GUARDADO_ENTRADA)) return;
+
+    if (g_recibido_n + n > RECIBIDO_TAM) {
+        // FALTA COMPACTAR, y está sin hacer a propósito: hoy la región se
+        // llena y se para. Lo que baje a partir de aquí se fusiona en RAM y
+        // funciona en esta sesión, pero NO sobrevive al apagón.
+        //
+        // Se dice una vez y se sigue. Callarlo sería lo de antes —datos que
+        // alguien cree guardados y no lo están— con la diferencia de que ahora
+        // ya se sabe dónde mirar.
+        if (!g_recibido_lleno) {
+            ESP_LOGE(ETQ, "la región de entrada está llena (%u de %u): lo que baje ya no sobrevivirá al apagón",
+                     (unsigned)g_recibido_n, (unsigned)RECIBIDO_TAM);
+            g_recibido_lleno = true;
+        }
+        return;
+    }
+
+    memcpy(g_recibido + g_recibido_n, log, n);
+    g_recibido_n += n;
+    // Si la flash falla, el espejo se queda por delante y NO se retrocede:
+    // guardado_anadir() solo apunta lo que de verdad escribió, así que el
+    // añadido siguiente vuelve a intentar el tramo entero por su cuenta.
+    if (!guardado_anadir(GUARDADO_ENTRADA, g_recibido, g_recibido_n))
+        ESP_LOGE(ETQ, "no se pudo guardar lo recibido: se perderá al apagar");
+}
+
 static struct {
     n0_almacen_t al;
     n0_sinc_t sinc;
@@ -299,7 +349,7 @@ static bool sincronizar_ahora(void) {
         }
         // Lo que haya bajado el servidor ya está en el registro en RAM; a la
         // flash va ahora, antes de apagar nada.
-        guardado_sincronizar(S.al.log, S.al.n);
+        guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
     }
     red_apagar();
     aviso_sincronizando(false);
@@ -704,7 +754,7 @@ static void apagar_de_verdad(void) {
     // haya entrado la orden —la acción APAGAR o el botón de encendido—: lo
     // escrito tiene que sobrevivir al apagón, y de aquí abajo ya no se vuelve.
     n0_desenrollar(&S.lanz);
-    guardado_sincronizar(S.al.log, S.al.n);
+    guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
 
     if (!g_lienzo) reservar_lienzo();
     uint8_t *bits = g_lienzo;
@@ -862,10 +912,10 @@ void app_main(void) {
     // 3. El registro, de la flash. Se carga ENCIMA DE SÍ MISMO para no pagar un
     //    segundo buffer de 80 KB.
     n0_almacen_init(&S.al, g_log, sizeof(g_log), S.device_id, dueno, g_valores, sizeof(g_valores));
-    size_t leidos = guardado_abrir(g_log, sizeof(g_log));
+    size_t leidos = guardado_abrir(GUARDADO_SALIDA, g_log, sizeof(g_log));
     if (leidos > 0) {
         size_t validos = n0_almacen_cargar(&S.al, g_log, leidos);
-        if (!guardado_recuperar(g_log, validos))
+        if (!guardado_recuperar(GUARDADO_SALIDA, g_log, validos))
             ESP_LOGE(ETQ, "el registro no se podrá guardar: los cambios se perderán al dormir");
     } else {
         ESP_LOGW(ETQ, "sin partición de registro: nada de lo que se haga sobrevivirá");
@@ -873,10 +923,50 @@ void app_main(void) {
     n0_almacen_activar(&S.al);
     n0_almacen_formato_instante(reloj_formato_instante);
 
+    // 3b. Y lo que bajó del servidor, de SU región.
+    //
+    //     Se vuelve a aplicar ENTERO. Puede hacerse porque la fusión es
+    //     idempotente por construcción —la clave es (autor, lamport)—, así que
+    //     repetir el registro deja el almacén igual que estaba al apagar.
+    //
+    //     De ahí sale además la marca de agua: por dónde iba el flujo del
+    //     servidor no se guarda en ningún contador aparte, se DEDUCE del
+    //     registro. Un contador guardado por su cuenta es un número que puede
+    //     quedarse por delante de los datos —se apunta y se corta la corriente
+    //     antes de escribir las operaciones— y entonces el aparato pide desde
+    //     un punto al que nunca llegó y se salta lo de en medio para siempre.
+    uint64_t recibido_hasta = 0;
+    g_recibido = heap_caps_malloc(RECIBIDO_TAM, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+    if (!g_recibido) {
+        ESP_LOGE(ETQ, "sin sitio en PSRAM para el registro de entrada (%u B): lo del servidor NO sobrevivirá al apagón",
+                 (unsigned)RECIBIDO_TAM);
+    } else {
+        size_t leidos_ent = guardado_abrir(GUARDADO_ENTRADA, g_recibido, RECIBIDO_TAM);
+        if (leidos_ent > 0) {
+            g_recibido_n = n0_almacen_recibir(&S.al, g_recibido, leidos_ent);
+            recibido_hasta = n0_sinc_tope_lamport(g_recibido, g_recibido_n);
+            ESP_LOGI(ETQ, "recibido: %u bytes buenos, lamport hasta %llu",
+                     (unsigned)g_recibido_n, (unsigned long long)recibido_hasta);
+            if (!guardado_recuperar(GUARDADO_ENTRADA, g_recibido, g_recibido_n))
+                ESP_LOGE(ETQ, "la región de entrada no admite añadidos: lo que baje se perderá al apagar");
+        } else {
+            ESP_LOGW(ETQ, "sin región de entrada: lo del servidor NO sobrevivirá al apagón");
+        }
+    }
+    // El gancho se pone DESPUÉS de la relectura de arriba, y el orden importa:
+    // puesto antes, n0_almacen_recibir() habría llamado a al_recibir() con lo
+    // que acababa de salir de la flash y lo habría vuelto a escribir detrás de
+    // sí mismo, duplicando la región en cada arranque.
+    n0_almacen_al_recibir(al_recibir);
+
     if (n_sec > 0) {
         n0_sinc_init(&S.sinc, S.device_id, DATASET, secreto, n_sec);
         S.sinc.enviado_bytes = (size_t)ajustes_marca();
         if (S.sinc.enviado_bytes > S.al.n) S.sinc.enviado_bytes = S.al.n;
+        // Por dónde iba el flujo del servidor, sacado del registro de entrada.
+        // Sin esto el aparato pedía el conjunto ENTERO en cada arranque: 54
+        // entidades y cinco viajes para no traer nada nuevo.
+        S.sinc.recibido_hasta = recibido_hasta;
         S.hay_red = red_init();
     }
     // El secreto no se queda en la pila de app_main.
@@ -1092,7 +1182,7 @@ void app_main(void) {
         // dormir: la promesa del almacén es que una escritura sobrevive al
         // corte, y quien la cumple es esto.
         if (S.al.n != guardado_hasta) {
-            if (guardado_sincronizar(S.al.log, S.al.n)) {
+            if (guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n)) {
                 guardado_hasta = S.al.n;
             } else {
                 ESP_LOGE(ETQ, "no se pudo guardar el registro");

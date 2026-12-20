@@ -1,4 +1,4 @@
-// guardado — añadir al registro en flash sin borrar, y leerlo al arrancar.
+// guardado — añadir a los registros en flash sin borrar, y leerlos al arrancar.
 #include "guardado.h"
 
 #include <string.h>
@@ -6,10 +6,24 @@
 #include "esp_log.h"
 #include "esp_partition.h"
 
-static const char *ETQ = "guardado";
+// Las dos regiones. Lo único que las distingue es en qué partición caen,
+// cuánto miden y cómo se llaman en el registro; todo lo demás es el mismo
+// código, que es justo por lo que están parametrizadas.
+struct guardado_region {
+    const char *etq;
+    esp_partition_subtype_t subtipo;
+    size_t tam;
+    const esp_partition_t *part;
+    size_t escrito;
+};
 
-static const esp_partition_t *g_part;
-static size_t g_escrito;
+static struct guardado_region g_salida = {
+    .etq = "guardado", .subtipo = ESP_PARTITION_SUBTYPE_DATA_SPIFFS, .tam = GUARDADO_TAM};
+static struct guardado_region g_entrada = {
+    .etq = "recibido", .subtipo = ESP_PARTITION_SUBTYPE_DATA_COREDUMP, .tam = RECIBIDO_TAM};
+
+guardado_region_t *const GUARDADO_SALIDA = &g_salida;
+guardado_region_t *const GUARDADO_ENTRADA = &g_entrada;
 
 // Flash SPI quiere desplazamientos y tamaños de 4 en 4. Redondear hacia abajo
 // el principio y hacia arriba el final deja los bordes cubiertos:
@@ -25,62 +39,64 @@ static size_t g_escrito;
 #define ABAJO4(x) ((x) & ~(size_t)3)
 #define ARRIBA4(x) (((x) + 3) & ~(size_t)3)
 
-bool guardado_hay(void) { return g_part != NULL; }
-size_t guardado_escrito(void) { return g_escrito; }
+bool guardado_hay(const guardado_region_t *r) { return r && r->part != NULL; }
+size_t guardado_escrito(const guardado_region_t *r) { return r ? r->escrito : 0; }
+size_t guardado_tam(const guardado_region_t *r) { return r ? r->tam : 0; }
 
-size_t guardado_abrir(uint8_t *log, size_t cap) {
-    g_part = NULL;
-    g_escrito = 0;
-    if (!log || cap < GUARDADO_TAM) {
-        ESP_LOGE(ETQ, "el registro en RAM es más pequeño que su sitio en flash");
+size_t guardado_abrir(guardado_region_t *r, uint8_t *log, size_t cap) {
+    if (!r) return 0;
+    r->part = NULL;
+    r->escrito = 0;
+    if (!log || cap < r->tam) {
+        ESP_LOGE(r->etq, "el registro en RAM es más pequeño que su sitio en flash");
         return 0;
     }
 
-    const esp_partition_t *p = esp_partition_find_first(
-        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, NULL);
+    const esp_partition_t *p =
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, r->subtipo, NULL);
     if (!p) {
-        ESP_LOGE(ETQ, "no hay partición de datos: el aparato NO RECORDARÁ nada");
+        ESP_LOGE(r->etq, "no hay partición de datos: el aparato NO RECORDARÁ nada");
         return 0;
     }
-    if (p->size < GUARDADO_TAM) {
-        ESP_LOGE(ETQ, "la partición mide %u y hacen falta %u",
-                 (unsigned)p->size, (unsigned)GUARDADO_TAM);
+    if (p->size < r->tam) {
+        ESP_LOGE(r->etq, "la partición mide %u y hacen falta %u",
+                 (unsigned)p->size, (unsigned)r->tam);
         return 0;
     }
 
-    if (esp_partition_read(p, 0, log, GUARDADO_TAM) != ESP_OK) {
-        ESP_LOGE(ETQ, "no se pudo leer la partición");
+    if (esp_partition_read(p, 0, log, r->tam) != ESP_OK) {
+        ESP_LOGE(r->etq, "no se pudo leer la partición");
         return 0;
     }
-    g_part = p;
-    ESP_LOGI(ETQ, "registro en 0x%06x, %u bytes", (unsigned)p->address,
-             (unsigned)GUARDADO_TAM);
-    return GUARDADO_TAM;
+    r->part = p;
+    ESP_LOGI(r->etq, "registro en 0x%06x, %u bytes", (unsigned)p->address,
+             (unsigned)r->tam);
+    return r->tam;
 }
 
 // ¿Está borrado de `desde` hasta el final? Mira la copia en RAM, que es la
 // región tal y como salió de la flash: n0_almacen_cargar() no toca lo que hay
 // detrás del último marco bueno, justo para que se pueda mirar aquí.
-static bool cola_borrada(const uint8_t *log, size_t desde) {
-    for (size_t i = desde; i < GUARDADO_TAM; i++) {
+static bool cola_borrada(const guardado_region_t *r, const uint8_t *log, size_t desde) {
+    for (size_t i = desde; i < r->tam; i++) {
         if (log[i] != 0xFF) return false;
     }
     return true;
 }
 
-bool guardado_recuperar(const uint8_t *log, size_t validos) {
-    if (!g_part || !log) return false;
-    if (validos > GUARDADO_TAM) validos = GUARDADO_TAM;
-    g_escrito = validos;
+bool guardado_recuperar(guardado_region_t *r, const uint8_t *log, size_t validos) {
+    if (!r || !r->part || !log) return false;
+    if (validos > r->tam) validos = r->tam;
+    r->escrito = validos;
 
-    if (cola_borrada(log, validos)) {
-        ESP_LOGI(ETQ, "%u bytes válidos, la cola está limpia", (unsigned)validos);
+    if (cola_borrada(r, log, validos)) {
+        ESP_LOGI(r->etq, "%u bytes válidos, la cola está limpia", (unsigned)validos);
         return true;
     }
 
     // Hay algo por delante que no es 0xFF: o es del firmware de fábrica, o es
     // un marco que se quedó a medias. Las dos cosas se arreglan igual.
-    ESP_LOGW(ETQ, "la cola no está borrada: se recompacta (%u bytes buenos)",
+    ESP_LOGW(r->etq, "la cola no está borrada: se recompacta (%u bytes buenos)",
              (unsigned)validos);
 
     // El prefijo bueno NO se copia a ningún sitio: ya está en `log`, que es
@@ -88,28 +104,28 @@ bool guardado_recuperar(const uint8_t *log, size_t validos) {
     // arranque, antes de que haya apps ni radio—. Un buffer de respaldo serían
     // otros 80 KB estáticos, que es justo lo que la carga en el mismo sitio
     // había dejado de gastar.
-    if (esp_partition_erase_range(g_part, 0, GUARDADO_TAM) != ESP_OK) {
-        ESP_LOGE(ETQ, "no se pudo borrar para recompactar: el aparato NO GUARDARÁ");
-        g_part = NULL;
+    if (esp_partition_erase_range(r->part, 0, r->tam) != ESP_OK) {
+        ESP_LOGE(r->etq, "no se pudo borrar para recompactar: el aparato NO GUARDARÁ");
+        r->part = NULL;
         return false;
     }
-    g_escrito = 0;
+    r->escrito = 0;
     if (validos == 0) return true;
-    return guardado_sincronizar(log, validos);
+    return guardado_anadir(r, log, validos);
 }
 
-bool guardado_sincronizar(const uint8_t *log, size_t n) {
-    if (!g_part) return false;
-    if (n <= g_escrito) return true;  // nada nuevo
-    if (n > GUARDADO_TAM) {
-        ESP_LOGE(ETQ, "el registro (%u) no cabe en la partición (%u)",
-                 (unsigned)n, (unsigned)GUARDADO_TAM);
+bool guardado_anadir(guardado_region_t *r, const uint8_t *log, size_t n) {
+    if (!r || !r->part) return false;
+    if (n <= r->escrito) return true;  // nada nuevo
+    if (n > r->tam) {
+        ESP_LOGE(r->etq, "el registro (%u) no cabe en la partición (%u)",
+                 (unsigned)n, (unsigned)r->tam);
         return false;
     }
 
-    size_t desde = ABAJO4(g_escrito);
+    size_t desde = ABAJO4(r->escrito);
     size_t hasta = ARRIBA4(n);
-    if (hasta > GUARDADO_TAM) hasta = GUARDADO_TAM;
+    if (hasta > r->tam) hasta = r->tam;
 
     // El relleno de la cola va con 0xFF, que es lo que ya hay en flash borrada:
     // escribirlo no cambia nada y deja esos bytes libres para el añadido
@@ -123,24 +139,24 @@ bool guardado_sincronizar(const uint8_t *log, size_t n) {
             size_t p = off + i;
             trozo[i] = p < n ? log[p] : 0xFF;
         }
-        if (esp_partition_write(g_part, off, trozo, cuanto) != ESP_OK) {
-            ESP_LOGE(ETQ, "fallo al escribir en 0x%x", (unsigned)off);
+        if (esp_partition_write(r->part, off, trozo, cuanto) != ESP_OK) {
+            ESP_LOGE(r->etq, "fallo al escribir en 0x%x", (unsigned)off);
             return false;
         }
         off += cuanto;
     }
 
-    g_escrito = n;
+    r->escrito = n;
     return true;
 }
 
-bool guardado_borrar(void) {
-    if (!g_part) return false;
-    if (esp_partition_erase_range(g_part, 0, GUARDADO_TAM) != ESP_OK) {
-        ESP_LOGE(ETQ, "no se pudo borrar la región");
+bool guardado_borrar(guardado_region_t *r) {
+    if (!r || !r->part) return false;
+    if (esp_partition_erase_range(r->part, 0, r->tam) != ESP_OK) {
+        ESP_LOGE(r->etq, "no se pudo borrar la región");
         return false;
     }
-    g_escrito = 0;
-    ESP_LOGW(ETQ, "región borrada: el aparato empieza sin registro");
+    r->escrito = 0;
+    ESP_LOGW(r->etq, "región borrada: el aparato empieza sin registro");
     return true;
 }

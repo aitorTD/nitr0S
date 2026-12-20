@@ -71,6 +71,23 @@ void n0_sinc_init(n0_sinc_t *s, uint64_t device_id, uint64_t dataset,
     memcpy(s->secreto, secreto, s->n_secreto);
 }
 
+uint64_t n0_sinc_tope_lamport(const uint8_t *log, size_t n) {
+    if (!log) return 0;
+    uint64_t tope = 0;
+    size_t off = 0;
+    // Estática y no en la pila: n0_op_t lleva el valor dentro y en el aparato
+    // esto corre en la tarea de main, que ya se desbordó una vez por meter un
+    // buffer grande en la pila.
+    static n0_op_t op;
+    while (off < n) {
+        size_t k = 0;
+        if (n0_op_decodificar(log + off, n - off, &op, &k) != N0_DEC_OK) break;
+        if (op.lamport > tope) tope = op.lamport;
+        off += k;
+    }
+    return tope;
+}
+
 const char *n0_sobre_str(n0_sobre_err_t e) {
     switch (e) {
         case N0_SOBRE_OK: return "bien";
@@ -212,14 +229,8 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
     // salida: cada lado es dueño de su propio registro.
     n0_almacen_recibir(a, ops, n_ops);
 
-    size_t off = 0;
-    static n0_op_t op;
-    while (off < n_ops) {
-        size_t k = 0;
-        if (n0_op_decodificar(ops + off, n_ops - off, &op, &k) != N0_DEC_OK) break;
-        if (op.lamport > s->recibido_hasta) s->recibido_hasta = op.lamport;
-        off += k;
-    }
+    uint64_t tope = n0_sinc_tope_lamport(ops, n_ops);
+    if (tope > s->recibido_hasta) s->recibido_hasta = tope;
 
     s->enviado_bytes = s->ultimo_envio;
     s->ultimas_ops = rsob.n_ops;

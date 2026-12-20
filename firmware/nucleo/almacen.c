@@ -167,10 +167,21 @@ n0_err_t n0_almacen_borrar(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo) {
     return emitir(a, N0_OP_BORRAR, e, tipo, N0_CAMPO_BORRADO, &uno, 1);
 }
 
-void n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
+static void (*g_al_recibir)(const uint8_t *, size_t);
+
+void n0_almacen_al_recibir(void (*f)(const uint8_t *log, size_t n)) {
+    g_al_recibir = f;
+}
+
+size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
     // Lo que viene del servidor se fusiona pero NO entra en el registro de
     // salida: cada lado es dueño de su propio registro.
-    n0_fusion_aplicar_log(&a->fus, log, n);
+    //
+    // Que no entre en el de salida NO quiere decir que no se guarde: para eso
+    // está el gancho de abajo. Durante meses no lo hubo, y entonces esta línea
+    // era todo lo que le pasaba a lo que mandaba el servidor —fusionarse en
+    // RAM— y al cortar la corriente no quedaba nada.
+    size_t validos = n0_fusion_aplicar_log(&a->fus, log, n);
 
     // Pero los contadores SÍ tienen que mirar lo PROPIO que acaba de volver, y
     // antes no lo miraban. Los dos identificadores que este aparato reparte
@@ -209,6 +220,12 @@ void n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
             a->creator_seq = op.entidad.seq;
         off += k;
     }
+
+    // Y lo guarda quien sepa dónde. Se avisa con el PREFIJO VÁLIDO y no con los
+    // `n` que entraron: guardar bytes que la fusión no supo leer sería guardar
+    // basura, y al arrancar se volvería a intentar leerla.
+    if (g_al_recibir && validos > 0) g_al_recibir(log, validos);
+    return validos;
 }
 
 // --- La tabla de servicios ---------------------------------------------------

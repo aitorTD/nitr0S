@@ -56,6 +56,16 @@ typedef enum {
 // El nombre de cada causa, para poder decirla por la consola.
 const char *n0_sobre_str(n0_sobre_err_t e);
 
+// El lamport más alto de un registro de operaciones, o 0 si no hay ninguna.
+//
+// Es la marca de agua de lo recibido, y hace falta en DOS sitios: al abrir una
+// respuesta del servidor, y al arrancar, cuando el aparato vuelve a aplicar lo
+// que tenía guardado y necesita recordar por dónde iba. Si se calculara dos
+// veces acabarían contando cosas distintas, y entonces el aparato pediría de
+// menos —se perdería operaciones— o de más, que es bajarse el conjunto entero
+// en cada arranque.
+uint64_t n0_sinc_tope_lamport(const uint8_t *log, size_t n);
+
 // Verifica la firma y devuelve dónde empiezan las operaciones.
 n0_sobre_err_t n0_sobre_desempaquetar(const uint8_t *src, size_t n, n0_sobre_t *s,
                                       const uint8_t **ops, size_t *n_ops_bytes,

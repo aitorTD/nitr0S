@@ -47,7 +47,30 @@ n0_err_t n0_almacen_borrar(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo);
 
 // Fusiona operaciones que vienen del servidor. No se emiten: ya son hechos de
 // otro autor.
-void n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n);
+//
+// Devuelve cuántos bytes eran un registro válido, que no tienen por qué ser los
+// `n` que se le pasan: el que llama puede tener un buffer leído de la flash con
+// la cola sin estrenar detrás, y necesita saber dónde acaba lo bueno.
+size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n);
+
+// Quién se entera de lo que acaba de entrar, para poder GUARDARLO.
+//
+// Esto existe porque lo recibido no entra en el registro de salida —cada lado
+// es dueño del suyo— y durante meses eso quiso decir que no se guardaba en
+// ningún sitio: todo lo que mandaba el servidor vivía en RAM y desaparecía al
+// cortar la corriente. Un aparato que se define como «sin conexión primero» y
+// que pierde lo ajeno en cada arranque es justo lo contrario.
+//
+// Va como gancho y no como una llamada dentro del almacén porque DÓNDE se
+// guarda es cosa de la plataforma: en el aparato es una partición de flash, en
+// el simulador no hay nada que guardar y en el navegador sería otra cosa. Es el
+// mismo reparto que n0_almacen_formato_instante().
+//
+// A quien lo instale le llegan los bytes TAL CUAL vinieron, que son un registro
+// de operaciones con sus marcos: se pueden añadir a un fichero y volver a
+// aplicarlos con esta misma función al arrancar. Sin instalar nada, no se
+// guarda y el almacén se comporta como siempre.
+void n0_almacen_al_recibir(void (*f)(const uint8_t *log, size_t n));
 
 // La tabla de servicios que el lanzador entrega a las apps.
 extern const n0_servicios_t N0_SERVICIOS_ALMACEN;
