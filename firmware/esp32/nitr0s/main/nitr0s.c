@@ -1756,6 +1756,10 @@ void app_main(void) {
         // ahora es el único ordinario. Queda de red el tope RAPIDOS_SEGUIDOS
         // para quien navega sin parar y nunca llega a dormirse.
 
+        // La hora, anclada por nuestra cuenta mientras el cristal la lleva
+        // bien. Por dentro se limita a una vez cada cinco segundos.
+        reloj_anclar();
+
         n0_decision_t d = n0_arbitro_evaluar(&S.arb);
         if (d == N0_SEGUIR) {
             vTaskDelay(pdMS_TO_TICKS(10));
@@ -1842,6 +1846,11 @@ void app_main(void) {
         //
         // La deriva del reloj se mide donde sí se puede: al recibir la hora del
         // servidor, en reloj.c. Sincronizar funciona con el cable puesto.
+        // Y el ancla, lo último antes de que el reloj pase a manos del RC: a
+        // partir de aquí lo que mida el hueco es él, y cuanto más fresca sea el
+        // ancla menos hueco tiene que medir.
+        reloj_anclar();
+
         panel_dormir();
         sueno_ejecutar(&S.arb, d);
         // Del sueño LIGERO se vuelve aquí; del profundo no se vuelve.

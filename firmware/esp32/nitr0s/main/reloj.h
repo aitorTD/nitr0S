@@ -63,6 +63,15 @@ bool reloj_fijar_desde_http(const char *cabecera_date);
 // un requisito.
 bool reloj_poner_en_hora_por_red(void);
 
+// Guarda la hora de pared junto al contador del RTC, para que el arranque
+// siguiente la reponga sin pasar por la reconstrucción de ESP-IDF, que vuelve a
+// contar con el oscilador RC todo lo que el cristal ya había contado mejor. Ver
+// el comentario largo del ancla en reloj.c.
+//
+// Se puede llamar en cada vuelta del bucle: por dentro se limita a una vez cada
+// cinco segundos. Conviene llamarla también justo antes de dormir.
+void reloj_anclar(void);
+
 // Segundos Unix, o 0 si no hay hora fiable.
 int64_t reloj_ahora_s(void);
 bool reloj_fiable(void);

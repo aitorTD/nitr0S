@@ -10,6 +10,7 @@
 #include "esp_log.h"
 #include "esp_attr.h"
 #include "esp_netif_sntp.h"
+#include "esp_rtc_time.h"
 #include "esp_timer.h"
 
 static const char *ETQ = "reloj";
@@ -55,10 +56,73 @@ static void anotar_deriva(int64_t creia_s, int64_t era_s, const char *de_donde) 
              (long long)(sobra * 1000000 / lapso), de_donde);
 }
 
+// EL ANCLA PROPIA, Y POR QUÉ NO VALE LA DE ESP-IDF.
+//
+// Medido el 20-12-2026 y luego confirmado en el código de ESP-IDF
+// (esp_timer/src/system_time.c):
+//
+//     s_correction_us = esp_rtc_get_time_us() - g_startup_time - esp_timer_impl_get_time();
+//
+// En CADA arranque la hora de pared se vuelve a anclar a `esp_rtc_get_time_us()`,
+// que es el tiempo acumulado desde el PRIMER encendido contado con el oscilador
+// RC interno. O sea que las horas que el aparato pasa despierto —contadas bien,
+// con el cristal de 40 MHz -- se tiran a la basura en el siguiente arranque y se
+// sustituyen por lo que el RC cree que duraron. El error no es una deriva que
+// crece despacio: es un salto, del tamaño del error del RC sobre TODO el tiempo
+// transcurrido, y se aplica de golpe al encender. Por eso iba hacia atrás en una
+// de las medidas, y por eso «un clic al botón de apagar adelanta o retrasa un
+// minuto».
+//
+// No es un fallo de ESP-IDF: es una decisión suya razonable, porque el RTC es lo
+// único que cuenta mientras el chip está apagado. Lo que no vale es que mida
+// también lo que el cristal ya había medido mejor.
+//
+// Así que la hora se ancla aparte: se guarda en memoria RTC la pareja (hora de
+// pared, contador del RTC en ese instante) y al arrancar se repone sumando SOLO
+// el hueco entre la última ancla y ahora. El RC pasa de medir días a medir el
+// rato que el aparato estuvo sin poder contar: unos segundos en un reinicio, lo
+// que dure un sueño en el otro caso. Su error deja de acumularse, que es lo que
+// lo hacía intolerable.
+//
+// Esto NO necesita red. La red sigue sirviendo para poner la hora la primera vez
+// y para corregirla si se fue; para mantenerla, no hace falta nadie.
+static RTC_DATA_ATTR int64_t g_ancla_pared_us;
+static RTC_DATA_ATTR uint64_t g_ancla_rtc_us;
+static RTC_DATA_ATTR uint32_t g_ancla_firma;
+#define ANCLA_FIRMA 0x414e4331u  // «ANC1»
+
+// Cada cinco segundos de vigilia. Anclar más a menudo no mejora nada —el hueco
+// que el RC tiene que medir ya es despreciable— y `esp_rtc_get_time_us()` entra
+// en sección crítica, así que no conviene llamarlo en cada vuelta del bucle.
+#define ANCLA_CADA_US (5ll * 1000000)
+static int64_t g_ancla_ultima_us;
+static bool g_ancla_de_este_despertar;
+
+static void anclar_ahora(void) {
+    struct timeval tv;
+    if (gettimeofday(&tv, NULL) != 0) return;
+    g_ancla_pared_us = (int64_t)tv.tv_sec * 1000000 + (int64_t)tv.tv_usec;
+    g_ancla_rtc_us = esp_rtc_get_time_us();
+    g_ancla_firma = ANCLA_FIRMA;
+    g_ancla_ultima_us = esp_timer_get_time();
+    g_ancla_de_este_despertar = true;
+}
+
+void reloj_anclar(void) {
+    if (!g_puesta) return;
+    if (g_ancla_de_este_despertar &&
+        esp_timer_get_time() - g_ancla_ultima_us < ANCLA_CADA_US)
+        return;
+    anclar_ahora();
+}
+
 static void apuntar_puesta(int64_t segundos) {
     g_puesta = true;
     g_puesta_en_s = segundos;
     g_deriva_firma = DERIVA_FIRMA;
+    // Hora nueva, ancla nueva, y sin esperar a los cinco segundos: la vieja
+    // apunta a una hora que acabamos de declarar equivocada.
+    anclar_ahora();
 }
 
 // SNTP, Y POR QUÉ ESTÁ AQUÍ DESPUÉS DE HABERSE DESCARTADO.
@@ -181,9 +245,45 @@ void reloj_init(void) {
     // Si el RTC ya trae algo posterior al suelo, es que venimos de dormir y no
     // de un corte: la hora sigue valiendo. Vale, pero puede no ser exacta.
     struct timeval tv;
+
+    // Primero el ancla propia, que es la buena. Ver su comentario largo.
+    if (g_ancla_firma == ANCLA_FIRMA && g_ancla_pared_us > 0) {
+        uint64_t rtc = esp_rtc_get_time_us();
+        if (rtc < g_ancla_rtc_us) {
+            // Puede pasar: ESP-IDF pone a cero su memoria de retención si la
+            // encuentra inválida, y una actualización OTA la mueve de sitio.
+            ESP_LOGW(ETQ, "el contador del RTC ha ido hacia atrás: el ancla no sirve");
+            g_ancla_firma = 0;
+        } else {
+            uint64_t hueco_us = rtc - g_ancla_rtc_us;
+            int64_t pared_us = g_ancla_pared_us + (int64_t)hueco_us;
+            if (pared_us / 1000000 >= RELOJ_SUELO) {
+                int64_t traia = 0;
+                if (gettimeofday(&tv, NULL) == 0) traia = (int64_t)tv.tv_sec;
+                struct timeval nueva = {.tv_sec = (time_t)(pared_us / 1000000),
+                                        .tv_usec = (suseconds_t)(pared_us % 1000000)};
+                if (settimeofday(&nueva, NULL) == 0) {
+                    g_puesta = true;
+                    g_ancla_de_este_despertar = false;
+                    ESP_LOGI(ETQ,
+                             "hora repuesta del ancla: %lld (ESP-IDF traía %lld, "
+                             "o sea %lld s de salto); hueco de %llu s medido con el RC",
+                             (long long)nueva.tv_sec, (long long)traia,
+                             (long long)(traia - (int64_t)nueva.tv_sec),
+                             (unsigned long long)(hueco_us / 1000000));
+                    return;
+                }
+                ESP_LOGW(ETQ, "no se pudo reponer la hora del ancla");
+            }
+        }
+    }
+
+    // Y si no hay ancla, lo de siempre: si el RTC trae algo posterior al suelo,
+    // venimos de dormir y no de un corte, así que la hora sigue valiendo. Vale,
+    // pero puede traer el salto del arranque.
     if (gettimeofday(&tv, NULL) == 0 && (int64_t)tv.tv_sec >= RELOJ_SUELO) {
         g_puesta = true;
-        ESP_LOGI(ETQ, "la hora sobrevivió al sueño: %lld", (long long)tv.tv_sec);
+        ESP_LOGI(ETQ, "la hora sobrevivió al sueño: %lld (sin ancla)", (long long)tv.tv_sec);
     } else {
         ESP_LOGW(ETQ, "sin hora de pared: los recordatorios se pintarán sin hora");
     }
