@@ -9,6 +9,7 @@
 
 #include "esp_log.h"
 #include "esp_attr.h"
+#include "esp_netif_sntp.h"
 #include "esp_timer.h"
 
 static const char *ETQ = "reloj";
@@ -33,6 +34,96 @@ static bool g_puesta;
 static RTC_DATA_ATTR int64_t g_puesta_en_s;  // cuándo se puso por última vez
 static RTC_DATA_ATTR uint32_t g_deriva_firma;
 #define DERIVA_FIRMA 0x44455231u  // «DER1»
+
+// LA DERIVA, APUNTADA DONDE SEA QUE ENTRE LA HORA BUENA.
+//
+// `creia_s` es lo que el aparato tenía puesto y `era_s` lo que resultó ser. La
+// resta de las dos, dividida por el tiempo que llevaba sin corregirse, es la
+// deriva, y es lo único que distingue «el oscilador va lento» de «hay una
+// cuenta mal hecha en alguna parte».
+//
+// Vale igual para la cabecera Date y para SNTP, y por eso dice de dónde viene:
+// si las dos fuentes dieran derivas distintas, el problema no sería el reloj.
+static void anotar_deriva(int64_t creia_s, int64_t era_s, const char *de_donde) {
+    if (!g_puesta || g_deriva_firma != DERIVA_FIRMA || g_puesta_en_s <= 0) return;
+    int64_t sobra = creia_s - era_s;
+    int64_t lapso = era_s - g_puesta_en_s;
+    if (lapso <= 0) return;
+    ESP_LOGI(ETQ, "el reloj %s %lld s en %lld s (%lld ppm), según %s",
+             sobra >= 0 ? "adelantaba" : "atrasaba",
+             (long long)(sobra < 0 ? -sobra : sobra), (long long)lapso,
+             (long long)(sobra * 1000000 / lapso), de_donde);
+}
+
+static void apuntar_puesta(int64_t segundos) {
+    g_puesta = true;
+    g_puesta_en_s = segundos;
+    g_deriva_firma = DERIVA_FIRMA;
+}
+
+// SNTP, Y POR QUÉ ESTÁ AQUÍ DESPUÉS DE HABERSE DESCARTADO.
+//
+// reloj.h decía que no hacía falta: el servidor del proyecto manda la hora en
+// cada sincronización, así que sale gratis. El argumento era bueno y la
+// premisa era falsa. El aparato no sincroniza solo, y con la Pi en casa y la
+// persona en Jaén puede pasar días sin ver una cabecera Date: el 20-12-2026 el
+// reloj iba dieciséis minutos adelantado y no había forma de corregirlo desde
+// otra red, porque la Pi vive en una dirección local y su certificado solo
+// cubre los nombres de casa.
+//
+// Así que la hora deja de depender de la Pi. Con cualquier red que tenga
+// internet, el reloj se pone solo.
+//
+// LO QUE ESTO CUESTA, dicho sin adornos: el aparato habla con un servidor de
+// hora público, o sea un sitio más al que se conecta. Lo pidió el autor
+// sabiéndolo. No va firmado —SNTP no lo va— y lo peor que puede hacer quien lo
+// falsifique es enseñar una hora equivocada, que es el mismo riesgo que ya se
+// aceptaba con la cabecera Date.
+//
+// SE ESPERA POCO Y NO SE FALLA POR ESTO. Son cuatro segundos de tope: si no
+// contesta, la hora de antes se queda y la sincronización sigue su camino. Una
+// hora es una comodidad, no un requisito, y bloquear la pantalla por ella sería
+// pagarla con lo único que de verdad se nota.
+#define RELOJ_SNTP_ESPERA_MS 4000
+#define RELOJ_SNTP_SERVIDOR "pool.ntp.org"
+
+// Una vez por despertar. Repetirla en cada reconexión serían cuatro segundos de
+// radio encendida para corregir unos milisegundos.
+static bool g_sntp_hecho;
+
+bool reloj_poner_en_hora_por_red(void) {
+    if (g_sntp_hecho) return false;
+    g_sntp_hecho = true;
+
+    int64_t creia = 0;
+    struct timeval antes;
+    if (g_puesta && gettimeofday(&antes, NULL) == 0) creia = (int64_t)antes.tv_sec;
+
+    esp_sntp_config_t cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG(RELOJ_SNTP_SERVIDOR);
+    if (esp_netif_sntp_init(&cfg) != ESP_OK) {
+        ESP_LOGW(ETQ, "no se pudo arrancar SNTP: la hora se queda como estaba");
+        return false;
+    }
+    esp_err_t e = esp_netif_sntp_sync_wait(pdMS_TO_TICKS(RELOJ_SNTP_ESPERA_MS));
+    esp_netif_sntp_deinit();
+    if (e != ESP_OK) {
+        ESP_LOGW(ETQ, "SNTP no contestó en %d ms: la hora se queda como estaba",
+                 RELOJ_SNTP_ESPERA_MS);
+        return false;
+    }
+
+    struct timeval ahora;
+    if (gettimeofday(&ahora, NULL) != 0 || (int64_t)ahora.tv_sec < RELOJ_SUELO) {
+        ESP_LOGW(ETQ, "SNTP dio una hora que no vale: la hora se queda como estaba");
+        return false;
+    }
+    if (creia > 0) anotar_deriva(creia, (int64_t)ahora.tv_sec, "SNTP");
+    bool primera = !g_puesta;
+    apuntar_puesta((int64_t)ahora.tv_sec);
+    ESP_LOGI(ETQ, "hora puesta por SNTP: %lld%s", (long long)ahora.tv_sec,
+             primera ? " (no había ninguna)" : "");
+    return true;
+}
 
 void reloj_init(void) {
     setenv("TZ", RELOJ_HUSO, 1);
@@ -115,25 +206,14 @@ bool reloj_fijar_desde_http(const char *cabecera_date) {
     // ANTES DE PISARLA, SE MIDE. Lo que el aparato creía menos lo que es, y
     // sobre cuánto tiempo: eso es la deriva, y es lo único que distingue «el
     // oscilador va lento» de «hay una cuenta mal hecha en alguna parte».
-    if (g_puesta && g_deriva_firma == DERIVA_FIRMA && g_puesta_en_s > 0) {
-        struct timeval antes;
-        if (gettimeofday(&antes, NULL) == 0) {
-            int64_t sobra = (int64_t)antes.tv_sec - (int64_t)segundos;
-            int64_t lapso = (int64_t)segundos - g_puesta_en_s;
-            if (lapso > 0)
-                ESP_LOGI(ETQ, "el reloj %s %lld s en %lld s (%lld ppm)",
-                         sobra >= 0 ? "adelantaba" : "atrasaba",
-                         (long long)(sobra < 0 ? -sobra : sobra), (long long)lapso,
-                         (long long)(sobra * 1000000 / lapso));
-        }
-    }
+    struct timeval antes;
+    if (g_puesta && gettimeofday(&antes, NULL) == 0)
+        anotar_deriva((int64_t)antes.tv_sec, (int64_t)segundos, "la cabecera Date");
 
     struct timeval tv = {.tv_sec = segundos, .tv_usec = 0};
     if (settimeofday(&tv, NULL) != 0) return false;
     if (!g_puesta) ESP_LOGI(ETQ, "hora de pared puesta: %lld", (long long)segundos);
-    g_puesta = true;
-    g_puesta_en_s = segundos;
-    g_deriva_firma = DERIVA_FIRMA;
+    apuntar_puesta((int64_t)segundos);
     return true;
 }
 

@@ -218,6 +218,33 @@ haya habido veinte sueños.
 Para tomarla: usar el aparato unas horas sin cable, enchufarlo al ordenador,
 abrir la consola y pulsar los dos botones laterales.
 
+### Y SNTP, que estaba descartado y vuelve
+
+`reloj.h` decía que no hacía falta: *«sale gratis, el servidor del proyecto la
+manda en cada sincronización, así que no hace falta ni SNTP ni otro agujero en
+el cortafuegos»*. El argumento era bueno. **La premisa era falsa**: el aparato
+no sincroniza solo, y con la Pi en casa y su dueño en Jaén puede pasar días sin
+ver una cabecera `Date`. No se puede sincronizar desde otra red —la Pi vive en
+una dirección local y su certificado solo cubre los nombres de casa—, así que el
+reloj no tenía ninguna forma de corregirse.
+
+Pedido y concedido el 20-12-2026: con cualquier red que tenga internet, la hora
+se pone sola, una vez por despertar, en cuanto hay IP. Cuatro segundos de tope y
+**no falla nada si no contesta**: la hora de antes se queda y la sincronización
+sigue. Una hora es una comodidad, no un requisito, y bloquear la pantalla por
+ella sería pagarla con lo único que de verdad se nota.
+
+Lo que cuesta, dicho sin adornos y sabiéndolo el autor: **el aparato habla con
+un servidor de hora público**, o sea un sitio más al que se conecta. No va
+firmado —SNTP no lo va— y lo peor que puede hacer quien lo falsifique es enseñar
+una hora equivocada, que es el mismo riesgo que ya se aceptaba con la cabecera
+`Date`, que también viaja fuera del sobre con HMAC.
+
+La cabecera `Date` sigue siendo la hora **buena**, la del servidor del proyecto;
+SNTP es la de respaldo. Y las dos pasan por el mismo `anotar_deriva()`, que dice
+de cuál viene: si las dos dieran derivas distintas, el problema no sería el
+reloj.
+
 ## Lo que falta
 
 * **Verlo en el aparato.** Hay que grabar con cable y probar sin cable, porque

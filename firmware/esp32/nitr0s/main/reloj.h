@@ -39,12 +39,29 @@ uint64_t reloj_ahora_us(void);
 // Pone la hora de pared desde la cabecera `Date:` de una respuesta HTTP.
 //
 // Sale GRATIS: el servidor del proyecto la manda en cada sincronización, así
-// que no hace falta ni SNTP ni otro agujero en el cortafuegos. No va firmada
+// que esta hora no cuesta ni una petición. Durante un tiempo eso se tomó por
+// razón suficiente para no tener SNTP; ver más abajo por qué no lo era. No va firmada
 // —va fuera del sobre con HMAC—, y se asume a sabiendas: lo peor que puede
 // hacer quien la falsifique es enseñar una hora equivocada en un recordatorio.
 //
 // Devuelve false si no la entendió, y entonces la hora anterior se queda.
 bool reloj_fijar_desde_http(const char *cabecera_date);
+
+// Pone la hora desde un servidor SNTP público. Hace falta radio Y una red con
+// internet; se llama una vez por despertar, en cuanto hay IP.
+//
+// AQUÍ ARRIBA PONÍA QUE ESTO NO HACÍA FALTA, y el argumento era bueno: el
+// servidor del proyecto manda la hora en cada sincronización, así que sale
+// gratis. La premisa era falsa. El aparato no sincroniza solo, y con la Pi en
+// casa puede pasar días sin ver una cabecera Date; el 20-12-2026 el reloj iba
+// dieciséis minutos adelantado y no había forma de corregirlo desde otra red,
+// porque la Pi vive en una dirección local y su certificado solo cubre los
+// nombres de casa.
+//
+// Devuelve true solo si la hora cambió. No falla nada si no contesta: cuatro
+// segundos de tope y la hora de antes se queda. Una hora es una comodidad, no
+// un requisito.
+bool reloj_poner_en_hora_por_red(void);
 
 // Segundos Unix, o 0 si no hay hora fiable.
 int64_t reloj_ahora_s(void);

@@ -232,6 +232,12 @@ bool red_encender(void) {
         g_con_ip = true;
         ESP_LOGI(ETQ, "conectado a %s", ssid);
         decir_dns();
+        // LA HORA, AHORA QUE HAY INTERNET. Cuatro segundos de tope y no falla
+        // nada si no contesta. Va antes de la sincronización a propósito: si la
+        // Pi no está —otra red, o apagada— esta es la única hora que va a
+        // entrar hoy, y es justo el caso en el que el reloj se había quedado
+        // dieciséis minutos atrás. Una vez por despertar, lo lleva reloj.c.
+        reloj_poner_en_hora_por_red();
         return true;
     }
     ESP_LOGW(ETQ, "sin IP tras %d ms", RED_ESPERA_MS);
@@ -415,6 +421,10 @@ bool red_conectar_a(const char *ssid, const char *clave) {
         // ordenador cuando se enchufa el cable (ver ajustes.h).
         if (!ajustes_fijar_wifi(ssid, abierta ? "" : clave))
             ESP_LOGE(ETQ, "se entró en la red pero no se pudo guardar");
+        // Y la hora, que es el único momento en que esta red se va a usar: de
+        // aquí se sale apagando la radio. Acabar de entrar en una red ajena es
+        // exactamente cuando hace falta, porque la Pi no está al alcance.
+        reloj_poner_en_hora_por_red();
     } else {
         ESP_LOGW(ETQ, "no se pudo entrar en la red elegida");
     }
@@ -532,8 +542,9 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     *http = esp_http_client_get_status_code(cli);
 
     // La hora de pared ya entró por al_evento_http() mientras se leían las
-    // cabeceras, y sale gratis: esta petición ya se estaba haciendo, así que
-    // no hace falta ni SNTP ni otro agujero en el cortafuegos.
+    // cabeceras, y no cuesta ni una petición: esta ya se estaba haciendo. Es la
+    // hora BUENA, la del servidor del proyecto. SNTP, que se añadió el
+    // 20-12-2026, es la de respaldo para cuando la Pi no está al alcance.
 
     leido = esp_http_client_read_response(cli, (char *)resp, (int)cap);
     if (leido < 0) goto fin;
