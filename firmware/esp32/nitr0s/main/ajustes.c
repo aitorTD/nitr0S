@@ -317,8 +317,8 @@ void ajustes_decir(void) {
     }
 }
 
-bool ajustes_olvidar(bool wifi, bool url) {
-    if (!wifi && !url) return true;
+bool ajustes_olvidar(bool wifi, bool url, bool identidad) {
+    if (!wifi && !url && !identidad) return true;
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     // nvs_erase_key devuelve NOT_FOUND si la clave no estaba, y eso no es un
@@ -326,12 +326,21 @@ bool ajustes_olvidar(bool wifi, bool url) {
     esp_err_t a = wifi ? nvs_erase_key(h, "ssid") : ESP_OK;
     esp_err_t b = wifi ? nvs_erase_key(h, "clave") : ESP_OK;
     esp_err_t c = url ? nvs_erase_key(h, "url") : ESP_OK;
-    bool mal = (a != ESP_OK && a != ESP_ERR_NVS_NOT_FOUND) ||
-               (b != ESP_OK && b != ESP_ERR_NVS_NOT_FOUND) ||
-               (c != ESP_OK && c != ESP_ERR_NVS_NOT_FOUND);
+    esp_err_t d = identidad ? nvs_erase_key(h, "dev_id") : ESP_OK;
+    esp_err_t e = identidad ? nvs_erase_key(h, "secreto") : ESP_OK;
+    // La marca de hasta dónde se envió es DE ESTA identidad: con un secreto
+    // nuevo el servidor no ha visto nada de este aparato, así que dejarla
+    // puesta haría que el primer ciclo se saltara todo lo ya escrito.
+    esp_err_t f = identidad ? nvs_erase_key(h, "marca") : ESP_OK;
+    esp_err_t errs[] = {a, b, c, d, e, f};
+    bool mal = false;
+    for (size_t i = 0; i < sizeof(errs) / sizeof(errs[0]); i++)
+        if (errs[i] != ESP_OK && errs[i] != ESP_ERR_NVS_NOT_FOUND) mal = true;
     bool ok = !mal && nvs_commit(h) == ESP_OK;
     nvs_close(h);
-    if (ok) ESP_LOGW(ETQ, "olvidada la red: SSID, clave y URL. La identidad sigue.");
+    if (ok && (wifi || url)) ESP_LOGW(ETQ, "olvidado lo de la red que se pidió");
+    if (ok && identidad)
+        ESP_LOGW(ETQ, "olvidada la identidad: hay que dar de alta el aparato otra vez");
     return ok;
 }
 
@@ -368,7 +377,23 @@ bool ajustes_ventana_reconfigurar(unsigned segundos) {
     // que acaba apuntada en un papel por culpa de cosas como esta. Son dos
     // ajustes distintos y no tenían por qué ir juntos.
     printf("\n  1) el servidor\n  2) el wifi\n  3) las dos cosas\n");
-    printf("qué cambio (1/2/3, Enter = nada): ");
+    // 4 ESTÁ AQUÍ PORQUE SIN ELLA NO HABÍA SALIDA.
+    //
+    // La identidad era intocable a propósito: cambiar de router no debería
+    // costar un device_id nuevo. Pero «intocable» acabó significando «sin
+    // arreglo»: el 19-12-2026 el aparato habló con el servidor de casa por
+    // primera vez y contestó 401, que es lo que da un servidor que no conoce
+    // al aparato. Y para que lo conozca hay que darlo de alta allí, lo que
+    // genera un secreto NUEVO, y meterlo aquí no se podía: esta ventana solo
+    // ofrecía wifi y servidor, y la NVS no se puede borrar entera porque es la
+    // de fábrica y lleva la calibración de radio.
+    //
+    // O sea que dos cosas razonables por separado —no tocar la identidad, no
+    // borrar la NVS— dejaban el aparato sin forma de volver a hablar con nadie.
+    // Por eso la 4 va aparte y no dentro de «las dos cosas»: sigue sin ser algo
+    // que se haga al cambiar de router, pero ya no es imposible.
+    printf("  4) la identidad (el aparato y su secreto)\n");
+    printf("qué cambio (1/2/3/4, Enter = nada): ");
     fflush(stdout);
     char que[8];
     if (!linea("", que, sizeof(que)) || que[0] == 0) {
@@ -378,15 +403,20 @@ bool ajustes_ventana_reconfigurar(unsigned segundos) {
     }
     bool toca_url = (que[0] == '1' || que[0] == '3');
     bool toca_wifi = (que[0] == '2' || que[0] == '3');
-    if (!toca_url && !toca_wifi) {
+    bool toca_id = (que[0] == '4');
+    if (!toca_url && !toca_wifi && !toca_id) {
         printf("no te he entendido. Sigo con lo que hay.\n");
         fflush(stdout);
         return false;
     }
 
-    printf("\nVale. La identidad se queda en cualquier caso.\n");
+    if (toca_id)
+        printf("\nVale. El wifi y el servidor se quedan; hará falta el device_id y el\n"
+               "secreto que haya dado de alta el servidor.\n");
+    else
+        printf("\nVale. La identidad se queda.\n");
     fflush(stdout);
-    if (!ajustes_olvidar(toca_wifi, toca_url)) {
+    if (!ajustes_olvidar(toca_wifi, toca_url, toca_id)) {
         printf("no pude borrar los ajustes; no toco nada.\n");
         fflush(stdout);
         return false;

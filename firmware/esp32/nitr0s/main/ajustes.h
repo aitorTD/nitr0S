@@ -93,7 +93,13 @@ void ajustes_decir(void);
 // cambiar a qué servidor habla el aparato obligaba a teclear otra vez la
 // contraseña del wifi, que es justo la que nadie se sabe de memoria y la que
 // acaba apuntada en un papel por culpa de cosas como esa.
-bool ajustes_olvidar(bool wifi, bool url);
+// `identidad` borra también el device_id, el secreto y la marca de envío. Eso
+// NO es para cambiar de router: es para cuando el servidor no conoce al
+// aparato —contesta 401— y hay que darlo de alta allí, lo que genera un
+// secreto nuevo que hay que poder meter aquí. Sin esto no había forma: la NVS
+// no se puede borrar entera porque es la de fábrica y lleva la calibración de
+// radio.
+bool ajustes_olvidar(bool wifi, bool url, bool identidad);
 
 // Abre una ventana de `segundos` en la consola: si llega cualquier tecla,
 // olvida la red y la vuelve a pedir. Devuelve true si se reconfiguró algo, y
