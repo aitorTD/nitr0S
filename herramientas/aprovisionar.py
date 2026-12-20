@@ -48,6 +48,21 @@ DB = "/var/lib/nitr0s/nitr0s.db"
 NITR0SD = "/usr/local/bin/nitr0sd"
 
 
+# CUALQUIER TIRADA LARGA DE HEXADECIMAL SE TAPA ANTES DE IMPRIMIRLA.
+#
+# El guion nunca imprime el secreto a propósito, pero hay un camino por el que
+# podría salir sin que nadie lo imprima: si la consola del aparato hiciera eco
+# de lo que recibe, el secreto volvería por el puerto serie dentro del flujo que
+# sí se enseña. Hoy no hace eco —fgets sobre el VFS de ESP-IDF no lo hace—, pero
+# eso es un detalle de ESP-IDF, no una promesa, y de las que se rompen en
+# silencio. Así que se tapa a la salida, que es donde importa.
+HEX_LARGO = re.compile(r"[0-9a-fA-F]{32,}")
+
+
+def sin_secretos(txt):
+    return HEX_LARGO.sub("<oculto>", txt)
+
+
 class Consola:
     """El puerto serie del aparato, con espera por texto.
 
@@ -80,7 +95,7 @@ class Consola:
                 continue
             txt = trozo.decode("utf-8", "replace")
             if self.ver:
-                sys.stdout.write(txt)
+                sys.stdout.write(sin_secretos(txt))
                 sys.stdout.flush()
             self.buf += txt
             if texto is None:
@@ -156,8 +171,17 @@ def meter_identidad(c, device_id, secreto):
     c.decir(str(device_id), eco=str(device_id))
     if not c.esperar("secreto (hexadecimal", 10):
         sys.exit("no pidió el secreto")
+    # DE AQUÍ AL FINAL NO SE ENSEÑA NADA EN CRUDO. El tapado de arriba ya
+    # protege, pero trocear por donde quiera el puerto serie podría partir el
+    # secreto en dos lecturas y dejar fuera del patrón a cada mitad. Apagar el
+    # eco justo antes de mandarlo no depende de eso.
     c.decir(secreto, eco="<64 caracteres hexadecimales, no se enseñan>")
-    c.esperar(None, 25)
+    c.ver = False
+    if c.esperar("Aprovisionado", 20):
+        print("    el aparato dice: Aprovisionado. Reiniciando con la identidad nueva.")
+    else:
+        print("    OJO: el aparato no dijo «Aprovisionado». Mira la consola a mano.")
+    c.esperar(None, 15)
 
 
 def main():
