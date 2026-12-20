@@ -421,10 +421,12 @@ static bool sincronizar_ahora(void) {
 // rápidos para que haya algo que limpiar, y seis segundos sin tocar nada para
 // que limpiarlo no interrumpa a nadie.
 //
-// Esto es un PARCHE BUENO, no la solución. La solución es limpiar solo el
-// trozo que cambió en vez de la pantalla entera; está escrita en
-// diseno/fantasmas-y-refresco.md y necesita el aparato delante para medirla.
-#define REPOSO_LIMPIAR_US 6000000ULL
+// NO SIRVIÓ, Y SE HA QUITADO. El 20-12-2026 se midió que seis segundos quieto
+// no quiere decir que hayas terminado: cazando caracteres en el teclado de la
+// pantalla se pasa de seis entre tecla y tecla, y el barrido caía en medio de
+// escribir una contraseña. Ahora la limpieza ordinaria se hace SOLO antes de
+// dormir, que es el único momento en que no interrumpe a nadie. El texto de
+// arriba se conserva porque la pregunta que se hacía sigue abierta.
 
 // Lo que se queda el aparato despierto tras una pulsación. Ver el comentario
 // largo donde se pide, en el bucle de eventos: lo que lo fija no es una cifra
@@ -587,6 +589,11 @@ static cambio_t que_cambio(const uint8_t *bits, int16_t *x, int16_t *w) {
     *w = (int16_t)ancho;
     return CAMBIO_ESTRECHO;
 }
+
+// Hay un campo de texto en pantalla. Lo pone y lo quita pintar(), mirando el
+// árbol de vista; aquí solo vive para poder decirlo en el registro una vez y no
+// en cada pintado.
+static bool g_escribiendo = false;
 
 static bool calibrar_pedido = false;
 
@@ -856,6 +863,31 @@ static void pintar(pinta_t modo) {
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     n0_pintar(&S.lanz, &lz, &n0_maqueta_densa);
+
+    // ¿HAY UN CAMPO DE TEXTO ABIERTO? Se mira en el árbol que se acaba de
+    // pintar, y no en una variable que alguien tenga que acordarse de poner y
+    // de quitar. Mientras lo haya, ni se duerme por inactividad ni se barre:
+    // las dos cosas se llevan por delante lo tecleado y sin guardar.
+    //
+    // Se recalcula en CADA pintado a propósito. Si la app cierra el campo, el
+    // siguiente pintado ya no lo ve y el aparato vuelve a dormirse solo; así no
+    // existe el caso de «se quedó puesto para siempre».
+    {
+        const n0_vista_t *v = n0_ultima_vista();
+        bool escribiendo = false;
+        for (int16_t i = 0; v && i < v->n; i++)
+            if (v->nodos[i].tipo == N0_NODO_ENTRADA) { escribiendo = true; break; }
+        if (escribiendo != g_escribiendo) {
+            // Con %s y no con un ternario de literales: ESP_LOGI pega el
+            // formato con el resto del mensaje, así que el primer argumento
+            // tiene que ser UN literal. La cabecera de mentira no lo caza
+            // porque allí es una función normal.
+            ESP_LOGI(ETQ, "campo de texto %s",
+                     escribiendo ? "abierto: ni duermo ni barro" : "cerrado: vuelvo a lo normal");
+            g_escribiendo = escribiendo;
+        }
+        n0_arbitro_sin_interrumpir(&S.arb, escribiendo);
+    }
     if (panel_listo()) {
         // El rápido solo vale si el controlador tiene un plano viejo válido,
         // o sea si antes hubo un completo. Por eso el primer pintado pasa
@@ -1485,8 +1517,6 @@ void app_main(void) {
     int64_t min_pintado = -1;
     unsigned tics_reloj = 0;
     bool aviso_usb = false;
-    uint64_t ultimo_evento_us = reloj_ahora_us();
-    bool limpieza_hecha = true;  // nada que limpiar hasta que se navegue
     int cer_entrada = -1;        // uno solo, renovado en cada pulsación
     for (;;) {
         // Los botones ya NO se muestrean desde aquí. Lo hace su propio
@@ -1554,8 +1584,6 @@ void app_main(void) {
                 // Convertir deja la pantalla con el aviso de trabajo puesto y
                 // pintado a trozos: lo de después tiene que ser un completo.
                 pintar(PINTA_COMPLETA);
-                ultimo_evento_us = reloj_ahora_us();
-                limpieza_hecha = true;
                 repintar = false;
             }
 
@@ -1598,8 +1626,6 @@ void app_main(void) {
                 g_wifi_buscar_pedido = false;
                 g_wifi_conectar_pedido = false;
                 pintar(PINTA_COMPLETA);
-                ultimo_evento_us = reloj_ahora_us();
-                limpieza_hecha = true;
                 repintar = false;
             }
         }
@@ -1619,8 +1645,6 @@ void app_main(void) {
             n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
     n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
             pintar(PINTA_RAPIDA);
-            ultimo_evento_us = reloj_ahora_us();
-            limpieza_hecha = false;
         }
 
         // EL MINUTO. Hasta ahora el reloj del tablero se quedaba congelado
@@ -1653,11 +1677,16 @@ void app_main(void) {
                 // El primero no pinta: solo apunta por dónde va el reloj. Sin
                 // esto, el arranque haría un refresco de más para enseñar lo
                 // que el pintado inicial acababa de poner.
-                if (!primero) {
+                // CON UN CAMPO DE TEXTO ABIERTO, EL RELOJ ESPERA. Una hora
+                // un minuto vieja mientras escribes una contraseña no le
+                // importa a nadie; un refresco de 602 ms en medio, o peor, el
+                // barrido de 1339 ms que toca cada treinta tics, sí. El minuto
+                // no se pierde: min_pintado ya está puesto, así que al cerrar
+                // el campo el siguiente tic lo pone al día.
+                if (!primero && !g_escribiendo) {
                     if (++tics_reloj >= TICS_POR_BARRIDO) {
                         tics_reloj = 0;
                         pintar(PINTA_LIMPIEZA);
-                        limpieza_hecha = true;
                     } else {
                         pintar(PINTA_RELOJ);
                     }
@@ -1675,8 +1704,9 @@ void app_main(void) {
             plazo_quitar();
             n0_evento_t evp = {N0_EV_PLAZO, 0, 0, 0};
             n0_evento(&S.lanz, &evp);
-            // Sin tocar ultimo_evento_us: esto no es una pulsación, y hacerlo
-            // pasar por una retrasaría el barrido de limpieza del reposo.
+            // Sin n0_arbitro_actividad: esto no es una pulsación. Un plazo
+            // que diera señal de vida sería un temporizador capaz de mantener
+            // el aparato despierto solo, que es justo lo que el techo prohíbe.
             pintar(PINTA_RAPIDA);
         }
 
@@ -1688,23 +1718,27 @@ void app_main(void) {
             // lo de después tiene que ser un completo: el rápido compararía
             // contra un plano que ya no describe lo que hay.
             pintar(PINTA_COMPLETA);
-            ultimo_evento_us = reloj_ahora_us();
-            limpieza_hecha = true;  // acabamos de limpiar a conciencia
         }
 
-        // LA LIMPIEZA VA AL REPOSO, y esto es por un informe de uso: «a veces
-        // al pulsar, la pantalla entera invierte colores y se pierde esa
-        // pulsación». Era esto. El barrido de limpieza invierte el cristal
-        // entero a propósito, y estaba cayendo en medio de la navegación, cada
-        // ocho teclas, justo donde más molesta.
+        // AQUÍ HABÍA UN BARRIDO DE LIMPIEZA A LOS SEIS SEGUNDOS DE REPOSO, Y
+        // SE HA QUITADO. Es la tercera vez que este barrido se mueve, y van
+        // tres informes de uso que dicen lo mismo con palabras distintas:
         //
-        // Ahora espera a que dejes de pulsar. Limpia igual, pero cuando no
-        // estorba. Y una sola vez por tanda de reposo, de ahí limpieza_hecha.
-        if (rapidos >= LIMPIAR_DESDE && !limpieza_hecha &&
-            reloj_ahora_us() - ultimo_evento_us > REPOSO_LIMPIAR_US) {
-            pintar(PINTA_LIMPIEZA);
-            limpieza_hecha = true;
-        }
+        //   «la pantalla entera invierte colores y se pierde esa pulsación»
+        //   «el barrido vuelve a la pantalla principal y borra el progreso»
+        //   «los barridos molestan más que aportan, no son funcionales»
+        //
+        // Moverlo del tope al reposo no bastó, porque seis segundos quieto no
+        // quiere decir que hayas terminado: cazando caracteres en el teclado de
+        // la pantalla se pasa de seis segundos entre tecla y tecla sin
+        // esfuerzo, y entonces el barrido cae EN MEDIO de escribir.
+        //
+        // El único momento en que limpiar no interrumpe a nadie es justo antes
+        // de dormir: nadie está pulsando, la pantalla se va a quedar quieta un
+        // buen rato, y la deuda de `rapidos` sobrevive al sueño en memoria RTC
+        // así que no se pierde. Ese barrido ya existe, unas líneas más abajo, y
+        // ahora es el único ordinario. Queda de red el tope RAPIDOS_SEGUIDOS
+        // para quien navega sin parar y nunca llega a dormirse.
 
         n0_decision_t d = n0_arbitro_evaluar(&S.arb);
         if (d == N0_SEGUIR) {

@@ -249,6 +249,63 @@ static void test_una_sesion_normal_no_cuenta_como_sobre_el_techo(void) {
               "usar el aparato treinta segundos no es pasarse del techo");
 }
 
+// «No me interrumpas» aplaza el techo de inactividad y NO el absoluto. Si esto
+// falla, un campo de texto abierto es un aparato que no se duerme nunca.
+static void test_sin_interrumpir_no_vence_al_absoluto(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+    uint64_t desde = g_us;
+    n0_arbitro_sin_interrumpir(&a, true);
+
+    // Nadie pulsa nada, nadie pide cerrojos: solo hay un campo abierto. Pasado
+    // el techo de inactividad por mucho, tiene que seguir despierto.
+    avanzar_ms(N0_TECHO_DESPERTAR_MS * 4);
+    n0_decision_t d = n0_arbitro_evaluar(&a);
+    COMPRUEBA(d == N0_SEGUIR, "con un campo abierto no se duerme por inactividad, salió %s",
+              n0_decision_str(d));
+
+    // Y aun así, el absoluto manda.
+    int vueltas = 0;
+    while ((d = n0_arbitro_evaluar(&a)) == N0_SEGUIR && vueltas++ < 2000) avanzar_ms(1000);
+    COMPRUEBA(d == N0_DORMIR_A_LA_FUERZA,
+              "el techo absoluto manda sobre el campo abierto, salió %s", n0_decision_str(d));
+    uint32_t ms = (uint32_t)((g_us - desde) / 1000u);
+    COMPRUEBA(ms <= N0_TECHO_ABSOLUTO_MS + 1000,
+              "y dentro del absoluto: %u ms de %u", ms, (unsigned)N0_TECHO_ABSOLUTO_MS);
+
+    // Al cerrarse el campo, el techo de inactividad vuelve a valer en el acto.
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+    n0_arbitro_sin_interrumpir(&a, true);
+    avanzar_ms(N0_TECHO_DESPERTAR_MS * 4);
+    COMPRUEBA(n0_arbitro_evaluar(&a) == N0_SEGUIR, "sigue despierto con el campo abierto");
+    n0_arbitro_sin_interrumpir(&a, false);
+    d = n0_arbitro_evaluar(&a);
+    COMPRUEBA(d == N0_DORMIR_A_LA_FUERZA,
+              "cerrado el campo se duerme ya, salió %s", n0_decision_str(d));
+}
+
+// Y no se hereda: un despertar nuevo empieza sin nadie pidiendo nada.
+static void test_sin_interrumpir_no_se_hereda(void) {
+    n0_contabilidad_t c;
+    memset(&c, 0, sizeof(c));
+    n0_arbitro_t a;
+    n0_arbitro_init(&a, &c, reloj);
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+    n0_arbitro_sin_interrumpir(&a, true);
+    n0_arbitro_dormir(&a, N0_DORMIR_PROFUNDO);
+
+    n0_arbitro_despertar(&a, N0_DESPERTAR_BOTON);
+    avanzar_ms(N0_TECHO_DESPERTAR_MS + 1);
+    n0_decision_t d = n0_arbitro_evaluar(&a);
+    COMPRUEBA(d == N0_DORMIR_A_LA_FUERZA,
+              "el despertar nuevo no hereda «no me interrumpas», salió %s",
+              n0_decision_str(d));
+}
+
 // --- La prueba exhaustiva ----------------------------------------------------
 //
 // Miles de secuencias aleatorias de eventos. El invariante tiene que
@@ -327,6 +384,8 @@ int main(void) {
     test_pulsar_aplaza_el_techo();
     test_pulsar_sin_parar_no_hace_eterno_el_despertar();
     test_una_sesion_normal_no_cuenta_como_sobre_el_techo();
+    test_sin_interrumpir_no_vence_al_absoluto();
+    test_sin_interrumpir_no_se_hereda();
     test_caducidad();
     test_soltar_por_dueno();
     test_movimiento_racionado();

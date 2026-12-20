@@ -112,15 +112,88 @@ treinta pulsaciones de la tercera. La exhaustiva de 4 000 secuencias sigue
 pasando sin cambios, porque no inyecta actividad: ahí el techo de inactividad se
 comporta igual que el viejo.
 
+## Segunda vuelta: no bastaba (20-12-2026, más tarde)
+
+Con los diez segundos y el techo de inactividad puestos, el informe volvió:
+*«estaba intentando escribir la contraseña de una red wifi y he perdido el
+progreso a la mitad»*, y *«los barridos ahora mismo molestan más que aportan,
+no son funcionales»*.
+
+Tenía razón, y el error fue de fondo: **estirar el plazo no arregla una tarea
+que no se puede interrumpir, solo la hace fallar más tarde.** Una contraseña son
+veinte caracteres cazados de uno en uno en un teclado de pantalla con un
+refresco de 602 ms, y pararse a buscar la siguiente pasa de diez segundos sin
+esfuerzo. Diez, veinte o treinta: la cuenta siempre se puede agotar a mitad de
+palabra.
+
+### El árbitro aprende qué es «a medias»
+
+`n0_arbitro_sin_interrumpir(a, si)`. Mientras está puesto, el techo de
+inactividad no se cumple y el árbitro no duerme aunque no haya ningún cerrojo
+vivo. Lo único que lo vence es el techo absoluto.
+
+La diferencia con un cerrojo es la que importa, y por eso no se reutilizó uno:
+
+* un **cerrojo** dice *«tengo trabajo que hacer»*, y el techo de inactividad lo
+  tumba a los quince segundos porque un cerrojo olvidado es indistinguible de
+  uno vivo;
+* esto dice otra cosa: *«si duermes ahora, se PIERDE algo que la persona ya ha
+  hecho»*. Eso no deja de ser verdad porque nadie pulse.
+
+Y lo que lo hace seguro es **de dónde sale**: no de una decisión que alguien
+pueda olvidarse de deshacer, sino de **lo que hay en la pantalla**. En cada
+pintado se recorre el árbol de vista buscando un `N0_NODO_ENTRADA`; si lo hay,
+se pone, y si deja de haberlo, se quita. No existe el caso de «se quedó puesto
+para siempre», y el orden de `n0_arbitro_evaluar` —absoluto, luego esto, luego
+inactividad, luego cerrojos— está escrito como una jerarquía de quién manda
+sobre quién precisamente para que se lea así.
+
+### Y el barrido se va al único sitio donde no estorba
+
+Es la tercera vez que este barrido se mueve, y van tres informes que dicen lo
+mismo con palabras distintas: «la pantalla entera invierte colores y se pierde
+esa pulsación», «el barrido vuelve a la pantalla principal y borra el
+progreso», «los barridos molestan más que aportan».
+
+Moverlo del tope al reposo no bastó, porque **seis segundos quieto no quiere
+decir que hayas terminado**. Así que se ha quitado el barrido de reposo entero.
+El único momento en que limpiar no interrumpe a nadie es **justo antes de
+dormir**: nadie está pulsando, la pantalla se va a quedar quieta un buen rato, y
+la deuda de `rapidos` vive en memoria RTC, así que no se pierde por esperar. Ese
+barrido ya existía y ahora es el único ordinario; de red de seguridad queda el
+tope `RAPIDOS_SEGUIDOS` para quien navega sin parar y nunca llega a dormirse.
+
+Con un campo de texto abierto tampoco repinta el reloj. Una hora un minuto vieja
+mientras escribes una contraseña no le importa a nadie; un refresco de 602 ms en
+medio, o el barrido de 1339 ms que toca cada treinta tics, sí.
+
+### Lo que lo sostiene
+
+`test_sin_interrumpir_no_vence_al_absoluto` y
+`test_sin_interrumpir_no_se_hereda`, en `pruebas/test_arbitro.c`: con el campo
+abierto no se duerme por inactividad ni por falta de cerrojos, pero el techo
+absoluto manda igual; al cerrarse el campo el techo vuelve a valer en el acto; y
+un despertar nuevo no hereda la bandera.
+
+### Un fallo de la red de seguridad, de paso
+
+`ESP_LOGI(ETQ, cond ? "a" : "b")` pasó el comprobador de sintaxis y reventó la
+compilación de verdad: los `ESP_LOGx` son macros que **concatenan** el formato,
+así que el primer argumento tiene que ser un literal. La cabecera de mentira lo
+dejaba colar porque allí era un `printf` normal. Ahora pega un `""` delante,
+reproduce la concatenación y lo caza donde se escribe. Comprobado metiendo el
+error a mano en otro fichero.
+
 ## Lo que falta
 
 * **Verlo en el aparato.** Hay que grabar con cable y probar sin cable, porque
   con el cable puesto el aparato no duerme a propósito (la ventana del puerto
   serie desaparece al dormirse).
-* **Una pausa de más de diez segundos a media palabra sigue perdiendo el
-  borrador.** El dato no se pierde —lo guardado está guardado— pero lo tecleado
-  y sin guardar vive en la RAM, y el sueño profundo se la lleva. Arreglarlo de
-  verdad es guardar el borrador, no estirar más el plazo.
+* **Pasados los cinco minutos del techo absoluto, con un campo abierto, se
+  duerme igual y el borrador se pierde.** Es el único agujero que queda y es
+  deliberado: el techo absoluto es lo que sostiene el invariante, así que no se
+  negocia. Taparlo del todo es guardar el borrador en memoria RTC y restaurarlo
+  al despertar, que es trabajo de otro día.
 * **Pasados los cinco minutos del techo absoluto** se duerme en medio de lo que
   estuvieras haciendo, con la app cerrada. Es el caso raro, pero existe y es el
   mismo agujero que el anterior.

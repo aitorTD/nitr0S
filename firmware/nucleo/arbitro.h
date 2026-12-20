@@ -121,6 +121,7 @@ typedef struct {
     // batería usa el segundo: el primero mentiría sobre lo que se gastó.
     uint64_t despierto_desde_us;
     uint64_t vigilia_us;
+    bool sin_interrumpir;
     n0_causa_t causa_actual;
     uint32_t techo_ms;
     uint32_t techo_absoluto_ms;
@@ -148,6 +149,27 @@ bool n0_arbitro_despertar(n0_arbitro_t *a, n0_causa_t causa);
 // en un cerrojo eterno con otro nombre, que es exactamente lo que este fichero
 // existe para que no pase.
 void n0_arbitro_actividad(n0_arbitro_t *a);
+
+// HAY ALGO A MEDIAS QUE NO SE PUEDE INTERRUMPIR. Mientras esté puesto, el techo
+// de INACTIVIDAD no se cumple; el ABSOLUTO sí, siempre.
+//
+// Esto no es un cerrojo con otro nombre, y la diferencia es la que importa: un
+// cerrojo dice «tengo trabajo que hacer» y el techo de inactividad lo tumba a
+// los quince segundos, porque un cerrojo olvidado es indistinguible de uno
+// vivo. Esto dice otra cosa: «si duermes ahora, se PIERDE algo que la persona
+// ya ha hecho».
+//
+// Quien lo pone tiene una obligación, y es la que lo hace seguro: QUITARLO. Se
+// pone y se quita desde lo que se ve en pantalla, no desde una decisión que
+// alguien pueda olvidarse de deshacer. En el firmware es «hay un campo de texto
+// abierto», recalculado en cada pintado: si deja de haberlo, deja de estar.
+//
+// El caso que lo pide: escribir la contraseña de una red wifi. Son veinte
+// caracteres cazados de uno en uno en un teclado de pantalla, con un refresco
+// de 602 ms, y pararse a buscar la siguiente letra pasa de diez segundos sin
+// esfuerzo. Dormir ahí no ahorra batería: tira el trabajo y obliga a repetirlo
+// entero, que es más pantalla y más radio que haberse quedado despierto.
+void n0_arbitro_sin_interrumpir(n0_arbitro_t *a, bool si);
 
 // Pide estar despierto. `ms` es obligatorio y se acota al techo: no existe el
 // cerrojo eterno. Devuelve el índice, o -1 si no hay sitio.

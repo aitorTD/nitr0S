@@ -47,6 +47,7 @@ bool n0_arbitro_despertar(n0_arbitro_t *a, n0_causa_t causa) {
     a->causa_actual = causa;
     a->despierto_desde_us = t;
     a->vigilia_us = t;
+    a->sin_interrumpir = false;  // no se hereda del despertar anterior
     a->ultimo_caducado[0] = 0;  // la culpa no se hereda del despertar anterior
     if (a->cont && causa < N0_DESPERTAR__MAX) a->cont->despertares[causa]++;
 
@@ -72,6 +73,8 @@ void n0_arbitro_actividad(n0_arbitro_t *a) {
     if (t - a->vigilia_us >= (uint64_t)a->techo_absoluto_ms * 1000u) return;
     a->despierto_desde_us = t;
 }
+
+void n0_arbitro_sin_interrumpir(n0_arbitro_t *a, bool si) { a->sin_interrumpir = si; }
 
 static void limpiar_caducados(n0_arbitro_t *a) {
     uint64_t t = ahora(a);
@@ -142,12 +145,26 @@ n0_decision_t n0_arbitro_evaluar(n0_arbitro_t *a) {
     uint64_t quieto_ms = (t - a->despierto_desde_us) / 1000u;
     uint64_t vigilia_ms = (t - a->vigilia_us) / 1000u;
 
-    // Los dos techos mandan sobre cualquier cerrojo. Estas dos líneas son el
-    // invariante: el de inactividad se reinicia pulsando, el absoluto no se
-    // reinicia con nada, y por eso el segundo es el que lo sostiene.
+    // EL ORDEN DE ESTAS CUATRO LÍNEAS ES EL INVARIANTE, y se lee de arriba
+    // abajo como una jerarquía de quién manda sobre quién.
+    //
+    // 1. El techo ABSOLUTO manda sobre todo. No lo reinicia nada, y por eso es
+    //    él —y no ningún otro— el que sostiene «siempre se vuelve a dormir».
     if (vigilia_ms >= a->techo_absoluto_ms) return N0_DORMIR_A_LA_FUERZA;
+
+    // 2. «No me interrumpas» manda sobre el resto, incluido el caso de no tener
+    //    cerrojos ninguno. Eso es a propósito y es la diferencia con un
+    //    cerrojo: un cerrojo dice «tengo trabajo», y si se acaba el trabajo se
+    //    duerme; esto dice «si duermes se PIERDE algo», y eso no se acaba
+    //    porque nadie pulse. Lo único que lo vence es la línea de arriba.
+    if (a->sin_interrumpir) return N0_SEGUIR;
+
+    // 3. El techo de INACTIVIDAD: nadie ha pulsado en todo este rato y nadie ha
+    //    dicho que haya nada a medias, así que un cerrojo vivo aquí es
+    //    indistinguible de uno olvidado.
     if (quieto_ms >= a->techo_ms) return N0_DORMIR_A_LA_FUERZA;
 
+    // 4. Y por fin los cerrojos.
     if (n0_cerrojos_vivos(a) > 0) return N0_SEGUIR;
 
     // Sin cerrojos: dormir. Ligero solo si se espera algo enseguida, que hoy
