@@ -222,6 +222,97 @@ static n0_err_t libros_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16
     return N0_OK;
 }
 
+// --- El wifi de mentira ------------------------------------------------------
+//
+// En el ordenador no hay radio, pero la PANTALLA del wifi sí tiene que poder
+// verse y probarse: es la que elige la red de casa, se maneja con seis botones
+// y no se puede ir corrigiendo a base de flashear el aparato. Esto es lo que
+// deja que `make todo` la recorra entera.
+//
+// Buscar es INSTANTÁNEO aquí, y en el aparato tarda segundos. Esa diferencia
+// no se puede tapar: lo que la prueba comprueba es que la app pide y recoge
+// bien, no cuánto se tarda.
+static bool g_wifi_on = true;
+static char g_wifi_red[N0_WIFI_SSID] = "MiRedDeCasa";
+static int g_wifi_n = 0;
+static int g_wifi_ultimo = 0;
+
+static const struct {
+    const char *ssid;
+    uint8_t fuerza;
+    bool abierta;
+} REDES[] = {
+    {"MiRedDeCasa", 3, false},
+    {"MOVISTAR_PLUS_4A21", 2, false},
+    {"Cafeteria WiFi", 2, true},
+    {"vodafone1B90", 1, false},
+    {"HUAWEI-P30-Lite", 1, false},
+};
+#define REDES_N ((int)(sizeof(REDES) / sizeof(REDES[0])))
+
+static n0_err_t wifi_estado(n0_ctx_t *c, n0_wifi_estado_t *out, char *ssid, int16_t cap) {
+    (void)c;
+    if (!out) return N0_ERR_ARG;
+    if (!g_wifi_on) *out = N0_WIFI_APAGADO;
+    else *out = g_wifi_red[0] ? N0_WIFI_LISTO : N0_WIFI_SIN_RED;
+    if (ssid && cap > 0) snprintf(ssid, (size_t)cap, "%s", g_wifi_on ? g_wifi_red : "");
+    return N0_OK;
+}
+
+static n0_err_t wifi_permitir(n0_ctx_t *c, bool si) {
+    (void)c;
+    g_wifi_on = si;
+    if (!si) g_wifi_n = 0;  // lo que se oyó con la radio encendida ya no vale
+    return N0_OK;
+}
+
+static n0_err_t wifi_buscar(n0_ctx_t *c) {
+    (void)c;
+    g_wifi_n = g_wifi_on ? REDES_N : 0;
+    return N0_OK;
+}
+
+static n0_err_t wifi_n(n0_ctx_t *c, int *n) {
+    (void)c;
+    if (!n) return N0_ERR_ARG;
+    *n = g_wifi_n;
+    return N0_OK;
+}
+
+static n0_err_t wifi_info(n0_ctx_t *c, int i, n0_wifi_red_t *out) {
+    (void)c;
+    if (!out || i < 0 || i >= g_wifi_n) return N0_ERR_ARG;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->ssid, sizeof(out->ssid), "%s", REDES[i].ssid);
+    out->fuerza = REDES[i].fuerza;
+    out->abierta = REDES[i].abierta;
+    out->guardada = strcmp(REDES[i].ssid, g_wifi_red) == 0;
+    return N0_OK;
+}
+
+// Entra si la contraseña tiene pinta de contraseña. Ocho caracteres es el
+// mínimo de WPA2 de verdad, así que una más corta la rechaza el router y no
+// el aparato; aquí se imita eso para que la pantalla de «no se pudo entrar»
+// se pueda ver sin un router al lado.
+static n0_err_t wifi_conectar(n0_ctx_t *c, const char *ssid, const char *clave) {
+    (void)c;
+    if (!ssid || !*ssid) return N0_ERR_ARG;
+    bool abierta = false;
+    for (int i = 0; i < REDES_N; i++)
+        if (strcmp(REDES[i].ssid, ssid) == 0) abierta = REDES[i].abierta;
+    bool va = abierta || (clave && strlen(clave) >= 8);
+    if (va) snprintf(g_wifi_red, sizeof(g_wifi_red), "%s", ssid);
+    g_wifi_ultimo = va ? 1 : -1;
+    return N0_OK;
+}
+
+static n0_err_t wifi_ultimo(n0_ctx_t *c, int *resultado) {
+    (void)c;
+    if (!resultado) return N0_ERR_ARG;
+    *resultado = g_wifi_ultimo;
+    return N0_OK;
+}
+
 const n0_servicios_t ALMACEN_FALSO = {
     .lista_abrir = lista_abrir,
     .lista_siguiente = lista_siguiente,
@@ -237,4 +328,11 @@ const n0_servicios_t ALMACEN_FALSO = {
     .libros_texto = libros_texto,
     .libros_marcar = libros_marcar,
     .libros_portada = libros_portada,
+    .wifi_estado = wifi_estado,
+    .wifi_permitir = wifi_permitir,
+    .wifi_buscar = wifi_buscar,
+    .wifi_n = wifi_n,
+    .wifi_info = wifi_info,
+    .wifi_conectar = wifi_conectar,
+    .wifi_ultimo = wifi_ultimo,
 };

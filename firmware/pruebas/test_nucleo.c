@@ -201,13 +201,13 @@ static n0_err_t ok_pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 static const n0_app_t APP_BUENA = {1, "buena", "Buena", N0_CAP_STORE,
-                                   ok_arrancar, NULL, NULL, NULL, NULL, ok_pintar};
+                                   ok_arrancar, NULL, NULL, NULL, NULL, ok_pintar, NULL};
 
 static n0_err_t falla_evento(n0_ctx_t *c, const n0_evento_t *e) {
     (void)c; (void)e; return N0_ERR_ESTADO;
 }
 static const n0_app_t APP_FALLONA = {1, "fallona", "Fallona", 0,
-                                     ok_arrancar, falla_evento, NULL, NULL, NULL, ok_pintar};
+                                     ok_arrancar, falla_evento, NULL, NULL, NULL, ok_pintar, NULL};
 
 // Esta se pasa del presupuesto sin devolver error: el lanzador tiene que
 // tratarla igual que a una que falla.
@@ -217,7 +217,7 @@ static n0_err_t lenta_evento(n0_ctx_t *c, const n0_evento_t *e) {
     return N0_OK;
 }
 static const n0_app_t APP_LENTA = {1, "lenta", "Lenta", 0,
-                                   ok_arrancar, lenta_evento, NULL, NULL, NULL, ok_pintar};
+                                   ok_arrancar, lenta_evento, NULL, NULL, NULL, ok_pintar, NULL};
 
 // Y esta devuelve un árbol inválido: un vacío sin "qué hacer".
 static n0_err_t mal_pintar(n0_ctx_t *c, n0_vista_t *v) {
@@ -229,7 +229,7 @@ static n0_err_t mal_pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 static const n0_app_t APP_MAL_ARBOL = {1, "malarbol", "Mal árbol", 0,
-                                       ok_arrancar, NULL, NULL, NULL, NULL, mal_pintar};
+                                       ok_arrancar, NULL, NULL, NULL, NULL, mal_pintar, NULL};
 
 static char g_arena_t[4096];
 
@@ -704,7 +704,7 @@ static n0_err_t apunta_evento(n0_ctx_t *c, const n0_evento_t *ev) {
 }
 static const n0_app_t APP_ESCUCHA = {1, "escucha", "Escucha", 0,
                                      ok_arrancar, apunta_evento, NULL, NULL, NULL,
-                                     ok_pintar};
+                                     ok_pintar, NULL};
 
 static void test_sincronizar_es_del_shell(void) {
     static n0_servicios_t sv;
@@ -1643,9 +1643,9 @@ static void test_teclado_escribe_tildes_y_mayuscula_inicial(void) {
     e.celda = 2;
     escribe_en(&e, N0_ACT_ELEGIR);
     COMPRUEBA(strcmp(e.texto, "C") == 0, "la primera letra no sale en mayúscula");
-    e.celda = 0;  // la «a», cuya cara larga es «á»
+    e.celda = 0;  // la «a», cuya cara larga es «A»
     escribe_en(&e, N0_ACT_ELEGIR_LARGO);
-    COMPRUEBA(strcmp(e.texto, "Cá") == 0, "mantener no escribe la tilde");
+    COMPRUEBA(strcmp(e.texto, "CA") == 0, "mantener no escribe la mayúscula");
 
     // Sin mayúscula inicial —una contraseña de wifi— no se toca nada.
     n0_entrada_t w;
@@ -1657,6 +1657,42 @@ static void test_teclado_escribe_tildes_y_mayuscula_inicial(void) {
     // contraseñas sin meter un modo.
     escribe_en(&w, N0_ACT_ELEGIR_LARGO);
     COMPRUEBA(strcmp(w.texto, "cC") == 0, "mantener una consonante no da la mayúscula");
+
+    // LAS VOCALES, que es donde esto estaba roto. Su cara larga era la tilde,
+    // y eso dejaba sin forma de escribir A, E, I, O y U mayúsculas: no se
+    // nota apuntando lentejas y se nota a la primera contraseña de wifi. Ya
+    // no hay tildes en la rejilla —lo pidió el autor el 20-12-2026— y las
+    // cinco vocales dan su mayúscula como cualquier otra letra.
+    const struct { int16_t celda; const char *da; } CARAS[] = {
+        {0, "A"}, {4, "E"}, {8, "I"}, {13, "N"}, {14, "O"}, {20, "U"},
+        // Y la eñe, que no es una tilde sino una letra: se queda, en la cara
+        // larga del «?», porque «mañana» sí se escribe aquí.
+        {29, "ñ"},
+    };
+    for (unsigned k = 0; k < sizeof(CARAS) / sizeof(CARAS[0]); k++) {
+        n0_entrada_t cl;
+        n0_entrada_init(&cl, "x", "ya", 24, false);
+        cl.celda = CARAS[k].celda;
+        escribe_en(&cl, N0_ACT_ELEGIR_LARGO);
+        COMPRUEBA(strcmp(cl.texto + 2, CARAS[k].da) == 0,
+                  "la celda %d tenía que dar «%s» y dio «%s»", (int)CARAS[k].celda,
+                  CARAS[k].da, cl.texto + 2);
+    }
+
+    // Y NINGUNA CELDA ESCRIBE UNA TILDE, que es lo que se pidió. Se recorre
+    // la rejilla entera en vez de mirar las cinco de antes: así el día que
+    // alguien devuelva una á a su sitio, esto lo dice.
+    static const char *TILDES[] = {"á", "é", "í", "ó", "ú", "Á", "É", "Í", "Ó", "Ú"};
+    for (int16_t i = 0; i < N0_TECLADO_CELDAS; i++) {
+        const n0_celda_t *k = n0_teclado_celda(i);
+        for (unsigned t = 0; t < sizeof(TILDES) / sizeof(TILDES[0]); t++) {
+            COMPRUEBA(!k->car || strcmp(k->car, TILDES[t]) != 0,
+                      "la celda %d escribe «%s», y ya no hay tildes", (int)i, TILDES[t]);
+            COMPRUEBA(!k->alt || strcmp(k->alt, TILDES[t]) != 0,
+                      "la cara larga de la celda %d es «%s», y ya no hay tildes", (int)i,
+                      TILDES[t]);
+        }
+    }
 }
 
 static void test_teclado_borra_caracteres_y_no_bytes(void) {
@@ -2120,6 +2156,284 @@ static void test_en_una_lista_derecha_es_bajar(void) {
               "la lateral no salta más que la fila de abajo");
 }
 
+// --- La pantalla de Wifi -----------------------------------------------------
+//
+// Es la pantalla que elige la red de casa con seis botones, y la única que
+// enciende la radio desde una app. Lo que se comprueba aquí es la COSTURA: que
+// pide buscar en vez de buscar ella, que recoge el resultado cuando se le
+// vuelve a entregar el evento, que no enseña redes con el wifi apagado y que
+// la contraseña que se teclea llega entera al servicio y con el nombre de la
+// red que se eligió.
+//
+// Lo que NO se comprueba aquí es la radio: no hay radio en un ordenador. Eso
+// es de red.c y se ve en el aparato.
+static bool wf_on;
+static int wf_n;
+static int wf_buscado;
+static char wf_apuntada[N0_WIFI_SSID];
+static char wf_ssid_pedido[N0_WIFI_SSID];
+static char wf_clave_pedida[80];
+static int wf_ultimo;
+
+static const struct { const char *ssid; uint8_t fuerza; bool abierta; } WF_REDES[] = {
+    {"CasaDeAitor", 3, false},
+    {"Biblioteca", 2, true},
+};
+#define WF_REDES_N ((int)(sizeof(WF_REDES) / sizeof(WF_REDES[0])))
+
+static void wf_reset(bool encendido) {
+    wf_on = encendido;
+    wf_n = 0;
+    wf_buscado = 0;
+    wf_ultimo = 0;
+    snprintf(wf_apuntada, sizeof(wf_apuntada), "%s", "CasaDeAitor");
+    wf_ssid_pedido[0] = 0;
+    wf_clave_pedida[0] = 0;
+}
+
+static n0_err_t wf_estado(n0_ctx_t *c, n0_wifi_estado_t *out, char *ssid, int16_t cap) {
+    (void)c;
+    *out = !wf_on ? N0_WIFI_APAGADO : (wf_apuntada[0] ? N0_WIFI_LISTO : N0_WIFI_SIN_RED);
+    if (ssid && cap > 0) snprintf(ssid, (size_t)cap, "%s", wf_on ? wf_apuntada : "");
+    return N0_OK;
+}
+static n0_err_t wf_permitir(n0_ctx_t *c, bool si) {
+    (void)c;
+    wf_on = si;
+    if (!si) wf_n = 0;
+    return N0_OK;
+}
+static n0_err_t wf_buscar(n0_ctx_t *c) {
+    (void)c;
+    wf_buscado++;
+    wf_n = wf_on ? WF_REDES_N : 0;  // instantáneo: aquí no hay radio que esperar
+    return N0_OK;
+}
+static n0_err_t wf_cuantas(n0_ctx_t *c, int *n) {
+    (void)c;
+    *n = wf_n;
+    return N0_OK;
+}
+static n0_err_t wf_info(n0_ctx_t *c, int i, n0_wifi_red_t *out) {
+    (void)c;
+    if (i < 0 || i >= wf_n) return N0_ERR_ARG;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->ssid, sizeof(out->ssid), "%s", WF_REDES[i].ssid);
+    out->fuerza = WF_REDES[i].fuerza;
+    out->abierta = WF_REDES[i].abierta;
+    out->guardada = strcmp(WF_REDES[i].ssid, wf_apuntada) == 0;
+    return N0_OK;
+}
+static n0_err_t wf_conectar(n0_ctx_t *c, const char *ssid, const char *clave) {
+    (void)c;
+    snprintf(wf_ssid_pedido, sizeof(wf_ssid_pedido), "%s", ssid ? ssid : "");
+    snprintf(wf_clave_pedida, sizeof(wf_clave_pedida), "%s", clave ? clave : "");
+    wf_ultimo = 1;
+    snprintf(wf_apuntada, sizeof(wf_apuntada), "%s", ssid ? ssid : "");
+    return N0_OK;
+}
+static n0_err_t wf_ult(n0_ctx_t *c, int *r) {
+    (void)c;
+    *r = wf_ultimo;
+    return N0_OK;
+}
+
+static n0_servicios_t wf_servicios(void) {
+    n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
+    sv.wifi_estado = wf_estado;
+    sv.wifi_permitir = wf_permitir;
+    sv.wifi_buscar = wf_buscar;
+    sv.wifi_n = wf_cuantas;
+    sv.wifi_info = wf_info;
+    sv.wifi_conectar = wf_conectar;
+    sv.wifi_ultimo = wf_ult;
+    return sv;
+}
+
+static void wf_accion(n0_lanzador_t *l, n0_accion_t a, uint8_t repeat) {
+    n0_evento_t ev = {N0_EV_ACCION, (uint8_t)a, repeat, 0};
+    n0_evento(l, &ev);
+}
+
+// Abre Ajustes y baja hasta la fila de Wifi, que es la séptima: cuatro de
+// información, sincronizar, calibrar y ella.
+static void wf_hasta_la_fila(n0_lanzador_t *l, n0_servicios_t *sv, uint8_t *log, size_t log_n,
+                             uint8_t *val, size_t val_n, n0_almacen_t *al) {
+    n0_almacen_init(al, log, log_n, 0xE1, dueno_prueba, val, val_n);
+    n0_almacen_activar(al);
+    *sv = wf_servicios();
+    n0_lanzador_init(l, sv, NULL);
+    n0_registrar_apps(l);
+    n0_abrir(l, "estado", true);
+    wf_accion(l, N0_ACT_DERECHA, 6);
+}
+
+static void test_el_wifi_pide_buscar_y_recoge_el_resultado(void) {
+    static uint8_t log[4096], val[4096];
+    static n0_almacen_t al;
+    n0_lanzador_t l;
+    n0_servicios_t sv;
+    wf_reset(true);
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+
+    // La fila de Wifi existe en Ajustes y dice a qué red va el aparato.
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Wifi");
+    COMPRUEBA(f != NULL, "Ajustes no enseña la fila de Wifi");
+    COMPRUEBA(f && f->b && strcmp(f->b, "CasaDeAitor") == 0,
+              "la fila de Wifi no dice la red apuntada, dice «%s»", f && f->b ? f->b : "(nada)");
+
+    // Entrar PIDE buscar. No busca: buscar tarda segundos y un manejador de
+    // evento tiene cincuenta milisegundos.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(wf_buscado == 1, "entrar en Wifi tenía que pedir buscar una vez, y pidió %d",
+              wf_buscado);
+    pintar_la_de_arriba(&l);
+    bool ocupado = false;
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_OCUPADO) ocupado = true;
+    COMPRUEBA(ocupado, "mientras se busca hay que decir que se está buscando");
+    COMPRUEBA(fila_con_texto(v, "CasaDeAitor") == NULL,
+              "no puede haber redes en la pantalla antes de haber buscado");
+
+    // El MISMO evento se vuelve a entregar cuando la búsqueda acaba, que es lo
+    // que hace el bucle del aparato. Ahora sí salen las redes.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(wf_buscado == 1, "recoger el resultado volvió a pedir buscar");
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    COMPRUEBA(fila_con_texto(v, "CasaDeAitor") != NULL, "no sale la red que se oyó");
+    COMPRUEBA(fila_con_texto(v, "Biblioteca") != NULL, "no sale la segunda red");
+    const n0_nodo_t *ap = fila_con_texto(v, "CasaDeAitor");
+    COMPRUEBA(ap && ap->b && strstr(ap->b, "apuntada") != NULL,
+              "la red apuntada no se distingue de las demás");
+    const n0_nodo_t *ab = fila_con_texto(v, "Biblioteca");
+    COMPRUEBA(ab && ab->b && strstr(ab->b, "SIN CLAVE") != NULL,
+              "una red abierta tiene que decirlo: lo que se mande por ahí lo lee cualquiera");
+
+    n0_almacen_activar(NULL);
+}
+
+static void test_la_clave_tecleada_llega_entera_con_su_red(void) {
+    static uint8_t log[4096], val[4096];
+    static n0_almacen_t al;
+    n0_lanzador_t l;
+    n0_servicios_t sv;
+    wf_reset(true);
+    snprintf(wf_apuntada, sizeof(wf_apuntada), "%s", "");  // todavía sin red
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);  // entra y pide buscar
+    wf_accion(&l, N0_ACT_ELEGIR, 1);  // recoge
+
+    // El cursor queda en la primera red. Elegirla abre el teclado, porque
+    // pide contraseña.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    const n0_vista_t *v = n0_ultima_vista();
+    const n0_nodo_t *ent = NULL;
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_ENTRADA) ent = &v->nodos[i];
+    COMPRUEBA(ent != NULL, "elegir una red con clave tenía que abrir el teclado");
+    COMPRUEBA(ent && ent->marca == 0,
+              "el teclado de una contraseña tiene que ser el de las mayúsculas, no el de las tildes");
+    COMPRUEBA(wf_ssid_pedido[0] == 0, "no se puede conectar antes de escribir la clave");
+
+    // Se escribe «AbC» con la rejilla: mantener la «a» da «A» en un campo de
+    // contraseña, elegir la «b» da «b», mantener la «c» da «C».
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);                 // celda 0: A
+    wf_accion(&l, N0_ACT_DERECHA, 1);                      // celda 1
+    wf_accion(&l, N0_ACT_ELEGIR, 1);                       // b
+    wf_accion(&l, N0_ACT_DERECHA, 1);                      // celda 2
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);                 // C
+    wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);                  // guardar y conectar
+
+    COMPRUEBA(strcmp(wf_ssid_pedido, "CasaDeAitor") == 0,
+              "se pidió conectar a «%s» y no a la red elegida", wf_ssid_pedido);
+    COMPRUEBA(strcmp(wf_clave_pedida, "AbC") == 0,
+              "la clave llegó como «%s» y se tecleó «AbC»", wf_clave_pedida);
+
+    // Y al volver, la pantalla lo dice. El evento se reentrega igual que con
+    // la búsqueda.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *b = fila_con_texto(n0_ultima_vista(), "Buscar redes");
+    COMPRUEBA(b && b->b && strstr(b->b, "conectada") != NULL,
+              "después de entrar hay que decirlo; dice «%s»", b && b->b ? b->b : "(nada)");
+
+    n0_almacen_activar(NULL);
+}
+
+static void test_el_wifi_apagado_no_ensena_redes(void) {
+    static uint8_t log[4096], val[4096];
+    static n0_almacen_t al;
+    n0_lanzador_t l;
+    n0_servicios_t sv;
+    wf_reset(false);
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);  // entra
+
+    COMPRUEBA(wf_buscado == 0, "con el wifi apagado no se puede encender la radio a buscar");
+    pintar_la_de_arriba(&l);
+    const n0_vista_t *v = n0_ultima_vista();
+    const n0_nodo_t *w = fila_con_texto(v, "Wifi");
+    COMPRUEBA(w && w->b && strcmp(w->b, "apagado") == 0,
+              "la pantalla no dice que el wifi está apagado");
+    COMPRUEBA(fila_con_texto(v, "Buscar redes") == NULL,
+              "con el wifi apagado no se enseña «buscar redes»: no hay con qué");
+
+    // Encenderlo desde ahí busca en el mismo gesto: es a lo que se entró.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(wf_on, "elegir el interruptor no encendió el wifi");
+    COMPRUEBA(wf_buscado == 1, "encender el wifi tenía que buscar, y buscó %d veces", wf_buscado);
+
+    n0_almacen_activar(NULL);
+}
+
+// NINGUNA APP PUEDE QUEDARSE CON «ATRÁS» PARA SIEMPRE.
+//
+// Desde el 20-12-2026 una app puede retener atrás mientras tenga un campo de
+// texto abierto (retiene_atras, en app.h): sin eso, borrar una letra cerraba
+// la app y tiraba lo escrito. Pero «siempre hay vuelta atrás» es del brief y
+// no puede depender de que cada app lo haga bien, así que lo comprueba esto
+// desde fuera: se abren TODAS las apps, se les da atrás unas cuantas veces y
+// al final hay que estar en la pantalla de inicio.
+//
+// Unas cuantas y no una: el teclado se queda con la primera —borrando— y
+// suelta en cuanto el campo está vacío, y el editor de teclas se queda con la
+// suya para guardar. Lo que no puede pasar es que no suelte NUNCA.
+static void test_nadie_se_queda_con_atras_para_siempre(void) {
+    static uint8_t log[4096], val[4096];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xE2, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    int n = n0_registrar_apps(&l);
+    COMPRUEBA(n > 0, "no se cargó ninguna app");
+
+    for (int i = 0; i < l.n_apps; i++) {
+        const char *id = l.apps[i].app->id;
+        if (n0_abrir(&l, id, true) != N0_OK) continue;
+        // Se intenta dejar la app en su estado más pegajoso: un teclado
+        // abierto se consigue manteniendo elegir, que es como se escribe en
+        // todas las que escriben.
+        n0_evento_t largo = {N0_EV_ACCION, N0_ACT_ELEGIR_LARGO, 1, 0};
+        n0_evento(&l, &largo);
+        for (int k = 0; k < 6; k++) {
+            n0_evento_t atras = {N0_EV_ACCION, (uint8_t)(k % 2 ? N0_ACT_ATRAS_LARGO : N0_ACT_ATRAS),
+                                 1, 0};
+            n0_evento(&l, &atras);
+            if (n0_activa(&l) < 0) break;
+        }
+        COMPRUEBA(n0_activa(&l) < 0, "«%s» no suelta atrás ni a la sexta: se queda encerrado",
+                  id);
+        n0_desenrollar(&l);
+    }
+    n0_almacen_activar(NULL);
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -2157,6 +2471,10 @@ int main(void) {
     test_libro_sin_convertir_se_pide();
     test_teclado_se_mueve_y_da_la_vuelta();
     test_teclado_escribe_tildes_y_mayuscula_inicial();
+    test_el_wifi_pide_buscar_y_recoge_el_resultado();
+    test_la_clave_tecleada_llega_entera_con_su_red();
+    test_el_wifi_apagado_no_ensena_redes();
+    test_nadie_se_queda_con_atras_para_siempre();
     test_teclado_borra_caracteres_y_no_bytes();
     test_teclado_respeta_el_tope();
     test_teclado_cierra_y_cancela();

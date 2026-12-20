@@ -11,14 +11,46 @@
 
 #include "../nucleo/app.h"
 #include "../nucleo/render.h"
+#include "../nucleo/teclado.h"
 
 // Las filas de la pantalla de estado que hacen algo. Las cuatro primeras son
 // información y no llevan a ningún sitio.
 #define FILA_INFO_N 4
 #define FILA_SINCRONIZAR (FILA_INFO_N + 0)
 #define FILA_CALIBRAR (FILA_INFO_N + 1)
-#define FILA_TECLAS (FILA_INFO_N + 2)
-#define FILAS_ESTADO (FILA_INFO_N + 3)
+
+// LAS DOS ÚLTIMAS FILAS SOLO EXISTEN SI SU SERVICIO EXISTE, y por eso se
+// cuentan y no se numeran con un #define.
+//
+// Antes la cuenta era fija y la fila de teclas se pintaba solo si había
+// servicio: en el navegador, que no tiene teclas que mapear, la lista decía
+// que había siete filas y pintaba seis. La séptima se podía seleccionar, no se
+// veía, y al elegirla no pasaba nada. Con el wifi serían dos fantasmas en vez
+// de uno, así que se arregla aquí: lo que se puede elegir es exactamente lo
+// que se pinta, y en el mismo orden.
+static bool hay_wifi(const n0_ctx_t *c) { return c->sv->wifi_estado != NULL; }
+static bool hay_teclas(const n0_ctx_t *c) { return c->sv->teclas_leer != NULL; }
+static int16_t fila_wifi(const n0_ctx_t *c) {
+    return hay_wifi(c) ? (int16_t)(FILA_INFO_N + 2) : (int16_t)-1;
+}
+static int16_t fila_teclas(const n0_ctx_t *c) {
+    if (!hay_teclas(c)) return -1;
+    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0));
+}
+static int16_t filas_estado(const n0_ctx_t *c) {
+    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_teclas(c) ? 1 : 0));
+}
+
+// --- La pantalla del wifi ----------------------------------------------------
+//
+// Cuántas redes se enseñan. Diez y no todas las que haya: en un bloque de
+// pisos se oyen treinta, y veinte de ellas son del vecino y no se van a elegir
+// nunca. Se quedan las diez que mejor se oyen, que son las que pueden ser la
+// tuya.
+#define WIFI_MAX 10
+#define WIFI_INTERRUPTOR 0
+#define WIFI_BUSCAR 1
+#define WIFI_RED0 2
 
 // LAS FILAS DEL EDITOR, Y POR QUÉ SON LA MITAD QUE ANTES.
 //
@@ -51,6 +83,29 @@ typedef struct {
 
     bool editando;
     n0_teclas_t borrador;
+
+    // --- la pantalla del wifi ---
+    bool wifi;                 // está abierta
+    uint8_t west;              // n0_wifi_estado_t
+    char wssid[N0_WIFI_SSID];  // la red apuntada, si hay alguna
+    n0_wifi_red_t redes[WIFI_MAX];
+    int16_t wn;
+    int16_t wsel;
+    char wnota[96];   // qué pasó en el último intento, para decirlo
+    char wder[WIFI_MAX][28];  // el rótulo derecho de cada red
+    char wtitulo[48];         // «Contraseña de MiRed», para el teclado
+    bool escribiendo;         // el teclado de la contraseña está abierto
+    // LA CONTRASEÑA MIENTRAS SE ESCRIBE, y en ningún otro sitio. En cuanto se
+    // entrega a la plataforma esto se pone a cero: lo que queda guardado lo
+    // guarda la NVS del aparato, que no se monta en ningún ordenador.
+    n0_entrada_t clave;
+    int16_t red_elegida;
+    // Lo que se le ha pedido a la plataforma y todavía no ha vuelto. El bucle
+    // del aparato lo hace fuera del plazo del manejador y vuelve a entregar el
+    // MISMO evento; esto es lo que hace que al volver se recoja el resultado
+    // en vez de pedirlo otra vez.
+    enum { WESPERA_NO = 0, WESPERA_BUSCAR, WESPERA_CONECTAR } wespera;
+
     int16_t sel;        // fila en la pantalla de estado
     int16_t sel_edit;   // fila en el editor
     int16_t fpp;        // filas por página: se lo dice el núcleo antes de pintar
@@ -67,6 +122,10 @@ typedef struct {
     enum { ESCUCHA_NO = 0, ESCUCHA_IDENT, ESCUCHA_COMBO } escuchando;
     int16_t combo_que_escucha;
 } estado_t;
+
+// El wifi se relee al arrancar la app, mucho antes de que esté escrito. Es
+// una línea de declaración para no mover doscientas de sitio.
+static void releer_wifi(n0_ctx_t *c, estado_t *e);
 
 static const char *sync_txt(n0_sync_estado_t s) {
     switch (s) {
@@ -119,6 +178,10 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     e->fpp = 8;  // el armazón lo corrige antes de pintar
     n0_teclas_defecto(&e->borrador);
     if (c->sv->teclas_leer) c->sv->teclas_leer(c, &e->borrador);
+    // Qué red hay apuntada, para poder decirlo en la fila sin entrar. Esto NO
+    // enciende la radio: preguntar por el ajuste es leer la NVS.
+    e->red_elegida = -1;
+    if (hay_wifi(c)) releer_wifi(c, e);
     return N0_OK;
 }
 
@@ -327,6 +390,213 @@ static bool guardar(n0_ctx_t *c, estado_t *e) {
     return true;
 }
 
+// --- El wifi -----------------------------------------------------------------
+
+static const char *fuerza_txt(uint8_t f) {
+    switch (f) {
+        case 3: return "buena";
+        case 2: return "regular";
+        default: return "floja";
+    }
+}
+
+// El rótulo derecho de cada red. Dice lo que hace falta para ELEGIR una: si es
+// la que ya está apuntada, si va a pedir contraseña y cómo se oye. Lo demás
+// —el canal, el BSSID, los dBm— es información de técnico y no cabe.
+static void armar_redes(estado_t *e) {
+    for (int16_t i = 0; i < e->wn && i < WIFI_MAX; i++) {
+        const n0_wifi_red_t *r = &e->redes[i];
+        if (r->guardada)
+            snprintf(e->wder[i], sizeof(e->wder[0]), "apuntada · %s", fuerza_txt(r->fuerza));
+        else if (r->abierta)
+            // Que una red sea abierta no es una comodidad, es un aviso: lo que
+            // se mande por ahí lo lee cualquiera que esté cerca. Por eso se
+            // dice en la fila y no después de entrar.
+            snprintf(e->wder[i], sizeof(e->wder[0]), "SIN CLAVE · %s", fuerza_txt(r->fuerza));
+        else
+            snprintf(e->wder[i], sizeof(e->wder[0]), "%s", fuerza_txt(r->fuerza));
+    }
+}
+
+// Volver a preguntar en qué estado está el wifi. No busca redes: eso enciende
+// la radio y cuesta segundos, así que solo pasa cuando alguien lo pide.
+static void releer_wifi(n0_ctx_t *c, estado_t *e) {
+    n0_wifi_estado_t w = N0_WIFI_APAGADO;
+    e->wssid[0] = 0;
+    if (c->sv->wifi_estado)
+        c->sv->wifi_estado(c, &w, e->wssid, (int16_t)sizeof(e->wssid));
+    e->west = (uint8_t)w;
+    int n = 0;
+    if (c->sv->wifi_n && c->sv->wifi_n(c, &n) == N0_OK) {
+        if (n > WIFI_MAX) n = WIFI_MAX;
+        e->wn = (int16_t)n;
+        for (int16_t i = 0; i < e->wn; i++) {
+            memset(&e->redes[i], 0, sizeof(e->redes[0]));
+            if (c->sv->wifi_info) c->sv->wifi_info(c, i, &e->redes[i]);
+        }
+    } else {
+        e->wn = 0;
+    }
+    armar_redes(e);
+}
+
+// Cuántas filas tiene la pantalla del wifi. Con el wifi apagado es UNA: el
+// interruptor. Enseñar una lista de redes debajo de un wifi apagado sería
+// enseñar algo con lo que no se puede hacer nada.
+static int16_t wifi_filas(const estado_t *e) {
+    if (e->west == N0_WIFI_APAGADO) return 1;
+    return (int16_t)(WIFI_RED0 + e->wn);
+}
+
+// Pedir que se busquen redes. Solo PIDE: ver quién hay tarda unos segundos con
+// la radio encendida, y de eso se encarga quien tiene el bucle.
+static n0_err_t pedir_buscar(n0_ctx_t *c, estado_t *e) {
+    if (!c->sv->wifi_buscar) return N0_OK;
+    e->wespera = WESPERA_BUSCAR;
+    snprintf(e->wnota, sizeof(e->wnota), "Buscando redes…");
+    n0_err_t r = c->sv->wifi_buscar(c);
+    if (r != N0_OK) {
+        e->wespera = WESPERA_NO;
+        snprintf(e->wnota, sizeof(e->wnota), "sin radio");
+    }
+    return N0_OK;
+}
+
+// Lo que ha vuelto de una espera. Se llama ANTES que nada en el manejador,
+// porque el evento que llega es el mismo que la provocó: si no se consumiera
+// aquí, elegir «buscar» volvería a buscar para siempre.
+static void volvio_la_espera(n0_ctx_t *c, estado_t *e) {
+    int que = e->wespera;
+    e->wespera = WESPERA_NO;
+    releer_wifi(c, e);
+    if (que == WESPERA_BUSCAR) {
+        if (e->wn == 0)
+            snprintf(e->wnota, sizeof(e->wnota), "ninguna");
+        else
+            snprintf(e->wnota, sizeof(e->wnota), "%d a la vista", (int)e->wn);
+        // Dejar el cursor encima de la primera red: es lo que se va a elegir.
+        if (e->wn > 0 && e->wsel < WIFI_RED0) e->wsel = WIFI_RED0;
+        return;
+    }
+    if (que == WESPERA_CONECTAR) {
+        int r = 0;
+        if (c->sv->wifi_ultimo) c->sv->wifi_ultimo(c, &r);
+        if (r > 0)
+            // Y se dice que la radio se apaga. Si no, lo siguiente que pasa
+            // —que no hay internet hasta la próxima sincronización— parece un
+            // fallo, y no lo es: es cómo dura la batería.
+            // SIN el nombre de la red: ya está en la fila del interruptor,
+            // que está dos filas más arriba, y un SSID largo echaría de la
+            // fila al texto de la izquierda.
+            snprintf(e->wnota, sizeof(e->wnota), "conectada y guardada");
+        else
+            snprintf(e->wnota, sizeof(e->wnota), "no entró: ¿la clave?");
+    }
+}
+
+// Elegir una fila de la pantalla del wifi.
+static n0_err_t wifi_elegir(n0_ctx_t *c, estado_t *e) {
+    if (e->wsel == WIFI_INTERRUPTOR) {
+        bool encender = (e->west == N0_WIFI_APAGADO);
+        if (c->sv->wifi_permitir) c->sv->wifi_permitir(c, encender);
+        releer_wifi(c, e);
+        e->wnota[0] = 0;
+        // Encenderlo y no enseñar nada sería dejar la pantalla igual que
+        // estaba. Se busca en cuanto se enciende, que es lo que se venía a
+        // hacer.
+        if (encender && e->west != N0_WIFI_APAGADO) return pedir_buscar(c, e);
+        if (!encender) {
+            e->wsel = WIFI_INTERRUPTOR;
+            // Y no se deja nota: la fila del interruptor ya pone «apagado»,
+            // que es exactamente lo que habría que decir.
+            e->wnota[0] = 0;
+        }
+        return N0_OK;
+    }
+    if (e->west == N0_WIFI_APAGADO) return N0_OK;
+    if (e->wsel == WIFI_BUSCAR) return pedir_buscar(c, e);
+
+    int16_t i = (int16_t)(e->wsel - WIFI_RED0);
+    if (i < 0 || i >= e->wn) return N0_OK;
+    e->red_elegida = i;
+    if (e->redes[i].abierta) {
+        // Una red abierta no tiene contraseña que escribir, así que no se abre
+        // el teclado para no escribir nada.
+        if (!c->sv->wifi_conectar) return N0_OK;
+        e->wespera = WESPERA_CONECTAR;
+        snprintf(e->wnota, sizeof(e->wnota), "Entrando en %s…", e->redes[i].ssid);
+        return c->sv->wifi_conectar(c, e->redes[i].ssid, "");
+    }
+    e->escribiendo = true;
+    snprintf(e->wtitulo, sizeof(e->wtitulo), "Clave de %s", e->redes[i].ssid);
+    // SIN MAYÚSCULA INICIAL. En una lista de la compra la primera en mayúscula
+    // acierta casi siempre; en una contraseña, una mayúscula que no toca es
+    // una contraseña mala y encima no se ve por qué. El teclado ya lo tenía
+    // previsto, y este es el sitio donde hacía falta.
+    n0_entrada_init(&e->clave, e->wtitulo, NULL, N0_WIFI_CLAVE, false);
+    return N0_OK;
+}
+
+// Cerrar el teclado de la contraseña. Se llame como se llame la salida, la
+// contraseña se borra de la memoria de la app: de aquí en adelante la tiene la
+// plataforma, que es quien la guarda donde no se lee.
+static n0_err_t cerrar_clave(n0_ctx_t *c, estado_t *e) {
+    bool entrar = (e->clave.estado == N0_ENTRADA_HECHA && e->clave.n > 0);
+    n0_err_t r = N0_OK;
+    if (entrar && c->sv->wifi_conectar && e->red_elegida >= 0 && e->red_elegida < e->wn) {
+        e->wespera = WESPERA_CONECTAR;
+        snprintf(e->wnota, sizeof(e->wnota), "Entrando en %s…",
+                 e->redes[e->red_elegida].ssid);
+        r = c->sv->wifi_conectar(c, e->redes[e->red_elegida].ssid, e->clave.texto);
+    }
+    memset(&e->clave, 0, sizeof(e->clave));
+    e->escribiendo = false;
+    return r;
+}
+
+static n0_err_t wifi_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    // PRIMERO lo que volvió, porque el evento que llega es el que la pidió.
+    if (e->wespera != WESPERA_NO) {
+        volvio_la_espera(c, e);
+        return N0_OK;
+    }
+    if (e->escribiendo) {
+        if (!n0_entrada_evento(&e->clave, ev)) return N0_OK;
+        if (e->clave.estado != N0_ENTRADA_ESCRIBIENDO) return cerrar_clave(c, e);
+        return N0_OK;
+    }
+    if (ev->tipo != N0_EV_ACCION) return N0_OK;
+    int16_t n = wifi_filas(e);
+    int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE:
+            e->wsel = (int16_t)((e->wsel + paso) % n);
+            return N0_OK;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR:
+            e->wsel = (int16_t)((e->wsel - paso % n + n) % n);
+            return N0_OK;
+        case N0_ACT_ELEGIR:
+            return wifi_elegir(c, e);
+        case N0_ACT_ATRAS:
+            e->wifi = false;
+            return N0_OK;
+        default:
+            return N0_OK;
+    }
+}
+
+// Atrás es de esta app mientras haya algo abierto que la necesite: el teclado
+// de la contraseña, donde atrás borra una letra y mantener atrás conecta, y el
+// editor de teclas, donde atrás GUARDA el borrador. Antes las dos cosas
+// cerraban la app: la contraseña se perdía entera por una letra y el mapa de
+// teclas se tiraba en silencio. Ver retiene_atras en app.h.
+static bool retiene_atras(n0_ctx_t *c) {
+    const estado_t *e = (const estado_t *)c->estado;
+    return e && (e->escribiendo || e->editando);
+}
+
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = (estado_t *)c->estado;
 
@@ -337,6 +607,10 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         llego_tecla(e, ev->arg);
         return N0_OK;
     }
+    // La pantalla del wifi se lo queda TODO, y antes del corte por tipo: el
+    // evento que vuelve después de buscar o de conectar es el mismo que lo
+    // pidió, y tiene que llegar hasta allí para que se recoja el resultado.
+    if (e->wifi) return wifi_evento(c, e, ev);
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
 
     // Mientras se espera una pulsación en crudo no llega ninguna acción —el
@@ -400,18 +674,32 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         // Lista vertical: derecha baja, izquierda sube. Esta da la vuelta por
         // los dos extremos porque son seis filas en una página y dar la vuelta
         // es más corto que volver sobre tus pasos.
-        case N0_ACT_DERECHA:
-            e->sel = (int16_t)((e->sel + ev->repeat) % FILAS_ESTADO);
+        case N0_ACT_DERECHA: {
+            int16_t n = filas_estado(c);
+            e->sel = (int16_t)((e->sel + ev->repeat) % n);
             return N0_OK;
-        case N0_ACT_IZQUIERDA:
-            e->sel = (int16_t)((e->sel - ev->repeat % FILAS_ESTADO + FILAS_ESTADO) %
-                               FILAS_ESTADO);
+        }
+        case N0_ACT_IZQUIERDA: {
+            int16_t n = filas_estado(c);
+            e->sel = (int16_t)((e->sel - ev->repeat % n + n) % n);
             return N0_OK;
+        }
         case N0_ACT_ELEGIR:
             if (e->sel == FILA_SINCRONIZAR && c->sv->sync_forzar) return c->sv->sync_forzar(c);
             if (e->sel == FILA_CALIBRAR && c->sv->pantalla_calibrar)
                 return c->sv->pantalla_calibrar(c);
-            if (e->sel == FILA_TECLAS && c->sv->teclas_leer) {
+            if (e->sel == fila_wifi(c)) {
+                e->wifi = true;
+                e->wsel = WIFI_INTERRUPTOR;
+                e->wnota[0] = 0;
+                releer_wifi(c, e);
+                // Entrar es pedir ver las redes: es a lo que se entra. Con el
+                // wifi apagado no se busca, que encender la radio por haber
+                // abierto una pantalla es justo lo que este aparato no hace.
+                if (e->west != N0_WIFI_APAGADO) return pedir_buscar(c, e);
+                return N0_OK;
+            }
+            if (e->sel == fila_teclas(c)) {
                 e->editando = true;
                 e->sel_edit = 0;
                 e->aviso[0] = 0;
@@ -462,8 +750,83 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     return N0_OK;
 }
 
+// La barra del teclado de la contraseña. Es la misma que la de escribir un
+// artículo, y se repite aquí en vez de compartirse porque las dos son lo que
+// ESTA pantalla declara que hacen sus teclas: una barra compartida sería una
+// app diciendo lo que hace otra.
+static void barra_teclado(n0_vista_t *v, int16_t p) {
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
+    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Mayúscula");
+    n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
+    n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Conectar");
+}
+
+static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    (void)c;
+    if (e->escribiendo) {
+        int16_t p = n0_pantalla(v, e->clave.etiqueta);
+        n0_entrada_vista(v, p, &e->clave);
+        barra_teclado(v, p);
+        return N0_OK;
+    }
+
+    int16_t p = n0_pantalla(v, "Wifi");
+
+    // MIENTRAS SE ESPERA, SOLO LA ESPERA. Un bloque centrado se pinta encima
+    // de todo el cuerpo, así que ponerlo junto a la lista escribiría una cosa
+    // encima de la otra. Y además es lo correcto: mientras la radio busca no
+    // se puede tocar nada, así que no hay nada que enseñar debajo.
+    if (e->wespera != WESPERA_NO) {
+        n0_ocupado(v, p, e->wnota, 0, 0);
+        int16_t be = n0_barra(v, p);
+        n0_accion(v, be, N0_ACT_ATRAS, "Espera");
+        return N0_OK;
+    }
+
+    int16_t n = wifi_filas(e);
+    int16_t fpp = e->fpp > 0 ? e->fpp : n;
+    int16_t pags = (int16_t)((n + fpp - 1) / fpp);
+    // ABRE y no MARCA: aquí no hay nada que esté hecho o sin hacer. Lo que
+    // hay son filas en las que se entra, y la columna de marcas quedaría vacía
+    // en todas menos en una, diciendo con una «x» algo que la fila ya dice con
+    // palabras a la derecha.
+    int16_t l = n0_lista(v, p, e->wsel, (int16_t)(e->wsel / fpp), pags, N0_LISTA_ABRE);
+
+    // El interruptor. Lo que enseña a la derecha no es «sí/no»: es lo que hay,
+    // que con el wifi encendido es el nombre de la red apuntada. Saber a qué
+    // red va el aparato es media pantalla de esta pantalla.
+    const char *der0 = "apagado";
+    if (e->west == N0_WIFI_LISTO) der0 = e->wssid[0] ? e->wssid : "encendido";
+    else if (e->west == N0_WIFI_SIN_RED) der0 = "encendido, sin red";
+    n0_fila(v, l, "Wifi", der0, N0_MARCA_NINGUNA);
+
+    if (e->west != N0_WIFI_APAGADO) {
+        // LO ÚLTIMO QUE PASÓ VA AQUÍ, en la derecha de esta fila, y no en un
+        // rótulo ni en un bloque. Un bloque centrado se pinta sobre el cuerpo
+        // entero y taparía las redes —que es justo lo que hay que ver después
+        // de buscar—, y el rótulo de una lista no lo pinta el renderizador.
+        // Por eso las notas son cortas: lo que no quepa aquí, no cabe.
+        n0_fila(v, l, "Buscar redes", e->wnota[0] ? e->wnota : NULL, N0_MARCA_NINGUNA);
+        for (int16_t i = 0; i < e->wn && i < WIFI_MAX; i++)
+            n0_fila(v, l, e->redes[i].ssid, e->wder[i], N0_MARCA_NINGUNA);
+    }
+
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ELEGIR, e->wsel == WIFI_INTERRUPTOR ? "Cambiar" : "Elegir");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = (estado_t *)c->estado;
+    if (e->wifi) return pintar_wifi(c, v, e);
     if (e->editando) return pintar_editor(c, v, e);
 
     int16_t p = n0_pantalla(v, "Estado");
@@ -474,9 +837,13 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_fila(v, l, "Último fallo", e->fallo, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Sincronizar ahora", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Calibrar pantalla", NULL, N0_MARCA_NINGUNA);
-    // La fila solo aparece si el aparato sabe de teclas. En el navegador no
-    // hay teclas que mapear y enseñar la fila sería prometer algo que no pasa.
-    if (c->sv->teclas_leer)
+    // Estas dos solo aparecen si el aparato tiene de verdad lo que prometen.
+    // En el navegador no hay radio ni teclas que mapear, y una fila que no
+    // hace nada al elegirla es peor que una fila que falta. El orden es el
+    // mismo que el de fila_wifi() y fila_teclas(), y tiene que seguir
+    // siéndolo: ahí se dice qué se elige y aquí qué se ve.
+    if (hay_wifi(c)) n0_fila(v, l, "Wifi", e->wssid[0] ? e->wssid : NULL, N0_MARCA_NINGUNA);
+    if (hay_teclas(c))
         n0_fila(v, l, "Teclas y combinaciones", NULL, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
@@ -499,11 +866,17 @@ const n0_app_t n0_app_estado = {
     // una palabra.
     .nombre = "Ajustes",
     .capacidades = N0_CAP_POWER_READ | N0_CAP_SYNC_STATUS | N0_CAP_SYNC_FORCE |
-                   N0_CAP_DIAG | N0_CAP_TIME_STATUS | N0_CAP_DEVICE_CONTROL,
+                   N0_CAP_DIAG | N0_CAP_TIME_STATUS | N0_CAP_DEVICE_CONTROL |
+                   // La radio, para elegir la red de casa desde el aparato. Es
+                   // la capacidad más cara de las nueve y la única que gasta
+                   // batería por sí sola, así que la declara UNA app y se ve
+                   // aquí escrito cuál.
+                   N0_CAP_RADIO,
     .al_arrancar = arrancar,
     .al_evento = evento,
     .al_volver = NULL,
     .al_cambiar_datos = NULL,
     .al_parar = NULL,
     .pintar = pintar,
+    .retiene_atras = retiene_atras,
 };

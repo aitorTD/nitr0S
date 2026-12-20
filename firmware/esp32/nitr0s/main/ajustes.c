@@ -101,6 +101,29 @@ bool ajustes_fijar_wifi(const char *ssid, const char *clave) {
     return true;
 }
 
+// La clave es u8 y no un bool porque NVS no tiene booleanos, y 0 no puede
+// significar «no hay nada guardado»: en una clave que no existe nvs_get_u8
+// falla y aquí se contesta que sí. Lo contrario —arrancar con la radio
+// apagada porque nadie la ha encendido nunca— dejaría sin red a cualquier
+// aparato recién flasheado, y sin forma de saber por qué.
+bool ajustes_wifi_permitido(void) {
+    nvs_handle_t h;
+    if (!con_nvs(false, &h)) return true;
+    uint8_t v = 1;
+    if (nvs_get_u8(h, "wifi_on", &v) != ESP_OK) v = 1;
+    nvs_close(h);
+    return v != 0;
+}
+
+bool ajustes_fijar_wifi_permitido(bool si) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_u8(h, "wifi_on", si ? 1 : 0) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    if (ok) ESP_LOGI(ETQ, "wifi %s", si ? "encendido" : "APAGADO: no se sincroniza");
+    return ok;
+}
+
 bool ajustes_servidor(char *url, size_t cap) { return leer_cadena("url", url, cap); }
 bool ajustes_fijar_servidor(const char *url) {
     if (!url || !*url) return false;

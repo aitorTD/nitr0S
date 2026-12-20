@@ -317,6 +317,15 @@ static void aviso_libro(int pct) {
 // también cuando falla. El cerrojo lleva nombre y caducidad, que es lo que
 // impide que un fallo de red deje el aparato despierto para siempre.
 static bool sincronizar_ahora(void) {
+    // EL INTERRUPTOR DE WIFI, lo primero y antes del árbitro. Se mira aquí y
+    // no dentro de red_encender() para no contarlo como un fallo de red: un
+    // fallo hace que el árbitro espacie el reintento siguiente, y esto no es
+    // que la red falle, es que no hay red porque alguien la apagó. Contarlo
+    // dejaría al aparato esperando cada vez más tiempo para no hacer nada.
+    if (!ajustes_wifi_permitido()) {
+        ESP_LOGW(ETQ, "el wifi está apagado en Ajustes: no se sincroniza");
+        return false;
+    }
     if (!n0_arbitro_puede_sincronizar(&S.arb)) {
         ESP_LOGW(ETQ, "el árbitro deniega la radio");
         return false;
@@ -588,6 +597,83 @@ static n0_err_t sv_libros_preparar(n0_ctx_t *c, const char *id) {
 static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
     if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
     return sincronizar_ahora() ? N0_OK : N0_ERR_ESTADO;
+}
+
+// --- El wifi -----------------------------------------------------------------
+//
+// Buscar redes y entrar en una son las DOS cosas más lentas que puede pedir
+// una app: la primera son unos segundos con la radio encendida y la segunda
+// hasta doce. Un manejador de evento tiene cincuenta milisegundos, así que
+// aquí solo se anota y lo hace el bucle, igual que con calibrar y con
+// preparar un libro.
+static bool g_wifi_buscar_pedido = false;
+static bool g_wifi_conectar_pedido = false;
+static char g_wifi_ssid[N0_WIFI_SSID];
+// LA CONTRASEÑA, el único sitio de todo el firmware donde está en claro fuera
+// de la NVS, y durante el tiempo que tarda el bucle en recogerla: en cuanto
+// red_conectar_a() vuelve, esto se pone a cero. No se registra, no se enseña
+// y no se guarda aquí.
+static char g_wifi_clave[N0_WIFI_CLAVE + 1];
+static int g_wifi_ultimo = 0;  // 0 nada todavía, 1 entró, -1 no entró
+
+static n0_err_t sv_wifi_estado(n0_ctx_t *c, n0_wifi_estado_t *out, char *ssid, int16_t cap) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    if (!out) return N0_ERR_ARG;
+    if (ssid && cap > 0) ssid[0] = 0;
+    if (!ajustes_wifi_permitido()) {
+        *out = N0_WIFI_APAGADO;
+        return N0_OK;
+    }
+    char s[AJUSTES_MAX_SSID + 1] = {0};
+    char k[AJUSTES_MAX_CLAVE + 1] = {0};
+    bool hay = ajustes_wifi(s, sizeof(s), k, sizeof(k));
+    // ajustes_wifi da las dos juntas y aquí la contraseña no pinta nada.
+    memset(k, 0, sizeof(k));
+    *out = hay ? N0_WIFI_LISTO : N0_WIFI_SIN_RED;
+    if (hay && ssid && cap > 0) snprintf(ssid, (size_t)cap, "%s", s);
+    return N0_OK;
+}
+
+static n0_err_t sv_wifi_permitir(n0_ctx_t *c, bool si) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    if (!si) red_apagar();  // apagarlo es apagarlo ahora, no a partir de luego
+    return ajustes_fijar_wifi_permitido(si) ? N0_OK : N0_ERR_ALMACEN;
+}
+
+static n0_err_t sv_wifi_buscar(n0_ctx_t *c) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    if (!ajustes_wifi_permitido()) return N0_ERR_ESTADO;
+    g_wifi_buscar_pedido = true;
+    return N0_OK;
+}
+
+static n0_err_t sv_wifi_n(n0_ctx_t *c, int *n) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    if (!n) return N0_ERR_ARG;
+    *n = red_halladas();
+    return N0_OK;
+}
+
+static n0_err_t sv_wifi_info(n0_ctx_t *c, int i, n0_wifi_red_t *out) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    return red_hallada(i, out) ? N0_OK : N0_ERR_NO_ENCONTRADO;
+}
+
+static n0_err_t sv_wifi_conectar(n0_ctx_t *c, const char *ssid, const char *clave) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    if (!ssid || !ssid[0]) return N0_ERR_ARG;
+    if (!ajustes_wifi_permitido()) return N0_ERR_ESTADO;
+    snprintf(g_wifi_ssid, sizeof(g_wifi_ssid), "%s", ssid);
+    snprintf(g_wifi_clave, sizeof(g_wifi_clave), "%s", clave ? clave : "");
+    g_wifi_conectar_pedido = true;
+    return N0_OK;
+}
+
+static n0_err_t sv_wifi_ultimo(n0_ctx_t *c, int *resultado) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    if (!resultado) return N0_ERR_ARG;
+    *resultado = g_wifi_ultimo;
+    return N0_OK;
 }
 
 // --- La pantalla cuando todavía no hay panel ---------------------------------
@@ -1188,6 +1274,13 @@ void app_main(void) {
     S.sv.sync_estado = sv_sync_estado;
     S.sv.sync_forzar = sv_sync_forzar;
     S.sv.pantalla_calibrar = sv_pantalla_calibrar;
+    S.sv.wifi_estado = sv_wifi_estado;
+    S.sv.wifi_permitir = sv_wifi_permitir;
+    S.sv.wifi_buscar = sv_wifi_buscar;
+    S.sv.wifi_n = sv_wifi_n;
+    S.sv.wifi_info = sv_wifi_info;
+    S.sv.wifi_conectar = sv_wifi_conectar;
+    S.sv.wifi_ultimo = sv_wifi_ultimo;
     S.sv.teclas_leer = sv_teclas_leer;
     S.sv.teclas_fijar = sv_teclas_fijar;
     S.sv.teclas_escuchar = sv_teclas_escuchar;
@@ -1319,6 +1412,50 @@ void app_main(void) {
                 preparar_pedido = false;
                 // Convertir deja la pantalla con el aviso de trabajo puesto y
                 // pintado a trozos: lo de después tiene que ser un completo.
+                pintar(PINTA_COMPLETA);
+                ultimo_evento_us = reloj_ahora_us();
+                limpieza_hecha = true;
+                repintar = false;
+            }
+
+            // EL WIFI: buscar redes o entrar en una. Lo mismo que el libro —la
+            // app pide, esto lo hace fuera del plazo y vuelve a entregar el
+            // mismo evento— con dos diferencias que importan.
+            //
+            // La primera es que SE PINTA ANTES. Buscar son unos segundos y
+            // entrar hasta doce, con la radio encendida y la pantalla quieta:
+            // sin el «Buscando redes…» delante, el aparato parece colgado
+            // justo cuando más está haciendo.
+            //
+            // La segunda es que después se pinta un COMPLETO y no un rápido.
+            // Dos razones, y las dos son buenas por separado: la pantalla
+            // cambia entera —de un aviso centrado a una lista— y un refresco
+            // rápido deja resquicios de lo que había; y lo que había podía ser
+            // la contraseña del wifi escrita en grande, que es lo último que
+            // debe quedarse marcado en un cristal de tinta electrónica.
+            if (g_wifi_buscar_pedido || g_wifi_conectar_pedido) {
+                bool conectar = g_wifi_conectar_pedido;
+                g_wifi_buscar_pedido = false;
+                g_wifi_conectar_pedido = false;
+                pintar(PINTA_RAPIDA);
+                if (conectar) {
+                    g_wifi_ultimo = red_conectar_a(g_wifi_ssid, g_wifi_clave) ? 1 : -1;
+                    // La contraseña se va de la RAM en cuanto el driver la
+                    // tiene. A partir de aquí solo existe en la NVS.
+                    memset(g_wifi_clave, 0, sizeof(g_wifi_clave));
+                } else {
+                    red_explorar();
+                }
+                n0_err_t e3 = n0_evento(&S.lanz, &ev);
+                if (e3 != N0_OK)
+                    ESP_LOGW(ETQ, "la app devolvió %s al volver del wifi", n0_err_codigo(e3));
+                // Lo que la app haya podido volver a pedir al recoger el
+                // resultado NO se hace: una pulsación, un intento. Si no, un
+                // fallo de red se convertiría en un bucle de intentos con la
+                // radio encendida, que es la forma más rápida de vaciar la
+                // batería que tiene este aparato.
+                g_wifi_buscar_pedido = false;
+                g_wifi_conectar_pedido = false;
                 pintar(PINTA_COMPLETA);
                 ultimo_evento_us = reloj_ahora_us();
                 limpieza_hecha = true;

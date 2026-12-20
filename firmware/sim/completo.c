@@ -156,6 +156,15 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     sv.libros_texto = ALMACEN_FALSO.libros_texto;
     sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
     sv.libros_portada = ALMACEN_FALSO.libros_portada;
+    // El wifi de mentira, para que la pantalla que elige la red de casa se
+    // pueda recorrer sin radio. Ver sim/almacen_falso.c.
+    sv.wifi_estado = ALMACEN_FALSO.wifi_estado;
+    sv.wifi_permitir = ALMACEN_FALSO.wifi_permitir;
+    sv.wifi_buscar = ALMACEN_FALSO.wifi_buscar;
+    sv.wifi_n = ALMACEN_FALSO.wifi_n;
+    sv.wifi_info = ALMACEN_FALSO.wifi_info;
+    sv.wifi_conectar = ALMACEN_FALSO.wifi_conectar;
+    sv.wifi_ultimo = ALMACEN_FALSO.wifi_ultimo;
     (void)sv_sync_forzar;
 
     n0_lanzador_t l;

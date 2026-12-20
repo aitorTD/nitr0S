@@ -219,7 +219,7 @@ static void pantalla_teclado(n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Tilde/May");
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Mayúscula");
     n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Guardar");
 }

@@ -2,6 +2,7 @@
 #include "red.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>  // strcasecmp, que no está en <string.h>
 
@@ -25,6 +26,13 @@ static const char *ETQ = "red";
 static EventGroupHandle_t g_ev;
 static bool g_init;
 static bool g_encendida;
+// ¿La radio está encendida para CONECTAR, o solo para mirar? De esto depende
+// que el aparato intente entrar en una red al arrancar la interfaz.
+static bool g_conectando;
+// ¿Hay IP? No es lo mismo que «la radio está encendida»: buscando redes la
+// radio está encendida y no hay ninguna conexión, y una petición HTTP hecha
+// ahí fallaría de una forma que no se parece a su causa.
+static bool g_con_ip;
 static int g_intentos;
 static char g_url[AJUSTES_MAX_URL];
 static esp_netif_t *g_netif;
@@ -60,8 +68,13 @@ static void al_evento(void *arg, esp_event_base_t base, int32_t id, void *datos)
     (void)arg;
     (void)datos;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        // SOLO si se está intentando entrar en una red. Desde que se puede
+        // buscar redes desde el aparato, la radio también se enciende para
+        // mirar y nada más: conectar ahí sería entrar en la última red
+        // guardada cada vez que alguien abre la pantalla del wifi.
+        if (g_conectando) esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        if (!g_conectando) return;
         // Tres intentos y se deja. Reintentar en bucle con la radio encendida
         // es exactamente el modo de fallo que el brief señala como más
         // probable: el aparato no duerme y la batería se va en eso.
@@ -118,9 +131,16 @@ static bool de_casa(const char *url) {
 
 bool red_init(void) {
     if (g_init) return true;
+    // SIN URL TAMBIÉN SE SIGUE. Antes esto se rendía aquí, y tenía sentido
+    // cuando lo único que hacía la radio era sincronizar. Desde que se puede
+    // elegir la red de casa desde el aparato ya no: un aparato recién
+    // flasheado no tiene servidor todavía, y no poder ni mirar qué redes hay
+    // porque falta una URL es dejarlo sin la pantalla que lo arregla.
+    //
+    // Quien sí lo exige es post(), que es donde la URL hace falta de verdad.
     if (!ajustes_servidor(g_url, sizeof(g_url))) {
-        ESP_LOGE(ETQ, "no hay URL de servidor en los ajustes");
-        return false;
+        g_url[0] = 0;
+        ESP_LOGW(ETQ, "no hay URL de servidor: se puede buscar red, no sincronizar");
     }
     g_ev = xEventGroupCreate();
     if (!g_ev) return false;
@@ -139,7 +159,9 @@ bool red_init(void) {
     // Qué certificado se le va a exigir al servidor. Se dice en el arranque y
     // no al fallar, porque el caso malo —servidor de casa sin CA empotrada— da
     // un error de TLS que no se parece en nada a su causa.
-    if (de_casa(g_url)) {
+    if (g_url[0] == 0) {
+        /* nada que decir del servidor: no hay servidor */
+    } else if (de_casa(g_url)) {
         if (hay_ca_de_casa())
             ESP_LOGI(ETQ, "servidor: %s (certificado de la CA de casa)", g_url);
         else
@@ -157,8 +179,18 @@ bool red_init(void) {
 bool red_conectada(void) { return g_encendida; }
 
 bool red_encender(void) {
+    // EL INTERRUPTOR DE LA PANTALLA DE WIFI, y se mira lo primero. Apagado
+    // quiere decir apagado: ni para sincronizar. Quien lo apagó lo apagó
+    // sabiendo que deja al aparato sin red, porque la pantalla lo dice.
+    if (!ajustes_wifi_permitido()) {
+        ESP_LOGW(ETQ, "el wifi está apagado en Ajustes");
+        return false;
+    }
     if (!g_init && !red_init()) return false;
-    if (g_encendida) return true;
+    if (g_con_ip) return true;
+    // Encendida para mirar y ahora hace falta para conectar: se baja y se
+    // vuelve a subir con la configuración puesta.
+    if (g_encendida) red_apagar();
 
     char ssid[AJUSTES_MAX_SSID + 1] = {0};
     char clave[AJUSTES_MAX_CLAVE + 1] = {0};
@@ -186,6 +218,7 @@ bool red_encender(void) {
     memset(clave, 0, sizeof(clave));
 
     g_intentos = 0;
+    g_conectando = true;
     xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO);
     if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
     if (esp_wifi_set_config(WIFI_IF_STA, &wc) != ESP_OK) return false;
@@ -196,6 +229,7 @@ bool red_encender(void) {
     EventBits_t b = xEventGroupWaitBits(g_ev, BIT_IP | BIT_FALLO, pdFALSE, pdFALSE,
                                        pdMS_TO_TICKS(RED_ESPERA_MS));
     if (b & BIT_IP) {
+        g_con_ip = true;
         ESP_LOGI(ETQ, "conectado a %s", ssid);
         decir_dns();
         return true;
@@ -210,7 +244,185 @@ void red_apagar(void) {
     esp_wifi_disconnect();
     esp_wifi_stop();
     g_encendida = false;
+    g_conectando = false;
+    g_con_ip = false;
     ESP_LOGI(ETQ, "radio apagada");
+}
+
+// --- Elegir la red desde el aparato -----------------------------------------
+
+static n0_wifi_red_t g_halladas[RED_MAX_HALLADAS];
+static int g_n_halladas;
+
+// De dBm a barras. Los cortes son los de siempre: por encima de -55 se oye
+// bien, por debajo de -70 se oye mal y en medio se oye. No hay un cuarto
+// escalón porque con tres ya se decide, y con cuatro habría que explicar la
+// diferencia entre dos de ellos.
+static uint8_t barras(int8_t rssi) {
+    if (rssi >= -55) return 3;
+    if (rssi >= -70) return 2;
+    return 1;
+}
+
+// La red que el aparato tiene apuntada, para marcarla en la lista. Se lee una
+// vez por exploración y no una por red: son treinta lecturas de NVS en un
+// bloque de pisos y el dato es el mismo las treinta veces.
+static void marcar_la_apuntada(void) {
+    char ssid[AJUSTES_MAX_SSID + 1] = {0};
+    char clave[AJUSTES_MAX_CLAVE + 1] = {0};
+    if (!ajustes_wifi(ssid, sizeof(ssid), clave, sizeof(clave))) return;
+    // La contraseña se ha leído porque ajustes_wifi las da juntas, y se borra
+    // aquí mismo: en esta función no pinta nada.
+    memset(clave, 0, sizeof(clave));
+    for (int i = 0; i < g_n_halladas; i++)
+        if (strcmp(g_halladas[i].ssid, ssid) == 0) g_halladas[i].guardada = true;
+}
+
+int red_explorar(void) {
+    g_n_halladas = 0;
+    if (!ajustes_wifi_permitido()) return -1;
+    if (!g_init && !red_init()) return -1;
+
+    bool ya_estaba = g_encendida;
+    if (!ya_estaba) {
+        // Arriba SIN conectar: g_conectando se queda en false, así que el
+        // manejador de WIFI_EVENT_STA_START no llama a esp_wifi_connect().
+        g_conectando = false;
+        if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return -1;
+        if (esp_wifi_start() != ESP_OK) return -1;
+        g_encendida = true;
+    }
+
+    wifi_scan_config_t sc = {0};
+    sc.show_hidden = false;  // una red oculta no se puede elegir de una lista
+    esp_err_t e = esp_wifi_scan_start(&sc, true);  // bloqueante: unos segundos
+    if (e != ESP_OK) {
+        ESP_LOGW(ETQ, "no se pudo buscar redes: %s", esp_err_to_name(e));
+        if (!ya_estaba) red_apagar();
+        return -1;
+    }
+
+    uint16_t n = 0;
+    esp_wifi_scan_get_ap_num(&n);
+    // El tope de lo que se PIDE, que no es el de lo que se enseña: hay que
+    // mirar más de diez para quedarse con las diez que mejor se oyen.
+    const uint16_t TOPE = 32;
+    if (n > TOPE) n = TOPE;
+    wifi_ap_record_t *recs = n > 0 ? calloc(n, sizeof(*recs)) : NULL;
+    if (recs && esp_wifi_scan_get_ap_records(&n, recs) != ESP_OK) n = 0;
+    // SIEMPRE, haya o no registros: el escaneo deja los suyos en el driver y
+    // no liberarlos los deja ahí hasta el siguiente.
+    if (!recs) esp_wifi_clear_ap_list();
+
+    for (uint16_t i = 0; i < n && recs; i++) {
+        const wifi_ap_record_t *r = &recs[i];
+        if (r->ssid[0] == 0) continue;  // oculta
+        // ¿YA ESTABA? Un repetidor o una malla sacan el mismo SSID por varios
+        // puntos: en el aire son varias redes y para quien mira es una sola.
+        // Se queda la que mejor se oye, que es la que se va a usar.
+        bool repe = false;
+        for (int k = 0; k < g_n_halladas; k++) {
+            if (strcmp(g_halladas[k].ssid, (const char *)r->ssid) != 0) continue;
+            repe = true;
+            if (barras(r->rssi) > g_halladas[k].fuerza)
+                g_halladas[k].fuerza = barras(r->rssi);
+            break;
+        }
+        if (repe) continue;
+        if (g_n_halladas >= RED_MAX_HALLADAS) continue;
+        n0_wifi_red_t *d = &g_halladas[g_n_halladas++];
+        memset(d, 0, sizeof(*d));
+        snprintf(d->ssid, sizeof(d->ssid), "%s", (const char *)r->ssid);
+        d->fuerza = barras(r->rssi);
+        d->abierta = (r->authmode == WIFI_AUTH_OPEN);
+    }
+    free(recs);
+
+    // Por lo bien que se oyen, de mejor a peor. Es una inserción sobre diez
+    // elementos: cualquier cosa más lista sería más código para el mismo
+    // microsegundo.
+    for (int i = 1; i < g_n_halladas; i++) {
+        n0_wifi_red_t t = g_halladas[i];
+        int j = i - 1;
+        while (j >= 0 && g_halladas[j].fuerza < t.fuerza) {
+            g_halladas[j + 1] = g_halladas[j];
+            j--;
+        }
+        g_halladas[j + 1] = t;
+    }
+    marcar_la_apuntada();
+
+    if (!ya_estaba) red_apagar();
+    ESP_LOGI(ETQ, "%d red(es) a la vista", g_n_halladas);
+    return g_n_halladas;
+}
+
+int red_halladas(void) { return g_n_halladas; }
+
+bool red_hallada(int i, n0_wifi_red_t *out) {
+    if (!out || i < 0 || i >= g_n_halladas) return false;
+    *out = g_halladas[i];
+    return true;
+}
+
+bool red_conectar_a(const char *ssid, const char *clave) {
+    if (!ssid || !*ssid) return false;
+    if (!ajustes_wifi_permitido()) return false;
+    if (!g_init && !red_init()) return false;
+    red_apagar();  // se empieza de cero: puede venir de estar mirando
+
+    wifi_config_t wc = {0};
+    // Igual que en red_encender: estos campos NO llevan cero al final, así que
+    // nada de snprintf. Un SSID de 32 caracteres es legal.
+    size_t n_ssid = strlen(ssid);
+    if (n_ssid > sizeof(wc.sta.ssid)) n_ssid = sizeof(wc.sta.ssid);
+    memcpy(wc.sta.ssid, ssid, n_ssid);
+    bool abierta = (clave == NULL || clave[0] == 0);
+    if (!abierta) {
+        size_t n_clave = strlen(clave);
+        if (n_clave > sizeof(wc.sta.password)) n_clave = sizeof(wc.sta.password);
+        memcpy(wc.sta.password, clave, n_clave);
+    }
+    // El suelo de seguridad. Con contraseña se exige WPA2, que es lo que
+    // impide que una red abierta con el mismo nombre se haga pasar por la de
+    // casa. Sin contraseña se pide OPEN explícitamente: dejar el suelo en WPA2
+    // en una red abierta hace que no se conecte nunca y el fallo parece del
+    // router.
+    wc.sta.threshold.authmode = abierta ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
+
+    g_intentos = 0;
+    g_conectando = true;
+    xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO);
+    bool arrancada = esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK &&
+                     esp_wifi_set_config(WIFI_IF_STA, &wc) == ESP_OK &&
+                     esp_wifi_start() == ESP_OK;
+    // La contraseña sale de la pila en cuanto está en la configuración del
+    // driver, pase lo que pase con el arranque.
+    memset(&wc, 0, sizeof(wc));
+    if (!arrancada) {
+        g_conectando = false;
+        return false;
+    }
+    g_encendida = true;
+
+    EventBits_t b = xEventGroupWaitBits(g_ev, BIT_IP | BIT_FALLO, pdFALSE, pdFALSE,
+                                        pdMS_TO_TICKS(RED_ESPERA_MS));
+    bool entro = (b & BIT_IP) != 0;
+    if (entro) {
+        g_con_ip = true;
+        // APUNTADA. Hasta aquí era un intento; a partir de aquí es la red del
+        // aparato, y la contraseña vive en la NVS, que no se monta en ningún
+        // ordenador cuando se enchufa el cable (ver ajustes.h).
+        if (!ajustes_fijar_wifi(ssid, abierta ? "" : clave))
+            ESP_LOGE(ETQ, "se entró en la red pero no se pudo guardar");
+    } else {
+        ESP_LOGW(ETQ, "no se pudo entrar en la red elegida");
+    }
+    // Y SE APAGA, haya entrado o no. Lo que se quería era dejarla apuntada,
+    // no quedarse dentro: este aparato enciende la radio para un ciclo y la
+    // apaga, y eso no cambia porque la red se acabe de elegir.
+    red_apagar();
+    return entro;
 }
 
 // --- El transporte -----------------------------------------------------------
@@ -248,7 +460,11 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     if (!ruta || !cuerpo || !resp || !n_resp || !http) return -1;
     *n_resp = 0;
     *http = 0;
-    if (!g_encendida) return -1;
+    if (!g_con_ip) return -1;
+    if (g_url[0] == 0) {
+        ESP_LOGE(ETQ, "no hay URL de servidor en los ajustes: no hay a quién hablarle");
+        return -1;
+    }
 
     char url[AJUSTES_MAX_URL + 64];
     snprintf(url, sizeof(url), "%s%s", g_url, ruta);

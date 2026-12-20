@@ -96,6 +96,15 @@ static n0_servicios_t componer(void) {
     sv.libros_texto = ALMACEN_FALSO.libros_texto;
     sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
     sv.libros_portada = ALMACEN_FALSO.libros_portada;
+    // El wifi de mentira, para que la pantalla que elige la red de casa se
+    // pueda recorrer sin radio. Ver sim/almacen_falso.c.
+    sv.wifi_estado = ALMACEN_FALSO.wifi_estado;
+    sv.wifi_permitir = ALMACEN_FALSO.wifi_permitir;
+    sv.wifi_buscar = ALMACEN_FALSO.wifi_buscar;
+    sv.wifi_n = ALMACEN_FALSO.wifi_n;
+    sv.wifi_info = ALMACEN_FALSO.wifi_info;
+    sv.wifi_conectar = ALMACEN_FALSO.wifi_conectar;
+    sv.wifi_ultimo = ALMACEN_FALSO.wifi_ultimo;
     return sv;
 }
 
@@ -212,12 +221,26 @@ int guion_ejecutar(const char *dir) {
         {NULL, 0, 0, 1, "18-inicio"},
         {"estado", 0, 0, 0, "19-estado"},
         {NULL, N0_ACT_ELEGIR, 0, 0, "20-estado-sincroniza"},
-        {NULL, 0, 0, 1, "21-inicio"},
-        {"libros", 0, 0, 0, "22-libros-estanteria"},
-        {NULL, N0_ACT_DERECHA, 1, 0, "23-libros-baja"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, "24-libros-leyendo"},
-        {NULL, N0_ACT_DERECHA, 1, 0, "25-libros-pagina-2"},
-        {NULL, N0_ACT_ATRAS, 0, 0, "26-libros-cierra"},
+        // El wifi. Seis bajadas desde «Batería» hasta la fila de Wifi, que es
+        // la séptima: cuatro de información, sincronizar y calibrar.
+        //
+        // El segundo ELEGIR de aquí NO elige nada: recoge la búsqueda. En el
+        // aparato la hace el bucle fuera del plazo del manejador y vuelve a
+        // entregar el mismo evento; aquí no hay bucle, así que el evento
+        // siguiente hace de ese segundo reparto. Que el guion tenga que
+        // hacerlo a mano es justo lo que enseña dónde está la costura.
+        {NULL, N0_ACT_DERECHA, 6, 0, "21-estado-fila-wifi"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "22-wifi-buscando"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "23-wifi-redes"},
+        {NULL, N0_ACT_DERECHA, 1, 0, "24-wifi-otra-red"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "25-wifi-clave"},
+        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, "26-wifi-vuelve"},
+        {NULL, 0, 0, 1, "27-inicio"},
+        {"libros", 0, 0, 0, "28-libros-estanteria"},
+        {NULL, N0_ACT_DERECHA, 1, 0, "29-libros-baja"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, "30-libros-leyendo"},
+        {NULL, N0_ACT_DERECHA, 1, 0, "31-libros-pagina-2"},
+        {NULL, N0_ACT_ATRAS, 0, 0, "32-libros-cierra"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 

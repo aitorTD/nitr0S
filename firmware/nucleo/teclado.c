@@ -16,31 +16,42 @@
 // abecedario. Quien escriba tres palabras a la semana no va a construir
 // memoria muscular de ninguna distribución.
 //
-// LA CARA LARGA de cada celda es la tilde donde la hay, y la MAYÚSCULA donde
-// no la hay. Suena inconsistente dicho así y no lo es en la mano, porque cada
-// celda lleva su cara larga dibujada en la esquina: no hay nada que recordar.
-// Con esto se escriben tildes y se escriben contraseñas de wifi, que son los
-// dos casos que había, sin meter un modo de mayúsculas.
+// LA CARA LARGA de cada celda es SU MAYÚSCULA, sin excepciones. Cada celda la
+// lleva dibujada en la esquina, así que no hay modo que conmutar ni nada que
+// recordar: se mantiene y sale la mayúscula.
 //
-// Lo que NO está y conviene saberlo: la diéresis (ü) y las mayúsculas
-// acentuadas. Son raras de verdad y meterlas costaba una fila entera o un
-// modo; para eso está la consola.
+// NO HAY TILDES, y es una decisión del autor del 20-12-2026: «no pasa nada por
+// escribir palabras sin tildes». Las había —la cara larga de a, e, i, o, u
+// era á, é, í, ó, ú—, y eso dejaba sin forma de escribir A, E, I, O y U
+// mayúsculas. No se notaba apuntando lentejas y se notó a la primera
+// contraseña de wifi, que en casi cualquier router de fábrica son mayúsculas
+// y dígitos. Entre una lista de la compra con tildes y una contraseña que se
+// puede teclear, gana la contraseña: una lista sin tildes se entiende igual y
+// una clave a la que le falta una letra no entra.
+//
+// LA EÑE SOBREVIVE, en la cara larga del «?». No es una tilde: es una letra, y
+// «mañana» o «cumpleaños» son de las cosas que de verdad se escriben aquí. Se
+// le quita el sitio al «¿», que es el signo que menos falta hace en un aparato
+// donde escribir cuesta una pulsación por letra.
+//
+// Lo que NO está y conviene saberlo: la diéresis, las mayúsculas acentuadas y
+// la Ñ mayúscula. Para eso está la consola.
 static const n0_celda_t REJILLA[N0_TECLADO_CELDAS] = {
     // fila 0
-    {"a", "á", N0_CELDA_CAR}, {"b", "B", N0_CELDA_CAR}, {"c", "C", N0_CELDA_CAR},
-    {"d", "D", N0_CELDA_CAR}, {"e", "é", N0_CELDA_CAR}, {"f", "F", N0_CELDA_CAR},
-    {"g", "G", N0_CELDA_CAR}, {"h", "H", N0_CELDA_CAR}, {"i", "í", N0_CELDA_CAR},
+    {"a", "A", N0_CELDA_CAR}, {"b", "B", N0_CELDA_CAR}, {"c", "C", N0_CELDA_CAR},
+    {"d", "D", N0_CELDA_CAR}, {"e", "E", N0_CELDA_CAR}, {"f", "F", N0_CELDA_CAR},
+    {"g", "G", N0_CELDA_CAR}, {"h", "H", N0_CELDA_CAR}, {"i", "I", N0_CELDA_CAR},
     {"j", "J", N0_CELDA_CAR},
     // fila 1
     {"k", "K", N0_CELDA_CAR}, {"l", "L", N0_CELDA_CAR}, {"m", "M", N0_CELDA_CAR},
-    {"n", "ñ", N0_CELDA_CAR}, {"o", "ó", N0_CELDA_CAR}, {"p", "P", N0_CELDA_CAR},
+    {"n", "N", N0_CELDA_CAR}, {"o", "O", N0_CELDA_CAR}, {"p", "P", N0_CELDA_CAR},
     {"q", "Q", N0_CELDA_CAR}, {"r", "R", N0_CELDA_CAR}, {"s", "S", N0_CELDA_CAR},
     {"t", "T", N0_CELDA_CAR},
-    // fila 2
-    {"u", "ú", N0_CELDA_CAR}, {"v", "V", N0_CELDA_CAR}, {"w", "W", N0_CELDA_CAR},
+    // fila 2. La eñe va en la cara larga del «?»: ver arriba.
+    {"u", "U", N0_CELDA_CAR}, {"v", "V", N0_CELDA_CAR}, {"w", "W", N0_CELDA_CAR},
     {"x", "X", N0_CELDA_CAR}, {"y", "Y", N0_CELDA_CAR}, {"z", "Z", N0_CELDA_CAR},
     {".", ":", N0_CELDA_CAR}, {",", ";", N0_CELDA_CAR}, {"-", "/", N0_CELDA_CAR},
-    {"?", "¿", N0_CELDA_CAR},
+    {"?", "ñ", N0_CELDA_CAR},
     // fila 3: los dígitos, y en su cara larga los símbolos que hacen falta
     // para una contraseña de wifi, que es para lo que se piden dígitos.
     {"0", "%", N0_CELDA_CAR}, {"1", "+", N0_CELDA_CAR}, {"2", "=", N0_CELDA_CAR},
@@ -135,8 +146,8 @@ static bool toca_mayuscula(const n0_entrada_t *e) {
 }
 
 // La mayúscula de un carácter que ya viene en UTF-8. Solo hace falta para lo
-// que la rejilla puede escribir en minúscula, que son las letras del
-// abecedario y las vocales con tilde.
+// que la rejilla puede escribir en minúscula, que desde que no hay tildes son
+// las letras del abecedario y la eñe.
 static const char *mayuscula(const char *s) {
     static char uno[2];
     if (!s || !s[0]) return s;
@@ -145,11 +156,6 @@ static const char *mayuscula(const char *s) {
         uno[1] = '\0';
         return uno;
     }
-    if (strcmp(s, "á") == 0) return "Á";
-    if (strcmp(s, "é") == 0) return "É";
-    if (strcmp(s, "í") == 0) return "Í";
-    if (strcmp(s, "ó") == 0) return "Ó";
-    if (strcmp(s, "ú") == 0) return "Ú";
     if (strcmp(s, "ñ") == 0) return "Ñ";
     return s;
 }

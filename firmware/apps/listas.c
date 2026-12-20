@@ -105,6 +105,11 @@ static n0_err_t cerrar_teclado(n0_ctx_t *c) {
     return releer(c);
 }
 
+// Mientras el teclado está abierto, atrás es borrar y mantener atrás es
+// guardar. Ver retiene_atras en app.h: sin esto las dos cerraban la app y
+// tiraban lo escrito, aunque la barra de la pantalla dijera otra cosa.
+static bool retiene_atras(n0_ctx_t *c) { return est(c)->editando; }
+
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_DATOS_CAMBIADOS) return releer(c);
@@ -176,9 +181,9 @@ static void barra_teclado(n0_vista_t *v, int16_t p) {
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
-    // Mantener escribe la cara larga de la celda: la tilde donde la hay y la
-    // mayúscula donde no.
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Tilde/May");
+    // Mantener escribe la cara larga de la celda, que desde que no hay tildes
+    // es siempre la mayúscula.
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Mayúscula");
     n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Guardar");
 }
@@ -262,6 +267,7 @@ const n0_app_t n0_app_listas = {
     .al_cambiar_datos = NULL,
     .al_parar = parar,
     .pintar = pintar,
+    .retiene_atras = retiene_atras,
 };
 
 // El shell le dice cuántas filas caben, porque eso depende de la maqueta y la

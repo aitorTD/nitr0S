@@ -112,7 +112,7 @@ modo**:
 | Inferior 1 (GPIO9) | abajo, 1ª | **borra** un carácter |
 | Inferior 1, mantenida | | cierra y **guarda** |
 | Inferior 2 (GPIO8) | abajo, 2ª | **escribe** la celda |
-| Inferior 2, mantenida | | escribe su **cara alterna** (la tilde) |
+| Inferior 2, mantenida | | escribe su **cara alterna** (la mayúscula) |
 | Inferior 3 (GPIO5) | abajo, 3ª | fila de **arriba**, repitiendo |
 | Inferior 4 (GPIO2) | abajo, 4ª | fila de **abajo**, repitiendo |
 
@@ -132,7 +132,7 @@ el teclado sola**, cada etiqueta encima de su tecla de verdad:
 
 ```
    Borrar      Escribir    Arriba      Abajo
-  ·Guardar    ·Tilde/May
+  ·Guardar   ·Mayúscula
 ```
 
 No hay que explicar nada. Las dos laterales no salen en la barra porque la
@@ -166,16 +166,27 @@ los números: no hay que apuntar. `⌫` y `✓` están además en la rejilla aun
 estén en las teclas de abajo; la redundancia aquí no sobra, es lo que hace que
 se descubran.
 
-**La cara larga de cada celda es la tilde donde la hay y la MAYÚSCULA donde
-no la hay.** Suena inconsistente dicho así y no lo es en la mano, porque cada
-celda lleva su cara larga dibujada pequeña en la esquina: no hay nada que
-recordar. Con esto se escriben tildes y se escriben contraseñas de wifi
-—que necesitan mayúsculas sueltas y símbolos— sin meter un modo, y los
-símbolos de una contraseña son justo la cara larga de los dígitos.
+**La cara larga de cada celda es su MAYÚSCULA, sin excepciones.** Cada celda
+la lleva dibujada pequeña en la esquina, así que no hay modo que conmutar ni
+nada que recordar: se mantiene y sale la mayúscula. Los símbolos de una
+contraseña son la cara larga de los dígitos.
 
-Lo que NO está: la diéresis (`ü`) y las mayúsculas acentuadas. Son raras de
-verdad y meterlas costaba una fila entera o un modo. Para eso está la
-consola.
+**No hay tildes, y se quitaron el 20-12-2026.** Las había: la cara larga de
+`a e i o u` era `á é í ó ú`. Eso dejaba sin forma de escribir `A`, `E`, `I`,
+`O` ni `U` mayúsculas, lo que no se nota apuntando lentejas y se notó a la
+primera contraseña de wifi: la clave de fábrica de casi cualquier router son
+mayúsculas y dígitos. Lo decidió el autor en una frase —«no pasa nada por
+escribir palabras sin tildes»— y es la decisión correcta: una lista de la
+compra sin tildes se entiende igual, y una clave a la que le falta una letra
+no entra.
+
+**La eñe se queda**, en la cara larga del `?`. No es una tilde, es una letra, y
+«mañana» o «cumpleaños» son de las cosas que de verdad se escriben aquí. Pierde
+el sitio el `¿`, que es el signo que menos falta hace en un aparato donde
+escribir cuesta una pulsación por letra.
+
+Lo que NO está: la diéresis (`ü`), las mayúsculas acentuadas y la `Ñ`. Para eso
+está la consola.
 
 **Y la mayúscula inicial no la pone el usuario: la pone el campo.** La primera
 letra va en mayúscula sola, y después de un punto y un espacio también. Es lo

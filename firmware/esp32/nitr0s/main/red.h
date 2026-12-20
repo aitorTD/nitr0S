@@ -16,6 +16,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../../nucleo/app.h"
 #include "../../../nucleo/sinc.h"
 
 // Cuánto se espera a tener IP antes de rendirse. Más que esto y el aparato
@@ -41,5 +42,35 @@ bool red_conectada(void);
 
 // El transporte para n0_sinc_ciclo(). La URL base sale de los ajustes (NVS).
 const n0_transporte_t *red_transporte(void);
+
+// --- Elegir la red desde el aparato -----------------------------------------
+//
+// Hasta ahora la red de casa solo se podía poner por la consola USB, con el
+// aparato enchufado a un ordenador y con el ESP-IDF cargado. Llevárselo a otro
+// sitio —a casa de alguien, a la biblioteca— significaba llevarse el portátil
+// y el cable. Esto es lo que hace falta para que se pueda hacer con los seis
+// botones.
+//
+// Cuántas redes se devuelven como mucho. Diez: la pantalla enseña diez y
+// guardar las treinta que se oyen en un bloque de pisos para tirar veinte
+// serían dos kilobytes de RAM en el momento más caro del firmware.
+#define RED_MAX_HALLADAS 10
+
+// Mira quién hay. BLOQUEA unos segundos y enciende la radio si estaba
+// apagada, y la vuelve a dejar como estaba. Devuelve cuántas redes quedaron, o
+// -1 si no se pudo ni mirar.
+//
+// Deduplica por nombre y ordena por lo bien que se oyen: un repetidor con el
+// mismo SSID son dos entradas en el aire y una sola red para quien mira.
+int red_explorar(void);
+int red_halladas(void);
+bool red_hallada(int i, n0_wifi_red_t *out);
+
+// Entra en una red y, si entra, la APUNTA en la NVS y apaga la radio. `clave`
+// vacía es una red abierta.
+//
+// La contraseña no se registra, ni entera ni truncada, ni siquiera su
+// longitud: un log con una contraseña dentro acaba pegado en un informe.
+bool red_conectar_a(const char *ssid, const char *clave);
 
 #endif

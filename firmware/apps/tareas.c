@@ -121,6 +121,11 @@ static n0_err_t cerrar_teclado(n0_ctx_t *c) {
     return releer(c);
 }
 
+// Con el teclado abierto, atrás borra y mantener atrás guarda. Sin esto las
+// dos cerraban la app y tiraban lo escrito, aunque la barra lo prometiera.
+// Ver retiene_atras en app.h.
+static bool retiene_atras(n0_ctx_t *c) { return est(c)->editando; }
+
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_DATOS_CAMBIADOS) return releer(c);
@@ -195,7 +200,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_accion(v, bt, N0_ACT_ANTERIOR, "Arriba");
         n0_accion(v, bt, N0_ACT_SIGUIENTE, "Abajo");
         n0_accion(v, bt, N0_ACT_ELEGIR, "Escribir");
-        n0_accion(v, bt, N0_ACT_ELEGIR_LARGO, "Tilde/May");
+        n0_accion(v, bt, N0_ACT_ELEGIR_LARGO, "Mayúscula");
         n0_accion(v, bt, N0_ACT_ATRAS, "Borrar");
         n0_accion(v, bt, N0_ACT_ATRAS_LARGO, "Guardar");
         return N0_OK;
@@ -261,6 +266,7 @@ const n0_app_t n0_app_tareas = {
     .al_cambiar_datos = NULL,
     .al_parar = parar,
     .pintar = pintar,
+    .retiene_atras = retiene_atras,
 };
 
 // Igual que en Compra: cuántas filas caben lo dice el shell, porque depende de

@@ -45,6 +45,18 @@ bool ajustes_fijar_identidad(uint64_t device_id, const uint8_t *secreto, size_t 
 bool ajustes_wifi(char *ssid, size_t ssid_cap, char *clave, size_t clave_cap);
 bool ajustes_fijar_wifi(const char *ssid, const char *clave);
 
+// ¿SE PUEDE ENCENDER LA RADIO? El interruptor de la pantalla de Wifi.
+//
+// De fábrica SÍ, y es importante que sea así: un aparato recién flasheado que
+// no se conecta y no dice por qué es un aparato roto. Lo que esto guarda es la
+// decisión de apagarlo, no la de encenderlo.
+//
+// Apagado quiere decir apagado del todo: no se sincroniza. Es el modo avión de
+// este aparato, y vale también para dejarlo semanas en un cajón sin que un
+// despertar accidental encienda la radio.
+bool ajustes_wifi_permitido(void);
+bool ajustes_fijar_wifi_permitido(bool si);
+
 // URL base del servidor, sin barra final. Si no hay, devuelve false.
 bool ajustes_servidor(char *url, size_t cap);
 bool ajustes_fijar_servidor(const char *url);

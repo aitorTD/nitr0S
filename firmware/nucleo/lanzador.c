@@ -298,12 +298,19 @@ n0_err_t n0_evento(n0_lanzador_t *l, const n0_evento_t *ev) {
     if (i < 0) return evento_inicio(l, ev);
     const n0_app_t *a = l->apps[i].app;
 
-    // ATRÁS lo maneja SIEMPRE el shell, antes que la app: «siempre hay vuelta
-    // atrás» (sección 13 del brief) no puede depender de que cada app se
-    // acuerde de implementarlo. Una app que necesite navegación interna usa
-    // otra acción, no secuestra la vuelta atrás.
+    // ATRÁS lo maneja el shell, antes que la app: «siempre hay vuelta atrás»
+    // (sección 13 del brief) no puede depender de que cada app se acuerde de
+    // implementarlo. Una app que necesite navegación interna usa otra acción,
+    // no secuestra la vuelta atrás.
+    //
+    // CON UNA EXCEPCIÓN, y solo mientras la app la pida: un campo de texto
+    // abierto. Ahí atrás es borrar una letra, que es lo que hace cualquier
+    // teléfono y lo que la barra de esa pantalla ya decía. Ver retiene_atras
+    // en app.h, y la prueba que comprueba que nadie se queda con ella para
+    // siempre.
     if (ev->tipo == N0_EV_ACCION &&
-        (ev->accion == N0_ACT_ATRAS || ev->accion == N0_ACT_ATRAS_LARGO)) {
+        (ev->accion == N0_ACT_ATRAS || ev->accion == N0_ACT_ATRAS_LARGO) &&
+        !(a->retiene_atras && a->retiene_atras(&l->ctx[i]))) {
         return n0_cerrar(l);
     }
     if (!a->al_evento) return N0_OK;

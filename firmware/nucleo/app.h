@@ -104,6 +104,49 @@ typedef struct {
     bool portada;  // hay portada en la tarjeta
 } n0_libro_t;
 
+// UNA RED WIFI QUE EL APARATO HA OÍDO.
+//
+// No es una entidad, no se sincroniza y no se guarda: es lo que había en el
+// aire cuando se miró. La única parte duradera de todo esto es la red elegida
+// y su contraseña, y eso vive en la NVS del aparato y no pasa nunca por aquí.
+//
+// `fuerza` va en BARRAS de 0 a 3 y no en dBm. Un dBm es un número negativo que
+// no significa nada para quien está mirando cuál de las dos redes de su casa
+// coge mejor, y convertirlo es cosa de quien tiene la radio: el núcleo no sabe
+// de antenas igual que no sabe de husos horarios.
+//
+// `abierta` es «no pide contraseña», y por eso se enseña: conectarse a una red
+// abierta no es lo mismo que conectarse a la de casa, y el aparato no lo va a
+// hacer sin que se vea.
+#define N0_WIFI_SSID 33  // 32 bytes de SSID y el cero
+#define N0_WIFI_CLAVE 64
+
+typedef struct {
+    char ssid[N0_WIFI_SSID];
+    uint8_t fuerza;  // 0..3 barras
+    bool abierta;    // no pide contraseña
+    bool guardada;   // es la que el aparato tiene apuntada
+} n0_wifi_red_t;
+
+// EN QUÉ ESTADO ESTÁ LA RADIO, y por qué son solo tres.
+//
+// Lo que NO hay aquí es «conectado»: este aparato no está conectado casi
+// nunca, y decir que lo está sería mentir en la pantalla. La radio se enciende
+// para un ciclo de sincronización y se apaga al acabarlo —es lo que hace que
+// la batería dure meses—, así que entre dos sincronizaciones no hay conexión
+// que enseñar. Lo que sí hay es una red APUNTADA, y eso es lo que la pantalla
+// dice.
+typedef enum {
+    // Apagado desde Ajustes: la radio no se enciende para nada, tampoco para
+    // sincronizar. Es el modo avión de este aparato.
+    N0_WIFI_APAGADO = 0,
+    // Encendido y sin ninguna red apuntada: hay que elegir una.
+    N0_WIFI_SIN_RED,
+    // Encendido y con red apuntada. La radio está apagada ahora mismo, y eso
+    // es lo normal.
+    N0_WIFI_LISTO,
+} n0_wifi_estado_t;
+
 typedef struct {
     uint8_t a, b;    // n0_tecla_t
     uint8_t accion;  // n0_accion_t, o N0_ACT__MAX para «ninguna»
@@ -334,6 +377,44 @@ typedef struct {
     // Puede no existir: en el simulador y en el navegador no hay nada que
     // convertir, y una app que lo trata como opcional funciona en los tres.
     n0_err_t (*libros_preparar)(n0_ctx_t *, const char *id);
+
+    // --- El wifi -------------------------------------------------------
+    //
+    // El SEGUNDO servicio que no toca el registro, y el único que enciende
+    // algo. Existe porque elegir la red de casa era, hasta ahora, una cosa
+    // que solo se podía hacer por la consola USB con el aparato enchufado a
+    // un ordenador: llevárselo a otro sitio significaba llevarse también el
+    // cable y el portátil.
+    //
+    // `wifi_buscar` y `wifi_conectar` solo PIDEN. Mirar qué redes hay tarda
+    // unos segundos y entrar en una puede tardar doce, y un manejador de
+    // evento tiene 50 ms (N0_PRESUP_EVENTO_US): hacerlo aquí dentro daría
+    // APP-04 y la pantalla diría que la app ha fallado. Es el mismo caso que
+    // pantalla_calibrar y libros_preparar y se resuelve igual: la app pide,
+    // quien tiene el bucle lo hace fuera del plazo y vuelve a entregar el
+    // mismo evento. Devolver N0_OK aquí significa «anotado», no «hecho».
+    //
+    // LA CONTRASEÑA ENTRA POR AQUÍ Y NO SALE NUNCA. No hay ningún servicio
+    // que la devuelva, ni para enseñarla ni para comprobarla: lo que se
+    // guarda lo guarda la plataforma en su NVS, y lo único que el núcleo
+    // puede saber de una red es si está apuntada o no (`guardada`).
+    //
+    // Puede no existir: en el simulador es de mentira y en el navegador no
+    // hay radio, así que la pantalla de Ajustes no enseña la fila. Una app
+    // que lo trata como opcional funciona en los tres.
+    n0_err_t (*wifi_estado)(n0_ctx_t *, n0_wifi_estado_t *out, char *ssid, int16_t cap);
+    // Encender o apagar el wifi del todo. Apagado quiere decir apagado: no se
+    // sincroniza, y eso tiene que estar dicho en la pantalla que lo apaga.
+    n0_err_t (*wifi_permitir)(n0_ctx_t *, bool si);
+    n0_err_t (*wifi_buscar)(n0_ctx_t *);  // PIDE: tarda segundos
+    n0_err_t (*wifi_n)(n0_ctx_t *, int *n);
+    n0_err_t (*wifi_info)(n0_ctx_t *, int i, n0_wifi_red_t *out);
+    // PIDE conectarse. `clave` vacía es una red abierta. Si entra, la red
+    // queda apuntada para siempre y la radio se vuelve a apagar.
+    n0_err_t (*wifi_conectar)(n0_ctx_t *, const char *ssid, const char *clave);
+    // Cómo fue el último intento: 0 ninguno todavía, 1 bien, -1 mal. Lo lee la
+    // app cuando se le vuelve a entregar el evento, para decirlo en pantalla.
+    n0_err_t (*wifi_ultimo)(n0_ctx_t *, int *resultado);
 } n0_servicios_t;
 
 struct n0_ctx {
@@ -362,6 +443,29 @@ typedef struct {
     n0_err_t (*al_cambiar_datos)(n0_ctx_t *, uint32_t dataset_id);
     n0_err_t (*al_parar)(n0_ctx_t *);
     n0_err_t (*pintar)(n0_ctx_t *, n0_vista_t *);
+
+    // ¿SE QUEDA LA APP CON «ATRÁS» AHORA MISMO?
+    //
+    // Por defecto no, y por defecto atrás lo maneja el shell: «siempre hay
+    // vuelta atrás» no puede depender de que cada app se acuerde. Eso sigue
+    // igual para las apps que no implementen esto.
+    //
+    // POR QUÉ HACÍA FALTA. Con un teclado abierto, atrás es BORRAR —es lo que
+    // hace cualquier teléfono y lo que la propia barra de la pantalla venía
+    // prometiendo— y mantener atrás es GUARDAR. Ninguna de las dos llegaba:
+    // el shell las interceptaba y cerraba la app, así que escribir una
+    // palabra mal significaba perderla entera, y en el editor de teclas
+    // «Guardar» tiraba el borrador en silencio. Se vio el 20-12-2026, al
+    // escribir la primera contraseña de wifi: una letra mal y a empezar.
+    //
+    // CÓMO SIGUE HABIENDO SALIDA. La responsabilidad pasa a la app, y la
+    // prueba la comprueba por fuera: ninguna puede retener atrás para
+    // siempre. El teclado cumple sola —atrás con el campo vacío cancela—, y
+    // de ahí en adelante ya no retiene y la pulsación siguiente cierra.
+    //
+    // Se pregunta en cada evento y no se guarda: lo que retiene no es la app,
+    // es la pantalla que tenga puesta en ese momento.
+    bool (*retiene_atras)(n0_ctx_t *);
 } n0_app_t;
 
 #endif
