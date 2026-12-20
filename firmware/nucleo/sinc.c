@@ -222,6 +222,7 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
     }
 
     s->enviado_bytes = s->ultimo_envio;
+    s->ultimas_ops = rsob.n_ops;
     s->fallos_seguidos = 0;
     return N0_SINC_OK;
 }

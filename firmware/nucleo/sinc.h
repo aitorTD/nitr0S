@@ -96,6 +96,11 @@ typedef struct {
     // entre mirar el buffer, mirar la red o mirar el alta del aparato.
     n0_sobre_err_t ultimo_sobre;
     size_t ultimo_n_resp;
+    // Cuántas operaciones trajo la última respuesta buena. Quien llama la mira
+    // para saber si repetir: el servidor tope lo que manda en cada respuesta
+    // (ver MaxOpsPorRespuesta), así que un ciclo con operaciones puede
+    // significar que quedan más, y un ciclo con cero significa que no.
+    uint32_t ultimas_ops;
     int64_t hora_servidor;  // la que vino en el último 401, para ajustar el reloj
 } n0_sinc_t;
 

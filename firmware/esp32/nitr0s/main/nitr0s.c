@@ -219,10 +219,32 @@ static bool sincronizar_ahora(void) {
     bool ok = false;
     aviso_sincronizando(true);
     if (red_encender()) {
-        n0_sinc_res_t r = n0_sinc_ciclo(&S.sinc, &S.al, red_transporte());
+        // CICLOS HASTA QUE NO QUEDE NADA, no uno y a casa.
+        //
+        // El servidor tope lo que manda en cada respuesta —ver
+        // MaxOpsPorRespuesta—, así que una puesta al día de verdad son varios
+        // viajes. Con un solo ciclo por pulsación, ponerse al día habría
+        // costado una pulsación por trozo, y «sincronizar» tiene que querer
+        // decir sincronizado, no un poco más cerca.
+        //
+        // Para y vuelve: cuando un ciclo no trae operaciones, cuando falla, o
+        // al llegar al tope de vueltas. El tope está porque un servidor que
+        // devolviera siempre lo mismo —un error nuestro, no suyo— dejaría la
+        // radio encendida dando vueltas hasta vaciar la batería, y de los dos
+        // males ese es el peor con diferencia.
+        const int VUELTAS_MAX = 24;
+        n0_sinc_res_t r = N0_SINC_OK;
+        int vueltas = 0;
+        do {
+            r = n0_sinc_ciclo(&S.sinc, &S.al, red_transporte());
+            vueltas++;
+        } while (r == N0_SINC_OK && S.sinc.ultimas_ops > 0 && vueltas < VUELTAS_MAX);
         ok = (r == N0_SINC_OK);
-        ESP_LOGI(ETQ, "sincronización: %s (HTTP %d), %d entidades",
-                 n0_sinc_str(r), S.sinc.ultimo_http, S.al.fus.n);
+        ESP_LOGI(ETQ, "sincronización: %s (HTTP %d), %d entidades, %d viaje(s)",
+                 n0_sinc_str(r), S.sinc.ultimo_http, S.al.fus.n, vueltas);
+        if (ok && vueltas >= VUELTAS_MAX && S.sinc.ultimas_ops > 0)
+            ESP_LOGW(ETQ, "me planto a las %d vueltas y aún venían operaciones",
+                     VUELTAS_MAX);
         // Si la respuesta no se pudo leer, POR QUÉ. Las tres causas se
         // arreglan en sitios distintos y el mensaje de arriba no distingue.
         if (r == N0_SINC_RESPUESTA_MALA)

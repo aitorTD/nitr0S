@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"time"
 
@@ -315,10 +316,20 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 		EnvelopeSeq:  env.EnvelopeSeq, // espejo: el aparato correlaciona la respuesta
 		AckedThrough: maxLam,          // "de lo tuyo tengo hasta aquí"
 	}
-	out, err := wire.Marshal(resp, pendientes, secrets[0])
+	// SE MANDA LO QUE QUEPA, NO TODO. Ver wire.MaxOpsPorRespuesta: el sobre no
+	// lleva longitud, así que una respuesta que no quepa en el buffer del
+	// aparato no se detecta, se corta, y el HMAC deja de cuadrar. Lo que sobre
+	// se lo lleva en el ciclo siguiente, que es para lo que está la marca de
+	// agua: el aparato dirá hasta dónde recibió y OpsSince seguirá por ahí.
+	out, metidas, err := wire.MarshalUpTo(resp, pendientes, secrets[0],
+		wire.MaxOpsPorRespuesta)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
 		return
+	}
+	if metidas < len(pendientes) {
+		log.Printf("al aparato %d le mando %d de %d operaciones; el resto, en el ciclo siguiente",
+			env.SenderID, metidas, len(pendientes))
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	_, _ = w.Write(out)

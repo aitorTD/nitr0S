@@ -295,6 +295,24 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     leido = esp_http_client_read_response(cli, (char *)resp, (int)cap);
     if (leido < 0) goto fin;
     *n_resp = (size_t)leido;
+
+    // ¿CABÍA? esp_http_client_read_response llena el buffer y tira lo que
+    // sobra, sin decir nada. Y el sobre de nitr0S no lleva campo de longitud
+    // —el HMAC son los últimos 32 bytes de lo que haya llegado—, así que una
+    // respuesta cortada no se distingue de una firmada con otro secreto: da
+    // N0_SOBRE_FIRMA, que manda a mirar el alta del aparato en vez del tamaño
+    // del buffer. Eso es exactamente lo que pasó el 19-12-2026, con los 4096
+    // bytes del tope clavados en el mensaje de error.
+    //
+    // Así que se pregunta, que se puede: si el cuerpo no se recibió entero, no
+    // es una respuesta, es un trozo, y se trata como el fallo que es.
+    if (!esp_http_client_is_complete_data_received(cli)) {
+        ESP_LOGE(ETQ, "la respuesta de %s no cabe: %d bytes leídos de %lld, tope %u",
+                 ruta, leido, (long long)esp_http_client_get_content_length(cli),
+                 (unsigned)cap);
+        *n_resp = 0;
+        goto fin;
+    }
     fallo = 0;
 
 fin:

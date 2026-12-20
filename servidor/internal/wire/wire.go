@@ -39,26 +39,76 @@ var (
 	ErrCount            = errors.New("wire: op_count no cuadra")
 )
 
+// MaxOpsPorRespuesta es cuántos bytes de operaciones caben, como mucho, en una
+// respuesta al aparato.
+//
+// POR QUÉ EXISTE. El sobre de nitr0S NO lleva campo de longitud: el HMAC son
+// los últimos 32 bytes de lo que haya llegado. Así que una respuesta que no
+// quepa en el buffer del que la recibe no se detecta como lo que es —se corta,
+// y el HMAC deja de cuadrar—, y el aparato informa de un problema de FIRMA, que
+// manda a mirar el alta del aparato en vez del tamaño de la respuesta. Eso es
+// exactamente lo que pasó el 19-12-2026: el aparato decía «el sobre es bueno
+// pero el secreto no es el mismo» con 4096 bytes clavados, que es su tope.
+//
+// El camino de subida ya resolvió esto hace tiempo, y el comentario que hay en
+// n0_sinc_preparar dice por qué importa: sin trocear, «pasado cierto tamaño el
+// aparato DEJABA DE SINCRONIZAR para siempre y sin decir por qué». La bajada
+// tenía el mismo fallo sin arreglar: con la marca de agua a cero —una identidad
+// recién dada de alta— el servidor le mandaba su flujo ENTERO de golpe.
+//
+// 2048 y no 4017 —que es lo que cabe de verdad en los 4096 del aparato quitando
+// cabecera y HMAC— porque este número es un acuerdo implícito: el sobre no
+// tiene forma de que el receptor diga cuánto le cabe, así que el servidor tiene
+// que elegir por el más pequeño que vaya a hablarle. Con margen, para que una
+// operación más larga de lo normal no vuelva a poner esto al borde.
+//
+// No cuesta nada en número de viajes: el aparato repite ciclos mientras el
+// servidor le siga dando operaciones, y cada ciclo avanza la marca de agua.
+const MaxOpsPorRespuesta = 2048
+
 // Marshal serializa el sobre y firma el conjunto con el secreto del aparato.
 func Marshal(env Envelope, ops []opfmt.Op, secret []byte) ([]byte, error) {
-	buf := make([]byte, headerLen)
+	b, _, err := MarshalUpTo(env, ops, secret, 0)
+	return b, err
+}
+
+// MarshalUpTo es Marshal con un tope de bytes de operaciones, y dice cuántas
+// metió. Con `tope` 0 no hay límite y mete todas.
+//
+// Si la PRIMERA operación ya pasa del tope, se manda igual. Dejarla fuera
+// mandaría un sobre vacío mientras hay cosas pendientes, y eso es decirle al
+// que recibe que no hay nada: se quedaría esperando para siempre, que es el
+// fallo que este tope existe para evitar. Mejor mandarla y que el aparato diga
+// que no le cabe, porque eso sí se ve.
+func MarshalUpTo(env Envelope, ops []opfmt.Op, secret []byte, tope int) ([]byte, int, error) {
+	cuerpo := make([]byte, 0, 256)
+	metidas := 0
+	for _, op := range ops {
+		siguiente, err := opfmt.Encode(cuerpo, op)
+		if err != nil {
+			return nil, 0, err
+		}
+		if tope > 0 && len(siguiente) > tope && metidas > 0 {
+			break
+		}
+		cuerpo = siguiente
+		metidas++
+	}
+
+	buf := make([]byte, headerLen, headerLen+len(cuerpo)+hmacLen)
 	copy(buf[0:], Magic)
 	binary.LittleEndian.PutUint16(buf[8:], env.ProtoVersion)
 	binary.LittleEndian.PutUint64(buf[10:], env.DatasetID)
 	binary.LittleEndian.PutUint64(buf[18:], env.SenderID)
 	buf[26] = byte(env.SenderKind)
 	binary.LittleEndian.PutUint64(buf[27:], env.EnvelopeSeq)
-	binary.LittleEndian.PutUint32(buf[35:], uint32(len(ops)))
+	binary.LittleEndian.PutUint32(buf[35:], uint32(metidas))
 	binary.LittleEndian.PutUint64(buf[39:], env.AckedThrough)
-	var err error
-	for _, op := range ops {
-		if buf, err = opfmt.Encode(buf, op); err != nil {
-			return nil, err
-		}
-	}
+	buf = append(buf, cuerpo...)
+
 	m := hmac.New(sha256.New, secret)
 	m.Write(buf)
-	return append(buf, m.Sum(nil)...), nil
+	return append(buf, m.Sum(nil)...), metidas, nil
 }
 
 // Unmarshal verifica el HMAC contra los secretos válidos. Se aceptan dos
