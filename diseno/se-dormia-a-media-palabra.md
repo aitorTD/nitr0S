@@ -245,6 +245,62 @@ SNTP es la de respaldo. Y las dos pasan por el mismo `anotar_deriva()`, que dice
 de cuál viene: si las dos dieran derivas distintas, el problema no sería el
 reloj.
 
+### El reloj, y la causa que resultó no ser la que se decía
+
+Arriba quedó escrito que el reloj se iba por el oscilador RC mientras el aparato
+duerme. **Medido el 20-12-2026, es falso.** Con el cable puesto el aparato no
+duerme ni una vez, y aun así cuatro reinicios con siete segundos entre uno y otro
+dieron la hora a +366 s, +387 s, +374 s y +398 s de la real, y en uno de los pasos
+fue hacia **atrás** trece segundos. Ninguna deriva va hacia atrás, y ganar seis
+minutos en seis no es un oscilador: es un error del cien por cien.
+
+La causa está en cómo compone ESP-IDF la hora de pared
+(`esp_timer/src/system_time.c`):
+
+```c
+s_correction_us = esp_rtc_get_time_us() - g_startup_time - esp_timer_impl_get_time();
+```
+
+En **cada arranque** la hora se vuelve a anclar a `esp_rtc_get_time_us()`, que es
+el tiempo acumulado desde el primer encendido contado con el RC. O sea que las
+horas que el aparato pasa despierto —contadas bien, con el cristal de 40 MHz— se
+tiran al arrancar y se sustituyen por lo que el RC cree que duraron. El error no
+crece despacio: **salta al encender**, con el tamaño del error del RC sobre todo
+el tiempo transcurrido. De ahí los dieciséis minutos tras un día de encendidos, y
+de ahí que «un clic al botón de apagar adelanta o retrasa un minuto».
+
+No es un fallo de ESP-IDF. Es razonable: el RTC es lo único que cuenta mientras
+el chip está apagado. Lo que no vale es que mida también lo que el cristal ya
+había medido mejor.
+
+**El arreglo no necesita red**, que es como se pidió. La hora se ancla aparte: en
+memoria RTC va la pareja (hora de pared, contador del RTC en ese instante), se
+refresca cada cinco segundos de vigilia y justo antes de dormir, y al arrancar se
+repone sumando **solo el hueco** desde la última ancla. El RC pasa de medir días a
+medir el rato que el aparato no pudo contar. Su error deja de acumularse, que es
+lo que lo hacía intolerable.
+
+Comprobado en el aparato, apagando y encendiendo con el botón:
+
+```
+I (1994) nitr0s: encendido a propósito
+I (3874) reloj: hora repuesta del ancla: 1797803711 (ESP-IDF traía 1797803711,
+                o sea 0 s de salto); hueco de 47 s medido con el RC
+```
+
+**Y una trampa de medición que costó dos intentos, por si vuelve a hacer falta:**
+reiniciar por el cable es `rst:0x15 (USB_UART_CHIP_RESET)` y **borra la memoria
+RTC**, o sea el ancla. Medir el ancla reiniciando así es destruir lo que se mide:
+salía `sin ancla` cinco veces seguidas. La única línea que dice la hora sale en el
+arranque, así que hay que **escuchar** un apagado y encendido de verdad, no
+provocar uno.
+
+Los «0 s de salto» de ahí arriba tampoco son todavía la prueba del ahorro: grabar
+por OTA hace que ESP-IDF ponga a cero su memoria de retención, así que el
+acumulado empezaba de nuevo y no había salto que evitar. Ese número es ahora el
+instrumento: crecerá con las horas de uso, y lo que mida es exactamente lo que el
+firmware viejo se tragaba sin enterarse.
+
 ## Lo que falta
 
 * **Verlo en el aparato.** Hay que grabar con cable y probar sin cable, porque
