@@ -30,6 +30,7 @@
 #include "freertos/task.h"
 #include "guardado.h"
 #include "panel.h"
+#include "contenido.h"
 #include "red.h"
 #include "reloj.h"
 #include "selector.h"
@@ -389,6 +390,22 @@ static bool sincronizar_ahora(void) {
         // Lo que haya bajado el servidor ya está en el registro en RAM; a la
         // flash va ahora, antes de apagar nada.
         guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
+
+        // Y LOS BANCOS DE PREGUNTAS, AHORA, CON LA RADIO YA ENCENDIDA.
+        //
+        // El registro acaba de traer los punteros —nombre, categoría y hash de
+        // cada banco publicado en la consola—, pero no los bytes. Se piden
+        // aquí, dentro del mismo ciclo, porque encender la radio es lo más
+        // caro que hace el aparato y porque la alternativa sería encenderla
+        // cuando alguien entra en la app, que es justo lo que este firmware no
+        // hace: nadie quiere esperar doce segundos a que haya IP con la
+        // pantalla de un test delante.
+        //
+        // Va después de guardar el registro y no antes: si bajar falla, lo que
+        // ya se sincronizó queda guardado igual. Un banco que no bajó se
+        // vuelve a intentar en el ciclo siguiente sin que cueste nada, porque
+        // lo que ya está en la cache no se vuelve a pedir.
+        if (ok) contenido_bajar_pendientes();
     }
     red_apagar();
     aviso_sincronizando(false);
@@ -1453,6 +1470,11 @@ void app_main(void) {
         S.sv.libros_portada = libroteca_portada;
         S.sv.libros_preparar = sv_libros_preparar;
     }
+    // La cache de los bancos de preguntas, que también vive en la tarjeta.
+    // Va DESPUÉS de montarla y aparte de los libros a propósito: son dos cosas
+    // que usan la tarjeta y que fallan por separado, y juntarlas haría que
+    // quedarse sin sitio para un banco apagase los libros.
+    contenido_init();
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);

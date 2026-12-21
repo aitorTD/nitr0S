@@ -39,6 +39,7 @@ idf_component_register(
          "libroteca.c"
          "epub.c"
          "red.c"
+         "contenido.c"
          "sueno.c"
          "guardado.c"
          "ajustes.c"

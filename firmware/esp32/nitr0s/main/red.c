@@ -464,10 +464,15 @@ static esp_err_t al_evento_http(esp_http_client_event_t *evt) {
     return ESP_OK;
 }
 
-static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
-                uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
-    (void)ctx;
-    if (!ruta || !cuerpo || !resp || !n_resp || !http) return -1;
+// El cuerpo de las dos peticiones que hace el aparato, con el método por
+// parámetro. Lo que cambia entre un POST del sobre y un GET de contenido son
+// tres líneas; lo que NO cambia es todo lo caro de acertar: de qué CA se fía
+// según el nombre, el `Date` al vuelo, y el diagnóstico del saludo TLS que
+// costó una sesión entera averiguar. Duplicarlo sería duplicar eso.
+static int peticion(esp_http_client_method_t metodo, const char *ruta, const uint8_t *cuerpo,
+                    size_t n, uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
+    if (!ruta || !resp || !n_resp || !http) return -1;
+    if (metodo == HTTP_METHOD_POST && !cuerpo) return -1;
     *n_resp = 0;
     *http = 0;
     if (!g_con_ip) return -1;
@@ -481,7 +486,7 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
 
     esp_http_client_config_t cfg = {0};
     cfg.url = url;
-    cfg.method = HTTP_METHOD_POST;
+    cfg.method = metodo;
     cfg.timeout_ms = RED_ESPERA_MS;
     // Para pescar el `Date` de la respuesta al vuelo. Ver al_evento_http().
     cfg.event_handler = al_evento_http;
@@ -507,8 +512,9 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
     int fallo = -1;
     int leido = 0;
 
-    esp_http_client_set_header(cli, "Content-Type", "application/octet-stream");
-    esp_err_t abierta = esp_http_client_open(cli, (int)n);
+    if (metodo == HTTP_METHOD_POST)
+        esp_http_client_set_header(cli, "Content-Type", "application/octet-stream");
+    esp_err_t abierta = esp_http_client_open(cli, metodo == HTTP_METHOD_POST ? (int)n : 0);
     if (abierta != ESP_OK) {
         // NO VALE CON DECIR «no se pudo». Esto costó una sesión entera: el
         // aparato decía «sin red (HTTP 0)» y el único rastro era un
@@ -536,7 +542,9 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
                           "dentro de la tailnet, y este aparato nunca está en ella.");
         goto fin;
     }
-    if (n > 0 && esp_http_client_write(cli, (const char *)cuerpo, (int)n) != (int)n) goto fin;
+    if (metodo == HTTP_METHOD_POST && n > 0 &&
+        esp_http_client_write(cli, (const char *)cuerpo, (int)n) != (int)n)
+        goto fin;
     if (esp_http_client_fetch_headers(cli) < 0) goto fin;
 
     *http = esp_http_client_get_status_code(cli);
@@ -574,6 +582,31 @@ fin:
     esp_http_client_cleanup(cli);
     if (fallo != 0) ESP_LOGW(ETQ, "la petición a %s no se pudo hacer", ruta);
     return fallo;
+}
+
+static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
+                uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
+    (void)ctx;
+    if (!cuerpo) return -1;
+    return peticion(HTTP_METHOD_POST, ruta, cuerpo, n, resp, cap, n_resp, http);
+}
+
+// BAJAR CONTENIDO, QUE NO VA FIRMADO Y NO PASA POR EL SOBRE.
+//
+// El canal de contenido —clase C1— es otra cosa que el registro de
+// operaciones. El registro lleva el PUNTERO (hash, nombre, categoría) dentro
+// de un sobre con HMAC; los bytes del banco se piden aparte, por su hash, a un
+// sitio que no pide credencial ninguna.
+//
+// Y no la pide a propósito, no por descuido. Un contenido direccionado por
+// hash no tiene nada que autenticar: quien pide ya sabe el resumen de lo que
+// quiere, así que lo único que puede llegar es eso o nada, y comprobar el
+// resumen de lo que llegó es más fuerte que cualquier credencial. Firmar la
+// petición solo añadiría un secreto que gestionar para proteger unos bytes que
+// el propio hash ya protege. Quien comprueba el resumen es contenido.c, que es
+// quien lo tiene; red.c solo trae bytes.
+int red_bajar(const char *ruta, uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
+    return peticion(HTTP_METHOD_GET, ruta, NULL, 0, resp, cap, n_resp, http);
 }
 
 static const n0_transporte_t TRANSPORTE = {.post = post, .ctx = NULL};

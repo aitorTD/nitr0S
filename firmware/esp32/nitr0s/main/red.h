@@ -43,6 +43,15 @@ bool red_conectada(void);
 // El transporte para n0_sinc_ciclo(). La URL base sale de los ajustes (NVS).
 const n0_transporte_t *red_transporte(void);
 
+// Un GET pelado contra el mismo servidor, para el canal de contenido. `ruta`
+// cuelga de la URL base igual que en el POST. Devuelve 0 si la petición se
+// pudo hacer —mire luego quien llama el `http`, que un 404 es una petición que
+// se hizo bien— y -1 si no hubo ni conexión.
+//
+// No firma nada, porque el contenido va direccionado por hash y el hash es la
+// garantía. Ver el comentario largo de red_bajar() en red.c.
+int red_bajar(const char *ruta, uint8_t *resp, size_t cap, size_t *n_resp, int *http);
+
 // --- Elegir la red desde el aparato -----------------------------------------
 //
 // Hasta ahora la red de casa solo se podía poner por la consola USB, con el
