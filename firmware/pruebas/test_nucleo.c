@@ -1351,6 +1351,105 @@ static void poner_instante(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo, int64
     n0_almacen_fijar(a, e, tipo, 4, b, 8);
 }
 
+// Los dos conjuntos de bancos: mismo tipo de entidad, distinta categoría.
+//
+// Lo que se comprueba aquí es que separar «Test TAI» de «Test Psicología» lo
+// hace EL ALMACÉN y no la app, porque una app que se olvide de filtrar enseña
+// los de la carrera dentro de las oposiciones y nadie se entera hasta que lo ve
+// en la pantalla.
+static void test_los_bancos_salen_por_su_puerta(void) {
+    static uint8_t log[16384], valores[16384];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+
+    // Tres bancos (tipo 20): uno de cada categoría y uno SIN categoría, que es
+    // como quedó cualquier banco publicado antes de que las categorías
+    // existieran. El campo 1 es el hash, el 2 el nombre y el 3 la categoría,
+    // que es lo que emite la consola al publicar.
+    const char *hash_tai =
+        "1111111111111111111111111111111111111111111111111111111111111111";
+    n0_entidad_t b1 = n0_almacen_crear(&al, 20);
+    n0_almacen_fijar(&al, b1, 20, 1, hash_tai, 64);
+    n0_almacen_fijar(&al, b1, 20, 2, "Organizacion del Estado", 23);
+    n0_almacen_fijar(&al, b1, 20, 3, "tai", 3);
+
+    n0_entidad_t b2 = n0_almacen_crear(&al, 20);
+    n0_almacen_fijar(&al, b2, 20, 1,
+                     "2222222222222222222222222222222222222222222222222222222222222222", 64);
+    n0_almacen_fijar(&al, b2, 20, 2, "Psicometria", 11);
+    n0_almacen_fijar(&al, b2, 20, 3, "psicologia", 10);
+
+    n0_entidad_t b3 = n0_almacen_crear(&al, 20);
+    n0_almacen_fijar(&al, b3, 20, 1,
+                     "3333333333333333333333333333333333333333333333333333333333333333", 64);
+    n0_almacen_fijar(&al, b3, 20, 2, "Banco viejo sin categoria", 25);
+
+    n0_ctx_t ctx = {"prueba", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0};
+
+    // --- 1003: sólo los de TAI ---
+    void *it = NULL;
+    n0_err_t e = N0_SERVICIOS_ALMACEN.lista_abrir(&ctx, 1003u, &it);
+    COMPRUEBA(e == N0_OK, "abrir los bancos de TAI dio %s", n0_err_codigo(e));
+    int n = 0;
+    char visto[64] = {0};
+    char punt[80] = {0};
+    for (;;) {
+        const char *t = NULL, *sec = NULL;
+        n0_id_t id = {0, 0};
+        uint8_t m = 0;
+        if (N0_SERVICIOS_ALMACEN.lista_siguiente(&ctx, it, &t, &sec, &id, &m) != N0_OK) break;
+        n++;
+        if (t) snprintf(visto, sizeof(visto), "%s", t);
+        if (sec) snprintf(punt, sizeof(punt), "%s", sec);
+    }
+    N0_SERVICIOS_ALMACEN.lista_cerrar(&ctx, it);
+    COMPRUEBA(n == 1, "en TAI tenia que haber un banco, hay %d", n);
+    COMPRUEBA(strcmp(visto, "Organizacion del Estado") == 0,
+              "el nombre del banco sale del campo 2, no del 1: llego \"%s\"", visto);
+    // El puntero ENTERO. Con el buffer de 32 bytes de antes llegaba cortado por
+    // la mitad, y un hash cortado no da error: da un 404 al bajarselo.
+    COMPRUEBA(strcmp(punt, hash_tai) == 0,
+              "el hash tenia que llegar entero (64 caracteres), llego \"%s\"", punt);
+
+    // --- 1004: sólo los de Psicología ---
+    it = NULL;
+    e = N0_SERVICIOS_ALMACEN.lista_abrir(&ctx, 1004u, &it);
+    COMPRUEBA(e == N0_OK, "abrir los bancos de Psicologia dio %s", n0_err_codigo(e));
+    n = 0;
+    visto[0] = 0;
+    for (;;) {
+        const char *t = NULL;
+        n0_id_t id = {0, 0};
+        uint8_t m = 0;
+        if (N0_SERVICIOS_ALMACEN.lista_siguiente(&ctx, it, &t, NULL, &id, &m) != N0_OK) break;
+        n++;
+        if (t) snprintf(visto, sizeof(visto), "%s", t);
+    }
+    N0_SERVICIOS_ALMACEN.lista_cerrar(&ctx, it);
+    COMPRUEBA(n == 1, "en Psicologia tenia que haber un banco, hay %d", n);
+    COMPRUEBA(strcmp(visto, "Psicometria") == 0,
+              "en Psicologia salio \"%s\"", visto);
+
+    // El banco sin categoría no está en NINGUNA de las dos, y eso es lo
+    // correcto: no es «de las dos», es de ninguna, y enseñarlo en ambas seria
+    // inventarse un dato que nadie puso.
+
+    // --- Y el aparato no escribe sobre un banco ---
+    //
+    // Si lo hiciera, la regla de fusion «gana el dispositivo» le daria la razon
+    // a el, y una pregunta corregida en el panel se perderia en silencio en el
+    // lado que manda.
+    n0_id_t id1 = {b1.creador, b1.seq};
+    e = N0_SERVICIOS_ALMACEN.marcar(&ctx, 1003u, id1, true);
+    COMPRUEBA(e == N0_ERR_SIN_CAP, "marcar un banco tenia que fallar, dio %s", n0_err_codigo(e));
+    e = N0_SERVICIOS_ALMACEN.crear(&ctx, 1003u, "inventado", NULL);
+    COMPRUEBA(e == N0_ERR_SIN_CAP, "crear un banco tenia que fallar, dio %s", n0_err_codigo(e));
+    e = N0_SERVICIOS_ALMACEN.texto_fijar(&ctx, 1003u, id1, "otro nombre");
+    COMPRUEBA(e == N0_ERR_SIN_CAP,
+              "renombrar un banco tenia que fallar, dio %s", n0_err_codigo(e));
+}
+
 static void test_tareas_no_ensena_la_compra(void) {
     static uint8_t log[16384], valores[16384];
     static n0_almacen_t al;
@@ -2740,6 +2839,7 @@ int main(void) {
     test_las_ocho_apps_del_diseno();
     test_una_app_prevista_se_abre_y_lo_dice();
     test_tareas_no_ensena_la_compra();
+    test_los_bancos_salen_por_su_puerta();
     test_tareas_vacia_dice_que_hacer();
     test_teclas();
     test_sincronizar_es_del_shell();

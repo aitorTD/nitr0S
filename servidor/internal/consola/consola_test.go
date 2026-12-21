@@ -627,3 +627,123 @@ func TestBorrarUnAgenteDejaSusEscriturasEnLaAuditoria(t *testing.T) {
 		t.Error("la auditoría no dice que el agente esté borrado")
 	}
 }
+
+// --- Bancos y sus dos categorías ---------------------------------------------
+
+// El JSON mínimo que el validador acepta. Se escribe aquí entero y no se genera
+// desde banco.Banco a propósito: lo que hay que probar es lo que una persona
+// pega en el formulario, y un JSON construido con la misma estructura que el
+// decodificador nunca descubre que el contrato cambió.
+const bancoJSON = `{
+  "bank_id": 7,
+  "nombre": "Organización del Estado, tema 1",
+  "preguntas": [
+    {"question_id": 7001, "bank_id": 7,
+     "enunciado": "¿Cuántos miembros tiene el Congreso de los Diputados?",
+     "opciones": ["300", "350", "400", "los que diga la ley"], "correcta": 3}
+  ]
+}`
+
+func TestUnBancoSinCategoriaNoSePublica(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	_, cuerpo := f.post("/bancos", url.Values{"json": {bancoJSON}})
+	if !strings.Contains(cuerpo, "Test TAI o Test Psicología") {
+		t.Fatal("debería pedir la categoría")
+	}
+	// Y no debería haber publicado nada: un banco sin categoría no saldría por
+	// ninguna de las dos puertas del aparato, así que estaría publicado y
+	// escondido a la vez.
+	if p, err := f.db.Publicados("banco"); err != nil || len(p) != 0 {
+		t.Fatalf("no debería haber publicado nada, hay %d (err %v)", len(p), err)
+	}
+}
+
+func TestUnaCategoriaInventadaNoSePublica(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	_, cuerpo := f.post("/bancos", url.Values{
+		"json": {bancoJSON}, "categoria": {"oposiciones"}})
+	if !strings.Contains(cuerpo, "Test TAI o Test Psicología") {
+		t.Fatal("debería rechazar una categoría que no existe")
+	}
+	if p, _ := f.db.Publicados("banco"); len(p) != 0 {
+		t.Fatalf("no debería haber publicado nada, hay %d", len(p))
+	}
+}
+
+func TestUnBancoSePublicaConSuCategoria(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	_, cuerpo := f.post("/bancos", url.Values{
+		"json": {bancoJSON}, "categoria": {"tai"}})
+	if !strings.Contains(cuerpo, "publicado en Test TAI") {
+		t.Fatalf("debería decir dónde lo ha publicado; dijo: %s", recorta(cuerpo))
+	}
+	p, err := f.db.Publicados("banco")
+	if err != nil || len(p) != 1 {
+		t.Fatalf("debería haber un banco publicado, hay %d (err %v)", len(p), err)
+	}
+
+	// Y la categoría tiene que haber viajado como OPERACIÓN, que es lo que
+	// llega al aparato. Que la página lo enseñe no prueba que se haya emitido:
+	// la página podría estar leyendo el formulario.
+	ops, err := f.db.Ops()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, hash := "", ""
+	for _, op := range ops {
+		if op.EntityType != consola.TipoBanco {
+			continue
+		}
+		switch op.FieldID {
+		case consola.CampoCategoria:
+			cat = string(op.Value)
+		case consola.CampoHash:
+			hash = string(op.Value)
+		}
+	}
+	if cat != "tai" {
+		t.Fatalf("la categoría emitida debería ser «tai», es %q", cat)
+	}
+	if hash == "" {
+		t.Fatal("el banco no lleva hash")
+	}
+}
+
+func TestMoverUnBancoDeCategoriaNoCambiaSusBytes(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	f.post("/bancos", url.Values{"json": {bancoJSON}, "categoria": {"tai"}})
+	antes, _ := f.db.Publicados("banco")
+	if len(antes) != 1 {
+		t.Fatalf("debería haber un banco, hay %d", len(antes))
+	}
+	f.post("/bancos", url.Values{"json": {bancoJSON}, "categoria": {"psicologia"}})
+	despues, _ := f.db.Publicados("banco")
+
+	// Es la propiedad que justifica que la categoría viva en el puntero: el
+	// contenido no cambia, así que su hash tampoco, así que el aparato no
+	// tiene que volver a bajarse nada por haberlo movido de sitio.
+	if len(despues) != 1 {
+		t.Fatalf("el mismo contenido no debería duplicarse, hay %d", len(despues))
+	}
+	if despues[0].Hash != antes[0].Hash {
+		t.Fatalf("el hash no debería cambiar: era %s, es %s", antes[0].Hash, despues[0].Hash)
+	}
+	// Y la lista tiene que enseñar dónde está AHORA. El hash es el mismo, así
+	// que si la página leyera solo el almacén de contenido seguiría diciendo
+	// TAI: lo que se comprueba aquí es que la categoría se lee del puntero.
+	_, pagina := f.get("/bancos")
+	if !strings.Contains(pagina, "Test Psicología") {
+		t.Fatalf("la lista debería decir que está en Psicología; dijo: %s", recorta(pagina))
+	}
+}
+
+func recorta(s string) string {
+	if len(s) > 300 {
+		return s[:300] + "…"
+	}
+	return s
+}

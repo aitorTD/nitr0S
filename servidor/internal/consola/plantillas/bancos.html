@@ -17,6 +17,19 @@
       dato que esta pantalla aceptara y él rechazara se perdería en silencio en el lado
       que manda.</p>
     <div class="campo">
+      <label class="et" for="categoria">De qué son estas preguntas</label>
+      <select id="categoria" name="categoria" required>
+        <option value="">— elige —</option>
+        {{$sel := .Categoria}}
+        {{range .Categorias}}
+        <option value="{{.Clave}}"{{if eq .Clave $sel}} selected{{end}}>{{.Rotulo}}</option>
+        {{end}}
+      </select>
+      <p class="et tenue">En el aparato, la app Test tiene dos puertas de entrada y cada
+        banco sale solo por la suya. La categoría va en el puntero y no dentro del JSON:
+        mover un banco de un sitio a otro no cambia sus bytes, así que tampoco su hash.</p>
+    </div>
+    <div class="campo">
       <label class="et" for="json">JSON del banco</label>
       <textarea id="json" name="json" rows="18" required>{{.JSON}}</textarea>
     </div>
@@ -57,11 +70,12 @@
       mismo objeto, y el aparato puede comprobar que lo que se bajó es lo que pidió.</p>
   </div>
   <table>
-    <thead><tr><th>Nombre</th><th>Hash</th><th>Tamaño</th><th>Publicado</th></tr></thead>
+    <thead><tr><th>Nombre</th><th>Dónde</th><th>Hash</th><th>Tamaño</th><th>Publicado</th></tr></thead>
     <tbody>
       {{range .Publicados}}
       <tr>
         <td>{{.Nombre}}</td>
+        <td>{{.Categoria}}</td>
         <td class="tenue"><a href="/v1/content/{{.Hash}}">{{slice .Hash 0 16}}…</a></td>
         <td class="tenue">{{.Tamano}} B</td>
         <td class="tenue">{{.CreadoEn.Format "2006-01-02 15:04"}}</td>

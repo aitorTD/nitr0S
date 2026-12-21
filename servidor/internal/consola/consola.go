@@ -56,9 +56,24 @@ const (
 	TipoRecordatorio uint16 = 12
 	CampoCuando      uint16 = 4
 	TipoBanco        uint16 = 20
-	// Campos del puntero de un banco: dónde están sus bytes y cómo se llama.
+	// Campos del puntero de un banco: dónde están sus bytes, cómo se llama y
+	// de qué es.
 	CampoHash   uint16 = 1
 	CampoNombre uint16 = 2
+	// LA CATEGORÍA VA EN LA ENTIDAD Y NO EN EL JSON DEL BANCO, a propósito.
+	//
+	// Meterla en el JSON habría obligado a tocar banco.Validar, que es el
+	// contrato que el aparato también aplica, y la regla del manifiesto §6.4 es
+	// que la consola nunca acepte datos que el aparato rechazaría. Un campo
+	// nuevo en el JSON convierte en inválido todo banco escrito antes, que es
+	// exactamente lo que la política «solo hacia delante y solo aditiva» quiere
+	// evitar.
+	//
+	// Y hay una razón de fondo mejor: la categoría NO es una propiedad del
+	// contenido. El mismo banco de preguntas podría servir para dos sitios, y
+	// mover un banco de TAI a Psicología no debería cambiar sus bytes ni, por
+	// tanto, su hash. Es una propiedad del PUNTERO, que es donde está.
+	CampoCategoria uint16 = 3
 	// Campos del ítem de lista.
 	CampoTexto   uint16 = 1
 	CampoHecho   uint16 = 2
@@ -811,15 +826,67 @@ func (c *Consola) conflictoVisto(w http.ResponseWriter, r *http.Request) {
 
 // --- Bancos -------------------------------------------------------------------
 
+// Las dos categorías de test, pedidas el 21-12-2026: las oposiciones y la
+// carrera. Son dos sitios distintos a los que se entra por separado en el
+// aparato, y no una etiqueta libre: una etiqueta libre se escribe mal una vez y
+// deja un banco invisible en una tercera categoría que nadie quería.
+//
+// La clave es lo que viaja al aparato y lo que no se traduce nunca; el rótulo
+// es lo que se lee. Separarlos es lo que permite cambiar el rótulo sin
+// invalidar lo publicado.
+type Categoria struct {
+	Clave  string
+	Rotulo string
+}
+
+var Categorias = []Categoria{
+	{Clave: "tai", Rotulo: "Test TAI"},
+	{Clave: "psicologia", Rotulo: "Test Psicología"},
+}
+
+func categoriaValida(clave string) bool {
+	for _, k := range Categorias {
+		if k.Clave == clave {
+			return true
+		}
+	}
+	return false
+}
+
+func rotuloCategoria(clave string) string {
+	for _, k := range Categorias {
+		if k.Clave == clave {
+			return k.Rotulo
+		}
+	}
+	// Un banco publicado antes de que existieran las categorías. No se inventa
+	// una: se dice que no la tiene, que es la verdad y además se ve en la lista.
+	if clave == "" {
+		return "sin categoría"
+	}
+	return clave
+}
+
 func (c *Consola) bancosForm(w http.ResponseWriter, r *http.Request) {
-	c.render(w, r, "bancos.html", map[string]any{"Publicados": c.publicados()})
+	c.render(w, r, "bancos.html", map[string]any{
+		"Publicados": c.publicados(), "Categorias": Categorias})
 }
 
 func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	crudo := []byte(r.FormValue("json"))
+	cat := r.FormValue("categoria")
 	b, errs := banco.Validar(crudo, nil)
+	// La categoría se comprueba JUNTO a lo demás y no antes, para que quien
+	// pega un JSON malo y además se deja la categoría vea los dos problemas de
+	// una vez. Es la misma razón por la que Validar devuelve todos los errores
+	// y no el primero.
+	if !categoriaValida(cat) {
+		errs = append(errs, "hay que elegir de qué son estas preguntas: Test TAI o Test Psicología")
+	}
 	if errs != nil {
-		c.render(w, r, "bancos.html", map[string]any{"Errores": errs, "JSON": string(crudo)})
+		c.render(w, r, "bancos.html", map[string]any{
+			"Errores": errs, "JSON": string(crudo), "Categoria": cat,
+			"Categorias": Categorias, "Publicados": c.publicados()})
 		return
 	}
 	// Publicar de verdad, no solo validar. Los BYTES van al almacén de
@@ -828,8 +895,8 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	hash, err := c.db.Publicar("banco", b.Nombre, crudo, c.cfg.ServerID)
 	if err != nil {
 		c.render(w, r, "bancos.html", map[string]any{
-			"Errores": []string{err.Error()}, "JSON": string(crudo),
-			"Publicados": c.publicados()})
+			"Errores": []string{err.Error()}, "JSON": string(crudo), "Categoria": cat,
+			"Categorias": Categorias, "Publicados": c.publicados()})
 		return
 	}
 	e := opfmt.EntityID{CreatorID: c.cfg.ServerID, CreatorSeq: uint64(b.BankID)}
@@ -847,19 +914,53 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 		c.fallo(w, err)
 		return
 	}
+	if err := c.emitir(opfmt.OpSetField, e, TipoBanco, CampoCategoria, []byte(cat)); err != nil {
+		c.fallo(w, err)
+		return
+	}
 	c.render(w, r, "bancos.html", map[string]any{
-		"Ok": fmt.Sprintf("banco %d («%s») publicado: %d preguntas, hash %s…",
-			b.BankID, b.Nombre, len(b.Preguntas), hash[:12]),
-		"Publicados": c.publicados(),
+		"Ok": fmt.Sprintf("banco %d («%s») publicado en %s: %d preguntas, hash %s…",
+			b.BankID, b.Nombre, rotuloCategoria(cat), len(b.Preguntas), hash[:12]),
+		"Publicados": c.publicados(), "Categorias": Categorias,
 	})
 }
 
-func (c *Consola) publicados() []store.Contenido {
+// Un banco publicado, tal y como se enseña en la lista: los bytes vienen del
+// almacén de contenido y la categoría de la entidad que los apunta, porque son
+// cosas distintas guardadas en sitios distintos a propósito.
+type BancoPublicado struct {
+	store.Contenido
+	Categoria string
+}
+
+func (c *Consola) publicados() []BancoPublicado {
 	p, err := c.db.Publicados("banco")
 	if err != nil {
 		return nil
 	}
-	return p
+	// De hash a categoría, leído de las entidades. Se construye el mapa de una
+	// vez en vez de buscar por cada fila: son los mismos datos y una sola
+	// pasada.
+	cats := map[string]string{}
+	if set, _, err := c.estado(nil); err == nil {
+		for _, e := range set.Entities() {
+			if e.Type != TipoBanco || e.Deleted() {
+				continue
+			}
+			h, ok := e.Field(CampoHash)
+			if !ok {
+				continue
+			}
+			if v, ok := e.Field(CampoCategoria); ok {
+				cats[string(h)] = string(v)
+			}
+		}
+	}
+	out := make([]BancoPublicado, 0, len(p))
+	for _, k := range p {
+		out = append(out, BancoPublicado{Contenido: k, Categoria: rotuloCategoria(cats[k.Hash])})
+	}
+	return out
 }
 
 func (c *Consola) entidad(e opfmt.EntityID) (*merge.Entity, bool) {

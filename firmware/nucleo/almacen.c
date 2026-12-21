@@ -9,6 +9,13 @@
 #define CAMPO_CUANDO 4
 #define TIPO_ITEM 10
 #define TIPO_RECORDATORIO 12
+// El banco de preguntas. 20 en la tabla de propiedad del estado, y sus campos
+// son los que emite la consola al publicar: dónde están sus bytes, cómo se
+// llama y de qué es.
+#define TIPO_BANCO 20
+#define CAMPO_HASH 1
+#define CAMPO_NOMBRE 2
+#define CAMPO_CATEGORIA 3
 // El parte del tiempo. 40 y no 30 porque 30 ya son los ajustes del aparato en
 // la tabla de propiedad del estado del servidor, y los números son los mismos
 // a los dos lados de la sincronización o no son nada.
@@ -39,19 +46,61 @@
 // lo escriben la consola y el agente—, y pintarlos tal cual habría puesto en
 // pantalla cuatro caracteres de basura con pinta de dato. Es el fallo que
 // vuelve cuando se supone que «un valor es una cadena».
-typedef enum { SEC_NINGUNO = 0, SEC_TEXTO, SEC_INSTANTE } sec_clase_t;
+// SEC_PUNTERO es el caso raro y está nombrado para que se vea: el segundo dato
+// del conjunto NO ES PARA PINTARLO. El de un banco es el hash de su contenido,
+// sesenta y cuatro caracteres hexadecimales que la app necesita para bajárselo
+// y que en una fila de pantalla serían ruido. Sin un nombre propio, el día que
+// alguien pinte el secundario «porque los otros conjuntos lo pintan» se
+// encontrará un resumen sha256 debajo del nombre del tema.
+typedef enum { SEC_NINGUNO = 0, SEC_TEXTO, SEC_INSTANTE, SEC_PUNTERO } sec_clase_t;
 
 typedef struct {
     uint16_t tipo;
+    // QUÉ CAMPO ES EL TEXTO DE LA FILA. Antes iba fijo a CAMPO_TEXTO, y valía
+    // mientras todos los conjuntos fueran listas de cosas escritas a mano. Un
+    // banco no tiene «texto»: tiene NOMBRE, que es el campo 2, porque el 1 ya
+    // es el hash en el esquema que emite la consola. Dejarlo fijo habría
+    // obligado a renumerar los campos del banco a los dos lados de la
+    // sincronización para que cuadraran con esta función, que es exactamente el
+    // rabo meneando al perro.
+    uint16_t principal;
     uint16_t secundario;  // 0: este conjunto no tiene segunda línea
     uint8_t clase;        // sec_clase_t
+    // FILTRAR ES DEL CONJUNTO, NO DE LA APP.
+    //
+    // «Test TAI» y «Test Psicología» son el mismo TIPO de entidad con distinta
+    // categoría, así que separarlos es filtrar por un campo. Podría hacerlo la
+    // app, y entonces cada app que mirara bancos tendría que acordarse de
+    // filtrar, y la que se olvidara enseñaría los de la carrera dentro de las
+    // oposiciones. Puesto aquí, abrir el conjunto equivocado es imposible:
+    // sólo hay dos puertas y cada una da a lo suyo.
+    uint16_t filtro;            // 0: sin filtro
+    const char *filtro_valor;   // qué tiene que valer el campo filtrado
+    // DE QUIÉN SON ESTOS DATOS.
+    //
+    // Un banco lo publica la consola y el aparato sólo lo lee. Si el aparato
+    // escribiera encima, la regla de fusión «gana el dispositivo» le daría la
+    // razón a él, y una pregunta corregida en el panel se perdería en silencio
+    // en el lado que manda. Prohibirlo aquí es más barato que acordarse de no
+    // hacerlo en cada app.
+    bool solo_lectura;
 } ds_t;
 
 static ds_t tipo_de_ds(uint32_t ds) {
     switch (ds) {
-        case 1001u: return (ds_t){TIPO_ITEM, 0, SEC_NINGUNO};
-        case 1002u: return (ds_t){TIPO_RECORDATORIO, CAMPO_CUANDO, SEC_INSTANTE};
-        default: return (ds_t){0, 0, SEC_NINGUNO};  // 0 no es un tipo válido
+        case 1001u:
+            return (ds_t){TIPO_ITEM, CAMPO_TEXTO, 0, SEC_NINGUNO, 0, NULL, false};
+        case 1002u:
+            return (ds_t){TIPO_RECORDATORIO, CAMPO_TEXTO, CAMPO_CUANDO, SEC_INSTANTE,
+                          0, NULL, false};
+        case 1003u:
+            return (ds_t){TIPO_BANCO, CAMPO_NOMBRE, CAMPO_HASH, SEC_PUNTERO,
+                          CAMPO_CATEGORIA, "tai", true};
+        case 1004u:
+            return (ds_t){TIPO_BANCO, CAMPO_NOMBRE, CAMPO_HASH, SEC_PUNTERO,
+                          CAMPO_CATEGORIA, "psicologia", true};
+        default:
+            return (ds_t){0, 0, 0, SEC_NINGUNO, 0, NULL, false};  // 0 no es un tipo válido
     }
 }
 
@@ -324,10 +373,17 @@ size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
 typedef struct {
     int i;
     uint16_t tipo;
+    uint16_t principal;
     uint16_t secundario;
     uint8_t clase;
+    uint16_t filtro;
+    const char *filtro_valor;
     char texto[96];
-    char segunda[32];
+    // 72 Y NO 32: un hash sha256 en hexadecimal son 64 caracteres y el cero
+    // final hace 65. Con los 32 de antes el puntero de un banco se habría
+    // CORTADO por la mitad, y un hash cortado no da un error: da un 404 al
+    // bajárselo, que es el fallo que se busca durante una hora en la red.
+    char segunda[72];
 } iter_t;
 
 static iter_t g_iter;  // una app a la vez en el aparato
@@ -342,8 +398,11 @@ static n0_err_t sv_abrir(n0_ctx_t *c, uint32_t ds, void **it) {
     if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
     g_iter.i = 0;
     g_iter.tipo = d.tipo;
+    g_iter.principal = d.principal;
     g_iter.secundario = d.secundario;
     g_iter.clase = d.clase;
+    g_iter.filtro = d.filtro;
+    g_iter.filtro_valor = d.filtro_valor;
     *it = &g_iter;
     return N0_OK;
 }
@@ -358,8 +417,18 @@ static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto,
         // Un borrado es un valor, no una ausencia: aquí se usa para NO
         // mostrarlo, pero sus hechos siguen en el registro.
         if (n0_ent_borrada(&g_al->fus, e)) continue;
+        // El filtro del conjunto, si lo tiene. Una entidad a la que le falta el
+        // campo filtrado NO pasa: un banco publicado antes de que existieran
+        // las categorías no es «de los dos», es de ninguno, y enseñarlo en las
+        // dos puertas sería inventarse un dato que nadie puso.
+        if (s->filtro && s->filtro_valor) {
+            uint16_t nf = 0;
+            const uint8_t *f = n0_ent_valor(&g_al->fus, e, s->filtro, &nf);
+            size_t nq = strlen(s->filtro_valor);
+            if (!f || nf != nq || memcmp(f, s->filtro_valor, nq) != 0) continue;
+        }
         uint16_t nt = 0;
-        const uint8_t *t = n0_ent_valor(&g_al->fus, e, CAMPO_TEXTO, &nt);
+        const uint8_t *t = n0_ent_valor(&g_al->fus, e, s->principal, &nt);
         if (!t) continue;
         uint16_t n = nt < sizeof(s->texto) - 1 ? nt : (uint16_t)(sizeof(s->texto) - 1);
         memcpy(s->texto, t, n);
@@ -384,6 +453,14 @@ static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto,
                         for (int b = 0; b < 8; b++) t = (t << 8) | sv[b];
                         g_formato_instante(t, s->segunda, (int)sizeof(s->segunda));
                         s->segunda[sizeof(s->segunda) - 1] = 0;
+                    }
+                } else if (s->clase == SEC_PUNTERO) {
+                    // Un puntero se entrega ENTERO o no se entrega. Recortarlo
+                    // a lo que quepa daría un hash con pinta de hash que no
+                    // apunta a nada.
+                    if (ns < sizeof(s->segunda)) {
+                        memcpy(s->segunda, sv, ns);
+                        s->segunda[ns] = 0;
                     }
                 } else {
                     uint16_t m = ns < sizeof(s->segunda) - 1 ? ns : (uint16_t)(sizeof(s->segunda) - 1);
@@ -418,6 +495,7 @@ static n0_err_t sv_marcar(n0_ctx_t *c, uint32_t ds, n0_id_t id, bool hecho) {
     // —el motor va por identidad, no por tipo— y el dato quedaría torcido
     // para siempre, sin que nada avisara.
     if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
+    if (d.solo_lectura) return N0_ERR_SIN_CAP;
     uint8_t v = hecho ? 1 : 0;
     n0_entidad_t e = {id.creador, id.seq};
     return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_HECHO, &v, 1);
@@ -428,11 +506,12 @@ static n0_err_t sv_crear(n0_ctx_t *c, uint32_t ds, const char *texto, n0_id_t *o
     if (!g_al || !texto) return N0_ERR_ESTADO;
     ds_t d = tipo_de_ds(ds);
     if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
+    if (d.solo_lectura) return N0_ERR_SIN_CAP;
     size_t n = strlen(texto);
     if (n == 0) return N0_ERR_ARG;  // una entidad sin texto es basura, no un dato
     if (n > 0xFFFFu) return N0_ERR_ARG;
     n0_entidad_t e = n0_almacen_crear(g_al, d.tipo);
-    n0_err_t r = n0_almacen_fijar(g_al, e, d.tipo, CAMPO_TEXTO, texto, (uint16_t)n);
+    n0_err_t r = n0_almacen_fijar(g_al, e, d.tipo, d.principal, texto, (uint16_t)n);
     if (r != N0_OK) return r;
     if (out) {
         out->creador = e.creador;
@@ -446,10 +525,11 @@ static n0_err_t sv_texto_fijar(n0_ctx_t *c, uint32_t ds, n0_id_t id, const char 
     if (!g_al || !texto) return N0_ERR_ESTADO;
     ds_t d = tipo_de_ds(ds);
     if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
+    if (d.solo_lectura) return N0_ERR_SIN_CAP;
     size_t n = strlen(texto);
     if (n == 0 || n > 0xFFFFu) return N0_ERR_ARG;
     n0_entidad_t e = {id.creador, id.seq};
-    return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_TEXTO, texto, (uint16_t)n);
+    return n0_almacen_fijar(g_al, e, d.tipo, d.principal, texto, (uint16_t)n);
 }
 
 static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
