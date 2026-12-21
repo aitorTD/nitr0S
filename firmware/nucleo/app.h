@@ -392,6 +392,35 @@ typedef struct {
     // convertir, y una app que lo trata como opcional funciona en los tres.
     n0_err_t (*libros_preparar)(n0_ctx_t *, const char *id);
 
+    // --- Los bancos de preguntas ----------------------------------------
+    //
+    // La app de Test ve los bancos de dos maneras y hacen falta las dos. Los
+    // PUNTEROS —nombre, categoría, hash— le llegan por el registro, como
+    // cualquier otra entidad, con lista_abrir sobre su conjunto de datos. Los
+    // BYTES de las preguntas no: viajan por el canal de contenido, los guarda
+    // la plataforma en la tarjeta nombrados por su hash, y esto es lo que los
+    // devuelve.
+    //
+    // Se da el BUFFER ENTERO y no una pregunta suelta a propósito. Quien sabe
+    // leer el JSON de un banco es nucleo/banco.c, que es código del núcleo y
+    // se prueba en el ordenador; si la plataforma devolviera preguntas ya
+    // partidas, ese lector viviría tres veces —aparato, simulador,
+    // navegador— y las tres se irían separando. La plataforma trae bytes, el
+    // núcleo los entiende.
+    //
+    // El puntero vale HASTA LA LLAMADA SIGUIENTE a este mismo servicio: es un
+    // buffer que la plataforma reutiliza, no una copia para la app. Y NO
+    // ENCIENDE LA RADIO: lo que no esté bajado no está, y la app lo dice en
+    // vez de dejar a alguien esperando doce segundos a que haya IP con una
+    // pregunta delante. Lo que falte se baja en la sincronización siguiente.
+    //
+    // Puede no existir: en el navegador no hay tarjeta. Una app que lo trata
+    // como opcional funciona en las tres plataformas.
+    n0_err_t (*banco_bytes)(n0_ctx_t *, const char *hash64, const char **datos, size_t *n);
+    // Por qué no están, para poder decirlo en la pantalla. Nunca NULL cuando
+    // el servicio existe.
+    const char *(*banco_por_que)(n0_ctx_t *);
+
     // --- El wifi -------------------------------------------------------
     //
     // El SEGUNDO servicio que no toca el registro, y el único que enciende

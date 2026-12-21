@@ -211,8 +211,15 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
 //
 // Con `l` nulo no pinta, solo mide. Devuelve el byte de `txt` por el que se
 // quedó, que es por donde empieza la página siguiente.
+// `alto_usado`, opcional: cuántos píxeles ocupó de verdad lo que se pintó.
+// Hace falta para colocar lo que va DEBAJO de un párrafo de alto variable —el
+// enunciado de una pregunta y sus opciones—, y se devuelve en vez de
+// calcularse fuera porque el reparto de renglones lo decide esta función: una
+// cuenta de líneas hecha aparte sería la misma lógica escrita dos veces, y de
+// las dos la de fuera es la que se queda atrás.
 static uint32_t parrafo(n0_lienzo_t *l, const n0_fuente_t *f, const char *txt, int16_t x,
-                        int16_t y0, int16_t ancho, int16_t alto) {
+                        int16_t y0, int16_t ancho, int16_t alto, int16_t *alto_usado) {
+    if (alto_usado) *alto_usado = 0;
     if (!txt || !f) return 0;
     const int16_t INTERLINEA = 4;
     int16_t salto = (int16_t)(f->alto_linea + INTERLINEA);
@@ -256,13 +263,14 @@ static uint32_t parrafo(n0_lienzo_t *l, const n0_fuente_t *f, const char *txt, i
         while (txt[i] == ' ') i++;
         if (txt[i] == '\n') i++;
         y = (int16_t)(y + salto);
+        if (alto_usado) *alto_usado = (int16_t)(y - y0);
     }
     return i;
 }
 
 uint32_t n0_texto_cabe_en(const n0_maqueta_t *m, int16_t ancho, int16_t alto, const char *txt) {
     if (!m) return 0;
-    return parrafo(NULL, m->f_cuerpo, txt, 0, 0, ancho, alto);
+    return parrafo(NULL, m->f_cuerpo, txt, 0, 0, ancho, alto, NULL);
 }
 
 // LA ESTANTERÍA: una lista cuyas filas son libros.
@@ -344,6 +352,12 @@ static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
     }
 }
 
+// El encabezado de un bloque: cuadradito, nombre y contador a la derecha. Lo
+// usan el tablero de inicio y las listas de las apps, y está declarado aquí
+// arriba porque la lista se pinta antes de que lo defina.
+static int16_t rotulo(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y,
+                      int16_t w, const char *titulo, const char *contador);
+
 static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                   int16_t nodo, int16_t y0, int16_t alto) {
     const n0_nodo_t *ln = &v->nodos[nodo];
@@ -354,8 +368,41 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         estanteria(l, v, m, nodo, y0, alto);
         return;
     }
+    // EL RÓTULO DE LA LISTA, EL MISMO QUE EL DE LA PANTALLA DE INICIO.
+    //
+    // Las apps llevaban declarándolo desde que se arregló lo de «Artículos»
+    // escrito a mano en el armazón, pero el aparato lo IGNORABA: lo pintaba
+    // solo el móvil. El resultado es que la pantalla principal encabeza sus
+    // bloques con un cuadradito y una palabra en versalitas —«APLICACIONES»,
+    // «RECORDATORIOS»— y las pantallas de las apps no encabezaban nada, así
+    // que el aparato tenía dos estilos y no uno.
+    //
+    // Se pinta con el MISMO `rotulo()` que el tablero, no con uno parecido:
+    // dos funciones que dibujan lo mismo se separan al primer retoque.
+    //
+    // Cuesta una línea pequeña y su regla, y esa altura se le quita al cuerpo
+    // ANTES de contar filas. Lo que no se hace es quitársela al número de
+    // filas por página que el núcleo le dijo a la app: ese número lo calcula
+    // n0_filas_por_pagina() con la maqueta, y si aquí cupiera una fila menos
+    // que allí, la última de cada página desaparecería sin que la app lo
+    // supiera. Por eso el rótulo solo se pinta cuando sobra sitio para él.
     int16_t fpp = n0_filas_por_pagina(m, l->alto);
     int16_t y = y0;
+    if (ln->a && ln->a[0]) {
+        const n0_fuente_t *fp = m->f_valor ? m->f_valor : m->f_cuerpo;
+        int16_t coste = (int16_t)(fp->alto_linea + 8);
+        if (alto - coste >= fpp * m->alto_fila) {
+            int16_t w = (int16_t)(l->ancho - 2 * m->margen_x);
+            int16_t yr = rotulo(l, fp, m->margen_x, y, w, ln->a, ln->b);
+            n0_hlinea(l, m->margen_x, (int16_t)(yr + 3), w, N0_TINTA);
+            y = (int16_t)(yr + 8);
+            // Se mueven LOS DOS: el final del hueco es y0 + alto, así que
+            // bajar el principio sin bajar y0 lo acortaría por los dos lados y
+            // la última fila se caería fuera sin motivo.
+            y0 = y;
+            alto = (int16_t)(alto - coste);
+        }
+    }
     int16_t idx = 0;
     int16_t pintadas = 0;
 
@@ -1090,10 +1137,35 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 // La opción marcada se acusa como en cualquier lista, por
                 // acuse_seleccion: con el mismo gesto, para que elegir aquí se
                 // parezca a elegir en cualquier otro sitio del aparato.
-                int16_t y = (int16_t)(y_cuerpo + m->f_cuerpo->ascenso + 4);
-                n0_texto_pintar_ancho(l, m->f_cuerpo, m->margen_x, y, n->a ? n->a : "",
-                                      (int16_t)(l->ancho - 2 * m->margen_x), N0_TINTA);
-                y = (int16_t)(y + m->f_cuerpo->alto_linea + 10);
+                //
+                // EL ENUNCIADO SE PARTE EN VARIOS RENGLONES. Antes se pintaba
+                // con un solo n0_texto_pintar_ancho, o sea en UNA línea y con
+                // elipsis: «En el condicionamiento clásico, ¿…». En una app de
+                // tests eso no es un texto recortado, es una pregunta que no
+                // se puede responder, y pasaba con cualquier enunciado de más
+                // de una línea, que son casi todos. El validador del servidor
+                // admite 1024 bytes y el aparato 320: ninguno de los dos cabe
+                // en un renglón de 480 px.
+                //
+                // Se le da lo que sobra después de reservar las opciones, no
+                // una altura fija: una pregunta de dos líneas no tiene por qué
+                // dejar el hueco de una de cuatro, y una de cuatro no puede
+                // comerse las opciones.
+                int16_t ancho_cuerpo = (int16_t)(l->ancho - 2 * m->margen_x);
+                int16_t n_op = 0;
+                for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano) n_op++;
+                int16_t reservado = (int16_t)(n_op * m->alto_fila + 10);
+                int16_t hueco = (int16_t)(alto_cuerpo - reservado);
+                if (hueco < m->f_cuerpo->alto_linea) hueco = m->f_cuerpo->alto_linea;
+                int16_t usado = 0;
+                parrafo(l, m->f_cuerpo, n->a ? n->a : "", m->margen_x,
+                        (int16_t)(y_cuerpo + 4), ancho_cuerpo, hueco, &usado);
+                // La regla entre la pregunta y las respuestas, la misma que
+                // separa la cabecera del cuerpo en todas las pantallas: dice
+                // «aquí se acaba lo que se lee y empieza lo que se elige».
+                int16_t y_regla = (int16_t)(y_cuerpo + 4 + usado + 4);
+                n0_hlinea(l, m->margen_x, y_regla, ancho_cuerpo, N0_TINTA);
+                int16_t y = (int16_t)(y_regla + 10 + m->f_cuerpo->ascenso);
                 int16_t k = 0;
                 for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano, k++) {
                     n0_rect_t fila = {m->margen_x, (int16_t)(y - m->f_cuerpo->ascenso),
@@ -1102,10 +1174,18 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                     snprintf(letra, sizeof(letra), "%c)", (char)('a' + k));
                     n0_texto_pintar(l, m->f_cuerpo, (int16_t)(m->margen_x + 6), y, letra,
                                     N0_TINTA);
+                    // La sangría de la opción se mide con la letra, no con la
+                    // de la marca de una lista: `sangria_marca` reserva el
+                    // hueco de un punto, y «a)» es más ancho, así que el texto
+                    // salía pegado a él —«a)El Gobierno»—. Se mide el glifo
+                    // que de verdad hay delante y se le deja un espacio.
+                    int16_t sangria = (int16_t)(6 + n0_texto_ancho(m->f_cuerpo, "a)") +
+                                                n0_texto_ancho(m->f_cuerpo, " "));
+                    if (sangria < m->sangria_marca) sangria = m->sangria_marca;
                     n0_texto_pintar_ancho(l, m->f_cuerpo,
-                                          (int16_t)(m->margen_x + m->sangria_marca), y,
+                                          (int16_t)(m->margen_x + sangria), y,
                                           v->nodos[o].a ? v->nodos[o].a : "",
-                                          (int16_t)(fila.w - m->sangria_marca - 6), N0_TINTA);
+                                          (int16_t)(fila.w - sangria - 6), N0_TINTA);
                     if (k == n->sel) acuse_seleccion(l, m, fila);
                     y = (int16_t)(y + m->alto_fila);
                 }
@@ -1129,7 +1209,7 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
             }
             case N0_NODO_TEXTO:
                 parrafo(l, m->f_cuerpo, n->a, m->margen_x, y_cuerpo,
-                        (int16_t)(l->ancho - 2 * m->margen_x), alto_cuerpo);
+                        (int16_t)(l->ancho - 2 * m->margen_x), alto_cuerpo, NULL);
                 break;
             case N0_NODO_ENTRADA:
                 entrada(l, m, n, y_entrada);

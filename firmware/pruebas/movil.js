@@ -104,7 +104,7 @@ const base = 'http://127.0.0.1:' + P;
   // Las OCHO del diseño, en el orden del registro, que es el orden de la
   // rejilla. Si alguien mueve una línea del registro, se mueve un icono y esto
   // lo dice.
-  const ORDEN = ['Tests UNED', 'Compra', 'Tareas', 'Noticias',
+  const ORDEN = ['Test', 'Compra', 'Tareas', 'Noticias',
                  'Horario', 'Clima', 'Ajustes', 'Pomodoro'];
   if (inicio.apps.join('|') !== ORDEN.join('|')) {
     console.log('  FALLO: la rejilla no es la del diseño\n    esperado:', ORDEN.join(', '),

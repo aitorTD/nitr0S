@@ -63,7 +63,8 @@ int almacen_sync_forzados(void) { return g_sync_forzados; }
 
 static n0_err_t lista_abrir(n0_ctx_t *c, uint32_t ds, void **it) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
-    if (ds != 1001u && ds != 1002u) return N0_ERR_NO_ENCONTRADO;
+    if (ds != 1001u && ds != 1002u && ds != 1003u && ds != 1004u)
+        return N0_ERR_NO_ENCONTRADO;
     g_ds_abierto = ds;
     g_cursor = 0;
     *it = &g_cursor;
@@ -313,6 +314,45 @@ static n0_err_t wifi_ultimo(n0_ctx_t *c, int *resultado) {
     return N0_OK;
 }
 
+// --- Un banco de preguntas de mentira ----------------------------------------
+//
+// El simulador no tiene tarjeta ni cache: lo que devuelve aquí es un banco
+// escrito a mano, el mismo para cualquier hash que tenga pinta de hash. Sirve
+// para lo que sirve el simulador —ver la maqueta de la pregunta, comprobar que
+// un enunciado largo se parte, que las opciones caben—, y no para comprobar
+// que el canal de contenido funciona, que eso se prueba contra el servidor.
+//
+// Va en el JSON de verdad, el mismo que valida el servidor, y no en un struct
+// de C: así el lector del núcleo se ejercita también desde aquí.
+static const char BANCO_FALSO[] =
+    "{\"bank_id\":\"falso\",\"nombre\":\"Banco de muestra\",\"preguntas\":["
+    "{\"question_id\":1,"
+    "\"enunciado\":\"¿Qué órgano constitucional ejerce la función legislativa del Estado?\","
+    "\"opciones\":[\"El Gobierno\",\"Las Cortes Generales\",\"El Consejo de Estado\","
+    "\"El Tribunal Constitucional\"],\"correcta\":1},"
+    "{\"question_id\":2,"
+    "\"enunciado\":\"¿Cuántos bits tiene una dirección IPv6?\","
+    "\"opciones\":[\"32\",\"64\",\"128\",\"256\"],\"correcta\":2},"
+    "{\"question_id\":3,"
+    "\"enunciado\":\"En el condicionamiento clásico, ¿cómo se llama la respuesta que "
+    "aparece ante el estímulo neutro una vez establecida la asociación?\","
+    "\"opciones\":[\"Respuesta incondicionada\",\"Respuesta condicionada\","
+    "\"Respuesta operante\",\"Respuesta de orientación\"],\"correcta\":1}"
+    "]}";
+
+static n0_err_t banco_bytes(n0_ctx_t *c, const char *hash64, const char **datos, size_t *n) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!hash64 || !hash64[0] || !datos) return N0_ERR_ARG;
+    *datos = BANCO_FALSO;
+    if (n) *n = sizeof(BANCO_FALSO) - 1;
+    return N0_OK;
+}
+
+static const char *banco_por_que(n0_ctx_t *c) {
+    (void)c;
+    return "en el simulador no hay cache de contenido";
+}
+
 const n0_servicios_t ALMACEN_FALSO = {
     .lista_abrir = lista_abrir,
     .lista_siguiente = lista_siguiente,
@@ -335,4 +375,6 @@ const n0_servicios_t ALMACEN_FALSO = {
     .wifi_info = wifi_info,
     .wifi_conectar = wifi_conectar,
     .wifi_ultimo = wifi_ultimo,
+    .banco_bytes = banco_bytes,
+    .banco_por_que = banco_por_que,
 };

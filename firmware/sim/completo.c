@@ -156,6 +156,10 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     sv.libros_texto = ALMACEN_FALSO.libros_texto;
     sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
     sv.libros_portada = ALMACEN_FALSO.libros_portada;
+    // Y un banco de preguntas de mentira, para poder recorrer la app de Test
+    // sin tarjeta ni servidor. Ver sim/almacen_falso.c.
+    sv.banco_bytes = ALMACEN_FALSO.banco_bytes;
+    sv.banco_por_que = ALMACEN_FALSO.banco_por_que;
     // El wifi de mentira, para que la pantalla que elige la red de casa se
     // pueda recorrer sin radio. Ver sim/almacen_falso.c.
     sv.wifi_estado = ALMACEN_FALSO.wifi_estado;

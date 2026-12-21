@@ -4,10 +4,10 @@
 // a derecha y de arriba abajo, así que el orden de esta tabla ES la posición
 // de cada icono en la pantalla principal.
 //
-//   Tests UNED   Compra     Tareas     Noticias
+//   Test         Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
 //
-// Cuatro existen —Tests UNED, Compra, Tareas y Ajustes, que es la app de
+// Cuatro existen —Test, Compra, Tareas y Ajustes, que es la app de
 // estado y diagnóstico—. Las otras cuatro son apps PREVISTAS: se abren, dicen
 // qué van a ser y dicen que todavía no están. Cuando una se escriba, lo único
 // que hay que tocar es su línea de aquí: ni la pantalla de inicio, ni el
@@ -88,6 +88,7 @@ int n0_registrar_apps(n0_lanzador_t *l) {
 void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tareas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_estado_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_tests_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_libros_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 
 // La app de libros no quiere un número de filas: quiere el RECTÁNGULO, porque
@@ -113,6 +114,8 @@ void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
         n0_tareas_fijar_fpp(&l->ctx[a], fpp);
     else if (app == &n0_app_estado)
         n0_estado_fijar_fpp(&l->ctx[a], fpp);
+    else if (app == &n0_app_tests)
+        n0_tests_fijar_fpp(&l->ctx[a], fpp);
 }
 
 // --- Mover la selección, igual en las tres listas ----------------------------

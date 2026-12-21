@@ -106,6 +106,10 @@ static n0_servicios_t componer(void) {
     sv.libros_texto = ALMACEN_FALSO.libros_texto;
     sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
     sv.libros_portada = ALMACEN_FALSO.libros_portada;
+    // Y un banco de preguntas de mentira, para poder recorrer la app de Test
+    // sin tarjeta ni servidor. Ver sim/almacen_falso.c.
+    sv.banco_bytes = ALMACEN_FALSO.banco_bytes;
+    sv.banco_por_que = ALMACEN_FALSO.banco_por_que;
     // El wifi de mentira, para que la pantalla que elige la red de casa se
     // pueda recorrer sin radio. Ver sim/almacen_falso.c.
     sv.wifi_estado = ALMACEN_FALSO.wifi_estado;
@@ -189,6 +193,34 @@ int guion_ejecutar(const char *dir) {
             }
         }
     }
+    // Bancos de preguntas (tipo 20) en las dos puertas: campo 2 el nombre,
+    // campo 3 la categoría y campo 1 el hash de su contenido. Van siempre, por
+    // lo mismo que los recordatorios: el guion tiene que poder recorrer la app
+    // de Test, y para eso hacen falta bancos en las DOS categorías, porque lo
+    // que se comprueba es justamente que cada puerta enseña los suyos.
+    //
+    // Los hashes son de mentira y da igual que lo sean: en el simulador
+    // banco_bytes devuelve el mismo banco de muestra para cualquier hash. Lo
+    // que de verdad tiene un hash detrás se prueba contra el servidor.
+    {
+        static const struct { const char *nombre, *categoria, *hash; } BANCOS[] = {
+            {"Constitucion, titulo I", "tai",
+             "1111111111111111111111111111111111111111111111111111111111111111"},
+            {"Redes, direccionamiento IP", "tai",
+             "2222222222222222222222222222222222222222222222222222222222222222"},
+            {"Psicologia del aprendizaje", "psicologia",
+             "3333333333333333333333333333333333333333333333333333333333333333"},
+        };
+        for (size_t i = 0; i < sizeof(BANCOS) / sizeof(BANCOS[0]); i++) {
+            n0_entidad_t e = n0_almacen_crear(&g_almacen, 20);
+            n0_almacen_fijar(&g_almacen, e, 20, 2, BANCOS[i].nombre,
+                             (uint16_t)strlen(BANCOS[i].nombre));
+            n0_almacen_fijar(&g_almacen, e, 20, 3, BANCOS[i].categoria,
+                             (uint16_t)strlen(BANCOS[i].categoria));
+            n0_almacen_fijar(&g_almacen, e, 20, 1, BANCOS[i].hash,
+                             (uint16_t)strlen(BANCOS[i].hash));
+        }
+    }
     // El simulador corre en un ordenador con reloj y con husos, así que SÍ
     // puede escribir la hora. El aparato todavía no, y por eso esto se instala
     // desde la plataforma y no vive dentro del almacén.
@@ -231,16 +263,24 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "11-tareas-baja"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "12-tareas-marca"},
         {NULL, 0, 0, 1, 0, "13-inicio"},
-        {"tests", 0, 0, 0, 0, "14-tests-bancos"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "15-tests-pregunta-1"},
-        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "16-tests-elige-b"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "17-tests-pregunta-2"},
-        {NULL, N0_ACT_SIGUIENTE, 2, 0, 0, "18-tests-elige-c"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "19-tests-pregunta-3"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "20-tests-resultado"},
-        {NULL, 0, 0, 1, 0, "21-inicio"},
-        {"estado", 0, 0, 0, 0, "22-estado"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "23-estado-sincroniza"},
+        // Test entra por su puerta: primero se elige asignatura y después el
+        // banco. La bajada de en medio es la que enseña que las dos puertas
+        // llevan a sitios distintos, que es la razón de que haya dos.
+        {"tests", 0, 0, 0, 0, "14-tests-puertas"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "15-tests-puerta-psicologia"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "16-tests-bancos-psicologia"},
+        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "17-tests-vuelve-a-puertas"},
+        {NULL, N0_ACT_IZQUIERDA, 1, 0, 0, "18-tests-puerta-tai"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "19-tests-bancos-tai"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "20-tests-pregunta-1"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "21-tests-elige-b"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "22-tests-pregunta-2"},
+        {NULL, N0_ACT_SIGUIENTE, 2, 0, 0, "23-tests-elige-c"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "24-tests-pregunta-3"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "25-tests-resultado"},
+        {NULL, 0, 0, 1, 0, "26-inicio"},
+        {"estado", 0, 0, 0, 0, "27-estado"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-estado-sincroniza"},
         // El wifi. Seis bajadas desde «Batería» hasta la fila de Wifi, que es
         // la séptima: cuatro de información, sincronizar y calibrar.
         //
@@ -249,18 +289,18 @@ int guion_ejecutar(const char *dir) {
         // entregar el mismo evento; aquí no hay bucle, así que el evento
         // siguiente hace de ese segundo reparto. Que el guion tenga que
         // hacerlo a mano es justo lo que enseña dónde está la costura.
-        {NULL, N0_ACT_DERECHA, 6, 0, 0, "24-estado-fila-wifi"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "25-wifi-buscando"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "26-wifi-redes"},
-        {NULL, N0_ACT_DERECHA, 1, 0, 0, "27-wifi-otra-red"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-wifi-clave"},
-        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "29-wifi-vuelve"},
-        {NULL, 0, 0, 1, 0, "30-inicio"},
-        {"libros", 0, 0, 0, 0, "31-libros-estanteria"},
-        {NULL, N0_ACT_DERECHA, 1, 0, 0, "32-libros-baja"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "33-libros-leyendo"},
-        {NULL, N0_ACT_DERECHA, 1, 0, 0, "34-libros-pagina-2"},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, "35-libros-cierra"},
+        {NULL, N0_ACT_DERECHA, 6, 0, 0, "29-estado-fila-wifi"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "30-wifi-buscando"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "31-wifi-redes"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "32-wifi-otra-red"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "33-wifi-clave"},
+        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "34-wifi-vuelve"},
+        {NULL, 0, 0, 1, 0, "35-inicio"},
+        {"libros", 0, 0, 0, 0, "36-libros-estanteria"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "37-libros-baja"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "38-libros-leyendo"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "39-libros-pagina-2"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "40-libros-cierra"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 

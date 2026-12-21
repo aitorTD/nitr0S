@@ -1705,6 +1705,199 @@ static void test_tareas_no_ensena_la_compra(void) {
 // El estado vacío de Tareas nombra los DOS sitios desde los que se escriben,
 // porque los dos existen y porque un estado vacío que no dice qué hacer es
 // justo lo que el núcleo rechaza.
+// --- La app Test y sus dos puertas ------------------------------------------
+//
+// Lo que se comprueba aquí es que la app NO mezcla las dos cosas que se
+// repasan. Es la misma propiedad que en Tareas y Compra y se comprueba por lo
+// mismo: el filtro lo hace el almacén, pero una app puede pedirle el conjunto
+// equivocado, y eso no se ve hasta tener los test de la carrera dentro de las
+// oposiciones en la pantalla.
+//
+// Y se comprueba el camino entero —puerta, banco, pregunta, nota— porque cada
+// escalón depende de datos que vienen de un sitio distinto: la puerta del
+// conjunto, el banco del registro, la pregunta del canal de contenido.
+static const char BANCO_DE_PRUEBA[] =
+    "{\"nombre\":\"Prueba\",\"preguntas\":["
+    "{\"question_id\":1,\"enunciado\":\"Cuantos titulos tiene la Constitucion\","
+    "\"opciones\":[\"Nueve\",\"Diez\",\"Once\"],\"correcta\":1},"
+    "{\"question_id\":2,\"enunciado\":\"Cuantos bits tiene una direccion IPv6\","
+    "\"opciones\":[\"32\",\"64\",\"128\"],\"correcta\":2}"
+    "]}";
+
+static n0_err_t banco_bytes_de_prueba(n0_ctx_t *c, const char *hash64, const char **datos,
+                                      size_t *n) {
+    (void)c;
+    // El hash que no empieza por 'a' no está bajado: hace falta un banco de
+    // cada clase para comprobar que la fila sin contenido se distingue y no se
+    // puede abrir.
+    if (!hash64 || hash64[0] != 'a') return N0_ERR_NO_ENCONTRADO;
+    *datos = BANCO_DE_PRUEBA;
+    if (n) *n = sizeof(BANCO_DE_PRUEBA) - 1;
+    return N0_OK;
+}
+
+static void accion_de_prueba(n0_lanzador_t *l, n0_accion_t a) {
+    n0_evento_t ev = {N0_EV_ACCION, (uint8_t)a, 0, 0};
+    n0_evento(l, &ev);
+}
+
+static void poner_banco(n0_almacen_t *al, const char *nombre, const char *categoria,
+                        const char *hash) {
+    n0_entidad_t e = n0_almacen_crear(al, 20);
+    n0_almacen_fijar(al, e, 20, 2, nombre, (uint16_t)strlen(nombre));
+    n0_almacen_fijar(al, e, 20, 3, categoria, (uint16_t)strlen(categoria));
+    n0_almacen_fijar(al, e, 20, 1, hash, (uint16_t)strlen(hash));
+}
+
+static void test_test_entra_por_dos_puertas(void) {
+    static uint8_t log[16384], valores[16384];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+
+    static const char H_TAI[] =
+        "aaaa111111111111111111111111111111111111111111111111111111111111";
+    static const char H_SIN[] =
+        "bbbb222222222222222222222222222222222222222222222222222222222222";
+    static const char H_PSI[] =
+        "aaaa333333333333333333333333333333333333333333333333333333333333";
+    poner_banco(&al, "Constitucion", "tai", H_TAI);
+    poner_banco(&al, "Redes", "tai", H_SIN);
+    poner_banco(&al, "Aprendizaje", "psicologia", H_PSI);
+
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.banco_bytes = banco_bytes_de_prueba;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+
+    n0_err_t e = n0_abrir(&l, "tests", true);
+    COMPRUEBA(e == N0_OK, "abrir Test dio %s", n0_err_codigo(e));
+    pintar_la_de_arriba(&l);
+    const n0_vista_t *v = n0_ultima_vista();
+    COMPRUEBA(!v->desbordado, "la vista de las puertas se desbordo");
+
+    // 1. LA PRIMERA PANTALLA SON LAS DOS PUERTAS, con cuántos bancos hay
+    // detrás de cada una: ese número es lo que decide por dónde entrar, así
+    // que tiene que estar antes de entrar y no una pantalla más adentro.
+    const n0_nodo_t *tai = fila_con_texto(v, "Test TAI");
+    const n0_nodo_t *psi = fila_con_texto(v, "Test Psicología");
+    COMPRUEBA(tai != NULL, "falta la puerta de Test TAI");
+    COMPRUEBA(psi != NULL, "falta la puerta de Test Psicología");
+    COMPRUEBA(tai && tai->b && strcmp(tai->b, "2 bancos") == 0,
+              "TAI tenia que decir «2 bancos», dice «%s»", tai && tai->b ? tai->b : "(nada)");
+    COMPRUEBA(psi && psi->b && strcmp(psi->b, "1 banco") == 0,
+              "Psicología tenia que decir «1 banco», dice «%s»",
+              psi && psi->b ? psi->b : "(nada)");
+    // Ningún banco se enseña todavía: esta pantalla es de materias.
+    COMPRUEBA(fila_con_texto(v, "Constitucion") == NULL,
+              "la pantalla de puertas esta ensenando bancos");
+
+    // 2. POR LA PUERTA DE TAI SOLO SALEN LOS DE TAI.
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    COMPRUEBA(fila_con_texto(v, "Constitucion") != NULL, "falta el banco de TAI");
+    COMPRUEBA(fila_con_texto(v, "Redes") != NULL, "falta el segundo banco de TAI");
+    COMPRUEBA(fila_con_texto(v, "Aprendizaje") == NULL,
+              "Test TAI esta ensenando los bancos de Psicología");
+
+    // Y se distingue lo que está bajado de lo que no, que no es lo mismo:
+    // uno se abre y el otro hay que sincronizarlo.
+    const n0_nodo_t *con = fila_con_texto(v, "Constitucion");
+    const n0_nodo_t *sin = fila_con_texto(v, "Redes");
+    COMPRUEBA(con && con->b && strcmp(con->b, "2 preguntas") == 0,
+              "el banco bajado tenia que decir cuantas preguntas trae, dice «%s»",
+              con && con->b ? con->b : "(nada)");
+    COMPRUEBA(sin && sin->b && strcmp(sin->b, "sin bajar") == 0,
+              "el banco sin contenido tenia que decirlo, dice «%s»",
+              sin && sin->b ? sin->b : "(nada)");
+    COMPRUEBA(sin && sin->marca == N0_MARCA_SIN_ENTREGAR,
+              "el banco sin bajar tenia que llevar la marca de «aun no esta aqui»");
+
+    // 3. MANTENER ATRÁS SUBE UN NIVEL Y NO CIERRA LA APP. Es lo que hace que
+    // equivocarse de materia cueste una pulsacion y no salir y volver a
+    // entrar, y solo funciona si la app le pide esa tecla al shell.
+    accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    COMPRUEBA(fila_con_texto(v, "Test Psicología") != NULL,
+              "mantener atras tenia que volver a las puertas, no cerrar la app");
+
+    // 4. LA OTRA PUERTA, Y UNA SESIÓN ENTERA.
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    COMPRUEBA(fila_con_texto(v, "Aprendizaje") != NULL, "falta el banco de Psicología");
+    COMPRUEBA(fila_con_texto(v, "Constitucion") == NULL,
+              "Test Psicología esta ensenando los bancos de TAI");
+
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    const n0_nodo_t *pregunta = NULL;
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_PREGUNTA) pregunta = &v->nodos[i];
+    COMPRUEBA(pregunta != NULL, "no salio la pregunta");
+    COMPRUEBA(pregunta && pregunta->a &&
+                  strcmp(pregunta->a, "Cuantos titulos tiene la Constitucion") == 0,
+              "el enunciado no viene del banco: «%s»",
+              pregunta && pregunta->a ? pregunta->a : "(nada)");
+    COMPRUEBA(fila_con_texto(v, "Once") != NULL, "falta una opcion del banco");
+
+    // Se contesta bien la primera (la «b», indice 1) y mal la segunda.
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    const n0_nodo_t *nota = fila_con_texto(v, "Nota");
+    COMPRUEBA(fila_con_texto(v, "Aciertos") != NULL, "no salio la pantalla de resultado");
+    COMPRUEBA(nota && nota->b && strcmp(nota->b, "50%") == 0,
+              "una de dos tenia que ser el 50%%, dice «%s»", nota && nota->b ? nota->b : "(nada)");
+
+    n0_cerrar(&l);
+}
+
+// El rótulo de una lista lo pinta TAMBIÉN el aparato, no solo el móvil.
+//
+// Las apps llevaban declarándolo desde que se arregló lo de «Artículos»
+// escrito a mano en el armazón, y el renderizador del aparato lo tiraba: la
+// pantalla de inicio encabezaba sus bloques con un cuadradito y una palabra en
+// versalitas y las de las apps no encabezaban nada. Esto fija que se pinta,
+// comprobando los PÍXELES y no el árbol: lo que estaba mal no era el dato, que
+// ya llegaba, era que nadie lo dibujaba.
+static void test_una_lista_pinta_su_rotulo(void) {
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    n0_lienzo_t lz;
+    n0_vista_t v;
+
+    // La misma lista dos veces, con rótulo y sin él. Si el rótulo se pinta,
+    // la de arriba tiene tinta donde la otra no la tiene.
+    long con = 0, sin = 0;
+    for (int paso = 0; paso < 2; paso++) {
+        n0_vista_init(&v);
+        int16_t p = n0_pantalla(&v, "Prueba");
+        int16_t l = n0_lista(&v, p, 0, 0, 1, N0_LISTA_ABRE);
+        if (paso == 0) n0_lista_rotulo(&v, l, "BANCOS");
+        n0_fila(&v, l, "Una fila", NULL, N0_MARCA_NINGUNA);
+        int16_t b = n0_barra(&v, p);
+        n0_accion(&v, b, N0_ACT_ATRAS, "Atrás");
+        n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        COMPRUEBA(n0_render(&lz, &v, n0_maquetas[0]) == N0_VISTA_OK,
+                  "la lista con rotulo no se pudo pintar");
+        long tinta = 0;
+        for (size_t i = 0; i < sizeof(bits); i++)
+            for (int k = 0; k < 8; k++)
+                if (bits[i] & (1u << k)) tinta++;
+        if (paso == 0) con = tinta; else sin = tinta;
+    }
+    COMPRUEBA(con > sin, "el rotulo de la lista no se pinto: %ld puntos con el y %ld sin el",
+              con, sin);
+}
+
 static void test_tareas_vacia_dice_que_hacer(void) {
     static uint8_t log[4096], valores[4096];
     static n0_almacen_t al;
@@ -2987,6 +3180,8 @@ int main(void) {
     test_una_app_prevista_se_abre_y_lo_dice();
     test_tareas_no_ensena_la_compra();
     test_los_bancos_salen_por_su_puerta();
+    test_test_entra_por_dos_puertas();
+    test_una_lista_pinta_su_rotulo();
     test_el_lector_del_banco_lee_un_banco();
     test_el_lector_del_banco_entiende_los_escapes();
     test_una_llave_en_el_enunciado_no_descuadra_el_banco();

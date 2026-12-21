@@ -1,4 +1,4 @@
-// App Tests con repetición espaciada.
+// App Test: las oposiciones y la carrera, por puertas separadas.
 //
 // Decisiones ya cerradas que se ven aquí:
 //  T1: el registro guarda CUATRO niveles, pero la interfaz de v1 ofrece dos.
@@ -6,76 +6,241 @@
 //      grade_source = derivada.
 //  T2: v1 lleva los dos modos y el principal es el EXAMEN: contestas un
 //      bloque y la nota sale al final.
+//
+// POR QUÉ DOS PUERTAS Y NO UNA LISTA CON TODO.
+//
+// Lo que se repasa son dos cosas que no se mezclan: el temario de las
+// oposiciones al cuerpo de Técnicos Auxiliares de Informática y las
+// asignaturas de la carrera de Psicología. No es una etiqueta para filtrar:
+// son dos sesiones de estudio distintas, en dos momentos distintos del día, y
+// una sola lista obligaría a esquivar la mitad de las filas cada vez. La
+// separación la hace EL ALMACÉN, con un conjunto de datos por categoría
+// (1003 y 1004), y no esta app: una app que se olvide de filtrar enseña los de
+// la carrera dentro de las oposiciones y nadie se entera hasta verlo.
+//
+// DE DÓNDE SALEN LAS PREGUNTAS. De dos sitios, y hacen falta los dos. El
+// PUNTERO de cada banco —su nombre y el resumen SHA-256 de sus preguntas—
+// llega por el registro de operaciones, como cualquier otra entidad. Los
+// BYTES llegan por el canal de contenido y los guarda la plataforma en la
+// tarjeta; esta app los pide con banco_bytes y los entiende con nucleo/banco.c.
+// Lo que todavía no se ha bajado se dice en la fila en vez de abrirse vacío.
+#include "registro.h"
 #include <stdio.h>
 #include <string.h>
 
 #include "../nucleo/app.h"
+#include "../nucleo/banco.h"
 #include "../nucleo/render.h"
 
-#define MAX_PREGUNTAS 16
-#define MAX_OPCIONES 4
+// Los dos conjuntos de datos, uno por puerta. El número es el mismo que usa el
+// almacén y que usa la consola al publicar: cambiarlo aquí sin cambiarlo allí
+// deja la pantalla vacía sin decir por qué.
+#define DS_TAI 1003u
+#define DS_PSICOLOGIA 1004u
+
+// Tope de bancos que se enseñan de una puerta. Doce son tres pantallas y más
+// temas de los que nadie lleva abiertos a la vez; el tope está para que la
+// arena de la app no dependa de cuántos bancos publique la consola.
+#define MAX_BANCOS 12
+#define MAX_NOMBRE 40
+#define MAX_PREGUNTAS 32
+
+typedef enum {
+    VISTA_PUERTAS = 0,  // «Test TAI» o «Test Psicología»
+    VISTA_BANCOS,       // los bancos de la puerta elegida
+    VISTA_SESION,       // una pregunta
+    VISTA_RESULTADO,
+} vista_t;
 
 typedef struct {
-    const char *enunciado;
-    const char *opciones[MAX_OPCIONES];
-    int n_opciones;
-    int correcta;
-} pregunta_t;
-
-typedef enum { VISTA_BANCOS = 0, VISTA_SESION, VISTA_RESULTADO } vista_t;
+    char nombre[MAX_NOMBRE];
+    char hash[65];
+    bool bajado;
+    int16_t preguntas;  // -1 si aún no se sabe
+} banco_t;
 
 typedef struct {
     vista_t vista;
+    int16_t puerta;      // 0 = TAI, 1 = Psicología
+    int16_t sel_puerta;
     int16_t sel_banco;
+    int16_t pagina;
+    int16_t fpp;
+    int16_t n_bancos;
+    banco_t bancos[MAX_BANCOS];
+    // Cuántos bancos tiene CADA puerta, para poder decirlo en la primera
+    // pantalla sin entrar. Se cuentan las dos aunque solo se liste una.
+    int16_t n_puerta[2];
+
+    // La sesión en marcha.
     int16_t i;        // pregunta actual
     int16_t sel_op;   // opción marcada
     int16_t n;        // preguntas de la sesión
     int16_t aciertos;
     int8_t respuestas[MAX_PREGUNTAS];
-    const pregunta_t *preguntas;
+    // La pregunta que se está pintando, leída del buffer en cada repintado.
+    // Se guarda entera y no un puntero al JSON porque el buffer es DE LA
+    // PLATAFORMA y vale hasta la llamada siguiente: pintar desde él sería
+    // pintar desde memoria que ya puede ser de otro banco.
+    n0_banco_pregunta_t p;
+    bool hay_p;
 } estado_t;
 
-// Banco de muestra. El de verdad llega por el canal de contenido (clase C1):
-// los bancos son del servidor y el aparato los cachea.
-static const pregunta_t BANCO[] = {
-    {"¿Cuál es la vida media de eliminación de la amoxicilina?",
-     {"1 hora", "1,5 horas", "6 horas", "12 horas"}, 4, 1},
-    {"¿Qué enzima inhibe de forma irreversible el ácido acetilsalicílico?",
-     {"COX-1", "COX-2", "Las dos", "Ninguna"}, 4, 2},
-    {"¿Por qué vía se elimina principalmente el litio?",
-     {"Hepática", "Renal", "Biliar", "Pulmonar"}, 4, 1},
-};
-#define N_BANCO ((int16_t)(sizeof(BANCO) / sizeof(BANCO[0])))
-
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
+
+static uint32_t ds_de(int16_t puerta) { return puerta == 1 ? DS_PSICOLOGIA : DS_TAI; }
+
+static const char *rotulo_puerta(int16_t puerta) {
+    return puerta == 1 ? "Test Psicología" : "Test TAI";
+}
+
+// --- Leer el almacén ---------------------------------------------------------
+
+// Cuántos bancos hay en cada puerta. Se recorre sin copiar nada: lo único que
+// hace falta en la primera pantalla es el número.
+static void contar_puertas(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    for (int16_t pu = 0; pu < 2; pu++) {
+        e->n_puerta[pu] = 0;
+        if (!c->sv->lista_abrir) continue;
+        void *it = NULL;
+        if (c->sv->lista_abrir(c, ds_de(pu), &it) != N0_OK) continue;
+        for (;;) {
+            const char *t = NULL, *h = NULL;
+            n0_id_t id = {0, 0};
+            uint8_t m = 0;
+            if (c->sv->lista_siguiente(c, it, &t, &h, &id, &m) != N0_OK) break;
+            e->n_puerta[pu]++;
+        }
+        c->sv->lista_cerrar(c, it);
+    }
+}
+
+// Los bancos de la puerta abierta, con su nombre y su hash copiados a la
+// arena: el almacén reutiliza su buffer en cada llamada.
+//
+// Se mira TAMBIÉN si el contenido está bajado, y se mira aquí y no al pintar:
+// preguntarlo en cada repintado sería abrir un fichero de la tarjeta cuatro
+// veces por segundo, y el repintado tiene presupuesto.
+static n0_err_t releer(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    e->n_bancos = 0;
+    if (!c->sv->lista_abrir) return N0_ERR_SIN_CAP;
+    void *it = NULL;
+    n0_err_t r = c->sv->lista_abrir(c, ds_de(e->puerta), &it);
+    if (r != N0_OK) return r;
+    for (;;) {
+        const char *t = NULL, *h = NULL;
+        n0_id_t id = {0, 0};
+        uint8_t m = 0;
+        if (c->sv->lista_siguiente(c, it, &t, &h, &id, &m) != N0_OK) break;
+        if (e->n_bancos >= MAX_BANCOS) continue;
+        banco_t *b = &e->bancos[e->n_bancos];
+        snprintf(b->nombre, sizeof(b->nombre), "%s", t ? t : "(sin nombre)");
+        snprintf(b->hash, sizeof(b->hash), "%s", h ? h : "");
+        b->bajado = false;
+        b->preguntas = -1;
+        if (c->sv->banco_bytes && b->hash[0]) {
+            const char *datos = NULL;
+            size_t n = 0;
+            if (c->sv->banco_bytes(c, b->hash, &datos, &n) == N0_OK && datos) {
+                b->bajado = true;
+                b->preguntas = (int16_t)n0_banco_cuantas(datos, n);
+            }
+        }
+        e->n_bancos++;
+    }
+    c->sv->lista_cerrar(c, it);
+    if (e->sel_banco >= e->n_bancos) e->sel_banco = (int16_t)(e->n_bancos > 0 ? e->n_bancos - 1 : 0);
+    contar_puertas(c);
+    return N0_OK;
+}
+
+// Cargar la pregunta `e->i` del banco elegido en `e->p`. Vuelve a pedir el
+// buffer cada vez a propósito: entre una pregunta y la siguiente puede haber
+// pasado cualquier cosa con la tarjeta, y leer de un puntero viejo sería leer
+// de donde ya no hay nada.
+static void cargar_pregunta(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    e->hay_p = false;
+    if (e->sel_banco < 0 || e->sel_banco >= e->n_bancos) return;
+    if (!c->sv->banco_bytes) return;
+    const char *datos = NULL;
+    size_t n = 0;
+    if (c->sv->banco_bytes(c, e->bancos[e->sel_banco].hash, &datos, &n) != N0_OK) return;
+    if (!datos) return;
+    e->hay_p = n0_banco_pregunta(datos, n, e->i, &e->p);
+}
+
+// --- El ciclo de vida de la app ----------------------------------------------
 
 static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
     estado_t *e = est(c);
-    e->vista = VISTA_BANCOS;
-    e->preguntas = BANCO;
-    e->n = N_BANCO;
+    memset(e, 0, sizeof(*e));
+    e->vista = VISTA_PUERTAS;
+    e->fpp = 6;
     memset(e->respuestas, -1, sizeof(e->respuestas));
+    contar_puertas(c);
     return N0_OK;
 }
 
-static void empezar_sesion(estado_t *e) {
+void n0_tests_fijar_fpp(n0_ctx_t *c, int16_t fpp) {
+    if (!c || !c->estado || fpp <= 0) return;
+    est(c)->fpp = fpp;
+}
+
+static n0_err_t cambiaron_datos(n0_ctx_t *c, uint32_t ds) {
+    estado_t *e = est(c);
+    if (ds != DS_TAI && ds != DS_PSICOLOGIA) return N0_OK;
+    // Fuera de la lista de bancos solo se actualizan los contadores: recargar
+    // la lista mientras alguien está contestando le cambiaría el banco debajo.
+    if (e->vista == VISTA_BANCOS) releer(c);
+    else contar_puertas(c);
+    return N0_OK;
+}
+
+static void empezar_sesion(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    const banco_t *b = &e->bancos[e->sel_banco];
+    int16_t total = b->preguntas > 0 ? b->preguntas : 0;
+    if (total > MAX_PREGUNTAS) total = MAX_PREGUNTAS;
+    if (total <= 0) return;  // sin preguntas no hay sesión que empezar
     e->vista = VISTA_SESION;
     e->i = 0;
     e->sel_op = 0;
     e->aciertos = 0;
+    e->n = total;
     memset(e->respuestas, -1, sizeof(e->respuestas));
+    cargar_pregunta(c);
+}
+
+// MANTENER ATRÁS SUBE UN NIVEL DENTRO DE LA APP, y por eso hay que pedírsela
+// al shell. Atrás corta es la salida y el shell la maneja antes que nadie —
+// «siempre hay vuelta atrás» no puede depender de que cada app se acuerde—,
+// así que una app con pantallas dentro necesita OTRA acción, no secuestrar
+// esa. Ver retiene_atras en app.h.
+//
+// En las puertas NO se retiene: allí subir un nivel es salir de la app, que es
+// justo lo que el shell ya hace. Retenerla también allí dejaría la app sin
+// salida por ese botón y obligaría a pulsar dos veces para lo mismo.
+static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
+    estado_t *e = est(c);
+    if (a != N0_ACT_ATRAS_LARGO) return false;
+    return e->vista != VISTA_PUERTAS;
 }
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_FILA) {
-        if (e->vista == VISTA_BANCOS) {
-            if ((int)ev->arg < 2) e->sel_banco = (int16_t)ev->arg;
-        } else if (e->vista == VISTA_SESION) {
-            if ((int)ev->arg < e->preguntas[e->i].n_opciones) e->sel_op = (int16_t)ev->arg;
+        if (e->vista == VISTA_PUERTAS) {
+            if ((int)ev->arg < 2) e->sel_puerta = (int16_t)ev->arg;
+        } else if (e->vista == VISTA_BANCOS) {
+            if ((int)ev->arg < e->n_bancos) e->sel_banco = (int16_t)ev->arg;
+        } else if (e->vista == VISTA_SESION && e->hay_p) {
+            if ((int)ev->arg < e->p.n_opciones) e->sel_op = (int16_t)ev->arg;
         }
         return N0_OK;
     }
@@ -83,82 +248,203 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
 
     switch (e->vista) {
+        case VISTA_PUERTAS:
+            e->sel_puerta = n0_mover_sel(e->sel_puerta, 2, 2, ev->accion, paso);
+            if (ev->accion == N0_ACT_ELEGIR) {
+                e->puerta = e->sel_puerta;
+                e->sel_banco = 0;
+                e->pagina = 0;
+                e->vista = VISTA_BANCOS;
+                releer(c);
+            }
+            break;
+
         case VISTA_BANCOS:
-            if (ev->accion == N0_ACT_DERECHA) e->sel_banco = (int16_t)((e->sel_banco + paso) % 2);
-            if (ev->accion == N0_ACT_IZQUIERDA) e->sel_banco = (int16_t)((e->sel_banco + 2 - paso % 2) % 2);
-            if (ev->accion == N0_ACT_ELEGIR) empezar_sesion(e);
+            e->sel_banco = n0_mover_sel(e->sel_banco, e->n_bancos, e->fpp, ev->accion, paso);
+            if (ev->accion == N0_ACT_ELEGIR && e->n_bancos > 0 &&
+                e->bancos[e->sel_banco].bajado)
+                empezar_sesion(c);
+            // Volver a elegir asignatura es navegación INTERNA de la app, así
+            // que va en una acción propia y no en «atrás»: atrás es del shell
+            // y sale de la app entera, que no es lo que quiere quien se ha
+            // equivocado de puerta.
+            if (ev->accion == N0_ACT_ATRAS_LARGO) {
+                e->vista = VISTA_PUERTAS;
+                e->sel_puerta = e->puerta;
+            }
             break;
 
         case VISTA_SESION: {
-            const pregunta_t *p = &e->preguntas[e->i];
-            if (ev->accion == N0_ACT_DERECHA)
-                e->sel_op = (int16_t)((e->sel_op + paso) % p->n_opciones);
-            if (ev->accion == N0_ACT_IZQUIERDA)
-                e->sel_op = (int16_t)((e->sel_op + p->n_opciones - paso % p->n_opciones) % p->n_opciones);
+            if (ev->accion == N0_ACT_ATRAS_LARGO) {
+                e->vista = VISTA_BANCOS;
+                break;
+            }
+            if (!e->hay_p) {
+                if (ev->accion == N0_ACT_ELEGIR) e->vista = VISTA_BANCOS;
+                break;
+            }
+            int16_t nop = e->p.n_opciones > 0 ? e->p.n_opciones : 1;
+            // Una página de UNA fila. En una lista larga las teclas del canto
+            // dan el salto grande, pero aquí no hay nada grande que saltar:
+            // son cuatro opciones en una pantalla, y un «salto de página» de
+            // cuatro filas manda siempre a la última, que es lo que pasaba.
+            // Con todas las teclas moviendo una opción, cualquiera de las
+            // cuatro recorre las respuestas y ninguna hace algo raro.
+            e->sel_op = n0_mover_sel(e->sel_op, nop, 1, ev->accion, paso);
             if (ev->accion == N0_ACT_ELEGIR) {
                 // Modo examen: se guarda la respuesta y NO se corrige ahora.
                 // La nota sale al final, y de ahí se deriva la valoración.
-                e->respuestas[e->i] = (int8_t)e->sel_op;
-                if (e->sel_op == p->correcta) e->aciertos++;
+                if (e->i < MAX_PREGUNTAS) e->respuestas[e->i] = (int8_t)e->sel_op;
+                if (e->p.correcta >= 0 && e->sel_op == e->p.correcta) e->aciertos++;
                 e->i++;
                 e->sel_op = 0;
                 if (e->i >= e->n) e->vista = VISTA_RESULTADO;
+                else cargar_pregunta(c);
             }
             break;
         }
 
         case VISTA_RESULTADO:
-            // Volver a la lista de bancos es navegación INTERNA de la app, así
-            // que va en «elegir», no en «atrás»: atrás es del shell.
-            if (ev->accion == N0_ACT_ELEGIR) e->vista = VISTA_BANCOS;
+            if (ev->accion == N0_ACT_ELEGIR || ev->accion == N0_ACT_ATRAS_LARGO) {
+                e->vista = VISTA_BANCOS;
+                releer(c);
+            }
             break;
     }
     return N0_OK;
 }
 
+// --- Pintar ------------------------------------------------------------------
+//
+// LAS CUATRO PANTALLAS SE PARECEN A LA DE INICIO, a propósito.
+//
+// El aparato tiene un estilo y no son cuatro: una cabecera con el nombre de
+// dónde estás, un rótulo en versalitas con el contador de lo que hay debajo a
+// la derecha, y una barra abajo que dice qué hace cada botón. La pantalla de
+// inicio es eso mismo —«APLICACIONES», «RECORDATORIOS»— y estas lo son ahora
+// también. Antes la lista de bancos no llevaba rótulo y el resultado era una
+// lista de dos filas sueltas sin encabezar: dos pantallas que no se parecían
+// a ninguna otra del aparato.
+//
+// El contador va en el rótulo y no en el título porque el título dice DÓNDE
+// estás y el contador dice CUÁNTO hay, y mezclarlos obliga a leer el título
+// entero para saber si hay algo.
+
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    static char sub[2][40];
+    static char sub[MAX_BANCOS][24];
+    static char titulo[48];
+
+    if (e->vista == VISTA_PUERTAS) {
+        int16_t p = n0_pantalla(v, "Test");
+        int16_t l = n0_lista(v, p, e->sel_puerta, 0, 1, N0_LISTA_ABRE);
+        n0_lista_rotulo(v, l, "QUÉ SE REPASA");
+        for (int16_t pu = 0; pu < 2; pu++) {
+            // Cuántos bancos hay detrás de cada puerta. Es el dato que decide
+            // por cuál entrar, así que va en la fila y no una pantalla más
+            // adentro. Cero se dice con palabras: un «0» a la derecha se lee
+            // como un contador roto.
+            if (e->n_puerta[pu] == 0) snprintf(sub[pu], sizeof(sub[pu]), "sin bancos");
+            else if (e->n_puerta[pu] == 1) snprintf(sub[pu], sizeof(sub[pu]), "1 banco");
+            else snprintf(sub[pu], sizeof(sub[pu]), "%d bancos", e->n_puerta[pu]);
+            n0_fila(v, l, rotulo_puerta(pu), sub[pu],
+                    e->n_puerta[pu] > 0 ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA);
+        }
+        int16_t b = n0_barra(v, p);
+        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+        n0_accion(v, b, N0_ACT_ELEGIR, "Entrar");
+        n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+        return N0_OK;
+    }
 
     if (e->vista == VISTA_BANCOS) {
-        int16_t p = n0_pantalla(v, "Tests");
-        int16_t l = n0_lista(v, p, e->sel_banco, 0, 1, N0_LISTA_ABRE);
-        snprintf(sub[0], sizeof(sub[0]), "%d vencidas", N_BANCO);
-        n0_fila(v, l, "Farmacología, tema 3", sub[0], N0_MARCA_VENCIDO);
-        n0_fila(v, l, "Anatomía, miembro superior", "al día", N0_MARCA_NINGUNA);
+        int16_t p = n0_pantalla(v, rotulo_puerta(e->puerta));
+        if (e->n_bancos == 0) {
+            // HUECO MARCADO, y la causa de ESTE hueco y no una genérica.
+            // «No hay bancos» y «hay bancos pero no se han bajado» se arreglan
+            // en sitios distintos: uno en la consola, el otro sincronizando.
+            n0_vacio(v, p, "Aquí no hay bancos todavía.",
+                     "Publica preguntas en el panel y sincroniza.");
+            int16_t b0 = n0_barra(v, p);
+            n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
+            n0_accion(v, b0, N0_ACT_ATRAS_LARGO, "Materia");
+            return N0_OK;
+        }
+        int16_t fpp = e->fpp > 0 ? e->fpp : 1;
+        int16_t paginas = (int16_t)((e->n_bancos + fpp - 1) / fpp);
+        int16_t pagina = (int16_t)(e->sel_banco / fpp);
+        int16_t l = n0_lista(v, p, e->sel_banco, pagina, paginas, N0_LISTA_ABRE);
+        n0_lista_rotulo(v, l, "BANCOS");
+        for (int16_t i = 0; i < e->n_bancos; i++) {
+            const banco_t *b = &e->bancos[i];
+            if (!b->bajado)
+                snprintf(sub[i], sizeof(sub[i]), "sin bajar");
+            else if (b->preguntas <= 0)
+                snprintf(sub[i], sizeof(sub[i]), "vacío");
+            else
+                snprintf(sub[i], sizeof(sub[i]), "%d preguntas", b->preguntas);
+            // La marca dice de un vistazo si se puede abrir: pendiente es
+            // «listo para repasar» y sin entregar es «aún no está aquí».
+            n0_fila(v, l, b->nombre, sub[i],
+                    b->bajado ? (b->preguntas > 0 ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA)
+                              : N0_MARCA_SIN_ENTREGAR);
+        }
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
         n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
         n0_accion(v, b, N0_ACT_ELEGIR, "Empezar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+        n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Materia");
         return N0_OK;
     }
 
     if (e->vista == VISTA_SESION) {
-        const pregunta_t *q = &e->preguntas[e->i];
-        static char titulo[32];
+        if (!e->hay_p) {
+            int16_t p = n0_pantalla(v, rotulo_puerta(e->puerta));
+            const char *por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : NULL;
+            n0_error(v, p, "TST-01", "Este banco no se pudo leer.",
+                     por_que && por_que[0] ? por_que : "Sincroniza y vuelve a entrar.");
+            int16_t b = n0_barra(v, p);
+            n0_accion(v, b, N0_ACT_ELEGIR, "Volver");
+            n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+            return N0_OK;
+        }
+        // El título dice por dónde se va, que es lo que se mira entre pregunta
+        // y pregunta; el nombre del banco ya se eligió y ocuparía el sitio del
+        // único dato que cambia.
         snprintf(titulo, sizeof(titulo), "Pregunta %d de %d", e->i + 1, e->n);
         int16_t p = n0_pantalla(v, titulo);
-        int16_t pr = n0_pregunta(v, p, q->enunciado, e->sel_op);
-        for (int i = 0; i < q->n_opciones; i++)
-            n0_fila(v, pr, q->opciones[i], NULL, N0_MARCA_NINGUNA);
+        int16_t pr = n0_pregunta(v, p, e->p.enunciado, e->sel_op);
+        for (int i = 0; i < e->p.n_opciones; i++)
+            n0_fila(v, pr, e->p.opciones[i], NULL, N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
         n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
         n0_accion(v, b, N0_ACT_ELEGIR, "Responder");
         n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
+        n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Bancos");
         return N0_OK;
     }
 
-    int16_t p = n0_pantalla(v, "Resultado");
+    snprintf(titulo, sizeof(titulo), "%s · resultado", rotulo_puerta(e->puerta));
+    int16_t p = n0_pantalla(v, titulo);
     int16_t l = n0_lista(v, p, -1, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "CÓMO HA IDO");
     snprintf(sub[0], sizeof(sub[0]), "%d de %d", e->aciertos, e->n);
     n0_fila(v, l, "Aciertos", sub[0], N0_MARCA_NINGUNA);
     snprintf(sub[1], sizeof(sub[1]), "%d%%", e->n > 0 ? (100 * e->aciertos) / e->n : 0);
     n0_fila(v, l, "Nota", sub[1], N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Repasos registrados", "se suben al sincronizar", N0_MARCA_SIN_ENTREGAR);
+    n0_fila(v, l, e->bancos[e->sel_banco].nombre, NULL, N0_MARCA_NINGUNA);
+    // LO QUE NO SE HACE TODAVÍA, DICHO. Esta fila ponía «se suben al
+    // sincronizar», y no se suben: el registro de repasos —los 24 campos de
+    // diseno/registro-de-repasos-y-planificador.md— no está escrito, así que
+    // de esta sesión no queda nada cuando se sale. Una pantalla que promete lo
+    // que no hace es peor que una que no lo menciona, porque quien la lee deja
+    // de comprobarlo.
+    n0_fila(v, l, "Repasos", "aún no se guardan", N0_MARCA_SIN_ENTREGAR);
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ELEGIR, "Volver");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Otro banco");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
@@ -166,12 +452,18 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 const n0_app_t n0_app_tests = {
     .api_required = 1,
     .id = "tests",
-    .nombre = "Tests UNED",
+    // «Test», a secas. Se llamaba «Tests UNED» de cuando solo iba a haber una
+    // asignatura y una universidad; ahora hay dos puertas y la de las
+    // oposiciones no es de la UNED, así que el nombre mentía en la mitad de
+    // los casos. El id NO cambia: el icono se elige por el id y cambiarlo le
+    // quitaría el dibujo a la app en la pantalla de inicio.
+    .nombre = "Test",
     .capacidades = N0_CAP_STORE | N0_CAP_SYNC_STATUS | N0_CAP_TIME_STATUS,
     .al_arrancar = arrancar,
     .al_evento = evento,
     .al_volver = NULL,
-    .al_cambiar_datos = NULL,
+    .al_cambiar_datos = cambiaron_datos,
+    .retiene_atras = retiene_atras,
     .al_parar = NULL,
     .pintar = pintar,
 };

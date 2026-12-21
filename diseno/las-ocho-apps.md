@@ -5,7 +5,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 
 |   | App | Icono | Estado |
 | - | --- | ----- | ------ |
-| 1 | **Tests UNED** | birrete | Existe (`apps/tests.c`) |
+| 1 | **Test** | birrete | Existe (`apps/tests.c`), con dos puertas: Test TAI y Test Psicología |
 | 2 | **Compra** | carrito | Existe (`apps/listas.c`, id `listas`) |
 | 3 | **Tareas** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
 | 4 | **Noticias** | periódico | Prevista |

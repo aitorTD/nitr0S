@@ -72,14 +72,32 @@ static void pantalla_tareas(n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
+// Las dos puertas de Test. Es la PRIMERA pantalla de la app, y está aquí
+// porque es la que explica de qué va: lo que se repasa son dos cosas que no se
+// mezclan, y el número de bancos de cada una es lo que decide por dónde entrar.
+static void pantalla_tests_puertas(n0_vista_t *v) {
+    n0_vista_init(v);
+    int16_t p = n0_pantalla(v, "Test");
+    int16_t l = n0_lista(v, p, 0, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "QUÉ SE REPASA");
+    n0_fila(v, l, "Test TAI", "4 bancos", N0_MARCA_PENDIENTE);
+    n0_fila(v, l, "Test Psicología", "2 bancos", N0_MARCA_PENDIENTE);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Entrar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
+
 static void pantalla_tests(n0_vista_t *v) {
     n0_vista_init(v);
-    int16_t p = n0_pantalla(v, "Tests");
+    int16_t p = n0_pantalla(v, "Test TAI");
     int16_t l = n0_lista(v, p, 1, 0, 1, N0_LISTA_ABRE);
-    n0_fila(v, l, "Farmacología, tema 3", "12 vencidas", N0_MARCA_VENCIDO);
-    n0_fila(v, l, "Anatomía, miembro superior", "3 vencidas", N0_MARCA_VENCIDO);
-    n0_fila(v, l, "Bioquímica, ciclo de Krebs", "al día", N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Fisiología, sistema renal", "nuevas: 20", N0_MARCA_PENDIENTE);
+    n0_lista_rotulo(v, l, "BANCOS");
+    n0_fila(v, l, "Constitución, título I", "48 preguntas", N0_MARCA_PENDIENTE);
+    n0_fila(v, l, "Redes, direccionamiento IP", "30 preguntas", N0_MARCA_PENDIENTE);
+    n0_fila(v, l, "Bases de datos, SQL", "sin bajar", N0_MARCA_SIN_ENTREGAR);
+    n0_fila(v, l, "Seguridad, ENS", "12 preguntas", N0_MARCA_PENDIENTE);
     int16_t b = n0_barra(v, p);
     // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
@@ -150,7 +168,7 @@ static void pantalla_estado(n0_vista_t *v) {
 static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *contador) {
     static const char *const ids[] = {"tests", "listas", "tareas", "noticias",
                                       "horario", "clima", "estado", "pomodoro"};
-    static const char *const nom[] = {"Tests UNED", "Compra", "Tareas", "Noticias",
+    static const char *const nom[] = {"Test", "Compra", "Tareas", "Noticias",
                                       "Horario", "Clima", "Ajustes", "Pomodoro"};
     int16_t r = n0_rejilla(v, t, "APLICACIONES", contador, sel);
     for (int i = 0; i < 8; i++)
@@ -229,6 +247,7 @@ const n0_muestra_t n0_muestras[] = {
     {"inicio-lleno", pantalla_inicio_lleno},
     {"compra", m_compra},
     {"tareas", pantalla_tareas},
+    {"tests-puertas", pantalla_tests_puertas},
     {"tests", pantalla_tests},
     {"vacia", pantalla_vacia},
     {"error", pantalla_error},

@@ -706,6 +706,30 @@ static n0_err_t sv_libros_preparar(n0_ctx_t *c, const char *id) {
     return N0_OK;
 }
 
+// --- Los bytes de un banco de preguntas --------------------------------------
+//
+// La app pide por hash y recibe el buffer entero; quien lo entiende es
+// nucleo/banco.c, que es código del núcleo y se prueba en el ordenador. Aquí
+// solo se traen bytes, y no se enciende la radio para traerlos: lo que no esté
+// en la cache se bajó —o no— en la última sincronización, y hacer esperar doce
+// segundos a que haya IP con una pregunta en la pantalla no es una opción.
+static n0_err_t sv_banco_bytes(n0_ctx_t *c, const char *hash64, const char **datos,
+                               size_t *n) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!hash64 || !datos) return N0_ERR_ARG;
+    size_t cuantos = 0;
+    const char *b = contenido_abrir(hash64, &cuantos);
+    if (!b) return N0_ERR_NO_ENCONTRADO;
+    *datos = b;
+    if (n) *n = cuantos;
+    return N0_OK;
+}
+
+static const char *sv_banco_por_que(n0_ctx_t *c) {
+    (void)c;
+    return contenido_por_que();
+}
+
 static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
     if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
     return sincronizar_ahora() ? N0_OK : N0_ERR_ESTADO;
@@ -1470,6 +1494,8 @@ void app_main(void) {
         S.sv.libros_portada = libroteca_portada;
         S.sv.libros_preparar = sv_libros_preparar;
     }
+    S.sv.banco_bytes = sv_banco_bytes;
+    S.sv.banco_por_que = sv_banco_por_que;
     // La cache de los bancos de preguntas, que también vive en la tarjeta.
     // Va DESPUÉS de montarla y aparte de los libros a propósito: son dos cosas
     // que usan la tarjeta y que fallan por separado, y juntarlas haría que
