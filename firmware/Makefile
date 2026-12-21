@@ -13,7 +13,8 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/arbitro.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \
            nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c \
-           nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c
+           nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c \
+           nucleo/banco.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/estado.c \
            apps/prevista.c apps/libros.c apps/registro.c apps/completar.c
 SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \

@@ -14,6 +14,7 @@
 #include "../nucleo/render.h"
 #include "../nucleo/iconos.h"
 #include "../nucleo/teclado.h"
+#include "../nucleo/banco.h"
 
 static int fallos = 0;
 static int hechas = 0;
@@ -1450,6 +1451,152 @@ static void test_los_bancos_salen_por_su_puerta(void) {
               "renombrar un banco tenia que fallar, dio %s", n0_err_codigo(e));
 }
 
+// --- El lector del JSON del banco -------------------------------------------
+//
+// Este lector no es un lector de JSON: es el que entiende EXACTAMENTE la forma
+// que el validador del servidor garantiza. Las pruebas van por eso en dos
+// direcciones. Una, que lo que el validador deja pasar se lee entero y bien,
+// incluidos los escapes, que es lo que distingue leer de copiar bytes. Y dos,
+// que lo que no tiene esa forma devuelve cero preguntas en vez de media
+// pregunta: en una aplicación de tests, una pregunta mal leída se responde mal
+// y se apunta como fallada, o sea que el fallo del lector acaba en el historial
+// de estudio de alguien.
+static void test_el_lector_del_banco_lee_un_banco(void) {
+    static const char j[] =
+        "{\"bank_id\":\"tai-01\",\"nombre\":\"Constitucion, titulo I\",\"preguntas\":["
+        "{\"question_id\":1,\"enunciado\":\"Cuantos titulos tiene\","
+        "\"opciones\":[\"Nueve\",\"Diez\",\"Once\"],\"correcta\":1},"
+        "{\"question_id\":2,\"enunciado\":\"Y cuantos articulos\","
+        "\"opciones\":[\"169\",\"169\"],\"correcta\":null}"
+        "]}";
+    size_t n = sizeof(j) - 1;
+
+    COMPRUEBA(n0_banco_cuantas(j, n) == 2, "tenian que salir 2 preguntas, salieron %d",
+              n0_banco_cuantas(j, n));
+
+    char nombre[N0_BANCO_MAX_NOMBRE];
+    COMPRUEBA(n0_banco_nombre(j, n, nombre, sizeof(nombre)), "el nombre no se leyo");
+    COMPRUEBA(strcmp(nombre, "Constitucion, titulo I") == 0, "nombre leido: «%s»", nombre);
+
+    n0_banco_pregunta_t p;
+    COMPRUEBA(n0_banco_pregunta(j, n, 0, &p), "la pregunta 0 no se leyo");
+    COMPRUEBA(p.question_id == 1u, "question_id leido: %llu", (unsigned long long)p.question_id);
+    COMPRUEBA(strcmp(p.enunciado, "Cuantos titulos tiene") == 0, "enunciado: «%s»", p.enunciado);
+    COMPRUEBA(p.n_opciones == 3, "opciones: %u", (unsigned)p.n_opciones);
+    COMPRUEBA(strcmp(p.opciones[2], "Once") == 0, "opcion 2: «%s»", p.opciones[2]);
+    COMPRUEBA(p.correcta == 1, "correcta: %d", (int)p.correcta);
+    COMPRUEBA(!p.recortado, "no tenia que estar recortada");
+
+    // La segunda se lee empezando otra vez desde el principio del buffer, que es
+    // justo lo que se quiere probar: el lector no guarda dónde se quedó.
+    COMPRUEBA(n0_banco_pregunta(j, n, 1, &p), "la pregunta 1 no se leyo");
+    COMPRUEBA(p.question_id == 2u, "question_id leido: %llu", (unsigned long long)p.question_id);
+    // `"correcta": null` es legal en el esquema: hay bancos de repaso sin
+    // respuesta buena, que se enseñan pero no se corrigen.
+    COMPRUEBA(p.correcta == -1, "sin correcta tenia que dar -1, dio %d", (int)p.correcta);
+    COMPRUEBA(!p.recortado, "null no es un recorte");
+
+    COMPRUEBA(!n0_banco_pregunta(j, n, 2, &p), "la pregunta 2 no existe y salio");
+}
+
+static void test_el_lector_del_banco_entiende_los_escapes(void) {
+    // Una comilla, una barra, un salto y un acento escritos como escapes. Nadie
+    // los escribe así a mano, pero cualquier herramienta que genere el JSON
+    // escapa de más, y entonces el fallo no se ve en el formulario: se ve en la
+    // pantalla del aparato.
+    static const char j[] =
+        "{\"preguntas\":["
+        "{\"enunciado\":\"Dijo \\\"no\\\" y a\\u00f1adi\\u00f3 algo\","
+        "\"opciones\":[\"a\\\\b\",\"dos\\nlineas\"],\"correcta\":0}"
+        "]}";
+    size_t n = sizeof(j) - 1;
+
+    n0_banco_pregunta_t p;
+    COMPRUEBA(n0_banco_pregunta(j, n, 0, &p), "no se leyo la pregunta con escapes");
+    COMPRUEBA(strcmp(p.enunciado, "Dijo \"no\" y añadió algo") == 0,
+              "enunciado con escapes: «%s»", p.enunciado);
+    COMPRUEBA(strcmp(p.opciones[0], "a\\b") == 0, "opcion 0: «%s»", p.opciones[0]);
+    COMPRUEBA(strcmp(p.opciones[1], "dos\nlineas") == 0, "opcion 1: «%s»", p.opciones[1]);
+    COMPRUEBA(!p.recortado, "nada de esto es un recorte");
+}
+
+static void test_una_llave_en_el_enunciado_no_descuadra_el_banco(void) {
+    // El salto de valores cuenta llaves para pasar de largo las claves que no
+    // interesan. Si contase también las de dentro de las cadenas, un enunciado
+    // de informática —que los hay— dejaría el banco entero ilegible.
+    static const char j[] =
+        "{\"extra\":{\"a\":\"}}}\"},\"preguntas\":["
+        "{\"enunciado\":\"Que imprime printf(\\\"{%d}\\\", 1)\","
+        "\"opciones\":[\"{1}\",\"1\"],\"correcta\":0}"
+        "]}";
+    size_t n = sizeof(j) - 1;
+
+    COMPRUEBA(n0_banco_cuantas(j, n) == 1, "con llaves dentro salieron %d preguntas",
+              n0_banco_cuantas(j, n));
+    n0_banco_pregunta_t p;
+    COMPRUEBA(n0_banco_pregunta(j, n, 0, &p), "no se leyo la pregunta con llaves");
+    COMPRUEBA(strcmp(p.enunciado, "Que imprime printf(\"{%d}\", 1)") == 0,
+              "enunciado: «%s»", p.enunciado);
+    COMPRUEBA(strcmp(p.opciones[0], "{1}") == 0, "opcion 0: «%s»", p.opciones[0]);
+}
+
+static void test_el_lector_del_banco_avisa_cuando_recorta(void) {
+    // Tres recortes distintos, y los tres tienen que AVISAR. Un dato recortado
+    // en silencio no es un dato incompleto: es una respuesta cambiada.
+    static char j[N0_BANCO_MAX_ENUNCIADO + 512];
+    int w = snprintf(j, sizeof(j), "{\"preguntas\":[{\"enunciado\":\"");
+    for (int k = 0; k < N0_BANCO_MAX_ENUNCIADO + 40; k++) j[w++] = 'a';
+    w += snprintf(j + w, sizeof(j) - (size_t)w, "\",\"opciones\":[\"si\",\"no\"],\"correcta\":0}]}");
+    n0_banco_pregunta_t p;
+    COMPRUEBA(n0_banco_pregunta(j, (size_t)w, 0, &p), "no se leyo la pregunta larga");
+    COMPRUEBA(p.recortado, "un enunciado de %d bytes tenia que avisar", N0_BANCO_MAX_ENUNCIADO + 40);
+    COMPRUEBA(strlen(p.enunciado) < N0_BANCO_MAX_ENUNCIADO,
+              "el enunciado recortado mide %zu y el tope es %d",
+              strlen(p.enunciado), N0_BANCO_MAX_ENUNCIADO);
+
+    // Más opciones de las que el aparato enseña: se queda con las que caben,
+    // pero avisa, porque la buena puede ser una de las que no salen.
+    static const char muchas[] =
+        "{\"preguntas\":[{\"enunciado\":\"Cual\",\"opciones\":"
+        "[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\"],\"correcta\":0}]}";
+    COMPRUEBA(n0_banco_pregunta(muchas, sizeof(muchas) - 1, 0, &p), "no se leyeron las ocho");
+    COMPRUEBA(p.n_opciones == N0_BANCO_MAX_OPCIONES, "se quedo con %u opciones",
+              (unsigned)p.n_opciones);
+    COMPRUEBA(p.recortado, "ocho opciones en un hueco de seis tenia que avisar");
+
+    // Una correcta que apunta fuera no se puede corregir, así que vale lo mismo
+    // que no traerla, y también avisa: el banco está mal, no la pregunta.
+    static const char fuera[] =
+        "{\"preguntas\":[{\"enunciado\":\"Cual\",\"opciones\":[\"a\",\"b\"],\"correcta\":7}]}";
+    COMPRUEBA(n0_banco_pregunta(fuera, sizeof(fuera) - 1, 0, &p), "no se leyo la de correcta 7");
+    COMPRUEBA(p.correcta == -1, "correcta fuera de rango dio %d", (int)p.correcta);
+    COMPRUEBA(p.recortado, "una correcta fuera de rango tenia que avisar");
+}
+
+static void test_un_banco_roto_no_da_preguntas_a_medias(void) {
+    struct {
+        const char *j;
+        const char *que;
+    } rotos[] = {
+        {"", "vacio"},
+        {"no soy json", "ni siquiera empieza"},
+        {"{\"nombre\":\"x\"}", "sin lista de preguntas"},
+        {"{\"preguntas\":[]}", "lista vacia"},
+        {"{\"preguntas\":[{\"enunciado\":\"sin cerrar}]}", "cadena sin cerrar"},
+        {"{\"preguntas\":[{\"enunciado\":\"a\",\"opciones\":[\"b\"]", "objeto sin cerrar"},
+        {"{\"preguntas\":[{\"enunciado\":\"a\\q\"}]}", "escape que no existe"},
+        {"{\"preguntas\":[{\"correcta\":-1}]}", "numero negativo"},
+        {"{\"preguntas\":[{\"correcta\":1.5}]}", "numero con decimales"},
+    };
+    for (size_t k = 0; k < sizeof(rotos) / sizeof(rotos[0]); k++) {
+        int c = n0_banco_cuantas(rotos[k].j, strlen(rotos[k].j));
+        COMPRUEBA(c == 0, "«%s» tenia que dar 0 preguntas, dio %d", rotos[k].que, c);
+        n0_banco_pregunta_t p;
+        COMPRUEBA(!n0_banco_pregunta(rotos[k].j, strlen(rotos[k].j), 0, &p),
+                  "«%s» tenia que no dar pregunta 0", rotos[k].que);
+    }
+}
+
 static void test_tareas_no_ensena_la_compra(void) {
     static uint8_t log[16384], valores[16384];
     static n0_almacen_t al;
@@ -2840,6 +2987,11 @@ int main(void) {
     test_una_app_prevista_se_abre_y_lo_dice();
     test_tareas_no_ensena_la_compra();
     test_los_bancos_salen_por_su_puerta();
+    test_el_lector_del_banco_lee_un_banco();
+    test_el_lector_del_banco_entiende_los_escapes();
+    test_una_llave_en_el_enunciado_no_descuadra_el_banco();
+    test_el_lector_del_banco_avisa_cuando_recorta();
+    test_un_banco_roto_no_da_preguntas_a_medias();
     test_tareas_vacia_dice_que_hacer();
     test_teclas();
     test_sincronizar_es_del_shell();

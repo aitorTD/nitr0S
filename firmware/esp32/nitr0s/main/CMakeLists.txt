@@ -67,6 +67,7 @@ idf_component_register(
          "${NUCLEO}/sha256.c"
          "${NUCLEO}/sinc.c"
          "${NUCLEO}/arbitro.c"
+         "${NUCLEO}/banco.c"
          "${APPS}/listas.c"
          "${APPS}/tareas.c"
          "${APPS}/tests.c"
