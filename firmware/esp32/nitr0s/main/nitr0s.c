@@ -491,6 +491,8 @@ static bool ciclo_de_sincronizacion(motivo_t motivo) {
             // que es lo honrado: sin reloj no hay «hace cuánto».
             sueno_contabilidad()->ultima_sinc_s = reloj_ahora_s();
         }
+        // La Pi no ha contestado, y con ella venía la hora: que la dé internet.
+        if (!ok && !(prisa && prisa())) reloj_poner_en_hora_por_red();
         // Lo que haya bajado el servidor ya está en el registro en RAM; a la
         // flash va ahora, antes de apagar nada.
         guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n);

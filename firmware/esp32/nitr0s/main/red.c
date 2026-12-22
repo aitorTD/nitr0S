@@ -13,6 +13,7 @@
 #include "esp_tls.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
@@ -300,23 +301,23 @@ bool red_encender(void) {
     }
     uint8_t canal[AJUSTES_REDES] = {0};
     bool entro = false;
+    const int64_t t0 = esp_timer_get_time();
     if (radio_arriba() && mirar_canales(redes, n, canal)) {
+        ESP_LOGI(ETQ, "mirar el aire: %d ms", (int)((esp_timer_get_time() - t0) / 1000));
         for (int i = 0; i < n && !entro && !hay_prisa(); i++) {
             if (!canal[i]) continue;
             g_habia = true;
             entro = entrar(redes[i].ssid, redes[i].clave, canal[i]);
-            if (entro) ESP_LOGI(ETQ, "conectado a %s", redes[i].ssid);
+            if (entro) ESP_LOGI(ETQ, "dentro a los %d ms", (int)((esp_timer_get_time() - t0) / 1000));
         }
     }
     memset(redes, 0, sizeof(redes));
     if (entro) {
         decir_dns();
-        // LA HORA, AHORA QUE HAY INTERNET. Cuatro segundos de tope y no falla
-        // nada si no contesta. Va antes de la sincronización a propósito: si la
-        // Pi no está —otra red, o apagada— esta es la única hora que va a
-        // entrar hoy, y es justo el caso en el que el reloj se había quedado
-        // dieciséis minutos atrás. Una vez por despertar, lo lleva reloj.c.
-        reloj_poner_en_hora_por_red();
+        // Sin hora no se puede mirar si el certificado ha caducado: entonces, y solo
+        // entonces, se pregunta antes de hablar con la Pi, que son hasta cuatro segundos.
+        // Con hora la trae la propia respuesta; y si la Pi falla, se pregunta después.
+        if (!reloj_fiable()) reloj_poner_en_hora_por_red();
         return true;
     }
     ESP_LOGW(ETQ, "%s", g_habia ? "no se pudo entrar en ninguna red" : "ninguna red conocida a la vista");
