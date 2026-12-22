@@ -449,7 +449,7 @@ int guion_ejecutar(const char *dir) {
 
     for (int k = 0; k < N0_POMO_CUADROS; k++) {
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
-        n0_pomo_destello(&lz, &n0_maqueta_densa, k, "CONCENTRACIÓN");
+        n0_pomo_destello(&lz, &n0_maqueta_densa, k, "Fin del enfoque");
         snprintf(ruta, sizeof(ruta), "%s/80-destello-%d.pbm", dir, k);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }

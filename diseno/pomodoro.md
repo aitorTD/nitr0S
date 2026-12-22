@@ -19,14 +19,21 @@ lo guarda y lo despierta en `nitr0s.c`.
 - **El final es la pantalla del revés**, blanca con el círculo negro, después de la animación.
   El aparato no tiene altavoz: tiene que verse de lejos y seguir viéndose.
 
+## El aspecto
+
+Lo puso el autor con una captura de su Pomodoro de escritorio: fondo negro, esfera con una
+marca por minuto, aro con su bolita, píldora de fases y tarjetas redondeadas. Lo que allí va
+en gris aquí se dice con el grosor: lo gastado es un hilo y marcas cortas; en pausa, a cuadros.
+Es el estilo de esta app; las demás siguen la [línea de diseño](linea-de-diseno.md).
+
 ## Teclas
 
-| | Temporizador | Datos | Ajustes |
+| | Temporizador | Historial | Ajustes |
 | - | - | - | - |
 | Canto | nada | cambia de periodo | recorre las filas |
 | 1ª de abajo | salir; mantener, reiniciar | volver | volver |
 | 2ª de abajo | empezar, pausar, seguir; mantener, saltar | nada | elegir (última fila) |
-| 3ª y 4ª | datos, ajustes | cambia de periodo | menos, más |
+| 3ª y 4ª | historial, ajustes | cambia de periodo | menos, más |
 
 Con el tiempo cumplido, las seis hacen lo mismo: pasar a lo siguiente, sin empezarlo.
 

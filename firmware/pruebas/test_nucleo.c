@@ -1632,6 +1632,9 @@ static void test_pomodoro_cuentas(void) {
     COMPRUEBA(n0_pomo_un_mes(&p, dic).bloques == 21, "diciembre: %u", n0_pomo_un_mes(&p, dic).bloques);
     COMPRUEBA(n0_pomo_un_mes(&p, n0_pomo_mes_de(dic - 1)).bloques == 30, "noviembre");
     COMPRUEBA(n0_pomo_mes_de(dic + 31) == dic + 31, "enero empieza 31 días después");
+    COMPRUEBA(n0_pomo_racha(&p, LUNES) == N0_POMO_DIAS, "racha %d", n0_pomo_racha(&p, LUNES));
+    COMPRUEBA(n0_pomo_racha(&p, LUNES + 1) == N0_POMO_DIAS, "por la mañana no se pierde");
+    COMPRUEBA(n0_pomo_racha(&p, LUNES + 2) == 0, "un día en blanco la corta");
     // El día es el de AQUÍ: las 23:30 UTC del lunes ya son martes en Madrid.
     n0_pomo_init(&p);
     n0_pomo_pulsar(&p, (int64_t)LUNES * 86400 + 84600, 3600);

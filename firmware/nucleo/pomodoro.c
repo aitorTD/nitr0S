@@ -133,6 +133,13 @@ n0_pomo_suma_t n0_pomo_entre(const n0_pomo_t *p, int32_t desde, int32_t hasta) {
 
 n0_pomo_suma_t n0_pomo_un_dia(const n0_pomo_t *p, int32_t dia) { return n0_pomo_entre(p, dia, dia); }
 
+int n0_pomo_racha(const n0_pomo_t *p, int32_t hoy) {
+    int n = 0;
+    if (!n0_pomo_un_dia(p, hoy).bloques) hoy--;
+    while (n < N0_POMO_DIAS && n0_pomo_un_dia(p, hoy - n).bloques) n++;
+    return n;
+}
+
 n0_pomo_suma_t n0_pomo_un_mes(const n0_pomo_t *p, int32_t primero) {
     n0_pomo_suma_t s = {0};
     for (int i = 0; i < N0_POMO_MESES; i++)

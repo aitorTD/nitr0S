@@ -320,45 +320,60 @@ int16_t n0_entrada_nodo(n0_vista_t *v, int16_t padre, const char *etiqueta,
 
 static bool vacio_str(const char *s) { return s == NULL || s[0] == '\0'; }
 
-int16_t n0_pomodoro(n0_vista_t *v, int16_t padre, n0_pomo_vista_t estado, const char *minutos,
-                    const char *titulo, const char *linea, const char *pie, int16_t queda_mil,
-                    int16_t hechos, int16_t bloques, bool en_uno) {
+int16_t n0_pomodoro(n0_vista_t *v, int16_t padre, n0_pomo_vista_t estado, int16_t fase,
+                    const char *minutos, const char *linea, int16_t queda_mil, int16_t plan_min) {
     int16_t i = nuevo(v, padre, N0_NODO_POMODORO);
     if (i < 0) return i;
     n0_nodo_t *n = &v->nodos[i];
     n->modo = (uint8_t)estado;
-    n->marca = en_uno ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA;
+    n->sel = fase;
     n->a = minutos;
-    n->b = titulo;
-    n->c = linea;
-    n->d = pie;
-    n->sel = hechos;
+    n->b = linea;
     n->pagina = queda_mil;
+    n->paginas = plan_min;
+    return i;
+}
+
+int16_t n0_pomo_ciclo(n0_vista_t *v, int16_t pomodoro, const char *texto, int16_t hechos,
+                      int16_t bloques, bool en_uno) {
+    int16_t i = nuevo(v, pomodoro, N0_NODO_POMO_CICLO);
+    if (i < 0) return i;
+    n0_nodo_t *n = &v->nodos[i];
+    n->a = texto;
+    n->sel = hechos;
     n->paginas = bloques;
+    n->marca = en_uno ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA;
     return i;
 }
 
 int16_t n0_pomo_datos(n0_vista_t *v, int16_t padre, int16_t sel, const char *total,
-                      const char *grafica, const char *escala) {
+                      const char *fecha, int16_t hechos, int16_t objetivo) {
     int16_t i = nuevo(v, padre, N0_NODO_POMO_DATOS);
     if (i < 0) return i;
     n0_nodo_t *n = &v->nodos[i];
     n->sel = sel;
     n->a = total;
-    n->b = grafica;
-    n->c = escala;
+    n->b = fecha;
+    n->pagina = hechos;
+    n->paginas = objetivo;
     return i;
 }
 
-int16_t n0_pomo_barra(n0_vista_t *v, int16_t datos, const char *nombre, int16_t pct, bool ahora,
-                      bool hueco) {
+int16_t n0_pomo_grafica(n0_vista_t *v, int16_t datos, const char *titulo, const char *escala) {
+    int16_t i = nuevo(v, datos, N0_NODO_POMO_GRAFICA);
+    if (i < 0) return i;
+    v->nodos[i].a = titulo;
+    v->nodos[i].b = escala;
+    return i;
+}
+
+int16_t n0_pomo_barra(n0_vista_t *v, int16_t datos, const char *nombre, int16_t pct, bool ahora) {
     int16_t i = nuevo(v, datos, N0_NODO_POMO_BARRA);
     if (i < 0) return i;
     n0_nodo_t *n = &v->nodos[i];
     n->a = nombre;
     n->pagina = (int16_t)(pct < 0 ? 0 : pct > 100 ? 100 : pct);
     n->marca = ahora ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA;
-    n->modo = hueco ? 1 : 0;
     return i;
 }
 

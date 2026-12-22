@@ -59,6 +59,8 @@ typedef enum {
     N0_NODO_POMODORO,    // el temporizador, a pantalla entera
     N0_NODO_POMO_DATOS,  // sus cuentas: dentro, las cifras (KV) y las barras
     N0_NODO_POMO_BARRA,
+    N0_NODO_POMO_CICLO,
+    N0_NODO_POMO_GRAFICA,
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -80,6 +82,7 @@ typedef enum {
     N0_LISTA_ABRE = 0,   // elegir una fila lleva a otra pantalla
     N0_LISTA_MARCA,      // elegir una fila cambia su estado sin ir a ningún sitio
     N0_LISTA_TITULARES,  // tarjetas altas: el texto entero y su detalle debajo
+    N0_LISTA_NOCHE,      // en negro y a pantalla entera, con el estilo del Pomodoro
 } n0_lista_modo_t;
 
 // Acciones semánticas. Una app nunca ve un código de botón: el número y la
@@ -313,20 +316,22 @@ int16_t n0_dia(n0_vista_t *v, int16_t clima, const char *nombre, const char *max
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu);
 
-// EL POMODORO. `minutos` ya escrito («25», o «+3» cuando se pasa); `queda_mil` es lo que
-// falta de 0 a 1000; de los `bloques` del ciclo hay `hechos` hechos, y `en_uno` dice si se
-// está ahora en el siguiente.
+// EL POMODORO. `minutos` ya escrito («25», o «+3» cuando se pasa); `linea` va debajo.
+// `queda_mil` es lo que falta de 0 a 1000 y `plan_min` lo que dura entero, que son las
+// marcas de la esfera. `fase` es la pestaña de N0_POMO_FASES.
 typedef enum { N0_POMO_V_LISTO = 0, N0_POMO_V_CORRE, N0_POMO_V_PAUSA, N0_POMO_V_FIN } n0_pomo_vista_t;
-int16_t n0_pomodoro(n0_vista_t *v, int16_t padre, n0_pomo_vista_t estado, const char *minutos,
-                    const char *titulo, const char *linea, const char *pie, int16_t queda_mil,
-                    int16_t hechos, int16_t bloques, bool en_uno);
-// `sel` es la pestaña de N0_POMO_PESTANAS. `escala` es lo que vale la barra más alta.
+int16_t n0_pomodoro(n0_vista_t *v, int16_t padre, n0_pomo_vista_t estado, int16_t fase,
+                    const char *minutos, const char *linea, int16_t queda_mil, int16_t plan_min);
+// Los círculos del ciclo, dentro del nodo de arriba. `en_uno`: se está en el siguiente.
+int16_t n0_pomo_ciclo(n0_vista_t *v, int16_t pomodoro, const char *texto, int16_t hechos,
+                      int16_t bloques, bool en_uno);
+// `sel` es el periodo: hoy, semana, mes o todo. Con `objetivo` se pintan sus casillas.
 #define N0_POMO_PESTANAS 4
 int16_t n0_pomo_datos(n0_vista_t *v, int16_t padre, int16_t sel, const char *total,
-                      const char *grafica, const char *escala);
-// `pct` de alto. Con `hueco` se dibuja también el contorno de lo que falta.
-int16_t n0_pomo_barra(n0_vista_t *v, int16_t datos, const char *nombre, int16_t pct, bool ahora,
-                      bool hueco);
+                      const char *fecha, int16_t hechos, int16_t objetivo);
+// El título de la gráfica y lo que vale su barra más alta. Va delante de las barras.
+int16_t n0_pomo_grafica(n0_vista_t *v, int16_t datos, const char *titulo, const char *escala);
+int16_t n0_pomo_barra(n0_vista_t *v, int16_t datos, const char *nombre, int16_t pct, bool ahora);
 
 // Resultado de validar un árbol. El núcleo lo exige ANTES de pintar, que es lo
 // que convierte el cuidado de la sección 13 del brief en algo comprobable en

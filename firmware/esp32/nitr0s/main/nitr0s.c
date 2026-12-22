@@ -1156,7 +1156,7 @@ static void pomodoro_vuelta(void) {
         minutos = f.minutos;
         ESP_LOGI(ETQ, "pomodoro: se acabó el tiempo");
         if (!n0_apps_pomodoro_delante(&S.lanz)) ESP_LOGW(ETQ, "no se pudo abrir el pomodoro");
-        pomodoro_animar(f.fase == N0_POMO_CONCENTRACION ? "CONCENTRACIÓN" : "DESCANSO");
+        pomodoro_animar(f.fase == N0_POMO_CONCENTRACION ? "Fin del enfoque" : "Fin del descanso");
         // Con una tecla esperando no se barre: lo pinta ella, y son dos segundos menos.
         if (!botones_en_cola()) pintar(PINTA_LIMPIEZA);
         return;

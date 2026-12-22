@@ -793,10 +793,10 @@ function pintarNodo(idx, dentro) {
     }
     // El día elegido; sus datos vienen detrás, como KV, y luego las horas y la semana.
     case NODO.POMODORO:
-      pintarCentrado(dentro, cadena(ap.v_b(idx)) + ' · ' + cadena(ap.v_a(idx)) + ' min', cadena(ap.v_c(idx)), '');
+      pintarCentrado(dentro, cadena(ap.v_a(idx)) + ' min', cadena(ap.v_b(idx)), '');
       break;
     case NODO.POMO_DATOS:
-      pintarCentrado(dentro, cadena(ap.v_a(idx)), 'de concentración', '');
+      pintarCentrado(dentro, cadena(ap.v_a(idx)), '', '');
       break;
     case NODO.CLIMA:
       pintarCentrado(dentro, cadena(ap.v_a(idx)), cadena(ap.v_b(idx)), '');

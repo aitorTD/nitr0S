@@ -110,6 +110,10 @@ n0_pomo_suma_t n0_pomo_un_dia(const n0_pomo_t *p, int32_t dia);
 n0_pomo_suma_t n0_pomo_un_mes(const n0_pomo_t *p, int32_t primero);
 n0_pomo_suma_t n0_pomo_entre(const n0_pomo_t *p, int32_t desde, int32_t hasta);
 
+// Días seguidos con algo terminado, hasta hoy. Si hoy aún no hay nada, hasta ayer: la
+// racha no se pierde por mirarla por la mañana. Como mucho, los días que se guardan.
+int n0_pomo_racha(const n0_pomo_t *p, int32_t hoy);
+
 // El único que hay. Vive en el núcleo y no en la app porque sigue contando con la
 // app cerrada.
 n0_pomo_t *n0_pomo(void);
