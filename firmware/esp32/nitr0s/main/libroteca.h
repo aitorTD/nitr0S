@@ -22,10 +22,16 @@ n0_err_t libroteca_marcar(n0_ctx_t *c, const char *id, uint32_t leido);
 n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t ancho,
                            int16_t alto);
 
-// Olvidar lo explorado. La tarjeta no se puede cambiar en caliente en este
-// aparato —no hay detección de inserción—, así que esto es para cuando el
-// propio firmware escribe algo, no para refrescar.
-void libroteca_releer(void);
+n0_err_t libroteca_letra(n0_ctx_t *c, int *letra, bool poner);
+
+// Lleva a la tarjeta lo que haya cambiado: por dónde vas y el tamaño de letra.
+// Cuando no hay nada, no cuesta nada. Se llama después de pintar y antes de dormir.
+void libroteca_guardar(void);
+
+// LAS PORTADAS QUE FALTAN, de una en una: cada una tarda uno o dos segundos. Las
+// pide la estantería al enseñarse y las saca el bucle cuando nadie pulsa nada.
+bool libroteca_tapa_pendiente(void);
+void libroteca_tapa_sacar(void);
 
 // A quién avisar mientras se convierte un .epub, con el porcentaje hecho.
 //

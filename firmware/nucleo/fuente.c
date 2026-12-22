@@ -31,6 +31,22 @@ int n0_utf8(const char *s, uint32_t *cp) {
     return 1;
 }
 
+// Un signo que la fuente no tiene, por el que más se le parece. Los libros vienen
+// llenos de comillas tipográficas y las letras de los menús no las llevan: un
+// título entre interrogantes parece un error del libro.
+static uint32_t parecido(uint32_t cp) {
+    switch (cp) {
+        case 0x2018: case 0x2019: case 0x201A: case 0x2032: return '\'';
+        case 0x201C: case 0x201D: case 0x201E: case 0x2033: return '"';
+        case 0x2010: case 0x2011: case 0x2012: case 0x2013: case 0x2212: return '-';
+        case 0x2015: return 0x2014;
+        case 0x2014: return '-';
+        case 0x2022: return 0xB7;
+        case 0xA0: case 0x2002: case 0x2003: case 0x2009: case 0x200A: case 0x202F: return ' ';
+        default: return '?';
+    }
+}
+
 // Los glifos están ordenados por punto de código, así que búsqueda binaria.
 static const n0_glifo_t *buscar(const n0_fuente_t *f, uint32_t cp) {
     int lo = 0, hi = f->n_glifos - 1;
@@ -43,9 +59,9 @@ static const n0_glifo_t *buscar(const n0_fuente_t *f, uint32_t cp) {
             hi = m - 1;
         }
     }
-    // Sin glifo: se cae a '?' para que se vea que falta algo en vez de que el
-    // texto se acorte en silencio.
-    if (cp != '?') return buscar(f, '?');
+    // Sin glifo: se cae a un signo parecido, y si no lo hay a '?', para que se vea
+    // que falta algo en vez de que el texto se acorte en silencio.
+    if (cp != '?') return buscar(f, parecido(cp));
     return NULL;
 }
 

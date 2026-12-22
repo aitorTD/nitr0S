@@ -144,14 +144,14 @@ static n0_err_t diag(n0_ctx_t *c, const char **ultimo, uint32_t *reinicios) {
 // comprueba aquí es la maqueta —dónde cae la portada, si el título se corta,
 // si la barra de avance cuadra—, no el contenido.
 static const struct {
-    const char *id, *titulo;
+    const char *id, *titulo, *autor;
     uint32_t bytes, leido;
     bool portada;
 } LIBROS_FALSOS[] = {
-    {"moby-dick", "Moby Dick", 1200000, 384000, true},
-    {"la-regenta", "La Regenta", 1800000, 36000, true},
-    {"el-quijote", "Don Quijote de la Mancha", 2100000, 2100000, false},
-    {"ensayo-sobre-la-ceguera", "Ensayo sobre la ceguera", 620000, 0, true},
+    {"moby-dick", "Moby Dick", "Herman Melville", 1200000, 384000, true},
+    {"la-regenta", "La Regenta", "Leopoldo Alas «Clarín»", 1800000, 0, true},
+    {"el-quijote", "Don Quijote de la Mancha", "Miguel de Cervantes", 2100000, 2099600, false},
+    {"ensayo-sobre-la-ceguera", "Ensayo sobre la ceguera", "José Saramago", 620000, 0, true},
 };
 #define N_LIBROS_FALSOS ((int)(sizeof(LIBROS_FALSOS) / sizeof(LIBROS_FALSOS[0])))
 
@@ -167,28 +167,51 @@ static n0_err_t libros_info(n0_ctx_t *c, int i, n0_libro_t *out) {
     memset(out, 0, sizeof(*out));
     snprintf(out->id, sizeof(out->id), "%s", LIBROS_FALSOS[i].id);
     snprintf(out->titulo, sizeof(out->titulo), "%s", LIBROS_FALSOS[i].titulo);
+    snprintf(out->autor, sizeof(out->autor), "%s", LIBROS_FALSOS[i].autor);
     out->bytes = LIBROS_FALSOS[i].bytes;
     out->leido = LIBROS_FALSOS[i].leido;
     out->portada = LIBROS_FALSOS[i].portada;
     return N0_OK;
 }
 
+// El texto es un ciclo que se repite, servido POR POSICIÓN: pedir desde el byte N
+// da lo que hay en N, como un fichero. Antes daba siempre el mismo trozo, y así
+// no se podía ver si pasar página y volver caía en el mismo sitio.
+static const char CICLO[] =
+    "\x0c\x01" "1. Espejismos\n"
+    "Llamadme Ismael. Hace unos años, no importa cuántos exactamente, teniendo poco "
+    "o ningún dinero en el bolsillo, y nada en particular que me interesara en tierra, "
+    "pensé en navegar un poco y ver la parte acuática del mundo.\n"
+    "—¿Y adónde piensa ir? —preguntó el posadero sin levantar la vista del mostrador.\n"
+    "—Al sur. «Donde acaban los mapas», como decía mi abuelo.\n"
+    "Es un modo que tengo de echar fuera la melancolía y regular la circulación. Cada "
+    "vez que la boca se me tuerce en una mueca amarga; cada vez que en mi alma se posa "
+    "un noviembre húmedo y lluvioso; cada vez que me encuentro parándome sin querer "
+    "ante las tiendas de ataúdes, entonces entiendo que es más que hora de hacerme a "
+    "la mar tan pronto como pueda.\n"
+    "* * *\n"
+    "La extraordinaria inmensidad del océano, inexplicablemente “tranquilo”, "
+    "resplandecía aquella madrugada. Desconcertados, los balleneros desembarcaron "
+    "silenciosamente en la península, arrastrando tras ellos sus aparejos.\n"
+    "\x01" "Segunda parte: lo que encontraron al otro lado\n"
+    "Nadie habló durante el desayuno. El contramaestre, corpulento y supersticioso, "
+    "contemplaba la oscuridad de las aguas como quien relee una carta. Transcurrieron "
+    "cuarenta minutos hasta que alguien se atrevió a preguntar por el tripulante.\n";
+
 static n0_err_t libros_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
                              uint32_t tope, uint32_t *puestos) {
     (void)c;
-    (void)id;
-    (void)desde;
-    static const char PARRAFO[] =
-        "Llamadme Ismael. Hace unos años, no importa cuántos exactamente, "
-        "teniendo poco o ningún dinero en el bolsillo, y nada en particular "
-        "que me interesara en tierra, pensé en navegar un poco y ver la parte "
-        "acuática del mundo. Es un modo que tengo de echar fuera la "
-        "melancolía y regular la circulación.\n\n";
+    const uint32_t ciclo = (uint32_t)sizeof(CICLO) - 1;
+    uint32_t total = 0;
+    for (int i = 0; i < N_LIBROS_FALSOS; i++)
+        if (strcmp(LIBROS_FALSOS[i].id, id) == 0) total = LIBROS_FALSOS[i].bytes;
     uint32_t n = 0;
-    while (n + sizeof(PARRAFO) - 1 < tope) {
-        memcpy(buf + n, PARRAFO, sizeof(PARRAFO) - 1);
-        n += (uint32_t)(sizeof(PARRAFO) - 1);
+    while (n < tope && desde + n < total) {
+        buf[n] = CICLO[(desde + n) % ciclo];
+        n++;
     }
+    while (n > 0 && desde + n < total && ((unsigned char)buf[n - 1] & 0xC0) == 0x80) n--;
+    if (n > 0 && desde + n < total && ((unsigned char)buf[n - 1] & 0x80)) n--;
     if (puestos) *puestos = n;
     return N0_OK;
 }

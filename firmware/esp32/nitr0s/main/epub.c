@@ -12,6 +12,8 @@
 #include "esp_log.h"
 #include "miniz.h"
 
+#include "../../../nucleo/lectura.h"  // las marcas de título y de capítulo
+
 static const char *ETQ = "epub";
 
 // El diccionario de deflate son 32 KB y no es negociable: es el tamaño de la
@@ -238,8 +240,15 @@ typedef struct {
     bool en_ent;
     char ent[16];
     int n_ent;
+    char ultimo;       // el carácter anterior de la etiqueta, para ver el «/>»
+    unsigned cp;       // carácter de varios bytes a medio leer
+    int faltan;        // y cuántos le quedan
     bool blanco;       // hay un espacio pendiente de escribir
-    int saltos;        // saltos de línea pendientes
+    bool salto;        // empieza párrafo
+    bool capitulo;     // empieza capítulo
+    bool titulo;       // lo que viene es un título
+    bool en_titulo;    // y seguimos dentro de él
+    bool raya;         // había un <hr>: cambio de escena
     bool algo;         // ya se ha escrito algo (para no abrir con huecos)
     size_t escritos;
 } texto_t;
@@ -255,14 +264,23 @@ static void poner(texto_t *t, char c) {
 // se ve.
 static void soltar_huecos(texto_t *t) {
     if (!t->algo) {  // al principio del fichero no se abre con huecos
-        t->saltos = 0;
-        t->blanco = false;
-        return;
+        t->salto = t->blanco = t->raya = false;
     }
-    while (t->saltos > 0) {
+    if (t->capitulo) t->raya = false;
+    if (t->raya) {
+        for (const char *r = "\n* * *"; *r; r++) poner(t, *r);
+        t->raya = false;
+        t->salto = true;
+    }
+    // Un párrafo es UN salto de línea. La línea en blanco entre párrafos se
+    // quitó: en esta pantalla era un renglón de cada cinco.
+    if (t->salto || (t->algo && t->capitulo)) {
         poner(t, '\n');
-        t->saltos--;
+        t->salto = t->blanco = false;
     }
+    if (t->capitulo) poner(t, N0_LEC_CAPITULO);
+    if (t->titulo) poner(t, N0_LEC_TITULO);
+    t->capitulo = t->titulo = false;
     if (t->blanco) {
         poner(t, ' ');
         t->blanco = false;
@@ -276,6 +294,17 @@ static void letra(texto_t *t, char c) {
 }
 
 static void utf8(texto_t *t, unsigned cp) {
+    // LO QUE NO SE VE, FUERA. Los guiones opcionales y los espacios de ancho cero
+    // los meten los programas de maquetar para su propio partido de palabras, y
+    // aquí partían una palabra en dos o salían como interrogantes.
+    if (cp == 0xAD || (cp >= 0x200B && cp <= 0x200F) || cp == 0x2060 || cp == 0xFEFF) return;
+    // Los espacios especiales, espacios a secas.
+    if (cp == ' ' || cp == 0xA0 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x202F || cp == 0x3000) {
+        if (!t->salto) t->blanco = true;
+        return;
+    }
+    // Ni un carácter de control: dos de ellos son marcas nuestras.
+    if (cp < 0x20) return;
     soltar_huecos(t);
     if (cp < 0x80) {
         poner(t, (char)cp);
@@ -299,12 +328,15 @@ static void utf8(texto_t *t, unsigned cp) {
 // resto se deja tal cual, que es mejor que comerse el texto.
 static const struct { const char *n; unsigned cp; } ENTIDADES[] = {
     {"amp", 38}, {"lt", 60}, {"gt", 62}, {"quot", 34}, {"apos", 39},
-    {"nbsp", 32}, {"mdash", 0x2014}, {"ndash", 0x2013}, {"hellip", 0x2026},
+    {"nbsp", 0xA0}, {"mdash", 0x2014}, {"ndash", 0x2013}, {"hellip", 0x2026},
     {"laquo", 0x00AB}, {"raquo", 0x00BB}, {"ldquo", 0x201C}, {"rdquo", 0x201D},
     {"lsquo", 0x2018}, {"rsquo", 0x2019}, {"aacute", 0x00E1}, {"eacute", 0x00E9},
     {"iacute", 0x00ED}, {"oacute", 0x00F3}, {"uacute", 0x00FA}, {"ntilde", 0x00F1},
     {"Aacute", 0x00C1}, {"Eacute", 0x00C9}, {"Iacute", 0x00CD}, {"Oacute", 0x00D3},
     {"Uacute", 0x00DA}, {"Ntilde", 0x00D1}, {"uuml", 0x00FC}, {"Uuml", 0x00DC},
+    {"shy", 0xAD}, {"ensp", 0x2002}, {"emsp", 0x2003}, {"thinsp", 0x2009},
+    {"bull", 0x2022}, {"middot", 0xB7}, {"ordm", 0xBA}, {"ordf", 0xAA}, {"ccedil", 0xE7},
+    {"agrave", 0xE0}, {"egrave", 0xE8}, {"ograve", 0xF2}, {"iuml", 0xEF}, {"times", 0xD7},
     {"iquest", 0x00BF}, {"iexcl", 0x00A1}, {"deg", 0x00B0}, {"euro", 0x20AC},
 };
 
@@ -333,15 +365,44 @@ static void cerrar_entidad(texto_t *t) {
     t->n_ent = 0;
 }
 
-// Las etiquetas que separan. Un <p> vale por una línea en blanco; un <br> por
-// un salto a secas.
-static int corta(const char *tag) {
-    static const char *DOBLE[] = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6",
-                                  "blockquote", "section", "article", "hr", NULL};
-    static const char *SIMPLE[] = {"br", "li", "tr", "td", "dd", "dt", NULL};
-    for (int i = 0; DOBLE[i]; i++) if (strcmp(tag, DOBLE[i]) == 0) return 2;
-    for (int i = 0; SIMPLE[i]; i++) if (strcmp(tag, SIMPLE[i]) == 0) return 1;
-    return 0;
+// Las etiquetas que empiezan párrafo.
+static bool corta(const char *tag) {
+    static const char *const SON[] = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6",
+                                      "blockquote", "section", "article", "br", "li", "tr", "td",
+                                      "dd", "dt", "figure", "figcaption", "aside", NULL};
+    for (int i = 0; SON[i]; i++) if (strcmp(tag, SON[i]) == 0) return true;
+    return false;
+}
+
+static void al_cerrar_tag(texto_t *t) {
+    bool cierre = t->tag[0] == '/';
+    const char *nom = cierre ? t->tag + 1 : t->tag;
+    if (strcmp(nom, "script") == 0 || strcmp(nom, "style") == 0 || strcmp(nom, "head") == 0) {
+        // El <head> entra aquí por el <title>: es el título del CAPÍTULO y
+        // aparecería suelto encima de cada uno, como una línea que el libro no
+        // tiene. Y <script src="x"/> se cierra solo: contarlo como abierto
+        // dejaba mudo el resto del capítulo.
+        if (cierre) { if (t->mudo > 0) t->mudo--; }
+        else if (t->ultimo != '/') t->mudo++;
+        return;
+    }
+    if (strcmp(nom, "hr") == 0) {
+        t->raya = true;
+        return;
+    }
+    // SOLO LAS QUE SEPARAN TOCAN EL ESPACIO. Antes lo borraba cualquiera, y
+    // «dijo <i>nunca</i> más» salía «dijonuncamás».
+    if (!corta(nom)) return;
+    if (t->en_titulo && strcmp(nom, "br") == 0) {  // un título en dos renglones es uno
+        t->blanco = true;
+        return;
+    }
+    t->salto = true;
+    t->blanco = false;
+    if (nom[0] == 'h' && nom[1] >= '1' && nom[1] <= '6') {
+        t->titulo = !cierre;
+        t->en_titulo = !cierre;
+    }
 }
 
 static void a_texto(void *ctx, const uint8_t *p, size_t n) {
@@ -351,37 +412,26 @@ static void a_texto(void *ctx, const uint8_t *p, size_t n) {
         if (t->en_tag) {
             if (c == '>') {
                 t->tag[t->n_tag] = 0;
-                bool cierre = t->tag[0] == '/';
-                const char *nom = cierre ? t->tag + 1 : t->tag;
-                if (strcmp(nom, "script") == 0 || strcmp(nom, "style") == 0 ||
-                    strcmp(nom, "head") == 0) {
-                    // El <head> entra aquí por el <title>: es el título del
-                    // CAPÍTULO y aparecería suelto encima de cada uno, como
-                    // una línea que el libro no tiene.
-                    if (cierre) { if (t->mudo > 0) t->mudo--; }
-                    else t->mudo++;
-                } else {
-                    int s = corta(nom);
-                    if (s > t->saltos) t->saltos = s;
-                    t->blanco = false;  // un salto se come el espacio
-                }
+                al_cerrar_tag(t);
                 t->en_tag = false;
                 t->n_tag = 0;
             } else if (t->n_tag < (int)sizeof(t->tag) - 1) {
                 // Solo el nombre: en cuanto hay un espacio, lo que sigue son
                 // atributos y no interesan.
                 if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
-                    t->tag[t->n_tag] = 0;
+                    memset(t->tag + t->n_tag, 0, sizeof(t->tag) - (size_t)t->n_tag);
                     t->n_tag = (int)sizeof(t->tag) - 1;  // deja de acumular
                 } else if (c != '/' || t->n_tag == 0) {
                     t->tag[t->n_tag++] = c;
                 }
             }
+            t->ultimo = c;
             continue;
         }
         if (c == '<') {
             t->en_tag = true;
             t->n_tag = 0;
+            t->faltan = 0;
             if (t->en_ent) { t->en_ent = false; t->n_ent = 0; }
             continue;
         }
@@ -403,10 +453,22 @@ static void a_texto(void *ctx, const uint8_t *p, size_t n) {
         }
         if (c == '&') { t->en_ent = true; t->n_ent = 0; continue; }
         if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
-            if (t->saltos == 0) t->blanco = true;
+            if (!t->salto) t->blanco = true;
             continue;
         }
-        letra(t, c);
+        // Los caracteres de varios bytes se juntan antes de escribirse, para
+        // poder tirar los que no se ven.
+        unsigned u = p[i];
+        if (u < 0x80) {
+            t->faltan = 0;
+            utf8(t, u);
+        } else if (u >= 0xC0) {
+            t->faltan = u >= 0xF0 ? 3 : u >= 0xE0 ? 2 : 1;
+            t->cp = u & (0x3Fu >> t->faltan);
+        } else if (t->faltan > 0) {
+            t->cp = (t->cp << 6) | (u & 0x3F);
+            if (--t->faltan == 0) utf8(t, t->cp);
+        }
     }
 }
 
@@ -455,12 +517,12 @@ static bool atributo(const char *tag, const char *nombre, char *out, size_t cap)
     for (const char *p = tag; *p; p++) {
         if (strncmp(p, nombre, ln) != 0) continue;
         // Que sea el atributo entero y no el final de otro: delante, espacio.
-        if (p != tag && p[-1] != ' ' && p[-1] != '\t') continue;
+        if (p == tag || !strchr(" \t\r\n", p[-1])) continue;
         const char *q = p + ln;
-        while (*q == ' ') q++;
+        while (*q && strchr(" \t\r\n", *q)) q++;
         if (*q != '=') continue;
         q++;
-        while (*q == ' ') q++;
+        while (*q && strchr(" \t\r\n", *q)) q++;
         char comilla = *q;
         if (comilla != '"' && comilla != '\'') continue;
         q++;
@@ -496,33 +558,98 @@ static void resolver(const char *base, const char *href, char *out, size_t cap) 
     snprintf(out, cap, "%s%s", base, limpio);
 }
 
+// El texto de un campo del OPF: blancos juntados y las entidades de siempre.
+static void campo(const char *de, char *a, size_t cap) {
+    size_t n = 0;
+    while (*de && n + 5 < cap) {
+        if (strchr(" \t\r\n", *de)) {
+            if (n && a[n - 1] != ' ') a[n++] = ' ';
+            de++;
+            continue;
+        }
+        if (*de == '&') {
+            static const struct { const char *n; char c; } E[] = {
+                {"&amp;", '&'}, {"&quot;", '"'}, {"&apos;", '\''}, {"&#39;", '\''},
+                {"&lt;", '<'}, {"&gt;", '>'}};
+            size_t k = 0;
+            for (; k < sizeof(E) / sizeof(E[0]); k++)
+                if (strncmp(de, E[k].n, strlen(E[k].n)) == 0) break;
+            if (k < sizeof(E) / sizeof(E[0])) {
+                a[n++] = E[k].c;
+                de += strlen(E[k].n);
+                continue;
+            }
+        }
+        // El carácter entero o nada: cortar media «ñ» se vería como un fallo.
+        int b = (*de & 0x80) == 0 ? 1 : (*de & 0xE0) == 0xC0 ? 2 : (*de & 0xF0) == 0xE0 ? 3 : 4;
+        while (b-- && *de) a[n++] = *de++;
+    }
+    while (n && a[n - 1] == ' ') n--;
+    a[n] = 0;
+}
+
+static bool contiene(const char *s, const char *aguja) {
+    size_t n = strlen(aguja);
+    for (; *s; s++) if (strncasecmp(s, aguja, n) == 0) return true;
+    return false;
+}
+
+static bool es_imagen(const char *href) {
+    return contiene(href, ".jpg") || contiene(href, ".jpeg") || contiene(href, ".png");
+}
+
 typedef struct {
     FILE *items;
     FILE *spine;
     bool en_spine;
-    bool titulo_abierto;
+    char *abierto;       // el campo cuyo texto se espera, o NULL
     char titulo[128];
+    char autor[128];
+    char tapa_id[128];   // <meta name="cover" content="…">
+    char tapa[200];      // y el fichero, si se dice o se adivina
+    int tapa_segura;     // 0 = nada, 1 = por el nombre, 2 = lo declara
 } opf_t;
 
 static void al_tag_opf(void *ctx, const char *tag, const char *antes) {
     opf_t *o = ctx;
-    if (o->titulo_abierto) {
-        if (tag[0] == '/' && strstr(tag, "title")) {
-            snprintf(o->titulo, sizeof(o->titulo), "%s", antes);
-        }
-        o->titulo_abierto = false;
+    if (o->abierto) {
+        // Solo el primero que diga algo: el segundo suele ser el subtítulo, o el
+        // traductor.
+        if (tag[0] == '/') campo(antes, o->abierto, 128);
+        o->abierto = NULL;
     }
-    if (strncmp(tag, "dc:title", 8) == 0 || strncmp(tag, "title", 5) == 0) {
-        o->titulo_abierto = true;
+    if (strncmp(tag, "dc:title", 8) == 0 || strcmp(tag, "title") == 0) {
+        if (!o->titulo[0]) o->abierto = o->titulo;
+        return;
+    }
+    if (strncmp(tag, "dc:creator", 10) == 0) {
+        if (!o->autor[0]) o->abierto = o->autor;
+        return;
+    }
+    if (strncmp(tag, "meta", 4) == 0) {
+        char nom[32];
+        if (!o->tapa_id[0] && atributo(tag, "name", nom, sizeof(nom)) && strcmp(nom, "cover") == 0)
+            atributo(tag, "content", o->tapa_id, sizeof(o->tapa_id));
         return;
     }
     if (strncmp(tag, "spine", 5) == 0) { o->en_spine = true; return; }
     if (strncmp(tag, "/spine", 6) == 0) { o->en_spine = false; return; }
-    if (strncmp(tag, "item ", 5) == 0 || strncmp(tag, "item\t", 5) == 0) {
-        char id[128], href[200];
+    if (strncmp(tag, "item", 4) == 0 && tag[4] && strchr(" \t\r\n", tag[4])) {
+        char id[128], href[200], prop[64];
         if (atributo(tag, "id", id, sizeof(id)) &&
-            atributo(tag, "href", href, sizeof(href)))
+            atributo(tag, "href", href, sizeof(href))) {
             fprintf(o->items, "%s\t%s\n", id, href);
+            int seguro = 0;
+            if (atributo(tag, "properties", prop, sizeof(prop)) && strstr(prop, "cover-image"))
+                seguro = 2;
+            else if (es_imagen(href) && (contiene(id, "cover") || contiene(href, "cover") ||
+                                         contiene(id, "portada") || contiene(href, "portada")))
+                seguro = 1;
+            if (seguro > o->tapa_segura) {
+                o->tapa_segura = seguro;
+                snprintf(o->tapa, sizeof(o->tapa), "%s", href);
+            }
+        }
         return;
     }
     if (o->en_spine && strncmp(tag, "itemref", 7) == 0) {
@@ -530,6 +657,16 @@ static void al_tag_opf(void *ctx, const char *tag, const char *antes) {
         if (atributo(tag, "idref", idref, sizeof(idref)))
             fprintf(o->spine, "%s\n", idref);
     }
+}
+
+// La primera imagen de una página del libro.
+static void al_tag_pagina(void *ctx, const char *tag, const char *antes) {
+    (void)antes;
+    char *img = ctx;  // 200 bytes
+    if (img[0]) return;
+    if (strncmp(tag, "img", 3) == 0) atributo(tag, "src", img, 200);
+    else if (strncmp(tag, "image", 5) == 0 || strncmp(tag, "svg:image", 9) == 0)
+        if (!atributo(tag, "xlink:href", img, 200)) atributo(tag, "href", img, 200);
 }
 
 // Busca el href de un id en el fichero de items. Es una pasada entera por un
@@ -588,15 +725,57 @@ static void *pedir(size_t n) {
     return malloc(n);
 }
 
-bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
-                  size_t cap_titulo, void (*progreso)(int pct)) {
-    if (titulo && cap_titulo) titulo[0] = 0;
+// --- Un libro abierto ---------------------------------------------------------
+//
+// Lo que comparten sacar el texto y sacar la portada: el ZIP, los buffers de
+// descomprimir y lo que dice el OPF.
+typedef struct {
+    zip_t z;
+    tinfl_decompressor *inf;
+    uint8_t *dict;
+    char tmp_opf[256], tmp_items[256], tmp_spine[256];
+    char base[256];  // la carpeta del OPF: los href son relativos a ella
+    opf_t opf;
+} libro_t;
 
-    zip_t z = {0};
-    if (!zip_abrir(&z, ruta)) return false;
+static void al_tag_container(void *ctx, const char *tag, const char *antes) {
+    (void)antes;
+    char *ruta = ctx;  // 256 bytes
+    if (!ruta[0] && strncmp(tag, "rootfile", 8) == 0) atributo(tag, "full-path", ruta, 256);
+}
 
-    // LOS 43 KB, Y DE DÓNDE SALEN. Se piden una vez y se sueltan al salir por
-    // donde sea.
+static void carpeta_de(const char *ruta, char *base, size_t cap) {
+    const char *barra = strrchr(ruta, '/');
+    size_t n = barra ? (size_t)(barra - ruta + 1) : 0;
+    if (n >= cap) n = cap - 1;
+    memcpy(base, ruta, n);
+    base[n] = 0;
+}
+
+static void cerrar(libro_t *b) {
+    if (!b) return;
+    if (b->opf.items) fclose(b->opf.items);
+    if (b->opf.spine) fclose(b->opf.spine);
+    remove(b->tmp_opf);
+    remove(b->tmp_items);
+    remove(b->tmp_spine);
+    free(b->inf);
+    free(b->dict);
+    zip_cerrar(&b->z);
+    free(b);
+}
+
+// `tmp` es la ruta de la que cuelgan los ficheros de trabajo.
+static libro_t *abrir(const char *ruta, const char *tmp) {
+    libro_t *b = pedir(sizeof(*b));
+    if (!b) return NULL;
+    memset(b, 0, sizeof(*b));
+    snprintf(b->tmp_opf, sizeof(b->tmp_opf), "%s.opf", tmp);
+    snprintf(b->tmp_items, sizeof(b->tmp_items), "%s.itm", tmp);
+    snprintf(b->tmp_spine, sizeof(b->tmp_spine), "%s.spn", tmp);
+    if (!zip_abrir(&b->z, ruta)) goto mal;
+
+    // LOS 43 KB, Y DE DÓNDE SALEN. Se piden una vez y se sueltan al cerrar.
     //
     // De la PSRAM si la hay, porque son 43 KB SEGUIDOS y en la SRAM interna no
     // los hay: con el lienzo del panel puesto quedan ~70 KB libres repartidos
@@ -604,89 +783,152 @@ bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
     // el aparato de verdad, y lo que hizo encender los 8 MB embebidos.
     //
     // Y de la interna si no la hay, que es el caso del simulador y el de un
-    // aparato cuya PSRAM no arrancara: aquí no se da por supuesta. Pedir con
-    // MALLOC_CAP_SPIRAM cuando no hay PSRAM devuelve NULL, no basura, así que
-    // la vuelta atrás es mirar el NULL y pedirlo otra vez sin exigir dónde.
-    tinfl_decompressor *inf = pedir(sizeof(tinfl_decompressor));
-    uint8_t *dict = pedir(TINFL_LZ_DICT_SIZE + ENTRADA);
-    char *tmp_opf = malloc(256), *tmp_items = malloc(256), *tmp_spine = malloc(256);
-    bool ok = false;
-    FILE *items = NULL, *spine = NULL, *salida = NULL;
-    if (!inf || !dict || !tmp_opf || !tmp_items || !tmp_spine) {
+    // aparato cuya PSRAM no arrancara: aquí no se da por supuesta.
+    b->inf = pedir(sizeof(tinfl_decompressor));
+    b->dict = pedir(TINFL_LZ_DICT_SIZE + ENTRADA);
+    if (!b->inf || !b->dict) {
         ESP_LOGE(ETQ, "sin memoria para descomprimir (hacen falta ~43 KB)");
-        goto fin;
+        goto mal;
     }
-    snprintf(tmp_opf, 256, "%s.opf", destino);
-    snprintf(tmp_items, 256, "%s.itm", destino);
-    snprintf(tmp_spine, 256, "%s.spn", destino);
 
     // 1. El container dice dónde está el OPF. Es lo único que está en un sitio
     //    fijo en un EPUB; todo lo demás se encuentra a partir de aquí.
-    if (!a_disco(&z, "META-INF/container.xml", inf, dict, tmp_opf)) {
+    if (!a_disco(&b->z, "META-INF/container.xml", b->inf, b->dict, b->tmp_opf)) {
         ESP_LOGW(ETQ, "%s no tiene META-INF/container.xml: no es un EPUB", ruta);
-        goto fin;
+        goto mal;
     }
     char opf_ruta[256] = {0};
-    {
-        FILE *c = fopen(tmp_opf, "rb");
-        if (!c) goto fin;
-        char tag[512], antes[256];
-        int n_tag = 0;
-        bool en_tag = false;
-        int ch;
-        while ((ch = fgetc(c)) != EOF) {
-            if (en_tag) {
-                if (ch == '>') {
-                    tag[n_tag] = 0;
-                    if (strncmp(tag, "rootfile", 8) == 0 &&
-                        atributo(tag, "full-path", opf_ruta, sizeof(opf_ruta)))
-                        break;
-                    n_tag = 0;
-                    en_tag = false;
-                } else if (n_tag < (int)sizeof(tag) - 1) {
-                    tag[n_tag++] = (char)ch;
-                }
-            } else if (ch == '<') {
-                en_tag = true;
-                n_tag = 0;
-            }
-        }
-        (void)antes;
-        fclose(c);
-    }
+    FILE *f = fopen(b->tmp_opf, "rb");
+    if (!f) goto mal;
+    recorrer_tags(f, al_tag_container, opf_ruta);
+    fclose(f);
     if (!opf_ruta[0]) {
         ESP_LOGW(ETQ, "el container no dice dónde está el OPF");
-        goto fin;
+        goto mal;
     }
 
     // 2. El OPF: el manifiesto y el orden de lectura.
-    if (!a_disco(&z, opf_ruta, inf, dict, tmp_opf)) {
+    if (!a_disco(&b->z, opf_ruta, b->inf, b->dict, b->tmp_opf)) {
         ESP_LOGW(ETQ, "no encuentro el OPF (%s)", opf_ruta);
-        goto fin;
+        goto mal;
     }
-    char base[256];
-    {
-        const char *barra = strrchr(opf_ruta, '/');
-        size_t n = barra ? (size_t)(barra - opf_ruta + 1) : 0;
-        if (n >= sizeof(base)) n = sizeof(base) - 1;
-        memcpy(base, opf_ruta, n);
-        base[n] = 0;
+    carpeta_de(opf_ruta, b->base, sizeof(b->base));
+    b->opf.items = fopen(b->tmp_items, "w+b");
+    b->opf.spine = fopen(b->tmp_spine, "w+b");
+    f = fopen(b->tmp_opf, "rb");
+    if (!b->opf.items || !b->opf.spine || !f) {
+        if (f) fclose(f);
+        goto mal;
     }
+    recorrer_tags(f, al_tag_opf, &b->opf);
+    fclose(f);
+    fflush(b->opf.items);
+    fflush(b->opf.spine);
+    return b;
+mal:
+    cerrar(b);
+    return NULL;
+}
 
-    items = fopen(tmp_items, "w+b");
-    spine = fopen(tmp_spine, "w+b");
-    if (!items || !spine) goto fin;
-    {
-        FILE *o = fopen(tmp_opf, "rb");
-        if (!o) goto fin;
-        opf_t est = {.items = items, .spine = spine};
-        recorrer_tags(o, al_tag_opf, &est);
-        fclose(o);
-        fflush(items);
-        fflush(spine);
-        if (titulo && cap_titulo && est.titulo[0])
-            snprintf(titulo, cap_titulo, "%s", est.titulo);
+// --- La ficha: título, autor y portada ------------------------------------------
+
+typedef struct { uint8_t *p; size_t n, cap; } memoria_t;
+
+static void a_memoria(void *ctx, const uint8_t *p, size_t n) {
+    memoria_t *m = ctx;
+    if (n > m->cap - m->n) n = m->cap - m->n;
+    memcpy(m->p + m->n, p, n);
+    m->n += n;
+}
+
+// Más de esto no es una portada, es un error o un regalo envenenado.
+#define IMAGEN_TOPE (3u * 1024 * 1024)
+
+static uint8_t *sacar_imagen(libro_t *b, const char *dentro, size_t *n) {
+    entrada_t e;
+    if (!zip_buscar(&b->z, dentro, NULL, &e, NULL, 0)) return NULL;
+    if (e.tam_orig == 0 || e.tam_orig > IMAGEN_TOPE) return NULL;
+    memoria_t m = {.p = pedir(e.tam_orig), .cap = e.tam_orig};
+    if (!m.p) return NULL;
+    if (!zip_sacar(&b->z, &e, b->inf, b->dict, a_memoria, &m) || m.n == 0) {
+        free(m.p);
+        return NULL;
     }
+    *n = m.n;
+    return m.p;
+}
+
+bool epub_ficha(const char *ruta, const char *tmp, epub_ficha_t *out) {
+    memset(out, 0, sizeof(*out));
+    libro_t *b = abrir(ruta, tmp);
+    if (!b) return false;
+    snprintf(out->titulo, sizeof(out->titulo), "%s", b->opf.titulo);
+    snprintf(out->autor, sizeof(out->autor), "%s", b->opf.autor);
+
+    // DÓNDE ESTÁ LA PORTADA, por orden de cuánto fiarse: lo que el libro declara
+    // (EPUB 3, y luego la manera de EPUB 2), una imagen que se llame «cover» o
+    // «portada», y si no, la primera imagen de la primera página.
+    char dentro[256], href[200];
+    for (int intento = 0; intento < 3 && !out->imagen; intento++) {
+        if (intento == 0) {
+            if (b->opf.tapa_segura != 2) continue;
+            snprintf(href, sizeof(href), "%s", b->opf.tapa);
+        } else if (intento == 1) {
+            if (!b->opf.tapa_id[0] || !href_de(b->opf.items, b->opf.tapa_id, href, sizeof(href)))
+                continue;
+        } else {
+            if (b->opf.tapa_segura != 1) continue;
+            snprintf(href, sizeof(href), "%s", b->opf.tapa);
+        }
+        if (!es_imagen(href)) continue;
+        resolver(b->base, href, dentro, sizeof(dentro));
+        out->imagen = sacar_imagen(b, dentro, &out->n_imagen);
+    }
+    if (!out->imagen) {
+        char idref[160], carpeta[256];
+        rewind(b->opf.spine);
+        if (fgets(idref, sizeof(idref), b->opf.spine)) {
+            idref[strcspn(idref, "\r\n")] = 0;
+            if (href_de(b->opf.items, idref, href, sizeof(href))) {
+                resolver(b->base, href, dentro, sizeof(dentro));
+                carpeta_de(dentro, carpeta, sizeof(carpeta));
+                FILE *f = a_disco(&b->z, dentro, b->inf, b->dict, b->tmp_opf)
+                              ? fopen(b->tmp_opf, "rb") : NULL;
+                href[0] = 0;
+                if (f) {
+                    recorrer_tags(f, al_tag_pagina, href);
+                    fclose(f);
+                }
+                if (href[0]) {
+                    // «../imagenes/x.jpg»: se sube una carpeta por cada «../».
+                    const char *h = href;
+                    while (strncmp(h, "../", 3) == 0) {
+                        h += 3;
+                        size_t n = strlen(carpeta);
+                        if (n) n--;
+                        while (n && carpeta[n - 1] != '/') n--;
+                        carpeta[n] = 0;
+                    }
+                    resolver(carpeta, h, dentro, sizeof(dentro));
+                    out->imagen = sacar_imagen(b, dentro, &out->n_imagen);
+                }
+            }
+        }
+    }
+    cerrar(b);
+    return true;
+}
+
+// --- El texto --------------------------------------------------------------------
+
+bool epub_a_texto(const char *ruta, const char *destino, void (*progreso)(int pct)) {
+    libro_t *b = abrir(ruta, destino);
+    if (!b) {
+        remove(destino);
+        return false;
+    }
+    bool ok = false;
+    FILE *items = b->opf.items, *spine = b->opf.spine, *salida = NULL;
 
     // Cuántos capítulos hay, para poder decir por dónde va.
     int total = 0;
@@ -718,14 +960,15 @@ bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
             hechos++;
             continue;
         }
-        resolver(base, href, dentro, sizeof(dentro));
+        resolver(b->base, href, dentro, sizeof(dentro));
 
         entrada_t e;
-        if (zip_buscar(&z, dentro, NULL, &e, NULL, 0)) {
-            // Entre capítulos, una línea en blanco. No se inventa un título:
-            // el que tenga el capítulo ya viene dentro del HTML.
-            t.saltos = 2;
-            if (!zip_sacar(&z, &e, inf, dict, a_texto, &t))
+        if (zip_buscar(&b->z, dentro, NULL, &e, NULL, 0)) {
+            // Capítulo nuevo, estado limpio: una etiqueta sin cerrar en uno no
+            // puede dejar mudo el siguiente. No se inventa un título: el que
+            // tenga ya viene dentro del HTML.
+            t = (texto_t){.out = salida, .algo = t.algo, .escritos = t.escritos, .capitulo = true};
+            if (!zip_sacar(&b->z, &e, b->inf, b->dict, a_texto, &t))
                 ESP_LOGW(ETQ, "capítulo ilegible: %s", dentro);
         } else {
             ESP_LOGW(ETQ, "no encuentro %s dentro del epub", dentro);
@@ -737,28 +980,18 @@ bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
             progreso(pct);
         }
     }
+    ok = t.algo;
     poner(&t, '\n');
-    ok = t.escritos > 0;
     if (!ok) ESP_LOGW(ETQ, "la conversión no sacó ni un byte de texto");
     ESP_LOGI(ETQ, "%s -> %u bytes de texto en %d capítulos", ruta,
              (unsigned)t.escritos, total);
 
 fin:
-    if (salida) fclose(salida);
-    if (items) fclose(items);
-    if (spine) fclose(spine);
-    if (tmp_opf) remove(tmp_opf);
-    if (tmp_items) remove(tmp_items);
-    if (tmp_spine) remove(tmp_spine);
+    if (salida && fclose(salida) != 0) ok = false;  // tarjeta llena
     // Medio libro convertido es peor que ninguno: se lee como si estuviera
     // entero y se corta sin avisar a la mitad.
-    if (!ok && destino) remove(destino);
-    free(inf);
-    free(dict);
-    free(tmp_opf);
-    free(tmp_items);
-    free(tmp_spine);
-    zip_cerrar(&z);
+    if (!ok) remove(destino);
+    cerrar(b);
     // CUÁNTA PILA HA SOBRADO. Esto no es curiosidad: convertir un .epub es lo
     // más hondo que hace este firmware —FatFs debajo de deflate debajo del
     // analizador— y ya desbordó la pila de main una vez. Un número en la

@@ -34,10 +34,10 @@ static char arena_tests[ARENA_APP];
 static char arena_listas[ARENA_APP];
 static char arena_tareas[ARENA_APP];
 static char arena_estado[ARENA_APP];
-// Libros necesita más que las demás: cuatro portadas de 72×96 son 3,4 KB y el
-// trozo de texto en memoria otros 3. Es la app más cara del aparato y se ve
-// aquí, que es donde hay que verlo.
-#define ARENA_LIBROS 10240
+// Libros necesita más que las demás: tres portadas de 128×176 son 8,3 KB, las
+// fichas de los libros 3,6 y el trozo de texto otros 3. Es la app más cara del
+// aparato y se ve aquí, que es donde hay que verlo.
+#define ARENA_LIBROS 16384
 static char arena_libros[ARENA_LIBROS];
 static char arena_prevista[4][ARENA_PREVISTA];
 
@@ -99,9 +99,7 @@ void n0_apps_fijar_caja(n0_lanzador_t *l, const n0_maqueta_t *m, int16_t ancho, 
     int a = n0_activa(l);
     if (a < 0) return;
     if (l->apps[a].app != &n0_app_libros) return;
-    int16_t w = 0, h = 0;
-    n0_caja_cuerpo(m, ancho, alto, &w, &h);
-    n0_libros_fijar_caja(&l->ctx[a], m, w, h);
+    n0_libros_fijar_caja(&l->ctx[a], m, ancho, alto);
 }
 
 void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {

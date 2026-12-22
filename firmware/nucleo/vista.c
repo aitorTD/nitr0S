@@ -171,6 +171,19 @@ int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *a
     return i;
 }
 
+int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
+                   int16_t pct, int16_t letra, bool menu) {
+    int16_t i = nuevo(v, padre, N0_NODO_LECTURA);
+    if (i >= 0) {
+        v->nodos[i].a = texto;
+        v->nodos[i].b = titulo;
+        v->nodos[i].pagina = pct;
+        v->nodos[i].sel = letra;
+        v->nodos[i].modo = menu ? 1 : 0;
+    }
+    return i;
+}
+
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m) {
     int16_t i = nuevo(v, padre, N0_NODO_FILA);
     if (i >= 0) {

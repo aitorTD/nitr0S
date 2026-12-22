@@ -95,13 +95,15 @@ typedef enum {
 // caracteres. Un nombre de fichero largo es lo normal, no el caso raro.
 #define N0_LIBRO_ID 96
 #define N0_LIBRO_TITULO 64
+#define N0_LIBRO_AUTOR 48
 
 typedef struct {
     char id[N0_LIBRO_ID];
     char titulo[N0_LIBRO_TITULO];
+    char autor[N0_LIBRO_AUTOR];  // vacío si el libro no lo dice
     uint32_t bytes;
     uint32_t leido;
-    bool portada;  // hay portada en la tarjeta
+    bool portada;  // tiene portada, o puede tenerla y aún no se ha mirado
 } n0_libro_t;
 
 // UNA RED WIFI QUE EL APARATO HA OÍDO.
@@ -373,6 +375,9 @@ typedef struct {
     // La portada, ya en un bit y al tamaño que se pide. La convierte quien
     // tiene el fichero delante, no la app: el formato de lo que hay en la
     // tarjeta es cosa de la plataforma, igual que el formato de la NVS.
+    //
+    // N0_ERR_ESTADO es «todavía no»: sacarla de un .epub tarda, así que queda
+    // apuntada y, cuando esté, llega N0_EV_DATOS_CAMBIADOS.
     n0_err_t (*libros_portada)(n0_ctx_t *, const char *id, uint8_t *bits, int16_t ancho,
                                int16_t alto);
     // PEDIR que se prepare un libro, que no es lo mismo que prepararlo.
@@ -391,6 +396,9 @@ typedef struct {
     // Puede no existir: en el simulador y en el navegador no hay nada que
     // convertir, y una app que lo trata como opcional funciona en los tres.
     n0_err_t (*libros_preparar)(n0_ctx_t *, const char *id);
+    // El tamaño de letra del lector, que se recuerda de un libro a otro. Con
+    // `poner` a false lee, y con true guarda. Puede no existir.
+    n0_err_t (*libros_letra)(n0_ctx_t *, int *letra, bool poner);
 
     // --- Los bancos de preguntas ----------------------------------------
     //

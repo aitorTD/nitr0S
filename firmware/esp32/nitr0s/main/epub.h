@@ -9,7 +9,7 @@
 // Pasar una página costaría descomprimir el libro entero otra vez, y hacia el
 // final costaría segundos por página.
 //
-// Así que se convierte UNA VEZ a /sd/nitr0s/cache/<id>.txt y a partir de ahí
+// Así que se convierte UNA VEZ a /sd/nitr0s/cache/<id>.lec y a partir de ahí
 // todo lo de abajo es el camino rápido de siempre. La conversión tarda lo que
 // tarde —es leer y descomprimir un fichero de megabytes con una tarjeta SD a
 // 20 MHz— pero se paga una sola vez por libro, no una por página.
@@ -21,17 +21,26 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 // ¿El nombre acaba en .epub? Sin mirar el fichero, solo el nombre.
 bool epub_es(const char *nombre);
 
-// Convierte `ruta` (un .epub) en texto plano en `destino`.
-//
-// `titulo` recibe, si se puede, el <dc:title> que declara el propio libro, que
-// es mejor que el nombre del fichero. Sale vacío si el libro no lo dice; no es
-// un fallo. Se devuelve aquí y no en una función aparte porque leerlo cuesta
-// descomprimir el OPF, o sea los mismos 43 KB de RAM y el mismo rato: ya que
-// se abre el libro, se saca todo de una pasada.
+// Lo que dice el libro de sí mismo, sin convertirlo. Los campos que no traiga
+// salen vacíos, y no es un fallo.
+typedef struct {
+    char titulo[128];
+    char autor[128];
+    uint8_t *imagen;  // la portada tal como viene, JPEG o PNG. La suelta quien llama
+    size_t n_imagen;
+} epub_ficha_t;
+
+// `tmp` es una ruta escribible de la que colgar ficheros de trabajo, que se borran
+// al acabar. Devuelve false si el fichero no es un EPUB legible.
+bool epub_ficha(const char *ruta, const char *tmp, epub_ficha_t *out);
+
+// Convierte `ruta` (un .epub) en texto en `destino`: un párrafo por línea, con las
+// marcas de título y de capítulo de nucleo/lectura.h.
 //
 // `progreso` se llama con el porcentaje hecho, para que quien llame pueda
 // enseñar que el aparato está a algo. Puede ser NULL.
@@ -40,7 +49,6 @@ bool epub_es(const char *nombre);
 // EPUB tiene que tener, o si no hay memoria. En ese caso `destino` queda
 // borrado: medio libro convertido es peor que ninguno, porque se lee como si
 // estuviera entero y se corta sin avisar.
-bool epub_a_texto(const char *ruta, const char *destino, char *titulo,
-                  size_t cap_titulo, void (*progreso)(int pct));
+bool epub_a_texto(const char *ruta, const char *destino, void (*progreso)(int pct));
 
 #endif

@@ -300,6 +300,9 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "37-libros-baja"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "38-libros-leyendo"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "39-libros-pagina-2"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "39b-libros-menu"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "39c-libros-letra"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "39d-libros-listo"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "40-libros-cierra"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));

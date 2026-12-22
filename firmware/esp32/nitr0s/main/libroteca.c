@@ -5,19 +5,23 @@
 // este fichero: la app no se entera de que hay rutas, ni extensiones, ni
 // tarjeta.
 //
-// LO QUE SE ESPERA EN LA TARJETA:
+// LO QUE HAY EN LA TARJETA:
 //
-//   /nitr0s/libros/Moby Dick.txt    el libro, UTF-8 en texto plano
-//   /nitr0s/libros/Moby Dick.pbm    su portada, opcional, PBM binario (P4)
-//   /nitr0s/libros/Moby Dick.pos    por dónde vas; lo escribe el aparato
+//   /Pushed Books/Moby Dick.epub    un libro. Solo se lee
+//   /nitr0s/libros/Moby Dick.txt    un libro en texto plano, UTF-8
+//   (al lado) Moby Dick.pbm         portada puesta a mano, PBM binario (P4)
 //
-// TEXTO PLANO Y NO EPUB, de momento. Un epub es un zip con XHTML dentro, y
-// eso son dos formatos más y un descompresor en un aparato con decenas de KB
-// libres. El texto plano se lee hoy y no obliga a nada: el día que haya epub,
-// se convierte a esto mismo al copiarlo o se añade otro lector aquí, y la app
-// no se entera de ninguna de las dos cosas.
+//   /nitr0s/cache/<id>.lec          el .epub ya convertido
+//   /nitr0s/cache/<id>.tp1          su portada, 128×176 a 1 bit; vacío = no tiene
+//   /nitr0s/cache/<id>.tit          título y autor, un renglón cada uno
+//   /nitr0s/cache/<id>.pos          por dónde vas
+//   /nitr0s/cache/lector.cfg        el tamaño de letra
+//
+// La caché se puede borrar entera: se rehace. Lo único que se pierde es por dónde
+// ibas.
 #include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>  // strcasecmp: en ESP-IDF lo arrastra string.h, pero eso es suerte
 
@@ -26,6 +30,7 @@
 #include "epub.h"
 #include "esp_log.h"
 #include "libroteca.h"
+#include "tapa.h"
 #include "tarjeta.h"
 
 static const char *ETQ = "libros";
@@ -55,6 +60,9 @@ typedef struct {
     // no se ha intentado», porque si no la app pide prepararlo, falla, vuelve
     // a pedirlo y se queda enseñando «Preparando el libro...» para siempre.
     bool fallido;
+    bool sin_tapa;       // ya se miró y no tiene
+    bool tapa_pedida;    // hay que sacarla en cuanto se pueda
+    bool marca_sucia;    // por dónde vas ha cambiado y no está en la tarjeta
 } fuente_t;
 
 static n0_libro_t g_libros[LIBROTECA_MAX];
@@ -62,6 +70,8 @@ static fuente_t g_fuente[LIBROTECA_MAX];
 static int g_n;
 static bool g_leido;
 static void (*g_avisar)(int pct);
+static int g_letra = -1;     // -1 = nadie la ha elegido
+static bool g_letra_sucia;
 
 void libroteca_al_trabajar(void (*cb)(int pct)) { g_avisar = cb; }
 
@@ -171,18 +181,30 @@ static bool id_de(const char *nombre, size_t quitar, char *dst) {
     return true;
 }
 
-// El título que dejó una conversión anterior, si lo dejó.
-static bool titulo_guardado(const char *id, char *dst, size_t tope) {
+static void renglon(FILE *f, char *dst, size_t tope) {
+    char l[160];
+    if (!fgets(l, sizeof(l), f)) return;
+    l[strcspn(l, "\r\n")] = 0;
+    size_t n = strlen(l);
+    if (n == 0) return;
+    if (n >= tope) {
+        // Se corta, pero no por la mitad de una letra.
+        n = tope - 1;
+        while (n && (l[n] & 0xC0) == 0x80) n--;
+    }
+    memcpy(dst, l, n);
+    dst[n] = 0;
+}
+
+// El título y el autor que dijo el libro, si ya se miraron.
+static void ficha_guardada(n0_libro_t *b) {
     char r[224];
-    if (!ruta(r, sizeof(r), id, ".tit")) return false;
+    if (!ruta(r, sizeof(r), b->id, ".tit")) return;
     FILE *f = fopen(r, "rb");
-    if (!f) return false;
-    bool ok = fgets(dst, (int)tope, f) != NULL;
+    if (!f) return;
+    renglon(f, b->titulo, sizeof(b->titulo));
+    renglon(f, b->autor, sizeof(b->autor));
     fclose(f);
-    if (!ok) return false;
-    size_t n = strlen(dst);
-    while (n && (dst[n - 1] == '\n' || dst[n - 1] == '\r')) dst[--n] = 0;
-    return n > 0;
 }
 
 // Mete un libro en la lista. `quitar` son los caracteres de extensión que
@@ -205,18 +227,21 @@ static void anotar(const char *carpeta, const char *nombre, bool es_epub) {
     }
     fu->es_epub = es_epub;
 
-    if (!titulo_guardado(b->id, b->titulo, sizeof(b->titulo)))
-        titulo_de(nombre, quitar, b->titulo, sizeof(b->titulo));
+    titulo_de(nombre, quitar, b->titulo, sizeof(b->titulo));
+    ficha_guardada(b);
 
     if (es_epub) {
         // El tamaño que vale es el del TEXTO, no el del .epub: es sobre el
         // texto sobre el que se cuenta el porcentaje leído. Mientras no esté
         // convertido no se sabe, y eso es exactamente lo que hay que decir.
         char cache[224];
-        if (!ruta(cache, sizeof(cache), b->id, ".txt")) return;
+        if (!ruta(cache, sizeof(cache), b->id, ".lec")) return;
         long tam = tam_de(cache);
         fu->listo = tam > 0;
-        b->bytes = fu->listo ? (uint32_t)tam : 0;
+        // Convertido por un firmware anterior: hay que rehacerlo, pero mientras
+        // tanto su tamaño sirve para decir por dónde ibas.
+        if (!fu->listo && ruta(cache, sizeof(cache), b->id, ".txt")) tam = tam_de(cache);
+        b->bytes = tam > 0 ? (uint32_t)tam : 0;
     } else {
         long tam = tam_de(fu->origen);
         if (tam <= 0) return;
@@ -230,7 +255,7 @@ static void anotar(const char *carpeta, const char *nombre, bool es_epub) {
     char pbm[240];
     snprintf(pbm, sizeof(pbm), "%s/%.*s.pbm", carpeta,
              (int)(strlen(nombre) - quitar), nombre);
-    b->portada = hay_fichero(pbm);
+    b->portada = es_epub || hay_fichero(pbm);
     g_n++;
 }
 
@@ -244,6 +269,8 @@ static void explorar_carpeta(const char *carpeta, bool epubs) {
     while ((e = readdir(d)) != NULL && g_n < LIBROTECA_MAX) {
         const char *nom = e->d_name;
         size_t len = strlen(nom);
+        // Los «._loquesea» que deja un Mac al copiar no son libros.
+        if (nom[0] == '.') continue;
         if (epubs) {
             if (!epub_es(nom)) continue;
         } else {
@@ -275,36 +302,54 @@ static bool preparar(int i) {
         return false;
     }
 
-    char cache[224], tit[224];
-    if (!ruta(cache, sizeof(cache), b->id, ".txt")) return false;
+    char cache[224], obra[224], vieja[224];
+    if (!ruta(cache, sizeof(cache), b->id, ".lec") || !ruta(obra, sizeof(obra), b->id, ".tmp") ||
+        !ruta(vieja, sizeof(vieja), b->id, ".txt"))
+        return false;
     ESP_LOGI(ETQ, "convirtiendo %s (esto tarda, es un ZIP con HTML dentro)", fu->origen);
     if (g_avisar) g_avisar(0);
 
-    char titulo[N0_LIBRO_TITULO];
-    if (!epub_a_texto(fu->origen, cache, titulo, sizeof(titulo), g_avisar)) {
+    // Se escribe con otro nombre y se renombra al acabar: si el aparato se apaga a
+    // medias, medio libro no puede pasar por uno entero.
+    long tam = -1;
+    if (epub_a_texto(fu->origen, obra, g_avisar)) {
+        remove(cache);
+        if (rename(obra, cache) == 0) tam = tam_de(cache);
+    }
+    if (tam <= 0) {
         ESP_LOGW(ETQ, "no pude convertir %s", fu->origen);
+        remove(obra);
         fu->fallido = true;
         return false;
     }
-    long tam = tam_de(cache);
-    if (tam <= 0) {
-        fu->fallido = true;
-        return false;
+
+    // POR DÓNDE IBAS, si venía de la conversión anterior: el texto es el mismo y
+    // las marcas no, así que se va al mismo sitio en proporción y de ahí al
+    // principio del párrafo. Perderse media página se perdona; volver a empezar, no.
+    long antes = tam_de(vieja);
+    if (antes > 0) {
+        if (b->leido) {
+            uint32_t p = (uint32_t)((uint64_t)b->leido * (uint32_t)tam / (uint32_t)antes);
+            char trozo[1024];
+            uint32_t desde = p > sizeof(trozo) ? p - sizeof(trozo) : 0;
+            FILE *f = fopen(cache, "rb");
+            if (f) {
+                size_t n = 0;
+                if (fseek(f, (long)desde, SEEK_SET) == 0) n = fread(trozo, 1, p - desde, f);
+                fclose(f);
+                while (n && trozo[n - 1] != '\n') n--;
+                if (n) p = desde + (uint32_t)n - 1;
+                else if (desde == 0) p = 0;
+            }
+            b->leido = p;
+            fu->marca_sucia = true;
+            libroteca_guardar();
+        }
+        remove(vieja);  // es de nuestra caché, no de quien usa el aparato
     }
     b->bytes = (uint32_t)tam;
     if (b->leido > b->bytes) b->leido = 0;
     fu->listo = true;
-
-    // El título que dice el libro, guardado al lado para no volver a
-    // descomprimir el OPF solo por leerlo.
-    if (titulo[0] && ruta(tit, sizeof(tit), b->id, ".tit")) {
-        FILE *f = fopen(tit, "wb");
-        if (f) {
-            fprintf(f, "%s\n", titulo);
-            fclose(f);
-        }
-        snprintf(b->titulo, sizeof(b->titulo), "%s", titulo);
-    }
     return true;
 }
 
@@ -318,7 +363,6 @@ static void asegurar(void) {
     if (!g_leido) explorar();
 }
 
-void libroteca_releer(void) { g_leido = false; }
 
 n0_err_t libroteca_n(n0_ctx_t *c, int *n) {
     (void)c;
@@ -370,7 +414,7 @@ n0_err_t libroteca_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
     char r[224];
     const char *abrir;
     if (g_fuente[i].es_epub) {
-        if (!ruta(r, sizeof(r), id, ".txt")) return N0_ERR_ARG;
+        if (!ruta(r, sizeof(r), id, ".lec")) return N0_ERR_ARG;
         abrir = r;
     } else {
         abrir = g_fuente[i].origen;
@@ -382,32 +426,76 @@ n0_err_t libroteca_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
         return N0_ERR_ARG;
     }
     size_t n = fread(buf, 1, tope, f);
+    bool acaba = n < tope || fgetc(f) == EOF;
     fclose(f);
 
     // NO SE CORTA UN CARÁCTER POR LA MITAD. Si el último byte empieza una
     // secuencia UTF-8 que no cabe entera, se deja fuera: media eñe no es nada,
     // y el renderizador pintaría un interrogante que parece un error del
     // libro.
-    while (n > 0 && (buf[n - 1] & 0xC0) == 0x80) n--;
-    if (n > 0 && (buf[n - 1] & 0x80)) n--;
+    if (!acaba) {
+        while (n > 0 && (buf[n - 1] & 0xC0) == 0x80) n--;
+        if (n > 0 && (buf[n - 1] & 0x80)) n--;
+    }
 
     if (puestos) *puestos = (uint32_t)n;
     return N0_OK;
 }
 
+// Se llama en cada pase de página, dentro del plazo de un evento, así que solo
+// apunta. A la tarjeta va en libroteca_guardar(), con la página ya en el cristal.
 n0_err_t libroteca_marcar(n0_ctx_t *c, const char *id, uint32_t leido) {
     (void)c;
     if (!id) return N0_ERR_ARG;
-    asegurar_cache();
-    char r[224];
-    if (!ruta(r, sizeof(r), id, ".pos")) return N0_ERR_ARG;
-    FILE *f = fopen(r, "wb");
-    if (!f) return N0_ERR_ESTADO;
-    fprintf(f, "%lu\n", (unsigned long)leido);
-    fclose(f);
-    for (int i = 0; i < g_n; i++)
-        if (strcmp(g_libros[i].id, id) == 0) g_libros[i].leido = leido;
+    int i = indice_de(id);
+    if (i < 0) return N0_ERR_NO_ENCONTRADO;
+    if (g_libros[i].leido == leido) return N0_OK;
+    g_libros[i].leido = leido;
+    g_fuente[i].marca_sucia = true;
     return N0_OK;
+}
+
+n0_err_t libroteca_letra(n0_ctx_t *c, int *letra, bool poner) {
+    (void)c;
+    if (!letra) return N0_ERR_ARG;
+    if (poner) {
+        g_letra = *letra;
+        g_letra_sucia = true;
+        return N0_OK;
+    }
+    if (g_letra < 0) {
+        FILE *f = fopen(CACHE "/lector.cfg", "rb");
+        if (!f) return N0_ERR_NO_ENCONTRADO;
+        int v = -1;
+        if (fscanf(f, "%d", &v) == 1) g_letra = v;
+        fclose(f);
+    }
+    if (g_letra < 0) return N0_ERR_NO_ENCONTRADO;
+    *letra = g_letra;
+    return N0_OK;
+}
+
+static bool escribir_numero(const char *r, unsigned long v) {
+    FILE *f = fopen(r, "wb");
+    if (!f) return false;
+    fprintf(f, "%lu\n", v);
+    return fclose(f) == 0;
+}
+
+void libroteca_guardar(void) {
+    char r[224];
+    for (int i = 0; i < g_n; i++) {
+        if (!g_fuente[i].marca_sucia) continue;
+        g_fuente[i].marca_sucia = false;  // si falla, el siguiente pase lo reintenta
+        if (!ruta(r, sizeof(r), g_libros[i].id, ".pos") ||
+            !escribir_numero(r, (unsigned long)g_libros[i].leido))
+            ESP_LOGW(ETQ, "no pude guardar por dónde ibas en %s", g_libros[i].id);
+    }
+    if (g_letra_sucia) {
+        g_letra_sucia = false;
+        if (!escribir_numero(CACHE "/lector.cfg", (unsigned long)g_letra))
+            ESP_LOGW(ETQ, "no pude guardar el tamaño de letra");
+    }
 }
 
 // --- La portada --------------------------------------------------------------
@@ -438,6 +526,81 @@ static int leer_entero(FILE *f) {
     return v;
 }
 
+// LA PORTADA QUE TRAE EL LIBRO. Sacarla es descomprimir una imagen de medio mega y
+// tarda uno o dos segundos, así que aquí solo se mira si ya está hecha; si no,
+// queda apuntada y la saca libroteca_tapas() cuando el aparato no esté a otra cosa.
+static n0_err_t tapa_del_libro(int i, uint8_t *bits, int16_t ancho, int16_t alto) {
+    fuente_t *fu = &g_fuente[i];
+    if (!fu->es_epub || fu->sin_tapa) return N0_ERR_NO_ENCONTRADO;
+    if (ancho != N0_PORTADA_ANCHO || alto != N0_PORTADA_ALTO) return N0_ERR_ARG;
+    char r[224];
+    if (!ruta(r, sizeof(r), g_libros[i].id, ".tp1")) return N0_ERR_ARG;
+    FILE *f = fopen(r, "rb");
+    if (!f) {
+        fu->tapa_pedida = true;
+        return N0_ERR_ESTADO;
+    }
+    size_t n = fread(bits, 1, N0_PORTADA_BYTES, f);
+    fclose(f);
+    if (n == N0_PORTADA_BYTES) return N0_OK;
+    fu->sin_tapa = true;  // vacío: se miró y no tiene
+    return N0_ERR_NO_ENCONTRADO;
+}
+
+bool libroteca_tapa_pendiente(void) {
+    for (int i = 0; i < g_n; i++)
+        if (g_fuente[i].tapa_pedida) return true;
+    return false;
+}
+
+void libroteca_tapa_sacar(void) {
+    int i = 0;
+    while (i < g_n && !g_fuente[i].tapa_pedida) i++;
+    if (i == g_n) return;
+    fuente_t *fu = &g_fuente[i];
+    n0_libro_t *b = &g_libros[i];
+    fu->tapa_pedida = false;
+    char r[224], tmp[224];
+    if (!ruta(r, sizeof(r), b->id, ".tp1") || !ruta(tmp, sizeof(tmp), b->id, ".tap")) return;
+    asegurar_cache();
+
+    epub_ficha_t ficha;
+    bool leido = epub_ficha(fu->origen, tmp, &ficha);
+    uint8_t *bits = malloc(N0_PORTADA_BYTES);
+    if (!bits) {  // sin memoria no se apunta que no tenga: se reintenta otro día
+        free(ficha.imagen);
+        fu->sin_tapa = true;
+        return;
+    }
+    bool hay = leido && ficha.imagen &&
+               tapa_de_imagen(ficha.imagen, ficha.n_imagen, bits, N0_PORTADA_ANCHO, N0_PORTADA_ALTO);
+    ESP_LOGI(ETQ, "portada de %s: %s (%u bytes de imagen)", b->id,
+             hay ? "hecha" : leido ? "no tiene, o no se entiende" : "el libro no se abre",
+             (unsigned)ficha.n_imagen);
+    FILE *f = fopen(r, "wb");
+    if (f) {
+        bool bien = !hay || fwrite(bits, 1, N0_PORTADA_BYTES, f) == N0_PORTADA_BYTES;
+        if (fclose(f) != 0) bien = false;
+        // Tarjeta llena: media portada se leería como «no tiene» para siempre.
+        if (!bien) remove(r);
+        if (!bien) fu->sin_tapa = true;
+    } else {
+        fu->sin_tapa = true;  // que no se pida en bucle
+    }
+    if (!hay) fu->sin_tapa = true;
+    free(bits);
+    free(ficha.imagen);
+
+    if (leido && ficha.titulo[0] && ruta(r, sizeof(r), b->id, ".tit")) {
+        f = fopen(r, "wb");
+        if (f) {
+            fprintf(f, "%s\n%s\n", ficha.titulo, ficha.autor);
+            fclose(f);
+            ficha_guardada(b);
+        }
+    }
+}
+
 n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t ancho,
                            int16_t alto) {
     (void)c;
@@ -455,7 +618,8 @@ n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t a
     if (snprintf(r, sizeof(r), "%.*s.pbm", corte, o) >= (int)sizeof(r))
         return N0_ERR_ARG;
     FILE *f = fopen(r, "rb");
-    if (!f) return N0_ERR_NO_ENCONTRADO;
+    // La puesta a mano manda. Si no hay, la que trae el libro.
+    if (!f) return tapa_del_libro(i, bits, ancho, alto);
 
     if (fgetc(f) != 'P' || fgetc(f) != '4') {
         fclose(f);

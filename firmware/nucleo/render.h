@@ -111,18 +111,11 @@ typedef struct {
 // cada uno tuvo el suyo —cinco por página uno y cuatro la otra— la segunda
 // página se saltaba libros.
 #define N0_LIBRO_ALTO (N0_PORTADA_ALTO + 28)
-#define N0_LIBROS_POR_PAGINA 4
-
-// CUÁNTO TEXTO CABE en un rectángulo, en bytes. Es la misma función que lo
-// pinta, llamada sin lienzo, y por eso la cuenta no puede discrepar del
-// dibujo. La usa la app de libros para saber dónde acaba la página que se está
-// viendo y, por tanto, dónde empieza la siguiente.
-uint32_t n0_texto_cabe_en(const n0_maqueta_t *m, int16_t ancho, int16_t alto, const char *txt);
+#define N0_LIBROS_POR_PAGINA 3
 
 // El rectángulo donde va el cuerpo de una pantalla con esta maqueta. Lo mismo
 // que calcula n0_render por dentro, expuesto porque la app de libros necesita
-// saber cuánto texto pedirle a n0_texto_cabe_en, y esa cuenta tiene que ser
-// LA MISMA o la página que se pinta y la que se mide no coinciden.
+// saber cuántos caben en la estantería.
 void n0_caja_cuerpo(const n0_maqueta_t *m, int16_t ancho_lienzo, int16_t alto_lienzo,
                     int16_t *ancho, int16_t *alto);
 

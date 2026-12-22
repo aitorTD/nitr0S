@@ -47,6 +47,10 @@ typedef enum {
     // puede llevar imágenes sin que todas las listas del aparato paguen el
     // sitio.
     N0_NODO_LIBRO,
+    // Una página de un libro, a pantalla entera: sin cabecera y sin botones, que
+    // en una pantalla de este tamaño son seis renglones de texto. `sel` es el
+    // tamaño de letra y `modo` dice si está abierto el menú del lector.
+    N0_NODO_LECTURA,
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -165,8 +169,8 @@ typedef struct {
 // 72 × 96 son 9 bytes por fila y 864 por portada. Con cuatro libros visibles
 // son 3,4 KB, que en un aparato con unas decenas de KB libres es lo máximo
 // que se puede gastar en adornos.
-#define N0_PORTADA_ANCHO 72
-#define N0_PORTADA_ALTO 96
+#define N0_PORTADA_ANCHO 128
+#define N0_PORTADA_ALTO 176
 #define N0_PORTADA_BYTES (((N0_PORTADA_ANCHO + 7) / 8) * N0_PORTADA_ALTO)
 
 // Cuántas imágenes caben en una pantalla. Van en un array aparte y el nodo
@@ -283,6 +287,11 @@ int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
 // cadenas de esta estructura.
 int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *autor,
                  int16_t pct, const uint8_t *portada);
+
+// UNA PÁGINA DE LIBRO. `texto` empieza donde empieza la página y trae las marcas
+// de nucleo/lectura.h; `letra` es el tamaño; `menu`, si se ve el menú del lector.
+int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
+                   int16_t pct, int16_t letra, bool menu);
 
 // Resultado de validar un árbol. El núcleo lo exige ANTES de pintar, que es lo
 // que convierte el cuidado de la sección 13 del brief en algo comprobable en

@@ -64,3 +64,28 @@ Los vencidos no van delante a propósito: tres cosas olvidadas hace un mes
 taparían para siempre la cita de esta tarde. El contador dice cuántos quedan en
 total, así que nada desaparece sin que se note. Si el reloj no es de fiar no se
 da nada por vencido y van todos por fecha. Es `n0_almacen_proximos()`.
+
+## Libros
+
+La estantería y el lector se rehicieron el 22-12-2026.
+
+**La estantería** enseña tres libros por pantalla, con la portada a 128×176. La
+portada sale del propio `.epub`; un `.pbm` con el mismo nombre al lado del libro
+manda sobre ella. Un libro sin portada lleva una compuesta con su título, que dice
+«no trae» y no «aquí falta algo».
+
+**La página de lectura no lleva cabecera ni botones.** Eran 124 de los 800 píxeles.
+Solo texto y un pie con el título y por dónde vas. Es la única pantalla que se salta
+el armazón común, y a propósito: se está en ella una hora, no un segundo.
+
+* **Letra Literata**, dibujada para leer en pantalla, en cuatro tamaños (21, 24, 28
+  y 32 px; de fábrica, 24). La de los menús es de ancho fijo y cansa en texto seguido.
+* **Texto justificado y palabras partidas** por la sílaba. Caben unas cuarenta letras
+  por renglón, y sin partir quedaban huecos enormes o el borde en sierra.
+* **Sangría en vez de línea en blanco** entre párrafos. Cada capítulo, en página nueva.
+* **ELEGIR abre el tamaño de letra**, tapando solo la parte de abajo: el cambio se ve
+  en la propia página.
+* **ATRÁS vuelve a la estantería; mantenerlo, al inicio.**
+
+Lo que compone la página es `firmware/nucleo/lectura.c`, y mide y pinta con la misma
+función: si fueran dos, tarde o temprano se saltaría un renglón al pasar página.

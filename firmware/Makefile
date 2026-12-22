@@ -13,7 +13,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/arbitro.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \
            nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c \
-           nucleo/fuente_fuerte.c \
+           nucleo/fuente_fuerte.c nucleo/fuente_lectura.c nucleo/lectura.c \
            nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c \
            nucleo/banco.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/estado.c \
@@ -22,8 +22,8 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo sim pruebas cruzado arbitro transponer e2e wasm consola limpiar bm8563
-todo: sim pruebas arbitro transponer bm8563 cruzado
+.PHONY: todo sim pruebas cruzado arbitro transponer e2e wasm consola limpiar bm8563 tapa epub
+todo: sim pruebas arbitro transponer bm8563 tapa epub cruzado
 
 sim: $(NUCLEO) $(APPS) $(SIM)
 	$(CC) $(CFLAGS) -o nitr0sim $(NUCLEO) $(APPS) $(SIM)
@@ -44,6 +44,17 @@ transponer: esp32/nitr0s/main/panel_transponer.c pruebas/test_transponer.c
 bm8563: esp32/nitr0s/main/bm8563.c pruebas/test_bm8563.c
 	$(CC) $(CFLAGS) -o nitr0bm8563 esp32/nitr0s/main/bm8563.c pruebas/test_bm8563.c
 	./nitr0bm8563
+
+# Las portadas de los libros: de JPEG o PNG a 1 bit.
+tapa: esp32/nitr0s/main/tapa.c pruebas/test_tapa.c
+	$(CC) $(CFLAGS) -o nitr0tapa esp32/nitr0s/main/tapa.c pruebas/test_tapa.c -lm
+	./nitr0tapa
+
+# De .epub a texto, a ficha y a portada.
+epub: esp32/nitr0s/main/epub.c esp32/nitr0s/main/tapa.c pruebas/test_epub.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -g -Iesp32/cabeceras-de-mentira -o nitr0epub \
+		esp32/nitr0s/main/epub.c esp32/nitr0s/main/tapa.c pruebas/test_epub.c -lm
+	./nitr0epub
 
 # Fusiona el mismo registro que el servidor y compara el estado. El material lo
 # genera el servidor con:
@@ -89,4 +100,4 @@ e2e: sim
 	./pruebas/e2e.sh
 
 limpiar:
-	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0mirar *.pbm
+	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0tapa nitr0epub nitr0mirar *.pbm

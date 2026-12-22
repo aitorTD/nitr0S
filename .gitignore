@@ -45,3 +45,5 @@ firmware/esp32/nitr0s/main/ca-de-casa.pem
 __pycache__/
 *.pyc
 firmware/nitr0bm8563
+firmware/nitr0tapa
+firmware/nitr0epub

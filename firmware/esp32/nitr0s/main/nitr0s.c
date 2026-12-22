@@ -1142,6 +1142,7 @@ static void apagar_de_verdad(void) {
     // escrito tiene que sobrevivir al apagón, y de aquí abajo ya no se vuelve.
     n0_desenrollar(&S.lanz);
     guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
+    libroteca_guardar();  // aquí, que más abajo se desmonta la tarjeta
 
     // AQUÍ PONE «APAGADO», Y SON DOS PALABRAS Y NO UNA INSTRUCCIÓN.
     //
@@ -1585,6 +1586,7 @@ void app_main(void) {
         S.sv.libros_texto = libroteca_texto;
         S.sv.libros_marcar = libroteca_marcar;
         S.sv.libros_portada = libroteca_portada;
+        S.sv.libros_letra = libroteca_letra;
         S.sv.libros_preparar = sv_libros_preparar;
     }
     S.sv.banco_bytes = sv_banco_bytes;
@@ -1806,6 +1808,33 @@ void app_main(void) {
     n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
             pintar(PINTA_RAPIDA);
         }
+        // Por dónde vas en el libro, con la página ya en el cristal: escribir en
+        // la tarjeta antes de pintar se notaría en cada pase.
+        libroteca_guardar();
+
+        // LAS PORTADAS QUE FALTAN, de una en una y solo si llevas un momento sin
+        // tocar nada: mientras se saca una, el aparato no atiende. Se repinta una
+        // vez, al acabar con las de la página, y no con cada una.
+        {
+            static int64_t quieto_desde;
+            int act = n0_activa(&S.lanz);
+            bool en_libros = act >= 0 && strcmp(S.lanz.apps[act].app->id, "libros") == 0;
+            if (repintar || !en_libros || botones_alguno_pulsado()) {
+                quieto_desde = esp_timer_get_time();
+            } else if (libroteca_tapa_pendiente() &&
+                       esp_timer_get_time() - quieto_desde > 300 * 1000) {
+                libroteca_tapa_sacar();
+                if (!libroteca_tapa_pendiente()) {
+                    n0_evento_t evt = {N0_EV_DATOS_CAMBIADOS, 0, 0, 0};
+                    n0_evento(&S.lanz, &evt);
+                    pintar(PINTA_RAPIDA);
+                }
+                continue;
+            } else if (libroteca_tapa_pendiente()) {
+                vTaskDelay(pdMS_TO_TICKS(10));
+                continue;  // sin dejar que se duerma entre medias
+            }
+        }
 
         // EL MINUTO. Hasta ahora el reloj del tablero se quedaba congelado
         // entre pulsación y pulsación: la pantalla solo se repintaba con
@@ -1961,6 +1990,7 @@ void app_main(void) {
         // Antes de dormir, la pila de apps se desenrolla y el panel se manda
         // dormir. La tinta retiene lo último que se pintó sin gastar nada.
         n0_desenrollar(&S.lanz);
+        libroteca_guardar();
 
         // LA LIMPIEZA QUE SE DEBA, ANTES DE DORMIR. Y esto es un arreglo de un
         // fallo que metí yo.

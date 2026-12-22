@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../nucleo/lectura.h"
 #include "../nucleo/almacen.h"
 #include "../nucleo/panel.h"
 #include "../sim/muestras.h"
@@ -857,6 +858,202 @@ static void test_poner_a_punto_hace_las_dos(void) {
     COMPRUEBA(n0_evento(&l, &ev) == N0_ERR_ESTADO, "sin red debería decir que algo falló");
     COMPRUEBA(g_sinc_pedidas == 1, "sin red ni siquiera se intentó sincronizar");
     COMPRUEBA(g_calibradas == 1, "sin red se saltó la calibración, que no depende de la red");
+}
+
+// --- Leer: partir palabras y componer páginas --------------------------------
+
+static void silabas_de(const char *pal, const char *espera) {
+    uint8_t c[16];
+    char sale[80];
+    int n = n0_silabas(pal, (int)strlen(pal), c, 16), k = 0, j = 0;
+    for (int i = 0; pal[i]; i++) {
+        if (k < n && c[k] == i) { sale[j++] = '-'; k++; }
+        sale[j++] = pal[i];
+    }
+    sale[j] = 0;
+    COMPRUEBA(strcmp(sale, espera) == 0, "«%s» se parte «%s» y era «%s»", pal, sale, espera);
+}
+
+static void test_silabas(void) {
+    silabas_de("ventana", "ven-tana");        // «-na» no: dos letras al otro lado
+    silabas_de("desconcertados", "des-con-cer-ta-dos");
+    silabas_de("extraordinaria", "ex-traor-di-na-ria");
+    silabas_de("perro", "pe-rro");
+    silabas_de("carretera", "ca-rre-tera");
+    silabas_de("muchachos", "mu-cha-chos");
+    silabas_de("inexplicable", "inex-pli-ca-ble");
+    silabas_de("península,", "pe-nín-sula,");
+    silabas_de("—¡hablaban!", "—¡ha-bla-ban!");
+    silabas_de("casa", "casa");
+    silabas_de("teórico-práctico", "teórico-práctico");
+    silabas_de("https://ejemplo.es/libro", "https://ejemplo.es/libro");
+    silabas_de("ESTADOS", "ESTADOS");
+}
+
+// Un libro inventado, con palabras de largos variados, párrafos, títulos y algún
+// carácter de varios bytes. Siempre el mismo.
+static char g_texto_libro[24000];
+static uint32_t hacer_libro(void) {
+    static const char *const P[] = {
+        "la", "ventana", "resplandecía", "sobre", "el", "océano", "inexplicablemente", "tranquilo,",
+        "y", "nadie", "—dijo—", "«nunca»", "había", "contemplado", "aquellas", "circunstancias.",
+        "Desembarcaron", "a", "“oscuras”", "junto", "al", "contramaestre;"};
+    uint32_t n = 0, s = 1;
+    n += (uint32_t)sprintf(g_texto_libro, "\x0c\x01" "Uno\n");
+    while (n < sizeof(g_texto_libro) - 200) {
+        s = s * 1103515245u + 12345u;
+        uint32_t k = (s >> 16) & 1023;
+        n += (uint32_t)sprintf(g_texto_libro + n, "%s", P[k % 22]);
+        if (k < 40) n += (uint32_t)sprintf(g_texto_libro + n, "\n");
+        else if (k < 44) n += (uint32_t)sprintf(g_texto_libro + n, "\n\x0c\x01" "Capítulo siguiente\n");
+        else if (k < 48) n += (uint32_t)sprintf(g_texto_libro + n, "\n* * *\n");
+        else n += (uint32_t)sprintf(g_texto_libro + n, " ");
+    }
+    n += (uint32_t)sprintf(g_texto_libro + n, "Fin.\n");
+    return n;
+}
+
+static void test_paginas_de_libro(void) {
+    uint32_t total = hacer_libro();
+    static uint8_t bits[480 / 8 * 800];
+    n0_lienzo_t l;
+    n0_lienzo_init(&l, bits, 480, 800);
+    for (int letra = 0; letra < N0_LETRAS; letra++) {
+        uint32_t p = 0;
+        int paginas = 0;
+        while (p < total && paginas < 200) {
+            uint32_t n = n0_lectura_pagina(NULL, letra, 480, 800, g_texto_libro + p);
+            uint32_t m = n0_lectura_pagina(&l, letra, 480, 800, g_texto_libro + p);
+            COMPRUEBA(n == m, "letra %d: medir da %u y pintar %u", letra, (unsigned)n, (unsigned)m);
+            COMPRUEBA(n > 0, "letra %d: una página que no avanza en %u", letra, (unsigned)p);
+            if (n == 0) return;
+            COMPRUEBA((g_texto_libro[p + n] & 0xC0) != 0x80, "página cortada en media letra");
+            // El trozo que tiene la app en memoria tiene que dar para una página.
+            COMPRUEBA(n < 1500, "letra %d: una página de %u bytes", letra, (unsigned)n);
+            p += n;
+            paginas++;
+        }
+        COMPRUEBA(p == total, "letra %d: se acaba en %u de %u", letra, (unsigned)p, (unsigned)total);
+    }
+    // Una palabra más ancha que la pantalla no puede clavar el libro.
+    static char larga[2000];
+    memset(larga, 'm', sizeof(larga) - 1);
+    COMPRUEBA(n0_lectura_pagina(&l, 3, 480, 800, larga) > 100, "una palabra larguísima no avanza");
+    COMPRUEBA(n0_lectura_pagina(&l, 1, 480, 800, "") == 0, "de la nada no sale nada");
+    COMPRUEBA(n0_lectura_pagina(&l, 1, 480, 800, "\n \n") == 3, "los blancos del final sobran");
+}
+
+// --- La app, leyendo ----------------------------------------------------------
+
+static uint32_t g_lee_total, g_lee_marca;
+static int g_lee_letra;
+
+static n0_err_t lee_info(n0_ctx_t *c, int i, n0_libro_t *out) {
+    (void)c; (void)i;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->id, sizeof(out->id), "l");
+    snprintf(out->titulo, sizeof(out->titulo), "L");
+    out->bytes = g_lee_total;
+    out->leido = g_lee_marca;
+    return N0_OK;
+}
+static n0_err_t lee_n(n0_ctx_t *c, int *n) { (void)c; *n = 1; return N0_OK; }
+static n0_err_t lee_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf, uint32_t tope,
+                          uint32_t *puestos) {
+    (void)c; (void)id;
+    uint32_t n = 0;
+    while (n < tope && desde + n < g_lee_total) { buf[n] = g_texto_libro[desde + n]; n++; }
+    if (desde + n < g_lee_total) {
+        while (n && (buf[n - 1] & 0xC0) == 0x80) n--;
+        if (n && (buf[n - 1] & 0x80)) n--;
+    }
+    *puestos = n;
+    return N0_OK;
+}
+static n0_err_t lee_marcar(n0_ctx_t *c, const char *id, uint32_t p) {
+    (void)c; (void)id; g_lee_marca = p; return N0_OK;
+}
+static n0_err_t lee_letra(n0_ctx_t *c, int *letra, bool poner) {
+    (void)c;
+    if (poner) g_lee_letra = *letra; else *letra = g_lee_letra;
+    return N0_OK;
+}
+
+static void test_leer_un_libro(void) {
+    g_lee_total = hacer_libro();
+    g_lee_letra = 1;
+    n0_servicios_t sv = {0};
+    sv.libros_n = lee_n;
+    sv.libros_info = lee_info;
+    sv.libros_texto = lee_texto;
+    sv.libros_marcar = lee_marcar;
+    sv.libros_letra = lee_letra;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    n0_registrar_apps(&l);
+    n0_apps_fijar_caja(&l, n0_maquetas[0], 480, 800);
+    static uint8_t bits[480 / 8 * 800];
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, bits, 480, 800);
+#define TECLA(a) do { n0_evento_t e_ = {N0_EV_ACCION, (a), 0, 0}; \
+        COMPRUEBA(n0_evento(&l, &e_) == N0_OK, "una tecla falla leyendo"); \
+        n0_pintar(&l, &lz, n0_maquetas[0]); } while (0)
+
+    // Adelante hasta el final y atrás hasta el principio, por los mismos sitios.
+    g_lee_marca = 0;
+    COMPRUEBA(n0_abrir(&l, "libros", true) == N0_OK, "no abre");
+    TECLA(N0_ACT_ELEGIR);
+    static uint32_t paso[300];
+    int n = 0;
+    for (; n < 299; n++) {
+        paso[n] = g_lee_marca;
+        TECLA(N0_ACT_DERECHA);
+        if (n > 0 && g_lee_marca == paso[n]) break;
+    }
+    COMPRUEBA(n > 15 && n < 299, "el libro tiene %d páginas", n);
+    for (int k = n; k > n - 15; k--) {
+        COMPRUEBA(g_lee_marca == paso[k], "atrás cae en %u y era %u", (unsigned)g_lee_marca,
+                  (unsigned)paso[k]);
+        TECLA(N0_ACT_IZQUIERDA);
+    }
+
+    // CERRAR Y VOLVER A ABRIR POR LA MITAD. Atrás tiene que ir a la página de antes:
+    // iba al principio del libro.
+    TECLA(N0_ACT_ATRAS);
+    COMPRUEBA(n0_activa(&l) >= 0, "atrás, leyendo, se sale de la app");
+    TECLA(N0_ACT_ELEGIR);
+    uint32_t antes = g_lee_marca;
+    int vueltas = 0;
+    while (g_lee_marca > 0 && vueltas < 300) {
+        antes = g_lee_marca;
+        TECLA(N0_ACT_IZQUIERDA);
+        vueltas++;
+        COMPRUEBA(g_lee_marca < antes, "atrás no retrocede de %u", (unsigned)antes);
+        COMPRUEBA(antes - g_lee_marca < 1500, "atrás se salta texto: de %u a %u", (unsigned)antes,
+                  (unsigned)g_lee_marca);
+        if (g_lee_marca >= antes) break;
+        // Y adelante otra vez no se deja nada sin enseñar.
+        uint32_t aqui = g_lee_marca;
+        uint32_t fin = aqui + n0_lectura_pagina(NULL, 1, 480, 800, g_texto_libro + aqui);
+        COMPRUEBA(fin >= antes, "entre %u y %u hay texto que no se ve", (unsigned)fin,
+                  (unsigned)antes);
+    }
+    COMPRUEBA(vueltas > 5 && g_lee_marca == 0, "no se llega al principio (%d páginas)", vueltas);
+
+    // La letra: cambia, se guarda, tiene topes y no mueve de sitio.
+    TECLA(N0_ACT_DERECHA);
+    uint32_t aqui = g_lee_marca;
+    TECLA(N0_ACT_ELEGIR);
+    TECLA(N0_ACT_SIGUIENTE);
+    TECLA(N0_ACT_DERECHA);
+    TECLA(N0_ACT_DERECHA);
+    COMPRUEBA(g_lee_letra == 3 && g_lee_marca == aqui, "letra %d", g_lee_letra);
+    TECLA(N0_ACT_ATRAS);  // cierra el menú, no el libro
+    TECLA(N0_ACT_DERECHA);
+    COMPRUEBA(g_lee_marca > aqui, "tras cambiar la letra no se pasa página");
+    TECLA(N0_ACT_ATRAS_LARGO);
+    COMPRUEBA(n0_activa(&l) < 0, "mantener atrás no lleva al inicio");
+#undef TECLA
 }
 
 // --- Abrir un libro que todavía no está convertido ---------------------------
@@ -3413,6 +3610,9 @@ int main(void) {
     test_teclas();
     test_sincronizar_es_del_shell();
     test_poner_a_punto_hace_las_dos();
+    test_silabas();
+    test_paginas_de_libro();
+    test_leer_un_libro();
     test_libro_sin_convertir_se_pide();
     test_teclado_se_mueve_y_da_la_vuelta();
     test_teclado_escribe_tildes_y_mayuscula_inicial();

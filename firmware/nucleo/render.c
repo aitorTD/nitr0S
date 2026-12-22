@@ -1,5 +1,6 @@
 #include "render.h"
 #include "iconos.h"
+#include "lectura.h"
 #include "teclado.h"
 
 #include <stdio.h>
@@ -538,11 +539,6 @@ static uint32_t parrafo(n0_lienzo_t *l, const n0_fuente_t *f, const char *txt, i
     return i;
 }
 
-uint32_t n0_texto_cabe_en(const n0_maqueta_t *m, int16_t ancho, int16_t alto, const char *txt) {
-    if (!m) return 0;
-    return parrafo(NULL, m->f_cuerpo, txt, 0, 0, ancho, alto, NULL);
-}
-
 // El encabezado de un bloque: etiqueta en negativo y dato a la derecha. Lo
 // usan el tablero de inicio y las listas de las apps, y está declarado aquí
 // arriba porque la lista se pinta antes de que lo defina.
@@ -576,12 +572,11 @@ static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
                           N0_LIBRO_ALTO - HUECO_TARJETAS - SOMBRA};
         tarjeta(l, fila, false);
 
-        // La portada, con su marco. El marco va SIEMPRE, con portada y sin
-        // ella: es lo que dice dónde acaba el libro, y sin él una portada
-        // clara se derrama sobre el fondo.
+        const n0_fuente_t *fp = f_valor(m);
+        const n0_fuente_t *fn = f_fuerte(m);
+        const char *titulo = b->a ? b->a : "";
         n0_rect_t tapa = {(int16_t)(fila.x + 9), (int16_t)(y + 9), N0_PORTADA_ANCHO,
                           N0_PORTADA_ALTO};
-        n0_rect_borde(l, tapa, N0_TINTA);
         if (b->sel >= 0 && b->sel < v->n_imagenes && v->imagenes[b->sel]) {
             const uint8_t *bits = v->imagenes[b->sel];
             const int16_t paso = (N0_PORTADA_ANCHO + 7) / 8;
@@ -590,43 +585,44 @@ static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
                     if (bits[py * paso + px / 8] & (0x80 >> (px % 8)))
                         n0_punto(l, (int16_t)(tapa.x + px), (int16_t)(tapa.y + py), N0_TINTA);
         } else {
-            // SIN PORTADA SE PINTA UN LOMO, no un hueco. Dos rayas paralelas
-            // al borde izquierdo: se lee como la pasta de un libro de verdad y
-            // dice «este libro no trae portada», no «aquí falta algo».
-            n0_vlinea(l, (int16_t)(tapa.x + 8), (int16_t)(tapa.y + 6),
-                      (int16_t)(N0_PORTADA_ALTO - 12), N0_TINTA);
-            n0_vlinea(l, (int16_t)(tapa.x + 11), (int16_t)(tapa.y + 6),
-                      (int16_t)(N0_PORTADA_ALTO - 12), N0_TINTA);
+            // SIN PORTADA SE COMPONE UNA, con el título dentro: un lomo a la
+            // izquierda y el nombre en grande. Dice «este libro no trae
+            // portada» y no «aquí falta algo», y sirve para reconocerlo.
+            n0_vlinea(l, (int16_t)(tapa.x + 8), tapa.y, N0_PORTADA_ALTO, N0_TINTA);
+            n0_vlinea(l, (int16_t)(tapa.x + 11), tapa.y, N0_PORTADA_ALTO, N0_TINTA);
+            parrafo(l, fp, titulo, (int16_t)(tapa.x + 18), (int16_t)(tapa.y + 12),
+                    (int16_t)(N0_PORTADA_ANCHO - 24), (int16_t)(N0_PORTADA_ALTO - 24), NULL);
         }
+        // El marco va SIEMPRE: es lo que dice dónde acaba el libro, y sin él una
+        // portada clara se derrama sobre la tarjeta.
+        n0_rect_borde(l, tapa, N0_TINTA);
 
-        int16_t tx = (int16_t)(tapa.x + N0_PORTADA_ANCHO + 14);
-        int16_t tw = (int16_t)(fila.x + fila.w - tx - 8);
-        int16_t ty = (int16_t)(tapa.y + m->f_cuerpo->ascenso + 4);
-        n0_texto_pintar_ancho(l, f_fuerte(m), tx, ty, b->a ? b->a : "", tw, N0_TINTA);
-        const n0_fuente_t *fp = m->f_valor ? m->f_valor : m->f_cuerpo;
-        if (b->b && b->b[0]) {
-            ty = (int16_t)(ty + m->f_cuerpo->alto_linea + 2);
-            n0_texto_pintar_ancho(l, fp, tx, ty, b->b, tw, N0_TINTA);
-        }
+        int16_t tx = (int16_t)(tapa.x + N0_PORTADA_ANCHO + 16);
+        int16_t tw = (int16_t)(fila.x + fila.w - tx - 12);
+        // El título entero, en los renglones que haga falta hasta tres.
+        int16_t usado = 0;
+        parrafo(l, fn, titulo, tx, (int16_t)(tapa.y + 2), tw, (int16_t)(3 * (fn->alto_linea + 4)),
+                &usado);
+        if (b->b && b->b[0])
+            n0_texto_pintar_ancho(l, fp, tx, (int16_t)(tapa.y + 2 + usado + 2 + fp->ascenso), b->b,
+                                  tw, N0_TINTA);
 
         // POR DÓNDE VAS: una barra y el número. La barra sola no sirve —a
         // medio libro, media barra y media barra se parecen demasiado— y el
-        // número solo tampoco: lo que se mira de reojo es la barra.
-        int16_t by = (int16_t)(tapa.y + N0_PORTADA_ALTO - 18);
-        char pct[8];
-        snprintf(pct, sizeof(pct), "%d%%", b->pagina);
-        int16_t pw = n0_texto_ancho(fp, pct);
-        n0_texto_pintar(l, fp, (int16_t)(fila.x + fila.w - 8 - pw),
-                        (int16_t)(by + fp->ascenso), pct, N0_TINTA);
-        n0_rect_t barra = {tx, (int16_t)(by + 3), (int16_t)(tw - pw - 10), 10};
-        if (barra.w > 10) {
-            n0_rect_borde(l, barra, N0_TINTA);
-            int16_t lleno = (int16_t)((barra.w - 4) * b->pagina / 100);
-            if (lleno > 0)
-                n0_rect_lleno(l, (n0_rect_t){(int16_t)(barra.x + 2), (int16_t)(barra.y + 2),
-                                             lleno, 6},
-                              N0_TINTA);
-        }
+        // número solo tampoco: lo que se mira de reojo es la barra. Sin empezar
+        // y acabado se dicen con palabras, que son otra cosa que un 0 y un 100.
+        char pct[24];
+        if (b->pagina <= 0) snprintf(pct, sizeof(pct), "SIN EMPEZAR");
+        else if (b->pagina >= 100) snprintf(pct, sizeof(pct), "TERMINADO");
+        else snprintf(pct, sizeof(pct), "LEÍDO %d%%", b->pagina);
+        int16_t by = (int16_t)(tapa.y + N0_PORTADA_ALTO - 14);
+        n0_texto_pintar(l, fp, tx, (int16_t)(by - 8 - fp->alto_linea + fp->ascenso), pct, N0_TINTA);
+        n0_rect_t barra = {tx, by, tw, 14};
+        marco(l, barra, N0_TINTA);
+        int16_t lleno = (int16_t)((barra.w - 8) * b->pagina / 100);
+        if (lleno > 0)
+            n0_rect_lleno(l, (n0_rect_t){(int16_t)(barra.x + 4), (int16_t)(barra.y + 4), lleno, 6},
+                          N0_TINTA);
 
         if (idx == ln->sel) acuse_seleccion(l, m, fila);
         y = (int16_t)(y + N0_LIBRO_ALTO);
@@ -1308,6 +1304,58 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     }
 }
 
+// --- Leer ----------------------------------------------------------------------
+//
+// LA PÁGINA SE QUEDA CON TODO. Ni cabecera ni botones: solo el texto y un pie con
+// el título y por dónde vas. Lo que hacen las teclas se enseña al abrir el menú,
+// que es la segunda de abajo.
+static void lectura(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *p,
+                    const n0_nodo_t *n) {
+    const n0_fuente_t *fp = f_valor(m);
+    n0_lectura_pagina(l, n->sel, l->ancho, l->alto, n->a);
+
+    const int16_t x0 = 24, w = (int16_t)(l->ancho - 48);
+    int16_t y = (int16_t)(l->alto - N0_LEC_PIE + 8);
+    // La raya del avance: fina hasta el final y gruesa hasta donde vas.
+    n0_hlinea(l, x0, (int16_t)(y + 1), w, N0_TINTA);
+    n0_rect_lleno(l, (n0_rect_t){x0, y, (int16_t)(w * n->pagina / 100), 3}, N0_TINTA);
+    char pct[8];
+    snprintf(pct, sizeof(pct), "%d%%", n->pagina);
+    int16_t pw = n0_texto_ancho(fp, pct);
+    int16_t base = (int16_t)(y + 6 + fp->ascenso);
+    n0_texto_pintar(l, fp, (int16_t)(x0 + w - pw), base, pct, N0_TINTA);
+    n0_texto_pintar_ancho(l, fp, x0, base, n->b ? n->b : "", (int16_t)(w - pw - 16), N0_TINTA);
+    if (!n->modo) return;
+
+    // EL MENÚ, tapando el final de la página y no la página: al cambiar la letra
+    // se ve el cambio justo encima.
+    const int16_t ALTO = 150;
+    int16_t y_barra = (int16_t)(l->alto - m->margen_y - m->alto_barra);
+    int16_t ym = (int16_t)(y_barra - ALTO);
+    n0_rect_lleno(l, (n0_rect_t){0, ym, l->ancho, (int16_t)(l->alto - ym)}, N0_PAPEL);
+    regla(l, 0, ym, l->ancho);
+    const int16_t xm = m->margen_x, wm = (int16_t)(l->ancho - 2 * m->margen_x);
+    pila(l, fp, (int16_t)(xm + wm), (int16_t)(ym + 12 + fp->ascenso), p);
+    int16_t yc = (int16_t)(rotulo(l, fp, xm, (int16_t)(ym + 12), wm, "Tamaño de letra", NULL) + 12);
+    const int16_t hueco = 10;
+    int16_t cw = (int16_t)((wm - (N0_LETRAS - 1) * hueco) / N0_LETRAS);
+    for (int16_t k = 0; k < N0_LETRAS; k++) {
+        n0_rect_t c = {(int16_t)(xm + k * (cw + hueco)), yc, (int16_t)(cw - SOMBRA),
+                       (int16_t)(y_barra - yc - 14)};
+        tarjeta(l, c, false);
+        const n0_fuente_t *f = n0_letra(k);
+        int16_t aw = n0_texto_ancho(f, "Aa");
+        n0_texto_pintar(l, f, (int16_t)(c.x + (c.w - aw) / 2),
+                        (int16_t)(c.y + c.h / 2 + n0_texto_subida(f, "A") / 2), "Aa", N0_TINTA);
+        if (k == n->sel)
+            n0_invertir(l, (n0_rect_t){(int16_t)(c.x + GRUESO), (int16_t)(c.y + GRUESO),
+                                       (int16_t)(c.w - 2 * GRUESO), (int16_t)(c.h - 2 * GRUESO)});
+    }
+    for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == N0_NODO_BARRA)
+            barra_acciones(l, v, m, i, y_barra, 0, 0, true);
+}
+
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
     n0_vista_err_t e = n0_vista_validar(v);
     if (e != N0_VISTA_OK) return e;
@@ -1318,6 +1366,13 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
     // El tablero de inicio tiene maqueta propia y no pasa por lo de abajo.
     if (p->tipo == N0_NODO_TABLERO) {
         tablero(l, v, m);
+        return N0_VISTA_OK;
+    }
+
+    // Una página de libro tampoco: va a pantalla entera.
+    for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
+        if (v->nodos[i].tipo != N0_NODO_LECTURA) continue;
+        lectura(l, v, m, p, &v->nodos[i]);
         return N0_VISTA_OK;
     }
 
