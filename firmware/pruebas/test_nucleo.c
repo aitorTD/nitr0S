@@ -3310,7 +3310,7 @@ static void test_los_tres_recordatorios_mas_proximos(void) {
     const n0_nodo_t *pan = panel_de(v);
     int filas = 0;
     for (int16_t i = pan ? pan->hijo : -1; i >= 0; i = v->nodos[i].hermano) filas++;
-    COMPRUEBA(filas == 3, "el inicio enseña %d recordatorios y son tres", filas);
+    COMPRUEBA(filas == 6, "el inicio enseña %d recordatorios y caben seis", filas);
     COMPRUEBA(pan && pan->b && strcmp(pan->b, "PENDIENTES: 6") == 0, "el contador dice \"%s\"",
               pan && pan->b ? pan->b : "(nada)");
 

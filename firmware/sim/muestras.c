@@ -171,11 +171,11 @@ static void pantalla_estado(n0_vista_t *v) {
 // las muestras del simulador y no en el firmware.
 static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *contador) {
     static const char *const ids[] = {"tests", "listas", "tareas", "noticias",
-                                      "horario", "clima", "estado", "pomodoro"};
+                                      "horario", "clima", "estado", "pomodoro", "libros"};
     static const char *const nom[] = {"Test", "Compra", "Tareas", "Noticias",
-                                      "Horario", "Clima", "Ajustes", "Pomodoro"};
+                                      "Horario", "Clima", "Ajustes", "Pomodoro", "Libros"};
     int16_t r = n0_rejilla(v, t, "APLICACIONES", contador, sel);
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < 9; i++)
         n0_celda(v, r, nom[i], ids[i], NULL, N0_MARCA_NINGUNA);
 }
 
@@ -212,11 +212,15 @@ static void pantalla_inicio_lleno(n0_vista_t *v) {
     n0_tablero_nivel(v, t, 62, true);
     n0_reloj_vista(v, t, "12:20", "GRANADA", "Sábado, 12 dic 2026");
     n0_tiempo(v, t, "13°", "NUBES", "tiempo-nube");
-    int16_t p = n0_panel(v, t, "RECORDATORIOS", "PENDIENTES: 4", NULL);
+    int16_t p = n0_panel(v, t, "RECORDATORIOS", "PENDIENTES: 8", NULL);
     n0_fila(v, p, "Cita tutoría UNED", "hoy 18:30", N0_MARCA_NINGUNA);
     n0_fila(v, p, "Repasar Tema 4", "mañana 20:15", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Lentillas", "1/1 12:00", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Pedir cita en el dentista", "8/1 10:00", N0_MARCA_NINGUNA);
     n0_fila(v, p, "Medicamento", "hoy 09:00", N0_MARCA_VENCIDO);
-    rejilla_apps(v, t, 1, "08 HUECOS");
+    n0_fila(v, p, "Agua", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Esta séptima no cabe y no se pinta", NULL, N0_MARCA_NINGUNA);
+    rejilla_apps(v, t, 1, NULL);
     barra_inicio(v, t);
 }
 

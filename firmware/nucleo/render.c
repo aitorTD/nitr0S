@@ -338,11 +338,12 @@ static int16_t pila(n0_lienzo_t *l, const n0_fuente_t *fp, int16_t x_der, int16_
     return (int16_t)(x_der - pilas_w - 6 - hueco_rayo - aw);
 }
 
-// LA CABECERA: franja blanca a sangre, la caja de «atrás», el título en
-// versales con su cuadradito, la batería a la derecha y la regla de 2 px.
+// LA CABECERA: franja blanca a sangre, el título en versales con su cuadradito,
+// la batería a la derecha y la regla de 2 px.
 //
-// La flecha NO es un botón —aquí no hay táctil—: recuerda que de esta pantalla
-// se sale, que es lo que hace la primera tecla de abajo en todas.
+// SIN FLECHA DE «ATRÁS». La maqueta la traía y estuvo unas horas: sin táctil
+// parece un botón que no se puede pulsar, y lo quitó el autor al verla en el
+// cristal. Salir sigue siendo la primera tecla de abajo en todas.
 static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, int16_t y0) {
     const n0_fuente_t *f = f_fuerte(m);
     // Debajo de la regla queda aire hasta el cuerpo; eso ya no es franja.
@@ -351,19 +352,10 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, 
     regla(l, 0, (int16_t)(y0 + alto - GRUESO), l->ancho);
     int16_t cy = (int16_t)(y0 + (alto - GRUESO) / 2);
 
-    n0_rect_t atras = {m->margen_x, (int16_t)(cy - 16), 32, 32};
-    marco(l, atras, N0_TINTA);
-    for (int16_t g = -1; g <= 0; g++)
-        n0_hlinea(l, (int16_t)(atras.x + 8), (int16_t)(cy + g), 17, N0_TINTA);
-    for (int16_t k = 0; k < 6; k++) {
-        n0_hlinea(l, (int16_t)(atras.x + 8 + k), (int16_t)(cy - 1 - k), 2, N0_TINTA);
-        n0_hlinea(l, (int16_t)(atras.x + 8 + k), (int16_t)(cy + k), 2, N0_TINTA);
-    }
-
     int16_t base = (int16_t)(cy + n0_texto_subida(f, "X") / 2);
     int16_t x_pila = pila(l, f_valor(m), (int16_t)(l->ancho - m->margen_x), (int16_t)(cy + 7), p);
 
-    int16_t x = (int16_t)(atras.x + atras.w + 12);
+    int16_t x = m->margen_x;
     n0_rect_lleno(l, (n0_rect_t){x, (int16_t)(cy - 5), 10, 10}, N0_TINTA);
     x = (int16_t)(x + 18);
     char titulo[96];
@@ -865,6 +857,30 @@ static void bloque_centrado(n0_lienzo_t *l, const n0_maqueta_t *m, int16_t y0, i
 
 #define TAB_MARGEN 16
 #define TAB_SIN_DATO "—"
+// La celda de una app: ocupa el ancho de su columna y es algo más baja que
+// ancha. Cada píxel de alto que no gasta se multiplica por tres filas, y es
+// sitio para recordatorios.
+#define TAB_CELDA_ALTO 86
+#define TAB_CELDA_ICONO 40
+#define TAB_CELDA_HUECO 10
+#define TAB_AIRE_PIE 10
+
+// Dónde empieza la rejilla de apps: PEGADA AL PIE, no centrada en lo que
+// sobra. Lo que sobra es para los recordatorios, y así además las apps no se
+// mueven de sitio cuando entra o sale uno.
+static int16_t rejilla_y(const n0_vista_t *v, const n0_nodo_t *t, const n0_fuente_t *f,
+                         int16_t y_regla_pie) {
+    for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
+        if (v->nodos[i].tipo != N0_NODO_REJILLA) continue;
+        int celdas = 0;
+        for (int16_t c = v->nodos[i].hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
+        int filas = (celdas + N0_REJILLA_COLS - 1) / N0_REJILLA_COLS;
+        int alto = f->alto_linea + 2 + GRUESO + 8 + filas * TAB_CELDA_ALTO +
+                   (filas > 0 ? filas - 1 : 0) * TAB_CELDA_HUECO;
+        return (int16_t)(y_regla_pie - TAB_AIRE_PIE - alto);
+    }
+    return y_regla_pie;
+}
 
 // La etiqueta de sección: el nombre en negativo a la izquierda, con su
 // cuadradito, el dato entre corchetes a la derecha y la regla de 2 px debajo.
@@ -1179,7 +1195,10 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     if (m->fondo) relieve(l, (int16_t)(y + GRUESO), (int16_t)(y_pie - 10));
     y = (int16_t)(y + 14);
 
-    // 4. El panel: una tarjeta con su etiqueta dentro.
+    const int16_t y_rej = rejilla_y(v, t, fp, (int16_t)(y_pie - 10));
+
+    // 4. El panel: una tarjeta con su etiqueta dentro. Enseña las filas que
+    // quepan ANTES de las apps y ni una más; el total ya lo dice el contador.
     for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
         const n0_nodo_t *n = &v->nodos[i];
         if (n->tipo != N0_NODO_PANEL) continue;
@@ -1189,6 +1208,9 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         const n0_fuente_t *fn = f_fuerte(m);
         int16_t alto_rot = (int16_t)(fp->alto_linea + 2 + GRUESO);
         int16_t alto_pie = (int16_t)(n->c ? fp->alto_linea + 4 : 0);
+        int caben = (y_rej - 12 - y - (10 + alto_rot + 6 + alto_pie + 8)) / ALTO_FILA;
+        if (caben < 1) caben = 1;
+        if (filas > caben) filas = caben;
         n0_rect_t caja = {x0, y, (int16_t)(w - SOMBRA),
                           (int16_t)(10 + alto_rot + 6 + (filas ? filas : 1) * ALTO_FILA +
                                     alto_pie + 8)};
@@ -1202,7 +1224,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
                                   n->d ? n->d : TAB_SIN_DATO "  sin datos todavía", wi, N0_TINTA);
             yi = (int16_t)(yi + ALTO_FILA);
         }
-        for (int16_t k = n->hijo; k >= 0; k = v->nodos[k].hermano) {
+        for (int16_t k = n->hijo; k >= 0 && filas > 0; k = v->nodos[k].hermano, filas--) {
             const n0_nodo_t *f = &v->nodos[k];
             int16_t cy = (int16_t)(yi + ALTO_FILA / 2);
             int16_t base_f = (int16_t)(cy + n0_texto_subida(fn, "X") / 2);
@@ -1253,17 +1275,9 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
         const n0_nodo_t *n = &v->nodos[i];
         if (n->tipo != N0_NODO_REJILLA) continue;
-        int celdas = 0;
-        for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
-        const int16_t cols = N0_REJILLA_COLS, hueco = 10;
+        const int16_t cols = N0_REJILLA_COLS, hueco = TAB_CELDA_HUECO;
         int16_t lado = (int16_t)((w - (cols - 1) * hueco) / cols);
-        int16_t filas_rej = (int16_t)((celdas + cols - 1) / cols);
-        int16_t alto_rej = (int16_t)(fp->alto_linea + 2 + GRUESO + 8 + filas_rej * lado +
-                                     (filas_rej - 1) * hueco);
-        // Centrada en lo que sobra. El día que el panel de recordatorios tenga
-        // contenido de verdad sobrará menos y la rejilla subirá sola.
-        int16_t libre = (int16_t)((y_pie - 10 - 16) - y - alto_rej);
-        if (libre > 0) y = (int16_t)(y + libre / 2);
+        if (y_rej > y) y = y_rej;
         y = rotulo(l, fp, x0, y, w, n->a, n->b);
         y = (int16_t)(y + 8);
         int16_t k = 0;
@@ -1271,15 +1285,14 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
             const n0_nodo_t *cel = &v->nodos[c];
             int16_t col = (int16_t)(k % cols), fil = (int16_t)(k / cols);
             n0_rect_t celda = {(int16_t)(x0 + col * (lado + hueco)),
-                               (int16_t)(y + fil * (lado + hueco)), lado, lado};
-            celda.w = celda.h = (int16_t)(lado - SOMBRA);
+                               (int16_t)(y + fil * (TAB_CELDA_ALTO + hueco)),
+                               (int16_t)(lado - SOMBRA), (int16_t)(TAB_CELDA_ALTO - SOMBRA)};
             tarjeta(l, celda, false);
-            // Icono arriba, rótulo abajo, como en la maqueta. El icono ocupa
-            // poco más de la mitad del lado para que el rótulo respire.
-            int16_t lado_ico = (int16_t)(lado * 7 / 16);
+            // Icono arriba, rótulo abajo, como en la maqueta.
+            const int16_t lado_ico = TAB_CELDA_ICONO;
             n0_icono(l, cel->d,
                      (n0_rect_t){(int16_t)(celda.x + (lado - lado_ico) / 2),
-                                 (int16_t)(celda.y + 10), lado_ico, lado_ico},
+                                 (int16_t)(celda.y + 9), lado_ico, lado_ico},
                      N0_TINTA);
             rotulo_celda(l, fp, celda, cel->a ? cel->a : "");
             // La celda enfocada invierte ELLA SOLA, no la pantalla entera: es
@@ -1292,7 +1305,6 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
                                            (int16_t)(celda.w - 2 * GRUESO),
                                            (int16_t)(celda.h - 2 * GRUESO)});
         }
-        y = (int16_t)(y + filas_rej * lado + (filas_rej - 1) * hueco + 8);
     }
 }
 

@@ -18,8 +18,8 @@ vista; cómo se ve lo decide el renderizador.
 
 ## Las piezas
 
-* **Cabecera.** Franja blanca a sangre con regla de 2 px. Caja con la flecha,
-  cuadradito, título en versales y batería. La batería la pone el lanzador:
+* **Cabecera.** Franja blanca a sangre con regla de 2 px. Cuadradito,
+  título en versales y batería. La batería la pone el lanzador:
   ninguna app pide permiso para leer el medidor.
 * **Etiqueta de sección.** Nombre en negativo, dato a la derecha, regla debajo.
   Su hueco (`alto_rotulo`) se reserva siempre y cuenta en
@@ -45,11 +45,16 @@ vista; cómo se ve lo decide el renderizador.
 * **Las versales, solo donde el nombre es una nota propia.** En la lista de
   redes o en la de libros se respeta lo escrito: «MiCasa» y «MICASA» son dos
   redes distintas.
+* **No hay flecha de «atrás» en la cabecera.** Sin táctil parece un botón que no
+  se puede pulsar. Volver es la primera tecla de abajo y lo dice el pie.
+* **Las apps del inicio son más bajas que anchas** (86 px) y van pegadas al pie.
+  El hueco que sobra es de los recordatorios, y la rejilla no cambia de sitio
+  cuando entra o sale uno.
 * **No hay grises.** Lo que la maqueta apaga en gris aquí se puntea.
 
-## Los tres recordatorios del inicio
+## Los recordatorios del inicio
 
-Salen los tres más próximos de los que están **sin hacer**, por este orden:
+Salen los seis más próximos de los que están **sin hacer**, por este orden:
 
 1. los que están por venir, del más cercano al más lejano;
 2. los vencidos, del más reciente al más viejo, con la hora en negativo;

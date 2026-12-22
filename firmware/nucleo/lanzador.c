@@ -413,9 +413,10 @@ static void hace_cuanto(char *out, size_t n, int32_t min) {
     else snprintf(out, n, "HACE %d DÍAS", (int)(min / 1440));
 }
 
-// Cuántos recordatorios enseña la pantalla principal. Tres: los pidió el autor
-// y son los que caben con tres filas de aplicaciones debajo.
-#define N0_PROXIMOS 3
+// Cuántos recordatorios enseña la pantalla principal. Seis: los que
+// caben con tres filas de aplicaciones debajo. Si hubiera más filas, el
+// renderizador pinta los que quepan.
+#define N0_PROXIMOS 6
 
 // La batería para enseñarla, en el tablero y en la cabecera de las apps. Si el
 // medidor no contesta no toca nada, y eso se pinta como una pila vacía con un
@@ -551,7 +552,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     }
     n0_tiempo(v, t, temp, cielo, icono);
 
-    // LOS TRES RECORDATORIOS MÁS PRÓXIMOS. El panel estuvo meses diciendo «sin
+    // LOS RECORDATORIOS MÁS PRÓXIMOS, los que caben. El panel estuvo meses diciendo «sin
     // datos todavía» con los recordatorios ya en el almacén: lo que faltaba
     // era quien los leyera ordenados por hora.
     static n0_proximo_t prox[N0_PROXIMOS];
