@@ -1910,6 +1910,63 @@ static void lista_noche(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t 
     botones_noche(l, v, m, p, 0);
 }
 
+// La altura de la tarjeta de una opción, con esa letra.
+static int16_t alto_opcion(const n0_maqueta_t *m, const n0_fuente_t *f, const n0_nodo_t *o, int16_t ancho) {
+    int16_t h = 0;
+    parrafo(NULL, f, o->a ? o->a : "", 0, 0, ancho, 2000, &h);
+    if (o->b) h = (int16_t)(h + f_valor(m)->alto_linea + 2);
+    const int16_t minimo = (int16_t)(m->alto_fila - HUECO_TARJETAS - SOMBRA);
+    return h + 14 > minimo ? (int16_t)(h + 14) : minimo;
+}
+
+static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
+                     int16_t y0, int16_t alto) {
+    const int16_t ancho = (int16_t)(l->ancho - 2 * m->margen_x);
+    const int16_t at = (int16_t)(ancho - SOMBRA - m->sangria_marca - 10);
+    const n0_fuente_t *f = m->f_cuerpo;
+    int16_t opciones = 0, enun = 0;
+    for (int intento = 0; intento < 2; intento++) {
+        if (intento) f = f_valor(m);
+        opciones = 0;
+        for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano)
+            opciones = (int16_t)(opciones + alto_opcion(m, f, &v->nodos[o], at) + HUECO_TARJETAS + SOMBRA);
+        parrafo(NULL, f, n->a ? n->a : "", 0, 0, ancho, 2000, &enun);
+        if (enun + 24 + opciones <= alto) break;
+    }
+    int16_t hueco = (int16_t)(alto - opciones - 24);
+    if (hueco < f->alto_linea) hueco = f->alto_linea;
+    parrafo(l, f, n->a ? n->a : "", m->margen_x, (int16_t)(y0 + 4), ancho, hueco, &enun);
+    // La regla entre la pregunta y las respuestas: aquí se acaba lo que se lee y empieza
+    // lo que se elige.
+    int16_t y = (int16_t)(y0 + 8 + enun), k = 0;
+    regla(l, m->margen_x, y, ancho);
+    y = (int16_t)(y + 12);
+    const n0_fuente_t *fl = f_valor(m);
+    for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano, k++) {
+        const n0_nodo_t *op = &v->nodos[o];
+        const n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho - SOMBRA), alto_opcion(m, f, op, at)};
+        if (caja.y + caja.h > y0 + alto + SOMBRA) break;
+        tarjeta(l, caja, false);
+        const int16_t cy = (int16_t)(y + caja.h / 2);
+        // La letra va en la casilla, en el sitio del visto: es la misma pieza que en las
+        // listas de marcar.
+        casilla(l, (int16_t)(caja.x + 10), (int16_t)(cy - CASILLA / 2), false, false);
+        const char letra[2] = {(char)('A' + k), 0};
+        n0_texto_pintar(l, fl, (int16_t)(caja.x + 10 + (CASILLA - n0_texto_ancho(fl, letra)) / 2),
+                        (int16_t)(cy + n0_texto_subida(fl, "X") / 2), letra, N0_TINTA);
+        int16_t th = 0;
+        parrafo(NULL, f, op->a ? op->a : "", 0, 0, at, 2000, &th);
+        const int16_t bloque = (int16_t)(th + (op->b ? fl->alto_linea + 2 : 0));
+        const int16_t ty = (int16_t)(y + (caja.h - bloque) / 2 + 1);
+        parrafo(l, f, op->a ? op->a : "", (int16_t)(caja.x + m->sangria_marca), ty, at, 2000, NULL);
+        if (op->b)
+            n0_texto_pintar(l, fl, (int16_t)(caja.x + m->sangria_marca), (int16_t)(ty + th + fl->ascenso),
+                            op->b, N0_TINTA);
+        if (k == n->sel) acuse_seleccion(l, m, caja);
+        y = (int16_t)(y + caja.h + HUECO_TARJETAS + SOMBRA);
+    }
+}
+
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
     n0_vista_err_t e = n0_vista_validar(v);
     if (e != N0_VISTA_OK) return e;
@@ -2023,41 +2080,11 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 // una altura fija: una pregunta de dos líneas no tiene por qué
                 // dejar el hueco de una de cuatro, y una de cuatro no puede
                 // comerse las opciones.
-                int16_t ancho_cuerpo = (int16_t)(l->ancho - 2 * m->margen_x);
-                int16_t n_op = 0;
-                for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano) n_op++;
-                int16_t reservado = (int16_t)(n_op * m->alto_fila + 10);
-                int16_t hueco = (int16_t)(alto_cuerpo - reservado);
-                if (hueco < m->f_cuerpo->alto_linea) hueco = m->f_cuerpo->alto_linea;
-                int16_t usado = 0;
-                parrafo(l, m->f_cuerpo, n->a ? n->a : "", m->margen_x,
-                        (int16_t)(y_cuerpo + 4), ancho_cuerpo, hueco, &usado);
-                // La regla entre la pregunta y las respuestas: aquí se acaba
-                // lo que se lee y empieza lo que se elige.
-                int16_t y = (int16_t)(y_cuerpo + 4 + usado + 4);
-                regla(l, m->margen_x, y, ancho_cuerpo);
-                y = (int16_t)(y + 12);
-                int16_t k = 0;
-                for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano, k++) {
-                    n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho_cuerpo - SOMBRA),
-                                      (int16_t)(m->alto_fila - HUECO_TARJETAS - SOMBRA)};
-                    tarjeta(l, caja, false);
-                    int16_t cy = (int16_t)(y + caja.h / 2);
-                    // La letra va en la casilla, en el sitio del visto: es la
-                    // misma pieza que en las listas de marcar.
-                    casilla(l, (int16_t)(caja.x + 10), (int16_t)(cy - CASILLA / 2), false, false);
-                    const n0_fuente_t *fl = f_valor(m);
-                    char letra[2] = {(char)('A' + k), 0};
-                    n0_texto_pintar(l, fl,
-                                    (int16_t)(caja.x + 10 + (CASILLA - n0_texto_ancho(fl, letra)) / 2),
-                                    (int16_t)(cy + n0_texto_subida(fl, "X") / 2), letra, N0_TINTA);
-                    n0_texto_pintar_ancho(l, m->f_cuerpo, (int16_t)(caja.x + m->sangria_marca),
-                                          (int16_t)(cy + n0_texto_subida(m->f_cuerpo, "X") / 2),
-                                          v->nodos[o].a ? v->nodos[o].a : "",
-                                          (int16_t)(caja.w - m->sangria_marca - 10), N0_TINTA);
-                    if (k == n->sel) acuse_seleccion(l, m, caja);
-                    y = (int16_t)(y + m->alto_fila);
-                }
+                //
+                // Y LAS OPCIONES TAMBIÉN: cada tarjeta mide lo que su texto. Iban en un
+                // renglón con elipsis, y dos respuestas que solo se distinguen al final
+                // se veían iguales. Si todo no cabe con la letra normal, con la pequeña.
+                pregunta(l, v, m, n, y_cuerpo, alto_cuerpo);
                 break;
             }
             case N0_NODO_CLIMA:

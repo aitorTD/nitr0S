@@ -2682,6 +2682,91 @@ static void test_test_entra_por_dos_puertas(void) {
     n0_cerrar(&l);
 }
 
+// UN BANCO DE 97 PREGUNTAS SALE ENTERO, salteado y sin repetir. Antes salían siempre las 32
+// primeras y las demás no se veían nunca.
+static const n0_nodo_t *nodo_de(n0_nodo_tipo_t t, int cual);
+static char g_banco97[16384];
+static n0_err_t banco97(n0_ctx_t *c, const char *h, const char **datos, size_t *n) {
+    (void)c;
+    (void)h;
+    *datos = g_banco97;
+    *n = strlen(g_banco97);
+    return N0_OK;
+}
+static n0_err_t hora_97(n0_ctx_t *c, n0_tablero_hora_t *out) {
+    (void)c;
+    out->ahora_s = 1766440000;
+    return N0_OK;
+}
+
+static void test_un_banco_grande_sale_entero(void) {
+    static uint8_t log[4096], valores[4096];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+    poner_banco(&al, "Grande", "tai", "cccc444444444444444444444444444444444444444444444444444444444444");
+    size_t w = (size_t)snprintf(g_banco97, sizeof(g_banco97), "{\"nombre\":\"G\",\"preguntas\":[");
+    // Buena la «b»; las múltiplos de diez, sin solución.
+    for (int i = 0; i < 97; i++)
+        w += (size_t)snprintf(g_banco97 + w, sizeof(g_banco97) - w,
+                              "%s{\"question_id\":%d,\"enunciado\":\"%d\",\"opciones\":[\"a\",\"b\"],\"correcta\":%s}",
+                              i ? "," : "", i, i, i % 10 ? "1" : "null");
+    snprintf(g_banco97 + w, sizeof(g_banco97) - w, "]}");
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.banco_bytes = banco97;
+    sv.tablero_hora = hora_97;
+    static n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    COMPRUEBA(n0_abrir(&l, "tests", true) == N0_OK, "abrir Test");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+
+    int veces[97] = {0}, seguidas = 0, antes = -5;
+    for (int sesion = 0; sesion < 5; sesion++) {
+        accion_de_prueba(&l, N0_ACT_ELEGIR);  // empezar
+        int n = 0, fallos = 0, puntuan = 0, puestas[20];
+        for (;; n++) {
+            pintar_la_de_arriba(&l);
+            const n0_nodo_t *p = nodo_de(N0_NODO_PREGUNTA, 0);
+            if (!p || n >= 20) break;
+            int q = atoi(p->a);
+            veces[q]++;
+            seguidas += q == antes + 1;
+            antes = q;
+            puestas[n] = q;
+            if (q % 10) puntuan++;
+            if (q % 10 && n % 3) fallos++;
+            else accion_de_prueba(&l, N0_ACT_DERECHA);  // la «b»
+            accion_de_prueba(&l, N0_ACT_ELEGIR);
+        }
+        COMPRUEBA(n == (sesion < 4 ? 20 : 17), "la sesión %d ha sido de %d preguntas", sesion, n);
+        char nota[8];
+        snprintf(nota, sizeof(nota), "%d%%", 100 * (puntuan - fallos) / puntuan);
+        const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Nota");
+        COMPRUEBA(f && !strcmp(f->b, nota), "nota %s y no %s", f ? f->b : "?", nota);
+        // Los fallos, uno a uno y con la buena señalada.
+        int vistos = 0;
+        for (int k = 0; k < n; k++) {
+            if (!(puestas[k] % 10) || !(k % 3)) continue;
+            accion_de_prueba(&l, N0_ACT_ELEGIR);
+            pintar_la_de_arriba(&l);
+            const n0_nodo_t *p = nodo_de(N0_NODO_PREGUNTA, 0);
+            COMPRUEBA(p && atoi(p->a) == puestas[k] && p->sel == 1, "el fallo %d no es el suyo", vistos);
+            vistos++;
+        }
+        COMPRUEBA(vistos == fallos, "%d fallos repasados de %d", vistos, fallos);
+        accion_de_prueba(&l, N0_ACT_ELEGIR);  // acabar: a la nota
+        accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);  // y a los bancos
+    }
+    int mal = 0;
+    for (int i = 0; i < 97; i++) mal += veces[i] != 1;
+    COMPRUEBA(mal == 0, "%d preguntas no han salido exactamente una vez", mal);
+    COMPRUEBA(seguidas < 20, "salen en el orden del banco");
+    n0_cerrar(&l);
+    n0_almacen_activar(NULL);
+}
+
 // El rótulo de una lista lo pinta TAMBIÉN el aparato, no solo el móvil.
 //
 // Las apps llevaban declarándolo desde que se arregló lo de «Artículos»
@@ -4355,6 +4440,7 @@ int main(void) {
     test_lo_que_se_reescribe_no_llena_nada();
     test_los_registros_no_se_llenan();
     test_letra_de_leer_alineada();
+    test_un_banco_grande_sale_entero();
     test_test_entra_por_dos_puertas();
     test_una_lista_pinta_su_rotulo();
     test_el_lector_del_banco_lee_un_banco();

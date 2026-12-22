@@ -43,13 +43,16 @@
 // arena de la app no dependa de cuántos bancos publique la consola.
 #define MAX_BANCOS 12
 #define MAX_NOMBRE 40
-#define MAX_PREGUNTAS 32
+// Preguntas por sesión. Un banco puede traer mil; se contestan de veinte en veinte,
+// salteadas, y no se repite ninguna hasta haber pasado por todas.
+#define MAX_PREGUNTAS 20
 
 typedef enum {
     VISTA_PUERTAS = 0,  // «Test TAI» o «Test Psicología»
     VISTA_BANCOS,       // los bancos de la puerta elegida
     VISTA_SESION,       // una pregunta
     VISTA_RESULTADO,
+    VISTA_FALLOS,       // las falladas, con la buena a la vista
 } vista_t;
 
 typedef struct {
@@ -77,7 +80,12 @@ typedef struct {
     int16_t sel_op;   // opción marcada
     int16_t n;        // preguntas de la sesión
     int16_t aciertos;
+    int16_t vistas;   // del banco, contando esta sesión
+    int16_t puntuan;  // las que traen la solución: solo esas cuentan para la nota
+    int16_t i_fallo;
     int8_t respuestas[MAX_PREGUNTAS];
+    int8_t buenas[MAX_PREGUNTAS];   // -1 si el banco no la trae
+    int16_t cuales[MAX_PREGUNTAS];  // qué preguntas del banco han tocado
     // La pregunta que se está pintando, leída del buffer en cada repintado.
     // Se guarda entera y no un puntero al JSON porque el buffer es DE LA
     // PLATAFORMA y vale hasta la llamada siguiente: pintar desde él sería
@@ -85,6 +93,57 @@ typedef struct {
     n0_banco_pregunta_t p;
     bool hay_p;
 } estado_t;
+
+// EL SORTEO. De «desde», avanzando de «paso» en «paso» y dando la vuelta: con un paso que
+// no comparta divisores con el total, se pasa por todas antes de repetir ninguna, y basta
+// con recordar por dónde se va. Fuera de la arena, que se borra al cerrar la app; al
+// dormir se pierde y entonces se empieza otra vuelta por otro sitio.
+typedef struct {
+    char hash[9];
+    int16_t total, desde, paso, hechas;
+} vuelta_t;
+static vuelta_t g_vueltas[2 * MAX_BANCOS];
+
+static int mcd(int a, int b) {
+    while (b) {
+        int t = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+static uint32_t mezclar(uint32_t x) {
+    x ^= x >> 16;
+    x *= 0x45D9F3Bu;
+    x ^= x >> 16;
+    x *= 0x45D9F3Bu;
+    return x ^ (x >> 16);
+}
+
+static vuelta_t *vuelta_de(n0_ctx_t *c, const char *hash, int16_t total) {
+    vuelta_t *v = NULL;
+    for (size_t i = 0; i < sizeof(g_vueltas) / sizeof(g_vueltas[0]) && !v; i++)
+        if (!memcmp(g_vueltas[i].hash, hash, 8) || !g_vueltas[i].hash[0]) v = &g_vueltas[i];
+    if (!v) v = &g_vueltas[(uint8_t)hash[0] % (2 * MAX_BANCOS)];  // no cabe: se olvida una
+    if (memcmp(v->hash, hash, 8) || v->total != total || v->hechas >= total) {
+        static n0_tablero_hora_t h;
+        memset(&h, 0, sizeof(h));
+        if (!c->sv->tablero_hora || c->sv->tablero_hora(c, &h) != N0_OK) h.ahora_s = 0;
+        snprintf(v->hash, sizeof(v->hash), "%.8s", hash);
+        v->total = total;
+        v->hechas = 0;
+        v->desde = 0;
+        v->paso = 1;
+        if (h.ahora_s > 0) {  // sin hora, en el orden del banco
+            const uint32_t az = mezclar((uint32_t)h.ahora_s);
+            v->desde = (int16_t)(az % (uint32_t)total);
+            v->paso = (int16_t)(1 + (az >> 12) % (uint32_t)total);
+            while (mcd(v->paso, total) != 1) v->paso++;
+        }
+    }
+    return v;
+}
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 
@@ -169,7 +228,7 @@ static void cargar_pregunta(n0_ctx_t *c) {
     size_t n = 0;
     if (c->sv->banco_bytes(c, e->bancos[e->sel_banco].hash, &datos, &n) != N0_OK) return;
     if (!datos) return;
-    e->hay_p = n0_banco_pregunta(datos, n, e->i, &e->p);
+    e->hay_p = n0_banco_pregunta(datos, n, e->cuales[e->i], &e->p);
 }
 
 // --- El ciclo de vida de la app ----------------------------------------------
@@ -205,16 +264,35 @@ static n0_err_t cambiaron_datos(n0_ctx_t *c, uint32_t ds) {
 static void empezar_sesion(n0_ctx_t *c) {
     estado_t *e = est(c);
     const banco_t *b = &e->bancos[e->sel_banco];
-    int16_t total = b->preguntas > 0 ? b->preguntas : 0;
-    if (total > MAX_PREGUNTAS) total = MAX_PREGUNTAS;
-    if (total <= 0) return;  // sin preguntas no hay sesión que empezar
+    if (b->preguntas <= 0) return;  // sin preguntas no hay sesión que empezar
+    vuelta_t *v = vuelta_de(c, b->hash, b->preguntas);
+    e->n = 0;
+    while (e->n < MAX_PREGUNTAS && v->hechas < v->total)
+        e->cuales[e->n++] = (int16_t)((v->desde + (int32_t)v->paso * v->hechas++) % v->total);
+    e->vistas = v->hechas;
     e->vista = VISTA_SESION;
     e->i = 0;
     e->sel_op = 0;
     e->aciertos = 0;
-    e->n = total;
+    e->puntuan = 0;
     memset(e->respuestas, -1, sizeof(e->respuestas));
+    memset(e->buenas, -1, sizeof(e->buenas));
     cargar_pregunta(c);
+}
+
+static bool fallada(const estado_t *e, int k) { return e->buenas[k] >= 0 && e->respuestas[k] != e->buenas[k]; }
+
+// Deja en `e->p` la fallada siguiente a `desde` (o la anterior, con dir -1). Falso si no hay.
+static bool ir_a_fallo(n0_ctx_t *c, int desde, int dir) {
+    estado_t *e = est(c);
+    for (int k = desde + dir; k >= 0 && k < e->n; k += dir)
+        if (fallada(e, k)) {
+            e->i = (int16_t)k;
+            e->i_fallo = (int16_t)(e->i_fallo + dir);
+            cargar_pregunta(c);
+            return true;
+        }
+    return false;
 }
 
 // MANTENER ATRÁS SUBE UN NIVEL DENTRO DE LA APP, y por eso hay que pedírsela
@@ -294,7 +372,9 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             if (ev->accion == N0_ACT_ELEGIR) {
                 // Modo examen: se guarda la respuesta y NO se corrige ahora.
                 // La nota sale al final, y de ahí se deriva la valoración.
-                if (e->i < MAX_PREGUNTAS) e->respuestas[e->i] = (int8_t)e->sel_op;
+                e->respuestas[e->i] = (int8_t)e->sel_op;
+                e->buenas[e->i] = e->p.correcta;
+                if (e->p.correcta >= 0) e->puntuan++;
                 if (e->p.correcta >= 0 && e->sel_op == e->p.correcta) e->aciertos++;
                 e->i++;
                 e->sel_op = 0;
@@ -305,10 +385,21 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         }
 
         case VISTA_RESULTADO:
-            if (ev->accion == N0_ACT_ELEGIR || ev->accion == N0_ACT_ATRAS_LARGO) {
+            e->i_fallo = 0;
+            if (ev->accion == N0_ACT_ELEGIR && ir_a_fallo(c, -1, 1)) {
+                e->vista = VISTA_FALLOS;
+            } else if (ev->accion == N0_ACT_ELEGIR || ev->accion == N0_ACT_ATRAS_LARGO) {
                 e->vista = VISTA_BANCOS;
                 releer(c);
             }
+            break;
+
+        case VISTA_FALLOS:
+            if (ev->accion == N0_ACT_ATRAS_LARGO) e->vista = VISTA_RESULTADO;
+            else if (ev->accion == N0_ACT_IZQUIERDA || ev->accion == N0_ACT_ANTERIOR) ir_a_fallo(c, e->i, -1);
+            else if ((ev->accion == N0_ACT_ELEGIR || ev->accion == N0_ACT_DERECHA ||
+                      ev->accion == N0_ACT_SIGUIENTE) && !ir_a_fallo(c, e->i, 1))
+                e->vista = VISTA_RESULTADO;
             break;
     }
     return N0_OK;
@@ -427,15 +518,35 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         return N0_OK;
     }
 
+    const int fallos = e->puntuan - e->aciertos;
+    if (e->vista == VISTA_FALLOS && e->hay_p) {
+        snprintf(titulo, sizeof(titulo), "Fallo %d de %d", e->i_fallo, fallos);
+        int16_t p = n0_pantalla(v, titulo);
+        int16_t pr = n0_pregunta(v, p, e->p.enunciado, e->buenas[e->i]);
+        for (int i = 0; i < e->p.n_opciones; i++)
+            n0_fila(v, pr, e->p.opciones[i],
+                    i == e->buenas[e->i] ? "La correcta" : i == e->respuestas[e->i] ? "Tu respuesta" : NULL,
+                    N0_MARCA_NINGUNA);
+        int16_t b = n0_barra(v, p);
+        n0_accion(v, b, N0_ACT_ELEGIR, e->i_fallo < fallos ? "Otro" : "Acabar");
+        n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+        n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Nota");
+        return N0_OK;
+    }
+
     snprintf(titulo, sizeof(titulo), "%s · resultado", rotulo_puerta(e->puerta));
     int16_t p = n0_pantalla(v, titulo);
     int16_t l = n0_lista(v, p, -1, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "CÓMO HA IDO");
-    snprintf(sub[0], sizeof(sub[0]), "%d de %d", e->aciertos, e->n);
+    snprintf(sub[0], sizeof(sub[0]), "%d de %d", e->aciertos, e->puntuan);
     n0_fila(v, l, "Aciertos", sub[0], N0_MARCA_NINGUNA);
-    snprintf(sub[1], sizeof(sub[1]), "%d%%", e->n > 0 ? (100 * e->aciertos) / e->n : 0);
+    // Una pregunta sin solución en el banco no es un fallo: no cuenta.
+    if (e->puntuan) snprintf(sub[1], sizeof(sub[1]), "%d%%", (100 * e->aciertos) / e->puntuan);
+    else snprintf(sub[1], sizeof(sub[1]), "sin soluciones");
     n0_fila(v, l, "Nota", sub[1], N0_MARCA_NINGUNA);
-    n0_fila(v, l, e->bancos[e->sel_banco].nombre, NULL, N0_MARCA_NINGUNA);
+    const banco_t *bk = &e->bancos[e->sel_banco];
+    snprintf(sub[2], sizeof(sub[2]), "%d de %d vistas", e->vistas, bk->preguntas);
+    n0_fila(v, l, bk->nombre, sub[2], N0_MARCA_NINGUNA);
     // LO QUE NO SE HACE TODAVÍA, DICHO. Esta fila ponía «se suben al
     // sincronizar», y no se suben: el registro de repasos —los 24 campos de
     // diseno/registro-de-repasos-y-planificador.md— no está escrito, así que
@@ -444,8 +555,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     // de comprobarlo.
     n0_fila(v, l, "Repasos", "aún no se guardan", N0_MARCA_SIN_ENTREGAR);
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ELEGIR, "Otro banco");
+    n0_accion(v, b, N0_ACT_ELEGIR, fallos > 0 ? "Ver fallos" : "Otro banco");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    if (fallos > 0) n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Bancos");
     return N0_OK;
 }
 

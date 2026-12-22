@@ -351,6 +351,7 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_SIGUIENTE, 2, 0, 0, "23-tests-elige-c"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "24-tests-pregunta-3"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "25-tests-resultado"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "25b-tests-fallo"},
         {NULL, 0, 0, 1, 0, "26-inicio"},
         {"estado", 0, 0, 0, 0, "27-estado"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-estado-sincroniza"},
