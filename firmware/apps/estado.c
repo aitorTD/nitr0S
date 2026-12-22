@@ -33,12 +33,17 @@ static bool hay_teclas(const n0_ctx_t *c) { return c->sv->teclas_leer != NULL; }
 static int16_t fila_wifi(const n0_ctx_t *c) {
     return hay_wifi(c) ? (int16_t)(FILA_INFO_N + 2) : (int16_t)-1;
 }
+static bool hay_movil(const n0_ctx_t *c) { return c->sv->movil_estado != NULL; }
+static int16_t fila_movil(const n0_ctx_t *c) {
+    return hay_movil(c) ? (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0)) : (int16_t)-1;
+}
 static int16_t fila_teclas(const n0_ctx_t *c) {
     if (!hay_teclas(c)) return -1;
-    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0));
+    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_movil(c) ? 1 : 0));
 }
 static int16_t filas_estado(const n0_ctx_t *c) {
-    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_teclas(c) ? 1 : 0));
+    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_movil(c) ? 1 : 0) +
+                     (hay_teclas(c) ? 1 : 0));
 }
 
 // --- La pantalla del wifi ----------------------------------------------------
@@ -106,6 +111,13 @@ typedef struct {
     // en vez de pedirlo otra vez.
     enum { WESPERA_NO = 0, WESPERA_BUSCAR, WESPERA_CONECTAR } wespera;
 
+    // --- la pantalla del teléfono ---
+    bool movil, menlazado;
+    bool mespera;              // se ha pedido algo y no ha vuelto
+    int16_t msel;              // n0_movil_que_t: las filas van en ese orden
+    int16_t mhecho;            // en qué fila va la nota
+    const char *mnota;
+
     int16_t sel;        // fila en la pantalla de estado
     int16_t sel_edit;   // fila en el editor
     int16_t fpp;        // filas por página: se lo dice el núcleo antes de pintar
@@ -126,6 +138,7 @@ typedef struct {
 // El wifi se relee al arrancar la app, mucho antes de que esté escrito. Es
 // una línea de declaración para no mover doscientas de sitio.
 static void releer_wifi(n0_ctx_t *c, estado_t *e);
+static void releer_movil(n0_ctx_t *c, estado_t *e);
 
 static const char *sync_txt(n0_sync_estado_t s) {
     switch (s) {
@@ -182,6 +195,7 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     // enciende la radio: preguntar por el ajuste es leer la NVS.
     e->red_elegida = -1;
     if (hay_wifi(c)) releer_wifi(c, e);
+    releer_movil(c, e);
     return N0_OK;
 }
 
@@ -587,16 +601,77 @@ static n0_err_t wifi_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     }
 }
 
+// --- El teléfono --------------------------------------------------------------
+
+static void releer_movil(n0_ctx_t *c, estado_t *e) {
+    e->menlazado = false;
+    if (hay_movil(c)) c->sv->movil_estado(c, &e->menlazado, NULL);
+}
+
+static n0_err_t movil_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    if (e->mespera) {
+        static const char *const NOTA[3][2] = {
+            {"nadie", "enlazado"}, {"no contesta", "contesta"}, {"olvidado", "olvidado"}};
+        int r = 0;
+        e->mespera = false;
+        c->sv->movil_estado(c, &e->menlazado, &r);
+        e->mhecho = e->msel;
+        e->mnota = NOTA[e->msel][r > 0];
+        if (!e->menlazado) e->msel = 0, e->mhecho = 0;
+        return N0_OK;
+    }
+    if (ev->tipo != N0_EV_ACCION) return N0_OK;
+    const int16_t n = e->menlazado ? 3 : 1;
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE: e->msel = (int16_t)((e->msel + 1) % n); return N0_OK;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR: e->msel = (int16_t)((e->msel + n - 1) % n); return N0_OK;
+        case N0_ACT_ELEGIR: {
+            n0_err_t r = c->sv->movil_pedir(c, (n0_movil_que_t)e->msel);
+            e->mespera = r == N0_OK;
+            e->mnota = NULL;
+            return r;
+        }
+        case N0_ACT_ATRAS: e->movil = false; return N0_OK;
+        default: return N0_OK;
+    }
+}
+
+static n0_err_t pintar_movil(n0_vista_t *v, estado_t *e) {
+    int16_t p = n0_pantalla(v, "Teléfono");
+    if (e->mespera) {
+        n0_ocupado(v, p, e->msel == N0_MOVIL_ENLAZAR
+                             ? "En el iPhone, abre Ajustes, entra en Bluetooth y toca nitr0S"
+                             : e->msel == N0_MOVIL_PROBAR ? "Llamando al teléfono…" : "Olvidando…", 0, 0);
+        int16_t b = n0_barra(v, p);
+        n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
+        return N0_OK;
+    }
+    int16_t l = n0_lista(v, p, e->msel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, e->menlazado ? "Enlazado" : "Sin enlazar");
+    const char *const FILA[] = {e->menlazado ? "Enlazar otro" : "Enlazar", "Probar", "Olvidar"};
+    for (int16_t i = 0; i < (e->menlazado ? 3 : 1); i++)
+        n0_fila(v, l, FILA[i], i == e->mhecho ? e->mnota : NULL, N0_MARCA_NINGUNA);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Elegir");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
 // Atrás es de esta app mientras haya algo abierto que la necesite: el teclado
 // de la contraseña, donde atrás borra una letra y mantener atrás conecta, y el
 // editor de teclas, donde atrás GUARDA el borrador. Antes las dos cosas
 // cerraban la app: la contraseña se perdía entera por una letra y el mapa de
 // teclas se tiraba en silencio. Ver retiene_atras en app.h.
 static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
-    (void)a;  // aquí las dos son de la app o ninguna: no hay pantalla que
-              // quiera la larga y suelte la corta
     const estado_t *e = (const estado_t *)c->estado;
-    return e && (e->escribiendo || e->editando);
+    if (!e) return false;
+    // En Wifi y en Teléfono, la corta vuelve a Ajustes; la larga sigue saliendo del todo.
+    if ((e->wifi || e->movil) && a == N0_ACT_ATRAS) return true;
+    return e->escribiendo || e->editando;
 }
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
@@ -613,6 +688,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     // evento que vuelve después de buscar o de conectar es el mismo que lo
     // pidió, y tiene que llegar hasta allí para que se recoja el resultado.
     if (e->wifi) return wifi_evento(c, e, ev);
+    if (e->movil) return movil_evento(c, e, ev);
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
 
     // Mientras se espera una pulsación en crudo no llega ninguna acción —el
@@ -699,6 +775,14 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 // wifi apagado no se busca, que encender la radio por haber
                 // abierto una pantalla es justo lo que este aparato no hace.
                 if (e->west != N0_WIFI_APAGADO) return pedir_buscar(c, e);
+                return N0_OK;
+            }
+            if (e->sel == fila_movil(c)) {
+                e->movil = true;
+                e->mespera = false;
+                e->mnota = NULL;
+                e->msel = 0;
+                releer_movil(c, e);
                 return N0_OK;
             }
             if (e->sel == fila_teclas(c)) {
@@ -831,6 +915,7 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = (estado_t *)c->estado;
     if (e->wifi) return pintar_wifi(c, v, e);
+    if (e->movil) return pintar_movil(v, e);
     if (e->editando) return pintar_editor(c, v, e);
 
     int16_t p = n0_pantalla(v, "Ajustes");
@@ -848,6 +933,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     // mismo que el de fila_wifi() y fila_teclas(), y tiene que seguir
     // siéndolo: ahí se dice qué se elige y aquí qué se ve.
     if (hay_wifi(c)) n0_fila(v, l, "Wifi", e->wssid[0] ? e->wssid : NULL, N0_MARCA_NINGUNA);
+    if (hay_movil(c)) n0_fila(v, l, "Teléfono", e->menlazado ? "enlazado" : NULL, N0_MARCA_NINGUNA);
     if (hay_teclas(c))
         n0_fila(v, l, "Teclas y combinaciones", NULL, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);

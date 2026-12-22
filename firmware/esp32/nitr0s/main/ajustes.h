@@ -66,6 +66,11 @@ bool ajustes_fijar_wifi(const char *ssid, const char *clave);
 // Apagado quiere decir apagado del todo: no se sincroniza. Es el modo avión de
 // este aparato, y vale también para dejarlo semanas en un cajón sin que un
 // despertar accidental encienda la radio.
+// ¿Hay un teléfono enlazado por Bluetooth? Las llaves las guarda la pila; esto es solo saberlo
+// sin encenderla.
+bool ajustes_movil(void);
+bool ajustes_fijar_movil(bool si);
+
 bool ajustes_wifi_permitido(void);
 bool ajustes_fijar_wifi_permitido(bool si);
 

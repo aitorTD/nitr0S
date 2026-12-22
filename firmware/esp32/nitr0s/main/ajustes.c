@@ -167,6 +167,23 @@ bool ajustes_fijar_servidor(const char *url) {
     return fijar_cadena("url", url);
 }
 
+bool ajustes_movil(void) {
+    nvs_handle_t h;
+    if (!con_nvs(false, &h)) return false;
+    uint8_t v = 0;
+    if (nvs_get_u8(h, "movil", &v) != ESP_OK) v = 0;
+    nvs_close(h);
+    return v != 0;
+}
+
+bool ajustes_fijar_movil(bool si) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_u8(h, "movil", si ? 1 : 0) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 uint64_t ajustes_marca(void) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return 0;

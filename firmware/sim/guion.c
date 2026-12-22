@@ -113,6 +113,8 @@ static n0_servicios_t componer(void) {
     // El wifi de mentira, para que la pantalla que elige la red de casa se
     // pueda recorrer sin radio. Ver sim/almacen_falso.c.
     sv.wifi_estado = ALMACEN_FALSO.wifi_estado;
+    sv.movil_estado = ALMACEN_FALSO.movil_estado;
+    sv.movil_pedir = ALMACEN_FALSO.movil_pedir;
     sv.wifi_permitir = ALMACEN_FALSO.wifi_permitir;
     sv.wifi_buscar = ALMACEN_FALSO.wifi_buscar;
     sv.wifi_n = ALMACEN_FALSO.wifi_n;
@@ -369,6 +371,11 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "32-wifi-otra-red"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "33-wifi-clave"},
         {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "34-wifi-vuelve"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "34b-wifi-cierra"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "34c-fila-telefono"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34d-telefono"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34e-telefono-enlazando"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34f-telefono-enlazado"},
         {NULL, 0, 0, 1, 0, "35-inicio"},
         {"libros", 0, 0, 0, 0, "36-libros-estanteria"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "37-libros-baja"},

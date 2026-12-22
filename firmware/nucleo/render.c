@@ -359,11 +359,21 @@ bool n0_radio_sitio(n0_rect_t *r) {
     return g_radio.w > 0 && g_radio.y >= 0;
 }
 
-void n0_radio_pintar(n0_lienzo_t *l, n0_rect_t r, bool encendida) {
+void n0_radio_pintar(n0_lienzo_t *l, n0_rect_t r, bool wifi, bool movil) {
     n0_rect_lleno(l, r, N0_PAPEL);
-    if (!encendida) return;
+    if (movil) {
+        static const uint8_t RUNA[13] = {0x08, 0x0C, 0x0A, 0x49, 0x2A, 0x1C, 0x08,
+                                         0x1C, 0x2A, 0x49, 0x0A, 0x0C, 0x08};
+        for (int y = 0; y < 13; y++)
+            for (int x = 0; x < 7; x++)
+                if (RUNA[y] & (0x40 >> x)) {
+                    n0_punto(l, (int16_t)(r.x + 8 + x), (int16_t)(r.y + 2 + y), N0_TINTA);
+                    n0_punto(l, (int16_t)(r.x + 9 + x), (int16_t)(r.y + 2 + y), N0_TINTA);
+                }
+    }
+    if (!wifi) return;
     // Un punto y dos arcos, en el ángulo recto que mira hacia arriba.
-    const int cx = r.x + r.w / 2, cy = r.y + 14;
+    const int cx = r.x + r.w - 16, cy = r.y + 14;
     for (int dy = 0; dy <= 12; dy++)
         for (int dx = -dy; dx <= dy; dx++) {
             const int d2 = dx * dx + dy * dy;

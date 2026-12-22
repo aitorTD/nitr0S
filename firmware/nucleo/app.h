@@ -151,6 +151,12 @@ typedef enum {
     N0_WIFI_LISTO,
 } n0_wifi_estado_t;
 
+typedef enum {
+    N0_MOVIL_ENLAZAR = 0,
+    N0_MOVIL_PROBAR,  // llamarlo y colgar
+    N0_MOVIL_OLVIDAR,
+} n0_movil_que_t;
+
 typedef struct {
     uint8_t a, b;    // n0_tecla_t
     uint8_t accion;  // n0_accion_t, o N0_ACT__MAX para «ninguna»
@@ -483,6 +489,13 @@ typedef struct {
     // Cómo fue el último intento: 0 ninguno todavía, 1 bien, -1 mal. Lo lee la
     // app cuando se le vuelve a entregar el evento, para decirlo en pantalla.
     n0_err_t (*wifi_ultimo)(n0_ctx_t *, int *resultado);
+
+    // --- El teléfono, por Bluetooth --------------------------------------
+    //
+    // Igual que el wifi: `movil_pedir` solo pide, y quien tiene el bucle lo hace y vuelve a
+    // entregar el mismo evento. `ultimo` es cómo fue: 0 nada, 1 bien, -1 mal.
+    n0_err_t (*movil_estado)(n0_ctx_t *, bool *enlazado, int *ultimo);
+    n0_err_t (*movil_pedir)(n0_ctx_t *, n0_movil_que_t que);
 
     // --- Un plazo -------------------------------------------------------
     //

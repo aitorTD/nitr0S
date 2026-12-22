@@ -337,6 +337,20 @@ static n0_err_t wifi_ultimo(n0_ctx_t *c, int *resultado) {
     return N0_OK;
 }
 
+// El teléfono: se enlaza a la primera.
+static bool g_movil;
+static n0_err_t movil_estado(n0_ctx_t *c, bool *enlazado, int *ultimo) {
+    (void)c;
+    if (enlazado) *enlazado = g_movil;
+    if (ultimo) *ultimo = 1;
+    return N0_OK;
+}
+static n0_err_t movil_pedir(n0_ctx_t *c, n0_movil_que_t que) {
+    (void)c;
+    g_movil = que != N0_MOVIL_OLVIDAR;
+    return N0_OK;
+}
+
 // --- Un banco de preguntas de mentira ----------------------------------------
 //
 // El simulador no tiene tarjeta ni cache: lo que devuelve aquí es un banco
@@ -445,6 +459,8 @@ const n0_servicios_t ALMACEN_FALSO = {
     .wifi_info = wifi_info,
     .wifi_conectar = wifi_conectar,
     .wifi_ultimo = wifi_ultimo,
+    .movil_estado = movil_estado,
+    .movil_pedir = movil_pedir,
     .banco_bytes = banco_bytes,
     .banco_por_que = banco_por_que,
 };
