@@ -54,7 +54,7 @@ static int16_t filas_estado(const n0_ctx_t *c) {
 // pisos se oyen treinta, y veinte de ellas son del vecino y no se van a elegir
 // nunca. Se quedan las diez que mejor se oyen, que son las que pueden ser la
 // tuya.
-#define WIFI_MAX 10
+#define WIFI_MAX 14
 #define WIFI_INTERRUPTOR 0
 #define WIFI_BUSCAR 1
 #define WIFI_RED0 2
@@ -103,6 +103,7 @@ typedef struct {
     char wssid[N0_WIFI_SSID];  // la red apuntada, si hay alguna
     n0_wifi_red_t redes[WIFI_MAX];
     int16_t wn;
+    int16_t wolvidar;   // la que se está a punto de olvidar, o -1
     int16_t wsel;
     char wnota[96];   // qué pasó en el último intento, para decirlo
     char wder[WIFI_MAX][28];  // el rótulo derecho de cada red
@@ -429,7 +430,11 @@ static const char *fuerza_txt(uint8_t f) {
 static void armar_redes(estado_t *e) {
     for (int16_t i = 0; i < e->wn && i < WIFI_MAX; i++) {
         const n0_wifi_red_t *r = &e->redes[i];
-        if (r->guardada)
+        if (i == e->wolvidar)
+            snprintf(e->wder[i], sizeof(e->wder[0]), "¿olvidar? mantén");
+        else if (r->lejos)
+            snprintf(e->wder[i], sizeof(e->wder[0]), "apuntada · lejos");
+        else if (r->guardada)
             snprintf(e->wder[i], sizeof(e->wder[0]), "apuntada · %s", fuerza_txt(r->fuerza));
         else if (r->abierta)
             // Que una red sea abierta no es una comodidad, es un aviso: lo que
@@ -577,6 +582,30 @@ static n0_err_t cerrar_clave(n0_ctx_t *c, estado_t *e) {
     return r;
 }
 
+// La red apuntada sobre la que está el cursor, o -1.
+static int16_t red_olvidable(const n0_ctx_t *c, const estado_t *e) {
+    const int16_t i = (int16_t)(e->wsel - WIFI_RED0);
+    if (!c->sv->wifi_olvidar || e->west == N0_WIFI_APAGADO || i < 0 || i >= e->wn) return -1;
+    return e->redes[i].guardada ? i : (int16_t)-1;
+}
+
+// Olvidar pide mantener dos veces: su contraseña no se puede recuperar.
+static n0_err_t olvidar_red(n0_ctx_t *c, estado_t *e) {
+    const int16_t i = red_olvidable(c, e);
+    if (i < 0) return N0_OK;
+    if (e->wolvidar != i) {
+        e->wolvidar = i;
+        armar_redes(e);
+        return N0_OK;
+    }
+    e->wolvidar = -1;
+    const bool ok = c->sv->wifi_olvidar(c, e->redes[i].ssid) == N0_OK;
+    snprintf(e->wnota, sizeof(e->wnota), ok ? "red olvidada" : "no se pudo olvidar");
+    releer_wifi(c, e);
+    if (e->wsel >= wifi_filas(e)) e->wsel = (int16_t)(wifi_filas(e) - 1);
+    return N0_OK;
+}
+
 static n0_err_t wifi_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     // PRIMERO lo que volvió, porque el evento que llega es el que la pidió.
     if (e->wespera != WESPERA_NO) {
@@ -589,6 +618,13 @@ static n0_err_t wifi_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
         return N0_OK;
     }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
+    if (ev->accion == N0_ACT_ELEGIR_LARGO) return olvidar_red(c, e);
+    // Cualquier otra tecla es que no.
+    if (e->wolvidar >= 0) {
+        e->wolvidar = -1;
+        armar_redes(e);
+        if (ev->accion == N0_ACT_ATRAS) return N0_OK;
+    }
     int16_t n = wifi_filas(e);
     int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
     switch (ev->accion) {
@@ -721,6 +757,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 return c->sv->pantalla_calibrar(c);
             if (e->sel == fila_wifi(c)) {
                 e->wifi = true;
+                e->wolvidar = -1;
                 e->wsel = WIFI_INTERRUPTOR;
                 e->wnota[0] = 0;
                 releer_wifi(c, e);
@@ -857,6 +894,7 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
     n0_accion(v, b, N0_ACT_ELEGIR, e->wsel == WIFI_INTERRUPTOR ? "Cambiar" : "Elegir");
+    if (red_olvidable(c, e) >= 0) n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Olvidar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }

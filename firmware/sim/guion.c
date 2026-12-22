@@ -121,6 +121,7 @@ static n0_servicios_t componer(void) {
     sv.wifi_n = ALMACEN_FALSO.wifi_n;
     sv.wifi_info = ALMACEN_FALSO.wifi_info;
     sv.wifi_conectar = ALMACEN_FALSO.wifi_conectar;
+    sv.wifi_olvidar = ALMACEN_FALSO.wifi_olvidar;
     sv.wifi_ultimo = ALMACEN_FALSO.wifi_ultimo;
     return sv;
 }
@@ -377,7 +378,10 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "32-wifi-otra-red"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "33-wifi-clave"},
         {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "34-wifi-vuelve"},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, "34b-wifi-vuelve-a-ajustes"},
+        {NULL, N0_ACT_IZQUIERDA, 1, 0, 0, "34b-wifi-apuntada"},
+        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34c-wifi-olvidar"},
+        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34d-wifi-olvidada"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "34e-wifi-vuelve-a-ajustes"},
         {NULL, 0, 0, 1, 0, "35-inicio"},
         {"libros", 0, 0, 0, 0, "36-libros-estanteria"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "37-libros-baja"},

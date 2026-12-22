@@ -56,6 +56,7 @@ int ajustes_redes(ajustes_red_t out[AJUSTES_REDES]);
 // La primera de ellas.
 bool ajustes_wifi(char *ssid, size_t ssid_cap, char *clave, size_t clave_cap);
 bool ajustes_fijar_wifi(const char *ssid, const char *clave);
+bool ajustes_olvidar_red(const char *ssid);
 
 // ¿SE PUEDE ENCENDER LA RADIO? El interruptor de la pantalla de Wifi.
 //

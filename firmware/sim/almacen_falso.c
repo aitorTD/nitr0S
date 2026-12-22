@@ -343,6 +343,13 @@ static n0_err_t wifi_info(n0_ctx_t *c, int i, n0_wifi_red_t *out) {
 // mínimo de WPA2 de verdad, así que una más corta la rechaza el router y no
 // el aparato; aquí se imita eso para que la pantalla de «no se pudo entrar»
 // se pueda ver sin un router al lado.
+static n0_err_t wifi_olvidar(n0_ctx_t *c, const char *ssid) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    if (strcmp(ssid, g_wifi_red) != 0) return N0_ERR_ARG;
+    g_wifi_red[0] = 0;
+    return N0_OK;
+}
+
 static n0_err_t wifi_conectar(n0_ctx_t *c, const char *ssid, const char *clave) {
     (void)c;
     if (!ssid || !*ssid) return N0_ERR_ARG;
@@ -472,6 +479,7 @@ const n0_servicios_t ALMACEN_FALSO = {
     .wifi_n = wifi_n,
     .wifi_info = wifi_info,
     .wifi_conectar = wifi_conectar,
+    .wifi_olvidar = wifi_olvidar,
     .wifi_ultimo = wifi_ultimo,
     .banco_bytes = banco_bytes,
     .banco_por_que = banco_por_que,

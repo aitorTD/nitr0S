@@ -130,7 +130,8 @@ typedef struct {
     char ssid[N0_WIFI_SSID];
     uint8_t fuerza;  // 0..3 barras
     bool abierta;    // no pide contraseña
-    bool guardada;   // es la que el aparato tiene apuntada
+    bool guardada;   // está apuntada en el aparato
+    bool lejos;      // apuntada, pero ahora no se oye
 } n0_wifi_red_t;
 
 // EN QUÉ ESTADO ESTÁ LA RADIO, y por qué son solo tres.
@@ -509,6 +510,8 @@ typedef struct {
     n0_err_t (*wifi_buscar)(n0_ctx_t *);  // PIDE: tarda segundos
     n0_err_t (*wifi_n)(n0_ctx_t *, int *n);
     n0_err_t (*wifi_info)(n0_ctx_t *, int i, n0_wifi_red_t *out);
+    // Borra una apuntada, con su contraseña. Puede no existir.
+    n0_err_t (*wifi_olvidar)(n0_ctx_t *, const char *ssid);
     // PIDE conectarse. `clave` vacía es una red abierta. Si entra, la red
     // queda apuntada para siempre y la radio se vuelve a apagar.
     n0_err_t (*wifi_conectar)(n0_ctx_t *, const char *ssid, const char *clave);

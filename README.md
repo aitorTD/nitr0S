@@ -5,19 +5,19 @@
 El objetivo es concreto y poco ambicioso: **dejar el móvil en el coche** y seguir llevando encima la lista de la compra, los recordatorios y los tests de la carrera. Un aparato que se enciende, dice lo que tiene que decir y se vuelve a dormir.
 
 <p align="center">
-  <img src="capturas/aparato-inicio.png" width="300" alt="Pantalla de inicio en el panel de tinta electrónica: ocho apps en una lista, con la barra de acciones abajo">
+  <img src="capturas/aparato-inicio.png" width="300" alt="Pantalla de inicio en el panel de tinta electrónica: la hora, los recordatorios pendientes y las nueve apps en una rejilla">
   &nbsp;&nbsp;
   <img src="capturas/movil-inicio.png" width="300" alt="La misma pantalla en el móvil: reloj, recordatorios y las ocho apps en una rejilla de iconos">
 </p>
 
 <p align="center"><em>La misma pantalla, los mismos datos, dos renderizadores. A la izquierda el panel de 480×800 a 1 bit; a la derecha el móvil.<br>
-No es una maqueta: el de la izquierda lo pinta el mismo C que acabará en el aparato.</em></p>
+No es una maqueta: el de la izquierda lo pinta el mismo C que corre en el aparato.</em></p>
 
 ---
 
 ## Estado
 
-**El aparato todavía no ha llegado.** Eso no es una excusa, es la estrategia: el orden de construcción está invertido a propósito. Primero el formato de sincronización, el servidor, la fusión de datos y un simulador de escritorio; después el hardware. Así, el día que llegue la caja, portar es medir contra software ya probado — y una unidad bloqueada por el fabricante es un problema de 100 € en vez de un proyecto muerto.
+**Funciona en el aparato, y va camino de la 1.0.** Se construyó al revés a propósito: primero el formato de sincronización, el servidor, la fusión de datos y un simulador de escritorio; después el hardware. Cuando llegó la caja, portar fue medir contra software ya probado.
 
 | Parte | Dónde corre | Estado |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ No es una maqueta: el de la izquierda lo pinta el mismo C que acabará en el apa
 | Servidor y consola (Go) | Raspberry Pi 3 | **funciona, desplegado** |
 | App del móvil | iPhone, como app instalable | **funciona** |
 | API para agentes | la misma Pi | **funciona** |
-| Firmware en el ESP32-S3 | Xteink X4 Classic | **escrito; falta el driver del panel** |
+| Firmware en el ESP32-S3 | Xteink X4 Classic | **funciona** |
 
 ---
 
@@ -33,14 +33,22 @@ No es una maqueta: el de la izquierda lo pinta el mismo C que acabará en el apa
 
 ### El aparato
 
-Cuatro botones bajo la pantalla, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se **describe**. Cada pantalla es un árbol de doce tipos de nodo —pantalla, lista, fila, barra, acción, estado vacío…— y hay **dos renderizadores** que lo convierten en píxeles: uno en C para la tinta electrónica y otro en HTML para el móvil y la consola.
+Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se **describe**. Cada pantalla es un árbol de nodos —pantalla, lista, fila, barra, acción, estado vacío…— y hay **dos renderizadores** que lo convierten en píxeles: uno en C para la tinta electrónica y otro en HTML para el móvil y la consola.
 
 <p align="center">
   <img src="capturas/aparato-compra.png" width="235" alt="Lista de la compra en el aparato">
-  <img src="capturas/aparato-tests.png" width="235" alt="Una pregunta de test en el aparato">
+  <img src="capturas/aparato-tests.png" width="235" alt="Una pregunta de test, corregida al contestarla">
+  <img src="capturas/aparato-libros.png" width="235" alt="Leyendo un libro EPUB">
+  <img src="capturas/aparato-clima.png" width="235" alt="El tiempo: hoy, por horas y la semana">
+</p>
+<p align="center">
+  <img src="capturas/aparato-pomodoro.png" width="235" alt="Pomodoro contando">
+  <img src="capturas/aparato-bateria.png" width="235" alt="La batería de los últimos días y lo que queda">
   <img src="capturas/aparato-vacia.png" width="235" alt="Estado vacío: dice qué falta y qué hacer">
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
 </p>
+
+Se sincroniza solo al enchufarlo y cada mañana a las siete, o cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.
 
 Las dos últimas no son de relleno. Un **estado vacío** dice qué falta *y* qué hacer; una **pantalla de error** lleva código, frase en castellano y salida. Están en el mismo guion de capturas que las pantallas normales, porque son pantallas normales: se ven tanto como las otras y se cuidan igual.
 
@@ -54,7 +62,7 @@ El mismo núcleo en C, compilado a **WebAssembly** y pintado como HTML. No es un
   <img src="capturas/movil-prevista.png" width="235" alt="Una app prevista: dice qué va a ser y que todavía no está">
 </p>
 
-La tercera es una **app prevista**. La pantalla principal enseña las ocho apps del diseño; todas existen menos Horario. En vez de poner un icono que no hace nada —una maqueta metida dentro de un sistema que funciona—, es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
+La tercera es una **app prevista**. La pantalla principal enseña todas las apps del diseño; existen todas menos Horario. En vez de poner un icono que no hace nada —una maqueta metida dentro de un sistema que funciona—, es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
 
 ### La consola
 
@@ -109,7 +117,7 @@ Todo esto funciona hoy, en un portátil.
 # El núcleo en C: pruebas y capturas del panel real (PBM de 480×800 a 1 bit)
 cd firmware && make todo
 
-# Dieciocho pantallas en ./*.pbm, y un guion de navegación completo
+# Las pantallas sueltas en ./*.pbm, y un guion de navegación completo
 ./nitr0sim . && ./nitr0sim . -guion
 
 # Para mirarlas
@@ -135,21 +143,24 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 | --- | --- |
 | [`concepts_brief.md`](concepts_brief.md) | El documento que manda. Concepto, riesgos y decisiones, revisado antes de escribir código. |
 | `firmware/nucleo/` | El núcleo en C: árbol de vista, renderizador, fuentes, fusión, sincronización, árbitro de sueño. Sin dependencias. |
-| `firmware/apps/` | Las ocho apps de la pantalla principal. |
+| `firmware/apps/` | Las apps de la pantalla principal. |
 | `firmware/sim/` | Simulador de escritorio: el mismo núcleo, sacado a PBM. |
+| `firmware/esp32/` | Lo que es del aparato: panel, botones, reloj, batería, wifi, tarjeta, sueño. |
 | `firmware/wasm/` | El núcleo compilado a WebAssembly y el armazón del móvil. |
 | `servidor/` | Servidor de sincronización, consola web y API de agentes (Go, sin cgo). |
-| `diseno/` | Los documentos de diseño: formato de operaciones, API del agente, planificador de repasos, las ocho apps, y el **dossier de hardware** con lo medido en la unidad. |
+| `diseno/` | Los documentos de diseño: formato de operaciones, API del agente, planificador de repasos, las apps, y el **dossier de hardware** con lo medido en la unidad. |
 | `despliegue/` | Guiones y servicio systemd para la Pi. |
 | `herramientas/` | Generador de fuentes de mapa de bits y conversor de PBM a PNG. |
 
 ### Qué se comprueba
 
 ```
-248    comprobaciones del núcleo (árbol de vista, fusión, almacén, sobres, tipografía)
-12710  comprobaciones del árbitro de sueño (4000 secuencias exhaustivas)
+8904   comprobaciones del núcleo (vista, fusión, almacén, sobres, tipografía, apps)
+22852  comprobaciones del árbitro de sueño
+7835   comprobaciones de panel, reloj, portadas y EPUB
        prueba cruzada C ↔ Go: convergen al mismo estado, y es idempotente
-7      paquetes del servidor con sus pruebas
+       make e2e: consola → servidor → aparato → servidor → consola
+       go test: los paquetes del servidor
 ```
 
 ---
@@ -160,9 +171,9 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 
 **El `.wasm` está versionado en el repositorio.** A propósito: el `clang` de un Mac no trae el objetivo `wasm32`, así que sin el binario commiteado no se puede desplegar desde el portátil del autor. El guion de despliegue intenta recompilarlo y, si no puede, usa el del repositorio y lo dice.
 
-**El árbitro de sueño es el único código que puede dormir el aparato.** Los subsistemas piden cerrojos de vigilia con nombre, dueño y caducidad; al expirar, el árbitro los libera por la fuerza, anota quién fue y duerme igual. Eso convierte *«alguien se acuerda de dormir»* —indemostrable— en *«se duerme salvo que alguien lo impida, de forma identificable y acotada»* — demostrable, y con 12 710 comprobaciones detrás.
+**El árbitro de sueño es el único código que puede dormir el aparato.** Los subsistemas piden cerrojos de vigilia con nombre, dueño y caducidad; al expirar, el árbitro los libera por la fuerza, anota quién fue y duerme igual. Eso convierte *«alguien se acuerda de dormir»* —indemostrable— en *«se duerme salvo que alguien lo impida, de forma identificable y acotada»* — demostrable, y con 22 852 comprobaciones detrás.
 
-**Nada se inventa en pantalla.** Si no hay lectura de batería, no hay medidor. Si el servicio del tiempo no contesta, pone `--` y no un número verosímil. En las capturas de arriba el tiempo sale `--` porque se tomaron sin acceso a internet: eso es el comportamiento correcto, no un fallo.
+**Nada se inventa en pantalla.** Si no hay lectura de batería, no hay medidor. Si el servicio del tiempo no contesta, pone `--` y no un número verosímil. En la captura del móvil el tiempo sale `--` porque se tomaron sin acceso a internet: eso es el comportamiento correcto, no un fallo.
 
 ---
 
@@ -170,11 +181,12 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 
 Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 
-- **El driver del panel**, y con él el mapa de patas del que depende. Es lo único que le queda al firmware del aparato: la capa de ESP32 está escrita entera —botones, reloj, registro en flash, NVS, wifi, sueño— y mientras no haya panel, las pantallas salen por el puerto serie, con el mismo renderizador y los datos de verdad. Lo de encontrar las patas tiene dos caminos preparados, uno de ellos sin tocar el aparato.
-- **El medidor de batería.** Cuelga del I2C y tampoco se sabe en qué patas. El aparato dice «sin lectura» en vez de inventarse un 100%, que es justo lo que impediría notar que la batería se está yendo.
-- **Una de las ocho apps**: Horario. Se abre y lo dice.
-- **Un recordatorio vencido no se marca solo.** La hora sí se interpreta —sale como «hoy 09:00» o «ayer 21:30», en el huso de quien mira—, pero nadie le pone todavía una marca por haber pasado.
-- **La captura del móvil de más arriba es de antes de que Tareas existiera**, y por eso su tarjeta de recordatorios sale vacía.
+- **Unos días de uso seguido.** La estimación de batería, la sincronización de las siete y las respuestas de los tests están probadas con pruebas automáticas, todavía no en la vida diaria.
+- **Una de las nueve apps**: Horario. Se abre y lo dice.
+- **Actualizarlo sin cable.** Hoy el firmware se graba por USB.
+- **El localizador es un prototipo.** Emite un aviso Bluetooth estando apagado, pero todavía no hay nada que recoja las posiciones.
+- **Parte de las capturas del móvil y de la consola son antiguas**, de antes del diseño actual.
+
 ---
 
 ## Licencia

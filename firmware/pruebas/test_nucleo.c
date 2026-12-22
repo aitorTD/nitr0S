@@ -4119,6 +4119,48 @@ static void wf_hasta_la_fila(n0_lanzador_t *l, n0_servicios_t *sv, uint8_t *log,
     wf_accion(l, N0_ACT_DERECHA, 6);
 }
 
+static int wf_olvidos;
+static n0_err_t wf_olvidar(n0_ctx_t *c, const char *ssid) {
+    (void)c;
+    wf_olvidos++;
+    if (strcmp(ssid, wf_apuntada) != 0) return N0_ERR_ARG;
+    wf_apuntada[0] = 0;
+    return N0_OK;
+}
+
+// Olvidar pide mantener dos veces, solo vale en una apuntada, y otra tecla es que no.
+static void test_olvidar_una_red(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    wf_n = 0;
+    wf_on = true;
+    wf_olvidos = 0;
+    snprintf(wf_apuntada, sizeof(wf_apuntada), "%s", WF_REDES[1].ssid);
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+    sv.wifi_olvidar = wf_olvidar;
+    wf_accion(&l, N0_ACT_ELEGIR, 1);  // entra y pide buscar
+    wf_accion(&l, N0_ACT_ELEGIR, 1);  // recoge la búsqueda, sobre la primera red
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    COMPRUEBA(wf_olvidos == 0, "olvida una que no está apuntada");
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    COMPRUEBA(wf_olvidos == 0, "olvida sin confirmar");
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), WF_REDES[1].ssid) != NULL, "atrás se sale en vez de cancelar");
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    COMPRUEBA(wf_olvidos == 0, "atrás no canceló");
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    COMPRUEBA(wf_olvidos == 1 && !wf_apuntada[0], "no la olvida");
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    COMPRUEBA(wf_olvidos == 1, "la olvida dos veces");
+    n0_almacen_activar(NULL);
+}
+
 // LO QUE SE TECLEA EN LA COMPRA SE GUARDA, y esta prueba existe porque el
 // autor dijo el 20-12-2026 que no: *«cuando añado un ítem desde el aparato no
 // se guarda, mantengo pulsado para guardar y vuelve a la pantalla de inicio»*.
@@ -4752,6 +4794,7 @@ int main(void) {
     test_libro_sin_convertir_se_pide();
     test_teclado_se_mueve_y_da_la_vuelta();
     test_teclado_escribe_tildes_y_mayuscula_inicial();
+    test_olvidar_una_red();
     test_lo_tecleado_se_guarda();
     test_lo_marcado_se_va_a_completados_tras_su_margen();
     test_sin_plazo_lo_marcado_se_va_en_el_acto();

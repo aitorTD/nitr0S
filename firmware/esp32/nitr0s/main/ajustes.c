@@ -124,6 +124,18 @@ bool ajustes_wifi(char *ssid, size_t ssid_cap, char *clave, size_t clave_cap) {
     return n > 0;
 }
 
+static bool guardar_redes(const ajustes_red_t r[AJUSTES_REDES]) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_blob(h, "redes", r, AJUSTES_REDES * sizeof(*r)) == ESP_OK;
+    // La de cuando solo se guardaba una: si se quedara, volvería al olvidarla.
+    nvs_erase_key(h, "ssid");
+    nvs_erase_key(h, "clave");
+    ok = ok && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 bool ajustes_fijar_wifi(const char *ssid, const char *clave) {
     if (!ssid || !clave || !*ssid) return false;
     ajustes_red_t r[AJUSTES_REDES];
@@ -132,14 +144,24 @@ bool ajustes_fijar_wifi(const char *ssid, const char *clave) {
     if (i == AJUSTES_REDES) i--;  // llena: se pierde la última
     snprintf(r[i].ssid, sizeof(r[i].ssid), "%s", ssid);
     snprintf(r[i].clave, sizeof(r[i].clave), "%s", clave);
-    nvs_handle_t h;
-    bool ok = con_nvs(true, &h);
-    if (ok) {
-        ok = nvs_set_blob(h, "redes", r, sizeof(r)) == ESP_OK && nvs_commit(h) == ESP_OK;
-        nvs_close(h);
-    }
+    const bool ok = guardar_redes(r);
     memset(r, 0, sizeof(r));
     if (ok) ESP_LOGI(ETQ, "red guardada: %s", ssid);
+    return ok;
+}
+
+bool ajustes_olvidar_red(const char *ssid) {
+    ajustes_red_t r[AJUSTES_REDES];
+    const int n = ajustes_redes(r);
+    int i = 0;
+    while (i < n && strcmp(r[i].ssid, ssid) != 0) i++;
+    bool ok = i < n;
+    if (ok) {
+        memmove(&r[i], &r[i + 1], (size_t)(AJUSTES_REDES - 1 - i) * sizeof(r[0]));
+        memset(&r[AJUSTES_REDES - 1], 0, sizeof(r[0]));
+        ok = guardar_redes(r);
+    }
+    memset(r, 0, sizeof(r));
     return ok;
 }
 

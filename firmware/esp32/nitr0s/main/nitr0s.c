@@ -1031,16 +1031,53 @@ static n0_err_t sv_wifi_buscar(n0_ctx_t *c) {
     return N0_OK;
 }
 
+// Solo los nombres. Al día desde el último sv_wifi_n.
+static char g_apuntadas[AJUSTES_REDES][AJUSTES_MAX_SSID + 1];
+
+static bool se_oye(const char *ssid) {
+    n0_wifi_red_t h;
+    for (int i = 0; red_hallada(i, &h); i++)
+        if (!strcmp(h.ssid, ssid)) return true;
+    return false;
+}
+
+static n0_err_t sv_wifi_olvidar(n0_ctx_t *c, const char *ssid) {
+    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
+    return ajustes_olvidar_red(ssid) ? N0_OK : N0_ERR_ALMACEN;
+}
+
 static n0_err_t sv_wifi_n(n0_ctx_t *c, int *n) {
     if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
     if (!n) return N0_ERR_ARG;
+    // Las que se oyen y, detrás, las apuntadas que no: también se tienen que poder olvidar.
+    ajustes_red_t r[AJUSTES_REDES];
+    const int k = ajustes_redes(r);
+    memset(g_apuntadas, 0, sizeof(g_apuntadas));
+    for (int i = 0; i < k; i++) memcpy(g_apuntadas[i], r[i].ssid, sizeof(r[i].ssid));
+    memset(r, 0, sizeof(r));  // traen las claves
     *n = red_halladas();
+    for (int i = 0; i < k; i++) *n += !se_oye(g_apuntadas[i]);
     return N0_OK;
 }
 
 static n0_err_t sv_wifi_info(n0_ctx_t *c, int i, n0_wifi_red_t *out) {
     if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    return red_hallada(i, out) ? N0_OK : N0_ERR_NO_ENCONTRADO;
+    if (red_hallada(i, out)) {
+        // La búsqueda pudo ser antes de apuntarla o de olvidarla.
+        out->guardada = false;
+        for (int k = 0; k < AJUSTES_REDES; k++)
+            if (g_apuntadas[k][0] && !strcmp(g_apuntadas[k], out->ssid)) out->guardada = true;
+        return N0_OK;
+    }
+    i -= red_halladas();
+    for (int k = 0; k < AJUSTES_REDES && i >= 0; k++) {
+        if (!g_apuntadas[k][0] || se_oye(g_apuntadas[k]) || i-- > 0) continue;
+        memset(out, 0, sizeof(*out));
+        strlcpy(out->ssid, g_apuntadas[k], sizeof(out->ssid));
+        out->guardada = out->lejos = true;
+        return N0_OK;
+    }
+    return N0_ERR_NO_ENCONTRADO;
 }
 
 static n0_err_t sv_wifi_conectar(n0_ctx_t *c, const char *ssid, const char *clave) {
@@ -1992,6 +2029,7 @@ void app_main(void) {
     S.sv.wifi_n = sv_wifi_n;
     S.sv.wifi_info = sv_wifi_info;
     S.sv.wifi_conectar = sv_wifi_conectar;
+    S.sv.wifi_olvidar = sv_wifi_olvidar;
     S.sv.wifi_ultimo = sv_wifi_ultimo;
     S.sv.avisar_en = sv_avisar_en;
     S.sv.teclas_leer = sv_teclas_leer;
