@@ -510,18 +510,30 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     // edad en vez de no enseñarlo: la temperatura de hace un rato sigue siendo
     // mejor que un hueco, y una edad calculada con un reloj dudoso sería un
     // número con pinta de cierto.
-    static char temp_buf[12], cielo_buf[40];
+    static char temp_buf[12], cielo_buf[52];
     const char *temp = NULL, *cielo = NULL, *icono = NULL;
     n0_tiempo_dato_t tp;
     if (n0_almacen_tiempo(&tp)) {
         snprintf(temp_buf, sizeof(temp_buf), "%d°", (int)tp.grados);
         temp = temp_buf;
-        const char *que_cielo = "";
-        switch (tp.cielo) {
-            case N0_CIELO_SOL:    que_cielo = "DESPEJADO"; icono = "tiempo-sol"; break;
-            case N0_CIELO_NUBE:   que_cielo = "NUBES";     icono = "tiempo-nube"; break;
-            case N0_CIELO_LLUVIA: que_cielo = "LLUVIA";    icono = "tiempo-lluvia"; break;
-            default: break;
+        char que_cielo[24] = "";
+        if (tp.fino < N0_FINO__N) {
+            // El mismo dibujo y el mismo nombre que en la app Clima.
+            static n0_prevision_t pr;
+            bool noche = false;
+            if (h.ahora_s > 0 && n0_almacen_prevision(&pr)) {
+                int64_t local = h.ahora_s + pr.desfase_s;
+                int64_t d = local / 86400 - pr.primer;
+                noche = d >= 0 && d < pr.n_dias &&
+                        n0_clima_noche(&pr.dias[d], (int)(local % 86400 / 60));
+            }
+            n0_mayusculas(que_cielo, (int)sizeof(que_cielo), n0_cielo_nombre(tp.fino));
+            icono = n0_cielo_icono(tp.fino, noche);
+        } else {
+            static const char *const NOMBRES[] = {"DESPEJADO", "NUBES", "LLUVIA"};
+            static const char *const ICONOS[] = {"tiempo-sol", "tiempo-nube", "tiempo-lluvia"};
+            snprintf(que_cielo, sizeof(que_cielo), "%s", NOMBRES[tp.cielo]);
+            icono = ICONOS[tp.cielo];
         }
 
         // LA EDAD SOLO CUANDO EL PARTE YA NO SIRVE, y antes salía siempre.

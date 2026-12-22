@@ -229,6 +229,38 @@ int guion_ejecutar(const char *dir) {
         n0_almacen_fijar(&g_almacen, e, 50, 1, H, 64);
         n0_almacen_fijar(&g_almacen, e, 50, 2, LEIDAS, 4);
     }
+    // El tiempo (tipo 40): ocho días desde hoy, cada uno con un cielo distinto para
+    // verlos todos. El formato es el de servidor/internal/tiempo/prevision.go.
+    {
+        static const struct { uint8_t c; int8_t max, min; uint8_t prob, mm, viento; } D[] = {
+            {4, 13, 6, 60, 12, 18}, {1, 15, 4, 5, 0, 9},  {8, 11, 7, 95, 184, 42}, {7, 2, -3, 80, 61, 25},
+            {3, 9, -1, 10, 0, 4},   {0, 16, 2, 0, 0, 12}, {6, 12, 5, 45, 23, 30}, {2, 14, 6, 20, 0, 15}};
+        int64_t hoy = (int64_t)time(NULL) / 86400, medido = (int64_t)time(NULL) - 600;
+        uint8_t b[400] = {1, 0, (uint8_t)(hoy >> 8), (uint8_t)hoy, 8, 64, 7, 'G', 'r', 'a', 'n', 'a', 'd', 'a'};
+        uint16_t w = 14;
+        for (int i = 0; i < 8; i++) {
+            const uint8_t d[12] = {D[i].c, (uint8_t)D[i].max, (uint8_t)D[i].min, D[i].prob, 0, D[i].mm,
+                                   D[i].viento, 72, 505 >> 8, 505 & 255, 1081 >> 8, 1081 & 255};
+            memcpy(b + w, d, 12);
+            w = (uint16_t)(w + 12);
+        }
+        for (int i = 0; i < 64; i++) {
+            int h = i % 8, m = D[i / 8].min, r = D[i / 8].max - m;
+            static const int CURVA[8] = {2, 1, 0, 5, 9, 10, 6, 4};
+            b[w++] = h == 7 ? 0 : h % 3 == 2 ? 1 : D[i / 8].c;
+            b[w++] = (uint8_t)(m + r * CURVA[h] / 10);
+            b[w++] = (uint8_t)(D[i / 8].prob * (h % 4) / 3);
+        }
+        n0_entidad_t e = n0_almacen_crear(&g_almacen, 40);
+        uint8_t t8[8];
+        for (int i = 0; i < 8; i++) t8[i] = (uint8_t)((uint64_t)medido >> (56 - 8 * i));
+        n0_almacen_fijar(&g_almacen, e, 40, 2, "\0\x09", 2);
+        n0_almacen_fijar(&g_almacen, e, 40, 3, "\0\x51", 2);
+        n0_almacen_fijar(&g_almacen, e, 40, 4, t8, 8);
+        n0_almacen_fijar(&g_almacen, e, 40, 6, "\x01", 1);
+        n0_almacen_fijar(&g_almacen, e, 40, 5, b, w);
+        n0_almacen_fijar(&g_almacen, e, 40, 1, "\x01", 1);
+    }
     // El simulador corre en un ordenador con reloj y con husos, así que SÍ
     // puede escribir la hora. El aparato todavía no, y por eso esto se instala
     // desde la plataforma y no vive dentro del almacén.
@@ -318,6 +350,10 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "44-noticias-ultima"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "45-noticias-acabada"},
         {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "46-noticias-pagina-2"},
+        {NULL, 0, 0, 1, 0, "47-inicio"},
+        {"clima", 0, 0, 0, 0, "48-clima-hoy"},
+        {NULL, N0_ACT_DERECHA, 2, 0, 0, "49-clima-tormenta"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "50-clima-nieve"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 

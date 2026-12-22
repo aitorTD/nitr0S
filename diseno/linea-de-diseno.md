@@ -89,3 +89,16 @@ el armazón común, y a propósito: se está en ella una hora, no un segundo.
 
 Lo que compone la página es `firmware/nucleo/lectura.c`, y mide y pinta con la misma
 función: si fueran dos, tarde o temprano se saltaría un renglón al pasar página.
+
+## Clima
+
+Una sola pantalla, sin nada que abrir: el día elegido arriba, sus horas en medio
+y la semana abajo, con el día elegido en negativo. Las cuatro teclas de moverse
+pasan de día y el botón de elegir vuelve a hoy.
+
+De hoy se enseñan la temperatura de ahora y las próximas veinticuatro horas,
+aunque crucen la medianoche. De los demás, el máximo y el día entero. Donde no
+va a llover no se pinta barra: el hueco es lo que hace que se vea el día que sí.
+
+Los iconos son nueve cielos, con luna en vez de sol de noche (`n0_cielo_icono`),
+y los usa también el inicio. El grosor del trazo crece con el tamaño.

@@ -31,6 +31,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
@@ -63,6 +64,7 @@ type Servidor struct {
 	db       *store.DB
 	cfg      Config
 	noticias *noticias.Servicio
+	bancos   *bancos.Servicio
 }
 
 func New(db *store.DB, cfg Config) *Servidor {
@@ -73,7 +75,8 @@ func New(db *store.DB, cfg Config) *Servidor {
 		cfg.ServerID = 1
 	}
 	return &Servidor{db: db, cfg: cfg,
-		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}
+		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		bancos:   bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}
 }
 
 // Enrutador es lo único que hace falta para montar las rutas: un sitio donde

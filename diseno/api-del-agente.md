@@ -276,6 +276,17 @@ consola: **nunca aceptar datos que el aparato rechazaría**. El banco es del
 servidor, así que un dato que aquí pasara y allí no se quedaría publicado y
 roto, que es peor que no publicarlo.
 
+Un banco **nuevo necesita su categoría en la dirección**:
+`POST /bancos?categoria=tai` o `?categoria=psicologia`. Es la puerta por la que
+sale en el aparato, y sin ella no sale por ninguna; por eso falta y se devuelve
+`422 CATEGORIA` en vez de publicarlo. Al subir otra versión se puede omitir y
+conserva la que tenía. `GET /bancos` la devuelve, junto con `vigente`: `false`
+es una versión vieja que ya nadie usa.
+
+El JSON no puede pasar de **96 KB**, que es lo que le cabe al aparato de una
+vez. Uno más grande se parte en varios, cada uno con su `bank_id`. Ese número
+solo distingue unos bancos de otros: puede ser cualquiera, también el 1.
+
 Publicar lo mismo dos veces da el mismo hash y no duplica: el contenido **es**
 la identidad. Y los bytes se bajan en `GET /v1/content/{hash}`, sin firma,
 porque el hash es la comprobación: quien se lo baja puede verificar que lo que

@@ -51,6 +51,11 @@ typedef enum {
     // en una pantalla de este tamaño son seis renglones de texto. `sel` es el
     // tamaño de letra y `modo` dice si está abierto el menú del lector.
     N0_NODO_LECTURA,
+    // La app Clima: el día elegido (temperatura, cielo, dibujo y título), y dentro sus
+    // datos (KV con icono), sus tramos de tres horas y los días de la semana.
+    N0_NODO_CLIMA,
+    N0_NODO_TRAMO,  // hora, grados y dibujo; `pagina` es la probabilidad de lluvia
+    N0_NODO_DIA,    // «MAR 22», máxima, mínima y dibujo; `pagina`, lo mismo
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -291,6 +296,17 @@ int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *a
 
 // UNA PÁGINA DE LIBRO. `texto` empieza donde empieza la página y trae las marcas
 // de nucleo/lectura.h; `letra` es el tamaño; `menu`, si se ve el menú del lector.
+int16_t n0_clima(n0_vista_t *v, int16_t padre, int16_t sel, const char *titulo,
+                 const char *temp, const char *cielo, const char *icono);
+// Con `icono` a NULL el dato va junto al número grande; con «» es la nota de la cabecera
+// (de cuándo son los datos). `prob` es un tanto por ciento, o -1 si no se sabe.
+int16_t n0_clima_dato(n0_vista_t *v, int16_t clima, const char *nombre, const char *valor,
+                      const char *icono);
+int16_t n0_tramo(n0_vista_t *v, int16_t clima, const char *hora, const char *temp,
+                 const char *icono, int16_t prob);
+int16_t n0_dia(n0_vista_t *v, int16_t clima, const char *nombre, const char *max,
+               const char *min, const char *icono, int16_t prob);
+
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu);
 

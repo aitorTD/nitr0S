@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/banco"
+	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
@@ -105,6 +106,7 @@ type Consola struct {
 	datasetID uint64
 	tiempoSrv *tiempo.Servicio
 	noticias  *noticias.Servicio
+	bancos    *bancos.Servicio
 }
 
 func New(db *store.DB, cfg Config) (*Consola, error) {
@@ -124,7 +126,8 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 		return nil, err
 	}
 	return &Consola{cfg: cfg, db: db, tmpl: t,
-		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
+		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		bancos:   bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
 }
 
 func (c *Consola) Rutas(mux *http.ServeMux) {
@@ -141,6 +144,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /recordatorios/editar", c.proteger(c.editarRecordatorio))
 	mux.HandleFunc("POST /recordatorios/hecho", c.proteger(c.marcarRecordatorio))
 	mux.HandleFunc("POST /recordatorios/borrar", c.proteger(c.borrarRecordatorio))
+	mux.HandleFunc("POST /bancos/mover", c.proteger(c.bancosMover))
 	mux.HandleFunc("GET /noticias", c.proteger(c.verNoticias))
 	mux.HandleFunc("POST /noticias/crear", c.proteger(c.crearNoticia))
 	mux.HandleFunc("POST /noticias/editar", c.proteger(c.editarNoticia))
@@ -833,50 +837,16 @@ func (c *Consola) conflictoVisto(w http.ResponseWriter, r *http.Request) {
 
 // --- Bancos -------------------------------------------------------------------
 
-// Las dos categorías de test, pedidas el 21-12-2026: las oposiciones y la
-// carrera. Son dos sitios distintos a los que se entra por separado en el
-// aparato, y no una etiqueta libre: una etiqueta libre se escribe mal una vez y
-// deja un banco invisible en una tercera categoría que nadie quería.
-//
-// La clave es lo que viaja al aparato y lo que no se traduce nunca; el rótulo
-// es lo que se lee. Separarlos es lo que permite cambiar el rótulo sin
-// invalidar lo publicado.
-type Categoria struct {
-	Clave  string
-	Rotulo string
-}
-
-var Categorias = []Categoria{
-	{Clave: "tai", Rotulo: "Test TAI"},
-	{Clave: "psicologia", Rotulo: "Test Psicología"},
-}
-
-func categoriaValida(clave string) bool {
-	for _, k := range Categorias {
-		if k.Clave == clave {
-			return true
-		}
-	}
-	return false
-}
-
 func rotuloCategoria(clave string) string {
-	for _, k := range Categorias {
-		if k.Clave == clave {
-			return k.Rotulo
-		}
+	if r, ok := bancos.Rotulo(clave); ok {
+		return r
 	}
-	// Un banco publicado antes de que existieran las categorías. No se inventa
-	// una: se dice que no la tiene, que es la verdad y además se ve en la lista.
-	if clave == "" {
-		return "sin categoría"
-	}
-	return clave
+	return "sin categoría"
 }
 
 func (c *Consola) bancosForm(w http.ResponseWriter, r *http.Request) {
 	c.render(w, r, "bancos.html", map[string]any{
-		"Publicados": c.publicados(), "Categorias": Categorias})
+		"Publicados": c.publicados(), "Categorias": bancos.Categorias})
 }
 
 func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
@@ -887,49 +857,44 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	// pega un JSON malo y además se deja la categoría vea los dos problemas de
 	// una vez. Es la misma razón por la que Validar devuelve todos los errores
 	// y no el primero.
-	if !categoriaValida(cat) {
+	if _, ok := bancos.Rotulo(cat); !ok {
 		errs = append(errs, "hay que elegir de qué son estas preguntas: Test TAI o Test Psicología")
 	}
 	if errs != nil {
 		c.render(w, r, "bancos.html", map[string]any{
 			"Errores": errs, "JSON": string(crudo), "Categoria": cat,
-			"Categorias": Categorias, "Publicados": c.publicados()})
+			"Categorias": bancos.Categorias, "Publicados": c.publicados()})
 		return
 	}
 	// Publicar de verdad, no solo validar. Los BYTES van al almacén de
 	// contenido —clase C1, direccionada por hash y sin fusión— y lo que va al
 	// registro es el puntero que le dice al aparato dónde buscarlos.
-	hash, err := c.db.Publicar("banco", b.Nombre, crudo, c.cfg.ServerID)
+	hash, err := c.bancos.Publicar(c.autorBancos(), b, crudo, cat)
 	if err != nil {
-		c.render(w, r, "bancos.html", map[string]any{
-			"Errores": []string{err.Error()}, "JSON": string(crudo), "Categoria": cat,
-			"Categorias": Categorias, "Publicados": c.publicados()})
-		return
-	}
-	e := opfmt.EntityID{CreatorID: c.cfg.ServerID, CreatorSeq: uint64(b.BankID)}
-	if _, ok := c.entidad(e); !ok {
-		if err := c.emitir(opfmt.OpCreate, e, TipoBanco, 0, nil); err != nil {
-			c.fallo(w, err)
-			return
-		}
-	}
-	if err := c.emitir(opfmt.OpSetField, e, TipoBanco, CampoHash, []byte(hash)); err != nil {
-		c.fallo(w, err)
-		return
-	}
-	if err := c.emitir(opfmt.OpSetField, e, TipoBanco, CampoNombre, []byte(b.Nombre)); err != nil {
-		c.fallo(w, err)
-		return
-	}
-	if err := c.emitir(opfmt.OpSetField, e, TipoBanco, CampoCategoria, []byte(cat)); err != nil {
 		c.fallo(w, err)
 		return
 	}
 	c.render(w, r, "bancos.html", map[string]any{
 		"Ok": fmt.Sprintf("banco %d («%s») publicado en %s: %d preguntas, hash %s…",
 			b.BankID, b.Nombre, rotuloCategoria(cat), len(b.Preguntas), hash[:12]),
-		"Publicados": c.publicados(), "Categorias": Categorias,
+		"Publicados": c.publicados(), "Categorias": bancos.Categorias,
 	})
+}
+
+func (c *Consola) autorBancos() bancos.Autor {
+	return bancos.Autor{ID: c.cfg.ServerID, Tipo: opfmt.AuthorConsole}
+}
+
+// bancosMover cambia un banco de puerta sin volver a pegar su JSON.
+func (c *Consola) bancosMover(w http.ResponseWriter, r *http.Request) {
+	cat := r.FormValue("categoria")
+	if _, ok := bancos.Rotulo(cat); ok {
+		if _, err := c.bancos.Mover(c.autorBancos(), r.FormValue("hash"), cat); err != nil {
+			c.fallo(w, err)
+			return
+		}
+	}
+	http.Redirect(w, r, "/bancos", http.StatusSeeOther)
 }
 
 // Un banco publicado, tal y como se enseña en la lista: los bytes vienen del
@@ -937,7 +902,8 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 // cosas distintas guardadas en sitios distintos a propósito.
 type BancoPublicado struct {
 	store.Contenido
-	Categoria string
+	Clave   string
+	Vigente bool // si no, es una versión vieja a la que ya no apunta nadie
 }
 
 func (c *Consola) publicados() []BancoPublicado {
@@ -945,37 +911,16 @@ func (c *Consola) publicados() []BancoPublicado {
 	if err != nil {
 		return nil
 	}
-	// De hash a categoría, leído de las entidades. Se construye el mapa de una
-	// vez en vez de buscar por cada fila: son los mismos datos y una sola
-	// pasada.
-	cats := map[string]string{}
-	if set, _, err := c.estado(nil); err == nil {
-		for _, e := range set.Entities() {
-			if e.Type != TipoBanco || e.Deleted() {
-				continue
-			}
-			h, ok := e.Field(CampoHash)
-			if !ok {
-				continue
-			}
-			if v, ok := e.Field(CampoCategoria); ok {
-				cats[string(h)] = string(v)
-			}
-		}
+	cats, err := c.bancos.PorHash()
+	if err != nil {
+		return nil
 	}
 	out := make([]BancoPublicado, 0, len(p))
 	for _, k := range p {
-		out = append(out, BancoPublicado{Contenido: k, Categoria: rotuloCategoria(cats[k.Hash])})
+		cat, vigente := cats[k.Hash]
+		out = append(out, BancoPublicado{k, cat, vigente})
 	}
 	return out
-}
-
-func (c *Consola) entidad(e opfmt.EntityID) (*merge.Entity, bool) {
-	set, _, err := c.estado(nil)
-	if err != nil {
-		return nil, false
-	}
-	return set.Entity(e)
 }
 
 // --- Utilidades ---------------------------------------------------------------

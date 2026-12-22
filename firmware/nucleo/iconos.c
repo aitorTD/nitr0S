@@ -142,15 +142,9 @@ static const pieza_t ico_generico[] = {
 
 // --- El parte del tiempo ------------------------------------------------------
 //
-// TRES DIBUJOS Y NO UNO, y son distintos del de la app «clima» a propósito. El
-// de la app es un rótulo: dice «aquí se mira el tiempo» y por eso lleva sol y
-// nube a la vez, que es el símbolo universal de «meteorología». Estos tres son
-// un DATO: dicen qué tiempo hace ahora mismo, y mezclar sol y nube en uno de
-// ellos sería decir dos cosas a la vez.
-//
-// Son exactamente tres porque la Pi reduce los 29 códigos de Open-Meteo a
-// tres, y eso no es una simplificación de pantalla: en un panel de un bit, un
-// cuarto estado no se distingue de los otros tres a 44 píxeles de lado.
+// Distintos del de la app «clima» a propósito: aquel es un rótulo y estos son un DATO.
+// Empezaron siendo tres; los demás son de la previsión de la semana, donde lluvia y
+// nieve no pueden ser el mismo dibujo.
 //
 // Llenan más caja que los de la rejilla —el sol toca los bordes— porque van
 // solos junto a la temperatura y no en una cuadrícula de nueve: aquí no hay
@@ -191,6 +185,105 @@ static const pieza_t ico_tiempo_lluvia[] = {
     FIN,
 };
 
+// La luna: tres cuartos de círculo y el mordisco, que es otro del mismo radio.
+static const pieza_t ico_cielo_luna[] = {
+    A(24, 24, 18, O2 | O3 | O4 | O5 | O6 | O7), A(42, 6, 18, O4 | O5),
+    FIN,
+};
+
+// La nube de los que llevan algo detrás y la de los que llevan algo debajo.
+#define NUBE_BAJA                                                          \
+    A(14, 34, 8, O4 | O5 | O6 | O7), A(23, 25, 9, O6 | O7 | O0 | O1),      \
+        A(33, 33, 9, O0 | O1 | O2 | O3), L(14, 42, 34, 42)
+#define NUBE_ALTA                                                          \
+    A(14, 24, 8, O4 | O5 | O6 | O7), A(23, 15, 9, O6 | O7 | O0 | O1),      \
+        A(33, 23, 9, O0 | O1 | O2 | O3), L(14, 32, 34, 32)
+
+static const pieza_t ico_cielo_sol_nube[] = {
+    NUBE_BAJA,
+    A(34, 16, 8, O6 | O7 | O0 | O1 | O2 | O3),
+    L(34, 1, 34, 4), L(45, 16, 47, 16), L(43, 7, 45, 5), L(25, 7, 23, 5), L(43, 25, 45, 27),
+    FIN,
+};
+
+static const pieza_t ico_cielo_luna_nube[] = {
+    NUBE_BAJA,
+    A(35, 13, 11, O2 | O3 | O6 | O7), A(46, 2, 11, O4 | O5),
+    FIN,
+};
+
+static const pieza_t ico_cielo_niebla[] = {
+    NUBE_ALTA,
+    L(6, 38, 34, 38), L(14, 44, 42, 44),
+    FIN,
+};
+
+static const pieza_t ico_cielo_llovizna[] = {
+    NUBE_ALTA,
+    L(16, 37, 15, 40), L(25, 42, 24, 45), L(34, 37, 33, 40),
+    FIN,
+};
+
+// Sol y agua a la vez: cae a ratos.
+static const pieza_t ico_cielo_chubascos[] = {
+    A(14, 28, 8, O4 | O5 | O6 | O7), A(23, 19, 9, O6 | O7 | O0 | O1),
+    A(33, 27, 9, O0 | O1 | O2 | O3), L(14, 36, 34, 36),
+    A(34, 10, 8, O6 | O7 | O0 | O1 | O2 | O3),
+    L(45, 10, 47, 10), L(43, 19, 45, 21),
+    L(17, 40, 14, 46), L(26, 40, 23, 46), L(35, 40, 32, 46),
+    FIN,
+};
+
+#define COPO(x, y)                                                                      \
+    L((x), (y) - 4, (x), (y) + 4), L((x) - 4, (y) - 2, (x) + 4, (y) + 2),               \
+        L((x) - 4, (y) + 2, (x) + 4, (y) - 2)
+static const pieza_t ico_cielo_nieve[] = {
+    NUBE_ALTA,
+    COPO(15, 41), COPO(32, 41),
+    FIN,
+};
+
+static const pieza_t ico_cielo_tormenta[] = {
+    NUBE_ALTA,
+    L(27, 32, 20, 39), L(20, 39, 28, 39), L(28, 39, 21, 47),
+    FIN,
+};
+
+// Los datos del día.
+static const pieza_t ico_dato_paraguas[] = {
+    A(24, 25, 19, O6 | O7 | O0 | O1), L(5, 25, 43, 25),
+    L(24, 25, 24, 40), A(20, 40, 4, O2 | O3 | O4 | O5),
+    FIN,
+};
+
+static const pieza_t ico_dato_gota[] = {
+    A(24, 31, 13, O2 | O3 | O4 | O5), L(24, 4, 11, 31), L(24, 4, 37, 31),
+    FIN,
+};
+
+static const pieza_t ico_dato_humedad[] = {
+    A(17, 34, 10, O2 | O3 | O4 | O5), L(17, 13, 7, 34), L(17, 13, 27, 34),
+    A(37, 17, 7, O2 | O3 | O4 | O5), L(37, 3, 30, 17), L(37, 3, 44, 17),
+    FIN,
+};
+
+static const pieza_t ico_dato_viento[] = {
+    L(4, 18, 28, 18), A(28, 12, 6, O7 | O0 | O1 | O2 | O3),
+    L(4, 27, 38, 27), A(38, 33, 6, O0 | O1 | O2 | O3 | O4),
+    L(4, 36, 22, 36),
+    FIN,
+};
+
+#define HORIZONTE L(3, 42, 45, 42), A(24, 42, 12, O6 | O7 | O0 | O1), L(5, 30, 8, 32), L(43, 30, 40, 32)
+static const pieza_t ico_dato_amanece[] = {
+    HORIZONTE, L(24, 6, 24, 22), L(24, 6, 17, 13), L(24, 6, 31, 13),
+    FIN,
+};
+static const pieza_t ico_dato_anochece[] = {
+    HORIZONTE, L(24, 6, 24, 22), L(24, 22, 17, 15), L(24, 22, 31, 15),
+    FIN,
+};
+
 static int mismo(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
     return *a == 0 && *b == 0;
@@ -213,6 +306,17 @@ static const pieza_t *dibujo(const char *id) {
     if (mismo(id, "tiempo-sol")) return ico_tiempo_sol;
     if (mismo(id, "tiempo-nube")) return ico_tiempo_nube;
     if (mismo(id, "tiempo-lluvia")) return ico_tiempo_lluvia;
+    static const struct { const char *id; const pieza_t *p; } DE_CLIMA[] = {
+        {"cielo-luna", ico_cielo_luna},           {"cielo-sol-nube", ico_cielo_sol_nube},
+        {"cielo-luna-nube", ico_cielo_luna_nube}, {"cielo-niebla", ico_cielo_niebla},
+        {"cielo-llovizna", ico_cielo_llovizna},   {"cielo-chubascos", ico_cielo_chubascos},
+        {"cielo-nieve", ico_cielo_nieve},         {"cielo-tormenta", ico_cielo_tormenta},
+        {"dato-paraguas", ico_dato_paraguas},     {"dato-gota", ico_dato_gota},
+        {"dato-humedad", ico_dato_humedad},       {"dato-viento", ico_dato_viento},
+        {"dato-amanece", ico_dato_amanece},       {"dato-anochece", ico_dato_anochece},
+    };
+    for (unsigned i = 0; i < sizeof(DE_CLIMA) / sizeof(DE_CLIMA[0]); i++)
+        if (mismo(id, DE_CLIMA[i].id)) return DE_CLIMA[i].p;
     return ico_generico;
 }
 
@@ -228,18 +332,20 @@ static int16_t en(int16_t origen, uint8_t u, int16_t lado) {
 // la misma línea de un píxel un poco más larga: el grosor dependía de la
 // dirección del trazo, y por eso los dibujos salían con unos lados gordos y
 // otros finos. El pincel de 2x2 pinta igual en todas las direcciones.
+//
+// En los dibujos grandes engorda con ellos: el del día elegido mide cien píxeles y con
+// un trazo de dos se quedaba en alambre.
+static int16_t g_grosor = 2;
+
 static void brocha(n0_lienzo_t *l, int16_t x, int16_t y, uint8_t tinta) {
-    n0_punto(l, x, y, tinta);
-    n0_punto(l, (int16_t)(x + 1), y, tinta);
-    n0_punto(l, x, (int16_t)(y + 1), tinta);
-    n0_punto(l, (int16_t)(x + 1), (int16_t)(y + 1), tinta);
+    n0_rect_lleno(l, (n0_rect_t){x, y, g_grosor, g_grosor}, tinta);
 }
 
 static void trazo(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t tinta) {
-    n0_linea(l, x0, y0, x1, y1, tinta);
-    n0_linea(l, (int16_t)(x0 + 1), y0, (int16_t)(x1 + 1), y1, tinta);
-    n0_linea(l, x0, (int16_t)(y0 + 1), x1, (int16_t)(y1 + 1), tinta);
-    n0_linea(l, (int16_t)(x0 + 1), (int16_t)(y0 + 1), (int16_t)(x1 + 1), (int16_t)(y1 + 1), tinta);
+    for (int16_t dy = 0; dy < g_grosor; dy++)
+        for (int16_t dx = 0; dx < g_grosor; dx++)
+            n0_linea(l, (int16_t)(x0 + dx), (int16_t)(y0 + dy), (int16_t)(x1 + dx),
+                     (int16_t)(y1 + dy), tinta);
 }
 
 // Arco por el método del punto medio, entero y sin raíces. Cada paso da los
@@ -273,7 +379,9 @@ void n0_icono(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta) {
     // El pincel es de 2 px y pinta hacia abajo y a la derecha, así que el
     // dibujo ocupa un píxel más de lo que dice la rejilla. Restarlo aquí es
     // lo que mantiene el icono centrado en su celda.
-    int16_t lado = (int16_t)((caja.w < caja.h ? caja.w : caja.h) - 1);
+    int16_t lado = (int16_t)(caja.w < caja.h ? caja.w : caja.h);
+    g_grosor = (int16_t)(lado >= 90 ? 4 : lado >= 64 ? 3 : 2);
+    lado = (int16_t)(lado - g_grosor + 1);
     if (lado <= 0) return;
     int16_t ox = (int16_t)(caja.x + (caja.w - lado) / 2);
     int16_t oy = (int16_t)(caja.y + (caja.h - lado) / 2);

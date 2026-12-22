@@ -15,6 +15,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,6 +27,7 @@ import (
 
 	"github.com/aitorTD/nitr0S/servidor/internal/agente"
 	"github.com/aitorTD/nitr0S/servidor/internal/api"
+	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/consola"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/parte"
@@ -120,6 +122,21 @@ func run(o opciones) error {
 	}
 	if n, err := h.CountUsers(); err == nil && n == 0 {
 		fmt.Println("AVISO: no hay ningún usuario de consola. Crea uno con -add-user <nombre>")
+	}
+
+	// Un fallo aquí no deja a nadie sin servidor: los bancos se quedan como estaban.
+	bs := bancos.Nuevo(h, esquemaV1, o.serverID, nil)
+	if err := bs.Reparar(); err != nil {
+		log.Printf("bancos: no se han podido reparar: %v", err)
+	}
+	if cats, err := bs.PorHash(); err == nil {
+		sin := 0
+		for _, c := range cats {
+			if c == "" {
+				sin++
+			}
+		}
+		log.Printf("bancos: %d publicados, %d sin categoría (no salen en el aparato)", len(cats), sin)
 	}
 
 	mux := api.New(h, api.Config{

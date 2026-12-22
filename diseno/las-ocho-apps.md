@@ -10,7 +10,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 3 | **Tareas** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
 | 4 | **Noticias** | periódico | Existe (`apps/noticias.c`, id `noticias`) |
 | 5 | **Horario** | calendario | Prevista |
-| 6 | **Clima** | sol tras nube | Prevista |
+| 6 | **Clima** | sol tras nube | Existe (`apps/clima.c`, id `clima`): la semana que baja la Pi |
 | 7 | **Ajustes** | controles | Existe (`apps/estado.c`, id `estado`) |
 | 8 | **Pomodoro** | cronómetro | Prevista |
 

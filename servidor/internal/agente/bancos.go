@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/banco"
+	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 )
@@ -30,9 +31,8 @@ import (
 // se quedaría publicado y roto, que es peor que no publicarlo.
 
 const (
-	TipoBanco   uint16 = 20
-	CampoHash   uint16 = 1 // dónde están los bytes de esta versión
-	CampoNombre uint16 = 2
+	TipoBanco = bancos.Tipo
+	CampoHash = bancos.CampoHash
 )
 
 func (s *Servidor) rutasBancos(mux Enrutador) {
@@ -46,10 +46,17 @@ func (s *Servidor) listarBancos(w http.ResponseWriter, r *http.Request, a ctxAge
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
+	cats, err := s.bancos.PorHash()
+	if err != nil {
+		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
+		return
+	}
 	out := []map[string]any{}
 	for _, c := range pub {
+		cat, vigente := cats[c.Hash]
 		out = append(out, map[string]any{
 			"hash": c.Hash, "nombre": c.Nombre, "bytes": c.Tamano,
+			"categoria": cat, "vigente": vigente,
 			"publicado": c.CreadoEn.UTC().Format("2006-01-02T15:04:05Z"),
 			"mio":       c.Autor == a.AuthorID,
 			"url":       "/v1/content/" + c.Hash,
@@ -83,35 +90,31 @@ func (s *Servidor) publicarBanco(w http.ResponseWriter, r *http.Request, a ctxAg
 		return
 	}
 
-	hash, err := s.db.Publicar("banco", b.Nombre, crudo, a.AuthorID)
+	// La categoría va en la dirección y no en el JSON, que es el del banco y nada más.
+	// Un banco que ya la tiene la conserva; a uno nuevo se le exige, porque sin ella no
+	// sale en el aparato y nadie se entera.
+	cat := r.URL.Query().Get("categoria")
+	if cat == "" {
+		if cat, err = s.bancos.Categoria(b.BankID); err != nil {
+			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
+			return
+		}
+	}
+	rotulo, ok := bancos.Rotulo(cat)
+	if !ok {
+		escribirJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": errorJSON{
+			Codigo: "CATEGORIA", Mensaje: "falta decir de qué son estas preguntas",
+			Ayuda: "POST /v1/agente/bancos?categoria=tai o ?categoria=psicologia"}})
+		return
+	}
+	hash, err := s.bancos.Publicar(bancos.Autor{ID: a.AuthorID, Tipo: opfmt.AuthorAgent}, b, crudo, cat)
 	if err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
 
-	// El puntero. La entidad del banco la identifica su propio bank_id, no el
-	// agente que lo publica: así dos publicaciones del mismo banco son la
-	// misma entidad y la segunda sustituye a la primera, que es justo lo que
-	// «se reemplaza entero» quiere decir.
-	e := opfmt.EntityID{CreatorID: s.cfg.ServerID, CreatorSeq: uint64(b.BankID)}
-	rec := recurso{tipo: TipoBanco, uno: "banco"}
-	if _, ok, _ := s.entidad(e); !ok {
-		if err := s.emitir(a, rec, opfmt.OpCreate, e, 0, nil); err != nil {
-			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-			return
-		}
-	}
-	if err := s.emitir(a, rec, opfmt.OpSetField, e, CampoHash, []byte(hash)); err != nil {
-		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-		return
-	}
-	if err := s.emitir(a, rec, opfmt.OpSetField, e, CampoNombre, []byte(b.Nombre)); err != nil {
-		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-		return
-	}
-
 	escribirJSON(w, http.StatusCreated, map[string]any{
-		"banco": b.BankID, "nombre": b.Nombre, "preguntas": len(b.Preguntas),
+		"banco": b.BankID, "nombre": b.Nombre, "preguntas": len(b.Preguntas), "categoria": rotulo,
 		"hash": hash, "url": "/v1/content/" + hash,
 		"nota": "publicado; el aparato se lo baja por el hash en su próxima sincronización",
 	})

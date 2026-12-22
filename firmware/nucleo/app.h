@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "clima.h"
 #include "vista.h"
 
 #define N0_API_VERSION 1  // la que ofrece este núcleo
@@ -431,6 +432,9 @@ typedef struct {
     // en `*n` cuántas; con true guarda esas y ninguna más. La edición la publica el
     // servidor y esto lo escribe solo el aparato, cada cosa en su campo.
     n0_err_t (*noticias_leidas)(n0_ctx_t *, uint32_t *ids, int *n, bool poner);
+    // El tiempo que hace y la semana. N0_ERR_NO_ENCONTRADO si no ha llegado ninguno; con
+    // una Pi sin actualizar hay medida y `prev` sale con cero días.
+    n0_err_t (*clima)(n0_ctx_t *, n0_tiempo_dato_t *ahora, n0_prevision_t *prev);
     // Por qué no están, para poder decirlo en la pantalla. Nunca NULL cuando
     // el servicio existe.
     const char *(*banco_por_que)(n0_ctx_t *);

@@ -535,7 +535,8 @@ const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LA
 // Los tipos de nodo, en el MISMO orden que nucleo/vista.h. Es un conjunto
 // cerrado: si se añadiera uno, aquí habría que pintarlo.
 const NODO = { PANTALLA: 0, LISTA: 1, FILA: 2, KV: 3, TEXTO: 4, PREGUNTA: 5,
-               VACIO: 6, OCUPADO: 7, ERROR: 8, INSIGNIA: 9, BARRA: 10, ACCION: 11 };
+               VACIO: 6, OCUPADO: 7, ERROR: 8, INSIGNIA: 9, BARRA: 10, ACCION: 11,
+               CLIMA: 20, TRAMO: 21, DIA: 22 };
 const MARCA = { NINGUNA: 0, HECHO: 1, PENDIENTE: 2, VENCIDO: 3, SIN_ENTREGAR: 4 };
 // Qué pasa al elegir una fila. Lo dice la app en el árbol de vista; el
 // renderizador no lo adivina. De ahí sale si la fila lleva una casilla
@@ -785,6 +786,21 @@ function pintarNodo(idx, dentro) {
       const fila = elem('div');
       fila.appendChild(elem('dt', null, cadena(ap.v_a(idx))));
       fila.appendChild(elem('dd', null, cadena(ap.v_b(idx))));
+      dl.appendChild(fila);
+      dentro.appendChild(dl);
+      break;
+    }
+    // El día elegido; sus datos vienen detrás, como KV, y luego las horas y la semana.
+    case NODO.CLIMA:
+      pintarCentrado(dentro, cadena(ap.v_a(idx)), cadena(ap.v_b(idx)), '');
+      break;
+    case NODO.TRAMO:
+    case NODO.DIA: {
+      const lluvia = ap.v_pagina(idx) > 0 ? ' · lluvia ' + ap.v_pagina(idx) + '%' : '';
+      const dl = elem('dl', 'kv');
+      const fila = elem('div');
+      fila.appendChild(elem('dt', null, cadena(ap.v_a(idx))));
+      fila.appendChild(elem('dd', null, cadena(ap.v_b(idx)) + lluvia));
       dl.appendChild(fila);
       dentro.appendChild(dl);
       break;

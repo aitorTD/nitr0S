@@ -28,6 +28,7 @@
 package parte
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -50,9 +51,14 @@ const (
 	CampoGrados  uint16 = 2 // 2 bytes con signo, orden de red
 	CampoHumedad uint16 = 3 // 2 bytes con signo, orden de red, %
 	CampoMedido  uint16 = 4 // 8 bytes, orden de red, unix UTC de la MEDIDA
+	// La semana, entera en un campo: ver tiempo.Prevision.Bytes.
+	CampoPrevision uint16 = 5
+	// 1 byte: el cielo de ahora en la tabla fina (tiempo.CieloDespejado…). Va aparte
+	// del campo 1 para que un aparato sin actualizar siga entendiendo aquel.
+	CampoCieloFino uint16 = 6
 )
 
-// El cielo, reducido a los tres iconos que el aparato sabe dibujar. La
+// El cielo, reducido a tres (el campo fino es CampoCieloFino). La
 // reducción de los 29 códigos del origen ya la hizo `tiempo`; aquí solo se
 // traduce su nombre al número que viaja.
 const (
@@ -81,6 +87,10 @@ type Fuente interface {
 	Actual(ctx context.Context) (tiempo.Dato, error)
 }
 
+// CadaPrevision es cada cuánto se manda una previsión que ha cambiado. Cambia alguna
+// décima en cada consulta, y son 300 bytes que el aparato guarda en su registro.
+const CadaPrevision = 3 * time.Hour
+
 type Config struct {
 	ServerID uint64
 	Esquema  merge.Schema
@@ -98,6 +108,10 @@ type Publicador struct {
 	ent opfmt.EntityID
 	hay bool  // ya se sabe cuál es la entidad del parte
 	ult int64 // la medida que se publicó la última vez
+
+	prev    []byte    // la última previsión publicada
+	prevDia time.Time // su primer día
+	prevEn  time.Time // y cuándo
 }
 
 func Nuevo(db *store.DB, srv Fuente, cfg Config) *Publicador {
@@ -182,15 +196,25 @@ func (p *Publicador) Publicar(ctx context.Context) error {
 	// lo descarta entero. Al revés —cielo primero— dejaría un parte con el
 	// cielo de ahora y los grados de antes, que es un dato falso con buena
 	// pinta.
-	campos := []struct {
+	type par struct {
 		campo uint16
 		valor []byte
-	}{
+	}
+	campos := []par{
 		{CampoGrados, grados},
 		{CampoHumedad, humedad},
 		{CampoMedido, medido},
-		{CampoCielo, []byte{cielo}},
+		{CampoCieloFino, []byte{d.Cielo}},
 	}
+	if w := d.Prevision; w != nil {
+		b, ahora := w.Bytes(), p.cfg.Now()
+		// Al cambiar de día va sin esperar.
+		if !bytes.Equal(b, p.prev) && (!w.Primer.Equal(p.prevDia) || ahora.Sub(p.prevEn) >= CadaPrevision) {
+			campos = append(campos, par{CampoPrevision, b})
+			p.prev, p.prevDia, p.prevEn = b, w.Primer, ahora
+		}
+	}
+	campos = append(campos, par{CampoCielo, []byte{cielo}})
 	for _, c := range campos {
 		if err := p.emitir(opfmt.OpSetField, c.campo, c.valor); err != nil {
 			return err

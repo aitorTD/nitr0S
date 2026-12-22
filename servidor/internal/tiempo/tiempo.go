@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -68,6 +69,10 @@ type Dato struct {
 	Icono     string `json:"icono"`     // sol | nube | lluvia
 	Ciudad    string `json:"ciudad"`
 	MedidoEn  int64  `json:"medido_en"` // unix, UTC, de la MEDIDA
+	Cielo     byte   `json:"-"`         // el de ahora, en la tabla fina de prevision.go
+	// La semana, o nil si el origen no la trajo entera. Un fallo aquí no se lleva por
+	// delante la medida, que es la que enseña la portada.
+	Prevision *Prevision `json:"-"`
 }
 
 // Edad del dato en el momento `ahora`.
@@ -103,7 +108,13 @@ func Nuevo() *Servicio {
 		cliente: &http.Client{Timeout: Espera},
 		origen: fmt.Sprintf(
 			"https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"+
-				"&current=temperature_2m,relative_humidity_2m,weather_code&timezone=UTC",
+				"&current=temperature_2m,relative_humidity_2m,weather_code"+
+				"&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code"+
+				"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"+
+				"precipitation_sum,wind_speed_10m_max,sunrise,sunset"+
+				// Un día más de los que se enseñan: así un aparato que sincronizó ayer
+				// sigue teniendo una semana entera.
+				"&forecast_days=8&timezone=Europe%%2FMadrid",
 			Lat, Lon),
 		ahora: time.Now,
 	}
@@ -136,6 +147,11 @@ func (s *Servicio) Actual(ctx context.Context) (Dato, error) {
 }
 
 type respuesta struct {
+	// Las horas llegan en la de Madrid: los días de la previsión van de medianoche a
+	// medianoche de aquí, no de Greenwich.
+	Desfase int         `json:"utc_offset_seconds"`
+	Daily   respDiaria  `json:"daily"`
+	Hourly  respHoraria `json:"hourly"`
 	Current struct {
 		Time        string  `json:"time"`
 		Temperature float64 `json:"temperature_2m"`
@@ -178,6 +194,10 @@ func (s *Servicio) leer(ctx context.Context) (Dato, error) {
 		return Dato{}, fmt.Errorf("tiempo: hora de medida ilegible %q: %w", r.Current.Time, err)
 	}
 
+	prev, err := componer(r.Daily, r.Hourly, r.Desfase)
+	if err != nil {
+		log.Print(err)
+	}
 	icono, nombre := Clasificar(r.Current.Code)
 	return Dato{
 		Grados:    redondear(r.Current.Temperature),
@@ -185,7 +205,9 @@ func (s *Servicio) leer(ctx context.Context) (Dato, error) {
 		Humedad:   redondear(r.Current.Humidity),
 		Icono:     icono,
 		Ciudad:    Ciudad,
-		MedidoEn:  medido.UTC().Unix(),
+		MedidoEn:  medido.Unix() - int64(r.Desfase),
+		Cielo:     Fino(r.Current.Code),
+		Prevision: prev,
 	}, nil
 }
 

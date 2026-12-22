@@ -22,6 +22,8 @@
 // a los dos lados de la sincronización o no son nada.
 #define TIPO_TIEMPO 40
 #define CAMPO_CIELO 1
+#define CAMPO_PREVISION 5
+#define CAMPO_CIELO_FINO 6
 #define CAMPO_GRADOS 2
 #define CAMPO_HUMEDAD 3
 #define CAMPO_MEDIDO 4
@@ -259,8 +261,8 @@ static bool esta_borrada(const n0_fusion_t *f, const n0_ent_t *e) {
     return v && n > 0 && v[0] == 1;
 }
 
-bool n0_almacen_tiempo(n0_tiempo_dato_t *out) {
-    if (!out || !g_al) return false;
+static const n0_ent_t *el_parte(int64_t *medido_s) {
+    if (!g_al) return NULL;
     const n0_fusion_t *f = &g_al->fus;
 
     // Se queda con el parte MÁS RECIENTE y no con el primero que aparezca. En
@@ -281,7 +283,15 @@ bool n0_almacen_tiempo(n0_tiempo_dato_t *out) {
             mejor_medido = medido;
         }
     }
+    *medido_s = mejor_medido;
+    return mejor;
+}
+
+bool n0_almacen_tiempo(n0_tiempo_dato_t *out) {
+    int64_t mejor_medido = 0;
+    const n0_ent_t *mejor = out ? el_parte(&mejor_medido) : NULL;
     if (!mejor) return false;
+    const n0_fusion_t *f = &g_al->fus;
 
     // El cielo es OBLIGATORIO: sin él no hay icono que pintar y media ficha de
     // clima es peor que ninguna. Los grados y la humedad son opcionales porque
@@ -299,7 +309,17 @@ bool n0_almacen_tiempo(n0_tiempo_dato_t *out) {
     int16_t hum = 0;
     if (leer_i16(f, mejor, CAMPO_HUMEDAD, &hum) && hum >= 0 && hum <= 100)
         out->humedad = hum;
+    const uint8_t *fino = n0_ent_valor(f, mejor, CAMPO_CIELO_FINO, &nc);
+    out->fino = fino && nc == 1 && fino[0] < N0_FINO__N ? fino[0] : N0_FINO__N;
     return true;
+}
+
+bool n0_almacen_prevision(n0_prevision_t *out) {
+    int64_t medido = 0;
+    const n0_ent_t *e = el_parte(&medido);
+    uint16_t n = 0;
+    const uint8_t *b = e ? n0_ent_valor(&g_al->fus, e, CAMPO_PREVISION, &n) : NULL;
+    return n0_prevision_leer(b, n, out);
 }
 
 // ¿Va `a` antes que `b`? Tres montones —por venir, vencidos, sin hora— y
@@ -628,6 +648,13 @@ static n0_err_t sv_texto_fijar(n0_ctx_t *c, uint32_t ds, n0_id_t id, const char 
     return n0_almacen_fijar(g_al, e, d.tipo, d.principal, texto, (uint16_t)n);
 }
 
+static n0_err_t sv_clima(n0_ctx_t *c, n0_tiempo_dato_t *ahora, n0_prevision_t *prev) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!ahora || !prev) return N0_ERR_ARG;
+    n0_almacen_prevision(prev);
+    return n0_almacen_tiempo(ahora) ? N0_OK : N0_ERR_NO_ENCONTRADO;
+}
+
 static n0_err_t sv_noticias_leidas(n0_ctx_t *c, uint32_t *ids, int *n, bool poner) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al || !ids || !n) return N0_ERR_ESTADO;
@@ -673,6 +700,7 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .crear = sv_crear,
     .texto_fijar = sv_texto_fijar,
     .noticias_leidas = sv_noticias_leidas,
+    .clima = sv_clima,
     .sync_estado = sv_sync_estado,
     .sync_forzar = NULL,
     .bateria = NULL,

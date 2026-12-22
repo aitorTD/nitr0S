@@ -712,6 +712,19 @@ func TestUnBancoSePublicaConSuCategoria(t *testing.T) {
 	}
 }
 
+// Los que publicó el agente antes de que se le exigiera la categoría se colocan desde la
+// lista, sin volver a pegar el JSON.
+func TestLaListaMueveUnBanco(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	f.post("/bancos", url.Values{"json": {bancoJSON}, "categoria": {"tai"}})
+	p, _ := f.db.Publicados("banco")
+	_, cuerpo := f.post("/bancos/mover", url.Values{"hash": {p[0].Hash}, "categoria": {"psicologia"}})
+	if !strings.Contains(cuerpo, `value="psicologia" selected`) {
+		t.Errorf("no se ha movido: %s", recorta(cuerpo))
+	}
+}
+
 func TestMoverUnBancoDeCategoriaNoCambiaSusBytes(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()

@@ -1,6 +1,6 @@
 // Apps previstas: las que el proyecto VA A TENER y todavía no tiene.
 //
-// La pantalla de inicio enseña las ocho del diseño. Tres no existen aún, y
+// La pantalla de inicio enseña las ocho del diseño. Dos no existen aún, y
 // había tres maneras de hacerlo:
 //
 //   1. Poner ocho iconos y que cinco no hagan nada al pulsarlos. Es una
@@ -41,8 +41,6 @@ typedef struct {
 static const prevista_t PREVISTAS[] = {
     {"horario", "Horario",
      "Las clases y las citas de la semana, en una rejilla."},
-    {"clima", "Clima",
-     "La previsión de varios días para Granada, no solo la de ahora."},
     {"pomodoro", "Pomodoro",
      "Un temporizador de estudio con sus descansos."},
 };
@@ -87,5 +85,4 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
 
 PREVISTA(n0_app_horario, "horario", "Horario");
-PREVISTA(n0_app_clima, "clima", "Clima");
 PREVISTA(n0_app_pomodoro, "pomodoro", "Pomodoro");

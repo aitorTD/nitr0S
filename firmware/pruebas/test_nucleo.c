@@ -2848,6 +2848,134 @@ static void mete_campo_tiempo(n0_almacen_t *a, uint8_t *buf, size_t cap,
     n0_almacen_recibir(a, buf, k);
 }
 
+// La previsión. EL MISMO VECTOR está en servidor/internal/tiempo/prevision_test.go
+// (TestVectorDelAparato): si un lado cambia el formato, falla el otro.
+static const uint8_t PREVISION[] = {
+    1, 4, 0x51, 0x49, 2, 9, 7, 'G', 'r', 'a', 'n', 'a', 'd', 'a',
+    5, 13, 3, 85, 0, 43, 18, 60, 0x01, 0xF5, 0x04, 0x39,
+    0, 0, 0xFC, 255, 0, 0, 7, 255, 0x01, 0xF5, 0x04, 0x3A,
+    2, 1, 1, 2, 4, 5, 2, 7, 8, 2, 10, 11, 2, 13, 14, 2, 16, 17, 2, 19, 20, 0, 22, 0,
+    7, 0xFE, 255};
+
+static n0_err_t hora_de_prueba(n0_ctx_t *c, n0_tablero_hora_t *out);
+static int64_t g_ahora_s;
+
+static const n0_nodo_t *nodo_de(n0_nodo_tipo_t t, int cual) {
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == t && cual-- == 0) return &v->nodos[i];
+    return NULL;
+}
+
+static bool dice(const n0_nodo_t *n, const char *a, const char *b, const char *c) {
+    return n && !strcmp(n->a, a) && !strcmp(n->b, b) && (!c || !strcmp(n->c, c));
+}
+
+static void test_la_prevision(void) {
+    static n0_prevision_t p;
+    COMPRUEBA(n0_prevision_leer(PREVISION, sizeof(PREVISION), &p), "no la entiende");
+    COMPRUEBA(p.desfase_s == 3600 && p.primer == 20809 && p.n_dias == 2 && p.n_tramos == 9 &&
+                  !strcmp(p.ciudad, "Granada"), "la cabecera sale mal");
+    const n0_clima_dia_t *d = &p.dias[0];
+    COMPRUEBA(d->cielo == N0_FINO_LLUVIA && d->max == 13 && d->min == 3 && d->prob == 85 &&
+                  d->litros == 43 && d->viento == 18 && d->humedad == 60 && d->amanece == 501 &&
+                  d->anochece == 1081, "el primer día sale mal");
+    COMPRUEBA(p.dias[1].min == -4 && p.tramos[8].grados == -2, "bajo cero pierde el signo");
+    // Cortada por cualquier sitio, o con algo de más, no es una previsión.
+    for (size_t n = 0; n < sizeof(PREVISION); n++) {
+        uint8_t *justo = malloc(n + 1);  // en su sitio exacto, para que ASAN vea si se pasa
+        memcpy(justo, PREVISION, n);
+        COMPRUEBA(!n0_prevision_leer(justo, n, &p) && p.n_dias == 0, "con %d bytes la acepta", (int)n);
+        free(justo);
+    }
+    static uint8_t mas[sizeof(PREVISION) + 1];
+    memcpy(mas, PREVISION, sizeof(PREVISION));
+    COMPRUEBA(!n0_prevision_leer(mas, sizeof(mas), &p), "acepta un byte de más");
+
+    int dd, mm;
+    n0_dia_civil(20809, &dd, &mm);
+    COMPRUEBA(dd == 22 && mm == 12 && n0_dia_semana(20809) == 2, "el 22-12-2026 fue martes");
+    n0_dia_civil(21243, &dd, &mm);
+    COMPRUEBA(dd == 29 && mm == 2, "el bisiesto da %d/%d", dd, mm);
+}
+
+static void test_la_app_del_clima(void) {
+    static uint8_t log[8192], val_a[8192], buf[512];
+    static n0_almacen_t a;
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, val_a, sizeof(val_a));
+    n0_almacen_activar(&a);
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.tablero_hora = hora_de_prueba;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+
+    // Las 20:30 del 22, hora de Granada.
+    const int64_t MEDIDO = 20809LL * 86400 + 19 * 3600 + 1800;
+    g_ahora_s = MEDIDO + 600;
+    COMPRUEBA(n0_abrir(&l, "clima", true) == N0_OK, "no se abre sin datos");
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_VACIO, 0), "sin parte tenía que decir que no ha llegado");
+    n0_cerrar(&l);
+
+    n0_entidad_t e = {0xC0, 1};
+    uint8_t medido[8];
+    for (int i = 0; i < 8; i++) medido[i] = (uint8_t)((uint64_t)MEDIDO >> (56 - 8 * i));
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 1, 2, (const uint8_t *)"\0\x09", 2);
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 2, 4, medido, 8);
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 3, 1, (const uint8_t *)"\0", 1);
+    // Una Pi sin actualizar: hay medida y no hay semana.
+    COMPRUEBA(n0_abrir(&l, "clima", true) == N0_OK, "no se abre sin semana");
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_VACIO, 0), "sin semana tenía que decirlo");
+    n0_cerrar(&l);
+
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 4, 5, PREVISION, sizeof(PREVISION));
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 5, 6, (const uint8_t *)"\0", 1);
+    COMPRUEBA(n0_abrir(&l, "clima", true) == N0_OK, "no se abre con todo");
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *n = nodo_de(N0_NODO_CLIMA, 0);
+    COMPRUEBA(dice(n, "9°", "Despejado", "cielo-luna"), "hoy tenía que ser lo de ahora, de noche");
+    COMPRUEBA(n && !strcmp(n->d, "Hoy · Martes 22 dic"), "el título es \"%s\"", n ? n->d : "");
+    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 0), "AHORA", "19°", NULL), "las horas no empiezan ahora");
+    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 2), "00 H", "-2°", "cielo-nieve"), "no siguen en mañana");
+    COMPRUEBA(dice(nodo_de(N0_NODO_DIA, 1), "MIÉ 23", "0°", "tiempo-sol") ||
+                  dice(nodo_de(N0_NODO_DIA, 1), "Mié 23", "0°", "tiempo-sol"), "el miércoles sale mal");
+
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_DERECHA);  // no hay más: se queda
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CLIMA, 0);
+    COMPRUEBA(n && n->sel == 1 && dice(n, "0°", "Despejado", "tiempo-sol"), "mañana sale mal");
+    COMPRUEBA(n && !strcmp(n->d, "Mañana · Miércoles 23 dic"), "el título es \"%s\"", n ? n->d : "");
+
+    // Pasa la medianoche con la app abierta: el 22 desaparece.
+    g_ahora_s = MEDIDO + 5 * 3600;
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CLIMA, 0);
+    COMPRUEBA(n && !strcmp(n->d, "Hoy · Miércoles 23 dic") && !nodo_de(N0_NODO_DIA, 1),
+              "a la una el título es \"%s\"", n ? n->d : "");
+    // Y sin hora de fiar, hoy es el día de la medida.
+    g_ahora_s = 0;
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_DIA, 1), "sin hora tenían que salir los dos días");
+    g_ahora_s = MEDIDO + 9 * 86400;
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_VACIO, 0), "pasada la semana tenía que pedir sincronizar");
+
+    // La portada usa el cielo fino, con su noche.
+    n0_cerrar(&l);
+    g_ahora_s = MEDIDO + 600;
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_TIEMPO, 0);
+    COMPRUEBA(dice(n, "9°", "DESPEJADO", "cielo-luna"), "la portada no pone la luna");
+    n0_almacen_activar(NULL);
+}
+
 static void test_el_tablero_dice_el_tiempo(void) {
     static uint8_t log[8192], val_a[8192], buf[512];
     static n0_almacen_t a;
@@ -3823,6 +3951,8 @@ int main(void) {
     test_los_bancos_salen_por_su_puerta();
     test_edicion();
     test_noticias_se_leen_y_se_marcan();
+    test_la_prevision();
+    test_la_app_del_clima();
     test_lo_que_se_reescribe_no_llena_nada();
     test_letra_de_leer_alineada();
     test_test_entra_por_dos_puertas();

@@ -165,6 +165,10 @@ static void linea_punteada(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, int1
     }
 }
 
+static void linea_vertical_punteada(n0_lienzo_t *l, int16_t x, int16_t y, int16_t h) {
+    for (int16_t k = 0; k < h; k = (int16_t)(k + 4)) n0_punto(l, x, (int16_t)(y + k), N0_TINTA);
+}
+
 static void caja_punteada(n0_lienzo_t *l, n0_rect_t r) {
     linea_punteada(l, r.x, r.y, r.w, 6);
     linea_punteada(l, r.x, (int16_t)(r.y + r.h - 1), r.w, 6);
@@ -471,7 +475,12 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
         // De un libro no se sabe en qué página se va —depende de la letra— sino
         // qué parte se lleva leída, y eso es lo que trae el nodo.
         if (leyendo) snprintf(buf, sizeof(buf), "LEÍDO %d%%", pagina);
-        else snprintf(buf, sizeof(buf), "PÁGINA %d / %d", pagina + 1, paginas);
+        else {
+            const char *que = "PÁGINA";
+            for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano)
+                if (v->nodos[i].tipo == N0_NODO_CLIMA) que = "DÍA";
+            snprintf(buf, sizeof(buf), "%s %d / %d", que, pagina + 1, paginas);
+        }
         etiqueta_en(l, fb, (int16_t)(m->margen_x + hueco_ant * ancho), (int16_t)(2 * ancho),
                     base_2, buf);
     }
@@ -1350,6 +1359,143 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     }
 }
 
+// --- El clima -------------------------------------------------------------------
+//
+// Tres bloques: el día elegido, sus horas y la semana. Las medidas son para 480x800, y
+// las alturas se reparten lo que sobra para que en otra maqueta no se solapen.
+
+// La lluvia de una columna: la barra se llena con la probabilidad y debajo va el número.
+// Con un cero no se pinta nada: siete «0%» seguidos esconden el día que sí llueve.
+static void lluvia(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y, int16_t w,
+                   int16_t prob, uint8_t tinta) {
+    if (prob <= 0) return;
+    const n0_rect_t b = {(int16_t)(x + 6), y, (int16_t)(w - 12), 8};
+    n0_rect_borde(l, b, tinta);
+    n0_rect_lleno(l, (n0_rect_t){b.x, b.y, (int16_t)((b.w * prob + 99) / 100), b.h}, tinta);
+    char t[8];
+    snprintf(t, sizeof(t), "%d%%", prob);
+    n0_texto_pintar(l, f, (int16_t)(x + (w - n0_texto_ancho(f, t)) / 2),
+                    (int16_t)(y + 11 + f->ascenso), t, tinta);
+}
+
+static void centrado(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t w, int16_t base,
+                     const char *s) {
+    n0_texto_pintar(l, f, (int16_t)(x + (w - n0_texto_ancho(f, s)) / 2), base, s, N0_TINTA);
+}
+
+static void clima(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
+                  int16_t y0, int16_t alto) {
+    const n0_fuente_t *fp = f_valor(m), *fg = f_fuerte(m), *fr = m->f_reloj;
+    const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x);
+    const int16_t rot = (int16_t)(fp->alto_linea + 2 + GRUESO + 6);
+    enum { DIBUJO = 104, DATO = 32, COL_TRAMO = 136, COL_DIA = 164 };
+    const int16_t h1 = (int16_t)(10 + rot + 2 + DIBUJO + 10 + 2 * DATO + 8);
+    int16_t aire = (int16_t)((alto - h1 - 2 * rot - COL_TRAMO - COL_DIA) / 4);
+    if (aire < 4) aire = 4;
+    if (aire > 16) aire = 16;
+
+    // 1. El día elegido.
+    int16_t y = (int16_t)(y0 + aire);
+    const char *medido = NULL;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == N0_NODO_KV && v->nodos[i].c && !v->nodos[i].c[0])
+            medido = v->nodos[i].b;
+    char dato[40];
+    if (medido) snprintf(dato, sizeof(dato), "DATOS: %s", medido);
+    n0_rect_t c = {x0, y, (int16_t)(w - SOMBRA), h1};
+    tarjeta(l, c, false);
+    const int16_t xi = (int16_t)(x0 + 10), wi = (int16_t)(c.w - 20);
+    int16_t yi = (int16_t)(rotulo(l, fp, xi, (int16_t)(y + 10), wi, n->d, medido ? dato : NULL) + 8);
+    n0_icono(l, n->c, (n0_rect_t){(int16_t)(xi + 4), yi, DIBUJO, DIBUJO}, N0_TINTA);
+
+    // El número grande. Su fuente solo tiene cifras, así que el grado se dibuja.
+    char num[8];
+    snprintf(num, sizeof(num), "%s", n->a ? n->a : "");
+    char *grado = strstr(num, "°");
+    if (grado) *grado = 0;
+    const int16_t xn = (int16_t)(xi + DIBUJO + 24);
+    const int16_t base = (int16_t)(yi + 8 + n0_texto_subida(fr, "0"));
+    int16_t ancho = n0_texto_pintar(l, fr, xn, base, num, N0_TINTA);
+    if (grado) {
+        const n0_rect_t g = {(int16_t)(xn + ancho + 2), (int16_t)(yi + 8), 14, 14};
+        for (int16_t k = 0; k < 4; k++)
+            n0_rect_borde(l, (n0_rect_t){(int16_t)(g.x + k), (int16_t)(g.y + k),
+                                         (int16_t)(g.w - 2 * k), (int16_t)(g.h - 2 * k)}, N0_TINTA);
+    }
+    n0_texto_pintar_ancho(l, fg, xn, (int16_t)(yi + DIBUJO - 8), n->b ? n->b : "",
+                          (int16_t)(xi + wi - xn), N0_TINTA);
+
+    // Los datos: los que no llevan dibujo, a la derecha del número; los demás, de tres
+    // en tres debajo.
+    int16_t k = 0, s = 0;
+    const int16_t yd = (int16_t)(yi + DIBUJO + 10), tercio = (int16_t)(wi / 3);
+    n0_hlinea(l, xi, (int16_t)(yd - 4), wi, N0_TINTA);
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *d = &v->nodos[i];
+        if (d->tipo != N0_NODO_KV || (d->c && !d->c[0])) continue;
+        if (!d->c) {
+            const int16_t bs = (int16_t)(yi + 8 + fg->ascenso + s++ * (fg->alto_linea + 2));
+            const int16_t aw = n0_texto_ancho(fg, d->b);
+            n0_texto_pintar(l, fg, (int16_t)(xi + wi - aw), bs, d->b, N0_TINTA);
+            n0_texto_pintar(l, fp, (int16_t)(xi + wi - 92), bs, d->a, N0_TINTA);
+            continue;
+        }
+        const int16_t x = (int16_t)(xi + k % 3 * tercio), yy = (int16_t)(yd + k / 3 * DATO);
+        n0_icono(l, d->c, (n0_rect_t){(int16_t)(x + 2), (int16_t)(yy + 2), 28, 28}, N0_TINTA);
+        n0_texto_pintar_ancho(l, m->f_cuerpo, (int16_t)(x + 36),
+                              (int16_t)(yy + 16 + n0_texto_subida(m->f_cuerpo, "0") / 2), d->b,
+                              (int16_t)(tercio - 38), N0_TINTA);
+        k++;
+    }
+
+    // 2. Las horas, en una tarjeta con ocho columnas.
+    y = (int16_t)(y + h1 + aire + SOMBRA);
+    y = (int16_t)(rotulo(l, fp, x0, y, w, "Por horas", NULL) + 6);
+    c = (n0_rect_t){x0, y, (int16_t)(w - SOMBRA), COL_TRAMO};
+    tarjeta(l, c, false);
+    int16_t cw = (int16_t)((c.w - 4) / 8);
+    k = 0;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *t = &v->nodos[i];
+        if (t->tipo != N0_NODO_TRAMO) continue;
+        const int16_t x = (int16_t)(c.x + 2 + (c.w - 4 - 8 * cw) / 2 + k * cw);
+        if (k > 0) linea_vertical_punteada(l, x, (int16_t)(y + 8), COL_TRAMO - 16);
+        centrado(l, fp, x, cw, (int16_t)(y + 6 + fp->ascenso), t->a);
+        n0_icono(l, t->c, (n0_rect_t){(int16_t)(x + (cw - 40) / 2), (int16_t)(y + 28), 40, 40}, N0_TINTA);
+        centrado(l, m->f_cuerpo, x, cw, (int16_t)(y + 70 + m->f_cuerpo->ascenso), t->b);
+        lluvia(l, fp, x, (int16_t)(y + COL_TRAMO - 32), cw, t->pagina, N0_TINTA);
+        k++;
+    }
+
+    // 3. La semana. Cada día su tarjeta, y el elegido en negativo, como en el inicio.
+    y = (int16_t)(y + COL_TRAMO + aire + SOMBRA);
+    y = (int16_t)(rotulo(l, fp, x0, y, w, "La semana", NULL) + 6);
+    const int16_t hueco = 6;
+    cw = (int16_t)((w - 6 * hueco) / 7);
+    k = 0;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *d = &v->nodos[i];
+        if (d->tipo != N0_NODO_DIA) continue;
+        const n0_rect_t r = {(int16_t)(x0 + k * (cw + hueco)), y, (int16_t)(cw - SOMBRA), COL_DIA};
+        tarjeta(l, r, false);
+        // «MAR 22», en dos renglones.
+        char nom[12];
+        n0_mayusculas(nom, (int)sizeof(nom), d->a);
+        char *dia = strchr(nom, ' ');
+        if (dia) *dia++ = 0;
+        centrado(l, fp, r.x, r.w, (int16_t)(y + 5 + fp->ascenso), nom);
+        centrado(l, fp, r.x, r.w, (int16_t)(y + 23 + fp->ascenso), dia ? dia : "");
+        n0_icono(l, d->c, (n0_rect_t){(int16_t)(r.x + (r.w - 40) / 2), (int16_t)(y + 46), 40, 40}, N0_TINTA);
+        centrado(l, fg, r.x, r.w, (int16_t)(y + 86 + fg->ascenso), d->b);
+        centrado(l, fp, r.x, r.w, (int16_t)(y + 110 + fp->ascenso), d->d);
+        lluvia(l, fp, r.x, (int16_t)(y + COL_DIA - 32), r.w, d->pagina, N0_TINTA);
+        if (k == n->sel)
+            n0_invertir(l, (n0_rect_t){(int16_t)(r.x + GRUESO), (int16_t)(r.y + GRUESO),
+                                       (int16_t)(r.w - 2 * GRUESO), (int16_t)(r.h - 2 * GRUESO)});
+        k++;
+    }
+}
+
 // --- Leer ----------------------------------------------------------------------
 //
 // LA PÁGINA SE QUEDA CON TODO. Ni cabecera ni botones: solo el texto y un pie con
@@ -1451,6 +1597,12 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
             leyendo = v->nodos[i].tipo == N0_NODO_TEXTO;
             break;
         }
+        if (v->nodos[i].tipo == N0_NODO_CLIMA) {
+            // Las teclas de página pasan de día.
+            pagina = v->nodos[i].sel;
+            for (int16_t k = v->nodos[i].hijo; k >= 0; k = v->nodos[k].hermano)
+                if (v->nodos[k].tipo == N0_NODO_DIA) paginas++;
+        }
     }
     cabecera(l, m, p, y_cab);
 
@@ -1538,6 +1690,9 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 }
                 break;
             }
+            case N0_NODO_CLIMA:
+                clima(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
             case N0_NODO_TEXTO:
                 parrafo(l, m->f_cuerpo, n->a, m->margen_x, y_cuerpo,
                         (int16_t)(l->ancho - 2 * m->margen_x), alto_cuerpo, NULL);

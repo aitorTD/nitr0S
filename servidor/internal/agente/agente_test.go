@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/agente"
+	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
@@ -584,7 +585,7 @@ func TestCadaAppVeLoSuyo(t *testing.T) {
 // un 404 escrito a mano. Aquí se comprueba el camino entero.
 func TestPublicarUnBancoYBajarloPorSuHash(t *testing.T) {
 	f := nuevo(t)
-	out := f.ok("POST", "/v1/agente/bancos", bancoBueno)
+	out := f.ok("POST", "/v1/agente/bancos?categoria=tai", bancoBueno)
 	hash, _ := out["hash"].(string)
 	if len(hash) != 64 {
 		t.Fatalf("un hash sha-256 son 64 caracteres y salió %q", hash)
@@ -616,8 +617,8 @@ func TestPublicarUnBancoYBajarloPorSuHash(t *testing.T) {
 		if v, _ := e.Field(agente.CampoHash); string(v) != hash {
 			t.Errorf("el puntero debe apuntar al hash publicado, y apunta a %q", v)
 		}
-		if e.ID.CreatorSeq != 1001 {
-			t.Errorf("la entidad del banco la identifica su bank_id, y es %d", e.ID.CreatorSeq)
+		if v, _ := e.Field(bancos.CampoCategoria); string(v) != "tai" {
+			t.Errorf("sin categoría el aparato no lo enseña, y lleva %q", v)
 		}
 	}
 	if !vioPuntero {
@@ -630,8 +631,8 @@ func TestPublicarUnBancoYBajarloPorSuHash(t *testing.T) {
 // lo que «se reemplaza entero» quiere decir.
 func TestPublicarDosVecesNoDuplica(t *testing.T) {
 	f := nuevo(t)
-	h1 := f.ok("POST", "/v1/agente/bancos", bancoBueno)["hash"].(string)
-	h2 := f.ok("POST", "/v1/agente/bancos", bancoBueno)["hash"].(string)
+	h1 := f.ok("POST", "/v1/agente/bancos?categoria=tai", bancoBueno)["hash"].(string)
+	h2 := f.ok("POST", "/v1/agente/bancos?categoria=tai", bancoBueno)["hash"].(string)
 	if h1 != h2 {
 		t.Fatalf("el mismo contenido debe dar el mismo hash: %s vs %s", h1, h2)
 	}
@@ -650,6 +651,24 @@ func TestPublicarDosVecesNoDuplica(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("el mismo banco es UNA entidad, y hay %d", n)
+	}
+}
+
+// Sin categoría no sale en ninguna puerta del aparato: se rechaza y se dice cómo. Uno
+// que ya la tiene la conserva.
+func TestUnBancoNuevoNecesitaCategoria(t *testing.T) {
+	f := nuevo(t)
+	for _, ruta := range []string{"/v1/agente/bancos", "/v1/agente/bancos?categoria=otra"} {
+		if cod, _ := f.pide("POST", ruta, bancoBueno, f.token); cod != http.StatusUnprocessableEntity {
+			t.Fatalf("%s devolvió %d, debería ser 422", ruta, cod)
+		}
+	}
+	if pub, _ := f.db.Publicados("banco"); len(pub) != 0 {
+		t.Fatal("no se tenía que publicar nada")
+	}
+	f.ok("POST", "/v1/agente/bancos?categoria=psicologia", bancoBueno)
+	if c := f.ok("POST", "/v1/agente/bancos", bancoBueno)["categoria"]; c != "Test Psicología" {
+		t.Errorf("tenía que conservar su categoría y es %v", c)
 	}
 }
 

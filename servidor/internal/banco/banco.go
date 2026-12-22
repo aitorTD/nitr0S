@@ -26,6 +26,10 @@ const (
 	MaxOpciones  = 10
 	MinOpciones  = 2
 	MaxValor     = 4096
+	// Lo que le cabe al aparato de una vez: CONTENIDO_MAX en
+	// firmware/esp32/nitr0s/main/contenido.h. Uno más grande se publicaba y no se
+	// bajaba nunca.
+	MaxBytes = 96*1024 - 1
 )
 
 type Pregunta struct {
@@ -45,6 +49,10 @@ type Banco struct {
 // Validar devuelve TODOS los problemas, no solo el primero: corregir un banco
 // de cien preguntas de error en error es inaceptable.
 func Validar(crudo []byte, yaUsados map[uint64]bool) (*Banco, []string) {
+	if len(crudo) > MaxBytes {
+		return nil, []string{fmt.Sprintf("el banco ocupa %d bytes y al aparato le caben %d; pártelo en varios, cada uno con su bank_id",
+			len(crudo), MaxBytes)}
+	}
 	var b Banco
 	dec := json.NewDecoder(strings.NewReader(string(crudo)))
 	dec.DisallowUnknownFields()

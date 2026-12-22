@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/parte"
@@ -203,5 +204,53 @@ func TestSinDatoDevuelveSuPropioError(t *testing.T) {
 	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
 	if err := p.Publicar(context.Background()); err != tiempo.ErrSinDato {
 		t.Fatalf("devolvió %v y debería devolver ErrSinDato", err)
+	}
+}
+
+// La previsión cambia una décima en cada consulta. Se manda al cambiar de día o cada
+// tres horas, no con cada medida.
+func TestLaPrevisionNoSeMandaConCadaMedida(t *testing.T) {
+	db := abrir(t)
+	hora := time.Unix(1797940000, 0)
+	dia := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+	f := &fuenteFalsa{}
+	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema, Now: func() time.Time { return hora }})
+	max, enviadas := int8(0), func() (n int) {
+		ops, _ := db.Ops()
+		for _, op := range ops {
+			if op.FieldID == parte.CampoPrevision {
+				n++
+			}
+		}
+		return n
+	}
+	publica := func(pasa time.Duration) {
+		t.Helper()
+		hora = hora.Add(pasa)
+		max++
+		f.d = tiempo.Dato{Icono: tiempo.Sol, Cielo: tiempo.CieloIntervalos, MedidoEn: hora.Unix(),
+			Prevision: &tiempo.Prevision{Primer: dia, Dias: []tiempo.Dia{{Max: max}}, Ciudad: "Granada"}}
+		if err := p.Publicar(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publica(0)
+	publica(30 * time.Minute)
+	if n := enviadas(); n != 1 {
+		t.Errorf("a la media hora van %d, quería 1", n)
+	}
+	publica(3 * time.Hour)
+	if n := enviadas(); n != 2 {
+		t.Errorf("a las tres horas van %d, quería 2", n)
+	}
+	dia = dia.AddDate(0, 0, 1)
+	publica(time.Minute)
+	if n := enviadas(); n != 3 {
+		t.Errorf("al cambiar de día van %d, quería 3", n)
+	}
+	for _, e := range estado(t, db).Entities() {
+		if v, _ := e.Field(parte.CampoCieloFino); len(v) != 1 || v[0] != tiempo.CieloIntervalos {
+			t.Errorf("cielo fino %v", v)
+		}
 	}
 }

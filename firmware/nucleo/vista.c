@@ -171,6 +171,41 @@ int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *a
     return i;
 }
 
+// Los cuatro nodos del clima son cuatro cadenas y un número.
+static int16_t de_clima(n0_vista_t *v, int16_t padre, n0_nodo_tipo_t t, const char *a,
+                        const char *b, const char *c, const char *d, int16_t num) {
+    int16_t i = nuevo(v, padre, t);
+    if (i < 0) return i;
+    n0_nodo_t *n = &v->nodos[i];
+    n->a = a;
+    n->b = b;
+    n->c = c;
+    n->d = d;
+    if (t == N0_NODO_CLIMA) n->sel = num;
+    else n->pagina = num;
+    return i;
+}
+
+int16_t n0_clima(n0_vista_t *v, int16_t padre, int16_t sel, const char *titulo,
+                 const char *temp, const char *cielo, const char *icono) {
+    return de_clima(v, padre, N0_NODO_CLIMA, temp, cielo, icono, titulo, sel);
+}
+
+int16_t n0_clima_dato(n0_vista_t *v, int16_t clima, const char *nombre, const char *valor,
+                      const char *icono) {
+    return de_clima(v, clima, N0_NODO_KV, nombre, valor, icono, NULL, 0);
+}
+
+int16_t n0_tramo(n0_vista_t *v, int16_t clima, const char *hora, const char *temp,
+                 const char *icono, int16_t prob) {
+    return de_clima(v, clima, N0_NODO_TRAMO, hora, temp, icono, NULL, prob);
+}
+
+int16_t n0_dia(n0_vista_t *v, int16_t clima, const char *nombre, const char *max,
+               const char *min, const char *icono, int16_t prob) {
+    return de_clima(v, clima, N0_NODO_DIA, nombre, max, icono, min, prob);
+}
+
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu) {
     int16_t i = nuevo(v, padre, N0_NODO_LECTURA);

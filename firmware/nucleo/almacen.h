@@ -68,23 +68,12 @@ size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n);
 // justo lo que el servidor ya decidió al guardar la hora de la MEDIDA en vez
 // de la de la descarga.
 //
-// El cielo es un conjunto CERRADO de tres porque el aparato tiene tres iconos
-// dibujados y un panel de un bit no admite inventarse un cuarto en caliente.
-// Los 29 códigos del origen se reducen en el servidor, en un sitio, y no en
-// cada renderizador.
-typedef enum { N0_CIELO_SOL = 0, N0_CIELO_NUBE = 1, N0_CIELO_LLUVIA = 2 } n0_cielo_t;
-
-typedef struct {
-    int16_t grados;
-    uint8_t cielo;     // n0_cielo_t
-    int16_t humedad;   // %, -1 si no viene
-    int64_t medido_s;  // unix UTC de la MEDIDA, 0 si no se sabe
-} n0_tiempo_dato_t;
-
 // Lee el parte del almacén activo. Devuelve false si no hay ninguno, que no es
 // lo mismo que uno viejo: sin parte no se pinta clima, con uno viejo se pinta
 // con su edad al lado.
 bool n0_almacen_tiempo(n0_tiempo_dato_t *out);
+// La semana, de esa misma entidad. Falso si no ha llegado o no se entiende.
+bool n0_almacen_prevision(n0_prevision_t *out);
 
 // --- Los recordatorios más próximos -------------------------------------------
 //

@@ -75,7 +75,15 @@
       {{range .Publicados}}
       <tr>
         <td>{{.Nombre}}</td>
-        <td>{{.Categoria}}</td>
+        <td>{{if .Vigente}}{{$b := .}}
+          <form method="post" action="/bancos/mover">
+            <input type="hidden" name="hash" value="{{.Hash}}">
+            <select name="categoria" aria-label="Dónde sale {{.Nombre}}">
+              {{if not .Clave}}<option value="">sin categoría: no sale en el aparato</option>{{end}}
+              {{range $.Categorias}}<option value="{{.Clave}}"{{if eq .Clave $b.Clave}} selected{{end}}>{{.Rotulo}}</option>{{end}}
+            </select>
+            <button type="submit">Mover</button>
+          </form>{{else}}<span class="tenue">versión anterior</span>{{end}}</td>
         <td class="tenue"><a href="/v1/content/{{.Hash}}">{{slice .Hash 0 16}}…</a></td>
         <td class="tenue">{{.Tamano}} B</td>
         <td class="tenue">{{.CreadoEn.Format "2006-01-02 15:04"}}</td>
