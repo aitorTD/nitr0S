@@ -124,6 +124,13 @@ static n0_err_t bateria(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
     return N0_OK;
 }
 
+static int localizador(n0_ctx_t *c, int poner) {
+    (void)c;
+    static int si = 1;
+    if (poner >= 0) si = poner;
+    return si;
+}
+
 static int bateria_horas(n0_ctx_t *c) { (void)c; return 107; }
 
 static n0_err_t bateria_historia(n0_ctx_t *c, n0_bateria_historia_t *out) {
@@ -450,6 +457,7 @@ const n0_servicios_t ALMACEN_FALSO = {
     .sync_forzar = sync_forzar,
     .bateria = bateria,
     .bateria_horas = bateria_horas,
+    .localizador = localizador,
     .bateria_historia = bateria_historia,
     .reloj_estado = reloj_estado,
     .diag = diag,

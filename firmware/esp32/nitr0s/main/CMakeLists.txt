@@ -44,6 +44,7 @@ idf_component_register(
          "repasos_sd.c"
          "contenido.c"
          "sueno.c"
+         "faro.c"
          "guardado.c"
          "ajustes.c"
          "consolapantalla.c"
@@ -99,7 +100,8 @@ idf_component_register(
     # Uno a uno, como en el diagnóstico: en ESP-IDF v6 los drivers están
     # separados y pedir de menos falla al compilar, que es donde tiene que
     # fallar.
-    REQUIRES esp_driver_gpio
+    REQUIRES bt
+             esp_driver_gpio
              esp_driver_i2c
              esp_driver_sdmmc
              sdmmc

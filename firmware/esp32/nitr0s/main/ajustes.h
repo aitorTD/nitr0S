@@ -76,6 +76,11 @@ bool ajustes_fijar_repasos_subido(uint64_t v);
 bool ajustes_tests(uint32_t *v);
 bool ajustes_fijar_tests(uint32_t v);
 
+// El localizador: la clave pública (faro.h) y si se quiere encendido. Sin clave, no hay.
+bool ajustes_faro(uint8_t clave[28], bool *encendido);
+bool ajustes_fijar_faro_clave(const uint8_t clave[28]);
+bool ajustes_fijar_faro_encendido(bool si);
+
 bool ajustes_wifi_permitido(void);
 bool ajustes_fijar_wifi_permitido(bool si);
 

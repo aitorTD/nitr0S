@@ -102,4 +102,34 @@ uint64_t sueno_patas_que_despertaron(void);
 // ha movido. NO VUELVE.
 void sueno_seguir_apagado(void);
 
+// --- El localizador ------------------------------------------------------------
+//
+// Con `cada_s` mayor que 0, dormido del todo o apagado, el aparato despierta cada tanto
+// solo para emitir (faro.h) y se vuelve a dormir sin encender nada más. Lo que estuviera
+// citado —las 7:00— sigue a su hora, y las teclas y el cargador, igual.
+void sueno_faro(uint32_t cada_s);
+
+// Cuántas veces puede emitir sin que nadie vuelva a encenderlo. Un aparato apagado no mira
+// su batería, y apurarla hasta el final acaba en arranques en bucle por falta de tensión.
+// Hasta que se le dice, ninguna.
+void sueno_faro_cupo(uint32_t veces);
+
+// ¿Este arranque es solo para eso? SE PREGUNTA LO PRIMERO, antes de sueno_causa(), que
+// suelta las patas que aquí hacen falta como estaban. Si no se acaba en seis segundos,
+// se duerme igual.
+bool sueno_faro_toca(void);
+
+// ¿Hay una tecla pulsada? Al volver a dormir con ella puesta, despierta como siempre.
+bool sueno_faro_tecla(void);
+
+// A dormir otra vez, como estaba. NO VUELVE.
+void sueno_faro_seguir(bool emitido);
+
+// Lo que ha costado, para medirlo: cuántas veces, cuántas no salieron, cuántas cortó una
+// tecla, y los milisegundos de media en arrancar y despierto después.
+typedef struct {
+    uint32_t n, fallos, cortados, arranque_ms, despierto_ms;
+} sueno_faro_t;
+sueno_faro_t sueno_faro_cuenta(void);
+
 #endif

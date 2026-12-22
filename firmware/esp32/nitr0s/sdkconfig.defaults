@@ -173,3 +173,9 @@ CONFIG_SPIRAM_MEMTEST=n
 # en total (reloj.c), así que una de cada pocas veces «no contestaba» sin haber
 # llegado a preguntar. Medido el 22-12-2026.
 CONFIG_LWIP_SNTP_STARTUP_DELAY=n
+
+# --- El Bluetooth, solo para el localizador (main/faro.h) ----------------------
+#
+# El controlador a secas, sin pila.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_CONTROLLER_ONLY=y

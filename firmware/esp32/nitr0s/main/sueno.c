@@ -7,6 +7,7 @@
 #include "driver/rtc_io.h"
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_rtc_time.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -151,6 +152,31 @@ static uint64_t mascara_sana(void) {
     return buena;
 }
 
+// Lo del localizador, en memoria RTC: el arranque que emite no lee nada más.
+static RTC_DATA_ATTR struct {
+    uint32_t cada_s;    // 0: no hay
+    uint32_t cupo;      // cuántas veces más
+    bool turno;         // el próximo temporizador es para emitir
+    bool carga;         // al dormir se armó el cargador
+    uint64_t teclas;    // y estas patas
+    int64_t resta_ms;   // lo que falta para la cita de verdad, o -1
+    uint64_t hora_us;   // cuándo tocaba despertar, en el reloj RTC
+    uint32_t n, fallos, cortados;
+    uint64_t arranque_ms, despierto_ms;
+} g_faro;
+
+// El temporizador del sueño profundo: la cita, o antes un turno del localizador.
+static void armar_reloj(int64_t resta_ms) {
+    int64_t tramo = resta_ms;
+    const int64_t cada = (int64_t)g_faro.cada_s * 1000;
+    g_faro.turno = cada > 0 && g_faro.cupo > 0 && (resta_ms < 0 || resta_ms > cada);
+    if (g_faro.turno) tramo = cada;
+    g_faro.resta_ms = resta_ms;
+    if (tramo < 0) return;
+    g_faro.hora_us = esp_rtc_get_time_us() + (uint64_t)tramo * 1000u;
+    esp_sleep_enable_timer_wakeup((uint64_t)tramo * 1000u);
+}
+
 // Arma el despertar por botón. Devuelve false si no quedó ni una pata: con
 // ninguna, dormir profundo sería no volver nunca.
 static bool armar_botones(void) {
@@ -160,6 +186,7 @@ static bool armar_botones(void) {
                       "porque de ahí no se vuelve");
         return false;
     }
+    g_faro.teclas = m;
     sujetar_patas(m);
     // ANY_LOW: en reposo la resistencia de subida las deja altas, así que
     // pulsar BAJA la pata.
@@ -181,9 +208,10 @@ void sueno_carga_resultado(bool de_verdad) {
 // Que enchufarlo despierte. Va por EXT0 porque EXT1 mira las teclas, y las teclas son
 // «alguna baja» y esto es «esta alta». Si ya está alta no se arma: despertaría en el acto.
 static void armar_carga(void) {
+    g_faro.carga = false;
     if (g_carga_falsa >= 3 || gpio_get_level(PATA_CARGA) != 0) return;
-    if (esp_sleep_enable_ext0_wakeup(PATA_CARGA, 1) != ESP_OK)
-        ESP_LOGW(ETQ, "no se pudo armar el despertar por carga");
+    g_faro.carga = esp_sleep_enable_ext0_wakeup(PATA_CARGA, 1) == ESP_OK;
+    if (!g_faro.carga) ESP_LOGW(ETQ, "no se pudo armar el despertar por carga");
 }
 
 void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d, int64_t despertar_s) {
@@ -211,7 +239,8 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d, int64_t despertar_s) {
     // Un minuto de propina: el oscilador del sueño se adelanta o se atrasa, y llegar antes
     // de hora es despertar para nada.
     uint64_t espera = despertar_s >= 0 ? ((uint64_t)despertar_s + 60) * 1000u : 0;
-    if (espera > 0) esp_sleep_enable_timer_wakeup(espera * 1000u);
+    if (d != N0_DORMIR_LIGERO && hay_teclas) armar_reloj(espera > 0 ? (int64_t)espera : -1);
+    else if (espera > 0) esp_sleep_enable_timer_wakeup(espera * 1000u);
 
     // Sin ninguna tecla que despierte, el sueño profundo deja de ser dormir y
     // pasa a ser apagarse sin avisar. Se degrada a ligero con un plazo corto:
@@ -322,6 +351,8 @@ static void armar_solo_encendido(void) {
     // apagado se enciende solo en el bolsillo. Aquí es peor todavía, porque
     // apagado se supone que es apagado.
     sujetar_patas(1ULL << PATA_BOTON_ENCENDIDO);
+    g_faro.teclas = 1ULL << PATA_BOTON_ENCENDIDO;
+    g_faro.carga = false;
     if (esp_sleep_enable_ext1_wakeup_io(1ULL << PATA_BOTON_ENCENDIDO,
                                         ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK)
         ESP_LOGE(ETQ, "no pude armar el despertar por el botón de encendido: "
@@ -333,7 +364,8 @@ void sueno_apagar(void) {
     ESP_LOGI(ETQ, "apagando: solo el botón de encendido despierta");
     // El temporizador se desarma explícitamente. Si quedara armado de un
     // sueño anterior, el aparato se encendería solo al cabo de un rato, que
-    // es exactamente lo que un apagado no puede hacer.
+    // es exactamente lo que un apagado no puede hacer. El del localizador se arma
+    // abajo, y ese no enciende: emite y sigue apagado.
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
 
     // SE ESPERA A QUE SUELTE EL BOTÓN. Quien apaga mantiene hasta que ve
@@ -347,6 +379,7 @@ void sueno_apagar(void) {
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     armar_solo_encendido();
+    armar_reloj(-1);
     esp_deep_sleep_start();
 }
 
@@ -355,5 +388,62 @@ void sueno_seguir_apagado(void) {
     // tiene que volver a pasar por la misma puerta.
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
     armar_solo_encendido();
+    armar_reloj(-1);
     esp_deep_sleep_start();
+}
+
+// --- El localizador --------------------------------------------------------------
+
+void sueno_faro(uint32_t cada_s) { g_faro.cada_s = cada_s; }
+
+void sueno_faro_cupo(uint32_t veces) { g_faro.cupo = veces; }
+
+static void harto(void *nada) {
+    (void)nada;
+    sueno_faro_seguir(false);
+}
+
+bool sueno_faro_toca(void) {
+    if (!g_faro.turno || esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TIMER) return false;
+    const uint64_t ahora = esp_rtc_get_time_us();
+    if (ahora > g_faro.hora_us) g_faro.arranque_ms += (ahora - g_faro.hora_us) / 1000;
+    const esp_timer_create_args_t t = {.callback = harto, .name = "faro"};
+    esp_timer_handle_t h;
+    if (esp_timer_create(&t, &h) == ESP_OK) esp_timer_start_once(h, 6000000);
+    return true;
+}
+
+bool sueno_faro_tecla(void) {
+    for (int p = 0; p < 22; p++)
+        if ((g_faro.teclas & (1ULL << p)) && rtc_gpio_get_level((gpio_num_t)p) == 0) {
+            g_faro.cortados++;
+            return true;
+        }
+    return false;
+}
+
+void sueno_faro_seguir(bool emitido) {
+    g_faro.n++;
+    if (g_faro.cupo > 0) g_faro.cupo--;
+    if (!emitido) g_faro.fallos++;
+    const uint64_t ahora = esp_rtc_get_time_us();
+    g_faro.despierto_ms += (uint64_t)esp_timer_get_time() / 1000;
+    int64_t resta = g_faro.resta_ms;
+    if (resta >= 0) {
+        resta -= (int64_t)g_faro.cada_s * 1000;
+        if (ahora > g_faro.hora_us) resta -= (int64_t)((ahora - g_faro.hora_us) / 1000);
+        if (resta < 1000) resta = 1000;
+    }
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    sujetar_patas(g_faro.teclas);
+    esp_sleep_enable_ext1_wakeup_io(g_faro.teclas, ESP_EXT1_WAKEUP_ANY_LOW);
+    if (g_faro.carga) esp_sleep_enable_ext0_wakeup(PATA_CARGA, 1);
+    armar_reloj(resta);
+    esp_deep_sleep_start();
+}
+
+sueno_faro_t sueno_faro_cuenta(void) {
+    const uint32_t n = g_faro.n ? g_faro.n : 1;
+    return (sueno_faro_t){g_faro.n, g_faro.fallos, g_faro.cortados,
+                          (uint32_t)(g_faro.arranque_ms / n), (uint32_t)(g_faro.despierto_ms / n)};
 }

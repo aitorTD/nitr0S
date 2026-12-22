@@ -39,8 +39,13 @@ static int16_t fila_teclas(const n0_ctx_t *c) {
     if (!hay_teclas(c)) return -1;
     return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0));
 }
-static int16_t filas_estado(const n0_ctx_t *c) {
+static int16_t fila_localizador(const n0_ctx_t *c) {
+    if (!c->sv->localizador || c->sv->localizador((n0_ctx_t *)c, -1) < 0) return -1;
     return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_teclas(c) ? 1 : 0));
+}
+static int16_t filas_estado(const n0_ctx_t *c) {
+    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_teclas(c) ? 1 : 0) +
+                     (fila_localizador(c) >= 0 ? 1 : 0));
 }
 
 // --- La pantalla del wifi ----------------------------------------------------
@@ -725,6 +730,10 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 if (e->west != N0_WIFI_APAGADO) return pedir_buscar(c, e);
                 return N0_OK;
             }
+            if (e->sel == fila_localizador(c)) {
+                c->sv->localizador(c, !c->sv->localizador(c, -1));
+                return N0_OK;
+            }
             if (e->sel == fila_teclas(c)) {
                 e->editando = true;
                 e->sel_edit = 0;
@@ -924,6 +933,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (hay_wifi(c)) n0_fila(v, l, "Wifi", e->wssid[0] ? e->wssid : NULL, N0_MARCA_NINGUNA);
     if (hay_teclas(c))
         n0_fila(v, l, "Teclas y combinaciones", NULL, N0_MARCA_NINGUNA);
+    if (fila_localizador(c) >= 0)
+        n0_fila(v, l, "Localizador", c->sv->localizador(c, -1) ? "Sí" : "No", N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");

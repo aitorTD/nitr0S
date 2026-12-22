@@ -342,6 +342,9 @@ typedef struct {
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv, bool *cargando);
     // Las horas que quedan al ritmo medido, o -1 si aún no se sabe.
     int (*bateria_horas)(n0_ctx_t *);
+    // El localizador: 1 encendido, 0 apagado, -1 si este aparato no tiene. Con `poner` a
+    // 0 o 1 lo cambia; con -1 solo pregunta.
+    int (*localizador)(n0_ctx_t *, int poner);
     n0_err_t (*bateria_historia)(n0_ctx_t *, n0_bateria_historia_t *out);
     n0_err_t (*reloj_estado)(n0_ctx_t *, n0_reloj_estado_t *out);
     // La hora de pared escrita y cuánto hace de la última sincronización. Lo
