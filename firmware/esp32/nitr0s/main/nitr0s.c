@@ -34,7 +34,6 @@
 #include "panel.h"
 #include "patas.h"
 #include "contenido.h"
-#include "movil.h"
 #include "red.h"
 #include "reloj.h"
 #include "selector.h"
@@ -72,7 +71,7 @@ extern const n0_maqueta_t n0_maqueta_densa;
 // despertar miles de veces, una reserva que falla al tercer día es un aparato
 // que se queda en negro sin explicación; si no cabe, no arranca, y eso se ve
 // el primer día.
-static uint8_t *g_log;  // GUARDADO_TAM, el registro. En la PSRAM: la interna es del wifi y el Bluetooth
+static uint8_t *g_log;  // GUARDADO_TAM, el registro. En la PSRAM: la interna es de la radio y el TLS
 #define VALORES_TAM (64 * 1024)  // el almacén de valores del fusionador, en la PSRAM
 // La respuesta del servidor NO se reserva aquí: los buffers del ciclo de
 // sincronización son suyos y están en nucleo/sinc.c, dimensionados desde el
@@ -391,36 +390,18 @@ static void aviso_libro(int pct) {
 
 // EL ICONO DEL WIFI, mientras la radio está dentro de una red. Es una ventana de 32
 // columnas: unos cuarenta milisegundos de barrido, y no toca el resto.
-static uint8_t g_iconos;  // lo que hay puesto: 1 wifi, 2 Bluetooth
-static void iconos_radio(bool wifi, bool movil) {
+static bool g_icono_puesto;
+static void icono_radio(bool encendida) {
     n0_rect_t r;
-    const uint8_t quiero = (uint8_t)((wifi ? 1 : 0) | (movil ? 2 : 0));
-    if (quiero == g_iconos) return;
+    if (encendida == g_icono_puesto) return;
     if (!g_lienzo || !panel_listo() || !g_pintado_alguna_vez || !n0_radio_sitio(&r)) return;
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_radio_pintar(&lz, r, wifi, movil);
+    n0_radio_pintar(&lz, r, encendida);
     int ms = 0;
     if (panel_pintar_parcial(g_lienzo, r.x, r.y, r.w, r.h, &ms) != PANEL_OK)
-        ESP_LOGW(ETQ, "los iconos de la radio no se pudieron pintar");
-    g_iconos = quiero;
-}
-
-// NO HAY NINGÚN WIFI CONOCIDO: se llama al teléfono y se espera a que encienda el suyo. Con
-// true hay red, y el teléfono sigue conectado hasta que se cuelgue.
-#define ESPERA_AL_MOVIL_US (30ll * 1000 * 1000)
-static bool red_por_el_movil(void) {
-    if (!movil_enlazado()) return false;
-    ESP_LOGI(ETQ, "sin wifi conocido: llamo al teléfono");
-    if (!movil_llamar(S.arb.bateria_pct, NULL)) return false;
-    iconos_radio(false, true);
-    const int64_t t0 = esp_timer_get_time();
-    // Con la red ya a la vista y sin poder entrar no se insiste: es la clave.
-    for (int malas = 0; malas < 2 && esp_timer_get_time() - t0 < ESPERA_AL_MOVIL_US;) {
-        if (red_encender()) return true;
-        if (red_habia()) malas++;
-    }
-    return false;
+        ESP_LOGW(ETQ, "el icono del wifi no se pudo pintar");
+    g_icono_puesto = encendida;
 }
 
 // Cuándo toca sin que nadie lo pida. En la RTC: tiene que acordarse dormido.
@@ -455,13 +436,8 @@ static bool ciclo_de_sincronizacion(motivo_t motivo) {
     // Si no lo ha pedido nadie, una tecla manda más: se deja y se la atiende.
     bool (*prisa)(void) = motivo == SINC_A_MANO ? NULL : botones_en_cola;
     red_cortar_si(prisa);
-    bool hay = red_encender();
-    // Solo si lo ha pedido alguien: encender el punto de acceso del teléfono a las siete de
-    // la mañana, o cada vez que se enchufa, es gastarle batería y datos sin preguntar.
-    bool por_movil = false;
-    if (!hay && motivo == SINC_A_MANO && !red_habia()) hay = por_movil = red_por_el_movil();
-    if (hay) {
-        iconos_radio(true, por_movil);
+    if (red_encender()) {
+        icono_radio(true);
         // CICLOS HASTA QUE NO QUEDE NADA, no uno y a casa.
         //
         // El servidor tope lo que manda en cada respuesta —ver
@@ -542,8 +518,7 @@ static bool ciclo_de_sincronizacion(motivo_t motivo) {
     }
     red_apagar();
     red_cortar_si(NULL);
-    movil_colgar();
-    iconos_radio(false, false);
+    icono_radio(false);
     aviso_sincronizando(false);
     n0_cerrojo_soltar(&S.arb, cer);
     // «No estoy en casa» no es un fallo, y dejarlo a medias por una tecla tampoco.
@@ -1001,22 +976,6 @@ static n0_err_t sv_wifi_conectar(n0_ctx_t *c, const char *ssid, const char *clav
     snprintf(g_wifi_ssid, sizeof(g_wifi_ssid), "%s", ssid);
     snprintf(g_wifi_clave, sizeof(g_wifi_clave), "%s", clave ? clave : "");
     g_wifi_conectar_pedido = true;
-    return N0_OK;
-}
-
-static int g_movil_pedido = -1;  // n0_movil_que_t
-static int g_movil_ultimo;
-
-static n0_err_t sv_movil_estado(n0_ctx_t *c, bool *enlazado, int *ultimo) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (enlazado) *enlazado = movil_enlazado();
-    if (ultimo) *ultimo = g_movil_ultimo;
-    return N0_OK;
-}
-
-static n0_err_t sv_movil_pedir(n0_ctx_t *c, n0_movil_que_t que) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    g_movil_pedido = (int)que;
     return N0_OK;
 }
 
@@ -1923,8 +1882,6 @@ void app_main(void) {
     S.sv.wifi_info = sv_wifi_info;
     S.sv.wifi_conectar = sv_wifi_conectar;
     S.sv.wifi_ultimo = sv_wifi_ultimo;
-    S.sv.movil_estado = sv_movil_estado;
-    S.sv.movil_pedir = sv_movil_pedir;
     S.sv.avisar_en = sv_avisar_en;
     S.sv.teclas_leer = sv_teclas_leer;
     S.sv.teclas_fijar = sv_teclas_fijar;
@@ -2137,27 +2094,6 @@ void app_main(void) {
             // rápido deja resquicios de lo que había; y lo que había podía ser
             // la contraseña del wifi escrita en grande, que es lo último que
             // debe quedarse marcado en un cristal de tinta electrónica.
-            if (g_movil_pedido >= 0) {
-                const int que = g_movil_pedido;
-                pintar(PINTA_RAPIDA);
-                bool bien = true;
-                if (que == N0_MOVIL_ENLAZAR) {
-                    bien = movil_enlazar(S.arb.bateria_pct, botones_en_cola);
-                } else if (que == N0_MOVIL_PROBAR) {
-                    bien = movil_llamar(S.arb.bateria_pct, botones_en_cola);
-                    // Un momento conectado, para que dé tiempo a verlo en el teléfono.
-                    if (bien) vTaskDelay(pdMS_TO_TICKS(3000));
-                    movil_colgar();
-                } else {
-                    movil_olvidar();
-                }
-                g_movil_ultimo = bien ? 1 : -1;
-                n0_arbitro_actividad(&S.arb);
-                n0_evento(&S.lanz, &ev);
-                g_movil_pedido = -1;  // una pulsación, un intento
-                pintar(PINTA_RAPIDA);
-                repintar = false;
-            }
             if (g_wifi_buscar_pedido || g_wifi_conectar_pedido) {
                 bool conectar = g_wifi_conectar_pedido;
                 g_wifi_buscar_pedido = false;

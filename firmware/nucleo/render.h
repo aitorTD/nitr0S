@@ -161,11 +161,11 @@ void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const c
 // núcleo no pinta un árbol inválido, lo rechaza.
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m);
 
-// LOS ICONOS DEL WIFI Y DEL BLUETOOTH, al lado de la batería. No va en el árbol: la radio se enciende y se
+// EL ICONO DEL WIFI, al lado de la batería. No va en el árbol: la radio se enciende y se
 // apaga con la pantalla ya puesta, y así se cambia solo ese trozo del cristal. `sitio` es
 // el del último render; falso si esa pantalla no lleva batería.
-#define N0_RADIO_ANCHO 56
+#define N0_RADIO_ANCHO 32
 bool n0_radio_sitio(n0_rect_t *r);
-void n0_radio_pintar(n0_lienzo_t *l, n0_rect_t r, bool wifi, bool movil);
+void n0_radio_pintar(n0_lienzo_t *l, n0_rect_t r, bool encendida);
 
 #endif

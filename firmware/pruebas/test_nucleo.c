@@ -2682,54 +2682,9 @@ static void test_test_entra_por_dos_puertas(void) {
     n0_cerrar(&l);
 }
 
-static const n0_nodo_t *nodo_de(n0_nodo_tipo_t t, int cual);
-// El teléfono: enlazar es pedirlo una vez y recoger el resultado, y «Atrás» vuelve a Ajustes.
-static int g_movil_veces, g_movil_que;
-static bool g_movil_si;
-static n0_err_t movil_estado_p(n0_ctx_t *c, bool *enlazado, int *ultimo) {
-    (void)c;
-    if (enlazado) *enlazado = g_movil_si;
-    if (ultimo) *ultimo = g_movil_si ? 1 : -1;
-    return N0_OK;
-}
-static n0_err_t movil_pedir_p(n0_ctx_t *c, n0_movil_que_t que) {
-    (void)c;
-    g_movil_veces++;
-    g_movil_que = (int)que;
-    return N0_OK;
-}
-static void test_enlazar_el_telefono(void) {
-    static n0_servicios_t sv;
-    memset(&sv, 0, sizeof(sv));
-    sv.movil_estado = movil_estado_p;
-    sv.movil_pedir = movil_pedir_p;
-    static n0_lanzador_t l;
-    n0_lanzador_init(&l, &sv, NULL);
-    n0_registrar_apps(&l);
-    COMPRUEBA(n0_abrir(&l, "estado", true) == N0_OK, "abrir Ajustes");
-    n0_evento_t sube = {.tipo = N0_EV_ACCION, .accion = N0_ACT_IZQUIERDA, .repeat = 1};
-    n0_evento(&l, &sube);  // la última: sin wifi ni teclas, el teléfono
-    accion_de_prueba(&l, N0_ACT_ELEGIR);
-    pintar_la_de_arriba(&l);
-    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Enlazar") && !fila_con_texto(n0_ultima_vista(), "Probar"),
-              "sin enlazar solo se puede enlazar");
-    accion_de_prueba(&l, N0_ACT_ELEGIR);
-    pintar_la_de_arriba(&l);
-    COMPRUEBA(nodo_de(N0_NODO_OCUPADO, 0) != NULL, "se dice qué hacer en el teléfono");
-    g_movil_si = true;
-    accion_de_prueba(&l, N0_ACT_ELEGIR);  // el mismo evento, de vuelta
-    pintar_la_de_arriba(&l);
-    COMPRUEBA(g_movil_veces == 1 && g_movil_que == N0_MOVIL_ENLAZAR, "se pide una vez y no %d", g_movil_veces);
-    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Olvidar") != NULL, "y ya se puede probar y olvidar");
-    accion_de_prueba(&l, N0_ACT_ATRAS);
-    pintar_la_de_arriba(&l);
-    const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Teléfono");
-    COMPRUEBA(f && f->b && !strcmp(f->b, "enlazado"), "Atrás vuelve a Ajustes, que lo dice");
-    n0_cerrar(&l);
-}
-
 // UN BANCO DE 97 PREGUNTAS SALE ENTERO, salteado y sin repetir. Antes salían siempre las 32
 // primeras y las demás no se veían nunca.
+static const n0_nodo_t *nodo_de(n0_nodo_tipo_t t, int cual);
 static char g_banco97[16384];
 static n0_err_t banco97(n0_ctx_t *c, const char *h, const char **datos, size_t *n) {
     (void)c;
@@ -4485,7 +4440,6 @@ int main(void) {
     test_lo_que_se_reescribe_no_llena_nada();
     test_los_registros_no_se_llenan();
     test_letra_de_leer_alineada();
-    test_enlazar_el_telefono();
     test_un_banco_grande_sale_entero();
     test_test_entra_por_dos_puertas();
     test_una_lista_pinta_su_rotulo();

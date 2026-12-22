@@ -173,19 +173,3 @@ CONFIG_SPIRAM_MEMTEST=n
 # en total (reloj.c), así que una de cada pocas veces «no contestaba» sin haber
 # llegado a preguntar. Medido el 22-12-2026.
 CONFIG_LWIP_SNTP_STARTUP_DELAY=n
-
-# --- El Bluetooth, solo para llamar al teléfono (main/movil.h) -----------------
-#
-# Un único papel: anunciarse y que se conecte uno. Lo demás se quita, y la memoria de la
-# pila va a la PSRAM: la interna la necesita el TLS, que corre con esto encendido.
-CONFIG_BT_ENABLED=y
-CONFIG_BT_NIMBLE_ENABLED=y
-CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
-CONFIG_BT_NIMBLE_NVS_PERSIST=y
-CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
-CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
-CONFIG_BT_NIMBLE_GATT_CLIENT=n
-CONFIG_BT_NIMBLE_50_FEATURE_SUPPORT=n
-CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
-CONFIG_BT_NIMBLE_MAX_BONDS=2
-CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
