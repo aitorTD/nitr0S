@@ -37,3 +37,25 @@ int n0_autonomia_horas(const n0_autonomia_t *a) {
     if (!a->midiendo || gastado < GASTO_MINIMO) return -1;
     return (int)((a->bajada_s - a->desde_s) * a->pct / gastado / 3600);
 }
+
+int n0_autonomia_gasto_dia(const n0_autonomia_t *a) {
+    const int64_t s = a->bajada_s - a->desde_s;
+    if (n0_autonomia_horas(a) < 0 || s <= 0) return -1;
+    return (int)((int64_t)(a->desde_pct - a->pct) * 864000 / s);
+}
+
+void n0_niveles_apunta(n0_niveles_t *h, int64_t hora_s, int pct, bool cable) {
+    if (hora_s <= 0 || pct < 0 || pct > 100) return;
+    const int32_t n = (int32_t)(hora_s / N0_NIVELES_S);
+    // Un salto mayor que la rueda, adelante o atrás, es otro reloj: se empieza de nuevo.
+    if (h->ultimo == 0 || n - h->ultimo >= N0_NIVELES || h->ultimo - n >= N0_NIVELES) {
+        for (int i = 0; i < N0_NIVELES; i++) h->v[i] = 0;
+        h->ultimo = n;
+    }
+    while (h->ultimo < n) h->v[++h->ultimo % N0_NIVELES] = 0;
+    h->v[n % N0_NIVELES] = (uint8_t)((pct + 1) | (cable ? N0_NIVEL_CABLE : 0));
+}
+
+void n0_niveles_en_orden(const n0_niveles_t *h, uint8_t out[N0_NIVELES]) {
+    for (int i = 0; i < N0_NIVELES; i++) out[i] = h->v[(h->ultimo + 1 + i) % N0_NIVELES];
+}

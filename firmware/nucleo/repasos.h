@@ -29,6 +29,9 @@ size_t n0_repaso_codificar(uint8_t *dst, size_t cap, const n0_respuesta_t *r, ui
 size_t n0_nivel_codificar(uint8_t *dst, size_t cap, const n0_nivel_t *m, uint64_t aparato,
                             uint64_t lamport);
 
+// Lo que la gráfica necesita de una muestra guardada. Falso si no lo es.
+bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, int64_t *hora_s, int *pct, bool *cable);
+
 // El número (lamport) de un registro de N0_REPASO_BYTES, o 0 si está roto, no es
 // nuestro o es de otro aparato.
 uint64_t n0_repaso_numero(const uint8_t *reg, uint64_t aparato);

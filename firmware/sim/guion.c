@@ -97,6 +97,8 @@ static n0_servicios_t componer(void) {
     n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
     sv.avisar_en = guion_avisar_en;
     sv.bateria = ALMACEN_FALSO.bateria;
+    sv.bateria_horas = ALMACEN_FALSO.bateria_horas;
+    sv.bateria_historia = ALMACEN_FALSO.bateria_historia;
     sv.diag = ALMACEN_FALSO.diag;
     sv.sync_forzar = ALMACEN_FALSO.sync_forzar;
     // Los libros tampoco salen del almacén: viven en la tarjeta, y aquí la
@@ -358,7 +360,8 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "25b-tests-fallo"},
         {NULL, 0, 0, 1, 0, "26-inicio"},
         {"estado", 0, 0, 0, 0, "27-estado"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-estado-sincroniza"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-bateria"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "28b-bateria-vuelve"},
         // El wifi. Seis bajadas desde «Batería» hasta la fila de Wifi, que es
         // la séptima: cuatro de información, sincronizar y calibrar.
         //

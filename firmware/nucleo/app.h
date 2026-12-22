@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "autonomia.h"
 #include "clima.h"
 #include "pomodoro.h"
 #include "vista.h"
@@ -150,6 +151,13 @@ typedef enum {
     // es lo normal.
     N0_WIFI_LISTO,
 } n0_wifi_estado_t;
+
+// El nivel de los últimos días, para dibujarlo. Los bytes, como en autonomia.h.
+typedef struct {
+    uint8_t niveles[N0_NIVELES];  // del más viejo al más nuevo
+    int64_t fin_local_s;          // cuándo es el último, en hora local
+    int gasto_dia;                // décimas de % al día, -1 si no se sabe
+} n0_bateria_historia_t;
 
 // Una respuesta de un test, tal como se guarda. Ver repasos.h.
 typedef struct {
@@ -334,6 +342,7 @@ typedef struct {
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv, bool *cargando);
     // Las horas que quedan al ritmo medido, o -1 si aún no se sabe.
     int (*bateria_horas)(n0_ctx_t *);
+    n0_err_t (*bateria_historia)(n0_ctx_t *, n0_bateria_historia_t *out);
     n0_err_t (*reloj_estado)(n0_ctx_t *, n0_reloj_estado_t *out);
     // La hora de pared escrita y cuánto hace de la última sincronización. Lo
     // pide el shell para su tablero; una app normal no lo necesita, y quien no

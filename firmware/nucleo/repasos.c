@@ -83,3 +83,12 @@ uint64_t n0_repaso_numero(const uint8_t *reg, uint64_t aparato) {
     if (lee(reg + 4 + 2, 8) != aparato || (tipo != N0_TIPO_REPASO && tipo != N0_TIPO_MUESTRA)) return 0;
     return lee(reg + 4 + 11, 8);
 }
+
+bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, int64_t *hora_s, int *pct, bool *cable) {
+    if (n0_repaso_numero(reg, aparato) == 0 || lee(reg + 4 + 27, 2) != N0_TIPO_MUESTRA) return false;
+    const uint8_t *v = reg + 4 + N0_OP_CARGA;
+    *pct = v[1];
+    *cable = (v[4] & 3) != 0;
+    *hora_s = (int64_t)lee(v + 5, 8);
+    return true;
+}

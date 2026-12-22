@@ -1520,6 +1520,103 @@ static void clima(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, co
     }
 }
 
+// --- La batería ------------------------------------------------------------------
+
+static int hexa(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+
+static void bateria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
+                    int16_t y0, int16_t alto) {
+    const n0_fuente_t *fp = f_valor(m), *fg = f_fuerte(m), *fr = m->f_reloj;
+    const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x - SOMBRA);
+    enum { ALTO_NIVEL = 104, ALTO_DATO = 40, AIRE = 12 };
+
+    // 1. El nivel de ahora. La fuente grande solo tiene cifras: el % va con la otra.
+    int16_t y = (int16_t)(y0 + 6);
+    tarjeta(l, (n0_rect_t){x0, y, w, ALTO_NIVEL}, false);
+    const int16_t base = (int16_t)(y + (ALTO_NIVEL + n0_texto_subida(fr, "0")) / 2);
+    int16_t x = (int16_t)(x0 + 14);
+    x = (int16_t)(x + n0_texto_pintar(l, fr, x, base, n->a, N0_TINTA) + 6);
+    x = (int16_t)(x + n0_texto_pintar(l, fg, x, base, "%", N0_TINTA) + 18);
+    n0_texto_pintar_ancho(l, fg, x, base, n->d ? n->d : "", (int16_t)(x0 + w - 12 - x), N0_TINTA);
+    y = (int16_t)(y + ALTO_NIVEL + SOMBRA + AIRE);
+
+    // 3. Los datos, que se miden primero para saber qué le queda a la gráfica.
+    int16_t datos = 0;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) datos += v->nodos[i].tipo == N0_NODO_KV;
+    const int16_t hd = (int16_t)(datos * ALTO_DATO);
+    int16_t yd = (int16_t)(y0 + alto - hd - SOMBRA - AIRE);
+
+    // 2. La gráfica.
+    const int puntos = n->b ? (int)(strlen(n->b) / 2) : 0, tramos = puntos > 1 ? puntos - 1 : 1;
+    bool cable = false;
+    for (int i = 0; i < puntos; i++) cable |= (hexa(n->b[2 * i]) & 8) != 0;
+    y = (int16_t)(rotulo(l, fp, x0, y, (int16_t)(w + SOMBRA), "Últimos días", cable ? "GRIS: CON CABLE" : NULL) + 6);
+    int16_t hg = (int16_t)(yd - AIRE - SOMBRA - y);
+    if (hg > 320) hg = 320;
+    yd = (int16_t)(y + hg + SOMBRA + AIRE);
+    tarjeta(l, (n0_rect_t){x0, y, w, hg}, false);
+    const int16_t gx = (int16_t)(x0 + 12 + n0_texto_ancho(fp, "100") + 6);
+    const int16_t gw = (int16_t)(x0 + w - 14 - gx);
+    const int16_t gy = (int16_t)(y + 18), gh = (int16_t)(hg - 18 - 12 - fp->alto_linea - 6);
+    const int16_t suelo = (int16_t)(gy + gh);
+#define X_DE(i) ((int16_t)(gx + (int32_t)(i) * gw / tramos))
+    // Con cable, tramado: el gris de aquí.
+    for (int i = 0; i < puntos; i++) {
+        const int b = hexa(n->b[2 * i]) * 16 + hexa(n->b[2 * i + 1]);
+        if (!(b & 0x80)) continue;
+        const int16_t fin = i + 1 < puntos ? X_DE(i + 1) : (int16_t)(gx + gw + 1);
+        for (int16_t py = gy; py < suelo; py++)
+            for (int16_t px = X_DE(i); px < fin; px++)
+                if (px % 2 == 0 && py % 2 == 0) n0_punto(l, px, py, N0_TINTA);
+    }
+    for (int k = 0; k <= 2; k++) {
+        const int16_t py = (int16_t)(suelo - gh * k / 2);
+        char t[8];
+        snprintf(t, sizeof(t), "%d", 50 * k);
+        n0_texto_pintar(l, fp, (int16_t)(gx - 6 - n0_texto_ancho(fp, t)),
+                        (int16_t)(py + n0_texto_subida(fp, "0") / 2), t, N0_TINTA);
+        if (k == 0) n0_hlinea(l, gx, py, gw, N0_TINTA);
+        else for (int16_t px = gx; px < gx + gw; px = (int16_t)(px + 6)) n0_hlinea(l, px, py, 2, N0_TINTA);
+    }
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *d = &v->nodos[i];
+        if (d->tipo != N0_NODO_DIA) continue;
+        const int16_t px = (int16_t)(gx + (int32_t)d->pagina * gw / 1000);
+        n0_vlinea(l, px, suelo, 6, N0_TINTA);
+        const int16_t aw = n0_texto_ancho(fp, d->a), tx = (int16_t)(px - aw / 2);
+        if (aw > 0 && tx >= x0 + 6 && tx + aw <= x0 + w - 6)
+            n0_texto_pintar(l, fp, tx, (int16_t)(suelo + 9 + fp->ascenso), d->a, N0_TINTA);
+    }
+    int16_t ax = -1, ay = 0;
+    for (int i = 0; i < puntos; i++) {
+        const int b = (hexa(n->b[2 * i]) * 16 + hexa(n->b[2 * i + 1])) & 0x7F;
+        if (b == 0) continue;  // dormido entre dos: se unen con una recta
+        const int16_t px = X_DE(i), py = (int16_t)(suelo - (int32_t)gh * (b - 1) / 100);
+        if (ax >= 0)
+            for (int16_t k = -1; k <= 1; k++) {
+                n0_linea(l, ax, (int16_t)(ay + k), px, (int16_t)(py + k), N0_TINTA);
+                n0_linea(l, (int16_t)(ax + k), ay, (int16_t)(px + k), py, N0_TINTA);
+            }
+        ax = px;
+        ay = py;
+    }
+    // Dónde está ahora.
+    if (ax >= 0) n0_rect_lleno(l, (n0_rect_t){(int16_t)(ax - 5), (int16_t)(ay - 5), 10, 10}, N0_TINTA);
+#undef X_DE
+
+    if (!datos) return;
+    tarjeta(l, (n0_rect_t){x0, yd, w, hd}, false);
+    for (int16_t i = n->hijo, k = 0; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *d = &v->nodos[i];
+        if (d->tipo != N0_NODO_KV) continue;
+        const int16_t yy = (int16_t)(yd + k++ * ALTO_DATO);
+        if (k > 1) n0_hlinea(l, (int16_t)(x0 + 12), yy, (int16_t)(w - 24), N0_TINTA);
+        const int16_t b = (int16_t)(yy + (ALTO_DATO + n0_texto_subida(fg, "0")) / 2);
+        n0_texto_pintar(l, fg, (int16_t)(x0 + 14), b, d->a, N0_TINTA);
+        n0_texto_pintar(l, fp, (int16_t)(x0 + w - 14 - n0_texto_ancho(fp, d->b)), b, d->b, N0_TINTA);
+    }
+}
+
 // --- Leer ----------------------------------------------------------------------
 //
 // LA PÁGINA SE QUEDA CON TODO. Ni cabecera ni botones: solo el texto y un pie con
@@ -2138,6 +2235,9 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
             }
             case N0_NODO_CLIMA:
                 clima(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            case N0_NODO_BATERIA:
+                bateria(l, v, m, n, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_TEXTO:
                 parrafo(l, m->f_cuerpo, n->a, m->margen_x, y_cuerpo,

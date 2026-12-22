@@ -538,6 +538,17 @@ static bool sincronizar_ahora(motivo_t motivo) {
 static RTC_DATA_ATTR n0_autonomia_t g_autonomia;
 static RTC_DATA_ATTR uint32_t g_pintados;
 
+static RTC_DATA_ATTR n0_niveles_t g_niveles;
+
+static n0_err_t sv_bateria_historia(n0_ctx_t *c, n0_bateria_historia_t *out) {
+    if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
+    n0_niveles_en_orden(&g_niveles, out->niveles);
+    const int64_t fin = (int64_t)g_niveles.ultimo * N0_NIVELES_S;
+    out->fin_local_s = fin + reloj_desfase_s(fin);
+    out->gasto_dia = n0_autonomia_gasto_dia(&g_autonomia);
+    return N0_OK;
+}
+
 static int sv_bateria_horas(n0_ctx_t *c) {
     (void)c;
     return n0_autonomia_horas(&g_autonomia);
@@ -569,6 +580,7 @@ static void bateria_vuelta(void) {
         .forzados = k->suenos_forzados,
     };
     for (int i = 0; i < N0_DESPERTAR__MAX; i++) m.despertares += k->despertares[i];
+    n0_niveles_apunta(&g_niveles, m.hora_s, m.pct, m.cable || m.cargando);
     if (!n0_autonomia_mira(&g_autonomia, &m)) return;
     repasos_anotar_muestra(&m);
     ESP_LOGI(ETQ, "estado: batería %d%%, %d mV%s, quedan %d h", e.pct, e.mv,
@@ -1932,6 +1944,7 @@ void app_main(void) {
     S.sv = N0_SERVICIOS_ALMACEN;
     S.sv.bateria = sv_bateria;
     S.sv.bateria_horas = sv_bateria_horas;
+    S.sv.bateria_historia = sv_bateria_historia;
     S.sv.diag = sv_diag;
     S.sv.reloj_estado = reloj_servicio_estado;
     S.sv.tablero_hora = sv_tablero_hora;
@@ -1974,6 +1987,8 @@ void app_main(void) {
     // quedarse sin sitio para un banco apagase los libros.
     contenido_init();
     repasos_init(S.device_id);
+    // Sin corriente se pierde el resumen de la gráfica: se rehace con lo de la tarjeta.
+    if (g_niveles.ultimo == 0) repasos_niveles(&g_niveles);
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);

@@ -10,12 +10,14 @@
 #include <string.h>
 
 #include "../nucleo/app.h"
+#include "../nucleo/clima.h"
 #include "../nucleo/render.h"
 #include "../nucleo/teclado.h"
 
 // Las filas de la pantalla de estado que hacen algo. Las cuatro primeras son
-// información y no llevan a ningún sitio.
+// información, y de ellas solo la batería lleva a algún sitio.
 #define FILA_INFO_N 4
+#define FILA_BATERIA 0  // abre su gráfica, si el aparato la tiene
 #define FILA_SINCRONIZAR (FILA_INFO_N + 0)
 #define FILA_CALIBRAR (FILA_INFO_N + 1)
 
@@ -76,10 +78,16 @@ static int16_t filas_estado(const n0_ctx_t *c) {
 #define EDIT_FILAS (EDIT_FABRICA + 1)
 
 typedef struct {
-    char bateria[32];
+    char bateria[40];
     char sync[48];
     char reloj[40];
     char fallo[64];
+
+    // --- la pantalla de la batería ---
+    bool bat;
+    char bnivel[8], bdice[24], bgasto[16], bdura[24], btension[16];
+    char bpuntos[2 * N0_NIVELES + 1];
+    char bdia[N0_NIVELES / 12 + 2][12];
 
     bool editando;
     n0_teclas_t borrador;
@@ -137,6 +145,11 @@ static const char *sync_txt(n0_sync_estado_t s) {
     return "?";
 }
 
+static void queda(char *out, size_t cap, int horas) {
+    if (horas >= 48) snprintf(out, cap, "quedan %d días", horas / 24);
+    else snprintf(out, cap, "quedan %d h", horas);
+}
+
 static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
@@ -148,9 +161,11 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     bool cargando = false;
     if (c->sv->bateria && c->sv->bateria(c, &pct, &mv, &cargando) == N0_OK) {
         const int h = c->sv->bateria_horas && !cargando ? c->sv->bateria_horas(c) : -1;
-        if (h >= 48) snprintf(e->bateria, sizeof(e->bateria), "%d%% · quedan %d días", pct, h / 24);
-        else if (h >= 0) snprintf(e->bateria, sizeof(e->bateria), "%d%% · quedan %d h", pct, h);
-        else snprintf(e->bateria, sizeof(e->bateria), "%d%% (%d mV)%s", pct, mv,
+        char q[24];
+        if (h >= 0) {
+            queda(q, sizeof(q), h);
+            snprintf(e->bateria, sizeof(e->bateria), "%d%% · %s", pct, q);
+        } else snprintf(e->bateria, sizeof(e->bateria), "%d%% (%d mV)%s", pct, mv,
                       cargando ? " cargando" : "");
     } else {
         snprintf(e->bateria, sizeof(e->bateria), "sin lectura");
@@ -599,7 +614,7 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     const estado_t *e = (const estado_t *)c->estado;
     if (!e) return false;
     // En Wifi, la corta vuelve a Ajustes; la larga sigue saliendo del todo.
-    if (e->wifi && a == N0_ACT_ATRAS) return true;
+    if ((e->wifi || e->bat) && a == N0_ACT_ATRAS) return true;
     return e->escribiendo || e->editando;
 }
 
@@ -618,6 +633,10 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     // pidió, y tiene que llegar hasta allí para que se recoja el resultado.
     if (e->wifi) return wifi_evento(c, e, ev);
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
+    if (e->bat) {
+        if (ev->accion == N0_ACT_ATRAS) e->bat = false;
+        return N0_OK;
+    }
 
     // Mientras se espera una pulsación en crudo no llega ninguna acción —el
     // aparato no las emite—, así que esto solo pasa si la espera se agotó por
@@ -691,6 +710,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             return N0_OK;
         }
         case N0_ACT_ELEGIR:
+            if (e->sel == FILA_BATERIA && c->sv->bateria_historia) e->bat = true;
             if (e->sel == FILA_SINCRONIZAR && c->sv->sync_forzar) return c->sv->sync_forzar(c);
             if (e->sel == FILA_CALIBRAR && c->sv->pantalla_calibrar)
                 return c->sv->pantalla_calibrar(c);
@@ -832,10 +852,60 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     return N0_OK;
 }
 
+static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    int16_t p = n0_pantalla(v, "Batería");
+    int pct = 0, mv = 0;
+    bool cargando = false;
+    static n0_bateria_historia_t h;
+    if (!c->sv->bateria || c->sv->bateria(c, &pct, &mv, &cargando) != N0_OK ||
+        c->sv->bateria_historia(c, &h) != N0_OK) {
+        n0_vacio(v, p, "El medidor de batería no contesta.", "Apaga el aparato y vuelve a encenderlo.");
+    } else {
+        const int horas = cargando || !c->sv->bateria_horas ? -1 : c->sv->bateria_horas(c);
+        snprintf(e->bnivel, sizeof(e->bnivel), "%d", pct);
+        if (horas >= 0) queda(e->bdice, sizeof(e->bdice), horas);
+        else snprintf(e->bdice, sizeof(e->bdice), "%s", cargando ? "cargando" : "");
+        // Desde el primer día que se sabe, y nunca menos de uno entero: con una tarde
+        // estirada a todo lo ancho, bajar un 1 % parecería una caída.
+        int f = 0;
+        while (f < N0_NIVELES - 13 && h.niveles[f] == 0) f++;
+        for (int i = f; i < N0_NIVELES; i++)
+            snprintf(e->bpuntos + 2 * (i - f), 3, "%02x", h.niveles[i]);
+        int16_t b = n0_bateria(v, p, e->bnivel, e->bdice, e->bpuntos);
+
+        const int64_t largo = (int64_t)(N0_NIVELES - 1 - f) * N0_NIVELES_S, ini = h.fin_local_s - largo;
+        const int dias = (int)(largo / 86400), cada = dias > 8 ? 3 : dias > 4 ? 2 : 1;
+        int k = 0;
+        for (int64_t d = ini / 86400 + 1; d * 86400 <= h.fin_local_s; d++, k++) {
+            if (k >= (int)(sizeof(e->bdia) / sizeof(e->bdia[0]))) break;
+            int dd, mm;
+            n0_dia_civil((int32_t)d, &dd, &mm);
+            e->bdia[k][0] = 0;
+            if (k % cada == 0) snprintf(e->bdia[k], sizeof(e->bdia[k]), "%d %s", dd, N0_MESES_CORTOS[mm - 1]);
+            n0_bateria_dia(v, b, e->bdia[k], (int16_t)((d * 86400 - ini) * 1000 / largo));
+        }
+        if (h.gasto_dia > 0) {
+            snprintf(e->bgasto, sizeof(e->bgasto), "%d,%d %%", h.gasto_dia / 10, h.gasto_dia % 10);
+            snprintf(e->bdura, sizeof(e->bdura), "%d,%d días", 9000 / h.gasto_dia / 10, 9000 / h.gasto_dia % 10);
+        } else {
+            snprintf(e->bgasto, sizeof(e->bgasto), "midiendo");
+            snprintf(e->bdura, sizeof(e->bdura), "midiendo");
+        }
+        snprintf(e->btension, sizeof(e->btension), "%d mV", mv);
+        n0_bateria_dato(v, b, "Gasto al día", e->bgasto);
+        n0_bateria_dato(v, b, "Del 100 al 10 %", e->bdura);
+        n0_bateria_dato(v, b, "Tensión", e->btension);
+    }
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = (estado_t *)c->estado;
     if (e->wifi) return pintar_wifi(c, v, e);
     if (e->editando) return pintar_editor(c, v, e);
+    if (e->bat) return pintar_bateria(c, v, e);
 
     int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);

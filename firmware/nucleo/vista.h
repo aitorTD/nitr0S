@@ -61,6 +61,10 @@ typedef enum {
     N0_NODO_POMO_BARRA,
     N0_NODO_POMO_CICLO,
     N0_NODO_POMO_GRAFICA,
+    // La batería: el nivel (`a`), qué dice de él (`d`) y la gráfica (`b`, dos cifras
+    // hexadecimales por punto, los bytes de autonomia.h). Dentro, los datos (KV) y las
+    // medianoches (DIA: `a` el rótulo, `pagina` dónde cae, en milésimas).
+    N0_NODO_BATERIA,
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -303,6 +307,11 @@ int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
 // cadenas de esta estructura.
 int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *autor,
                  int16_t pct, const uint8_t *portada);
+
+int16_t n0_bateria(n0_vista_t *v, int16_t padre, const char *nivel, const char *dice,
+                   const char *puntos);
+void n0_bateria_dato(n0_vista_t *v, int16_t bateria, const char *nombre, const char *valor);
+void n0_bateria_dia(n0_vista_t *v, int16_t bateria, const char *rotulo, int16_t milesimas);
 
 // UNA PÁGINA DE LIBRO. `texto` empieza donde empieza la página y trae las marcas
 // de nucleo/lectura.h; `letra` es el tamaño; `menu`, si se ve el menú del lector.

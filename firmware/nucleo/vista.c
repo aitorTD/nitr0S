@@ -429,3 +429,27 @@ const char *n0_vista_err_str(n0_vista_err_t e) {
     }
     return "desconocido";
 }
+
+int16_t n0_bateria(n0_vista_t *v, int16_t padre, const char *nivel, const char *dice,
+                   const char *puntos) {
+    int16_t i = nuevo(v, padre, N0_NODO_BATERIA);
+    if (i < 0) return i;
+    v->nodos[i].a = nivel;
+    v->nodos[i].b = puntos;
+    v->nodos[i].d = dice;
+    return i;
+}
+
+void n0_bateria_dato(n0_vista_t *v, int16_t bateria, const char *nombre, const char *valor) {
+    int16_t i = nuevo(v, bateria, N0_NODO_KV);
+    if (i < 0) return;
+    v->nodos[i].a = nombre;
+    v->nodos[i].b = valor;
+}
+
+void n0_bateria_dia(n0_vista_t *v, int16_t bateria, const char *rotulo, int16_t milesimas) {
+    int16_t i = nuevo(v, bateria, N0_NODO_DIA);
+    if (i < 0) return;
+    v->nodos[i].a = rotulo;
+    v->nodos[i].pagina = milesimas;
+}
