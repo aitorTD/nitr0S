@@ -43,8 +43,18 @@ herramienta no lo es: es código del autor y es MIT.
 `firmware/nucleo/fuente_fuerte.c` sale igual, pero de **Space Grotesk Bold**
 (<https://github.com/floriankarsten/space-grotesk>), también OFL 1.1.
 
+`firmware/nucleo/fuente_lectura.c`, la letra de los libros, la genera
+`herramientas/genlectura.py` a partir de **Literata**
+(<https://github.com/googlefonts/literata>), OFL 1.1.
+
 Hasta el 16-12-2026 salían de **DejaVu Sans**, como marcadores de posición.
 Ya no: la familia del aparato está decidida y es la de la maqueta.
+
+## Abrir imágenes en el aparato
+
+`firmware/esp32/nitr0s/main/terceros/stb_image.h`, versión 2.34, de Sean Barrett
+(<https://github.com/nothings/stb>), dominio público o MIT, a elegir. Está tal cual
+se publicó, con su licencia al final del fichero. Abre las portadas de los libros.
 
 ## Fondo
 
