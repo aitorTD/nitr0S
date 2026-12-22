@@ -26,3 +26,14 @@ se desincroniza cuando se apaga»*. No era una cosa. Eran estas:
   `Cabezadas: n, m por botón, k fallidas`.
 * Lo que gasta el sueño ligero en esta placa **no está medido**. La media hora es
   una elección, no un resultado: es `CABEZADAS_MS` en `nitr0s.c`.
+
+## En el aparato, con el cable puesto
+
+* Dibujar: de unos 180 ms (deducidos del registro de antes) a **14 ms** medidos.
+* El BM8563 contesta, guarda la hora y no se separó del Mac en 37 s. En ese mismo
+  rato la hora que reconstruía ESP-IDF se iba 143 s.
+* La primera vez copió la hora que tenía el aparato, 234 s atrasada. La corrige
+  la primera sincronización con internet.
+* Un refresco cuesta además **45 ms de encender el panel y 78 de apagarlo**, que
+  no estaban en ninguna cuenta. Dejarlo encendido entre pulsaciones seguidas es
+  el siguiente ahorro barato.

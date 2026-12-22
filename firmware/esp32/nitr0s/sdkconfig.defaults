@@ -167,3 +167,9 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # La prueba de memoria escribe y relee los 8 MB en CADA arranque, y encender ya
 # es lento de por sí. Que la PSRAM contesta lo sigue comprobando el arranque.
 CONFIG_SPIRAM_MEMTEST=n
+
+# LA HORA POR RED, SIN ESPERA AL AZAR. Por omisión lwIP espera entre 0 y 5 s antes
+# de preguntar, para que mil aparatos no pregunten a la vez. Aquí se le dan 4 s
+# en total (reloj.c), así que una de cada pocas veces «no contestaba» sin haber
+# llegado a preguntar. Medido el 22-12-2026.
+CONFIG_LWIP_SNTP_STARTUP_DELAY=n
