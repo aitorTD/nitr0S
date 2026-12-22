@@ -68,6 +68,14 @@ char *strchr(const char *s, int c) {
     return c == 0 ? (char *)s : 0;
 }
 
+char *strrchr(const char *s, int c) {
+    const char *u = NULL;
+    for (;; s++) {
+        if (*s == (char)c) u = s;
+        if (!*s) return (char *)u;
+    }
+}
+
 char *strstr(const char *h, const char *n) {
     if (!*n) return (char *)h;
     for (; *h; h++) {

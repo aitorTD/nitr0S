@@ -1,4 +1,5 @@
 #include "almacen.h"
+#include "sinc.h"
 
 #include <string.h>
 
@@ -24,6 +25,10 @@
 #define CAMPO_GRADOS 2
 #define CAMPO_HUMEDAD 3
 #define CAMPO_MEDIDO 4
+// La edición de noticias, una entidad que se reutiliza: qué documento es (lo escribe
+// el servidor) y cuáles se han leído (solo el aparato). Ver servidor/internal/noticias.
+#define TIPO_NOTICIAS 50
+#define CAMPO_LEIDAS 2
 
 // --- De conjunto de datos a tipo de entidad ----------------------------------
 //
@@ -99,6 +104,9 @@ static ds_t tipo_de_ds(uint32_t ds) {
         case 1004u:
             return (ds_t){TIPO_BANCO, CAMPO_NOMBRE, CAMPO_HASH, SEC_PUNTERO,
                           CAMPO_CATEGORIA, "psicologia", true};
+        case 1005u:
+            // El «texto» es el hash: no es para pintarlo.
+            return (ds_t){TIPO_NOTICIAS, CAMPO_HASH, CAMPO_HASH, SEC_PUNTERO, 0, NULL, true};
         default:
             return (ds_t){0, 0, 0, SEC_NINGUNO, 0, NULL, false};  // 0 no es un tipo válido
     }
@@ -422,6 +430,40 @@ size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
     return validos;
 }
 
+size_t n0_almacen_compactar(const n0_almacen_t *a, uint8_t *log, size_t n) {
+    // Si la fusión se quedó sin sitio no sabe quién ha ganado, y tirar lo que ella
+    // no recuerda sería perder datos de verdad.
+    if (!a || !log || a->fus.desbordado) return n;
+    const uint64_t tope = n0_sinc_tope_lamport(log, n);
+    static n0_op_t op;
+    size_t off = 0, w = 0;
+    while (off < n) {
+        size_t k = 0;
+        n0_dec_t d = n0_op_decodificar(log + off, n - off, &op, &k);
+        if (d != N0_DEC_OK && d != N0_DEC_SCHEMA) break;
+        bool queda = true;
+        // Se quedan siempre: lo que no se entiende, lo propio (de ahí salen los
+        // contadores del aparato) y la última, que es la marca de por dónde va el
+        // flujo del servidor.
+        if (d == N0_DEC_OK && op.autor != a->device_id && op.lamport != tope) {
+            const n0_ent_t *e = n0_fusion_entidad(&a->fus, op.entidad);
+            if (e && op.kind == N0_OP_CREAR) {
+                queda = e->crear_autor == op.autor && e->crear_lamport == op.lamport;
+            } else if (e) {
+                const n0_campo_t *c =
+                    n0_ent_campo(e, op.kind == N0_OP_BORRAR ? N0_CAMPO_BORRADO : op.campo);
+                queda = !c || (c->autor == op.autor && c->lamport == op.lamport);
+            }
+        }
+        if (queda) {
+            memmove(log + w, log + off, k);
+            w += k;
+        }
+        off += k;
+    }
+    return w;
+}
+
 // --- La tabla de servicios ---------------------------------------------------
 
 typedef struct {
@@ -586,6 +628,31 @@ static n0_err_t sv_texto_fijar(n0_ctx_t *c, uint32_t ds, n0_id_t id, const char 
     return n0_almacen_fijar(g_al, e, d.tipo, d.principal, texto, (uint16_t)n);
 }
 
+static n0_err_t sv_noticias_leidas(n0_ctx_t *c, uint32_t *ids, int *n, bool poner) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al || !ids || !n) return N0_ERR_ESTADO;
+    const n0_ent_t *e = NULL;
+    for (int i = 0; i < g_al->fus.n && !e; i++)
+        if (g_al->fus.ents[i].tipo == TIPO_NOTICIAS && !n0_ent_borrada(&g_al->fus, &g_al->fus.ents[i]))
+            e = &g_al->fus.ents[i];
+    if (!e) return N0_ERR_NO_ENCONTRADO;
+    // Cuatro bytes por id, en orden de red, que es como los lee el servidor.
+    if (!poner) {
+        uint16_t nb = 0;
+        const uint8_t *v = n0_ent_valor(&g_al->fus, e, CAMPO_LEIDAS, &nb);
+        int k = 0;
+        for (; v && k < *n && (k + 1) * 4 <= nb; k++, v += 4)
+            ids[k] = (uint32_t)v[0] << 24 | (uint32_t)v[1] << 16 | (uint32_t)v[2] << 8 | v[3];
+        *n = k;
+        return N0_OK;
+    }
+    uint8_t b[64 * 4];
+    if (*n < 0 || *n > 64) return N0_ERR_ARG;
+    for (int k = 0; k < *n; k++)
+        for (int j = 0; j < 4; j++) b[k * 4 + j] = (uint8_t)(ids[k] >> (24 - 8 * j));
+    return n0_almacen_fijar(g_al, e->id, TIPO_NOTICIAS, CAMPO_LEIDAS, b, (uint16_t)(*n * 4));
+}
+
 static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
     if (!(c->capacidades & N0_CAP_SYNC_STATUS)) return N0_ERR_SIN_CAP;
     *out = N0_SYNC_PENDIENTE;
@@ -605,6 +672,7 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .marcar = sv_marcar,
     .crear = sv_crear,
     .texto_fijar = sv_texto_fijar,
+    .noticias_leidas = sv_noticias_leidas,
     .sync_estado = sv_sync_estado,
     .sync_forzar = NULL,
     .bateria = NULL,

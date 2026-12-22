@@ -363,9 +363,56 @@ static const char BANCO_FALSO[] =
     "\"Respuesta operante\",\"Respuesta de orientación\"],\"correcta\":1}"
     "]}";
 
+// Una edición de noticias de mentira, compuesta como la compone el servidor
+// (servidor/internal/noticias, Componer). Los titulares son de tres largos distintos,
+// que es lo que hay que mirar en la lista.
+static const struct { const char *titular, *detalle, *cuerpo; } NOTICIAS[] = {
+    {"El Ayuntamiento amplía el horario de las bibliotecas durante los exámenes de enero",
+     "Granada Hoy · 22 dic",
+     "Las bibliotecas municipales abrirán hasta la medianoche entre el 7 de enero y el 4 de "
+     "febrero, según ha anunciado esta mañana el área de Cultura.\n"
+     "La medida afecta a las seis salas con más de cien plazas. Las demás mantienen su horario, "
+     "aunque abrirán también los domingos por la mañana.\n"
+     "\x01Quién puede entrar\n"
+     "No hará falta carné hasta las nueve de la noche. A partir de esa hora se pedirá el de "
+     "usuario, que se saca en el mostrador en el momento y es gratuito.\n"
+     "El año pasado la ampliación duró dos semanas y, según los datos del propio Ayuntamiento, "
+     "la ocupación media de madrugada fue del setenta por ciento. Las asociaciones de "
+     "estudiantes llevaban desde octubre pidiendo que se repitiera y durase más.\n"
+     "• La sala de la Chana abre todos los días.\n"
+     "• La del Zaidín cierra los viernes a las ocho.\n"
+     "Quedan fuera los días 24, 25 y 31 de diciembre, 1 y 6 de enero, en los que no abrirá "
+     "ninguna. El calendario completo está en la puerta de cada biblioteca."},
+    {"Nieva por encima de mil metros", "AEMET · 22 dic",
+     "La cota baja esta noche y sube mañana a mediodía. Conviene llevar cadenas por la A-44."},
+    {"Convocadas 1.200 plazas de técnico auxiliar de informática en la oferta de empleo público",
+     "BOE · 22 dic", "El plazo de instancias es de veinte días hábiles."},
+    {"La Alhambra bate su récord de visitas", "El País · 21 dic", "Van 2,7 millones este año."},
+    {"El precio de la luz cae un 12 % en diciembre", "21 dic", "Es el mes más barato del año."},
+    {"Abre la nueva línea de autobús entre el centro y el campus de la Salud", "Ideal · 21 dic",
+     "Pasa cada diez minutos."},
+};
+
+static const char *edicion_falsa(size_t *n) {
+    static char doc[8192];
+    size_t w = (size_t)snprintf(doc, sizeof(doc), "nitr0s-noticias 1\n");
+    for (size_t i = 0; i < sizeof(NOTICIAS) / sizeof(NOTICIAS[0]); i++) {
+        const char *t = NOTICIAS[i].titular, *d = NOTICIAS[i].detalle, *k = NOTICIAS[i].cuerpo;
+        w += (size_t)snprintf(doc + w, sizeof(doc) - w, "%zu %zu %zu %zu\n%s%s\x01%s\n%s\n%s\n",
+                              i + 1, strlen(t), strlen(d), strlen(t) + strlen(d) + strlen(k) + 3,
+                              t, d, t, d, k);
+    }
+    *n = w;
+    return doc;
+}
+
 static n0_err_t banco_bytes(n0_ctx_t *c, const char *hash64, const char **datos, size_t *n) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
-    if (!hash64 || !hash64[0] || !datos) return N0_ERR_ARG;
+    if (!hash64 || !hash64[0] || !datos || !n) return N0_ERR_ARG;
+    if (hash64[0] == '5') {  // el hash que el guion le pone a la edición
+        *datos = edicion_falsa(n);
+        return N0_OK;
+    }
     *datos = BANCO_FALSO;
     if (n) *n = sizeof(BANCO_FALSO) - 1;
     return N0_OK;

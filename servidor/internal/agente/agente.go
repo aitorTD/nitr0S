@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
+	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 )
@@ -59,8 +60,9 @@ type Config struct {
 }
 
 type Servidor struct {
-	db  *store.DB
-	cfg Config
+	db       *store.DB
+	cfg      Config
+	noticias *noticias.Servicio
 }
 
 func New(db *store.DB, cfg Config) *Servidor {
@@ -70,7 +72,8 @@ func New(db *store.DB, cfg Config) *Servidor {
 	if cfg.ServerID == 0 {
 		cfg.ServerID = 1
 	}
-	return &Servidor{db: db, cfg: cfg}
+	return &Servidor{db: db, cfg: cfg,
+		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}
 }
 
 // Enrutador es lo único que hace falta para montar las rutas: un sitio donde
@@ -100,6 +103,7 @@ func (s *Servidor) Rutas(mux Enrutador) {
 	// Los bancos van aparte: son clase C1 y no se fusionan, así que no
 	// encajan en el CRUD de los demás.
 	s.rutasBancos(mux)
+	s.rutasNoticias(mux)
 }
 
 // --- Entrada ------------------------------------------------------------------
@@ -231,7 +235,7 @@ var tablaRutas = func() []entradaRuta {
 		entradaRuta{"GET    /v1/agente/bancos", store.AmbitoLeer},
 		entradaRuta{"POST   /v1/agente/bancos", store.AmbitoEscribir},
 	)
-	return t
+	return append(t, tablaNoticias...)
 }()
 
 // deRuta saca el recurso de la URL. Las rutas se montan desde la misma tabla,

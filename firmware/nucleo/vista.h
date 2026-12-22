@@ -71,6 +71,7 @@ typedef enum {
 typedef enum {
     N0_LISTA_ABRE = 0,   // elegir una fila lleva a otra pantalla
     N0_LISTA_MARCA,      // elegir una fila cambia su estado sin ir a ningún sitio
+    N0_LISTA_TITULARES,  // tarjetas altas: el texto entero y su detalle debajo
 } n0_lista_modo_t;
 
 // Acciones semánticas. Una app nunca ve un código de botón: el número y la

@@ -221,6 +221,14 @@ int guion_ejecutar(const char *dir) {
                              (uint16_t)strlen(BANCOS[i].hash));
         }
     }
+    // La edición de noticias (tipo 50, campo 1 su hash), con una ya leída.
+    {
+        static const char H[] = "5555555555555555555555555555555555555555555555555555555555555555";
+        static const uint8_t LEIDAS[] = {0, 0, 0, 4};
+        n0_entidad_t e = n0_almacen_crear(&g_almacen, 50);
+        n0_almacen_fijar(&g_almacen, e, 50, 1, H, 64);
+        n0_almacen_fijar(&g_almacen, e, 50, 2, LEIDAS, 4);
+    }
     // El simulador corre en un ordenador con reloj y con husos, así que SÍ
     // puede escribir la hora. El aparato todavía no, y por eso esto se instala
     // desde la plataforma y no vive dentro del almacén.
@@ -304,6 +312,12 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "39c-libros-letra"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "39d-libros-listo"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "40-libros-cierra"},
+        {NULL, 0, 0, 1, 0, "41-inicio"},
+        {"noticias", 0, 0, 0, 0, "42-noticias-titulares"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "43-noticias-leyendo"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "44-noticias-ultima"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "45-noticias-acabada"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "46-noticias-pagina-2"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 

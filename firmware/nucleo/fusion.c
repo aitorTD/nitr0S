@@ -59,6 +59,52 @@ static n0_ent_t *buscar_o_crear(n0_fusion_t *f, n0_entidad_t id, uint16_t tipo) 
     return e;
 }
 
+// recoger junta los valores que siguen vivos y suelta los demás.
+//
+// Sin esto los valores que ya nadie apunta se quedaban para siempre, y un campo que
+// se reescribe a diario —el tiempo, la edición de noticias— llenaba el almacén y
+// dejaba fuera lo siguiente que llegara, fuera lo que fuera.
+//
+// Dos campos pueden compartir bytes, o solaparse, porque guardar_valor reutiliza lo
+// que encuentra. Por eso se mueven tramos fundidos y no campos sueltos.
+static void recoger(n0_fusion_t *f) {
+    size_t w = 0, desde = 0;
+    for (;;) {
+        // El tramo vivo más bajo que empieza en `desde` o después.
+        size_t ini = SIZE_MAX, fin = 0;
+        for (bool crece = true; crece;) {
+            crece = false;
+            for (int i = 0; i < f->n; i++)
+                for (int j = 0; j < f->ents[i].n_campos; j++) {
+                    const n0_campo_t *c = &f->ents[i].campos[j];
+                    if (c->n_valor == 0 || c->off_valor < desde) continue;
+                    size_t a = c->off_valor, b = a + c->n_valor;
+                    if (a < ini) {
+                        ini = a;
+                        fin = b;
+                        crece = true;
+                    } else if (a <= fin && b > fin) {
+                        fin = b;
+                        crece = true;
+                    }
+                }
+        }
+        if (ini == SIZE_MAX) break;
+        memmove(f->valores + w, f->valores + ini, fin - ini);
+        // Los que ya se movieron quedan por debajo de `w`, y `w` nunca pasa de `ini`:
+        // no se pueden confundir con los de este tramo.
+        for (int i = 0; i < f->n; i++)
+            for (int j = 0; j < f->ents[i].n_campos; j++) {
+                n0_campo_t *c = &f->ents[i].campos[j];
+                if (c->n_valor && c->off_valor >= ini && c->off_valor < fin && c->off_valor >= desde)
+                    c->off_valor = (uint32_t)(c->off_valor - ini + w);
+            }
+        w += fin - ini;
+        desde = fin;
+    }
+    f->val_n = w;
+}
+
 // guardar_valor añade al almacén. Si el mismo valor ya está, lo reutiliza: una
 // lista en la que se marca y desmarca repite muchas veces los mismos bytes.
 static bool guardar_valor(n0_fusion_t *f, const uint8_t *v, uint16_t n, uint32_t *off) {
@@ -74,6 +120,7 @@ static bool guardar_valor(n0_fusion_t *f, const uint8_t *v, uint16_t n, uint32_t
             }
         }
     }
+    if (f->val_n + n > f->val_cap) recoger(f);
     if (f->val_n + n > f->val_cap) {
         f->desbordado = true;
         return false;

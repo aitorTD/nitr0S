@@ -8,7 +8,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 1 | **Test** | birrete | Existe (`apps/tests.c`), con dos puertas: Test TAI y Test Psicología |
 | 2 | **Compra** | carrito | Existe (`apps/listas.c`, id `listas`) |
 | 3 | **Tareas** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
-| 4 | **Noticias** | periódico | Prevista |
+| 4 | **Noticias** | periódico | Existe (`apps/noticias.c`, id `noticias`) |
 | 5 | **Horario** | calendario | Prevista |
 | 6 | **Clima** | sol tras nube | Prevista |
 | 7 | **Ajustes** | controles | Existe (`apps/estado.c`, id `estado`) |

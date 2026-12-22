@@ -17,6 +17,10 @@ int n0_apps_n(void);
 // Carga todas en el lanzador, en el orden del diseño, con su arena.
 // Devuelve cuántas quedaron cargadas: si alguna no cabe, las demás siguen,
 // porque un fallo de una app nunca puede dejar el aparato sin pantalla.
+// Solo con N0_ARENAS_DE_FUERA: de dónde sale la memoria de las apps grandes. Antes
+// de registrarlas.
+void n0_apps_arenas(void *(*pedir)(size_t));
+
 int n0_registrar_apps(n0_lanzador_t *l);
 
 // Le dice a la app activa cuántas filas caben en la pantalla, si es de las que

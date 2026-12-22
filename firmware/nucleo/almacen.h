@@ -127,6 +127,14 @@ int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendie
 // guarda y el almacén se comporta como siempre.
 void n0_almacen_al_recibir(void (*f)(const uint8_t *log, size_t n));
 
+// Quita de un registro RECIBIDO las operaciones que ya perdieron contra otra: el
+// parte del tiempo de ayer, la edición de noticias de anteayer. En el mismo sitio, y
+// devuelve lo que ocupa ahora. Volver a aplicarlo da el mismo estado.
+//
+// `a` tiene que haberlo aplicado ya. Con el registro de SALIDA no vale: el servidor
+// lleva la cuenta de lo suyo, pero el aparato apunta lo enviado en bytes.
+size_t n0_almacen_compactar(const n0_almacen_t *a, uint8_t *log, size_t n);
+
 // La tabla de servicios que el lanzador entrega a las apps.
 extern const n0_servicios_t N0_SERVICIOS_ALMACEN;
 

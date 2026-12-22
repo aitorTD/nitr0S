@@ -2,6 +2,7 @@
 #include "contenido.h"
 
 #include <stdio.h>
+#include <dirent.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -18,10 +19,11 @@ static const char *ETQ = "contenido";
 
 #define CACHE_DIR TARJETA_RAIZ "/nitr0s/cache"
 
-// Los dos conjuntos de bancos del almacén: TAI y Psicología. Se recorren los
-// dos y no uno, porque bajar solo el de la pantalla en la que se está obligaría
-// a sincronizar dos veces para tener las dos asignaturas al día.
-static const uint32_t DS_BANCOS[] = {1003u, 1004u};
+// Todo lo que se baja por hash: los bancos de TAI, los de Psicología y la edición de
+// noticias. Se recorren todos, y no solo el de la pantalla en la que se está, para que
+// una sincronización lo deje todo al día.
+static const uint32_t DS_CONTENIDO[] = {1003u, 1004u, 1005u};
+#define N_DS (sizeof(DS_CONTENIDO) / sizeof(DS_CONTENIDO[0]))
 
 static bool g_hay_cache;
 static char *g_buf;          // PSRAM, CONTENIDO_MAX; compartido, ver abajo
@@ -53,7 +55,8 @@ static bool hash_valido(const char *h) {
 }
 
 static void ruta_de(const char *h, char *out, size_t cap) {
-    snprintf(out, cap, "%s/%s", CACHE_DIR, h);
+    // Un hash y nada más largo: quien llama ya lo ha comprobado, y aquí consta.
+    snprintf(out, cap, "%s/%.64s", CACHE_DIR, h);
 }
 
 // El resumen de lo que hay en el buffer, en hexadecimal, para compararlo con el
@@ -143,7 +146,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
     FILE *f = fopen(ruta, "rb");
     if (!f) {
         ESP_LOGW(ETQ, "%s no está en la cache", hash64);
-        porque("este banco aún no se ha bajado: sincroniza");
+        porque("Aún no se ha bajado. Sincroniza.");
         g_cargado[0] = 0;
         return NULL;
     }
@@ -233,40 +236,87 @@ static bool bajar_uno(const char *h) {
     return true;
 }
 
+// Un ctx de usar y tirar: los servicios del almacén hablan con el almacén activo, no
+// con uno que venga por aquí, así que esto es solo la forma de la llamada. Sin arena
+// porque no se reserva nada.
+static n0_ctx_t g_ctx = {"contenido", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0};
+
+// ¿Lo apunta alguien?
+static bool vigente(const char *h) {
+    bool si = false;
+    for (size_t d = 0; d < N_DS && !si; d++) {
+        void *it = NULL;
+        // Si no se puede mirar, se da por vigente: borrar de más es lo caro.
+        if (N0_SERVICIOS_ALMACEN.lista_abrir(&g_ctx, DS_CONTENIDO[d], &it) != N0_OK) return true;
+        const char *texto, *hash;
+        n0_id_t id;
+        uint8_t marca;
+        while (!si && N0_SERVICIOS_ALMACEN.lista_siguiente(&g_ctx, it, &texto, &hash, &id, &marca) == N0_OK)
+            si = hash && strcmp(hash, h) == 0;
+        N0_SERVICIOS_ALMACEN.lista_cerrar(&g_ctx, it);
+    }
+    return si;
+}
+
+// Tira de la cache los contenidos que ya no apunta nadie. Una edición de noticias al
+// día son otras tantas que no se van a volver a abrir. Solo se mira lo que tiene
+// nombre de hash: en la misma carpeta están los libros convertidos.
+static void limpiar(void) {
+    DIR *d = opendir(CACHE_DIR);
+    if (!d) return;
+    int quitados = 0;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        if (!hash_valido(de->d_name) || vigente(de->d_name)) continue;
+        char ruta[160];
+        ruta_de(de->d_name, ruta, sizeof(ruta));
+        if (remove(ruta) == 0) quitados++;
+    }
+    closedir(d);
+    if (quitados > 0) ESP_LOGI(ETQ, "%d contenido(s) viejos fuera de la cache", quitados);
+}
+
 int contenido_bajar_pendientes(void) {
     if (!g_hay_cache) return 0;
-    // Un ctx de usar y tirar: los servicios del almacén hablan con el almacén
-    // activo, no con uno que venga por aquí, así que esto es solo la forma de
-    // la llamada. Sin arena porque no se reserva nada.
-    n0_ctx_t ctx = {"contenido", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0};
     int bajados = 0;
-    for (size_t d = 0; d < sizeof(DS_BANCOS) / sizeof(DS_BANCOS[0]); d++) {
+    bool todo = true;  // ¿ha bajado todo lo que se apunta?
+    for (size_t d = 0; d < N_DS; d++) {
         void *it = NULL;
-        if (N0_SERVICIOS_ALMACEN.lista_abrir(&ctx, DS_BANCOS[d], &it) != N0_OK) continue;
+        if (N0_SERVICIOS_ALMACEN.lista_abrir(&g_ctx, DS_CONTENIDO[d], &it) != N0_OK) {
+            todo = false;
+            continue;
+        }
         for (;;) {
             const char *texto = NULL, *hash = NULL;
             n0_id_t id = {0, 0};
             uint8_t marca = 0;
-            if (N0_SERVICIOS_ALMACEN.lista_siguiente(&ctx, it, &texto, &hash, &id, &marca) !=
+            if (N0_SERVICIOS_ALMACEN.lista_siguiente(&g_ctx, it, &texto, &hash, &id, &marca) !=
                 N0_OK)
                 break;
             if (!hash || !hash_valido(hash)) {
-                // Un banco apuntado con un hash que no lo es se queda fuera y
-                // se dice: es un fallo del lado del servidor y callarlo haría
-                // que la pantalla enseñase una fila que no se puede abrir.
-                ESP_LOGW(ETQ, "un banco del conjunto %u viene sin hash válido",
-                         (unsigned)DS_BANCOS[d]);
+                // Un contenido apuntado con un hash que no lo es se queda fuera y se
+                // dice: es un fallo del lado del servidor y callarlo haría que la
+                // pantalla enseñase una fila que no se puede abrir.
+                ESP_LOGW(ETQ, "un contenido del conjunto %u viene sin hash válido",
+                         (unsigned)DS_CONTENIDO[d]);
+                todo = false;
                 continue;
             }
             if (esta_en_cache(hash)) continue;
             if (bajar_uno(hash)) bajados++;
+            else todo = false;
         }
-        N0_SERVICIOS_ALMACEN.lista_cerrar(&ctx, it);
+        N0_SERVICIOS_ALMACEN.lista_cerrar(&g_ctx, it);
     }
-    // El buffer queda con lo último que se bajó, que no es lo que nadie va a
-    // abrir. Se marca como vacío para que contenido_abrir() no se crea que ya
-    // lo tiene cargado.
+    if (bajados > 0) {
+        // El buffer queda con lo último que se bajó, que no es lo que nadie va a
+        // abrir. Se marca como vacío para que contenido_abrir() no se crea que ya
+        // lo tiene cargado.
+        ESP_LOGI(ETQ, "%d contenido(s) nuevos en la cache", bajados);
+        // Se limpia solo si ha ido todo bien: con algo a medias, lo viejo es lo
+        // único que hay para leer.
+        if (todo) limpiar();
+    }
     g_cargado[0] = 0;
-    if (bajados > 0) ESP_LOGI(ETQ, "%d banco(s) nuevos en la cache", bajados);
     return bajados;
 }

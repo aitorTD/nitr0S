@@ -21,7 +21,7 @@ func TestPasoMueveLasOpsDeAgenteALaCadenaDelServidor(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido} {
+	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias} {
 		if _, err := h.Exec(s); err != nil {
 			t.Fatal(err)
 		}

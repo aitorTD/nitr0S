@@ -7,8 +7,8 @@
 //   Test         Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
 //
-// Cuatro existen —Test, Compra, Tareas y Ajustes, que es la app de
-// estado y diagnóstico—. Las otras cuatro son apps PREVISTAS: se abren, dicen
+// Cinco existen —Test, Compra, Tareas, Noticias y Ajustes, que es la app de
+// estado y diagnóstico—. Las otras tres son apps PREVISTAS: se abren, dicen
 // qué van a ser y dicen que todavía no están. Cuando una se escriba, lo único
 // que hay que tocar es su línea de aquí: ni la pantalla de inicio, ni el
 // icono, ni el orden. Tareas acaba de hacer ese camino y fue exactamente eso,
@@ -38,8 +38,22 @@ static char arena_estado[ARENA_APP];
 // fichas de los libros 3,6 y el trozo de texto otros 3. Es la app más cara del
 // aparato y se ve aquí, que es donde hay que verlo.
 #define ARENA_LIBROS 16384
-static char arena_libros[ARENA_LIBROS];
-static char arena_prevista[4][ARENA_PREVISTA];
+// Una página de texto, la de titulares que se ve y el índice de los cuarenta.
+#define ARENA_NOTICIAS 8192
+
+// Estas dos juntas son 24 KB. En el aparato las pone la plataforma en la PSRAM: en la
+// RAM interna le quitan sitio a la radio y al TLS, y con la segunda ya ni enlazaba.
+#ifdef N0_ARENAS_DE_FUERA
+static char *arena_libros, *arena_noticias;
+void n0_apps_arenas(void *(*pedir)(size_t)) {
+    // Si no hay sitio la app no se carga, y el lanzador lo dice.
+    arena_libros = pedir(ARENA_LIBROS);
+    arena_noticias = pedir(ARENA_NOTICIAS);
+}
+#else
+static char arena_libros[ARENA_LIBROS], arena_noticias[ARENA_NOTICIAS];
+#endif
+static char arena_prevista[3][ARENA_PREVISTA];
 
 typedef struct {
     const n0_app_t *app;
@@ -52,13 +66,13 @@ static entrada_t tabla(int i) {
         case 0: return (entrada_t){&n0_app_tests, arena_tests, ARENA_APP};
         case 1: return (entrada_t){&n0_app_listas, arena_listas, ARENA_APP};
         case 2: return (entrada_t){&n0_app_tareas, arena_tareas, ARENA_APP};
-        case 3: return (entrada_t){&n0_app_noticias, arena_prevista[0], ARENA_PREVISTA};
-        case 4: return (entrada_t){&n0_app_horario, arena_prevista[1], ARENA_PREVISTA};
-        case 5: return (entrada_t){&n0_app_clima, arena_prevista[2], ARENA_PREVISTA};
+        case 3: return (entrada_t){&n0_app_noticias, arena_noticias, ARENA_NOTICIAS};
+        case 4: return (entrada_t){&n0_app_horario, arena_prevista[0], ARENA_PREVISTA};
+        case 5: return (entrada_t){&n0_app_clima, arena_prevista[1], ARENA_PREVISTA};
         // Ajustes NO es una prevista: es la app de estado y diagnóstico, que
         // ya existía y que enseña justo lo que se busca en unos ajustes.
         case 6: return (entrada_t){&n0_app_estado, arena_estado, ARENA_APP};
-        case 7: return (entrada_t){&n0_app_pomodoro, arena_prevista[3], ARENA_PREVISTA};
+        case 7: return (entrada_t){&n0_app_pomodoro, arena_prevista[2], ARENA_PREVISTA};
         // La novena, y la que estrena la tercera fila de la rejilla. Va al
         // final y no en medio porque el orden de esta tabla es el orden de la
         // pantalla de inicio, y mover una app de sitio le cambia el botón a
@@ -75,6 +89,7 @@ int n0_registrar_apps(n0_lanzador_t *l) {
     int cargadas = 0;
     for (int i = 0; i < N_APPS; i++) {
         entrada_t e = tabla(i);
+        if (!e.arena) continue;
         if (n0_cargar(l, e.app, e.arena, e.arena_n) == N0_CARGA_OK) cargadas++;
     }
     return cargadas;
@@ -90,16 +105,17 @@ void n0_tareas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_estado_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tests_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_libros_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
+void n0_noticias_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 
-// La app de libros no quiere un número de filas: quiere el RECTÁNGULO, porque
-// lo que pagina es texto corrido y la cuenta depende del ancho y de la fuente.
+// Libros y Noticias no quieren un número de filas: quieren el RECTÁNGULO, porque
+// lo que paginan es texto corrido y la cuenta depende del ancho y de la fuente.
 // Pedirlo aparte es más honrado que colarlo en «filas por página», que es otra
 // cosa.
 void n0_apps_fijar_caja(n0_lanzador_t *l, const n0_maqueta_t *m, int16_t ancho, int16_t alto) {
     int a = n0_activa(l);
     if (a < 0) return;
-    if (l->apps[a].app != &n0_app_libros) return;
-    n0_libros_fijar_caja(&l->ctx[a], m, ancho, alto);
+    if (l->apps[a].app == &n0_app_libros) n0_libros_fijar_caja(&l->ctx[a], m, ancho, alto);
+    if (l->apps[a].app == &n0_app_noticias) n0_noticias_fijar_caja(&l->ctx[a], m, ancho, alto);
 }
 
 void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {

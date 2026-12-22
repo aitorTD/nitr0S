@@ -422,9 +422,15 @@ typedef struct {
     // vez de dejar a alguien esperando doce segundos a que haya IP con una
     // pregunta delante. Lo que falte se baja en la sincronización siguiente.
     //
+    // Las NOTICIAS van por aquí también: su edición es otro contenido con su hash.
+    //
     // Puede no existir: en el navegador no hay tarjeta. Una app que lo trata
     // como opcional funciona en las tres plataformas.
     n0_err_t (*banco_bytes)(n0_ctx_t *, const char *hash64, const char **datos, size_t *n);
+    // Las noticias leídas, por su id. Con `poner` a false deja en `ids` hasta `*n` y
+    // en `*n` cuántas; con true guarda esas y ninguna más. La edición la publica el
+    // servidor y esto lo escribe solo el aparato, cada cosa en su campo.
+    n0_err_t (*noticias_leidas)(n0_ctx_t *, uint32_t *ids, int *n, bool poner);
     // Por qué no están, para poder decirlo en la pantalla. Nunca NULL cuando
     // el servicio existe.
     const char *(*banco_por_que)(n0_ctx_t *);

@@ -32,6 +32,9 @@ type Apunte struct {
 	Borrado  bool   // el agente que lo escribió ya no está dado de alta
 }
 
+// tipoNoticias es noticias.Tipo; ese paquete usa este, así que no se puede importar.
+const tipoNoticias = 50
+
 // Auditoria devuelve lo último que han escrito los agentes, lo más nuevo
 // primero. Si authorID es 0, son todos.
 func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
@@ -51,7 +54,7 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 	// sus operaciones siguen en el registro —son hechos— y devolver «nada» las
 	// escondería justo cuando más falta hace verlas.
 
-	q := `SELECT author_id,lamport,wall_clock,kind,entity_creator,entity_seq,field_id,value
+	q := `SELECT author_id,lamport,wall_clock,kind,entity_creator,entity_seq,field_id,value,entity_type
 	      FROM ops WHERE author_kind=?`
 	args := []any{int(opfmt.AuthorAgent)}
 	if authorID != 0 {
@@ -72,10 +75,10 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 		var (
 			autor, lam, creador, seq uint64
 			wall                     int64
-			kind, field              int
+			kind, field, tipo        int
 			valor                    []byte
 		)
-		if err := rows.Scan(&autor, &lam, &wall, &kind, &creador, &seq, &field, &valor); err != nil {
+		if err := rows.Scan(&autor, &lam, &wall, &kind, &creador, &seq, &field, &valor, &tipo); err != nil {
 			return nil, err
 		}
 		nombre, dadoDeAlta := nombres[autor]
@@ -87,7 +90,10 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 			Clave:  claveDe(creador, seq),
 			Accion: accionDe(opfmt.OpKind(kind), uint16(field), valor),
 		}
-		if opfmt.OpKind(kind) == opfmt.OpSetField && field == 1 {
+		if tipo == tipoNoticias {
+			// El valor es el hash de la edición, que no le dice nada a nadie.
+			ap.Accion = "cambió las noticias"
+		} else if opfmt.OpKind(kind) == opfmt.OpSetField && field == 1 {
 			ap.Valor = string(valor)
 		}
 		ap.Perdio, ap.GanoOtro = d.perdio(creador, seq, uint16(field), autor, valor)

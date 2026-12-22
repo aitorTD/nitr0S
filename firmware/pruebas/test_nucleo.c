@@ -1,6 +1,7 @@
 // Pruebas del núcleo. Sin marco de pruebas: una función por propiedad y un
 // contador, que en C es más honesto que arrastrar una dependencia.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../nucleo/lectura.h"
@@ -16,6 +17,7 @@
 #include "../nucleo/iconos.h"
 #include "../nucleo/teclado.h"
 #include "../nucleo/banco.h"
+#include "../nucleo/edicion.h"
 
 static int fallos = 0;
 static int hechas = 0;
@@ -1985,6 +1987,195 @@ static void poner_banco(n0_almacen_t *al, const char *nombre, const char *catego
     n0_almacen_fijar(al, e, 20, 1, hash, (uint16_t)strlen(hash));
 }
 
+// --- Noticias ------------------------------------------------------------------
+
+static char g_edicion[4096];
+static size_t g_edicion_n;
+
+static void edicion_empezar(void) {
+    g_edicion_n = (size_t)snprintf(g_edicion, sizeof(g_edicion), "nitr0s-noticias 1\n");
+}
+
+static void edicion_poner(unsigned id, const char *t, const char *d, const char *x) {
+    g_edicion_n += (size_t)snprintf(g_edicion + g_edicion_n, sizeof(g_edicion) - g_edicion_n,
+                                    "%u %zu %zu %zu\n%s%s%s\n", id, strlen(t), strlen(d), strlen(x),
+                                    t, d, x);
+}
+
+static n0_err_t edicion_bytes(n0_ctx_t *c, const char *hash64, const char **datos, size_t *n) {
+    (void)c;
+    if (!hash64 || hash64[0] != 'e') return N0_ERR_NO_ENCONTRADO;
+    *datos = g_edicion;
+    *n = g_edicion_n;
+    return N0_OK;
+}
+
+static void test_edicion(void) {
+    n0_noticia_t ns[4];
+    edicion_empezar();
+    COMPRUEBA(n0_edicion_leer(g_edicion, g_edicion_n, ns, 4) == 0, "una edición vacía es cero noticias");
+    edicion_poner(7, "Uno", "hoy", "a\n9 9 9 9\nb");
+    edicion_poner(8, "Dos", "ayer", "c");
+    COMPRUEBA(n0_edicion_leer(g_edicion, g_edicion_n, ns, 4) == 2, "tenían que ser dos");
+    COMPRUEBA(ns[1].id == 8 && ns[1].n_texto == 1 && g_edicion[ns[1].texto] == 'c',
+              "la segunda no cae en su sitio");
+    COMPRUEBA(n0_edicion_leer(g_edicion, g_edicion_n, ns, 1) == 1, "el tope se respeta");
+    // Cortada por donde sea —menos justo entre dos noticias, que es una edición más
+    // corta y bien hecha— no se entiende, y nunca se lee fuera.
+    size_t entre = ns[0].texto + ns[0].n_texto + 1;
+    for (size_t k = 0; k < g_edicion_n; k++) {
+        char *copia = malloc(k ? k : 1);
+        memcpy(copia, g_edicion, k);
+        int r = n0_edicion_leer(copia, k, ns, 4);
+        COMPRUEBA(r == (k == 18 ? 0 : k == entre ? 1 : -1), "cortada a %zu dio %d", k, r);
+        free(copia);
+    }
+    static const char *const MALAS[] = {"nitr0s-noticias 2\n", "nitr0s-noticias 1\n1 1 1\n",
+                                        "nitr0s-noticias 1\n1 1 1 4294967295\nabc\n",
+                                        "nitr0s-noticias 1\n1 1 1 99999999999999999999\nabc\n",
+                                        "nitr0s-noticias 1\n1 1 1 1\nabcd\n"};
+    for (size_t i = 0; i < sizeof(MALAS) / sizeof(MALAS[0]); i++)
+        COMPRUEBA(n0_edicion_leer(MALAS[i], strlen(MALAS[i]), ns, 4) == -1, "la mala %zu ha colado", i);
+}
+
+static void test_noticias_se_leen_y_se_marcan(void) {
+    static uint8_t log[16384], valores[16384];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+    static char largo[2600];
+    snprintf(largo, sizeof(largo), "\x01Larga\nhoy\n");
+    while (strlen(largo) < 2300) strcat(largo, "Esto es una frase que ocupa sitio. ");
+    edicion_empezar();
+    edicion_poner(1, "Larga", "hoy", largo);
+    edicion_poner(2, "Corta", "hoy", "\x01Corta\nhoy\nNada.");
+    edicion_poner(3, "Otra", "ayer", "\x01Otra\nayer\nNada.");
+
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.banco_bytes = edicion_bytes;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+
+    // Sin edición: se dice, y no es un error.
+    COMPRUEBA(n0_abrir(&l, "noticias", true) == N0_OK, "no se abre sin noticias");
+    pintar_la_de_arriba(&l);
+    n0_cerrar(&l);
+
+    static const char H[] = "eeee111111111111111111111111111111111111111111111111111111111111";
+    n0_entidad_t e = n0_almacen_crear(&al, 50);
+    n0_almacen_fijar(&al, e, 50, 1, H, 64);
+    COMPRUEBA(n0_abrir(&l, "noticias", true) == N0_OK, "no se abre con noticias");
+    n0_apps_fijar_caja(&l, n0_maquetas[0], N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    pintar_la_de_arriba(&l);
+    const n0_vista_t *v = n0_ultima_vista();
+    const n0_nodo_t *f = fila_con_texto(v, "Larga");
+    COMPRUEBA(f && f->marca == N0_MARCA_NINGUNA, "la larga tenía que estar sin leer");
+
+    // Abrirla no la marca: tiene más de una página.
+    uint32_t ids[8];
+    int n = 8;
+    n0_ctx_t c = {"noticias", N0_CAP_STORE, &sv, NULL, NULL, 0, 0};
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(sv.noticias_leidas(&c, ids, &n, false) == N0_OK && n == 0, "marcada sin leerla");
+    // Hasta el final. Al enseñar la última página queda apuntada.
+    int pasos = 0;
+    while (n == 0 && pasos < 20) {
+        accion_de_prueba(&l, N0_ACT_DERECHA);
+        n = 8;
+        sv.noticias_leidas(&c, ids, &n, false);
+        pasos++;
+    }
+    COMPRUEBA(n == 1 && ids[0] == 1 && pasos >= 1, "leída hasta el final: %d apuntadas, %d pasos", n, pasos);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Corta") == NULL, "se cerró antes de leer la última página");
+    // Una más y vuelve a la lista, con la leída al final y el cursor en la siguiente.
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    f = fila_con_texto(v, "Larga");
+    COMPRUEBA(f && f->marca == N0_MARCA_HECHO && f->hermano < 0, "la leída tenía que ir la última");
+    // Una de una página se marca al abrirla, y atrás vuelve a la lista sin salir.
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    pintar_la_de_arriba(&l);
+    f = fila_con_texto(n0_ultima_vista(), "Corta");
+    COMPRUEBA(f && f->marca == N0_MARCA_HECHO, "la corta tenía que quedar leída");
+
+    // LA EDICIÓN DE MAÑANA: la que ya no está desaparece de las leídas al apuntar otra.
+    edicion_empezar();
+    edicion_poner(2, "Corta", "hoy", "\x01Corta\nhoy\nNada.");
+    edicion_poner(9, "Nueva", "hoy", "\x01Nueva\nhoy\nNada.");
+    n0_almacen_fijar(&al, e, 50, 1, "eeee2222222222222222222222222222222222222222222222222222222222", 62);
+    n0_evento_t ev = {N0_EV_DATOS_CAMBIADOS, 0, 0, 0};
+    n0_evento(&l, &ev);
+    pintar_la_de_arriba(&l);
+    f = fila_con_texto(n0_ultima_vista(), "Nueva");
+    COMPRUEBA(f && f->marca == N0_MARCA_NINGUNA, "la nueva nace sin leer");
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    n = 8;
+    sv.noticias_leidas(&c, ids, &n, false);
+    COMPRUEBA(n == 2 && ids[0] == 2 && ids[1] == 9, "leídas: %d (%u, %u)", n, ids[0], ids[1]);
+    n0_almacen_activar(NULL);
+}
+
+// Un año de campos que se reescriben, en un almacén en el que solo caben unos días.
+static void test_lo_que_se_reescribe_no_llena_nada(void) {
+    static uint8_t log[1 << 20], valores[2048], v2[2048], sal[4096];
+    static n0_almacen_t pi, al, al2;
+    static uint8_t vp[1 << 16];
+    n0_almacen_init(&pi, log, sizeof(log), 1, dueno_prueba, vp, sizeof(vp));
+    n0_entidad_t compra = n0_almacen_crear(&pi, 10), ed = n0_almacen_crear(&pi, 50);
+    n0_almacen_fijar(&pi, compra, 10, 1, "Leche entera", 12);
+    char h[65];
+    for (int d = 0; d < 365; d++) {
+        for (int k = 0; k < 64; k++) h[k] = "0123456789abcdef"[(d * 7 + k * (d + 3) + k / 5) & 15];
+        n0_almacen_fijar(&pi, ed, 50, 1, h, 64);
+    }
+    n0_almacen_init(&al, sal, sizeof(sal), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_recibir(&al, log, pi.n);
+    COMPRUEBA(!al.fus.desbordado, "un año de ediciones ha llenado el almacén de valores");
+    uint16_t n = 0;
+    const uint8_t *x = n0_ent_valor(&al.fus, n0_fusion_entidad(&al.fus, compra), 1, &n);
+    COMPRUEBA(n == 12 && x && memcmp(x, "Leche entera", 12) == 0, "se ha estropeado otro valor");
+    x = n0_ent_valor(&al.fus, n0_fusion_entidad(&al.fus, ed), 1, &n);
+    COMPRUEBA(n == 64 && x && memcmp(x, h, 64) == 0, "la edición no es la última");
+
+    // Y el registro, compactado, dice lo mismo y sigue por el mismo sitio.
+    uint64_t tope = n0_sinc_tope_lamport(log, pi.n);
+    size_t queda = n0_almacen_compactar(&al, log, pi.n);
+    COMPRUEBA(queda < 1000 && queda < pi.n, "compactado ocupa %zu de %zu", queda, pi.n);
+    COMPRUEBA(n0_sinc_tope_lamport(log, queda) == tope, "se ha perdido la marca de agua");
+    n0_almacen_init(&al2, sal, sizeof(sal), 0xD0, dueno_prueba, v2, sizeof(v2));
+    COMPRUEBA(n0_almacen_recibir(&al2, log, queda) == queda, "el compactado no se lee entero");
+    x = n0_ent_valor(&al2.fus, n0_fusion_entidad(&al2.fus, ed), 1, &n);
+    COMPRUEBA(al2.fus.n == 2 && n == 64 && x && memcmp(x, h, 64) == 0, "compactar ha cambiado el estado");
+    COMPRUEBA(n0_almacen_compactar(&al2, log, queda) == queda, "compactar dos veces quita algo más");
+}
+
+// Las letras del lector se apoyan en la misma línea y llegan a la misma altura. A un
+// bit, un píxel de diferencia se ve como un renglón que baila.
+static void test_letra_de_leer_alineada(void) {
+    static const struct { const char *letras; bool arriba; } G[] = {
+        {"acemnorsuvxz", true}, {"ABDEHIKLMNORSTUVXZ", true},
+        {"abcdehiklmnorstuvxzABDEHIKLMNORSTUVXZ", false}};
+    for (int t = 0; t < N0_LETRAS; t++) {
+        const n0_fuente_t *f = n0_letra(t);
+        for (size_t g = 0; g < 3; g++) {
+            int quiere = 999;
+            for (const char *p = G[g].letras; *p; p++)
+                for (int i = 0; i < f->n_glifos; i++) {
+                    if (f->glifos[i].cp != (unsigned char)*p) continue;
+                    int y = f->glifos[i].yo + (G[g].arriba ? 0 : f->glifos[i].h);
+                    if (quiere == 999) quiere = y;
+                    COMPRUEBA(y == quiere, "letra %d: la «%c» está en %d y las demás en %d", t, *p, y, quiere);
+                }
+        }
+    }
+}
+
 static void test_test_entra_por_dos_puertas(void) {
     static uint8_t log[16384], valores[16384];
     static n0_almacen_t al;
@@ -3630,6 +3821,10 @@ int main(void) {
     test_una_app_prevista_se_abre_y_lo_dice();
     test_tareas_no_ensena_la_compra();
     test_los_bancos_salen_por_su_puerta();
+    test_edicion();
+    test_noticias_se_leen_y_se_marcan();
+    test_lo_que_se_reescribe_no_llena_nada();
+    test_letra_de_leer_alineada();
     test_test_entra_por_dos_puertas();
     test_una_lista_pinta_su_rotulo();
     test_el_lector_del_banco_lee_un_banco();

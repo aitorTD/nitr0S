@@ -31,7 +31,7 @@ tomada a sabiendas. Lo que lo acota:
   queda atribuido para siempre.
 * **Revocar corta en el acto**, y es lo único que se puede hacer cuando un
   token se escapa.
-* No puede tocar los ajustes del aparato ni publicar bancos de preguntas.
+* No puede tocar los ajustes del aparato.
 
 ## No hay un segundo camino de escritura
 
@@ -153,7 +153,6 @@ Lo primero que debería llamar un asistente. Dice quién es, qué puede hacer y
   "author_id": 167772160,
   "puedo": ["GET    /v1/agente/items", "POST   /v1/agente/items", "…"],
   "no_puedo": {
-    "bancos de preguntas": "nadie puede publicarlos todavía: el canal de contenido no existe",
     "ajustes del aparato": "son del aparato; lo que escribiera aquí lo pisaría él"
   },
   "ojo": "lo que escribas vive en la Pi hasta que el aparato sincronice…"
@@ -206,6 +205,52 @@ al menos uno.
 Un borrado es un **valor**, no una ausencia: se queda en el registro para
 siempre, porque sin él los dos lados no convergen. Borrar lo ya borrado
 devuelve `200`: el resultado es el que se pedía.
+
+### `/noticias`
+
+Lo que se lee en la app Noticias del aparato, sin red. Una noticia es:
+
+| Campo | |
+| --- | --- |
+| `titular` | Obligatorio, hasta 160 bytes. **Es la identidad**: mandar otra vez el mismo actualiza la que hay, y si ya estaba leída lo sigue estando. |
+| `contenido` | Obligatorio, hasta 12 000 bytes. El texto entero que se va a leer; un enlace no sirve. Admite Markdown sencillo: los `#` salen como títulos y lo demás se limpia. |
+| `fuente` | Opcional, hasta 40 bytes: «El País». |
+| `fecha` | Opcional: un día (`2026-12-24`) o una hora en RFC 3339. Sin ella, ahora. |
+
+**Para actualizar todos los días, una sola petición.** `PUT` pone la edición de
+hoy y borra lo que no venga en la lista:
+
+```
+PUT /v1/agente/noticias
+[
+  {"titular": "Nieva por encima de mil metros",
+   "contenido": "La cota baja esta noche…",
+   "fuente": "AEMET", "fecha": "2026-12-22"},
+  {"titular": "…", "contenido": "…"}
+]
+```
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /noticias` | Las que hay, con su `clave` y si están leídas (`leida`). `?pendientes=1`, solo las no leídas. |
+| `POST /noticias` | Añade una, o una lista. No borra nada. |
+| `PUT /noticias` | Deja exactamente las de la lista. Pide el ámbito `borrar`. Una lista vacía se rechaza. |
+| `PATCH /noticias/{clave}` | Cambia los campos que vengan. |
+| `DELETE /noticias/{clave}` | Borra una. |
+| `DELETE /noticias?cuales=leidas` | Borra las leídas. |
+| `DELETE /noticias?cuales=todas` | Las borra todas. Sin `cuales` da `400`. |
+
+Caben **40 noticias** y 90 000 bytes entre todas. Si no caben, `409` con
+`NO-CABE` y no se cambia nada: ni se añaden unas cuantas ni se borran las viejas.
+
+`leida` la pone el aparato al llegar a la última página, y aquí se ve después de
+la sincronización siguiente.
+
+Por dentro no son entidades sueltas como la compra. El aparato tiene sitio para
+96 entidades y las borradas siguen ocupando el suyo, así que diez noticias
+diarias lo llenarían en una semana. Van todas en un documento por el canal de
+contenido, como un banco, con una sola entidad que dice cuál es el vigente y
+cuáles se han leído.
 
 ### `POST /bancos` y `GET /bancos`
 

@@ -26,6 +26,7 @@ var esquema = merge.MapSchema{
 	agente.TipoItem:         merge.OwnerShared,
 	agente.TipoRecordatorio: merge.OwnerShared,
 	agente.TipoBanco:        merge.OwnerServer,
+	50:                      merge.OwnerShared, // noticias.Tipo
 }
 
 const bancoBueno = `{
@@ -420,7 +421,8 @@ func TestSaludSoloEnseñaLoQueEsteTokenPuede(t *testing.T) {
 		t.Error("debería decir que borrar le está vedado")
 	}
 	for _, v := range vedadas {
-		if !strings.HasPrefix(v.(string), "DELETE") {
+		// Reemplazar la edición de noticias también borra.
+		if !strings.HasPrefix(v.(string), "DELETE") && !strings.HasPrefix(v.(string), "PUT ") {
 			t.Errorf("con ámbito «escribir» lo único vedado es borrar, y sale %q", v)
 		}
 	}

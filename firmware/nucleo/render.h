@@ -142,6 +142,10 @@ void n0_mayusculas(char *dst, int cap, const char *src);
 
 // Cuántas filas caben con esta maqueta. Es lo que necesita una app para
 // paginar, porque aquí NO se hace scroll: se pagina.
+// Lo mismo en una lista N0_LISTA_TITULARES, que lleva tarjetas más altas.
+#define N0_TITULAR_ALTO 126
+int16_t n0_titulares_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
+
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
 
 // Pinta. Devuelve 0 si todo fue bien, o el error de validación del árbol: el

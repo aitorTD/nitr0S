@@ -1,0 +1,74 @@
+{{template "cabeza" .}}
+{{if .Error}}<p class="aviso malo" role="alert">{{.Error}}</p>{{end}}
+
+<div class="marco">
+  <header>
+    <span class="et cuadro">Noticias</span>
+    <span class="et tenue">{{.SinLeer}} sin leer de {{.Total}} · caben {{.Caben}}</span>
+  </header>
+  {{if .Filas}}
+  <div class="dentro">
+    {{range .Filas}}
+    <details style="margin-bottom:10px">
+      <summary><span aria-hidden="true">{{if .Leida}}&#10003;{{else}}&#9632;{{end}}</span>
+        <b{{if .Leida}} class="tenue"{{end}}>{{.Titular}}</b>
+        <span class="et tenue">{{if .Fuente}}{{.Fuente}} · {{end}}{{.Dia}} · {{if .Leida}}leída{{else}}sin leer{{end}}</span>
+        {{if .DeAgente}}<span class="entrega" title="La escribió un escritor de fuera">agente</span>{{end}}
+      </summary>
+      <form method="post" action="/noticias/editar" style="margin-top:12px">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <div class="campo"><label class="et" for="t{{.ID}}">Titular</label>
+          <input id="t{{.ID}}" name="titular" value="{{.Titular}}" required></div>
+        <div class="campo"><label class="et" for="f{{.ID}}">Fuente</label>
+          <input id="f{{.ID}}" name="fuente" value="{{.Fuente}}"></div>
+        <div class="campo"><label class="et" for="c{{.ID}}">Contenido</label>
+          <textarea id="c{{.ID}}" name="contenido" rows="10" required>{{.Cuerpo}}</textarea></div>
+        <button class="fuerte" type="submit">Guardar</button>
+      </form>
+      <form method="post" action="/noticias/borrar" style="margin-top:10px">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <button type="submit">Borrar esta noticia</button>
+      </form>
+    </details>
+    {{end}}
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      {{if .HayLeidas}}
+      <form method="post" action="/noticias/borrar">
+        <input type="hidden" name="cuales" value="leidas">
+        <button type="submit">Borrar las leídas</button>
+      </form>
+      {{end}}
+      <form method="post" action="/noticias/borrar" onsubmit="return confirm('¿Borrar todas las noticias?')">
+        <input type="hidden" name="cuales" value="todas">
+        <button type="submit">Borrar todas</button>
+      </form>
+    </div>
+  </div>
+  {{else}}
+  <div class="dentro">
+    <p class="tenue" style="margin:0">No hay ninguna. Las pone un agente por la API, o tú aquí debajo.</p>
+  </div>
+  {{end}}
+</div>
+
+<div class="marco">
+  <header><span class="et cuadro">Añadir una</span></header>
+  <form class="dentro" method="post" action="/noticias/crear">
+    <div class="campo"><label class="et" for="titular">Titular</label>
+      <input id="titular" name="titular" required></div>
+    <div class="campo"><label class="et" for="fuente">Fuente (opcional)</label>
+      <input id="fuente" name="fuente"></div>
+    <div class="campo"><label class="et" for="contenido">Contenido</label>
+      <textarea id="contenido" name="contenido" rows="10" required></textarea></div>
+    <button class="fuerte" type="submit">Añadir</button>
+  </form>
+</div>
+
+<div class="marco">
+  <div class="dentro">
+    <p class="et tenue" style="margin:0">El aparato se las baja al sincronizar y se leen sin
+      red. Al llegar a la última página de una, la marca como leída, y aquí se ve en la
+      sincronización siguiente.</p>
+  </div>
+</div>
+{{template "pie" .}}

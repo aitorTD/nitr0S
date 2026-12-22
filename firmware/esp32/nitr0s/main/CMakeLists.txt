@@ -74,9 +74,11 @@ idf_component_register(
          "${NUCLEO}/sinc.c"
          "${NUCLEO}/arbitro.c"
          "${NUCLEO}/banco.c"
+         "${NUCLEO}/edicion.c"
          "${APPS}/listas.c"
          "${APPS}/tareas.c"
          "${APPS}/tests.c"
+         "${APPS}/noticias.c"
          "${APPS}/estado.c"
          "${APPS}/prevista.c"
          "${APPS}/libros.c"
@@ -138,6 +140,9 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)
 # grande que el buffer se sube en varios ciclos. Antes de eso, bajarlos habría
 # dejado el aparato sin sincronizar en silencio pasado cierto tamaño.
 target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_SINC_BUF=4096)
+
+# Las arenas de Libros y Noticias, en la PSRAM. Ver apps/registro.c.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_ARENAS_DE_FUERA)
 
 # La versión, de git. Igual que en el Makefile del simulador: una constante
 # escrita a mano se queda atrás en el primer flasheo con prisa, y esta sale en

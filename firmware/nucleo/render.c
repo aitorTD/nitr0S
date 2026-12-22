@@ -53,6 +53,11 @@ void n0_caja_cuerpo(const n0_maqueta_t *m, int16_t ancho_lienzo, int16_t alto_li
         *alto = (int16_t)(alto_lienzo - m->alto_cabecera - alto_barra(m) - 2 * m->margen_y);
 }
 
+int16_t n0_titulares_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo) {
+    return (int16_t)((alto_lienzo - m->alto_cabecera - m->alto_rotulo - alto_barra(m) -
+                      2 * m->margen_y) / N0_TITULAR_ALTO);
+}
+
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo) {
     int16_t util = (int16_t)(alto_lienzo - m->alto_cabecera - m->alto_rotulo - alto_barra(m) -
                              2 * m->margen_y);
@@ -398,7 +403,7 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
 
     // DOS ALTURAS Y SIEMPRE LAS MISMAS: arriba el botón, con lo que hace
     // pulsarlo; debajo, sin caja, lo que hace MANTENERLO. Los botones no se
-    // mueven de sitio según haya o no segunda línea, porque señalan a cuatro
+    // mueven de sitio según haya o no segunda línea, porque senan a cuatro
     // teclas de plástico que tampoco se mueven.
     const int16_t ALTO_BOTON = 28;
     int16_t yb = (int16_t)(y0 + (m->alto_barra - ALTO_BOTON - fb->alto_linea) / 2);
@@ -630,6 +635,43 @@ static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
     }
 }
 
+// Titulares: la frase en dos renglones y debajo de dónde sale y cuándo. Si no cabe
+// se corta por una palabra y con puntos suspensivos; entera está al abrirla.
+// La leída pierde la negrita y gana el visto.
+static void titulares(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
+                      const n0_nodo_t *ln, int16_t y, int16_t fin) {
+    const n0_fuente_t *fp = f_valor(m);
+    const int16_t fpp = n0_titulares_por_pagina(m, l->alto);
+    const int16_t w = (int16_t)(l->ancho - 2 * m->margen_x - SOMBRA);
+    int16_t idx = 0;
+    for (int16_t i = ln->hijo; i >= 0; i = v->nodos[i].hermano, idx++) {
+        if (idx < ln->pagina * fpp) continue;
+        if (idx >= (ln->pagina + 1) * fpp || y + N0_TITULAR_ALTO > fin) break;
+        const n0_nodo_t *f = &v->nodos[i];
+        const bool leida = f->marca == N0_MARCA_HECHO;
+        const n0_fuente_t *ft = leida ? m->f_cuerpo : f_fuerte(m);
+        const n0_rect_t caja = {m->margen_x, y, w, N0_TITULAR_ALTO - HUECO_TARJETAS - SOMBRA};
+        tarjeta(l, caja, false);
+        const int16_t tx = (int16_t)(caja.x + 14), tw = (int16_t)(caja.w - 28);
+        const int16_t th = (int16_t)(caja.h - 14 - fp->alto_linea);
+        char txt[200];
+        snprintf(txt, sizeof(txt), "%s", f->a ? f->a : "");
+        while (txt[parrafo(NULL, ft, txt, 0, 0, tw, th, NULL)]) {
+            char *corte = strrchr(txt, ' ');
+            if (!corte) break;
+            snprintf(corte, sizeof(txt) - (size_t)(corte - txt), "…");
+        }
+        parrafo(l, ft, txt, tx, (int16_t)(caja.y + 8), tw, th, NULL);
+        const int16_t base = (int16_t)(caja.y + caja.h - 10);
+        if (f->b) n0_texto_pintar_ancho(l, fp, tx, base, f->b, (int16_t)(tw - 34), N0_TINTA);
+        const n0_rect_t sen = {(int16_t)(caja.x + caja.w - 34), (int16_t)(base - 17), 22, 22};
+        if (leida) visto(l, sen, N0_TINTA);
+        else n0_rect_lleno(l, (n0_rect_t){(int16_t)(sen.x + 10), (int16_t)(base - 11), 10, 10}, N0_TINTA);
+        if (idx == ln->sel) acuse_seleccion(l, m, caja);
+        y = (int16_t)(y + N0_TITULAR_ALTO);
+    }
+}
+
 static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                   int16_t nodo, int16_t y0, int16_t alto) {
     const n0_nodo_t *ln = &v->nodos[nodo];
@@ -649,6 +691,10 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     if (ln->a && ln->a[0]) rotulo(l, f_valor(m), m->margen_x, y0, ancho, ln->a, ln->b);
     const int16_t fin = (int16_t)(y0 + alto);
     int16_t y = (int16_t)(y0 + m->alto_rotulo);
+    if (ln->modo == N0_LISTA_TITULARES) {
+        titulares(l, v, m, ln, y, fin);
+        return;
+    }
 
     const n0_fuente_t *fn = f_fuerte(m);
     const n0_fuente_t *fv = f_valor(m);
@@ -670,7 +716,7 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho - SOMBRA),
                           (int16_t)(m->alto_fila - HUECO_TARJETAS - SOMBRA)};
         // LO HECHO VA EN NEGATIVO Y TACHADO, la tarjeta entera. Por eso el
-        // cursor no puede ser una inversión: serían la misma señal para dos
+        // cursor no puede ser una inversión: serían la misma sen para dos
         // cosas distintas. El cursor es la cuña del margen.
         const bool hecha = casillas && f->marca == N0_MARCA_HECHO;
         const uint8_t tinta = hecha ? N0_PAPEL : N0_TINTA;

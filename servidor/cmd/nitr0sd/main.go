@@ -43,6 +43,7 @@ var esquemaV1 = merge.MapSchema{
 	20: merge.OwnerServer, // banco de preguntas
 	30: merge.OwnerDevice, // ajustes del aparato
 	40: merge.OwnerServer, // parte del tiempo: lo baja la Pi, el aparato no opina
+	50: merge.OwnerShared, // noticias: la edición la pone la Pi y las leídas el aparato, cada uno su campo
 }
 
 // version la estampa despliegue/desplegar.sh con -ldflags, a partir del

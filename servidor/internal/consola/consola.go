@@ -39,6 +39,7 @@ import (
 
 	"github.com/aitorTD/nitr0S/servidor/internal/banco"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
+	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
@@ -103,6 +104,7 @@ type Consola struct {
 	webDir    string
 	datasetID uint64
 	tiempoSrv *tiempo.Servicio
+	noticias  *noticias.Servicio
 }
 
 func New(db *store.DB, cfg Config) (*Consola, error) {
@@ -121,7 +123,8 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Consola{cfg: cfg, db: db, tmpl: t}, nil
+	return &Consola{cfg: cfg, db: db, tmpl: t,
+		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
 }
 
 func (c *Consola) Rutas(mux *http.ServeMux) {
@@ -138,6 +141,10 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /recordatorios/editar", c.proteger(c.editarRecordatorio))
 	mux.HandleFunc("POST /recordatorios/hecho", c.proteger(c.marcarRecordatorio))
 	mux.HandleFunc("POST /recordatorios/borrar", c.proteger(c.borrarRecordatorio))
+	mux.HandleFunc("GET /noticias", c.proteger(c.verNoticias))
+	mux.HandleFunc("POST /noticias/crear", c.proteger(c.crearNoticia))
+	mux.HandleFunc("POST /noticias/editar", c.proteger(c.editarNoticia))
+	mux.HandleFunc("POST /noticias/borrar", c.proteger(c.borrarNoticias))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
@@ -984,6 +991,7 @@ var titulos = map[string]string{
 	"bancos.html":        "Bancos",
 	"ajustes.html":       "Ajustes",
 	"recordatorios.html": "Recordatorios",
+	"noticias.html":      "Noticias",
 	"agentes.html":       "Agentes",
 }
 

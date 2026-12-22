@@ -92,6 +92,37 @@ static uint8_t *g_recibido;
 static size_t g_recibido_n;
 static bool g_recibido_lleno;
 
+static struct {
+    n0_almacen_t al;
+    n0_sinc_t sinc;
+    n0_arbitro_t arb;
+    n0_lanzador_t lanz;
+    n0_servicios_t sv;
+    uint64_t device_id;
+    int ciclos_ok;
+    bool hay_red;
+} S;
+
+// Quitar de la región lo que ya no manda: las noticias y el tiempo de días pasados.
+// Con una edición diaria, sin esto se llenaría en unos meses.
+//
+// Entre borrar y reescribir hay cerca de un segundo en el que un corte de corriente
+// la deja vacía. No se pierde nada: sin registro la marca de agua vuelve a cero y la
+// sincronización siguiente lo baja todo otra vez.
+#define COMPACTAR_DESDE (32 * 1024)
+#define COMPACTAR_GANA (8 * 1024)
+static void compactar_recibido(void) {
+    size_t antes = g_recibido_n;
+    size_t queda = n0_almacen_compactar(&S.al, g_recibido, antes);
+    if (queda == antes) return;
+    // Detrás de `queda` hay restos del registro viejo, así que guardado_recuperar()
+    // ve la cola sucia, borra la región y escribe solo lo bueno.
+    g_recibido_n = queda;
+    bool ok = guardado_recuperar(GUARDADO_ENTRADA, g_recibido, queda);
+    ESP_LOGI(ETQ, "registro de entrada compactado: de %u a %u bytes%s", (unsigned)antes,
+             (unsigned)queda, ok ? "" : " (NO se pudo escribir)");
+}
+
 // El gancho que el almacén llama con lo que acaba de fusionar del servidor.
 // Recibe el PREFIJO VÁLIDO —lo que la fusión supo leer— y no los bytes que
 // entraron: guardar lo que no se sabe leer sería guardar basura y volver a
@@ -100,14 +131,11 @@ static void al_recibir(const uint8_t *log, size_t n) {
     if (!g_recibido || !log || n == 0) return;
     if (!guardado_hay(GUARDADO_ENTRADA)) return;
 
+    if (g_recibido_n + n > RECIBIDO_TAM) compactar_recibido();
     if (g_recibido_n + n > RECIBIDO_TAM) {
-        // FALTA COMPACTAR, y está sin hacer a propósito: hoy la región se
-        // llena y se para. Lo que baje a partir de aquí se fusiona en RAM y
-        // funciona en esta sesión, pero NO sobrevive al apagón.
-        //
-        // Se dice una vez y se sigue. Callarlo sería lo de antes —datos que
-        // alguien cree guardados y no lo están— con la diferencia de que ahora
-        // ya se sabe dónde mirar.
+        // Ni compactada cabe. Lo que baje a partir de aquí se fusiona en RAM y
+        // funciona en esta sesión, pero NO sobrevive al apagón. Se dice una vez y se
+        // sigue: callarlo serían datos que alguien cree guardados y no lo están.
         if (!g_recibido_lleno) {
             ESP_LOGE(ETQ, "la región de entrada está llena (%u de %u): lo que baje ya no sobrevivirá al apagón",
                      (unsigned)g_recibido_n, (unsigned)RECIBIDO_TAM);
@@ -125,23 +153,14 @@ static void al_recibir(const uint8_t *log, size_t n) {
         ESP_LOGE(ETQ, "no se pudo guardar lo recibido: se perderá al apagar");
 }
 
-static struct {
-    n0_almacen_t al;
-    n0_sinc_t sinc;
-    n0_arbitro_t arb;
-    n0_lanzador_t lanz;
-    n0_servicios_t sv;
-    uint64_t device_id;
-    int ciclos_ok;
-    bool hay_red;
-} S;
-
 // Todo compartido: quién gana un empate lo decide la tabla de dueños del
 // fusionador por tipo de entidad, no esto.
 static n0_dueno_t dueno(uint16_t t) {
     (void)t;
     return N0_DUENO_COMPARTIDO;
 }
+
+static void *pedir_psram(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
 
 // --- Servicios que pone la plataforma ----------------------------------------
 
@@ -744,7 +763,10 @@ static n0_err_t sv_banco_bytes(n0_ctx_t *c, const char *hash64, const char **dat
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!hash64 || !datos) return N0_ERR_ARG;
     size_t cuantos = 0;
+    // Leer la tarjeta y comprobar el hash no cuenta en el plazo de la app.
+    int64_t t0 = esp_timer_get_time();
     const char *b = contenido_abrir(hash64, &cuantos);
+    S.lanz.us_ajenos += (uint64_t)(esp_timer_get_time() - t0);
     if (!b) return N0_ERR_NO_ENCONTRADO;
     *datos = b;
     if (n) *n = cuantos;
@@ -1481,6 +1503,8 @@ void app_main(void) {
                      (unsigned)g_recibido_n, (unsigned long long)recibido_hasta);
             if (!guardado_recuperar(GUARDADO_ENTRADA, g_recibido, g_recibido_n))
                 ESP_LOGE(ETQ, "la región de entrada no admite añadidos: lo que baje se perderá al apagar");
+            else if (g_recibido_n > COMPACTAR_DESDE)
+                compactar_recibido();
         } else {
             ESP_LOGW(ETQ, "sin región de entrada: lo del servidor NO sobrevivirá al apagón");
         }
@@ -1627,6 +1651,7 @@ void app_main(void) {
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);
+    n0_apps_arenas(pedir_psram);
     int cargadas = n0_registrar_apps(&S.lanz);
     ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
 
