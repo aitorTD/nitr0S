@@ -253,6 +253,46 @@ Lo que **no** hace solo, y hay que escribir a mano cuando toque:
   binario —una vuelta atrás a medias—, tirar datos sería el daño de verdad. Se
   avisa y se sigue.
 
+## La copia de seguridad
+
+La Pi guarda en una microSD la única copia de las listas, los bancos de preguntas y las
+respuestas. En el Mac:
+
+```sh
+./despliegue/copia.sh --cada-dia usuario@pi    # una ahora, y luego una al día
+./despliegue/copia.sh usuario@pi               # solo una, ahora
+./despliegue/copia.sh --quitar                 # deja de hacerlas; no borra ninguna
+```
+
+Quedan en `~/nitr0S-copias`: las 30 últimas y la primera de cada mes. Si el Mac no llega
+a la Pi, lo vuelve a intentar cada tres horas, y a la semana sin una copia buena sale un
+aviso.
+
+**No llevan secretos.** Ni los de los aparatos, ni la contraseña de la consola, ni los
+tokens, ni las claves de los certificados, que no salen de la Pi. Por eso restaurar
+acaba con un alta.
+
+### Restaurar en una Pi nueva
+
+1. `./despliegue/desplegar.sh usuario@pi`
+2. Lleva la copia a la Pi (`scp`) y, en ella, con `copia.db` ya descomprimida:
+
+   ```sh
+   sudo systemctl stop nitr0sd
+   sudo mkdir -p /var/lib/nitr0s/antes
+   sudo find /var/lib/nitr0s -maxdepth 1 -name 'nitr0s.db*' -exec mv {} /var/lib/nitr0s/antes/ \;
+   sudo install -o nitr0s -g nitr0s -m 0640 copia.db /var/lib/nitr0s/nitr0s.db
+   sudo systemctl start nitr0sd
+   ```
+
+3. Crea el usuario de la consola y los tokens que uses.
+4. El aparato, por cable: la Pi nueva tiene otra CA, así que hay que copiar su `ca.crt`
+   al firmware, grabar, y darlo de alta con `herramientas/aprovisionar.py`.
+
+La copia lleva los contadores adelantados, así que el aparato no toma por repetido lo
+que la Pi escriba a partir de ahí. **Lo que el aparato subió entre la copia y la avería
+sigue en el aparato, pero no vuelve a subir solo** hasta que se cambie.
+
 ## Entrar desde el móvil
 
 La aplicación del móvil **no está en la raíz**. La raíz es la consola web, que

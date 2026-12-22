@@ -1,0 +1,19 @@
+#!/bin/sh
+# nitr0s-copia — la copia de seguridad, comprimida, por la salida.
+#
+# Existe por lo mismo que nitr0s-alta: la base es del usuario `nitr0s` y no se abren sus
+# permisos, se abre UN COMANDO. No acepta argumentos, y lo que saca no lleva secretos:
+# los quita `nitr0sd -copia` (servidor/internal/store/copia.go).
+set -eu
+
+if [ "$#" -ne 0 ]; then
+    echo "uso: nitr0s-copia > copia.db.gz" >&2
+    exit 2
+fi
+
+umask 077
+TMP="$(mktemp -d)"
+trap 'rm -rf "${TMP:?}"' EXIT INT TERM
+
+/usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -copia "$TMP/copia.db" >&2
+gzip -c "$TMP/copia.db"

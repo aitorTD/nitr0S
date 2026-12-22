@@ -136,23 +136,32 @@ echo "  para el firmware:  scp $(whoami)@$(hostname -I 2>/dev/null | awk '{print
 # se borra /etc/sudoers.d/nitr0s-alta y todo vuelve a pedir contraseña; el guion
 # de aprovisionar lo intenta sin contraseña y, si no puede, la pide.
 install -m 0755 nitr0s-alta /usr/local/sbin/nitr0s-alta
+# Y la segunda, por el mismo camino: la copia de seguridad, que sale sin secretos y no
+# acepta argumentos. Quien tenga este permiso puede leer las listas, los bancos y las
+# respuestas, que es lo mismo que enseña la consola.
+install -m 0755 nitr0s-copia /usr/local/sbin/nitr0s-copia
 
 QUIEN="${SUDO_USER:-}"
 if [ -n "$QUIEN" ] && [ "$QUIEN" != "root" ]; then
     # visudo -cf comprueba la sintaxis ANTES de dejar el fichero en su sitio: un
     # sudoers con una errata deja la máquina sin sudo, y esta máquina está al
     # otro lado de la casa.
-    REGLA="$(mktemp)"
-    printf '%s ALL=(nitr0s) NOPASSWD: /usr/local/sbin/nitr0s-alta\n' "$QUIEN" > "$REGLA"
-    if visudo -cf "$REGLA" >/dev/null 2>&1; then
-        install -m 0440 "$REGLA" /etc/sudoers.d/nitr0s-alta
-        echo "alta de aparatos sin contraseña para «$QUIEN» (solo nitr0s-alta)"
-    else
-        echo "OJO: la regla de sudoers no pasa visudo; no la instalo" >&2
-    fi
-    rm -f "$REGLA"
+    #
+    # Las comillas vacías del final son de sudoers: sin argumentos, ninguno.
+    for orden in 'nitr0s-alta' 'nitr0s-copia ""'; do
+        nombre="${orden%% *}"
+        REGLA="$(mktemp)"
+        printf '%s ALL=(nitr0s) NOPASSWD: /usr/local/sbin/%s\n' "$QUIEN" "$orden" > "$REGLA"
+        if visudo -cf "$REGLA" >/dev/null 2>&1; then
+            install -m 0440 "$REGLA" "/etc/sudoers.d/$nombre"
+            echo "«$QUIEN» puede usar $nombre sin contraseña"
+        else
+            echo "OJO: la regla de sudoers de $nombre no pasa visudo; no la instalo" >&2
+        fi
+        rm -f "${REGLA:?}"
+    done
 else
-    echo "sin SUDO_USER: no instalo la regla de sudoers del alta"
+    echo "sin SUDO_USER: no instalo las reglas de sudoers"
 fi
 
 install -m 0644 nitr0sd.service /etc/systemd/system/nitr0sd.service

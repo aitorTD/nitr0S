@@ -80,7 +80,7 @@ RUTAS_WEB="$(printf '%s' "$RUTAS_WEB" | sed "s|$RAIZ/firmware/wasm/aparato.html|
 
 echo "== copiando =="
 scp "/tmp/nitr0sd-$SUF" "$RAIZ/despliegue/nitr0sd.service" "$RAIZ/despliegue/instalar.sh" \
-    "$RAIZ/despliegue/nitr0s-alta" "$DESTINO:~/"
+    "$RAIZ/despliegue/nitr0s-alta" "$RAIZ/despliegue/nitr0s-copia" "$DESTINO:~/"
 # shellcheck disable=SC2086
 scp $RUTAS_WEB "$DESTINO:~/"
 # scp deja la copia con su propio nombre; en la Pi tiene que llamarse como

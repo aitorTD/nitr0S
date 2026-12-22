@@ -473,10 +473,11 @@ func (d *DB) NextFieldVersion(e opfmt.EntityID, field uint16) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if !v.Valid {
-		return 1, nil
+	min, err := suelo(d.sql, sueloVersion)
+	if err != nil {
+		return 0, err
 	}
-	return uint64(v.Int64) + 1, nil
+	return uint64(max(v.Int64, min)) + 1, nil
 }
 
 // NextCreatorSeq reparte el creator_seq del servidor. Un solo asignador, así que
@@ -492,11 +493,11 @@ func (d *DB) NextCreatorSeq(creatorID uint64) (uint64, error) {
 		int64(creatorID)).Scan(&cur); err != nil {
 		return 0, err
 	}
-	var seq int64 = 1
-	if cur.Valid {
-		seq = cur.Int64 + 1
+	min, err := suelo(tx, sueloEntidad)
+	if err != nil {
+		return 0, err
 	}
-	return uint64(seq), tx.Commit()
+	return uint64(max(cur.Int64, min)) + 1, tx.Commit()
 }
 
 type Conflicto struct {

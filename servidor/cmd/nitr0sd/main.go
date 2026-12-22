@@ -63,6 +63,7 @@ func main() {
 		outDir    = flag.String("provision-out", ".", "directorio donde escribir provision.json")
 		serverURL = flag.String("provision-url", "", "nombre del servidor que va en provision.json")
 		status    = flag.Bool("status", false, "solo informar del estado y salir")
+		copia     = flag.String("copia", "", "deja en este fichero una copia de la base, sin secretos, y sale")
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
 		deviceID  = flag.Uint64("device-id", 1, "aparato cuyos estados de entrega muestra la consola")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
@@ -76,7 +77,7 @@ func main() {
 	o := opciones{
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
-		statusOnly: *status, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
+		statusOnly: *status, copia: *copia, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
 		webDir:    *webDir,
 		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
@@ -87,10 +88,10 @@ func main() {
 }
 
 type opciones struct {
-	dbPath, listen, outDir, serverURL, addUser, webDir string
-	listenTLS, tlsCert, tlsKey                         string
-	serverID, datasetID, provisionDev, deviceID        uint64
-	statusOnly, secureCookie                           bool
+	dbPath, listen, outDir, serverURL, copia, addUser, webDir string
+	listenTLS, tlsCert, tlsKey                                string
+	serverID, datasetID, provisionDev, deviceID               uint64
+	statusOnly, secureCookie                                  bool
 }
 
 func run(o opciones) error {
@@ -108,6 +109,9 @@ func run(o opciones) error {
 		fmt.Printf("ESQUEMA: %s\n", c)
 	}
 
+	if o.copia != "" {
+		return h.Copia(o.copia)
+	}
 	if o.addUser != "" {
 		return crearUsuario(h, o.addUser)
 	}
