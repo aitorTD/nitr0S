@@ -99,6 +99,8 @@ Compactar es escribir un fichero nuevo que contenga, por entidad, el conjunto m�
 
 No se compacta por debajo de la marca de agua confirmada por el par: hasta que el otro lado ha confirmado, esas operaciones todavía hacen falta tal cual.
 
+**Cómo lo hace el aparato (22-12-2026).** Tras una sincronización entera, si su registro pasa de 24 KB o hay más de 320 entidades. Entonces además **olvida lo borrado**, que si no es lo que acaba llenándolo todo: primero lo que tuviera y, cuando en ninguno de los dos registros queda nada más, también su lápida. Se conservan siempre la última operación de cada contador —de ahí salen los números siguientes— y las últimas 128 lápidas del aparato sobre cosas de la Pi. El registro de salida se copia al final del de entrada antes de borrar su región, así que en ningún momento hay una sola copia a medio escribir. `test_los_registros_no_se_llenan` lo prueba con dos años de uso y un corte de corriente en cada paso.
+
 ### 3.4. Las marcas de agua van en NVS, no en la tarjeta
 
 Dos por par: `acked_through`, el `lamport` contiguo más alto del registro propio que el par confirmó, y `received_through`, el más alto recibido de él.

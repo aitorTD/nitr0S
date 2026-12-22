@@ -45,18 +45,51 @@ static bool gana_meta(uint64_t ver_a, uint8_t at_a, uint64_t aut_a, uint64_t lam
     return lam_a < lam_b;
 }
 
-static n0_ent_t *buscar_o_crear(n0_fusion_t *f, n0_entidad_t id, uint16_t tipo) {
+static int buscar(const n0_fusion_t *f, n0_entidad_t id) {
+    if (f->ultima < f->n && n0_entidad_igual(f->ents[f->ultima].id, id)) return f->ultima;
     for (int i = 0; i < f->n; i++)
-        if (n0_entidad_igual(f->ents[i].id, id)) return &f->ents[i];
-    if (f->n >= N0_MAX_ENTIDADES) {
-        f->desbordado = true;
-        return NULL;
+        if (n0_entidad_igual(f->ents[i].id, id)) return i;
+    return -1;
+}
+
+void n0_fusion_olvidar(n0_fusion_t *f, n0_entidad_t id) {
+    int i = buscar(f, id);
+    if (i < 0) return;
+    memmove(&f->ents[i], &f->ents[i + 1], (size_t)(f->n - i - 1) * sizeof(f->ents[0]));
+    f->n--;
+}
+
+// Llena, se suelta algo ya borrado. Pasa al bajarse de golpe la historia entera de la Pi.
+// De lo borrado, solo aquello cuya creación ya se vio: si luego llega un campo suyo
+// suelto no se enseña (n0_ent_viva), mientras que sin la lápida una creación tardía sí
+// resucitaría. Y los campos sueltos de algo creado AQUÍ: su creación solo podía estar
+// aquí, así que está olvidado. De algo ajeno no, que la creación puede estar por llegar.
+static bool hacer_sitio(n0_fusion_t *f) {
+    for (int i = 0; i < f->n; i++) {
+        const n0_ent_t *e = &f->ents[i];
+        if (e->creada ? n0_ent_borrada(f, e) : f->propio && e->id.creador == f->propio) {
+            n0_fusion_olvidar(f, e->id);
+            f->apretado = true;
+            return true;
+        }
     }
-    n0_ent_t *e = &f->ents[f->n++];
-    memset(e, 0, sizeof(*e));
-    e->id = id;
-    e->tipo = tipo;
-    return e;
+    return false;
+}
+
+static n0_ent_t *buscar_o_crear(n0_fusion_t *f, n0_entidad_t id, uint16_t tipo) {
+    int i = buscar(f, id);
+    if (i < 0) {
+        if (f->n >= N0_MAX_ENTIDADES && !hacer_sitio(f)) {
+            f->desbordado = true;
+            return NULL;
+        }
+        i = f->n++;
+        memset(&f->ents[i], 0, sizeof(f->ents[i]));
+        f->ents[i].id = id;
+        f->ents[i].tipo = tipo;
+    }
+    f->ultima = i;
+    return &f->ents[i];
 }
 
 // recoger junta los valores que siguen vivos y suelta los demás.
@@ -65,8 +98,7 @@ static n0_ent_t *buscar_o_crear(n0_fusion_t *f, n0_entidad_t id, uint16_t tipo) 
 // se reescribe a diario —el tiempo, la edición de noticias— llenaba el almacén y
 // dejaba fuera lo siguiente que llegara, fuera lo que fuera.
 //
-// Dos campos pueden compartir bytes, o solaparse, porque guardar_valor reutiliza lo
-// que encuentra. Por eso se mueven tramos fundidos y no campos sueltos.
+// Se mueve por tramos seguidos y no campo a campo, que son muchas menos pasadas.
 static void recoger(n0_fusion_t *f) {
     size_t w = 0, desde = 0;
     for (;;) {
@@ -105,20 +137,20 @@ static void recoger(n0_fusion_t *f) {
     f->val_n = w;
 }
 
-// guardar_valor añade al almacén. Si el mismo valor ya está, lo reutiliza: una
-// lista en la que se marca y desmarca repite muchas veces los mismos bytes.
-static bool guardar_valor(n0_fusion_t *f, const uint8_t *v, uint16_t n, uint32_t *off) {
-    if (n == 0) {
-        *off = 0;
+// guardar_valor deja el valor en el almacén. Si cabe donde estaba el anterior de ese
+// mismo campo, encima: marcar y desmarcar no gasta. `c` es el campo que se reescribe, o
+// nulo si es nuevo.
+//
+// Antes buscaba los mismos bytes por todo el almacén para compartirlos. Eso era recorrerlo
+// entero en cada operación del arranque, y además impedía escribir encima.
+static bool guardar_valor(n0_fusion_t *f, const n0_campo_t *c, const uint8_t *v, uint16_t n,
+                          uint32_t *off) {
+    *off = 0;
+    if (n == 0) return true;
+    if (c && n <= c->n_valor) {
+        memmove(f->valores + c->off_valor, v, n);
+        *off = c->off_valor;
         return true;
-    }
-    if (f->val_n >= n) {
-        for (size_t i = 0; i + n <= f->val_n; i++) {
-            if (memcmp(f->valores + i, v, n) == 0) {
-                *off = (uint32_t)i;
-                return true;
-            }
-        }
     }
     if (f->val_n + n > f->val_cap) recoger(f);
     if (f->val_n + n > f->val_cap) {
@@ -183,7 +215,7 @@ void n0_fusion_aplicar(n0_fusion_t *f, const n0_op_t *op) {
             return;
         }
         uint32_t off = 0;
-        if (!guardar_valor(f, val, n_val, &off)) return;
+        if (!guardar_valor(f, NULL, val, n_val, &off)) return;
         slot = &e->campos[e->n_campos++];
         slot->campo = campo;
         slot->usado = true;
@@ -218,7 +250,7 @@ void n0_fusion_aplicar(n0_fusion_t *f, const n0_op_t *op) {
 
     if (nueva_gana) {
         uint32_t off = 0;
-        if (!guardar_valor(f, val, n_val, &off)) return;
+        if (!guardar_valor(f, slot, val, n_val, &off)) return;
         slot->kind = op->kind;
         slot->autor = op->autor;
         slot->autor_tipo = op->autor_tipo;
@@ -249,9 +281,8 @@ size_t n0_fusion_aplicar_log(n0_fusion_t *f, const uint8_t *log, size_t n) {
 }
 
 const n0_ent_t *n0_fusion_entidad(const n0_fusion_t *f, n0_entidad_t id) {
-    for (int i = 0; i < f->n; i++)
-        if (n0_entidad_igual(f->ents[i].id, id)) return &f->ents[i];
-    return NULL;
+    int i = buscar(f, id);
+    return i < 0 ? NULL : &f->ents[i];
 }
 
 const n0_campo_t *n0_ent_campo(const n0_ent_t *e, uint16_t campo) {
@@ -274,6 +305,10 @@ bool n0_ent_borrada(const n0_fusion_t *f, const n0_ent_t *e) {
     uint16_t n = 0;
     const uint8_t *v = n0_ent_valor(f, e, N0_CAMPO_BORRADO, &n);
     return v && n > 0 && v[0] == 1;
+}
+
+bool n0_ent_viva(const n0_fusion_t *f, const n0_ent_t *e) {
+    return e->creada && !n0_ent_borrada(f, e);
 }
 
 static int menor(n0_entidad_t a, n0_entidad_t b) {

@@ -98,6 +98,21 @@ func TestConflictosYMarcasDeAgua(t *testing.T) {
 	if n, err := db.CountConflicts(); err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
+	// La sincronización siguiente refusiona todo y trae el mismo: ni se repite, ni
+	// vuelve a aparecer uno que ya se reconoció.
+	cs, _ := db.Conflicts(10)
+	if err := db.AckConflict(cs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.PutConflicts(s.Conflicts); err != nil {
+		t.Fatal(err)
+	}
+	if cs, err := db.Conflicts(10); err != nil || len(cs) != 0 {
+		t.Fatalf("un conflicto reconocido ha vuelto: %v err=%v", cs, err)
+	}
+	if n, _ := db.CountConflicts(); n != 1 {
+		t.Fatalf("el mismo conflicto está apuntado %d veces", n)
+	}
 
 	if seq, err := db.PeerSeq(0xD0); err != nil || seq != 0 {
 		t.Fatalf("un par desconocido empieza en 0: seq=%d err=%v", seq, err)

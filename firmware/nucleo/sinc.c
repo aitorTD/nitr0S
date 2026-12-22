@@ -71,7 +71,7 @@ void n0_sinc_init(n0_sinc_t *s, uint64_t device_id, uint64_t dataset,
     memcpy(s->secreto, secreto, s->n_secreto);
 }
 
-uint64_t n0_sinc_tope_lamport(const uint8_t *log, size_t n) {
+uint64_t n0_sinc_tope_lamport(const uint8_t *log, size_t n, uint64_t propio) {
     if (!log) return 0;
     uint64_t tope = 0;
     size_t off = 0;
@@ -82,7 +82,7 @@ uint64_t n0_sinc_tope_lamport(const uint8_t *log, size_t n) {
     while (off < n) {
         size_t k = 0;
         if (n0_op_decodificar(log + off, n - off, &op, &k) != N0_DEC_OK) break;
-        if (op.lamport > tope) tope = op.lamport;
+        if (op.autor != propio && op.lamport > tope) tope = op.lamport;
         off += k;
     }
     return tope;
@@ -229,7 +229,7 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
     // salida: cada lado es dueño de su propio registro.
     n0_almacen_recibir(a, ops, n_ops);
 
-    uint64_t tope = n0_sinc_tope_lamport(ops, n_ops);
+    uint64_t tope = n0_sinc_tope_lamport(ops, n_ops, s->device_id);
     if (tope > s->recibido_hasta) s->recibido_hasta = tope;
 
     s->enviado_bytes = s->ultimo_envio;

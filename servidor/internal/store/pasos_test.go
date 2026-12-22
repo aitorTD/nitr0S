@@ -132,3 +132,39 @@ func TestPasoMueveLasOpsDeAgenteALaCadenaDelServidor(t *testing.T) {
 		t.Fatalf("el segundo pase las movió otra vez: de %v a %v", min, min2)
 	}
 }
+
+func TestPasoQuitaLosConflictosRepetidos(t *testing.T) {
+	h, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias} {
+		if _, err := h.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Tres copias de uno, la segunda reconocida; otro igual pero sin valor, dos veces; y
+	// uno distinto. Lo distinto no se toca.
+	for _, c := range []struct {
+		seq   int
+		valor any
+		visto int
+	}{{1, []byte("a"), 0}, {1, []byte("a"), 1}, {1, []byte("a"), 0}, {2, nil, 0}, {2, nil, 0}, {1, []byte("b"), 0}} {
+		if _, err := h.Exec(`INSERT INTO conflicts (entity_creator,entity_seq,field_id,reason,
+			loser_author,loser_kind,loser_value,winner_value,created_at,acknowledged)
+			VALUES (1,?,1,'x',2,1,?,'g',0,?)`, c.seq, c.valor, c.visto); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := darPasos(h); err != nil {
+		t.Fatal(err)
+	}
+	var n, sinVer int
+	if err := h.QueryRow(`SELECT COUNT(*), SUM(acknowledged=0) FROM conflicts`).Scan(&n, &sinVer); err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 || sinVer != 2 {
+		t.Fatalf("quedan %d y %d sin reconocer; se esperaban 3 y 2", n, sinVer)
+	}
+}

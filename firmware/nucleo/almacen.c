@@ -143,6 +143,7 @@ void n0_almacen_init(n0_almacen_t *a, uint8_t *log, size_t cap, uint64_t device_
     a->cap = cap;
     a->device_id = device_id;
     n0_fusion_init(&a->fus, dueno, valores, val_cap);
+    a->fus.propio = device_id;
 }
 
 size_t n0_almacen_cargar(n0_almacen_t *a, const uint8_t *bytes, size_t n) {
@@ -255,12 +256,6 @@ static bool leer_i64(const n0_fusion_t *f, const n0_ent_t *e, uint16_t campo, in
     return true;
 }
 
-static bool esta_borrada(const n0_fusion_t *f, const n0_ent_t *e) {
-    uint16_t n = 0;
-    const uint8_t *v = n0_ent_valor(f, e, N0_CAMPO_BORRADO, &n);
-    return v && n > 0 && v[0] == 1;
-}
-
 static const n0_ent_t *el_parte(int64_t *medido_s) {
     if (!g_al) return NULL;
     const n0_fusion_t *f = &g_al->fus;
@@ -275,7 +270,7 @@ static const n0_ent_t *el_parte(int64_t *medido_s) {
     for (int i = 0; i < f->n; i++) {
         const n0_ent_t *e = &f->ents[i];
         if (e->tipo != TIPO_TIEMPO) continue;
-        if (esta_borrada(f, e)) continue;
+        if (n0_ent_borrada(f, e)) continue;
         int64_t medido = 0;
         leer_i64(f, e, CAMPO_MEDIDO, &medido);
         if (!mejor || medido > mejor_medido) {
@@ -338,7 +333,7 @@ int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendie
     int n = 0;
     for (int i = 0; i < f->n; i++) {
         const n0_ent_t *e = &f->ents[i];
-        if (e->tipo != TIPO_RECORDATORIO || n0_ent_borrada(f, e)) continue;
+        if (e->tipo != TIPO_RECORDATORIO || !n0_ent_viva(f, e)) continue;
         uint16_t nt = 0, nh = 0;
         const uint8_t *t = n0_ent_valor(f, e, CAMPO_TEXTO, &nt);
         if (!t || nt == 0) continue;
@@ -450,36 +445,100 @@ size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
     return validos;
 }
 
-size_t n0_almacen_compactar(const n0_almacen_t *a, uint8_t *log, size_t n) {
+// ¿Es esta la operación que manda en su campo, o en la creación?
+static bool manda(const n0_ent_t *e, const n0_op_t *op) {
+    if (op->kind == N0_OP_CREAR) return e->crear_autor == op->autor && e->crear_lamport == op->lamport;
+    const n0_campo_t *c = n0_ent_campo(e, op->kind == N0_OP_BORRAR ? N0_CAMPO_BORRADO : op->campo);
+    return !c || (c->autor == op->autor && c->lamport == op->lamport);
+}
+
+static bool es_lapida(const n0_op_t *op) {
+    return op->kind == N0_OP_BORRAR || (op->kind == N0_OP_FIJAR && op->campo == N0_CAMPO_BORRADO);
+}
+
+static n0_op_t g_op_a, g_op_b;  // 4 KB cada una: fuera de la pila
+
+// Cuenta lo que queda escrito de cada entidad, sin contar lápidas. Devuelve cuántas
+// lápidas de este aparato hay sobre cosas ajenas.
+static int apuntar(n0_almacen_t *a, const uint8_t *log, size_t n) {
+    int lapidas = 0;
+    size_t off = 0, k = 0;
+    for (; log && off < n; off += k) {
+        n0_dec_t d = n0_op_decodificar(log + off, n - off, &g_op_a, &k);
+        if (d == N0_DEC_SCHEMA) continue;
+        if (d != N0_DEC_OK) break;
+        n0_ent_t *e = (n0_ent_t *)n0_fusion_entidad(&a->fus, g_op_a.entidad);
+        if (!e) continue;
+        if (!es_lapida(&g_op_a)) e->apuntes++;
+        else if (manda(e, &g_op_a) && g_op_a.autor == a->device_id && e->id.creador != a->device_id)
+            lapidas++;
+    }
+    return lapidas;
+}
+
+size_t n0_almacen_compactar(n0_almacen_t *a, n0_registro_t cual, uint8_t *log, size_t n,
+                            const uint8_t *otro, size_t n_otro, bool asentado) {
     // Si la fusión se quedó sin sitio no sabe quién ha ganado, y tirar lo que ella
     // no recuerda sería perder datos de verdad.
     if (!a || !log || a->fus.desbordado) return n;
-    const uint64_t tope = n0_sinc_tope_lamport(log, n);
-    static n0_op_t op;
-    size_t off = 0, w = 0;
-    while (off < n) {
-        size_t k = 0;
-        n0_dec_t d = n0_op_decodificar(log + off, n - off, &op, &k);
+    if (cual == N0_REG_SALIDA && !asentado) return n;
+    const uint64_t yo = a->device_id;
+    const uint64_t tope = n0_sinc_tope_lamport(log, n, yo);
+    int sobran = 0;
+    if (asentado) {
+        for (int i = 0; i < a->fus.n; i++) a->fus.ents[i].apuntes = 0;
+        sobran = apuntar(a, log, n) - N0_LAPIDAS_AJENAS;
+        apuntar(a, otro, n_otro);
+    }
+
+    n0_op_t *const op = &g_op_a, *const par = &g_op_b;
+    size_t off = 0, w = 0, k = 0, en_otro = 0, kp = 0;
+    uint64_t anterior = 0;
+    for (; off < n; off += k) {
+        n0_dec_t d = n0_op_decodificar(log + off, n - off, op, &k);
         if (d != N0_DEC_OK && d != N0_DEC_SCHEMA) break;
         bool queda = true;
-        // Se quedan siempre: lo que no se entiende, lo propio (de ahí salen los
-        // contadores del aparato) y la última, que es la marca de por dónde va el
-        // flujo del servidor.
-        if (d == N0_DEC_OK && op.autor != a->device_id && op.lamport != tope) {
-            const n0_ent_t *e = n0_fusion_entidad(&a->fus, op.entidad);
-            if (e && op.kind == N0_OP_CREAR) {
-                queda = e->crear_autor == op.autor && e->crear_lamport == op.lamport;
-            } else if (e) {
-                const n0_campo_t *c =
-                    n0_ent_campo(e, op.kind == N0_OP_BORRAR ? N0_CAMPO_BORRADO : op.campo);
-                queda = !c || (c->autor == op.autor && c->lamport == op.lamport);
+        if (d == N0_DEC_OK) {
+            const n0_ent_t *e = n0_fusion_entidad(&a->fus, op->entidad);
+            const bool mio = op->autor == yo;
+            // LAS ANCLAS se quedan aunque ya no manden. De la última del servidor sale por
+            // dónde va su flujo; de la última propia y de la última cosa creada aquí, los
+            // contadores del aparato, y un número repetido es una operación que el
+            // servidor descarta por vista.
+            const bool ancla = mio ? op->lamport == a->lamport : op->lamport == tope;
+            const bool ultima = op->entidad.creador == yo && op->entidad.seq == a->creator_seq;
+            if (!ancla && !ultima) {
+                if (e) queda = manda(e, op);
+                if (asentado && !e) {
+                    // Ya olvidada: solo puede ser su lápida, salvo que se soltara por falta
+                    // de sitio. Entonces se queda, y se irá tras el arranque siguiente.
+                    queda = a->fus.apretado;
+                } else if (asentado && queda && n0_ent_borrada(&a->fus, e)) {
+                    queda = es_lapida(op) && e->apuntes > 0;
+                    if (es_lapida(op) && mio && e->id.creador != yo && sobran-- <= 0) queda = true;
+                    if (es_lapida(op) && !queda) n0_fusion_olvidar(&a->fus, op->entidad);
+                }
+            }
+            // La copia de lo propio que se dejó aquí mientras se reescribía el de salida.
+            // Los dos van en orden de lamport, así que se busca de una pasada.
+            if (queda && mio && cual == N0_REG_ENTRADA && otro) {
+                if (op->lamport <= anterior) en_otro = 0;
+                anterior = op->lamport;
+                while (en_otro < n_otro) {
+                    n0_dec_t dp = n0_op_decodificar(otro + en_otro, n_otro - en_otro, par, &kp);
+                    if (dp != N0_DEC_OK && dp != N0_DEC_SCHEMA) break;
+                    if (dp == N0_DEC_OK && par->autor == yo && par->lamport >= op->lamport) {
+                        queda = par->lamport != op->lamport;
+                        break;
+                    }
+                    en_otro += kp;
+                }
             }
         }
         if (queda) {
             memmove(log + w, log + off, k);
             w += k;
         }
-        off += k;
     }
     return w;
 }
@@ -532,7 +591,7 @@ static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto,
         if (e->tipo != s->tipo) continue;
         // Un borrado es un valor, no una ausencia: aquí se usa para NO
         // mostrarlo, pero sus hechos siguen en el registro.
-        if (n0_ent_borrada(&g_al->fus, e)) continue;
+        if (!n0_ent_viva(&g_al->fus, e)) continue;
         // El filtro del conjunto, si lo tiene. Una entidad a la que le falta el
         // campo filtrado NO pasa: un banco publicado antes de que existieran
         // las categorías no es «de los dos», es de ninguno, y enseñarlo en las
@@ -667,7 +726,7 @@ static n0_err_t sv_noticias_leidas(n0_ctx_t *c, uint32_t *ids, int *n, bool pone
     if (!g_al || !ids || !n) return N0_ERR_ESTADO;
     const n0_ent_t *e = NULL;
     for (int i = 0; i < g_al->fus.n && !e; i++)
-        if (g_al->fus.ents[i].tipo == TIPO_NOTICIAS && !n0_ent_borrada(&g_al->fus, &g_al->fus.ents[i]))
+        if (g_al->fus.ents[i].tipo == TIPO_NOTICIAS && n0_ent_viva(&g_al->fus, &g_al->fus.ents[i]))
             e = &g_al->fus.ents[i];
     if (!e) return N0_ERR_NO_ENCONTRADO;
     // Cuatro bytes por id, en orden de red, que es como los lee el servidor.

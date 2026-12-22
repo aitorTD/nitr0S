@@ -64,7 +64,10 @@ const char *n0_sobre_str(n0_sobre_err_t e);
 // veces acabarían contando cosas distintas, y entonces el aparato pediría de
 // menos —se perdería operaciones— o de más, que es bajarse el conjunto entero
 // en cada arranque.
-uint64_t n0_sinc_tope_lamport(const uint8_t *log, size_t n);
+//
+// Lo de `propio` —este aparato— no cuenta: su lamport sale de OTRO contador, y en el
+// registro de entrada puede haber copias de lo suyo (ver n0_almacen_compactar).
+uint64_t n0_sinc_tope_lamport(const uint8_t *log, size_t n, uint64_t propio);
 
 // Verifica la firma y devuelve dónde empiezan las operaciones.
 n0_sobre_err_t n0_sobre_desempaquetar(const uint8_t *src, size_t n, n0_sobre_t *s,

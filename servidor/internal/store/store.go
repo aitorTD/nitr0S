@@ -92,6 +92,8 @@ CREATE TABLE IF NOT EXISTS events (
   interpreted INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (author_id, lamport)
 ) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS conflicts_entity ON conflicts (entity_creator, entity_seq, field_id);
 `
 
 type DB struct {
@@ -258,6 +260,10 @@ func (d *DB) OpsDeSalida(after uint64) ([]opfmt.Op, error) {
 }
 
 // PutConflicts guarda las escrituras perdedoras para que la consola las muestre.
+//
+// Cada una UNA vez. El estado se refusiona entero en cada sincronización y salen siempre
+// los mismos conflictos: antes se volvían a apuntar todos, y uno ya reconocido reaparecía
+// en la siguiente.
 func (d *DB) PutConflicts(cs []merge.Conflict) error {
 	if len(cs) == 0 {
 		return nil
@@ -271,7 +277,9 @@ func (d *DB) PutConflicts(cs []merge.Conflict) error {
 	for _, c := range cs {
 		if _, err := tx.Exec(`INSERT INTO conflicts (entity_creator,entity_seq,field_id,
 			reason,loser_author,loser_kind,loser_value,winner_value,created_at)
-			VALUES (?,?,?,?,?,?,?,?,?)`,
+			SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE NOT EXISTS (SELECT 1 FROM conflicts
+			WHERE entity_creator=?1 AND entity_seq=?2 AND field_id=?3 AND loser_author=?5
+			AND loser_value IS ?7 AND winner_value IS ?8)`,
 			int64(c.Entity.CreatorID), int64(c.Entity.CreatorSeq), c.FieldID, c.Reason,
 			int64(c.Loser.AuthorID), c.Loser.AuthorKind, c.Loser.Value, c.Winner.Value, now); err != nil {
 			return err

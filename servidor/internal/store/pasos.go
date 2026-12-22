@@ -129,6 +129,25 @@ var pasos = []paso{
 			return int64(len(mover)), nil
 		},
 	},
+	{
+		// Los conflictos se apuntaban otra vez en cada sincronización. De cada grupo de
+		// copias idénticas queda la primera, y reconocida si alguna lo estaba.
+		nombre: "conflictos-repetidos",
+		hacer: func(tx *sql.Tx) (int64, error) {
+			const grupo = `entity_creator,entity_seq,field_id,loser_author,loser_value,winner_value`
+			if _, err := tx.Exec(`UPDATE conflicts SET acknowledged=1 WHERE id IN
+				(SELECT MIN(id) FROM conflicts GROUP BY ` + grupo + ` HAVING MAX(acknowledged)=1)`); err != nil {
+				return 0, err
+			}
+			res, err := tx.Exec(`DELETE FROM conflicts WHERE id NOT IN
+				(SELECT MIN(id) FROM conflicts GROUP BY ` + grupo + `)`)
+			if err != nil {
+				return 0, err
+			}
+			n, _ := res.RowsAffected()
+			return n, nil
+		},
+	},
 }
 
 // darPasos corre los que falten. Devuelve lo que ha hecho, para decirlo en voz

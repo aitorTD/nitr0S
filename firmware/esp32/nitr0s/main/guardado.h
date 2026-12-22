@@ -119,6 +119,9 @@ bool guardado_recuperar(guardado_region_t *r, const uint8_t *log, size_t validos
 // lo que el almacén cree guardado NO lo está.
 bool guardado_anadir(guardado_region_t *r, const uint8_t *log, size_t n);
 
+// ¿Es lo que hay en la flash lo mismo que en RAM? Antes de borrar el original de algo.
+bool guardado_igual(const guardado_region_t *r, const uint8_t *log, size_t n);
+
 // Borra la región entera. Solo para empezar de cero a propósito.
 bool guardado_borrar(guardado_region_t *r);
 

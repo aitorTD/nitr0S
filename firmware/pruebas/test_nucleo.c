@@ -651,7 +651,7 @@ static void test_lo_recibido_se_pasa_al_gancho_en_bytes(void) {
         COMPRUEBA(n0_fusion_entidad(&b.fus, e) != NULL,
                   "la entidad %d sobrevivió al apagón", i + 1);
     }
-    COMPRUEBA(n0_sinc_tope_lamport(g_gancho_copia, g_gancho_n) == 5,
+    COMPRUEBA(n0_sinc_tope_lamport(g_gancho_copia, g_gancho_n, 0xD0) == 5,
               "y la marca de agua sale del propio registro guardado");
 }
 
@@ -661,7 +661,8 @@ static void test_lo_recibido_se_pasa_al_gancho_en_bytes(void) {
 // línea por campo y ocupaba 3,6 MB, imposible en un ESP32-S3 de 512 KB. Lo
 // encontró un segfault en las pruebas, no una revisión. Un tope comprobado
 // impide que vuelva a colarse.
-#define PRESUP_FUSION (64 * 1024)
+// La fusión va en PSRAM, que son 8 MB; el lanzador y la vista, en la RAM interna.
+#define PRESUP_FUSION (256 * 1024)
 #define PRESUP_LANZADOR (8 * 1024)
 #define PRESUP_VISTA (16 * 1024)
 
@@ -2360,15 +2361,192 @@ static void test_lo_que_se_reescribe_no_llena_nada(void) {
     COMPRUEBA(n == 64 && x && memcmp(x, h, 64) == 0, "la edición no es la última");
 
     // Y el registro, compactado, dice lo mismo y sigue por el mismo sitio.
-    uint64_t tope = n0_sinc_tope_lamport(log, pi.n);
-    size_t queda = n0_almacen_compactar(&al, log, pi.n);
+    uint64_t tope = n0_sinc_tope_lamport(log, pi.n, 0xD0);
+    size_t queda = n0_almacen_compactar(&al, N0_REG_ENTRADA, log, pi.n, NULL, 0, false);
     COMPRUEBA(queda < 1000 && queda < pi.n, "compactado ocupa %zu de %zu", queda, pi.n);
-    COMPRUEBA(n0_sinc_tope_lamport(log, queda) == tope, "se ha perdido la marca de agua");
+    COMPRUEBA(n0_sinc_tope_lamport(log, queda, 0xD0) == tope, "se ha perdido la marca de agua");
     n0_almacen_init(&al2, sal, sizeof(sal), 0xD0, dueno_prueba, v2, sizeof(v2));
     COMPRUEBA(n0_almacen_recibir(&al2, log, queda) == queda, "el compactado no se lee entero");
     x = n0_ent_valor(&al2.fus, n0_fusion_entidad(&al2.fus, ed), 1, &n);
     COMPRUEBA(al2.fus.n == 2 && n == 64 && x && memcmp(x, h, 64) == 0, "compactar ha cambiado el estado");
-    COMPRUEBA(n0_almacen_compactar(&al2, log, queda) == queda, "compactar dos veces quita algo más");
+    COMPRUEBA(n0_almacen_compactar(&al2, N0_REG_ENTRADA, log, queda, NULL, 0, false) == queda, "compactar dos veces quita algo más");
+}
+
+// DOS AÑOS DE LISTA DE LA COMPRA con los registros del tamaño de verdad. El aparato y la Pi
+// crean, marcan y borran cosas del otro; cada tanto se compacta como lo hace el aparato, y
+// se corta la corriente en cada uno de los huecos. Lo que se ve tiene que ser siempre lo
+// mismo que dice un testigo que no olvida nada.
+#define YO 0xD0u
+#define LA_PI 1u
+typedef struct {
+    uint8_t sal[0x14000], ent[0x1c000];
+    size_t ns, ne;
+} flash_t;
+
+static void vivos(const n0_almacen_t *a, char *out, size_t cap) {
+    // En orden de identidad: olvidar no tiene por qué conservar el de llegada.
+    static uint8_t visto[N0_MAX_ENTIDADES];
+    memset(visto, 0, sizeof(visto));
+    size_t w = 0;
+    out[0] = 0;
+    for (;;) {
+        int m = -1;
+        for (int i = 0; i < a->fus.n; i++) {
+            const n0_ent_t *e = &a->fus.ents[i];
+            if (visto[i] || !n0_ent_viva(&a->fus, e)) continue;
+            if (m < 0 || e->id.creador < a->fus.ents[m].id.creador ||
+                (e->id.creador == a->fus.ents[m].id.creador && e->id.seq < a->fus.ents[m].id.seq)) m = i;
+        }
+        if (m < 0) return;
+        visto[m] = 1;
+        const n0_ent_t *e = &a->fus.ents[m];
+        uint16_t nt = 0, nh = 0;
+        const uint8_t *t = n0_ent_valor(&a->fus, e, 1, &nt), *h = n0_ent_valor(&a->fus, e, 2, &nh);
+        w += (size_t)snprintf(out + w, cap - w, "%u.%u %.*s %d\n", (unsigned)e->id.creador, (unsigned)e->id.seq,
+                              (int)nt, t ? (const char *)t : "", h && nh ? h[0] : -1);
+    }
+}
+
+static uint8_t g_al_log[0x14000], g_al_val[64 * 1024];
+static size_t arrancar_de(n0_almacen_t *a, const flash_t *f) {
+    n0_almacen_init(a, g_al_log, sizeof(g_al_log), YO, dueno_prueba, g_al_val, sizeof(g_al_val));
+    size_t n = n0_almacen_cargar(a, f->sal, f->ns);
+    n0_almacen_recibir(a, f->ent, f->ne);
+    return n;
+}
+
+static void test_los_registros_no_se_llenan(void) {
+    static uint8_t log_pi[1 << 20], val_pi[1 << 17], tmp[0x14000];
+    static n0_almacen_t pi, al, corte;
+    static flash_t f, g;
+    static char esta[32768], era[32768];
+    memset(&f, 0, sizeof(f));
+    n0_almacen_init(&pi, log_pi, sizeof(log_pi), LA_PI, dueno_prueba, val_pi, sizeof(val_pi));
+    n0_almacen_init(&al, g_al_log, sizeof(g_al_log), YO, dueno_prueba, g_al_val, sizeof(g_al_val));
+    uint32_t az = 12345;
+    int compactadas = 0, max_ents = 0, malas = 0, repes = 0, perdidas = 0;
+    uint64_t lam_ant = 0, seq_ant = 0, marca_pi = 0;
+    size_t pico_s = 0, pico_e = 0, marca_al = 0;
+    int ajenas = 0;
+    for (int dia = 0; dia < 730; dia++) {
+        // Lo del día, repartido entre los dos.
+        for (int k = 0; k < 7; k++) {
+            az = az * 1103515245u + 12345u;
+            n0_almacen_t *q = (az >> 16) & 1 ? &al : &pi;
+            const int que = (int)((az >> 18) % 4);
+            char txt[40];
+            snprintf(txt, sizeof(txt), "Cosa del dia %d numero %d", dia, k);
+            if (que == 0 || q->fus.n == 0) {
+                n0_entidad_t e = n0_almacen_crear(q, 10);
+                COMPRUEBA(e.seq, "no cabe una cosa más el día %d", dia);
+                n0_almacen_fijar(q, e, 10, 1, txt, (uint16_t)strlen(txt));
+            } else {
+                // Cualquiera, propia o ajena; con más de 20 vivas, se borra.
+                const n0_ent_t *e = &q->fus.ents[(az >> 8) % (uint32_t)q->fus.n];
+                if (n0_ent_borrada(&q->fus, e)) continue;
+                n0_entidad_t id = e->id;
+                uint8_t h = (uint8_t)(az >> 30);
+                h &= 1;
+                n0_err_t r = que == 1 ? n0_almacen_fijar(q, id, 10, 2, &h, 1) : n0_almacen_borrar(q, id, 10);
+                COMPRUEBA(r == N0_OK, "no se puede escribir el día %d", dia);
+            }
+        }
+        if (al.lamport < lam_ant || al.creator_seq < seq_ant) repes++;
+        lam_ant = al.lamport;
+        seq_ant = al.creator_seq;
+        memcpy(f.sal, al.log, al.n);
+        f.ns = al.n;
+        if (dia % 3) continue;
+
+        // Sincronizar: cada uno se queda con lo del otro. `pi` no guarda lo recibido en su
+        // registro, así que el suyo es justo la cadena de salida del servidor.
+        n0_fusion_aplicar_log(&pi.fus, al.log + marca_al, al.n - marca_al);
+        marca_al = al.n;
+        const size_t nuevo = pi.n - (size_t)marca_pi;
+        COMPRUEBA(f.ne + nuevo <= sizeof(f.ent), "la región de entrada se ha llenado el día %d", dia);
+        memcpy(f.ent + f.ne, pi.log + marca_pi, nuevo);
+        n0_almacen_recibir(&al, pi.log + marca_pi, nuevo);
+        f.ne += nuevo;
+        marca_pi = pi.n;
+        if (al.fus.n > max_ents) max_ents = al.fus.n;
+        if (al.n > pico_s) pico_s = al.n;
+        if (f.ne > pico_e) pico_e = f.ne;
+
+        // El testigo no compacta nada; solo suelta lo borrado de su tabla, que tampoco es
+        // infinita. Lo que diga su registro sigue entero.
+        for (int i = pi.fus.n - 1; i >= 0; i--) {
+            const n0_ent_t *e = &pi.fus.ents[i];
+            if (!n0_ent_borrada(&pi.fus, e)) continue;
+            const n0_campo_t *c = n0_ent_campo(e, N0_CAMPO_BORRADO);
+            if (c->autor == YO && e->id.creador == LA_PI) ajenas++;
+            n0_fusion_olvidar(&pi.fus, e->id);
+        }
+        // Los dos dicen lo mismo.
+        vivos(&pi, era, sizeof(era));
+        vivos(&al, esta, sizeof(esta));
+        if (strcmp(esta, era)) malas++;
+        if (al.n < 12 * 1024) continue;
+
+        // --- Compactar como lo hace el aparato, y cortar la corriente en cada paso ---
+        compactadas++;
+        const uint64_t tope = n0_sinc_tope_lamport(f.ent, f.ne, YO);
+#define CORTE(paso) do { \
+            arrancar_de(&corte, &g); \
+            vivos(&corte, esta, sizeof(esta)); \
+            COMPRUEBA(!strcmp(esta, era), "un corte en «%s» cambia lo que hay (día %d)", paso, dia); \
+            COMPRUEBA(corte.lamport == lam_ant && corte.creator_seq == seq_ant, \
+                      "un corte en «%s» retrasa los contadores", paso); \
+        } while (0)
+        n0_almacen_t *viva = &al;
+        memcpy(tmp, al.log, al.n);
+        size_t n_sal = al.n;
+        // `arrancar_de` usa el buffer de `al`: aquí se trabaja con la copia y se repone.
+        f.ne = n0_almacen_compactar(viva, N0_REG_ENTRADA, f.ent, f.ne, tmp, n_sal, true);
+        static uint8_t copia[0x14000];
+        memcpy(copia, tmp, n_sal);
+        size_t q = n0_almacen_compactar(viva, N0_REG_SALIDA, copia, n_sal, f.ent, f.ne, true);
+        COMPRUEBA(f.ne + q <= sizeof(f.ent), "la copia no cabe");
+        memcpy(f.ent + f.ne, copia, q);
+        f.ne += q;
+        COMPRUEBA(n0_sinc_tope_lamport(f.ent, f.ne, YO) == tope, "se ha movido la marca del servidor");
+        static uint8_t val_viva[sizeof(g_al_val)];
+        memcpy(val_viva, g_al_val, sizeof(val_viva));
+        memcpy(&g, &f, sizeof(g));
+        CORTE("la copia está puesta y el de salida es el viejo");
+        g.ns = 0;
+        CORTE("el de salida está borrado");
+        g.ns = n0_op_recuperar(copia, q / 2, NULL, NULL);
+        memcpy(g.sal, copia, g.ns);
+        CORTE("el de salida está a medias");
+        memcpy(f.sal, copia, q);
+        f.ns = q;
+        memcpy(&g, &f, sizeof(g));
+        CORTE("el de salida está escrito");
+        memcpy(g_al_log, copia, q);
+        memcpy(g_al_val, val_viva, sizeof(val_viva));
+        al.n = marca_al = q;
+        f.ne = n0_almacen_compactar(&al, N0_REG_ENTRADA, f.ent, f.ne, al.log, al.n, true);
+        memcpy(val_viva, g_al_val, sizeof(val_viva));
+        memcpy(&g, &f, sizeof(g));
+        CORTE("la copia está quitada");
+        // Y perdiendo entera la de entrada: se baja otra vez todo lo de la Pi.
+        // Vale mientras no se hayan borrado aquí más cosas suyas que lápidas se guardan.
+        g.ne = 0;
+        arrancar_de(&corte, &g);
+        n0_almacen_recibir(&corte, pi.log, pi.n);
+        vivos(&corte, esta, sizeof(esta));
+        if (ajenas <= N0_LAPIDAS_AJENAS) perdidas++;
+        COMPRUEBA(ajenas > N0_LAPIDAS_AJENAS || !strcmp(esta, era), "perder la entrada resucita o pierde algo (día %d)", dia);
+        memcpy(g_al_log, f.sal, f.ns);
+        memcpy(g_al_val, val_viva, sizeof(val_viva));
+        vivos(&al, esta, sizeof(esta));
+        COMPRUEBA(!strcmp(esta, era), "compactar cambia lo que se ve (día %d)", dia);
+#undef CORTE
+    }
+    COMPRUEBA(malas == 0 && repes == 0, "%d desacuerdos con la Pi, %d contadores atrás", malas, repes);
+    COMPRUEBA(!al.fus.desbordado && !pi.fus.desbordado && compactadas >= 5 && perdidas >= 3, "%d compactadas", compactadas);
+    printf("  dos años de compra: %d compactadas, %d entidades como mucho, picos de %zu y %zu bytes\n",
+           compactadas, max_ents, pico_s, pico_e);
 }
 
 // Las letras del lector se apoyan en la misma línea y llegan a la misma altura. A un
@@ -4175,6 +4353,7 @@ int main(void) {
     test_la_prevision();
     test_la_app_del_clima();
     test_lo_que_se_reescribe_no_llena_nada();
+    test_los_registros_no_se_llenan();
     test_letra_de_leer_alineada();
     test_test_entra_por_dos_puertas();
     test_una_lista_pinta_su_rotulo();

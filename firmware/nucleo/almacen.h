@@ -116,13 +116,30 @@ int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendie
 // guarda y el almacén se comporta como siempre.
 void n0_almacen_al_recibir(void (*f)(const uint8_t *log, size_t n));
 
-// Quita de un registro RECIBIDO las operaciones que ya perdieron contra otra: el
-// parte del tiempo de ayer, la edición de noticias de anteayer. En el mismo sitio, y
-// devuelve lo que ocupa ahora. Volver a aplicarlo da el mismo estado.
+// --- Compactar los registros ---------------------------------------------------
 //
-// `a` tiene que haberlo aplicado ya. Con el registro de SALIDA no vale: el servidor
-// lleva la cuenta de lo suyo, pero el aparato apunta lo enviado en bytes.
-size_t n0_almacen_compactar(const n0_almacen_t *a, uint8_t *log, size_t n);
+// Quita de un registro lo que ya no manda, en el mismo sitio, y devuelve lo que ocupa
+// ahora. Volver a aplicar los dos registros da el mismo estado. `a` tiene que haberlos
+// aplicado los dos ya, y `otro` es el que no se está compactando.
+//
+// ASENTADO quiere decir que acaba de haber una sincronización entera: el servidor tiene
+// todo lo de aquí y aquí está todo lo suyo. Solo entonces:
+//   · se puede compactar el de SALIDA. Antes, esas operaciones aún hay que mandarlas, y lo
+//     enviado se apunta en bytes: quien llama tiene que rehacer esa marca;
+//   · se OLVIDA lo borrado. Primero se quita lo que tuviera, y su lápida solo cuando en
+//     ninguno de los dos registros queda nada más de ella: así un corte de corriente entre
+//     escribir uno y otro no puede resucitar nada.
+//
+// El de salida no se puede reescribir a pelo: es el único sitio donde está lo de este
+// aparato, y entre borrar la flash y escribirla hay un hueco. Quien llama deja ANTES una
+// copia al final del de entrada, que se lee igual al arrancar; la siguiente compactación
+// del de entrada la quita, porque ya está en el de salida.
+typedef enum { N0_REG_ENTRADA = 0, N0_REG_SALIDA } n0_registro_t;
+// Las lápidas de aquí sobre cosas del servidor se guardan más: si se perdiera el registro
+// de entrada y se bajara todo otra vez, son lo único que dice que aquello se borró.
+#define N0_LAPIDAS_AJENAS 128
+size_t n0_almacen_compactar(n0_almacen_t *a, n0_registro_t cual, uint8_t *log, size_t n,
+                            const uint8_t *otro, size_t n_otro, bool asentado);
 
 // La tabla de servicios que el lanzador entrega a las apps.
 extern const n0_servicios_t N0_SERVICIOS_ALMACEN;

@@ -69,7 +69,7 @@ extern const n0_maqueta_t n0_maqueta_densa;
 // que se queda en negro sin explicación; si no cabe, no arranca, y eso se ve
 // el primer día.
 static uint8_t g_log[GUARDADO_TAM];        // 80 KB: el registro, igual que su sitio en flash
-static uint8_t g_valores[32 * 1024];       // el almacén de valores del fusionador
+#define VALORES_TAM (64 * 1024)  // el almacén de valores del fusionador, en la PSRAM
 // La respuesta del servidor NO se reserva aquí: los buffers del ciclo de
 // sincronización son suyos y están en nucleo/sinc.c, dimensionados desde el
 // CMakeLists de este componente. Tener aquí otro habría sido 16 KB que nadie
@@ -93,7 +93,7 @@ static size_t g_recibido_n;
 static bool g_recibido_lleno;
 
 static struct {
-    n0_almacen_t al;
+    n0_almacen_t *al;  // 200 KB: en la PSRAM
     n0_sinc_t sinc;
     n0_arbitro_t arb;
     n0_lanzador_t lanz;
@@ -111,9 +111,10 @@ static struct {
 // sincronización siguiente lo baja todo otra vez.
 #define COMPACTAR_DESDE (32 * 1024)
 #define COMPACTAR_GANA (8 * 1024)
-static void compactar_recibido(void) {
+static void compactar_recibido(bool asentado) {
     size_t antes = g_recibido_n;
-    size_t queda = n0_almacen_compactar(&S.al, g_recibido, antes);
+    size_t queda = n0_almacen_compactar(S.al, N0_REG_ENTRADA, g_recibido, antes, S.al->log,
+                                        S.al->n, asentado);
     if (queda == antes) return;
     // Detrás de `queda` hay restos del registro viejo, así que guardado_recuperar()
     // ve la cola sucia, borra la región y escribe solo lo bueno.
@@ -121,6 +122,55 @@ static void compactar_recibido(void) {
     bool ok = guardado_recuperar(GUARDADO_ENTRADA, g_recibido, queda);
     ESP_LOGI(ETQ, "registro de entrada compactado: de %u a %u bytes%s", (unsigned)antes,
              (unsigned)queda, ok ? "" : " (NO se pudo escribir)");
+}
+
+// Los dos registros, justo después de una sincronización entera. Es el único momento en
+// que se puede tocar el de salida y olvidar lo borrado: ver n0_almacen_compactar().
+//
+// EL ORDEN ES LO QUE LO HACE SEGURO. Lo de este aparato no está en ningún otro sitio de
+// aquí, así que antes de borrar su región se deja una copia al final de la de entrada, que
+// al arrancar se lee igual. En cada hueco en que se puede ir la corriente hay una copia
+// entera; pruebas/test_nucleo.c corta en todos.
+#define ORDENAR_SALIDA (24 * 1024)
+#define ORDENAR_ENTIDADES (N0_MAX_ENTIDADES * 5 / 8)
+#define ORDENAR_GANA (4 * 1024)
+static void ordenar_registros(void) {
+    if (!g_recibido || !guardado_hay(GUARDADO_ENTRADA) || !guardado_hay(GUARDADO_SALIDA)) return;
+    if (S.al->n < ORDENAR_SALIDA && S.al->fus.n < ORDENAR_ENTIDADES) return;
+    const int64_t t0 = esp_timer_get_time();
+    const size_t antes = S.al->n;
+    const int ents = S.al->fus.n;
+    compactar_recibido(true);
+    if (g_recibido_n + antes > RECIBIDO_TAM) {
+        ESP_LOGW(ETQ, "no cabe la copia del registro de salida: no se compacta");
+        return;
+    }
+    uint8_t *copia = g_recibido + g_recibido_n;
+    memcpy(copia, S.al->log, antes);
+    size_t q = n0_almacen_compactar(S.al, N0_REG_SALIDA, copia, antes, g_recibido, g_recibido_n, true);
+    if (antes - q < ORDENAR_GANA) return;
+    // La copia, escrita y vuelta a leer. Si no está, no se borra nada.
+    if (!guardado_anadir(GUARDADO_ENTRADA, g_recibido, g_recibido_n + q) ||
+        !guardado_igual(GUARDADO_ENTRADA, g_recibido, g_recibido_n + q)) {
+        ESP_LOGE(ETQ, "la copia del registro de salida no se escribió bien: no se toca");
+        return;
+    }
+    g_recibido_n += q;
+    // La marca va en bytes de un registro que va a cambiar. A cero es seguro: lo peor es
+    // volver a mandar algo que el servidor ya tiene, y lo repetido lo descarta.
+    ajustes_fijar_marca(0);
+    memcpy(S.al->log, copia, q);
+    S.al->n = q;
+    S.sinc.enviado_bytes = q;
+    if (!guardado_recuperar(GUARDADO_SALIDA, S.al->log, q) ||
+        !guardado_igual(GUARDADO_SALIDA, S.al->log, q)) {
+        ESP_LOGE(ETQ, "el registro de salida no se escribió bien: queda la copia en el de entrada");
+        return;
+    }
+    ajustes_fijar_marca(q);
+    compactar_recibido(true);  // y fuera la copia
+    ESP_LOGI(ETQ, "registros ordenados: salida de %u a %u bytes, %d entidades de %d, %d ms",
+             (unsigned)antes, (unsigned)q, S.al->fus.n, ents, (int)((esp_timer_get_time() - t0) / 1000));
 }
 
 // El gancho que el almacén llama con lo que acaba de fusionar del servidor.
@@ -131,7 +181,7 @@ static void al_recibir(const uint8_t *log, size_t n) {
     if (!g_recibido || !log || n == 0) return;
     if (!guardado_hay(GUARDADO_ENTRADA)) return;
 
-    if (g_recibido_n + n > RECIBIDO_TAM) compactar_recibido();
+    if (g_recibido_n + n > RECIBIDO_TAM) compactar_recibido(false);
     if (g_recibido_n + n > RECIBIDO_TAM) {
         // Ni compactada cabe. Lo que baje a partir de aquí se fusiona en RAM y
         // funciona en esta sesión, pero NO sobrevive al apagón. Se dice una vez y se
@@ -197,7 +247,7 @@ static n0_err_t sv_sync_estado(n0_ctx_t *c, n0_sync_estado_t *out) {
     // día dos minutos antes. Es exactamente lo que se veía en la pantalla, y
     // no era que no sincronizara: era que no se acordaba.
     else if (k->ultima_sinc_s == 0 && S.ciclos_ok == 0) *out = N0_SYNC_NUNCA;
-    else if (S.sinc.enviado_bytes < S.al.n) *out = N0_SYNC_PENDIENTE;
+    else if (S.sinc.enviado_bytes < S.al->n) *out = N0_SYNC_PENDIENTE;
     else *out = N0_SYNC_AL_DIA;
     return N0_OK;
 }
@@ -373,12 +423,12 @@ static bool sincronizar_ahora(void) {
         n0_sinc_res_t r = N0_SINC_OK;
         int vueltas = 0;
         do {
-            r = n0_sinc_ciclo(&S.sinc, &S.al, red_transporte());
+            r = n0_sinc_ciclo(&S.sinc, S.al, red_transporte());
             vueltas++;
         } while (r == N0_SINC_OK && S.sinc.ultimas_ops > 0 && vueltas < VUELTAS_MAX);
         ok = (r == N0_SINC_OK);
         ESP_LOGI(ETQ, "sincronización: %s (HTTP %d), %d entidades, %d viaje(s)",
-                 n0_sinc_str(r), S.sinc.ultimo_http, S.al.fus.n, vueltas);
+                 n0_sinc_str(r), S.sinc.ultimo_http, S.al->fus.n, vueltas);
         if (ok && vueltas >= VUELTAS_MAX && S.sinc.ultimas_ops > 0)
             ESP_LOGW(ETQ, "me planto a las %d vueltas y aún venían operaciones",
                      VUELTAS_MAX);
@@ -410,7 +460,10 @@ static bool sincronizar_ahora(void) {
         }
         // Lo que haya bajado el servidor ya está en el registro en RAM; a la
         // flash va ahora, antes de apagar nada.
-        guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
+        guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n);
+
+        // `enviado == n`: lo que se escriba a partir de aquí ya no estaría asentado.
+        if (ok && S.sinc.ultimas_ops == 0 && S.sinc.enviado_bytes == S.al->n) ordenar_registros();
 
         // Y LOS BANCOS DE PREGUNTAS, AHORA, CON LA RADIO YA ENCENDIDA.
         //
@@ -1282,7 +1335,7 @@ static void apagar_de_verdad(void) {
         n0_pomo_al_apagar(n0_pomo(), ahora, reloj_desfase_s(ahora));
         pomodoro_guardar();
     }
-    guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
+    guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n);
     libroteca_guardar();  // aquí, que más abajo se desmonta la tarjeta
 
     // AQUÍ PONE «APAGADO», Y SON DOS PALABRAS Y NO UNA INSTRUCCIÓN.
@@ -1569,16 +1622,23 @@ void app_main(void) {
 
     // 3. El registro, de la flash. Se carga ENCIMA DE SÍ MISMO para no pagar un
     //    segundo buffer de 80 KB.
-    n0_almacen_init(&S.al, g_log, sizeof(g_log), S.device_id, dueno, g_valores, sizeof(g_valores));
+    S.al = pedir_psram(sizeof(*S.al));
+    uint8_t *valores = pedir_psram(VALORES_TAM);
+    if (!S.al || !valores) {
+        ESP_LOGE(ETQ, "sin PSRAM para el estado: no se puede seguir");
+        abort();
+    }
+    const int64_t t_carga = esp_timer_get_time();
+    n0_almacen_init(S.al, g_log, sizeof(g_log), S.device_id, dueno, valores, VALORES_TAM);
     size_t leidos = guardado_abrir(GUARDADO_SALIDA, g_log, sizeof(g_log));
     if (leidos > 0) {
-        size_t validos = n0_almacen_cargar(&S.al, g_log, leidos);
+        size_t validos = n0_almacen_cargar(S.al, g_log, leidos);
         if (!guardado_recuperar(GUARDADO_SALIDA, g_log, validos))
             ESP_LOGE(ETQ, "el registro no se podrá guardar: los cambios se perderán al dormir");
     } else {
         ESP_LOGW(ETQ, "sin partición de registro: nada de lo que se haga sobrevivirá");
     }
-    n0_almacen_activar(&S.al);
+    n0_almacen_activar(S.al);
     n0_almacen_formato_instante(reloj_formato_instante);
 
     // 3b. Y lo que bajó del servidor, de SU región.
@@ -1601,14 +1661,14 @@ void app_main(void) {
     } else {
         size_t leidos_ent = guardado_abrir(GUARDADO_ENTRADA, g_recibido, RECIBIDO_TAM);
         if (leidos_ent > 0) {
-            g_recibido_n = n0_almacen_recibir(&S.al, g_recibido, leidos_ent);
-            recibido_hasta = n0_sinc_tope_lamport(g_recibido, g_recibido_n);
+            g_recibido_n = n0_almacen_recibir(S.al, g_recibido, leidos_ent);
+            recibido_hasta = n0_sinc_tope_lamport(g_recibido, g_recibido_n, S.device_id);
             ESP_LOGI(ETQ, "recibido: %u bytes buenos, lamport hasta %llu",
                      (unsigned)g_recibido_n, (unsigned long long)recibido_hasta);
             if (!guardado_recuperar(GUARDADO_ENTRADA, g_recibido, g_recibido_n))
                 ESP_LOGE(ETQ, "la región de entrada no admite añadidos: lo que baje se perderá al apagar");
             else if (g_recibido_n > COMPACTAR_DESDE)
-                compactar_recibido();
+                compactar_recibido(false);
         } else {
             ESP_LOGW(ETQ, "sin región de entrada: lo del servidor NO sobrevivirá al apagón");
         }
@@ -1618,11 +1678,14 @@ void app_main(void) {
     // que acababa de salir de la flash y lo habría vuelto a escribir detrás de
     // sí mismo, duplicando la región en cada arranque.
     n0_almacen_al_recibir(al_recibir);
+    ESP_LOGI(ETQ, "estado: %d entidades en %d ms, salida %u B, entrada %u B%s", S.al->fus.n,
+             (int)((esp_timer_get_time() - t_carga) / 1000), (unsigned)S.al->n,
+             (unsigned)g_recibido_n, S.al->fus.desbordado ? ", DESBORDADO" : "");
 
     if (n_sec > 0) {
         n0_sinc_init(&S.sinc, S.device_id, DATASET, secreto, n_sec);
         S.sinc.enviado_bytes = (size_t)ajustes_marca();
-        if (S.sinc.enviado_bytes > S.al.n) S.sinc.enviado_bytes = S.al.n;
+        if (S.sinc.enviado_bytes > S.al->n) S.sinc.enviado_bytes = S.al->n;
         // Por dónde iba el flujo del servidor, sacado del registro de entrada.
         // Sin esto el aparato pedía el conjunto ENTERO en cada arranque: 54
         // entidades y cinco viajes para no traer nada nuevo.
@@ -1836,7 +1899,6 @@ void app_main(void) {
     // un aparato que enciende y uno que arranca.
 
     // --- El bucle ------------------------------------------------------------
-    size_t guardado_hasta = S.al.n;
     // Por qué minuto iba el reloj la última vez que se pintó. -1 es «todavía
     // no lo sé», y el primer paso por el bucle solo lo apunta.
     int64_t min_pintado = -1;
@@ -1961,13 +2023,9 @@ void app_main(void) {
         // Lo que se haya escrito va a la flash ANTES de pintar y antes de
         // dormir: la promesa del almacén es que una escritura sobrevive al
         // corte, y quien la cumple es esto.
-        if (S.al.n != guardado_hasta) {
-            if (guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n)) {
-                guardado_hasta = S.al.n;
-            } else {
-                ESP_LOGE(ETQ, "no se pudo guardar el registro");
-            }
-        }
+        if (guardado_hay(GUARDADO_SALIDA) && guardado_escrito(GUARDADO_SALIDA) != S.al->n &&
+            !guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n))
+            ESP_LOGE(ETQ, "no se pudo guardar el registro");
 
         if (repintar) {
             n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));

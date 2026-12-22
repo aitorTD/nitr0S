@@ -150,6 +150,16 @@ bool guardado_anadir(guardado_region_t *r, const uint8_t *log, size_t n) {
     return true;
 }
 
+bool guardado_igual(const guardado_region_t *r, const uint8_t *log, size_t n) {
+    if (!r || !r->part || n > r->tam) return false;
+    uint8_t trozo[256];
+    for (size_t off = 0; off < n; off += sizeof(trozo)) {
+        size_t k = n - off < sizeof(trozo) ? n - off : sizeof(trozo);
+        if (esp_partition_read(r->part, off, trozo, k) != ESP_OK || memcmp(trozo, log + off, k)) return false;
+    }
+    return true;
+}
+
 bool guardado_borrar(guardado_region_t *r) {
     if (!r || !r->part) return false;
     if (esp_partition_erase_range(r->part, 0, r->tam) != ESP_OK) {

@@ -15,7 +15,11 @@
 
 #include "opfmt.h"
 
-#define N0_MAX_ENTIDADES 96
+// 512 vivas a la vez. Con 96, contando también las borradas, una temporada de lista de la
+// compra bastaba para que lo siguiente que llegara no cupiera. Son 221 KB: en el aparato
+// el estado va en la PSRAM. Lo borrado se olvida al compactar, así que esto es un tope de
+// lo que hay y no de lo que hubo.
+#define N0_MAX_ENTIDADES 512
 #define N0_MAX_CAMPOS 8
 #define N0_MAX_CONFLICTOS 16
 #define N0_CONF_VALOR 64  // del perdedor se guarda lo que quepa: es para mostrar
@@ -44,6 +48,7 @@ typedef struct {
     uint64_t crear_lamport;
     n0_campo_t campos[N0_MAX_CAMPOS];
     int n_campos;
+    uint16_t apuntes;  // solo durante una compactación: lo que queda escrito de ella
 } n0_ent_t;
 
 typedef struct {
@@ -58,10 +63,13 @@ typedef struct {
 typedef struct {
     n0_ent_t ents[N0_MAX_ENTIDADES];
     int n;
+    int ultima;  // la que se tocó la última vez: las operaciones llegan en racimo
     n0_conflicto_t conflictos[N0_MAX_CONFLICTOS];
     int n_conflictos;
     bool desbordado;  // no cupo todo: el estado NO es de fiar y hay que decirlo
 
+    uint64_t propio;  // este aparato, o 0 si no se sabe
+    bool apretado;    // hubo que soltar borradas para que cupiera lo demás
     uint8_t *valores;  // almacén de valores, lo pone quien llama
     size_t val_cap;
     size_t val_n;
@@ -84,6 +92,12 @@ const n0_campo_t *n0_ent_campo(const n0_ent_t *e, uint16_t campo);
 // longitud, porque un valor puede contener cualquier byte.
 const uint8_t *n0_ent_valor(const n0_fusion_t *f, const n0_ent_t *e, uint16_t campo, uint16_t *n);
 bool n0_ent_borrada(const n0_fusion_t *f, const n0_ent_t *e);
+// ¿Está para enseñarla? Además de no borrada, tiene que haberse visto su creación: un campo
+// suelto de algo que este aparato ya borró y olvidó no es una cosa nueva.
+bool n0_ent_viva(const n0_fusion_t *f, const n0_ent_t *e);
+
+// Quita una entidad del estado. Solo para lo borrado que ya no está en ningún registro.
+void n0_fusion_olvidar(n0_fusion_t *f, n0_entidad_t id);
 
 void n0_fusion_ordenar(n0_fusion_t *f);
 
