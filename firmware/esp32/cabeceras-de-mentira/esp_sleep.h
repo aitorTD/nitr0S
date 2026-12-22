@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include "esp_err.h"
-typedef enum { ESP_SLEEP_WAKEUP_UNDEFINED=0, ESP_SLEEP_WAKEUP_TIMER=4,
+typedef enum { ESP_SLEEP_WAKEUP_UNDEFINED=0, ESP_SLEEP_WAKEUP_ALL=1, ESP_SLEEP_WAKEUP_TIMER=4,
                ESP_SLEEP_WAKEUP_EXT1=6, ESP_SLEEP_WAKEUP_GPIO=7 } esp_sleep_source_t;
 typedef enum { ESP_EXT1_WAKEUP_ANY_LOW = 0, ESP_EXT1_WAKEUP_ANY_HIGH = 1 } esp_sleep_ext1_wakeup_mode_t;
 esp_err_t esp_sleep_enable_timer_wakeup(uint64_t);
@@ -13,6 +13,7 @@ uint64_t esp_sleep_get_ext1_wakeup_status(void);
 esp_err_t esp_sleep_disable_wakeup_source(esp_sleep_source_t);
 void esp_deep_sleep_start(void);
 esp_err_t esp_light_sleep_start(void);
+esp_err_t esp_sleep_enable_gpio_wakeup(void);
 
 typedef enum { ESP_PD_DOMAIN_RTC_PERIPH } esp_sleep_pd_domain_t;
 typedef enum { ESP_PD_OPTION_OFF, ESP_PD_OPTION_ON, ESP_PD_OPTION_AUTO } esp_sleep_pd_option_t;

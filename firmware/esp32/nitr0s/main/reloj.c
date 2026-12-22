@@ -13,6 +13,10 @@
 #include "esp_rtc_time.h"
 #include "esp_timer.h"
 
+#include "bm8563.h"
+#include "energia.h"
+#include "patas.h"
+
 static const char *ETQ = "reloj";
 
 // Sobrevive al sueño profundo: el temporizador RTC sigue contando, así que una
@@ -116,6 +120,107 @@ void reloj_anclar(void) {
     anclar_ahora();
 }
 
+// EL CHIP DE RELOJ, Y POR QUÉ TODO LO DE ARRIBA ERA PELEAR CON EL RELOJ MALO.
+//
+// La placa lleva un BM8563 con su propio cristal (dossier F-34), que sigue
+// contando con el aparato apagado y se va del orden de unos segundos a la semana.
+// Este firmware no lo usó hasta el 22-12-2026: contaba el tiempo apagado con el
+// oscilador RC del ESP32, que falla varios por ciento —decenas de minutos en una
+// noche— y luego se corregía por la red. El ancla propia acortó el hueco que el
+// RC tenía que medir, pero en un apagón de verdad el hueco es la noche entera.
+//
+// Ahora el chip es quien sabe la hora y el resto son respaldos, por este orden:
+// el chip, el ancla en memoria RTC, y lo que traiga ESP-IDF.
+static i2c_master_dev_handle_t g_chip;
+
+static bool chip_abrir(void) {
+    if (g_chip) return true;
+    i2c_master_bus_handle_t bus = energia_bus();
+    if (!bus) return false;
+    i2c_device_config_t dc = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = I2C_RELOJ,
+        .scl_speed_hz = I2C_HZ,
+    };
+    if (i2c_master_probe(bus, I2C_RELOJ, 50) != ESP_OK ||
+        i2c_master_bus_add_device(bus, &dc, &g_chip) != ESP_OK) {
+        g_chip = NULL;
+        ESP_LOGW(ETQ, "el chip de reloj no contesta en 0x%02x", I2C_RELOJ);
+        return false;
+    }
+    return true;
+}
+
+static bool chip_leer(int64_t *s, bm8563_estado_t *estado) {
+    uint8_t reg = BM8563_REG, r[BM8563_N];
+    if (!chip_abrir()) return false;
+    if (i2c_master_transmit_receive(g_chip, &reg, 1, r, sizeof(r), 50) != ESP_OK) return false;
+    *estado = bm8563_descifrar(r, s);
+    return true;
+}
+
+static void chip_escribir(void) {
+    struct timeval tv;
+    if (!chip_abrir() || gettimeofday(&tv, NULL) != 0) return;
+    // Los dos registros de control a cero (en marcha, sin interrupciones) y, en
+    // la misma ráfaga, la hora. El chip congela el contador mientras dura.
+    uint8_t b[3 + BM8563_N] = {0x00, 0x00, 0x00};
+    int64_t s = (int64_t)tv.tv_sec + (tv.tv_usec >= 500000 ? 1 : 0);
+    if (!bm8563_codificar(s, &b[3])) return;
+    if (i2c_master_transmit(g_chip, b, sizeof(b), 50) != ESP_OK) {
+        ESP_LOGW(ETQ, "no se pudo escribir el chip de reloj");
+        return;
+    }
+    // SE RELEE. Un chip que dice que sí y no guarda dejaría el aparato sin hora
+    // en el siguiente apagón, y entonces ya no hay a quién preguntar por qué.
+    int64_t leido = 0;
+    bm8563_estado_t e = BM8563_ILEGIBLE;
+    bool ok = chip_leer(&leido, &e) && e == BM8563_BIEN && llabs((long long)(leido - s)) <= 1;
+    if (ok) ESP_LOGI(ETQ, "hora guardada en el chip de reloj: %lld", (long long)s);
+    else ESP_LOGE(ETQ, "el chip de reloj no guardó la hora (estado %d, leo %lld)", (int)e,
+                  (long long)leido);
+}
+
+// Solo si hace falta: sincronizar trae una cabecera Date por viaje, y son hasta
+// veinticuatro viajes.
+static void chip_al_dia(int64_t era_s) {
+    int64_t suyo = 0;
+    bm8563_estado_t e = BM8563_ILEGIBLE;
+    if (!chip_leer(&suyo, &e)) return;
+    if (e == BM8563_BIEN && llabs((long long)(suyo - era_s)) < 2) return;
+    if (e == BM8563_BIEN)
+        ESP_LOGI(ETQ, "el chip de reloj se iba %lld s", (long long)(suyo - era_s));
+    chip_escribir();
+}
+
+// La hora del sistema, desde el chip. Devuelve false si el chip no tiene una
+// hora de la que fiarse.
+static bool poner_desde_chip(void) {
+    int64_t s = 0;
+    bm8563_estado_t e = BM8563_ILEGIBLE;
+    if (!chip_leer(&s, &e)) return false;
+    if (e != BM8563_BIEN || s < RELOJ_SUELO) {
+        ESP_LOGW(ETQ, "el chip de reloj no vale todavía (estado %d, dice %lld)", (int)e,
+                 (long long)s);
+        return false;
+    }
+    struct timeval tv;
+    int64_t traia = gettimeofday(&tv, NULL) == 0 ? (int64_t)tv.tv_sec : 0;
+    // Con menos de dos segundos no se toca: el chip solo da segundos enteros, y
+    // corregir por debajo de eso sería meter un temblor, no quitarlo.
+    if (llabs((long long)(traia - s)) >= 2) {
+        struct timeval nueva = {.tv_sec = (time_t)s, .tv_usec = 500000};
+        if (settimeofday(&nueva, NULL) != 0) return false;
+        ESP_LOGI(ETQ, "hora del chip: %lld (el sistema iba %lld s desviado)", (long long)s,
+                 (long long)(traia - s));
+    }
+    g_puesta = true;
+    anclar_ahora();
+    return true;
+}
+
+void reloj_tras_dormir(void) { (void)poner_desde_chip(); }
+
 static void apuntar_puesta(int64_t segundos) {
     g_puesta = true;
     g_puesta_en_s = segundos;
@@ -123,6 +228,7 @@ static void apuntar_puesta(int64_t segundos) {
     // Hora nueva, ancla nueva, y sin esperar a los cinco segundos: la vieja
     // apunta a una hora que acabamos de declarar equivocada.
     anclar_ahora();
+    chip_al_dia(segundos);
 }
 
 // SNTP, Y POR QUÉ ESTÁ AQUÍ DESPUÉS DE HABERSE DESCARTADO.
@@ -234,14 +340,28 @@ bool reloj_poner_en_hora_por_red(void) {
 // uso con muchos encendidos, y de ahí que «un solo clic al botón de apagar
 // adelanta o retrasa un minuto», que es la misma cosa vista de cerca.
 //
+// ARREGLADO EL 22-12-2026 por el camino que aquí no se vio: la placa tiene un
+// chip de reloj y ahora se usa (ver el comentario del BM8563). Lo que sigue se
+// conserva porque explica por qué los respaldos fallan como fallan.
+//
 // NO ESTÁ ARREGLADO. El arreglo pasa por que el factor deje de remedirse en
 // cada arranque —guardarlo en memoria RTC la primera vez y reponerlo— o por
 // dejar de confiar la hora a esa reconstrucción. Las dos cosas tocan el reloj
 // por debajo y piden medirse en varios ciclos de apagado, no a las once de la
 // noche. Mientras tanto, el techo de media hora de ahí arriba.
+static void reponer_sin_chip(void);
+
 void reloj_init(void) {
     setenv("TZ", RELOJ_HUSO, 1);
     tzset();
+    if (poner_desde_chip()) return;
+    reponer_sin_chip();
+    // La primera vez el chip no tiene hora nuestra. Se le da la que haya, aunque
+    // venga del ancla: a partir de aquí deja de irse, y la red la afinará.
+    if (g_puesta) chip_escribir();
+}
+
+static void reponer_sin_chip(void) {
     // Si el RTC ya trae algo posterior al suelo, es que venimos de dormir y no
     // de un corte: la hora sigue valiendo. Vale, pero puede no ser exacta.
     struct timeval tv;

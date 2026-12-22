@@ -67,6 +67,25 @@ static bool leer_reg(uint8_t reg, uint8_t *dst, size_t n) {
     return i2c_master_transmit_receive(g_medidor, &reg, 1, dst, n, 50) == ESP_OK;
 }
 
+// El bus se abre la primera vez que alguien lo pide. Son dos inquilinos, el
+// medidor y el chip de reloj, y el del reloj pregunta antes.
+i2c_master_bus_handle_t energia_bus(void) {
+    if (g_bus) return g_bus;
+    i2c_master_bus_config_t cfg = {
+        .i2c_port = -1,
+        .sda_io_num = PATA_I2C_SDA,
+        .scl_io_num = PATA_I2C_SCL,
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+    if (i2c_new_master_bus(&cfg, &g_bus) != ESP_OK) {
+        ESP_LOGW(ETQ, "sin bus I2C en SDA=%d SCL=%d", PATA_I2C_SDA, PATA_I2C_SCL);
+        g_bus = NULL;
+    }
+    return g_bus;
+}
+
 bool energia_init(void) {
     // La pata del cargador primero: no depende del I2C y vale aunque el
     // medidor no conteste. Saber que está enchufado ya es la mitad del dato.
@@ -80,21 +99,8 @@ bool energia_init(void) {
     g_pata_carga = (gpio_config(&gc) == ESP_OK);
     if (!g_pata_carga) ESP_LOGW(ETQ, "no pude abrir la pata del cargador");
 
-    if (g_bus) return g_medidor != NULL;
-
-    i2c_master_bus_config_t cfg = {
-        .i2c_port = -1,
-        .sda_io_num = PATA_I2C_SDA,
-        .scl_io_num = PATA_I2C_SCL,
-        .clk_source = I2C_CLK_SRC_DEFAULT,
-        .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = true,
-    };
-    if (i2c_new_master_bus(&cfg, &g_bus) != ESP_OK) {
-        ESP_LOGW(ETQ, "sin bus I2C en SDA=%d SCL=%d", PATA_I2C_SDA, PATA_I2C_SCL);
-        g_bus = NULL;
-        return false;
-    }
+    if (g_medidor) return true;
+    if (!energia_bus()) return false;
 
     for (size_t i = 0; i < sizeof(DIRECCIONES); i++) {
         uint8_t dir = DIRECCIONES[i];
@@ -117,6 +123,8 @@ bool energia_init(void) {
     ESP_LOGW(ETQ, "no contesta ningún medidor de batería en el bus");
     return false;
 }
+
+bool energia_enchufado(void) { return g_pata_carga && gpio_get_level(PATA_CARGA) != 0; }
 
 bool energia_crudo(uint8_t out[4]) { return leer_reg(CW_REG_VCELL_H, out, 4); }
 

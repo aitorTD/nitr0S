@@ -3331,7 +3331,42 @@ static void test_los_tres_recordatorios_mas_proximos(void) {
     n0_almacen_formato_instante(NULL);
 }
 
+// El relleno por bytes contra el obvio, punto a punto: rectángulos al azar,
+// también los que se salen, con y sin recorte.
+static void test_rellenos_por_bytes(void) {
+    enum { AN = 75, AL = 40, B = 10 * AL };
+    static uint8_t a[B], b[B];
+    n0_lienzo_t la, lb;
+    n0_lienzo_init(&la, a, AN, AL);
+    n0_lienzo_init(&lb, b, AN, AL);
+    uint32_t z = 12345;
+    int malos = 0;
+#define AZAR(n) ((int16_t)((z = z * 1103515245u + 12345u) >> 16) % (n))
+    for (int i = 0; i < 20000; i++) {
+        n0_rect_t r = {AZAR(100), AZAR(60), AZAR(90), AZAR(50)};
+        if (i % 3 == 0) {
+            n0_rect_t c = {AZAR(70), AZAR(40), AZAR(60), AZAR(40)};
+            n0_recorte(&la, c);
+            n0_recorte(&lb, c);
+        } else {
+            n0_sin_recorte(&la);
+            n0_sin_recorte(&lb);
+        }
+        int que = i % 5;
+        if (que < 2) n0_rect_lleno(&la, r, (uint8_t)que);
+        else n0_invertir(&la, r);
+        for (int y = r.y; y < r.y + r.h; y++)
+            for (int x = r.x; x < r.x + r.w; x++)
+                n0_punto(&lb, (int16_t)x, (int16_t)y,
+                         (uint8_t)(que < 2 ? que : !n0_leer(&lb, (int16_t)x, (int16_t)y)));
+        if (memcmp(a, b, B) != 0) malos++;
+    }
+#undef AZAR
+    COMPRUEBA(malos == 0, "%d rellenos no coinciden con el punto a punto", malos);
+}
+
 int main(void) {
+    test_rellenos_por_bytes();
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
     test_utf8();

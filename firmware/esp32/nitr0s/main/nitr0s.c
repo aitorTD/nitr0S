@@ -26,6 +26,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "guardado.h"
@@ -450,6 +451,15 @@ static bool sincronizar_ahora(void) {
 // redonda, es que un refresco cuesta 602 ms medidos.
 #define ENTRADA_CERROJO_MS 10000
 #define LIMPIAR_DESDE 4
+
+// Con cuánta suciedad se limpia al echar una CABEZADA, que es a los diez segundos
+// de parar. Es más que LIMPIAR_DESDE porque ahí todavía puede haber alguien
+// leyendo la pantalla, y el autor ya dijo tres veces lo que piensa de los
+// barridos. Limpiar a fondo se deja para antes del sueño profundo.
+#define LIMPIAR_EN_CABEZADA 16
+
+// Cuánto se aguanta en sueño ligero antes de pasar al profundo.
+#define CABEZADAS_MS (30ll * 60 * 1000)
 
 // Cada cuántos tics del reloj se barre a conciencia. 30 son media hora, que es
 // la escala en la que se nota la suciedad de un dígito refrescado por ventana.
@@ -903,7 +913,9 @@ static void pintar(pinta_t modo) {
     }
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    int64_t t_dibujo = esp_timer_get_time();
     n0_pintar(&S.lanz, &lz, &n0_maqueta_densa);
+    ESP_LOGI(ETQ, "dibujar: %d ms", (int)((esp_timer_get_time() - t_dibujo) / 1000));
 
     // ¿HAY UN CAMPO DE TEXTO ABIERTO? Se mira en el árbol que se acaba de
     // pintar, y no en una variable que alguien tenga que acordarse de poner y
@@ -969,8 +981,11 @@ static void pintar(pinta_t modo) {
                     rapidos = 0;
                 }
             } else {
-                e = panel_pintar_limpiando(bits);
-                rapidos = 0;
+                // Cambió algo más que la hora, casi siempre la batería, que está
+                // en la otra punta. Aquí se barría en negativo; un rápido entero
+                // enseña lo mismo y no da un fogonazo sin que nadie toque nada.
+                e = panel_pintar_rapido(bits);
+                rapidos++;
             }
         } else if (modo == PINTA_RAPIDA && cam == CAMBIO_ESTRECHO && rapidos < RAPIDOS_SEGUIDOS) {
             int ms = 0;
@@ -1065,17 +1080,30 @@ static RTC_DATA_ATTR uint32_t g_sel_firma;
 //
 // Devuelve si llegó al cristal. Si no hay panel no es un fallo del que haya que
 // volverse: el aparato funciona por la consola serie y lo dice al arrancar.
-static bool pintar_portada(const char *rotulo) {
+//
+// `antes`, si no es nulo, es el rótulo de la portada que debería seguir puesta en
+// el cristal. Si la firma confirma que es así, se le dice al controlador y la
+// nueva entra con un refresco rápido: medio segundo en vez de 1339 ms.
+static bool pintar_portada(const char *rotulo, const char *antes) {
     if (!g_lienzo) reservar_lienzo();
     if (!g_lienzo) return false;
     n0_lienzo_t lz;
+    bool sembrada = false;
+    if (antes && panel_listo() && g_col_firma == FIRMA_COL) {
+        n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, antes);
+        uint32_t f[COLS_BYTE];
+        firmas_col(g_lienzo, f);
+        sembrada = memcmp(f, g_col, sizeof(f)) == 0 && panel_sembrar(g_lienzo) == PANEL_OK;
+    }
     n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, rotulo);
     if (!panel_listo()) {
         consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         return false;
     }
-    panel_err_t e = panel_pintar(g_lienzo);
+    panel_err_t e = sembrada ? panel_pintar_rapido(g_lienzo) : panel_pintar(g_lienzo);
+    if (sembrada && e != PANEL_OK) e = panel_pintar(g_lienzo);
     if (e != PANEL_OK) {
         ESP_LOGE(ETQ, "no pude pintar la portada: %s", panel_err_str(e));
         return false;
@@ -1130,7 +1158,7 @@ static void apagar_de_verdad(void) {
     // dice lo que más falta hace saber: que está apagado.
     //
     // Quien coge el relevo es el arranque, en 1·0·1, que pinta «ENCENDIENDO».
-    if (!pintar_portada("APAGADO"))
+    if (!pintar_portada("APAGADO", NULL))
         ESP_LOGW(ETQ, "la pantalla de apagado no llegó al cristal: apago igual");
 
     // La tarjeta, desmontada. Una FAT a medio escribir es una FAT rota, y la
@@ -1152,6 +1180,59 @@ static n0_err_t sv_apagar(n0_ctx_t *c) {
     (void)c;
     apagar_de_verdad();
     return N0_OK;  // inalcanzable: lo de arriba no vuelve
+}
+
+// --- Cabezadas ---------------------------------------------------------------
+
+// Duerme ligero hasta que alguien pulse o se acabe el plazo. Devuelve true si hay
+// que seguir usando el aparato, false si toca dormir profundo.
+//
+// CADA MINUTO ABRE UN OJO para poner la hora al día. Antes, a los pocos segundos
+// de dejarlo en la mesa el inicio se quedaba clavado en la hora a la que lo
+// soltaste. En una pantalla sin reloj el lienzo sale igual y el panel no se toca.
+static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
+    // Con la radio encendida el sueño ligero no entra.
+    red_apagar();
+    if (rapidos >= LIMPIAR_EN_CABEZADA && !g_escribiendo) pintar(PINTA_LIMPIEZA);
+
+    n0_arbitro_dormir(&S.arb, d);
+    // Los cerrojos se han soltado todos; el del plazo de una app, también.
+    g_plazo_cerrojo = -1;
+
+    int64_t fin = esp_timer_get_time() + CABEZADAS_MS * 1000;
+    bool seguir = false;
+    for (;;) {
+        if (botones_alguno_pulsado()) { seguir = true; break; }
+        int64_t queda_ms = (fin - esp_timer_get_time()) / 1000;
+        if (queda_ms <= 0) break;
+        int64_t s = reloj_ahora_s();
+        // Medio segundo de más, para no despertar rozando el cambio de minuto.
+        int64_t al_minuto = s > 0 ? (60 - s % 60) * 1000 + 500 : queda_ms;
+        sueno_cabezada_t c =
+            sueno_cabezada((uint32_t)(al_minuto < queda_ms ? al_minuto : queda_ms));
+        if (c == SUENO_CABEZADA_NO) break;
+        reloj_tras_dormir();
+        int64_t m = reloj_ahora_s() > 0 ? reloj_ahora_s() / 60 : -1;
+        if (c == SUENO_CABEZADA_BOTON) {
+            // El minuto se da por pintado: lo pintará la propia pulsación. Si no,
+            // el tic del reloj se colaría delante y serían dos refrescos.
+            if (m >= 0) *min_pintado = m;
+            seguir = true;
+            break;
+        }
+        if (m >= 0 && m != *min_pintado && !g_escribiendo) {
+            *min_pintado = m;
+            pintar(PINTA_RELOJ);
+        }
+        // Enchufar el cable durante la cabezada: el ordenador solo lo ve con el
+        // chip despierto, así que se le da un momento para que se presente.
+        if (energia_enchufado()) {
+            vTaskDelay(pdMS_TO_TICKS(1500));
+            if (usb_serial_jtag_is_connected()) { seguir = true; break; }
+        }
+    }
+    if (!seguir) n0_arbitro_despertar(&S.arb, N0_DESPERTAR_TEMPORIZADOR);
+    return seguir;
 }
 
 // --- Arranque ----------------------------------------------------------------
@@ -1199,7 +1280,7 @@ void app_main(void) {
     // Cuesta los 1200 ms de comprobación a unos pocos miliamperios, una vez
     // por roce. Pagar eso es lo que compra que el aparato no se encienda solo.
     if (sueno_vengo_de_apagado()) {
-        if (!botones_encendido_mantenido(BOTONES_APAGAR_MS)) {
+        if (!botones_encendido_mantenido(BOTONES_ENCENDER_MS)) {
             ESP_LOGI(ETQ, "roce en el botón de encendido: sigo apagado");
             sueno_seguir_apagado();  // no vuelve
         }
@@ -1210,6 +1291,23 @@ void app_main(void) {
         // que releerlo, y quien enciende espera ver datos de hoy.
         causa = N0_DESPERTAR_ARRANQUE;
     }
+
+    // LAS TECLAS, YA. Antes se abrían después de leer la flash y a punto de
+    // pintar, y todo lo pulsado hasta entonces no existía: «enciendo y tarda en
+    // funcionar los botones». Ahora se muestrean desde aquí y lo que se pulse
+    // mientras arranca espera en la cola y entra en el primer pintado. El mapa va
+    // delante porque la acción se decide al pulsar, no al recoger.
+    bool hay_ajustes = ajustes_init();
+    if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
+    {
+        n0_teclas_t t;
+        if (ajustes_teclas(&t)) {
+            botones_fijar_mapa(&t);
+            ESP_LOGI(ETQ, "mapa de teclas: el guardado en ajustes");
+        }
+    }
+    // El dedo que acaba de encender sigue puesto: que no apague.
+    if (vengo_de_apagado) botones_encendido_perdonar();
 
     // 1·0·1. «ENCENDIENDO», Y AQUÍ ARRIBA POR UNA RAZÓN MEDIDA.
     //
@@ -1238,7 +1336,7 @@ void app_main(void) {
         panel_abierto = (pe0 == PANEL_OK);
         if (!panel_abierto)
             ESP_LOGW(ETQ, "sin panel al encender (%s)", panel_err_str(pe0));
-        else if (!pintar_portada("ENCENDIENDO"))
+        else if (!pintar_portada("ENCENDIENDO", "APAGADO"))
             ESP_LOGW(ETQ, "no se pudo avisar de que estaba encendiendo");
     }
 
@@ -1266,7 +1364,6 @@ void app_main(void) {
     //    por la consola y se reinicia; no se sigue a medias.
     uint8_t secreto[AJUSTES_MAX_SECRETO];
     size_t n_sec = 0;
-    bool hay_ajustes = ajustes_init();
     if (!hay_ajustes || !ajustes_identidad(&S.device_id, secreto, sizeof(secreto), &n_sec)) {
         if (hay_ajustes && ajustes_pedir_por_consola()) {
             esp_restart();
@@ -1403,17 +1500,7 @@ void app_main(void) {
         return;
     }
 
-    // 5. Entrada y pantalla.
-    if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
-    {
-        // El mapa guardado, si lo hay. botones_init deja el de fábrica, así
-        // que esto solo lo cambia cuando hay algo bueno que poner en su sitio.
-        n0_teclas_t t;
-        if (ajustes_teclas(&t)) {
-            botones_fijar_mapa(&t);
-            ESP_LOGI(ETQ, "mapa de teclas: el guardado en ajustes");
-        }
-    }
+    // 5. Entrada y pantalla. Las teclas ya están abiertas desde el principio.
 
     // La tecla con la que acaban de encender el aparato, entregada como lo que
     // es: una pulsación. Va aquí, con el mapa ya puesto y antes del primer
@@ -1581,7 +1668,10 @@ void app_main(void) {
     int64_t min_pintado = -1;
     unsigned tics_reloj = 0;
     bool aviso_usb = false;
-    int cer_entrada = -1;        // uno solo, renovado en cada pulsación
+    // Uno solo, renovado en cada pulsación. Y UNO YA AL EMPEZAR: la tecla que
+    // despierta el aparato no pedía ninguno, así que pintaba y se volvía a dormir
+    // en el acto. Cada pulsación siguiente pagaba otro arranque entero.
+    int cer_entrada = n0_cerrojo_pedir(&S.arb, "entrada", ENTRADA_CERROJO_MS);
     for (;;) {
         // Los botones ya NO se muestrean desde aquí. Lo hace su propio
         // temporizador a 5 ms, porque una vuelta de este bucle que pinta tarda
@@ -1841,13 +1931,26 @@ void app_main(void) {
         // en un bolsillo, con una batería externa, el aparato sigue durmiendo.
         if (usb_serial_jtag_is_connected()) {
             if (!aviso_usb) {
-                ESP_LOGI(ETQ, "USB conectado: no duermo mientras haya cable");
+                uint32_t cn, cb, cf;
+                sueno_cabezadas(&cn, &cb, &cf);
+                ESP_LOGI(ETQ, "USB conectado: no duermo mientras haya cable. Cabezadas: %u, "
+                              "%u por botón, %u fallidas",
+                         (unsigned)cn, (unsigned)cb, (unsigned)cf);
                 aviso_usb = true;
             }
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
         aviso_usb = false;
+
+        // PRIMERO, CABEZADAS. Con la app abierta tal cual y el panel sin dormir,
+        // para que la tecla siguiente sea una tecla y no un arranque.
+        if (d != N0_DORMIR_LIGERO && cabecear(d, &min_pintado)) {
+            n0_arbitro_despertar(&S.arb, N0_DESPERTAR_BOTON);
+            n0_arbitro_sin_interrumpir(&S.arb, g_escribiendo);
+            cer_entrada = n0_cerrojo_pedir(&S.arb, "entrada", ENTRADA_CERROJO_MS);
+            continue;
+        }
 
         // Antes de dormir, la pila de apps se desenrolla y el panel se manda
         // dormir. La tinta retiene lo último que se pintó sin gastar nada.

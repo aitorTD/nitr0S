@@ -9,6 +9,9 @@
 #include "esp_log.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "patas.h"
 
 static const char *ETQ = "sueno";
@@ -184,6 +187,8 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
              (unsigned)g_cont.suenos_forzados,
              g_cont.ultimo_culpable[0] ? g_cont.ultimo_culpable : "nadie");
 
+    // Lo que dejara armado una cabezada no vale aquí.
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     bool hay_teclas = armar_botones();
     if (espera > 0) esp_sleep_enable_timer_wakeup((uint64_t)espera * 1000u);
 
@@ -208,6 +213,79 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
     // registro se relee de la flash. Que la RAM se pierda es el diseño, no un
     // efecto secundario: obliga a que lo que importe esté guardado ANTES.
     esp_deep_sleep_start();
+}
+
+// --- La cabezada -------------------------------------------------------------
+//
+// EL SUEÑO PROFUNDO COSTABA UN ARRANQUE POR PULSACIÓN, y era lo gordo de «la
+// navegación va lentísima». A los diez segundos quieto el aparato se dormía del
+// todo; la tecla siguiente reiniciaba el chip, releía la flash, cargaba las apps
+// y barría la pantalla entera —1,3 s de inversión— para mover un cursor. Y al
+// volver se había perdido la app abierta.
+//
+// En sueño ligero la RAM se conserva y el controlador del panel sigue sabiendo
+// qué hay en el cristal: se vuelve en un par de milisegundos, a la misma línea,
+// y lo siguiente es un refresco rápido. Gasta más que el profundo —del orden de
+// un miliamperio en vez de microamperios—, así que tiene plazo: lo pone quien
+// llama, y al cumplirse se duerme profundo como siempre. El invariante sigue en
+// pie, porque esto TAMBIÉN es dormir.
+static uint32_t g_cab_n, g_cab_boton, g_cab_fallos;
+
+void sueno_cabezadas(uint32_t *n, uint32_t *por_boton, uint32_t *fallos) {
+    *n = g_cab_n;
+    *por_boton = g_cab_boton;
+    *fallos = g_cab_fallos;
+}
+
+// Las patas que tienen que seguir como están mientras duerme. ESP-IDF aísla las
+// demás para ahorrar, y aislar estas sería perder la resistencia de subida de
+// las teclas —despertares sin nadie— o dejar flotando el reset del panel, que
+// borraría lo que el controlador sabe del cristal.
+#define PATAS_QUE_AGUANTAN                                                        \
+    (MASCARA_DESPERTAR | (1ULL << PATA_PANEL_SCK) | (1ULL << PATA_PANEL_MOSI) |   \
+     (1ULL << PATA_PANEL_CS) | (1ULL << PATA_PANEL_DC) | (1ULL << PATA_PANEL_RST) | \
+     (1ULL << PATA_PANEL_OCUPADO) | (1ULL << PATA_I2C_SDA) | (1ULL << PATA_I2C_SCL) | \
+     (1ULL << PATA_SD_CLK) | (1ULL << PATA_SD_CMD) | (1ULL << PATA_SD_D0) |       \
+     (1ULL << PATA_SD_ENCENDIDO) | (1ULL << PATA_CARGA))
+
+sueno_cabezada_t sueno_cabezada(uint32_t ms) {
+    if (ms < 10) ms = 10;
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    for (int p = 0; p < 49; p++)
+        if (PATAS_QUE_AGUANTAN & (1ULL << p)) gpio_sleep_sel_dis((gpio_num_t)p);
+
+    uint64_t armadas = 0;
+    for (int p = 0; p < 32; p++) {
+        if (!(MASCARA_DESPERTAR & (1ULL << p))) continue;
+        // Una pata que ya está baja despertaría en el acto. Quien llama ha
+        // mirado que no haya dedos, así que será una tecla atascada.
+        if (gpio_get_level((gpio_num_t)p) == 0) continue;
+        if (gpio_wakeup_enable((gpio_num_t)p, GPIO_INTR_LOW_LEVEL) == ESP_OK)
+            armadas |= 1ULL << p;
+    }
+    bool listo = armadas != 0 && esp_sleep_enable_gpio_wakeup() == ESP_OK &&
+                 esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000u) == ESP_OK;
+    int64_t t0 = esp_timer_get_time();
+    esp_err_t e = listo ? esp_light_sleep_start() : ESP_FAIL;
+    int64_t dormido_ms = (esp_timer_get_time() - t0) / 1000;
+
+    // ¿Botón o plazo? Se mira el tiempo y no la causa: si volvió antes de que
+    // tocara, algo lo despertó, y aquí solo pueden ser las teclas.
+    for (int p = 0; p < 32; p++)
+        if (armadas & (1ULL << p)) gpio_wakeup_disable((gpio_num_t)p);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+
+    if (e != ESP_OK) {
+        g_cab_fallos++;
+        ESP_LOGW(ETQ, "la cabezada no entró");
+        return SUENO_CABEZADA_NO;
+    }
+    g_cab_n++;
+    if (dormido_ms + 5 < (int64_t)ms) {
+        g_cab_boton++;
+        return SUENO_CABEZADA_BOTON;
+    }
+    return SUENO_CABEZADA_PLAZO;
 }
 
 // --- Apagar ------------------------------------------------------------------
@@ -235,7 +313,18 @@ void sueno_apagar(void) {
     // El temporizador se desarma explícitamente. Si quedara armado de un
     // sueño anterior, el aparato se encendería solo al cabo de un rato, que
     // es exactamente lo que un apagado no puede hacer.
-    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+
+    // SE ESPERA A QUE SUELTE EL BOTÓN. Quien apaga mantiene hasta que ve
+    // «APAGADO», y eso son un par de segundos: durmiéndose con el dedo puesto, la
+    // pata baja despertaba el chip en el acto, el arranque comprobaba que el
+    // botón seguía mantenido y ENCENDÍA. Apagar y volver solo. Con tope, para que
+    // una tecla atascada no deje el aparato encendido toda la noche.
+    int altas = 0;
+    for (int i = 0; i < 1500 && altas < 5; i++) {
+        altas = gpio_get_level(PATA_BOTON_ENCENDIDO) ? altas + 1 : 0;
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
     armar_solo_encendido();
     esp_deep_sleep_start();
 }

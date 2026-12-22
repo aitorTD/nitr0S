@@ -32,6 +32,10 @@
 
 void reloj_init(void);
 
+// Al volver de un sueño ligero. Mientras duerme, la hora del sistema la cuenta
+// el oscilador RC; esto la repone del chip de reloj de la placa.
+void reloj_tras_dormir(void);
+
 // Microsegundos monótonos. Es la función que se le pasa al árbitro y al
 // lanzador.
 uint64_t reloj_ahora_us(void);

@@ -59,7 +59,16 @@
 // deshace con otra pulsación —hay que volver a mantener para encender— así
 // que equivocarse cuesta más que en cualquier otra tecla. 1200 ms es «lo
 // estoy haciendo adrede» sin llegar a ser incómodo.
-#define BOTONES_APAGAR_MS 1200
+//
+// BAJA DE 1200 A 900 el 22-12-2026: el autor informó de que mantener «a veces no
+// funciona». Lo gordo eran otros fallos (ver paso_encendido y sueno.c), pero
+// 1200 más el segundo y medio de la portada eran casi tres segundos sin señal.
+#define BOTONES_APAGAR_MS 900
+
+// Lo que se comprueba al ENCENDER. Es menos porque no empieza a contar con el
+// dedo: cuando el programa llega a mirar, el chip lleva ya un rato arrancando
+// con el botón pulsado, y ese rato también es mantener.
+#define BOTONES_ENCENDER_MS 400
 
 // Las teclas se nombran por su POSICIÓN —n0_tecla_t, en el núcleo— y no por
 // lo que hacen. Antes este fichero tenía su propio enumerado con ABAJO,
@@ -69,6 +78,10 @@
 // Abre las patas. Devuelve false si no se pudo, y entonces el aparato NO tiene
 // entrada: quien llama tiene que pintarlo, no seguir como si nada.
 bool botones_init(void);
+
+// Lo que haya pulsado en el botón de encendido AHORA no cuenta como orden de
+// apagar: hay que soltarlo antes. Es el dedo que acaba de encender el aparato.
+void botones_encendido_perdonar(void);
 void botones_cerrar(void);
 
 // La lectura cruda: un mapa de bits con una posición por botón, 1 = pulsado.

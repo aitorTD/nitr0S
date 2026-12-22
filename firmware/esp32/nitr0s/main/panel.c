@@ -195,7 +195,10 @@ panel_err_t panel_init(void) {
     bus.quadwp_io_num = -1;
     bus.quadhd_io_num = -1;
     bus.max_transfer_sz = PANEL_BYTES + 16;
-    if (spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK) return PANEL_SIN_BUS;
+    // El bus, una sola vez: reabrir el panel tras dormirlo no lo repite, y pedirlo
+    // dos veces falla.
+    if (!g_spi && spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK)
+        return PANEL_SIN_BUS;
 
     spi_device_interface_config_t dev = {0};
     // 10 MHz. La hoja admite más, pero el reloj rápido en un cable plano largo
@@ -205,7 +208,7 @@ panel_err_t panel_init(void) {
     dev.mode = 0;
     dev.spics_io_num = PATA_PANEL_CS;
     dev.queue_size = 1;
-    if (spi_bus_add_device(SPI2_HOST, &dev, &g_spi) != ESP_OK) return PANEL_SIN_BUS;
+    if (!g_spi && spi_bus_add_device(SPI2_HOST, &dev, &g_spi) != ESP_OK) return PANEL_SIN_BUS;
 
     // Reset por hardware: bajo 10 ms, alto, y a esperar.
     gpio_set_level(PATA_PANEL_RST, 1);
@@ -614,8 +617,10 @@ static panel_err_t rapido_en(const uint8_t *bits, int16_t rx, int16_t ry,
     const uint8_t gs[] = {GATE_SCAN};
     if (!orden_con(CMD_GATE_SCAN, gs, sizeof(gs))) return PANEL_SIN_BUS;
 
+    int64_t t_pon = esp_timer_get_time();
     if (!orden(CMD_PON)) return PANEL_SIN_BUS;
     if (!ocupado_esperar()) return PANEL_COLGADO;
+    int64_t ms_pon = (esp_timer_get_time() - t_pon) / 1000;
 
     // LA VENTANA ES OBLIGATORIA. El firmware de fábrica NUNCA manda PTIN sin
     // un PTL detrás, y hay una razón medida: sin ventana el barrido rápido
@@ -693,11 +698,25 @@ static panel_err_t rapido_en(const uint8_t *bits, int16_t rx, int16_t ry,
                  (int)ms_bus_nuevo, (int)ms_bus_viejo,
                  (int)(ms_onda + ms_plano_nuevo + ms_plano_viejo));
 
+    int64_t t_pof = esp_timer_get_time();
     if (!orden(CMD_POF)) return PANEL_SIN_BUS;
     ocupado_esperar();
+    ESP_LOGI(ETQ, "  y además: encender %d ms, apagar %d ms", (int)ms_pon,
+             (int)((esp_timer_get_time() - t_pof) / 1000));
     return PANEL_OK;
 #else
     (void)rx; (void)ry; (void)rw; (void)rh; (void)ms_onda_out;
+    return PANEL_SIN_MAPA;
+#endif
+}
+
+panel_err_t panel_sembrar(const uint8_t *bits) {
+    if (!g_listo) return PANEL_MAPEADO ? PANEL_SIN_BUS : PANEL_SIN_MAPA;
+#if PANEL_MAPEADO
+    if (!orden(CMD_DTM1)) return PANEL_SIN_BUS;
+    return volcar_imagen(bits) ? PANEL_OK : PANEL_SIN_BUS;
+#else
+    (void)bits;
     return PANEL_SIN_MAPA;
 #endif
 }

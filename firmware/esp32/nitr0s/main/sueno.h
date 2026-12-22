@@ -31,6 +31,20 @@ bool sueno_fue_fallo(void);
 // reinicia al despertar, y lo que había en RAM se perdió a propósito.
 void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d);
 
+// Una cabezada: sueño LIGERO de como mucho `ms`. Vuelve con la RAM intacta en
+// cuanto se pulsa algo o se cumple el plazo. No cierra la contabilidad ni pinta:
+// eso es de quien llama. Ver el comentario largo en sueno.c.
+typedef enum {
+    SUENO_CABEZADA_NO,     // no se pudo dormir
+    SUENO_CABEZADA_BOTON,  // alguien pulsó
+    SUENO_CABEZADA_PLAZO,  // se cumplió el plazo
+} sueno_cabezada_t;
+sueno_cabezada_t sueno_cabezada(uint32_t ms);
+
+// Cuántas ha habido desde el arranque. Con el cable puesto no se duerme, así que
+// la única forma de saber si esto funciona es contarlo y decirlo al enchufar.
+void sueno_cabezadas(uint32_t *n, uint32_t *por_boton, uint32_t *fallos);
+
 // --- Apagar ------------------------------------------------------------------
 //
 // APAGAR ES DORMIR, Y NO ES UNA TRAMPA. En un aparato de tinta electrónica no

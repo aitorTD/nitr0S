@@ -22,8 +22,8 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo sim pruebas cruzado arbitro transponer e2e wasm consola limpiar
-todo: sim pruebas arbitro transponer cruzado
+.PHONY: todo sim pruebas cruzado arbitro transponer e2e wasm consola limpiar bm8563
+todo: sim pruebas arbitro transponer bm8563 cruzado
 
 sim: $(NUCLEO) $(APPS) $(SIM)
 	$(CC) $(CFLAGS) -o nitr0sim $(NUCLEO) $(APPS) $(SIM)
@@ -39,6 +39,11 @@ transponer: esp32/nitr0s/main/panel_transponer.c pruebas/test_transponer.c
 	$(CC) $(CFLAGS) -o nitr0transponer esp32/nitr0s/main/panel_transponer.c \
 	  pruebas/test_transponer.c
 	./nitr0transponer
+
+# Los bytes del chip de reloj, aparte por la misma razón.
+bm8563: esp32/nitr0s/main/bm8563.c pruebas/test_bm8563.c
+	$(CC) $(CFLAGS) -o nitr0bm8563 esp32/nitr0s/main/bm8563.c pruebas/test_bm8563.c
+	./nitr0bm8563
 
 # Fusiona el mismo registro que el servidor y compara el estado. El material lo
 # genera el servidor con:
@@ -84,4 +89,4 @@ e2e: sim
 	./pruebas/e2e.sh
 
 limpiar:
-	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0mirar *.pbm
+	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0mirar *.pbm

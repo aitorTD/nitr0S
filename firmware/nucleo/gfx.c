@@ -50,13 +50,69 @@ uint8_t n0_leer(const n0_lienzo_t *l, int16_t x, int16_t y) {
     return (uint8_t)((l->bits[(size_t)y * l->paso + (size_t)(x >> 3)] >> (7 - (x & 7))) & 1u);
 }
 
+// Recorta contra el lienzo y contra el recorte activo, DE UNA VEZ para todo el
+// rectángulo. Devuelve false si no queda nada. x1 e y1 no entran.
+static bool acotar(const n0_lienzo_t *l, n0_rect_t r, int32_t *x0, int32_t *y0, int32_t *x1,
+                   int32_t *y1) {
+    *x0 = r.x < 0 ? 0 : r.x;
+    *y0 = r.y < 0 ? 0 : r.y;
+    *x1 = (int32_t)r.x + r.w;
+    *y1 = (int32_t)r.y + r.h;
+    if (*x1 > l->ancho) *x1 = l->ancho;
+    if (*y1 > l->alto) *y1 = l->alto;
+    if (l->hay_recorte) {
+        int32_t rx1 = (int32_t)l->recorte.x + l->recorte.w;
+        int32_t ry1 = (int32_t)l->recorte.y + l->recorte.h;
+        if (*x0 < l->recorte.x) *x0 = l->recorte.x;
+        if (*y0 < l->recorte.y) *y0 = l->recorte.y;
+        if (*x1 > rx1) *x1 = rx1;
+        if (*y1 > ry1) *y1 = ry1;
+    }
+    return *x0 < *x1 && *y0 < *y1;
+}
+
+typedef enum { TRAMO_PAPEL, TRAMO_TINTA, TRAMO_INVERTIR } tramo_t;
+
+static inline void byte_con(uint8_t *b, uint8_t m, tramo_t que) {
+    if (que == TRAMO_TINTA) *b |= m;
+    else if (que == TRAMO_PAPEL) *b &= (uint8_t)~m;
+    else *b ^= m;
+}
+
+// LOS RELLENOS VAN POR BYTES Y NO PUNTO A PUNTO, y no es un adorno.
+//
+// Medido el 22-12-2026: nueve de cada diez instrucciones de pintar una pantalla
+// se iban en llamar a n0_punto() desde aquí, y cada llamada volvía a comprobar
+// el recorte. En el ordenador no se nota. En el aparato, con el lienzo en la
+// PSRAM, eran más de cien milisegundos por pulsación ANTES de que el cristal
+// empezara a moverse. Un rectángulo tiene un recorte, no uno por píxel.
+static void tramos(n0_lienzo_t *l, n0_rect_t r, tramo_t que) {
+    int32_t x0, y0, x1, y1;
+    if (!acotar(l, r, &x0, &y0, &x1, &y1)) return;
+    int32_t b0 = x0 >> 3, b1 = (x1 - 1) >> 3;
+    uint8_t m0 = (uint8_t)(0xFFu >> (x0 & 7));
+    uint8_t m1 = (uint8_t)(0xFFu << (7 - ((x1 - 1) & 7)));
+    for (int32_t y = y0; y < y1; y++) {
+        uint8_t *f = &l->bits[(size_t)y * (size_t)l->paso];
+        if (b0 == b1) {
+            byte_con(&f[b0], (uint8_t)(m0 & m1), que);
+            continue;
+        }
+        byte_con(&f[b0], m0, que);
+        if (que == TRAMO_INVERTIR)
+            for (int32_t b = b0 + 1; b < b1; b++) f[b] = (uint8_t)~f[b];
+        else if (b1 > b0 + 1)
+            memset(&f[b0 + 1], que == TRAMO_TINTA ? 0xFF : 0x00, (size_t)(b1 - b0 - 1));
+        byte_con(&f[b1], m1, que);
+    }
+}
+
 void n0_rect_lleno(n0_lienzo_t *l, n0_rect_t r, uint8_t v) {
-    for (int16_t y = r.y; y < r.y + r.h; y++)
-        for (int16_t x = r.x; x < r.x + r.w; x++) n0_punto(l, x, y, v);
+    tramos(l, r, v ? TRAMO_TINTA : TRAMO_PAPEL);
 }
 
 void n0_hlinea(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, uint8_t v) {
-    for (int16_t i = 0; i < w; i++) n0_punto(l, (int16_t)(x + i), y, v);
+    tramos(l, (n0_rect_t){x, y, w, 1}, v ? TRAMO_TINTA : TRAMO_PAPEL);
 }
 
 void n0_vlinea(n0_lienzo_t *l, int16_t x, int16_t y, int16_t h, uint8_t v) {
@@ -85,8 +141,4 @@ void n0_linea(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, ui
     }
 }
 
-void n0_invertir(n0_lienzo_t *l, n0_rect_t r) {
-    for (int16_t y = r.y; y < r.y + r.h; y++)
-        for (int16_t x = r.x; x < r.x + r.w; x++)
-            if (dentro(l, x, y)) n0_punto(l, x, y, (uint8_t)!n0_leer(l, x, y));
-}
+void n0_invertir(n0_lienzo_t *l, n0_rect_t r) { tramos(l, r, TRAMO_INVERTIR); }

@@ -18,6 +18,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "driver/i2c_master.h"
+
 typedef struct {
     int pct;         // 0..100
     int mv;          // milivoltios de la celda
@@ -29,6 +31,12 @@ typedef struct {
 // `energia_leer` solo podrá decir si está cargando. Se puede llamar aunque no
 // haya medidor: la pata del cargador se configura igual.
 bool energia_init(void);
+
+// El bus I2C, abierto si hace falta. NULL si no se pudo.
+i2c_master_bus_handle_t energia_bus(void);
+
+// ¿Está cargando? Solo la pata, sin preguntar al medidor.
+bool energia_enchufado(void);
 
 // Lee. Devuelve false si no hay nada que decir del nivel —ni del medidor ni de
 // la tensión—, y en ese caso `out->cargando` sigue valiendo.

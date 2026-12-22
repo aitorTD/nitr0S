@@ -154,3 +154,16 @@ CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
 CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
 CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+
+# --- Que vaya deprisa ---------------------------------------------------------
+#
+# Hasta el 22-12-2026 esto se compilaba para DEPURAR (-Og) y a 160 MHz, que son
+# los valores por omisión de ESP-IDF y nadie había elegido. Dibujar una pantalla
+# es CPU pura y se paga en cada pulsación. A 240 MHz se gasta más mientras se
+# calcula y se acaba antes, y el aparato pasa casi todo el tiempo dormido.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# La prueba de memoria escribe y relee los 8 MB en CADA arranque, y encender ya
+# es lento de por sí. Que la PSRAM contesta lo sigue comprobando el arranque.
+CONFIG_SPIRAM_MEMTEST=n

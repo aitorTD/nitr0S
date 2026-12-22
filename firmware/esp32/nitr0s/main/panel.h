@@ -57,6 +57,11 @@ panel_err_t panel_pintar(const uint8_t *bits);
 // intercalar un completo cada pocas pantallas.
 panel_err_t panel_pintar_rapido(const uint8_t *bits);
 
+// Decirle al controlador qué hay YA en el cristal, sin pintar nada. Después de
+// esto un rápido vale aunque el panel acabe de abrirse. Solo se puede llamar si
+// se SABE qué imagen quedó puesta: con otra, el rápido dejaría restos.
+panel_err_t panel_sembrar(const uint8_t *bits);
+
 // El barrido de LIMPIEZA, para intercalar cada pocos rápidos. Es un completo,
 // pero siembra el plano viejo con el complemento de la imagen en vez de con
 // blanco, y eso no es un detalle: con semilla blanca el barrido solo redibuja

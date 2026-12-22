@@ -184,7 +184,10 @@ bool botones_init(void) {
 
     g_abierto = true;
 
-    const esp_timer_create_args_t ta = {.callback = muestrear, .name = "botones"};
+    const esp_timer_create_args_t ta = {.callback = muestrear, .name = "botones",
+                                        // Al volver del sueño ligero NO se recuperan los pasos
+                                        // perdidos: media hora dormido serían 360 000 seguidos.
+                                        .skip_unhandled_events = true};
     if (esp_timer_create(&ta, &g_reloj) != ESP_OK ||
         esp_timer_start_periodic(g_reloj, MUESTREO_US) != ESP_OK) {
         // Sin temporizador no se queda sin entrada, se queda con la de antes:
@@ -342,6 +345,15 @@ static void paso(uint64_t ahora_us) {
     uint8_t visto = (uint8_t)(crudo < 0 ? 0 : crudo);
 
     if (visto != E.candidato) {
+        // UN TOQUE MÁS CORTO QUE LA ESPERA DE COMBINACIÓN TAMBIÉN ES UN TOQUE.
+        // Las teclas del canto esperan 80 ms por si llega la otra; quien pulsaba
+        // y soltaba en 60 no conseguía nada, ni al pulsar ni al soltar, y desde
+        // fuera eso es un botón que falla a veces.
+        int corto = sola(E.candidato);
+        if (E.teclas == 0 && visto == 0 && corto >= 0 && !g_escucha &&
+            en_combinacion(corto) &&
+            ahora_us - E.desde_us >= (uint64_t)BOTONES_ANTIRREBOTE_MS * 1000u)
+            encolar(g_mapa.corta[corto], ahora_us);
         E.candidato = visto;
         E.desde_us = ahora_us;
         return;  // todavía no cuenta: falta el antirrebote
@@ -491,6 +503,7 @@ static void paso(uint64_t ahora_us) {
 static uint64_t g_enc_desde_us;
 static bool g_apagar_pedido;
 static bool g_apagar_servido;
+static bool g_enc_perdonado;  // hay que soltarlo antes de que vuelva a contar
 
 static bool enc_pulsado(void) {
     // Activo a nivel bajo, como todas las de esta placa.
@@ -499,10 +512,12 @@ static bool enc_pulsado(void) {
 
 static void paso_encendido(uint64_t ahora_us) {
     if (!enc_pulsado()) {
+        g_enc_perdonado = false;
         g_enc_desde_us = 0;
         g_apagar_servido = false;
         return;
     }
+    if (g_enc_perdonado) return;
     if (g_enc_desde_us == 0) g_enc_desde_us = ahora_us;
     if (!g_apagar_servido &&
         ahora_us - g_enc_desde_us >= (uint64_t)BOTONES_APAGAR_MS * 1000u) {
@@ -521,6 +536,8 @@ bool botones_apagado_pedido(void) {
 
 bool botones_encendido_pulsado(void) { return enc_pulsado(); }
 
+void botones_encendido_perdonar(void) { g_enc_perdonado = true; }
+
 bool botones_encendido_mantenido(uint32_t ms) {
     // Se abre la pata aquí mismo: esto corre antes de botones_init.
     gpio_config_t c = {0};
@@ -535,10 +552,13 @@ bool botones_encendido_mantenido(uint32_t ms) {
                  PATA_BOTON_ENCENDIDO);
         return true;
     }
-    // Se muestrea cada 20 ms y se sale en cuanto se suelta. Un dedo puesto a
-    // propósito aguanta de sobra; un roce no llega ni a la segunda muestra.
+    // Se muestrea cada 20 ms y se sale en cuanto se suelta. Hacen falta DOS
+    // muestras sueltas seguidas: con una sola, un mal contacto de un instante
+    // devolvía el aparato a dormir con el dedo puesto.
+    int sueltas = 0;
     for (uint32_t t = 0; t < ms; t += 20) {
-        if (!enc_pulsado()) return false;
+        sueltas = enc_pulsado() ? 0 : sueltas + 1;
+        if (sueltas >= 2) return false;
         vTaskDelay(pdMS_TO_TICKS(20));
     }
     return true;
@@ -582,6 +602,10 @@ void botones_encolar_despertar(uint64_t patas) {
         if (patas & (1ULL << PATA_DE[i])) m |= (uint8_t)(1u << i);
     if (!m) return;
 
+    // Si el dedo sigue puesto no hay nada que contar: el muestreo ya lo está
+    // viendo y entregará él la pulsación, corta, larga o repetida.
+    if (E.teclas != 0 || E.candidato != 0 || botones_crudo() > 0) return;
+
     uint64_t ahora_us = esp_timer_get_time();
     if (cuantas(m) > 1) {
         // Dos a la vez sí se respetan: el combo de los pulgares es sincronizar
@@ -609,4 +633,10 @@ bool botones_siguiente(n0_evento_t *ev) {
     return hay;
 }
 
-bool botones_alguno_pulsado(void) { return E.teclas != 0; }
+// EL DE ENCENDIDO CUENTA. No contaba, y era el «a veces no funciona»: dormido,
+// mantenerlo despertaba el aparato, el bucle no veía ninguna tecla, lo volvía a
+// dormir con el dedo encima, y como esa pata estaba baja se quedaba fuera de las
+// que despiertan. A partir de ahí el botón de encendido no hacía nada.
+bool botones_alguno_pulsado(void) {
+    return E.teclas != 0 || E.candidato != 0 || (g_abierto && enc_pulsado());
+}
