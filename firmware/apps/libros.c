@@ -59,6 +59,9 @@ typedef struct {
     char texto[TROZO + 1];
     uint32_t texto_desde;  // byte del libro en el que empieza `texto`
     uint32_t texto_n;
+    // De dónde es la medida de abajo: posición más uno y letra. 0 = de nada.
+    uint32_t medida_de;
+    int medida_letra;
     uint32_t fin_pagina;   // byte del libro donde acaba la página pintada
 
     uint32_t comienzos[ATRAS_MAX];
@@ -106,9 +109,7 @@ static n0_err_t releer(n0_ctx_t *c) {
     return N0_OK;
 }
 
-// Carga las portadas de la página de estantería que se está viendo. Se hace al
-// pintar y no al abrir porque depende de la página, y cambiar de página es
-// justo cuando hay que cambiarlas.
+// Carga las portadas de la página de estantería que se está viendo.
 static void portadas_de(n0_ctx_t *c, estado_t *e) {
     if (e->portadas_de_pagina == e->pagina) return;
     e->portadas_de_pagina = e->pagina;
@@ -143,6 +144,35 @@ static n0_err_t traer(n0_ctx_t *c, uint32_t desde) {
 
 static uint32_t medir(const estado_t *e, uint32_t off) {
     return n0_lectura_pagina(NULL, e->letra, e->lienzo_w, e->lienzo_h, e->texto + off);
+}
+
+static uint32_t desplazamiento(const estado_t *e) {
+    // Si la marca se salió del trozo que hay en memoria se enseña el trozo entero:
+    // no debería darse, y enseñar algo es mejor que una pantalla en blanco.
+    uint32_t p = e->libros[e->abierto].leido;
+    return p >= e->texto_desde && p < e->texto_desde + e->texto_n ? p - e->texto_desde : 0;
+}
+
+// TODO LO QUE TARDA, ANTES DE PINTAR: las portadas de esta página o dónde acaba la
+// del libro. Pintar tiene 10 ms de plazo y un evento 50. Con esto en `pintar` la
+// app se cerraba sola con un APP-04 nada más abrirse (22-12-2026). `pintar` lo
+// llama también, por si acaso, y entonces no cuesta nada: ya está hecho.
+static void dejar_listo(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    if (!e || e->preparando) return;
+    if (!e->leyendo) {
+        portadas_de(c, e);
+        return;
+    }
+    const n0_libro_t *b = &e->libros[e->abierto];
+    if (e->medida_de == b->leido + 1 && e->medida_letra == e->letra) return;
+    uint32_t off = desplazamiento(e);
+    // Se mide con la misma función que luego la pinta, así que el pase de página
+    // cae exactamente donde se dejó de leer.
+    e->fin_pagina = e->texto_desde + off + medir(e, off);
+    if (e->fin_pagina > b->bytes) e->fin_pagina = b->bytes;
+    e->medida_de = b->leido + 1;
+    e->medida_letra = e->letra;
 }
 
 static void marcar(n0_ctx_t *c) {
@@ -203,6 +233,7 @@ static n0_err_t abrir_libro(n0_ctx_t *c, int i) {
     estado_t *e = est(c);
     e->abierto = i;
     e->n_comienzos = 0;
+    e->medida_de = 0;
     e->menu = false;
     n0_err_t r = traer(c, e->libros[i].leido);
     if (r == N0_ERR_ESTADO && c->sv->libros_preparar) {
@@ -258,7 +289,9 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
         e->letra = N0_LETRA_DEFECTO;
     if (e->letra < 0 || e->letra >= N0_LETRAS) e->letra = N0_LETRA_DEFECTO;
     e->portadas_de_pagina = -1;
-    return releer(c);
+    n0_err_t r = releer(c);
+    if (r == N0_OK) dejar_listo(c);
+    return r;
 }
 
 static n0_err_t parar(n0_ctx_t *c) {
@@ -267,7 +300,7 @@ static n0_err_t parar(n0_ctx_t *c) {
     return N0_OK;
 }
 
-static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
+static n0_err_t atender(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_FILA) {
         if (!e->leyendo && (int)ev->arg < e->n) e->sel = (int16_t)ev->arg;
@@ -389,17 +422,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->leyendo) {
         n0_libro_t *b = &e->libros[e->abierto];
         int16_t p = n0_pantalla(v, b->titulo);
-        // El texto empieza donde va la marca, dentro del trozo que hay en
-        // memoria. Si la marca se salió del trozo, se enseña el trozo entero:
-        // es un caso que no debería darse, y enseñar algo es mejor que una
-        // pantalla en blanco.
-        uint32_t off = (b->leido >= e->texto_desde && b->leido < e->texto_desde + e->texto_n)
-                           ? b->leido - e->texto_desde
-                           : 0;
-        // DÓNDE ACABA ESTA PÁGINA. Se mide con la misma función que luego la
-        // pinta, así que el pase de página cae exactamente donde se dejó de leer.
-        e->fin_pagina = e->texto_desde + off + medir(e, off);
-        if (e->fin_pagina > b->bytes) e->fin_pagina = b->bytes;
+        dejar_listo(c);
+        const uint32_t off = desplazamiento(e);
 
         // En la última página se dice 100, que es lo que has leído al acabarla.
         int16_t pct = e->fin_pagina >= b->bytes
@@ -447,7 +471,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         return N0_OK;
     }
 
-    portadas_de(c, e);
+    dejar_listo(c);
     int16_t paginas = (int16_t)((e->n + e->fpp - 1) / e->fpp);
     int16_t l = n0_lista(v, p, e->sel, e->pagina, paginas, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "Biblioteca");
@@ -493,12 +517,20 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t accion) {
     return accion == N0_ACT_ATRAS && e && (e->leyendo || e->preparando);
 }
 
+static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
+    n0_err_t r = atender(c, ev);
+    if (r == N0_OK) dejar_listo(c);
+    return r;
+}
+
 // La plataforma ha sacado una portada, o ha averiguado un título.
 static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
     (void)dataset;
     estado_t *e = est(c);
     if (e->leyendo || e->preparando) return N0_OK;
-    return releer(c);
+    n0_err_t r = releer(c);
+    if (r == N0_OK) dejar_listo(c);
+    return r;
 }
 
 const n0_app_t n0_app_libros = {

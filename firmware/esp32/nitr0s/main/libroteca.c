@@ -28,6 +28,7 @@
 #include <sys/stat.h>
 
 #include "epub.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "libroteca.h"
 #include "tapa.h"
@@ -70,6 +71,9 @@ static fuente_t g_fuente[LIBROTECA_MAX];
 static int g_n;
 static bool g_leido;
 static void (*g_avisar)(int pct);
+// Las portadas, en memoria. NULL = no está. La estantería las pide a cada cambio de
+// página y ahí no hay tiempo para abrir ficheros.
+static uint8_t *g_tapas[LIBROTECA_MAX];
 static int g_letra = -1;     // -1 = nadie la ha elegido
 static bool g_letra_sucia;
 
@@ -526,6 +530,11 @@ static int leer_entero(FILE *f) {
     return v;
 }
 
+static uint8_t *pedir_tapa(void) {
+    uint8_t *p = heap_caps_malloc(N0_PORTADA_BYTES, MALLOC_CAP_SPIRAM);
+    return p ? p : malloc(N0_PORTADA_BYTES);
+}
+
 // LA PORTADA QUE TRAE EL LIBRO. Sacarla es descomprimir una imagen de medio mega y
 // tarda uno o dos segundos, así que aquí solo se mira si ya está hecha; si no,
 // queda apuntada y la saca libroteca_tapas() cuando el aparato no esté a otra cosa.
@@ -587,7 +596,14 @@ void libroteca_tapa_sacar(void) {
     } else {
         fu->sin_tapa = true;  // que no se pida en bucle
     }
-    if (!hay) fu->sin_tapa = true;
+    if (hay) {
+        free(g_tapas[i]);
+        g_tapas[i] = pedir_tapa();
+        if (g_tapas[i]) memcpy(g_tapas[i], bits, N0_PORTADA_BYTES);
+        fu->sin_tapa = !g_tapas[i];
+    } else {
+        fu->sin_tapa = true;
+    }
     free(bits);
     free(ficha.imagen);
 
@@ -601,17 +617,12 @@ void libroteca_tapa_sacar(void) {
     }
 }
 
-n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t ancho,
-                           int16_t alto) {
-    (void)c;
-    if (!id || !bits || ancho <= 0 || alto <= 0) return N0_ERR_ARG;
-    asegurar();
-    int i = indice_de(id);
-    if (i < 0) return N0_ERR_NO_ENCONTRADO;
+static n0_err_t portada_del_disco(int i, uint8_t *bits, int16_t ancho, int16_t alto) {
     // La portada se busca AL LADO DEL LIBRO, no en la caché: es algo que pone
     // quien tiene la tarjeta, junto al fichero que ha copiado, y ahí es donde
     // se le ocurre ponerla.
     char r[240];
+    const char *id = g_libros[i].id;
     const char *o = g_fuente[i].origen;
     const char *punto = strrchr(o, '.');
     int corte = punto ? (int)(punto - o) : (int)strlen(o);
@@ -661,4 +672,46 @@ n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t a
     }
     fclose(f);
     return N0_OK;
+}
+
+// Trae la portada `i` a memoria si está hecha.
+static n0_err_t traer_tapa(int i) {
+    if (g_tapas[i]) return N0_OK;
+    uint8_t *p = pedir_tapa();
+    if (!p) return N0_ERR_CUOTA;
+    n0_err_t e = portada_del_disco(i, p, N0_PORTADA_ANCHO, N0_PORTADA_ALTO);
+    if (e == N0_OK) g_tapas[i] = p;
+    else free(p);
+    return e;
+}
+
+void libroteca_calentar(void) {
+    asegurar();
+    int n = 0;
+    for (int i = 0; i < g_n; i++) {
+        n0_err_t e = traer_tapa(i);
+        if (e == N0_OK) n++;
+        else if (e != N0_ERR_ESTADO) g_fuente[i].sin_tapa = true;
+        // Las que faltan se sacan cuando la estantería las enseñe, no todas ya.
+        g_fuente[i].tapa_pedida = false;
+    }
+    int letra;
+    (void)libroteca_letra(NULL, &letra, false);
+    ESP_LOGI(ETQ, "%d portada(s) en memoria", n);
+}
+
+// SOLO MIRA LA MEMORIA. La que falte queda apuntada para libroteca_tapa_sacar().
+n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t ancho,
+                           int16_t alto) {
+    (void)c;
+    if (!id || !bits || ancho != N0_PORTADA_ANCHO || alto != N0_PORTADA_ALTO) return N0_ERR_ARG;
+    int i = indice_de(id);
+    if (i < 0) return N0_ERR_NO_ENCONTRADO;
+    if (g_tapas[i]) {
+        memcpy(bits, g_tapas[i], N0_PORTADA_BYTES);
+        return N0_OK;
+    }
+    if (g_fuente[i].sin_tapa) return N0_ERR_NO_ENCONTRADO;
+    g_fuente[i].tapa_pedida = true;
+    return N0_ERR_ESTADO;
 }

@@ -947,6 +947,19 @@ static void test_paginas_de_libro(void) {
 
 static uint32_t g_lee_total, g_lee_marca;
 static int g_lee_letra;
+// Lo que se le pide a la plataforma mientras se PINTA. Tiene que ser nada: en el
+// aparato cada una de estas llamadas puede ser un viaje a la tarjeta y pintar
+// tiene 10 ms (APP-04, 22-12-2026).
+static bool g_lee_pintando;
+static n0_lanzador_t *g_lee_l;         // con esto puesto, la tarjeta va lenta
+static uint32_t g_lee_tarjeta_us;
+static int g_lee_al_pintar;
+static n0_err_t lee_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t w, int16_t h) {
+    (void)c; (void)id;
+    if (g_lee_pintando) g_lee_al_pintar++;
+    memset(bits, 0, (size_t)((w + 7) / 8 * h));
+    return N0_OK;
+}
 
 static n0_err_t lee_info(n0_ctx_t *c, int i, n0_libro_t *out) {
     (void)c; (void)i;
@@ -954,6 +967,7 @@ static n0_err_t lee_info(n0_ctx_t *c, int i, n0_libro_t *out) {
     snprintf(out->id, sizeof(out->id), "l");
     snprintf(out->titulo, sizeof(out->titulo), "L");
     out->bytes = g_lee_total;
+    out->portada = true;
     out->leido = g_lee_marca;
     return N0_OK;
 }
@@ -961,6 +975,11 @@ static n0_err_t lee_n(n0_ctx_t *c, int *n) { (void)c; *n = 1; return N0_OK; }
 static n0_err_t lee_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf, uint32_t tope,
                           uint32_t *puestos) {
     (void)c; (void)id;
+    if (g_lee_pintando) g_lee_al_pintar++;
+    if (g_lee_l) {
+        g_reloj_us += g_lee_tarjeta_us;
+        g_lee_l->us_ajenos += g_lee_tarjeta_us;
+    }
     uint32_t n = 0;
     while (n < tope && desde + n < g_lee_total) { buf[n] = g_texto_libro[desde + n]; n++; }
     if (desde + n < g_lee_total) {
@@ -988,6 +1007,7 @@ static void test_leer_un_libro(void) {
     sv.libros_texto = lee_texto;
     sv.libros_marcar = lee_marcar;
     sv.libros_letra = lee_letra;
+    sv.libros_portada = lee_portada;
     n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, reloj_falso);
     n0_registrar_apps(&l);
@@ -997,7 +1017,7 @@ static void test_leer_un_libro(void) {
     n0_lienzo_init(&lz, bits, 480, 800);
 #define TECLA(a) do { n0_evento_t e_ = {N0_EV_ACCION, (a), 0, 0}; \
         COMPRUEBA(n0_evento(&l, &e_) == N0_OK, "una tecla falla leyendo"); \
-        n0_pintar(&l, &lz, n0_maquetas[0]); } while (0)
+        g_lee_pintando = true; n0_pintar(&l, &lz, n0_maquetas[0]); g_lee_pintando = false; } while (0)
 
     // Adelante hasta el final y atrás hasta el principio, por los mismos sitios.
     g_lee_marca = 0;
@@ -1053,6 +1073,17 @@ static void test_leer_un_libro(void) {
     COMPRUEBA(g_lee_marca > aqui, "tras cambiar la letra no se pasa página");
     TECLA(N0_ACT_ATRAS_LARGO);
     COMPRUEBA(n0_activa(&l) < 0, "mantener atrás no lleva al inicio");
+    COMPRUEBA(g_lee_al_pintar == 0, "pintar fue %d veces a la tarjeta", g_lee_al_pintar);
+
+    // El rato que se espera a la tarjeta no es de la app; el suyo, sí.
+    g_lee_marca = 0;
+    COMPRUEBA(n0_abrir(&l, "libros", true) == N0_OK, "no reabre");
+    n0_evento_t ev = {N0_EV_ACCION, N0_ACT_ELEGIR, 0, 0};
+    g_lee_l = &l;
+    g_lee_tarjeta_us = 400000;
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK, "una tarjeta lenta cierra el libro");
+    g_lee_l = NULL;
+    COMPRUEBA(n0_activa(&l) >= 0, "una tarjeta lenta cierra la app");
 #undef TECLA
 }
 

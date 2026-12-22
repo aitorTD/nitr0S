@@ -28,6 +28,10 @@ n0_err_t libroteca_letra(n0_ctx_t *c, int *letra, bool poner);
 // Cuando no hay nada, no cuesta nada. Se llama después de pintar y antes de dormir.
 void libroteca_guardar(void);
 
+// Explora la tarjeta y trae a memoria las portadas ya hechas. Tarda; una vez, al
+// arrancar.
+void libroteca_calentar(void);
+
 // LAS PORTADAS QUE FALTAN, de una en una: cada una tarda uno o dos segundos. Las
 // pide la estantería al enseñarse y las saca el bucle cuando nadie pulsa nada.
 bool libroteca_tapa_pendiente(void);

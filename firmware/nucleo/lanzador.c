@@ -155,7 +155,7 @@ static void anotar_bien(n0_lanzador_t *l, int idx) {
 // Va como función y no como macro con `({...})` a propósito: eso es una
 // extensión de GNU, y el núcleo se compila tal cual para el aparato.
 static uint64_t ahora(const n0_lanzador_t *l) {
-    return l->ahora_us ? l->ahora_us() : 0;
+    return l->ahora_us ? l->ahora_us() - l->us_ajenos : 0;
 }
 
 static n0_err_t medido(n0_lanzador_t *l, int idx, int gancho, uint32_t presup_us,

@@ -708,6 +708,22 @@ static n0_err_t sv_avisar_en(n0_ctx_t *c, uint32_t ms) {
     return N0_OK;
 }
 
+// Las lecturas de la tarjeta, descontadas del plazo de la app.
+static n0_err_t sv_libros_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
+                                uint32_t tope, uint32_t *puestos) {
+    int64_t t0 = esp_timer_get_time();
+    n0_err_t e = libroteca_texto(c, id, desde, buf, tope, puestos);
+    S.lanz.us_ajenos += (uint64_t)(esp_timer_get_time() - t0);
+    return e;
+}
+
+static n0_err_t sv_libros_n(n0_ctx_t *c, int *n) {
+    int64_t t0 = esp_timer_get_time();
+    n0_err_t e = libroteca_n(c, n);
+    S.lanz.us_ajenos += (uint64_t)(esp_timer_get_time() - t0);
+    return e;
+}
+
 static n0_err_t sv_libros_preparar(n0_ctx_t *c, const char *id) {
     (void)c;
     if (!id || !id[0]) return N0_ERR_ARG;
@@ -916,6 +932,18 @@ static void pintar(pinta_t modo) {
     int64_t t_dibujo = esp_timer_get_time();
     n0_pintar(&S.lanz, &lz, &n0_maqueta_densa);
     ESP_LOGI(ETQ, "dibujar: %d ms", (int)((esp_timer_get_time() - t_dibujo) / 1000));
+    // Qué app, qué paso y cuánto tardó: con el código solo no se sabe dónde mirar.
+    if (S.lanz.error_pendiente && S.lanz.ultima_app) {
+        for (int i = 0; i < S.lanz.n_apps; i++) {
+            if (strcmp(S.lanz.apps[i].app->id, S.lanz.ultima_app) != 0) continue;
+            const uint32_t *u = S.lanz.apps[i].us_peor;
+            ESP_LOGW(ETQ, "falló %s en %s con %s. Peores us: arrancar %u, evento %u, datos %u, "
+                          "parar %u, pintar %u",
+                     S.lanz.ultima_app, S.lanz.ultimo_gancho, n0_err_codigo(S.lanz.ultimo_err),
+                     (unsigned)u[0], (unsigned)u[1], (unsigned)u[3], (unsigned)u[4],
+                     (unsigned)u[5]);
+        }
+    }
 
     // ¿HAY UN CAMPO DE TEXTO ABIERTO? Se mira en el árbol que se acaba de
     // pintar, y no en una variable que alguien tenga que acordarse de poner y
@@ -1581,9 +1609,9 @@ void app_main(void) {
     // libros», y la diferencia se nota cuando alguien va a copiar libros.
     if (tarjeta_init()) {
         libroteca_al_trabajar(aviso_libro);
-        S.sv.libros_n = libroteca_n;
+        S.sv.libros_n = sv_libros_n;
         S.sv.libros_info = libroteca_info;
-        S.sv.libros_texto = libroteca_texto;
+        S.sv.libros_texto = sv_libros_texto;
         S.sv.libros_marcar = libroteca_marcar;
         S.sv.libros_portada = libroteca_portada;
         S.sv.libros_letra = libroteca_letra;
@@ -1651,6 +1679,10 @@ void app_main(void) {
         }
     }
     pintar(primero);
+
+    // Los libros y sus portadas, a la memoria, con la pantalla ya puesta: así la
+    // estantería se abre sin esperar a la tarjeta.
+    if (tarjeta_montada()) libroteca_calentar();
 
     // AL ENCENDER NO SE SINCRONIZA. Pedido por el autor el 17-12-2026, y es
     // la conclusión de haber movido esto dos veces.

@@ -68,6 +68,10 @@ typedef struct {
     int16_t sel_inicio;
     bool error_pendiente;  // se enseña una vez y se descarta al pulsar
     uint64_t (*ahora_us)(void);
+    // Tiempo que se ha ido en esperar a la tarjeta. No es de la app, así que no
+    // cuenta en su plazo: una tarjeta SD se para cien milisegundos cuando quiere,
+    // y eso cerraba la app como si se hubiera colgado (APP-04, 22-12-2026).
+    uint64_t us_ajenos;
 } n0_lanzador_t;
 
 typedef enum {
