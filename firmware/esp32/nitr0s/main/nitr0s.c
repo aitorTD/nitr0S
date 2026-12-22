@@ -1226,10 +1226,16 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
         }
         // Enchufar el cable durante la cabezada: el ordenador solo lo ve con el
         // chip despierto, así que se le da un momento para que se presente.
-        if (energia_enchufado()) {
-            vTaskDelay(pdMS_TO_TICKS(1500));
-            if (usb_serial_jtag_is_connected()) { seguir = true; break; }
+        //
+        // SIN MIRAR LA PATA DE CARGA. Es el STAT del cargador, alta solo
+        // MIENTRAS CARGA: con la batería llena está baja aunque haya cable, y el
+        // Mac no veía el aparato (22-12-2026). Es un segundo por minuto durante
+        // media hora como mucho, y una tecla lo corta en el acto.
+        for (int k = 0; k < 50 && !seguir; k++) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+            seguir = usb_serial_jtag_is_connected() || botones_alguno_pulsado();
         }
+        if (seguir) break;
     }
     if (!seguir) n0_arbitro_despertar(&S.arb, N0_DESPERTAR_TEMPORIZADOR);
     return seguir;

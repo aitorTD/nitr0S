@@ -97,12 +97,14 @@ tocar nada:
 | --- | --- | --- | --- |
 | **Serve** | 443 | `/` — la consola y `/aparato/` | **Solo la tailnet** |
 | **Funnel** | 8443 | `/v1/agente` | **Todo internet** |
-| **Funnel** | 8443 | `/v1/sync` | **Todo internet** |
+| **Funnel** | 8443 | `/v1/sync/ops` | **Todo internet** |
+| **Funnel** | 8443 | `/v1/content` | **Todo internet** |
 
 ```sh
 tailscale serve  --bg 8080
 tailscale funnel --bg --https=8443 --set-path=/v1/agente http://127.0.0.1:8080/v1/agente
-tailscale funnel --bg --https=8443 --set-path=/v1/sync   http://127.0.0.1:8080/v1/sync
+tailscale funnel --bg --https=8443 --set-path=/v1/sync/ops http://127.0.0.1:8080/v1/sync/ops
+tailscale funnel --bg --https=8443 --set-path=/v1/content http://127.0.0.1:8080/v1/content
 tailscale funnel status
 ```
 
@@ -159,6 +161,12 @@ bytes de ESE aparato antes de mirar nada más, y lleva antirreplay por
 `envelope_seq`. Quien no tiene el secreto no pasa de la primera comprobación.
 Es, de hecho, una puerta más dura que la consola, que lo único que tiene es una
 contraseña.
+
+**`/v1/content` va sin firma, y es a propósito.** Lo decidió el autor el
+22-12-2026: todo lo que el aparato necesita de la Pi se tiene que poder bajar
+fuera de casa. Solo sirve `GET /v1/content/<hash>`: no hay forma de pedir una
+lista, y el nombre es un SHA-256 que solo se conoce por el registro firmado. Pero
+quien tenga el hash tiene el banco, así que **ahí no va nada secreto**.
 
 ### Consecuencia: el móvil necesita Tailscale encendido
 

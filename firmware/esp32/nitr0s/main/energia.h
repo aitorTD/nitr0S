@@ -35,9 +35,6 @@ bool energia_init(void);
 // El bus I2C, abierto si hace falta. NULL si no se pudo.
 i2c_master_bus_handle_t energia_bus(void);
 
-// ¿Está cargando? Solo la pata, sin preguntar al medidor.
-bool energia_enchufado(void);
-
 // Lee. Devuelve false si no hay nada que decir del nivel —ni del medidor ni de
 // la tensión—, y en ese caso `out->cargando` sigue valiendo.
 bool energia_leer(energia_t *out);
