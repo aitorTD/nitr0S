@@ -1,0 +1,91 @@
+{{template "cabeza" .}}
+<div class="marco">
+  <header>
+    <span class="et cuadro">Nivel</span>
+    <span class="et tenue">{{with .Ultima}}{{.Pct}}% el {{.Cuando.Local.Format "02-01 15:04"}}{{if .Cable}}, con cable{{end}}{{else}}últimos {{.Dias}} días{{end}}</span>
+  </header>
+  <div class="dentro">
+  {{if .G}}
+    <style>
+      .graf { position: relative; }
+      .graf svg { display: block; width: 100%; height: auto; }
+      .graf text { font: 400 12px var(--mono); fill: var(--tenue); }
+      @media (max-width: 820px) { .graf text { font-size: 24px; } }
+      .graf .ley { display: inline-flex; align-items: center; gap: 7px; margin: 8px 0 0; }
+      .graf .ley i { width: 18px; height: 12px; background: var(--pozo); border: 1px solid var(--tenue); }
+      .graf output { position: absolute; top: 0; padding: 4px 8px; background: var(--tinta);
+                     color: var(--papel); font-size: 12px; white-space: nowrap; pointer-events: none; }
+    </style>
+    <div class="graf">
+      <svg viewBox="0 0 900 240" role="img" aria-label="Nivel de la batería en los últimos días" tabindex="0">
+        {{range .G.Cable}}<rect x="{{printf "%.1f" .X}}" y="12" width="{{printf "%.1f" .Ancho}}" height="192" fill="var(--pozo)"/>{{end}}
+        {{range .G.Alturas}}<line x1="62" x2="890" y1="{{.Pos}}" y2="{{.Pos}}" stroke="var(--raya)"/>
+        <text x="56" y="{{.Pos}}" dy="4" text-anchor="end">{{.Texto}}</text>{{end}}
+        {{range .G.Dias}}<line x1="{{printf "%.1f" .Pos}}" x2="{{printf "%.1f" .Pos}}" y1="204" y2="210" stroke="var(--tenue)"/>
+        {{if .Texto}}<text x="{{printf "%.1f" .Pos}}" y="230" text-anchor="middle">{{.Texto}}</text>{{end}}{{end}}
+        <polyline points="{{.G.Linea}}" fill="none" stroke="var(--tinta)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <line class="cruz" y1="12" y2="204" stroke="var(--tenue)" visibility="hidden"/>
+        <circle class="cruz" r="5" fill="var(--tinta)" stroke="var(--base)" stroke-width="2" visibility="hidden"/>
+      </svg>
+      <output hidden></output>
+      <p class="et tenue ley"><i></i>Con cable</p>
+    </div>
+    <script>
+    (function () {
+      var P = {{.G.Puntos}}, g = document.querySelector('.graf'), svg = g.querySelector('svg'),
+          raya = g.querySelector('line.cruz'), bola = g.querySelector('circle.cruz'),
+          dice = g.querySelector('output'), en = P.length - 1;
+      function pon(i) {
+        en = Math.max(0, Math.min(P.length - 1, i));
+        var p = P[en], ancho = svg.getBoundingClientRect().width;
+        raya.setAttribute('x1', p.X); raya.setAttribute('x2', p.X);
+        bola.setAttribute('cx', p.X); bola.setAttribute('cy', p.Y);
+        raya.setAttribute('visibility', 'visible'); bola.setAttribute('visibility', 'visible');
+        dice.hidden = false; dice.textContent = p.Dice;
+        var x = p.X * ancho / 900 - dice.offsetWidth / 2;
+        dice.style.left = Math.max(0, Math.min(ancho - dice.offsetWidth, x)) + 'px';
+      }
+      function quita() {
+        dice.hidden = true;
+        raya.setAttribute('visibility', 'hidden'); bola.setAttribute('visibility', 'hidden');
+      }
+      svg.addEventListener('pointermove', function (e) {
+        var c = svg.getBoundingClientRect(), x = (e.clientX - c.left) * 900 / c.width, m = 0;
+        P.forEach(function (p, i) { if (Math.abs(p.X - x) < Math.abs(P[m].X - x)) m = i; });
+        pon(m);
+      });
+      svg.addEventListener('pointerleave', quita);
+      svg.addEventListener('focus', function () { pon(en); });
+      svg.addEventListener('blur', quita);
+      svg.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') pon(en - 1); else if (e.key === 'ArrowRight') pon(en + 1);
+        else return;
+        e.preventDefault();
+      });
+    })();
+    </script>
+  {{else}}
+    <p class="tenue" style="margin:0">Aún no hay medidas de estos {{.Dias}} días. El aparato las apunta solo y las sube al sincronizar.</p>
+  {{end}}
+  </div>
+</div>
+
+<div class="marco">
+  <header><span class="et cuadro">Cada carga</span><span class="et tenue">de un enchufe al siguiente</span></header>
+  {{if .Usos}}
+  <div style="overflow-x:auto;white-space:nowrap">
+  <table style="word-break:normal;overflow-wrap:normal">
+    <thead><tr><th>Desde</th><th>Hasta</th><th>Nivel</th><th>Gasto al día</th><th>Del 100 al 10%</th>
+      <th>Despierto al día</th><th>Wifi al día</th><th>Refrescos al día</th></tr></thead>
+    <tbody>{{range .Usos}}
+      <tr><td class="tenue">{{.Desde.Local.Format "02-01 15:04"}}</td><td class="tenue">{{.Hasta.Local.Format "02-01 15:04"}}</td>
+        <td>{{.Empieza}} → {{.Acaba}}%</td><td>{{printf "%.1f" .PorDia}}%</td><td><b>{{printf "%.1f" .Duracion}} días</b></td>
+        <td>{{printf "%.0f" .DespiertoDia}} min</td><td>{{printf "%.1f" .RadioDia}} min</td><td>{{printf "%.0f" .PintadosDia}}</td></tr>{{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}
+  <div class="dentro"><p class="tenue" style="margin:0">Hace falta un rato de uso sin cable: al menos seis horas y un 5% gastado.</p></div>
+  {{end}}
+</div>
+{{template "pie" .}}

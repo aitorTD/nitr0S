@@ -25,7 +25,11 @@ static const char *ETQ = "repasos";
 
 #define COLA 16
 static struct {
-    n0_respuesta_t r;
+    bool es_muestra;
+    union {
+        n0_respuesta_t r;
+        n0_nivel_t m;
+    };
     int64_t hora_s;
 } g_cola[COLA];
 static int g_n;
@@ -63,7 +67,7 @@ void repasos_init(uint64_t aparato) {
     if (stat(FICHERO, &st) == 0 && st.st_size % REG != 0) {
         ESP_LOGW(ETQ, "el último registro quedó a medias: se quita");
         if (truncate(FICHERO, st.st_size - st.st_size % REG) != 0) {
-            ESP_LOGE(ETQ, "no se pudo: hoy no se apuntan respuestas");
+            ESP_LOGE(ETQ, "no se pudo: no se apunta nada");
             return;
         }
     }
@@ -84,10 +88,21 @@ void repasos_init(uint64_t aparato) {
     g_hay = true;
 }
 
+static bool hay_sitio(void) {
+    if (g_hay && g_n == COLA) repasos_vaciar();
+    return g_hay && g_n < COLA;
+}
+
+bool repasos_anotar_muestra(const n0_nivel_t *m) {
+    if (!hay_sitio()) return false;
+    g_cola[g_n].es_muestra = true;
+    g_cola[g_n++].m = *m;
+    return true;
+}
+
 bool repasos_anotar(const n0_respuesta_t *r) {
-    if (!g_hay) return false;
-    if (g_n == COLA) repasos_vaciar();
-    if (g_n == COLA) return false;
+    if (!hay_sitio()) return false;
+    g_cola[g_n].es_muestra = false;
     g_cola[g_n].r = *r;
     g_cola[g_n++].hora_s = reloj_fiable() ? reloj_ahora_s() : 0;
     return true;
@@ -105,12 +120,17 @@ void repasos_vaciar(void) {
     }
     FILE *f = fopen(FICHERO, "ab");
     if (!f) {
-        ESP_LOGE(ETQ, "no se abre %s: %d respuesta(s) en cola", FICHERO, g_n);
+        ESP_LOGE(ETQ, "no se abre %s: %d registro(s) en cola", FICHERO, g_n);
         return;
     }
     long antes = cuantos(f);
     size_t n = 0;
     for (int i = 0; i < g_n; i++) {
+        if (g_cola[i].es_muestra) {
+            n += n0_nivel_codificar(g_lote + n, sizeof(g_lote) - n, &g_cola[i].m, g_aparato,
+                                      g_siguiente++);
+            continue;
+        }
         if (g_cola[i].r.primera || g_sesion == 0) g_sesion = g_siguiente;
         n += n0_repaso_codificar(g_lote + n, sizeof(g_lote) - n, &g_cola[i].r, g_aparato, g_siguiente++,
                                  g_sesion, g_cola[i].hora_s);
@@ -119,11 +139,11 @@ void repasos_vaciar(void) {
     ok = fclose(f) == 0 && ok;
     if (!ok) {
         // Lo que entrara a medias se quita y se reintenta con números nuevos.
-        ESP_LOGE(ETQ, "no se pudo escribir: %d respuesta(s) en cola", g_n);
+        ESP_LOGE(ETQ, "no se pudo escribir: %d registro(s) en cola", g_n);
         if (truncate(FICHERO, antes * REG) != 0) g_hay = false;
         return;
     }
-    ESP_LOGI(ETQ, "%d respuesta(s) guardadas, %ld en total", g_n, antes + g_n);
+    ESP_LOGI(ETQ, "%d registro(s) guardadas, %ld en total", g_n, antes + g_n);
     g_n = 0;
 }
 
@@ -164,8 +184,8 @@ void repasos_subir(n0_sinc_t *s, const n0_transporte_t *t, bool (*prisa)(void)) 
         }
     }
     fclose(f);
-    if (subidas) ESP_LOGI(ETQ, "%d respuesta(s) subidas", subidas);
+    if (subidas) ESP_LOGI(ETQ, "%d registro(s) subidas", subidas);
     if (r != N0_SINC_OK)
-        ESP_LOGW(ETQ, "quedan respuestas sin subir: %s (HTTP %d)%s", n0_sinc_str(r), s->ultimo_http,
+        ESP_LOGW(ETQ, "quedan registros sin subir: %s (HTTP %d)%s", n0_sinc_str(r), s->ultimo_http,
                  s->ultimo_http == 404 ? ". ¿Está publicada /v1/sync/events en el Funnel?" : "");
 }

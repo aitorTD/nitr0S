@@ -2778,6 +2778,67 @@ static void test_repaso_codificado(void) {
     COMPRUEBA(n0_repaso_numero(segundo, 0xD0) == 0, "da por bueno uno roto");
 }
 
+static void test_autonomia(void) {
+    n0_autonomia_t a = {0};
+    n0_nivel_t m = {.hora_s = 1764300000, .pct = 100, .cable = true};
+    const int64_t h = 3600;
+    COMPRUEBA(n0_autonomia_mira(&a, &m), "la primera no se guarda");
+    m.hora_s += 60;
+    COMPRUEBA(!n0_autonomia_mira(&a, &m), "se guarda una por minuto");
+    // Se desenchufa: se guarda ya. Diez horas al 100 no cuentan: se mide desde que baja.
+    m.cable = false;
+    COMPRUEBA(n0_autonomia_mira(&a, &m), "desenchufar no se guarda");
+    int guardadas = 0;
+    for (int i = 0; i < 600; i++) { m.hora_s += 60; guardadas += n0_autonomia_mira(&a, &m); }
+    COMPRUEBA(guardadas == 10, "en diez horas quieto, %d", guardadas);
+    // Un 1 % cada hora. A los cuatro no se atreve; a los diez quedan 90 horas.
+    for (int i = 1; i <= 10; i++) {
+        m.hora_s += h;
+        m.pct = (uint8_t)(100 - i);
+        n0_autonomia_mira(&a, &m);
+        if (i == 4) COMPRUEBA(n0_autonomia_horas(&a) == -1, "se atreve con un 4 %%");
+    }
+    COMPRUEBA(n0_autonomia_horas(&a) == 90, "quedan %d h", n0_autonomia_horas(&a));
+    // El medidor bailando entre dos valores no llena la tarjeta ni cambia la cuenta.
+    guardadas = 0;
+    for (int i = 0; i < 9; i++) {
+        m.hora_s += 60;
+        m.pct = (uint8_t)(90 + i % 2);
+        guardadas += n0_autonomia_mira(&a, &m);
+    }
+    COMPRUEBA(guardadas == 0 && n0_autonomia_horas(&a) == 90, "%d y %d", guardadas, n0_autonomia_horas(&a));
+    // Sin hora, nada. Con el reloj hacia atrás o el cable puesto, se empieza de nuevo.
+    m.hora_s = 0;
+    COMPRUEBA(!n0_autonomia_mira(&a, &m) && n0_autonomia_horas(&a) == 90, "sin hora cambia algo");
+    m.hora_s = 1764300000;
+    m.pct = 85;
+    COMPRUEBA(n0_autonomia_mira(&a, &m) && n0_autonomia_horas(&a) == -1, "el reloj atrás no reinicia");
+    m.cargando = true;
+    n0_autonomia_mira(&a, &m);
+    COMPRUEBA(n0_autonomia_horas(&a) == -1, "cargando dice cuánto queda");
+
+    // Los bytes que lee servidor/internal/bateria: un día y pico gastando y luego el cable.
+    uint8_t b[4 * N0_REPASO_BYTES], leido[sizeof(b)];
+    for (int i = 0; i < 4; i++) {
+        const uint32_t k = (uint32_t)i;
+        const n0_nivel_t x = {
+            .hora_s = 1764300000 + i * 12 * h, .pct = (uint8_t)(i < 3 ? 80 - 5 * i : 71),
+            .mv = (uint16_t)(4000 - 20 * i), .cargando = i == 3, .cable = i == 3,
+            .ms_despierto = 1000000 + k * 600000, .ms_radio = k * 30000, .pintados = 7 + k * 50,
+            .despertares = k * 9, .forzados = 1};
+        n0_nivel_codificar(b + i * N0_REPASO_BYTES, N0_REPASO_BYTES, &x, 0xD0, 20u + k);
+        COMPRUEBA(n0_repaso_numero(b + i * N0_REPASO_BYTES, 0xD0) == 20u + k, "sin número");
+    }
+    if (getenv("ESCRIBIR_REPASOS")) {
+        FILE *w = fopen("pruebas/datos/muestras.bin", "wb");
+        if (w) { fwrite(b, 1, sizeof(b), w); fclose(w); }
+    }
+    FILE *f = fopen("pruebas/datos/muestras.bin", "rb");
+    size_t n = f ? fread(leido, 1, sizeof(leido), f) : 0;
+    if (f) fclose(f);
+    COMPRUEBA(n == sizeof(b) && !memcmp(b, leido, n), "no son los bytes de pruebas/datos/muestras.bin");
+}
+
 static struct {
     int http, n;
     const char *cuerpo;
@@ -4610,6 +4671,7 @@ int main(void) {
     test_los_registros_no_se_llenan();
     test_letra_de_leer_alineada();
     test_repaso_codificado();
+    test_autonomia();
     test_subir_repasos();
     test_un_banco_grande_sale_entero();
     test_test_entra_por_dos_puertas();

@@ -7,6 +7,7 @@
 #include <strings.h>  // strcasecmp, que no está en <string.h>
 
 #include "ajustes.h"
+#include "esp_attr.h"
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
 #include "esp_http_client.h"
@@ -188,10 +189,14 @@ static bool hay_prisa(void) { return g_prisa && g_prisa(); }
 
 // Arriba y SIN entrar en ningún sitio: con g_conectando en false, el manejador de
 // WIFI_EVENT_STA_START no llama a esp_wifi_connect().
+static RTC_DATA_ATTR uint32_t g_ms_radio;
+static int64_t g_desde_us;
+
 static bool radio_arriba(void) {
     g_conectando = false;
     if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK || esp_wifi_start() != ESP_OK) return false;
     g_encendida = true;
+    g_desde_us = esp_timer_get_time();
     return true;
 }
 
@@ -325,8 +330,13 @@ bool red_encender(void) {
     return false;
 }
 
+uint32_t red_ms_total(void) {
+    return g_ms_radio + (g_encendida ? (uint32_t)((esp_timer_get_time() - g_desde_us) / 1000) : 0);
+}
+
 void red_apagar(void) {
     if (!g_encendida) return;
+    g_ms_radio = red_ms_total();
     esp_wifi_disconnect();
     esp_wifi_stop();
     g_encendida = false;

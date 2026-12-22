@@ -535,6 +535,46 @@ static bool sincronizar_ahora(motivo_t motivo) {
     return ok;
 }
 
+static RTC_DATA_ATTR n0_autonomia_t g_autonomia;
+static RTC_DATA_ATTR uint32_t g_pintados;
+
+static int sv_bateria_horas(n0_ctx_t *c) {
+    (void)c;
+    return n0_autonomia_horas(&g_autonomia);
+}
+
+// El gasto, apuntado solo. Se mira como mucho una vez por minuto; se guarda cuando toca.
+static void bateria_vuelta(void) {
+    static int64_t mirado;
+    const int64_t t = esp_timer_get_time();
+    if (mirado && t - mirado < 60LL * 1000 * 1000) return;
+    energia_t e;
+    if (!energia_leer(&e)) return;
+    mirado = t;
+    const n0_contabilidad_t *k = sueno_contabilidad();
+    n0_nivel_t m = {
+        .hora_s = reloj_fiable() ? reloj_ahora_s() : 0,
+        .pct = (uint8_t)e.pct,
+        .mv = (uint16_t)e.mv,
+        .cargando = e.cargando,
+        .cable = usb_serial_jtag_is_connected(),
+        .estimado = e.estimado,
+        // Lo apuntado es hasta la última vez que durmió; si no es una cabezada, se suma lo
+        // que lleva ahora.
+        .ms_despierto = k->ms_despierto_total +
+                        (S.arb.estado == N0_ENERGIA_ACTIVO
+                             ? (uint32_t)((reloj_ahora_us() - S.arb.vigilia_us) / 1000) : 0),
+        .ms_radio = red_ms_total(),
+        .pintados = g_pintados,
+        .forzados = k->suenos_forzados,
+    };
+    for (int i = 0; i < N0_DESPERTAR__MAX; i++) m.despertares += k->despertares[i];
+    if (!n0_autonomia_mira(&g_autonomia, &m)) return;
+    repasos_anotar_muestra(&m);
+    ESP_LOGI(ETQ, "estado: batería %d%%, %d mV%s, quedan %d h", e.pct, e.mv,
+             m.cable || m.cargando ? ", con cable" : "", n0_autonomia_horas(&g_autonomia));
+}
+
 // ¿Se acaba de enchufar, o ya es por la mañana? Entonces, ahora. Se llama solo cuando el
 // aparato está quieto. Devuelve si se ha hecho algo, haya salido bien o mal.
 static bool sincronizar_si_toca(void) {
@@ -1081,6 +1121,7 @@ static void reservar_lienzo(void) {
 }
 
 static void pintar(pinta_t modo) {
+    g_pintados++;
     // Si la reserva del arranque falló se intenta igual: es peor no pintar. Y
     // se intenta por el mismo camino, PSRAM primero: con un malloc() a secas
     // esto solo miraba la SRAM interna, que es justo la que puede faltar.
@@ -1537,6 +1578,8 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
         // MIENTRAS CARGA: con la batería llena está baja aunque haya cable, y el
         // Mac no veía el aparato (22-12-2026). Es un segundo por minuto durante
         // media hora como mucho, y una tecla lo corta en el acto.
+        bateria_vuelta();
+        repasos_vaciar();
         if (!g_escribiendo && sincronizar_si_toca()) {
             avisar_de_datos();
             int64_t m2 = reloj_ahora_s() > 0 ? reloj_ahora_s() / 60 : -1;
@@ -1888,6 +1931,7 @@ void app_main(void) {
     //    que solo existe aquí.
     S.sv = N0_SERVICIOS_ALMACEN;
     S.sv.bateria = sv_bateria;
+    S.sv.bateria_horas = sv_bateria_horas;
     S.sv.diag = sv_diag;
     S.sv.reloj_estado = reloj_servicio_estado;
     S.sv.tablero_hora = sv_tablero_hora;
@@ -2300,6 +2344,7 @@ void app_main(void) {
             continue;
         }
 
+        bateria_vuelta();
         repasos_vaciar();
 
         // YA NADIE LO ESTÁ USANDO: si se acaba de enchufar, o es por la mañana, ahora.

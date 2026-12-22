@@ -147,8 +147,11 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     int pct = 0, mv = 0;
     bool cargando = false;
     if (c->sv->bateria && c->sv->bateria(c, &pct, &mv, &cargando) == N0_OK) {
-        snprintf(e->bateria, sizeof(e->bateria), "%d%% (%d mV)%s", pct, mv,
-                 cargando ? " cargando" : "");
+        const int h = c->sv->bateria_horas && !cargando ? c->sv->bateria_horas(c) : -1;
+        if (h >= 48) snprintf(e->bateria, sizeof(e->bateria), "%d%% · quedan %d días", pct, h / 24);
+        else if (h >= 0) snprintf(e->bateria, sizeof(e->bateria), "%d%% · quedan %d h", pct, h);
+        else snprintf(e->bateria, sizeof(e->bateria), "%d%% (%d mV)%s", pct, mv,
+                      cargando ? " cargando" : "");
     } else {
         snprintf(e->bateria, sizeof(e->bateria), "sin lectura");
     }

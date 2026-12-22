@@ -1,0 +1,110 @@
+package consola
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/aitorTD/nitr0S/servidor/internal/bateria"
+)
+
+// La gráfica, en unidades del viewBox. A la izquierda y abajo caben los rótulos.
+const (
+	grafAncho, grafAlto   = 900, 240
+	grafIzq, grafDer      = 62, 890
+	grafArriba, grafAbajo = 12, 204
+	diasGrafica           = 14
+)
+
+type puntoGraf struct {
+	X, Y float64
+	Dice string
+}
+
+type bandaGraf struct{ X, Ancho float64 }
+
+type marcaGraf struct {
+	Pos   float64
+	Texto string
+}
+
+type grafica struct {
+	Linea         string
+	Puntos        []puntoGraf
+	Cable         []bandaGraf
+	Dias, Alturas []marcaGraf
+}
+
+func dibujar(ms []bateria.Muestra, desde, hasta time.Time) grafica {
+	var g grafica
+	x := func(t time.Time) float64 {
+		return grafIzq + (grafDer-grafIzq)*float64(t.Sub(desde))/float64(hasta.Sub(desde))
+	}
+	y := func(pct int) float64 { return grafAbajo - (grafAbajo-grafArriba)*float64(pct)/100 }
+	var linea strings.Builder
+	for i, m := range ms {
+		p := puntoGraf{x(m.Cuando), y(m.Pct), fmt.Sprintf("%s · %d%% · %d mV",
+			m.Cuando.Local().Format("02-01 15:04"), m.Pct, m.MV)}
+		if m.Cable {
+			p.Dice += " · con cable"
+			// La banda va hasta la muestra siguiente, que es cuando se supo otra cosa.
+			fin := p.X
+			if i+1 < len(ms) {
+				fin = x(ms[i+1].Cuando)
+			}
+			if n := len(g.Cable); n > 0 && g.Cable[n-1].X+g.Cable[n-1].Ancho >= p.X {
+				g.Cable[n-1].Ancho = fin - g.Cable[n-1].X
+			} else {
+				g.Cable = append(g.Cable, bandaGraf{p.X, fin - p.X})
+			}
+		}
+		g.Puntos = append(g.Puntos, p)
+		fmt.Fprintf(&linea, "%.1f,%.1f ", p.X, p.Y)
+	}
+	g.Linea = linea.String()
+	for _, p := range []int{0, 50, 100} {
+		g.Alturas = append(g.Alturas, marcaGraf{y(p), fmt.Sprintf("%d%%", p)})
+	}
+	// Una raya por medianoche; el rótulo, en días alternos si son muchos.
+	l := desde.Local()
+	dia := time.Date(l.Year(), l.Month(), l.Day()+1, 0, 0, 0, 0, time.Local)
+	for i := 0; dia.Before(hasta); i++ {
+		m := marcaGraf{Pos: x(dia)}
+		if m.Pos < grafDer-20 && (i%2 == 0 || hasta.Sub(desde) < 8*24*time.Hour) {
+			m.Texto = dia.Format("02-01")
+		}
+		g.Dias = append(g.Dias, m)
+		dia = dia.AddDate(0, 0, 1)
+	}
+	return g
+}
+
+func (c *Consola) verBateria(w http.ResponseWriter, r *http.Request) {
+	hasta := c.cfg.Now()
+	desde := hasta.AddDate(0, 0, -diasGrafica)
+	res, err := bateria.Resumir(c.db, c.cfg.DeviceID, desde)
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	// Los tramos de unos minutos entre dos enchufes solo estorban.
+	var usos []bateria.Uso
+	for _, u := range res.Usos {
+		if u.Medible() && len(usos) < 12 {
+			usos = append(usos, u)
+		}
+	}
+	datos := map[string]any{"Usos": usos, "Dias": diasGrafica}
+	if n := len(res.Muestras); n > 0 {
+		if p := res.Muestras[0].Cuando; hasta.Sub(p) < 13*24*time.Hour {
+			desde = p // con pocos días, que llenen la gráfica
+		}
+		if !hasta.After(desde) {
+			hasta = desde.Add(time.Hour)
+		}
+		datos["G"] = dibujar(res.Muestras, desde, hasta)
+		datos["Ultima"] = res.Ultima()
+	}
+	c.render(w, r, "bateria.html", datos)
+}

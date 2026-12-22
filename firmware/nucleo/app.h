@@ -332,6 +332,8 @@ typedef struct {
     // porcentaje que sube no se distingue de uno que baja sin saber si hay
     // cable, y quien pinta la pila necesita los dos a la vez o pinta mentiras.
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv, bool *cargando);
+    // Las horas que quedan al ritmo medido, o -1 si aún no se sabe.
+    int (*bateria_horas)(n0_ctx_t *);
     n0_err_t (*reloj_estado)(n0_ctx_t *, n0_reloj_estado_t *out);
     // La hora de pared escrita y cuánto hace de la última sincronización. Lo
     // pide el shell para su tablero; una app normal no lo necesita, y quien no

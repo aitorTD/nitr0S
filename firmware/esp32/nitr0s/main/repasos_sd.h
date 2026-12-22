@@ -18,6 +18,9 @@ void repasos_init(uint64_t aparato);
 // pulsada. Falso si no hay dónde guardarla.
 bool repasos_anotar(const n0_respuesta_t *r);
 
+// Y una muestra de batería, al mismo sitio y por la misma cola.
+bool repasos_anotar_muestra(const n0_nivel_t *m);
+
 // La cola, a la tarjeta. Sin nada pendiente no hace nada.
 void repasos_vaciar(void);
 

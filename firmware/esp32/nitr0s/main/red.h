@@ -47,6 +47,9 @@ void red_cortar_si(bool (*prisa)(void));
 // falló: dejarla encendida tras un fallo es el caso que más batería se come.
 void red_apagar(void);
 
+// Milisegundos con la radio encendida desde que hubo corriente.
+uint32_t red_ms_total(void);
+
 bool red_conectada(void);
 
 // El transporte para n0_sinc_ciclo(). La URL base sale de los ajustes (NVS).
