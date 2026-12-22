@@ -1548,6 +1548,234 @@ static void lectura(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
             barra_acciones(l, v, m, i, y_barra, 0, 0, true);
 }
 
+// --- El Pomodoro -----------------------------------------------------------------
+//
+// NEGRO ENTERO Y UN CÍRCULO BLANCO, sin cabecera ni tarjetas: se mira de reojo y desde
+// lejos. El anillo se vacía en el sentido de las agujas; el disco de dentro no cambia
+// nunca, para que el número esté siempre en negro sobre blanco.
+#define POMO_CY 372
+#define POMO_R 205       // por fuera
+#define POMO_R_DISCO 122
+#define POMO_AIRE 10     // el corte negro entre el disco y el anillo
+
+// Seno por la aproximación de Bhaskara, en milésimas: el núcleo no enlaza con libm, y
+// aquí sobra con acertar un punto en doscientos. `g` en décimas de grado, de 0 a 1800.
+static int32_t seno_mil(int32_t g) {
+    int64_t p = (int64_t)g * (1800 - g);
+    return (int32_t)(4000 * p / (4050000 - p));
+}
+
+// Un anillo entre dos radios, del que solo se pinta lo que queda por delante de `va_mil`
+// (0 a 1000, desde las doce). Con `trama` va a cuadros, que es el gris de este panel.
+static void anillo(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r1, int32_t r0, int32_t va_mil,
+                   bool trama, uint8_t tinta) {
+    if (va_mil >= 1000) return;
+    const int32_t g = va_mil * 3600 / 1000;  // décimas de grado
+    int32_t dx = g <= 1800 ? seno_mil(g) : -seno_mil(g - 1800);
+    int32_t c = g + 900 >= 3600 ? g + 900 - 3600 : g + 900;
+    int32_t dy = -(c <= 1800 ? seno_mil(c) : -seno_mil(c - 1800));
+    for (int32_t y = -r1; y <= r1; y++) {
+        int32_t desde = 1;
+        bool abierto = false;
+        for (int32_t x = -r1; x <= r1 + 1; x++) {
+            int32_t d2 = x * x + y * y;
+            bool pinta = d2 <= r1 * r1 && d2 >= r0 * r0;
+            if (pinta && va_mil > 0) {
+                // `x >= 0` es estar en la primera mitad de la vuelta.
+                bool pasado = dx * y - dy * x < 0;  // más allá de la aguja, en contra del reloj
+                bool gastado = g <= 1800 ? (x >= 0 && pasado) : (x >= 0 || pasado);
+                pinta = !gastado;
+            }
+            if (pinta && trama) {
+                if (((x ^ y) & 1) == 0) n0_punto(l, (int16_t)(cx + x), (int16_t)(cy + y), tinta);
+                continue;
+            }
+            if (pinta && !abierto) desde = x;
+            if (!pinta && abierto)
+                n0_hlinea(l, (int16_t)(cx + desde), (int16_t)(cy + y), (int16_t)(x - desde), tinta);
+            abierto = pinta;
+        }
+    }
+}
+
+static void disco(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t tinta) {
+    anillo(l, cx, cy, r, 0, 0, false, tinta);
+}
+
+static void en_medio(n0_lienzo_t *l, const n0_fuente_t *f, int16_t base, const char *s, uint8_t tinta) {
+    if (s) n0_texto_pintar(l, f, (int16_t)((l->ancho - n0_texto_ancho(f, s)) / 2), base, s, tinta);
+}
+
+static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *p,
+                     const n0_nodo_t *n) {
+    const n0_fuente_t *fp = f_valor(m), *ft = m->f_titulo;
+    const n0_fuente_t *fc = m->f_contador ? m->f_contador : ft;
+    const int16_t cx = (int16_t)(l->ancho / 2);
+    n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
+
+    en_medio(l, ft, 76, n->b, N0_PAPEL);
+    en_medio(l, fp, 112, n->c, N0_PAPEL);
+
+    // El contorno entero siempre: sin él, un cuarto de anillo suelto no dice de qué es.
+    anillo(l, cx, POMO_CY, POMO_R, POMO_R - 3, 0, false, N0_PAPEL);
+    anillo(l, cx, POMO_CY, POMO_R, POMO_R_DISCO + POMO_AIRE, n->modo == N0_POMO_V_FIN ? 0 : 1000 - n->pagina,
+           n->modo == N0_POMO_V_PAUSA, N0_PAPEL);
+    disco(l, cx, POMO_CY, POMO_R_DISCO, N0_PAPEL);
+    const int16_t alto = n0_texto_subida(fc, "0");
+    const int16_t base = (int16_t)(POMO_CY + alto / 2 - 8);
+    en_medio(l, fc, base, n->a, N0_TINTA);
+    en_medio(l, fp, (int16_t)(base + 14 + fp->ascenso), "MIN", N0_TINTA);
+
+    // LOS BLOQUES: lleno, hecho; con un punto dentro, en el que estás; vacío, por venir.
+    const int16_t PASO = 40, yb = 628;
+    int16_t x = (int16_t)(cx - (n->paginas - 1) * PASO / 2);
+    for (int16_t k = 0; k < n->paginas; k++, x = (int16_t)(x + PASO)) {
+        disco(l, x, yb, 12, N0_PAPEL);
+        if (k < n->sel) continue;
+        disco(l, x, yb, 9, N0_TINTA);
+        if (k == n->sel && n->marca != N0_MARCA_NINGUNA) disco(l, x, yb, 5, N0_PAPEL);
+    }
+    en_medio(l, fp, 672, n->d, N0_PAPEL);
+
+    if (n->modo == N0_POMO_V_FIN) {
+        // Se acabó: la pantalla entera del revés. Se distingue sin leer nada.
+        en_medio(l, f_fuerte(m), 748, "PULSA CUALQUIER BOTÓN", N0_PAPEL);
+        n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
+        return;
+    }
+    // Las cuatro teclas de abajo, cada una encima de la suya, en blanco sobre negro.
+    int16_t barra = -1;
+    for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == N0_NODO_BARRA) barra = i;
+    if (barra < 0) return;
+    const n0_fuente_t *fb = m->f_barra ? m->f_barra : fp;
+    const n0_teclas_t *t = mapa(m);
+    const int16_t ancho = (int16_t)((l->ancho - 2 * m->margen_x) / N0_BARRA_HUECOS), ALTO = 32;
+    const int16_t y0 = (int16_t)(l->alto - m->margen_y - ALTO - fb->alto_linea - 14);
+    for (int16_t k = 0; k < N0_BARRA_HUECOS; k++) {
+        const uint8_t ac = t->corta[N0_TECLA_INF_1 + k], al = t->larga[N0_TECLA_INF_1 + k];
+        const char *corta = etiqueta_de(v, barra, ac);
+        const char *larga = al != ac ? etiqueta_de(v, barra, al) : NULL;
+        const int16_t bx = (int16_t)(m->margen_x + k * ancho);
+        char txt[32];
+        if (corta && corta[0]) {
+            const n0_rect_t b = {(int16_t)(bx + 2), y0, (int16_t)(ancho - 4), ALTO};
+            marco(l, b, N0_PAPEL);
+            n0_mayusculas(txt, (int)sizeof(txt), corta);
+            n0_texto_pintar(l, fb, (int16_t)(b.x + (b.w - n0_texto_ancho(fb, txt)) / 2),
+                            (int16_t)(y0 + ALTO / 2 + n0_texto_subida(fb, "X") / 2), txt, N0_PAPEL);
+        }
+        if (larga && larga[0]) {
+            snprintf(txt, sizeof(txt), "·%s", larga);
+            n0_texto_pintar(l, fb, (int16_t)(bx + (ancho - n0_texto_ancho(fb, txt)) / 2),
+                            (int16_t)(y0 + ALTO + 4 + fb->ascenso), txt, N0_PAPEL);
+        }
+    }
+}
+
+void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo) {
+    const int32_t cx = l->ancho / 2, cy = l->alto / 2;
+    // El círculo revienta: crece hasta llenar la pantalla, y de vuelta en anillos.
+    static const int16_t R[N0_POMO_CUADROS] = {150, 300, 480, 480, 390, 210};
+    const int k = cuadro % N0_POMO_CUADROS;
+    n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
+    if (k < 3) {
+        disco(l, cx, cy, R[k], N0_PAPEL);
+        if (k == 2) {
+            en_medio(l, m->f_titulo, (int16_t)(cy - 6), "¡TIEMPO!", N0_TINTA);
+            en_medio(l, f_valor(m), (int16_t)(cy + 30), titulo, N0_TINTA);
+        }
+        return;
+    }
+    for (int32_t r = R[k]; r > 40; r -= 90) anillo(l, cx, cy, r, r - 45, 0, false, N0_PAPEL);
+    if (k == 4) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
+}
+
+// LAS CUENTAS. Estas sí son una pantalla de las de siempre: tarjetas y rótulos.
+static void pomo_datos(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
+                       int16_t y, int16_t alto) {
+    static const char *const PESTANAS[N0_POMO_PESTANAS] = {"HOY", "SEMANA", "MES", "TODO"};
+    const n0_fuente_t *fp = f_valor(m), *fg = f_fuerte(m);
+    const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x), fin = (int16_t)(y + alto);
+
+    const int16_t pw = (int16_t)(w / N0_POMO_PESTANAS);
+    for (int16_t k = 0; k < N0_POMO_PESTANAS; k++) {
+        n0_rect_t r = {(int16_t)(x0 + k * pw), y, (int16_t)(pw - 6), 36};
+        tarjeta(l, r, false);
+        centrado(l, fp, r.x, r.w, (int16_t)(y + 18 + n0_texto_subida(fp, "X") / 2), PESTANAS[k]);
+        if (k == n->sel)
+            n0_invertir(l, (n0_rect_t){(int16_t)(r.x + GRUESO), (int16_t)(r.y + GRUESO),
+                                       (int16_t)(r.w - 2 * GRUESO), (int16_t)(r.h - 2 * GRUESO)});
+    }
+    y = (int16_t)(y + 52);
+
+    // La concentración, que es por lo que se entra aquí.
+    n0_rect_t c = {x0, y, (int16_t)(w - SOMBRA), 104};
+    tarjeta(l, c, false);
+    n0_texto_pintar(l, fp, (int16_t)(x0 + 14), (int16_t)(y + 12 + fp->ascenso), "CONCENTRACIÓN", N0_TINTA);
+    n0_texto_pintar_ancho(l, m->f_titulo, (int16_t)(x0 + 14), (int16_t)(y + 44 + m->f_titulo->ascenso),
+                          n->a ? n->a : "", (int16_t)(c.w - 28), N0_TINTA);
+    y = (int16_t)(y + 120);
+
+    // Las otras cifras, en una fila.
+    int16_t nk = 0, nb = 0;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        if (v->nodos[i].tipo == N0_NODO_KV) nk++;
+        if (v->nodos[i].tipo == N0_NODO_POMO_BARRA) nb++;
+    }
+    if (nk > 0) {
+        const int16_t kw = (int16_t)(w / nk);
+        int16_t x = x0;
+        for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+            const n0_nodo_t *d = &v->nodos[i];
+            if (d->tipo != N0_NODO_KV) continue;
+            n0_rect_t r = {x, y, (int16_t)(kw - 6), 80};
+            tarjeta(l, r, false);
+            char nom[32];
+            n0_mayusculas(nom, (int)sizeof(nom), d->a);
+            centrado(l, fp, r.x, r.w, (int16_t)(y + 10 + fp->ascenso), nom);
+            centrado(l, fg, r.x, r.w, (int16_t)(y + 40 + fg->ascenso), d->b);
+            x = (int16_t)(x + kw);
+        }
+        y = (int16_t)(y + 98);
+    }
+
+    // Y la gráfica, con lo que sobre. Lo de ahora va lleno y lo demás a cuadros.
+    if (nb == 0) return;
+    y = (int16_t)(rotulo(l, fp, x0, y, w, n->b, n->c) + 14);
+    const int16_t suelo = (int16_t)(fin - fp->alto_linea - 14), cabe = (int16_t)(suelo - y);
+    if (cabe < 20) return;
+    const int16_t paso = (int16_t)(w / nb);
+    const int16_t bw = (int16_t)(paso - (paso > 24 ? 10 : 3));
+    int16_t x = (int16_t)(x0 + (w - paso * nb) / 2);
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *d = &v->nodos[i];
+        if (d->tipo != N0_NODO_POMO_BARRA) continue;
+        int16_t h = (int16_t)((int32_t)cabe * d->pagina / 100);
+        if (d->pagina > 0 && h < 6) h = 6;
+        const n0_rect_t r = {x, (int16_t)(suelo - h), bw, h};
+        if (d->modo) {
+            n0_rect_t hueco = {x, y, bw, cabe};
+            n0_rect_lleno(l, hueco, N0_PAPEL);
+            marco(l, hueco, N0_TINTA);
+        }
+        if (h > 0) {
+            n0_rect_lleno(l, r, d->marca != N0_MARCA_NINGUNA || d->modo ? N0_TINTA : N0_PAPEL);
+            if (d->marca == N0_MARCA_NINGUNA && !d->modo) {
+                for (int16_t yy = r.y; yy < suelo; yy++)
+                    for (int16_t xx = r.x; xx < r.x + r.w; xx++)
+                        if (((xx ^ yy) & 1) == 0) n0_punto(l, xx, yy, N0_TINTA);
+                marco(l, r, N0_TINTA);
+            }
+        }
+        if (d->a && d->a[0])
+            n0_texto_pintar(l, fp, (int16_t)(x + (bw - n0_texto_ancho(fp, d->a)) / 2),
+                            (int16_t)(suelo + 8 + fp->ascenso), d->a, N0_TINTA);
+        x = (int16_t)(x + paso);
+    }
+    regla(l, x0, suelo, w);
+}
+
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
     n0_vista_err_t e = n0_vista_validar(v);
     if (e != N0_VISTA_OK) return e;
@@ -1565,6 +1793,11 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
     for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
         if (v->nodos[i].tipo != N0_NODO_LECTURA) continue;
         lectura(l, v, m, p, &v->nodos[i]);
+        return N0_VISTA_OK;
+    }
+    for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
+        if (v->nodos[i].tipo != N0_NODO_POMODORO) continue;
+        pomodoro(l, v, m, p, &v->nodos[i]);
         return N0_VISTA_OK;
     }
 
@@ -1604,6 +1837,11 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 if (v->nodos[k].tipo == N0_NODO_DIA) paginas++;
         }
     }
+    for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == N0_NODO_POMO_DATOS) {
+            pagina = v->nodos[i].sel;
+            paginas = N0_POMO_PESTANAS;
+        }
     cabecera(l, m, p, y_cab);
 
     // El teclado se queda con la franja de abajo del cuerpo y la lista con lo
@@ -1692,6 +1930,9 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
             }
             case N0_NODO_CLIMA:
                 clima(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            case N0_NODO_POMO_DATOS:
+                pomo_datos(l, v, m, n, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_TEXTO:
                 parrafo(l, m->f_cuerpo, n->a, m->margen_x, y_cuerpo,

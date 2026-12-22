@@ -215,6 +215,7 @@ static n0_err_t sv_tablero_hora(n0_ctx_t *c, n0_tablero_hora_t *out) {
     // es un hueco: con 0 el tablero enseña el dato SIN edad, que es mejor que
     // una edad calculada con un reloj dudoso.
     out->ahora_s = ahora;
+    out->desfase_s = reloj_desfase_s(ahora);
     // Hacen falta las dos: la hora de entonces y la de ahora. Y la resta tiene
     // que salir positiva —un reloj que se ajusta hacia atrás a mitad de camino
     // dejaría un «hace -3 min», que no es un dato, es un fallo a la vista.
@@ -1095,6 +1096,91 @@ static void pintar(pinta_t modo) {
     }
 }
 
+// --- El Pomodoro ---------------------------------------------------------------
+//
+// El motor es nucleo/pomodoro.c y no sabe ni qué hora es. Aquí se le guarda, se mira si
+// ha cambiado el minuto y se monta el número del final. Funciona igual con la app
+// cerrada: lo que cuenta es la hora a la que empezó.
+
+static void pomodoro_guardar(void) {
+    n0_pomo_t *p = n0_pomo();
+    if (!p->sucio) return;
+    // Se da por guardado aunque falle: reintentarlo en cada vuelta serían cien
+    // escrituras por segundo contra una flash que acaba de decir que no.
+    p->sucio = false;
+    if (!ajustes_fijar_pomodoro(&p->d, sizeof(p->d)))
+        ESP_LOGE(ETQ, "no se pudo guardar el pomodoro");
+}
+
+static void pomodoro_cargar(void) {
+    static n0_pomo_datos_t d;
+    size_t n = ajustes_pomodoro(&d, sizeof(d));
+    int64_t ahora = reloj_ahora_s();
+    bool ok = n0_pomo_cargar(n0_pomo(), &d, n, ahora, reloj_desfase_s(ahora));
+    if (n > 0 && !ok) ESP_LOGW(ETQ, "pomodoro guardado que no cuadra (%u B): de fábrica", (unsigned)n);
+    pomodoro_guardar();
+}
+
+// Seis carteles, cada uno lo contrario del anterior, las veces que digan los ajustes.
+// Una tecla la corta: la pulsación se queda en la cola y hace lo que tenga que hacer.
+static void pomodoro_animar(const char *titulo) {
+    if (!panel_listo() || !g_lienzo) return;
+    if (!g_pintado_alguna_vez) return;  // un rápido necesita algo debajo
+    const int cuadros = n0_pomo_repeticiones(n0_pomo()) * N0_POMO_CUADROS;
+    for (int k = 0; k < cuadros; k++) {
+        if (botones_en_cola() || botones_alguno_pulsado()) break;
+        n0_lienzo_t lz;
+        n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_pomo_destello(&lz, &n0_maqueta_densa, k, titulo);
+        if (panel_pintar_rapido(g_lienzo) != PANEL_OK) break;
+        rapidos++;
+    }
+    // Se ha pintado sin pasar por pintar(): lo que dice la firma ya no es verdad.
+    g_col_firma = 0;
+}
+
+// Lo que toque ahora mismo. Se llama en cada vuelta del bucle y en cada cabezada.
+static void pomodoro_vuelta(void) {
+    static int16_t minutos = -1;
+    pomodoro_guardar();
+    n0_pomo_t *p = n0_pomo();
+    int64_t ahora = reloj_ahora_s();
+    if (ahora <= 0 || p->d.estado != N0_POMO_CORRIENDO) {
+        minutos = -1;
+        return;
+    }
+    n0_pomo_foto_t f;
+    n0_pomo_foto(p, ahora, &f);
+    if (f.terminado && !p->avisado) {
+        p->avisado = true;
+        minutos = f.minutos;
+        ESP_LOGI(ETQ, "pomodoro: se acabó el tiempo");
+        if (!n0_apps_pomodoro_delante(&S.lanz)) ESP_LOGW(ETQ, "no se pudo abrir el pomodoro");
+        pomodoro_animar(f.fase == N0_POMO_CONCENTRACION ? "CONCENTRACIÓN" : "DESCANSO");
+        // Con una tecla esperando no se barre: lo pinta ella, y son dos segundos menos.
+        if (!botones_en_cola()) pintar(PINTA_LIMPIEZA);
+        return;
+    }
+    if (f.minutos == minutos) return;
+    bool primero = minutos < 0;  // acaba de empezar: lo ha pintado la propia tecla
+    minutos = f.minutos;
+    if (!primero && n0_apps_pomodoro_activo(&S.lanz)) pintar(PINTA_RELOJ);
+}
+
+// Milisegundos hasta que haya que volver a mirar, o `tope` si no hay nada contando. Con
+// la app cerrada solo importa el final.
+static int64_t pomodoro_espera_ms(int64_t tope) {
+    int64_t ahora = reloj_ahora_s();
+    n0_pomo_t *p = n0_pomo();
+    if (!n0_pomo_contando(p, ahora)) return tope;
+    n0_pomo_foto_t f;
+    n0_pomo_foto(p, ahora, &f);
+    int64_t s = n0_apps_pomodoro_activo(&S.lanz) ? f.cambia_en_s : f.queda_s > 0 ? f.queda_s : 60;
+    // El reloj va a segundos: medio de más, para no despertar rozando.
+    int64_t ms = s * 1000 + 500;
+    return ms < tope ? ms : tope;
+}
+
 // --- Apagar ------------------------------------------------------------------
 
 // Deja la pantalla de apagado puesta y DUERME PARA SIEMPRE. No vuelve.
@@ -1191,6 +1277,11 @@ static void apagar_de_verdad(void) {
     // haya entrado la orden —la acción APAGAR o el botón de encendido—: lo
     // escrito tiene que sobrevivir al apagón, y de aquí abajo ya no se vuelve.
     n0_desenrollar(&S.lanz);
+    {
+        int64_t ahora = reloj_ahora_s();
+        n0_pomo_al_apagar(n0_pomo(), ahora, reloj_desfase_s(ahora));
+        pomodoro_guardar();
+    }
     guardado_anadir(GUARDADO_SALIDA, S.al.log, S.al.n);
     libroteca_guardar();  // aquí, que más abajo se desmonta la tarjeta
 
@@ -1253,15 +1344,27 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
     int64_t fin = esp_timer_get_time() + CABEZADAS_MS * 1000;
     bool seguir = false;
     for (;;) {
-        if (botones_alguno_pulsado()) { seguir = true; break; }
+        if (botones_alguno_pulsado() || botones_en_cola()) { seguir = true; break; }
+        // CON EL POMODORO CONTANDO NO SE PASA AL PROFUNDO: ahí se pierden la pantalla y
+        // el aviso. El plazo empieza a correr cuando deja de contar, y siempre deja:
+        // olvidado, para solo una hora después de cumplirse.
+        const bool pomo = n0_pomo_contando(n0_pomo(), reloj_ahora_s());
+        if (pomo) fin = esp_timer_get_time() + CABEZADAS_MS * 1000;
         int64_t queda_ms = (fin - esp_timer_get_time()) / 1000;
         if (queda_ms <= 0) break;
         int64_t s = reloj_ahora_s();
         // Medio segundo de más, para no despertar rozando el cambio de minuto.
         int64_t al_minuto = s > 0 ? (60 - s % 60) * 1000 + 500 : queda_ms;
+        // Su pantalla no enseña la hora: se despierta en SUS minutos y no en los del reloj.
+        if (pomo && n0_apps_pomodoro_activo(&S.lanz)) al_minuto = queda_ms;
+        al_minuto = pomodoro_espera_ms(al_minuto);
         sueno_cabezada_t c =
             sueno_cabezada((uint32_t)(al_minuto < queda_ms ? al_minuto : queda_ms));
-        if (c == SUENO_CABEZADA_NO) break;
+        if (c == SUENO_CABEZADA_NO) {
+            if (!pomo) break;
+            // Si no se puede dormir, se espera despierto: mejor batería que perder el aviso.
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
         reloj_tras_dormir();
         int64_t m = reloj_ahora_s() > 0 ? reloj_ahora_s() / 60 : -1;
         if (c == SUENO_CABEZADA_BOTON) {
@@ -1271,9 +1374,10 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
             seguir = true;
             break;
         }
+        pomodoro_vuelta();
         if (m >= 0 && m != *min_pintado && !g_escribiendo) {
             *min_pintado = m;
-            pintar(PINTA_RELOJ);
+            if (!n0_apps_pomodoro_activo(&S.lanz)) pintar(PINTA_RELOJ);
         }
         // Enchufar el cable durante la cabezada: el ordenador solo lo ve con el
         // chip despierto, así que se le da un momento para que se presente.
@@ -1667,6 +1771,11 @@ void app_main(void) {
         ESP_LOGD(ETQ, "vuelvo a la aplicación %d", (int)g_sel_inicio);
     }
 
+    // El Pomodoro, por donde fuera. Si estaba contando es que esto es un reinicio, porque
+    // al apagar se pausa: se vuelve a su pantalla como si no hubiera pasado nada.
+    pomodoro_cargar();
+    if (n0_pomo_contando(n0_pomo(), reloj_ahora_s())) n0_apps_pomodoro_delante(&S.lanz);
+
     // EL PRIMER PINTADO, Y LA DEUDA DE LIMPIEZA QUE SE TRAIGA.
     //
     // De un arranque de verdad, entero y sin preguntar. Del sueño, sin barrer
@@ -1930,7 +2039,10 @@ void app_main(void) {
                 // no se pierde: min_pintado ya está puesto, así que al cerrar
                 // el campo el siguiente tic lo pone al día.
                 if (!primero && !g_escribiendo) {
-                    if (++tics_reloj >= TICS_POR_BARRIDO) {
+                    if (n0_apps_pomodoro_activo(&S.lanz)) {
+                        // Lleva su propio minuto, y un barrido en negativo a mitad de
+                        // un bloque parecería que se ha acabado el tiempo.
+                    } else if (++tics_reloj >= TICS_POR_BARRIDO) {
                         tics_reloj = 0;
                         pintar(PINTA_LIMPIEZA);
                     } else {
@@ -1939,6 +2051,8 @@ void app_main(void) {
                 }
             }
         }
+
+        pomodoro_vuelta();
 
         // EL PLAZO QUE PIDIÓ UNA APP. Ver avisar_en en app.h.
         //
@@ -2037,7 +2151,8 @@ void app_main(void) {
 
         // PRIMERO, CABEZADAS. Con la app abierta tal cual y el panel sin dormir,
         // para que la tecla siguiente sea una tecla y no un arranque.
-        if (d != N0_DORMIR_LIGERO && cabecear(d, &min_pintado)) {
+        const bool pomo = n0_pomo_contando(n0_pomo(), reloj_ahora_s());
+        if ((d != N0_DORMIR_LIGERO || pomo) && cabecear(d, &min_pintado)) {
             n0_arbitro_despertar(&S.arb, N0_DESPERTAR_BOTON);
             n0_arbitro_sin_interrumpir(&S.arb, g_escribiendo);
             cer_entrada = n0_cerrojo_pedir(&S.arb, "entrada", ENTRADA_CERROJO_MS);

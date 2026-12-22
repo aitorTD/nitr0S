@@ -655,6 +655,13 @@ static n0_err_t sv_clima(n0_ctx_t *c, n0_tiempo_dato_t *ahora, n0_prevision_t *p
     return n0_almacen_tiempo(ahora) ? N0_OK : N0_ERR_NO_ENCONTRADO;
 }
 
+static n0_err_t sv_pomodoro(n0_ctx_t *c, n0_pomo_t **out) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!out) return N0_ERR_ARG;
+    *out = n0_pomo();
+    return N0_OK;
+}
+
 static n0_err_t sv_noticias_leidas(n0_ctx_t *c, uint32_t *ids, int *n, bool poner) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al || !ids || !n) return N0_ERR_ESTADO;
@@ -701,6 +708,7 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .texto_fijar = sv_texto_fijar,
     .noticias_leidas = sv_noticias_leidas,
     .clima = sv_clima,
+    .pomodoro = sv_pomodoro,
     .sync_estado = sv_sync_estado,
     .sync_forzar = NULL,
     .bateria = NULL,

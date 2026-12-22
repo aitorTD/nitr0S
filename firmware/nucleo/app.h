@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "clima.h"
+#include "pomodoro.h"
 #include "vista.h"
 
 #define N0_API_VERSION 1  // la que ofrece este núcleo
@@ -270,6 +271,9 @@ typedef struct {
     // el núcleo no incluye <time.h> a propósito: restar dos instantes sí lo
     // sabe hacer, saber qué hora es no.
     int64_t ahora_s;
+    // Lo que hay que sumarle para tener la hora de aquí, verano incluido. Con eso el
+    // núcleo sabe a qué día pertenece un instante sin saber de husos.
+    int32_t desfase_s;
 } n0_tablero_hora_t;
 
 // La identidad de una entidad es el par (creador, seq) de 16 bytes. La app lo
@@ -435,6 +439,9 @@ typedef struct {
     // El tiempo que hace y la semana. N0_ERR_NO_ENCONTRADO si no ha llegado ninguno; con
     // una Pi sin actualizar hay medida y `prev` sale con cero días.
     n0_err_t (*clima)(n0_ctx_t *, n0_tiempo_dato_t *ahora, n0_prevision_t *prev);
+    // El temporizador. Se da el de verdad y no una copia: sigue contando con la app
+    // cerrada, y quien lo guarda y lo despierta es la plataforma, que mira `sucio`.
+    n0_err_t (*pomodoro)(n0_ctx_t *, n0_pomo_t **out);
     // Por qué no están, para poder decirlo en la pantalla. Nunca NULL cuando
     // el servicio existe.
     const char *(*banco_por_que)(n0_ctx_t *);

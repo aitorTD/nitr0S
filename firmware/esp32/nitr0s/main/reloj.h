@@ -78,6 +78,8 @@ void reloj_anclar(void);
 
 // Segundos Unix, o 0 si no hay hora fiable.
 int64_t reloj_ahora_s(void);
+// Lo que hay que sumarle a ese instante para tener la hora de aquí, verano incluido.
+int32_t reloj_desfase_s(int64_t s);
 bool reloj_fiable(void);
 
 // LA DERIVA SE MIDE Y SE ESCRIBE EN EL REGISTRO, no se expone aquí.

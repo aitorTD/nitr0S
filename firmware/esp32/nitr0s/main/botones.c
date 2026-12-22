@@ -633,6 +633,13 @@ bool botones_siguiente(n0_evento_t *ev) {
     return hay;
 }
 
+bool botones_en_cola(void) {
+    portENTER_CRITICAL(&g_cerrojo);
+    bool hay = E.n > 0;
+    portEXIT_CRITICAL(&g_cerrojo);
+    return hay;
+}
+
 // EL DE ENCENDIDO CUENTA. No contaba, y era el «a veces no funciona»: dormido,
 // mantenerlo despertaba el aparato, el bucle no veía ninguna tecla, lo volvía a
 // dormir con el dedo encima, y como esa pata estaba baja se quedaba fuera de las

@@ -187,6 +187,23 @@ bool ajustes_fijar_teclas(const n0_teclas_t *t) {
     return ok;
 }
 
+size_t ajustes_pomodoro(void *out, size_t cap) {
+    nvs_handle_t h;
+    if (!con_nvs(false, &h)) return 0;
+    size_t largo = cap;
+    bool ok = nvs_get_blob(h, "pomodoro", out, &largo) == ESP_OK;
+    nvs_close(h);
+    return ok ? largo : 0;
+}
+
+bool ajustes_fijar_pomodoro(const void *b, size_t n) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_blob(h, "pomodoro", b, n) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 bool ajustes_fijar_marca(uint64_t bytes) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;

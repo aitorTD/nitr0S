@@ -23,6 +23,11 @@ void n0_apps_arenas(void *(*pedir)(size_t));
 
 int n0_registrar_apps(n0_lanzador_t *l);
 
+// Pone delante el Pomodoro, en la pantalla del temporizador: se acabó el tiempo. Encima de
+// lo que hubiera, que sigue ahí al salir. Devuelve false si no se puede.
+bool n0_apps_pomodoro_delante(n0_lanzador_t *l);
+bool n0_apps_pomodoro_activo(const n0_lanzador_t *l);
+
 // Le dice a la app activa cuántas filas caben en la pantalla, si es de las que
 // tienen lista. Si no lo es, no hace nada: quien llama no tiene por qué saber
 // qué apps paginan.

@@ -536,7 +536,8 @@ const ACT = { SIGUIENTE: 0, ANTERIOR: 1, ELEGIR: 2, ATRAS: 3, MENU: 4, ELEGIR_LA
 // cerrado: si se añadiera uno, aquí habría que pintarlo.
 const NODO = { PANTALLA: 0, LISTA: 1, FILA: 2, KV: 3, TEXTO: 4, PREGUNTA: 5,
                VACIO: 6, OCUPADO: 7, ERROR: 8, INSIGNIA: 9, BARRA: 10, ACCION: 11,
-               CLIMA: 20, TRAMO: 21, DIA: 22 };
+               CLIMA: 20, TRAMO: 21, DIA: 22,
+               POMODORO: 23, POMO_DATOS: 24 };
 const MARCA = { NINGUNA: 0, HECHO: 1, PENDIENTE: 2, VENCIDO: 3, SIN_ENTREGAR: 4 };
 // Qué pasa al elegir una fila. Lo dice la app en el árbol de vista; el
 // renderizador no lo adivina. De ahí sale si la fila lleva una casilla
@@ -791,6 +792,12 @@ function pintarNodo(idx, dentro) {
       break;
     }
     // El día elegido; sus datos vienen detrás, como KV, y luego las horas y la semana.
+    case NODO.POMODORO:
+      pintarCentrado(dentro, cadena(ap.v_b(idx)) + ' · ' + cadena(ap.v_a(idx)) + ' min', cadena(ap.v_c(idx)), '');
+      break;
+    case NODO.POMO_DATOS:
+      pintarCentrado(dentro, cadena(ap.v_a(idx)), 'de concentración', '');
+      break;
     case NODO.CLIMA:
       pintarCentrado(dentro, cadena(ap.v_a(idx)), cadena(ap.v_b(idx)), '');
       break;

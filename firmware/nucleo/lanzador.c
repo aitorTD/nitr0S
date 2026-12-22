@@ -590,9 +590,16 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
         if (l->sel_inicio < 0) l->sel_inicio = 0;
         int16_t r = n0_rejilla(v, t, "APLICACIONES", NULL, l->sel_inicio);
+        // Con el Pomodoro en marcha, su icono dice cuánto queda.
+        static char pomo_buf[12];
+        n0_pomo_foto_t pf;
+        n0_pomo_foto(n0_pomo(), h.ahora_s, &pf);
+        const bool contando = h.ahora_s > 0 && pf.estado != N0_POMO_LISTO;
+        if (contando) snprintf(pomo_buf, sizeof(pomo_buf), pf.terminado ? "+%d min" : "%d min", (int)pf.minutos);
         for (int i = 0; i < n; i++) {
             const n0_ranura_t *ra = &l->apps[i];
-            n0_celda(v, r, ra->app->nombre ? ra->app->nombre : ra->app->id,
+            const bool es_pomo = contando && strcmp(ra->app->id, "pomodoro") == 0;
+            n0_celda(v, r, es_pomo ? pomo_buf : ra->app->nombre ? ra->app->nombre : ra->app->id,
                      ra->app->id,
                      ra->en_cuarentena ? "off" : NULL,
                      ra->en_cuarentena ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA);

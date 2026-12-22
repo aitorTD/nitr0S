@@ -320,6 +320,48 @@ int16_t n0_entrada_nodo(n0_vista_t *v, int16_t padre, const char *etiqueta,
 
 static bool vacio_str(const char *s) { return s == NULL || s[0] == '\0'; }
 
+int16_t n0_pomodoro(n0_vista_t *v, int16_t padre, n0_pomo_vista_t estado, const char *minutos,
+                    const char *titulo, const char *linea, const char *pie, int16_t queda_mil,
+                    int16_t hechos, int16_t bloques, bool en_uno) {
+    int16_t i = nuevo(v, padre, N0_NODO_POMODORO);
+    if (i < 0) return i;
+    n0_nodo_t *n = &v->nodos[i];
+    n->modo = (uint8_t)estado;
+    n->marca = en_uno ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA;
+    n->a = minutos;
+    n->b = titulo;
+    n->c = linea;
+    n->d = pie;
+    n->sel = hechos;
+    n->pagina = queda_mil;
+    n->paginas = bloques;
+    return i;
+}
+
+int16_t n0_pomo_datos(n0_vista_t *v, int16_t padre, int16_t sel, const char *total,
+                      const char *grafica, const char *escala) {
+    int16_t i = nuevo(v, padre, N0_NODO_POMO_DATOS);
+    if (i < 0) return i;
+    n0_nodo_t *n = &v->nodos[i];
+    n->sel = sel;
+    n->a = total;
+    n->b = grafica;
+    n->c = escala;
+    return i;
+}
+
+int16_t n0_pomo_barra(n0_vista_t *v, int16_t datos, const char *nombre, int16_t pct, bool ahora,
+                      bool hueco) {
+    int16_t i = nuevo(v, datos, N0_NODO_POMO_BARRA);
+    if (i < 0) return i;
+    n0_nodo_t *n = &v->nodos[i];
+    n->a = nombre;
+    n->pagina = (int16_t)(pct < 0 ? 0 : pct > 100 ? 100 : pct);
+    n->marca = ahora ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA;
+    n->modo = hueco ? 1 : 0;
+    return i;
+}
+
 n0_vista_err_t n0_vista_validar(const n0_vista_t *v) {
     if (v->desbordado) return N0_VISTA_DESBORDADA;
     if (v->n == 0) return N0_VISTA_SIN_PANTALLA;

@@ -54,7 +54,7 @@ El mismo núcleo en C, compilado a **WebAssembly** y pintado como HTML. No es un
   <img src="capturas/movil-prevista.png" width="235" alt="Una app prevista: dice qué va a ser y que todavía no está">
 </p>
 
-La tercera es una **app prevista**. La pantalla principal enseña las ocho apps del diseño; cuatro existen y cuatro no. En vez de poner cuatro iconos que no hacen nada —una maqueta metida dentro de un sistema que funciona—, cada una es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
+La tercera es una **app prevista**. La pantalla principal enseña las ocho apps del diseño; todas existen menos Horario. En vez de poner un icono que no hace nada —una maqueta metida dentro de un sistema que funciona—, es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
 
 ### La consola
 
@@ -172,7 +172,7 @@ Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 
 - **El driver del panel**, y con él el mapa de patas del que depende. Es lo único que le queda al firmware del aparato: la capa de ESP32 está escrita entera —botones, reloj, registro en flash, NVS, wifi, sueño— y mientras no haya panel, las pantallas salen por el puerto serie, con el mismo renderizador y los datos de verdad. Lo de encontrar las patas tiene dos caminos preparados, uno de ellos sin tocar el aparato.
 - **El medidor de batería.** Cuelga del I2C y tampoco se sabe en qué patas. El aparato dice «sin lectura» en vez de inventarse un 100%, que es justo lo que impediría notar que la batería se está yendo.
-- **Dos de las ocho apps**: Horario y Pomodoro. Se abren y lo dicen.
+- **Una de las ocho apps**: Horario. Se abre y lo dice.
 - **Un recordatorio vencido no se marca solo.** La hora sí se interpreta —sale como «hoy 09:00» o «ayer 21:30», en el huso de quien mira—, pero nadie le pone todavía una marca por haber pasado.
 - **La captura del móvil de más arriba es de antes de que Tareas existiera**, y por eso su tarjeta de recordatorios sale vacía.
 ---

@@ -133,12 +133,43 @@ static size_t cargar_del_servidor(const char *ruta, uint8_t *dst, size_t cap) {
     return n;
 }
 
+// El reloj del guion, que se puede adelantar: así un pomodoro entero cabe en un paso.
+static int64_t g_adelanto;
+static n0_err_t hora_del_guion(n0_ctx_t *c, n0_tablero_hora_t *out) {
+    (void)c;
+    memset(out, 0, sizeof(*out));
+    out->sinc_min = -1;
+    out->ahora_s = (int64_t)time(NULL) + g_adelanto;
+    int m = (int)(out->ahora_s % 86400 / 60);
+    snprintf(out->hora, sizeof(out->hora), "%02d:%02d", m / 60 % 24, m % 60);
+    return N0_OK;
+}
+
+// Mes y medio de pomodoros, para que las gráficas tengan algo que enseñar.
+static void sembrar_pomodoros(void) {
+    n0_pomo_t *p = n0_pomo();
+    static const uint8_t HECHOS[7] = {6, 8, 5, 7, 3, 0, 2};
+    const int64_t hoy = (int64_t)time(NULL) / 86400 * 86400;
+    for (int d = 45; d > 0; d--) {
+        for (int k = 0; k < HECHOS[(hoy / 86400 - d) % 7]; k++) {
+            int64_t t = hoy - d * 86400 + 9 * 3600 + k * 2000;
+            n0_pomo_pulsar(p, t, 0);
+            n0_pomo_terminar(p, t + 1500 + 60 * (k % 4), 0);
+            n0_pomo_pulsar(p, t + 1700, 0);
+            n0_pomo_terminar(p, t + 2000, 0);
+        }
+    }
+    n0_pomo_ciclo_nuevo(p, hoy, 0);
+    p->sucio = false;
+}
+
 typedef struct {
     const char *app;      // abrir esta app, o NULL para seguir
     n0_accion_t accion;
     uint8_t repeat;
     int cerrar;
-    int plazo;            // cumplir el plazo pendiente en vez de pulsar nada
+    int plazo;            // cumplir el plazo pendiente en vez de pulsar nada;
+                          // con más de 1, además pasan esos segundos
     const char *nombre;   // nombre del fotograma
 } paso_t;
 
@@ -269,6 +300,8 @@ int guion_ejecutar(const char *dir) {
 
     static n0_servicios_t sv;
     sv = componer();
+    sv.tablero_hora = hora_del_guion;
+    sembrar_pomodoros();
     n0_lanzador_init(&l, &sv, ahora_us);
 
     // El árbitro es el único autorizado a dormir, y el lanzador le quita a
@@ -354,12 +387,35 @@ int guion_ejecutar(const char *dir) {
         {"clima", 0, 0, 0, 0, "48-clima-hoy"},
         {NULL, N0_ACT_DERECHA, 2, 0, 0, "49-clima-tormenta"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "50-clima-nieve"},
+        {NULL, 0, 0, 1, 0, "51-inicio"},
+        {"pomodoro", 0, 0, 0, 0, "52-pomodoro-listo"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "53-pomodoro-corre"},
+        {NULL, 0, 0, 0, 17 * 60, "54-pomodoro-a-8-min"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "55-pomodoro-pausa"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "56-pomodoro-sigue"},
+        {NULL, 0, 0, 0, 11 * 60, "57-pomodoro-tiempo"},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, "58-pomodoro-descanso"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "59-pomodoro-descansando"},
+        {NULL, 0, 0, 0, 6 * 60, "60-pomodoro-descanso-acabado"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "61-pomodoro-bloque-2"},
+        {NULL, N0_ACT_ANTERIOR, 0, 0, 0, "62-pomodoro-hoy"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "63-pomodoro-semana"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "64-pomodoro-mes"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "65-pomodoro-todo"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "66-pomodoro-vuelve"},
+        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, "67-pomodoro-ajustes"},
+        {NULL, N0_ACT_SIGUIENTE, 5, 0, 0, "68-pomodoro-media-hora"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "69-pomodoro-vuelve"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "70-pomodoro-corre"},
+        {NULL, 0, 0, 0, 60, "71-pomodoro-un-minuto"},
+        {NULL, 0, 0, 1, 0, "72-inicio-contando"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 
     int escritas = 0;
     for (int i = 0; i < N; i++) {
         const paso_t *p = &GUION[i];
+        if (p->plazo > 1) g_adelanto += p->plazo;
         if (p->app) {
             n0_err_t e = n0_abrir(&l, p->app, true);
             if (e != N0_OK) fprintf(stderr, "  abrir %s dio %s\n", p->app, n0_err_codigo(e));
@@ -388,6 +444,13 @@ int guion_ejecutar(const char *dir) {
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
         n0_pintar(&l, &lz, &n0_maqueta_densa);
         snprintf(ruta, sizeof(ruta), "%s/%s.pbm", dir, p->nombre);
+        if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
+    }
+
+    for (int k = 0; k < N0_POMO_CUADROS; k++) {
+        n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
+        n0_pomo_destello(&lz, &n0_maqueta_densa, k, "CONCENTRACIÓN");
+        snprintf(ruta, sizeof(ruta), "%s/80-destello-%d.pbm", dir, k);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
 

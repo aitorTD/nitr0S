@@ -12,7 +12,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 5 | **Horario** | calendario | Prevista |
 | 6 | **Clima** | sol tras nube | Existe (`apps/clima.c`, id `clima`): la semana que baja la Pi |
 | 7 | **Ajustes** | controles | Existe (`apps/estado.c`, id `estado`) |
-| 8 | **Pomodoro** | cronómetro | Prevista |
+| 8 | **Pomodoro** | cronómetro | Existe (`apps/pomodoro.c`, id `pomodoro`); ver [Pomodoro](pomodoro.md) |
 
 La lista vive en **un solo sitio**: `firmware/apps/registro.c`. De ahí salen la
 pantalla de inicio del aparato, la rejilla del móvil y el orden de los iconos.

@@ -7,9 +7,8 @@
 //   Test         Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
 //
-// Seis existen —Test, Compra, Tareas, Noticias, Clima y Ajustes, que es la app de
-// estado y diagnóstico—. Las otras dos son apps PREVISTAS: se abren, dicen
-// qué van a ser y dicen que todavía no están. Cuando una se escriba, lo único
+// Existen todas menos Horario, que es una app PREVISTA: se abre, dice
+// qué va a ser y dice que todavía no está. Cuando una se escriba, lo único
 // que hay que tocar es su línea de aquí: ni la pantalla de inicio, ni el
 // icono, ni el orden. Tareas acaba de hacer ese camino y fue exactamente eso,
 // una línea.
@@ -42,21 +41,24 @@ static char arena_estado[ARENA_APP];
 #define ARENA_NOTICIAS 8192
 // La semana entera y los textos de una pantalla.
 #define ARENA_CLIMA 2048
+#define ARENA_POMODORO 1024
 
-// Estas tres juntas son 26 KB. En el aparato las pone la plataforma en la PSRAM: en la
+// Estas juntas son 27 KB. En el aparato las pone la plataforma en la PSRAM: en la
 // RAM interna le quitan sitio a la radio y al TLS, y con la segunda ya ni enlazaba.
 #ifdef N0_ARENAS_DE_FUERA
-static char *arena_libros, *arena_noticias, *arena_clima;
+static char *arena_libros, *arena_noticias, *arena_clima, *arena_pomodoro;
 void n0_apps_arenas(void *(*pedir)(size_t)) {
     // Si no hay sitio la app no se carga, y el lanzador lo dice.
     arena_libros = pedir(ARENA_LIBROS);
     arena_noticias = pedir(ARENA_NOTICIAS);
     arena_clima = pedir(ARENA_CLIMA);
+    arena_pomodoro = pedir(ARENA_POMODORO);
 }
 #else
-static char arena_libros[ARENA_LIBROS], arena_noticias[ARENA_NOTICIAS], arena_clima[ARENA_CLIMA];
+static char arena_libros[ARENA_LIBROS], arena_noticias[ARENA_NOTICIAS], arena_clima[ARENA_CLIMA],
+    arena_pomodoro[ARENA_POMODORO];
 #endif
-static char arena_prevista[2][ARENA_PREVISTA];
+static char arena_prevista[ARENA_PREVISTA];
 
 typedef struct {
     const n0_app_t *app;
@@ -70,12 +72,12 @@ static entrada_t tabla(int i) {
         case 1: return (entrada_t){&n0_app_listas, arena_listas, ARENA_APP};
         case 2: return (entrada_t){&n0_app_tareas, arena_tareas, ARENA_APP};
         case 3: return (entrada_t){&n0_app_noticias, arena_noticias, ARENA_NOTICIAS};
-        case 4: return (entrada_t){&n0_app_horario, arena_prevista[0], ARENA_PREVISTA};
+        case 4: return (entrada_t){&n0_app_horario, arena_prevista, ARENA_PREVISTA};
         case 5: return (entrada_t){&n0_app_clima, arena_clima, ARENA_CLIMA};
         // Ajustes NO es una prevista: es la app de estado y diagnóstico, que
         // ya existía y que enseña justo lo que se busca en unos ajustes.
         case 6: return (entrada_t){&n0_app_estado, arena_estado, ARENA_APP};
-        case 7: return (entrada_t){&n0_app_pomodoro, arena_prevista[1], ARENA_PREVISTA};
+        case 7: return (entrada_t){&n0_app_pomodoro, arena_pomodoro, ARENA_POMODORO};
         // La novena, y la que estrena la tercera fila de la rejilla. Va al
         // final y no en medio porque el orden de esta tabla es el orden de la
         // pantalla de inicio, y mover una app de sitio le cambia el botón a
@@ -174,4 +176,19 @@ int16_t n0_mover_sel(int16_t sel, int16_t n, int16_t fpp, uint8_t accion, int16_
     if (sel < 0) sel = 0;
     if (sel >= n) sel = (int16_t)(n - 1);
     return sel;
+}
+
+// --- El Pomodoro se abre solo -------------------------------------------------
+
+void n0_pomodoro_al_reloj(n0_ctx_t *c);
+
+bool n0_apps_pomodoro_activo(const n0_lanzador_t *l) {
+    int a = n0_activa(l);
+    return a >= 0 && l->apps[a].app == &n0_app_pomodoro;
+}
+
+bool n0_apps_pomodoro_delante(n0_lanzador_t *l) {
+    if (!n0_apps_pomodoro_activo(l) && n0_abrir(l, n0_app_pomodoro.id, false) != N0_OK) return false;
+    n0_pomodoro_al_reloj(&l->ctx[n0_activa(l)]);
+    return true;
 }

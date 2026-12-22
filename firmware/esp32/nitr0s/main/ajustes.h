@@ -65,6 +65,13 @@ bool ajustes_fijar_servidor(const char *url);
 // a mandar lo ya mandado es inocuo —las operaciones llevan clave de
 // idempotencia (autor, lamport)— pero son bytes de radio, que es lo caro.
 uint64_t ajustes_marca(void);
+
+// El Pomodoro: por dónde va, sus ajustes y sus cuentas, en un solo bloque. La NVS lo
+// escribe entero o no lo escribe, y con eso un apagón no puede apuntar dos veces lo mismo.
+// Devuelve los bytes leídos, o 0.
+size_t ajustes_pomodoro(void *out, size_t cap);
+bool ajustes_fijar_pomodoro(const void *b, size_t n);
+
 bool ajustes_fijar_marca(uint64_t bytes);
 
 // El mapa de teclas. Si no hay ninguno guardado, `ajustes_teclas` deja el de

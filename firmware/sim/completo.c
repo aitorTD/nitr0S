@@ -107,7 +107,12 @@ static n0_err_t tablero_hora_real(n0_ctx_t *c, n0_tablero_hora_t *out) {
     // aparato sí puede serlo, y el tablero tiene que saber enseñarse sin ella.
     out->ahora_s = (int64_t)ahora;
     struct tm t;
+    out->desfase_s = 0;
     if (localtime_r(&ahora, &t)) {
+        struct tm g;
+        gmtime_r(&ahora, &g);
+        int dias = t.tm_yday == g.tm_yday ? 0 : t.tm_year > g.tm_year || (t.tm_year == g.tm_year && t.tm_yday > g.tm_yday) ? 1 : -1;
+        out->desfase_s = ((dias * 24 + t.tm_hour - g.tm_hour) * 60 + t.tm_min - g.tm_min) * 60;
         snprintf(out->hora, sizeof(out->hora), "%02d:%02d", t.tm_hour, t.tm_min);
         snprintf(out->fecha, sizeof(out->fecha), "%s, %d %s %d", DIAS[t.tm_wday],
                  t.tm_mday, MESES_ES[t.tm_mon], t.tm_year + 1900);

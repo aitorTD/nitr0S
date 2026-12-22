@@ -1491,6 +1491,219 @@ static void test_las_ocho_apps_del_diseno(void) {
     COMPRUEBA(N0_MAX_APPS >= N, "N0_MAX_APPS es %d y hacen falta %d", N0_MAX_APPS, N);
 }
 
+// --- Pomodoro -------------------------------------------------------------------
+
+#define LUNES 20808  // 21-12-2026
+static n0_err_t hora_de_prueba(n0_ctx_t *c, n0_tablero_hora_t *out);
+static int64_t g_ahora_s;
+
+static void test_pomodoro_un_ciclo(void) {
+    n0_pomo_t p;
+    n0_pomo_foto_t f;
+    n0_pomo_init(&p);
+    int64_t t = (int64_t)LUNES * 86400 + 9 * 3600;
+    n0_pomo_foto(&p, t, &f);
+    COMPRUEBA(f.minutos == 25 && f.queda_mil == 1000 && f.cambia_en_s == -1, "listo: %d min", f.minutos);
+
+    n0_pomo_pulsar(&p, t, 0);
+    n0_pomo_foto(&p, t, &f);
+    COMPRUEBA(f.minutos == 25 && f.cambia_en_s == 60, "al empezar: %d, cambia en %d", f.minutos, (int)f.cambia_en_s);
+    n0_pomo_foto(&p, t + 60, &f);
+    COMPRUEBA(f.minutos == 24 && f.queda_mil == 960, "al minuto: %d min, %d", f.minutos, f.queda_mil);
+    n0_pomo_foto(&p, t + 1499, &f);
+    COMPRUEBA(f.minutos == 1 && f.cambia_en_s == 1 && !f.terminado, "un segundo antes: %d", f.minutos);
+
+    // Una pausa de una hora no gasta tiempo.
+    n0_pomo_pulsar(&p, t + 600, 0);
+    n0_pomo_foto(&p, t + 4200, &f);
+    COMPRUEBA(f.minutos == 15 && f.estado == N0_POMO_PAUSA && f.cambia_en_s == -1, "en pausa: %d", f.minutos);
+    COMPRUEBA(!n0_pomo_contando(&p, t + 4200), "en pausa no cuenta: el aparato puede dormir");
+    n0_pomo_pulsar(&p, t + 4200, 0);
+
+    // Se cumple, sigue contando, y lo de más se apunta.
+    n0_pomo_foto(&p, t + 5100, &f);
+    COMPRUEBA(f.terminado && f.minutos == 0 && f.cambia_en_s == 60, "cumplido: %d", f.minutos);
+    n0_pomo_foto(&p, t + 5290, &f);
+    COMPRUEBA(f.terminado && f.minutos == 3 && n0_pomo_contando(&p, t + 5290), "de más: %d", f.minutos);
+    n0_pomo_pulsar(&p, t + 5290, 0);
+    COMPRUEBA(p.d.fase == N0_POMO_CORTO && p.d.estado == N0_POMO_LISTO && p.d.bloque == 1,
+              "después va el descanso, sin empezar");
+    n0_pomo_suma_t s = n0_pomo_un_dia(&p, LUNES);
+    COMPRUEBA(s.conc_s == 1690 && s.bloques == 1 && s.desc_s == 0, "apuntado: %u s", (unsigned)s.conc_s);
+
+    // El descanso, igual; y al cuarto bloque, el largo.
+    t += 6000;
+    for (int k = 1; k < 4; k++) {
+        n0_pomo_pulsar(&p, t, 0);
+        n0_pomo_pulsar(&p, t += 330, 0);
+        COMPRUEBA(p.d.fase == N0_POMO_CONCENTRACION, "tras el descanso, a concentrarse");
+        n0_pomo_pulsar(&p, t, 0);
+        n0_pomo_pulsar(&p, t += 1500, 0);
+    }
+    COMPRUEBA(p.d.fase == N0_POMO_LARGO && p.d.bloque == 4, "al cuarto, el largo (fase %d)", p.d.fase);
+    n0_pomo_pulsar(&p, t, 0);
+    n0_pomo_pulsar(&p, t += 900, 0);
+    COMPRUEBA(p.d.fase == N0_POMO_CONCENTRACION && p.d.bloque == 0, "y vuelta a empezar");
+    s = n0_pomo_un_dia(&p, LUNES);
+    COMPRUEBA(s.bloques == 4 && s.conc_s == 1690 + 4500 && s.desc_s == 990 + 900, "el día: %u, %u, %u",
+              s.bloques, (unsigned)s.conc_s, (unsigned)s.desc_s);
+}
+
+static void test_pomodoro_saltar_y_olvidar(void) {
+    n0_pomo_t p;
+    n0_pomo_init(&p);
+    int64_t t = (int64_t)LUNES * 86400 + 9 * 3600;
+    // Saltarse uno a medias: el tiempo se apunta y el bloque no.
+    n0_pomo_pulsar(&p, t, 0);
+    n0_pomo_terminar(&p, t + 600, 0);
+    COMPRUEBA(p.d.total.conc_s == 600 && p.d.total.bloques == 0 && p.d.fase == N0_POMO_CORTO, "saltado");
+    // Saltarse un descanso sin haberlo empezado no apunta nada.
+    n0_pomo_terminar(&p, t + 600, 0);
+    COMPRUEBA(p.d.total.desc_s == 0 && p.d.fase == N0_POMO_CONCENTRACION && p.d.bloque == 1, "descanso saltado");
+    // Reiniciar vuelve al principio del mismo.
+    n0_pomo_pulsar(&p, t + 700, 0);
+    n0_pomo_reiniciar(&p, t + 820, 0);
+    COMPRUEBA(p.d.total.conc_s == 720 && p.d.fase == N0_POMO_CONCENTRACION && p.d.estado == N0_POMO_LISTO, "reinicio");
+    // Olvidado toda la noche: se cuenta una hora de más y se deja dormir al aparato.
+    n0_pomo_pulsar(&p, t + 1000, 0);
+    n0_pomo_foto_t f;
+    n0_pomo_foto(&p, t + 40000, &f);
+    COMPRUEBA(f.terminado && f.minutos == 60 && f.cambia_en_s == -1, "olvidado: +%d", f.minutos);
+    COMPRUEBA(!n0_pomo_contando(&p, t + 40000), "con el tope alcanzado ya no se cuenta");
+    n0_pomo_pulsar(&p, t + 40000, 0);
+    COMPRUEBA(p.d.total.conc_s == 720 + 1500 + 3600, "olvidado: %u s", (unsigned)p.d.total.conc_s);
+    // Al día siguiente se empieza por el bloque uno.
+    COMPRUEBA(p.d.bloque == 2, "bloque %d", p.d.bloque);
+    n0_pomo_al_dia(&p, t + 40000, 0);
+    COMPRUEBA(p.d.bloque == 2, "el mismo día no se toca");
+    n0_pomo_al_dia(&p, t + 86400, 0);
+    COMPRUEBA(p.d.bloque == 0 && p.d.fase == N0_POMO_CONCENTRACION, "otro día, ciclo nuevo");
+    // Un reloj corregido hacia atrás no da tiempos negativos.
+    n0_pomo_pulsar(&p, t, 0);
+    n0_pomo_foto(&p, t - 500, &f);
+    COMPRUEBA(f.minutos == 25, "reloj hacia atrás: %d", f.minutos);
+}
+
+static void test_pomodoro_guardar(void) {
+    n0_pomo_t p, q;
+    n0_pomo_init(&p);
+    int64_t t = (int64_t)LUNES * 86400 + 9 * 3600;
+    n0_pomo_pulsar(&p, t, 0);
+    COMPRUEBA(p.sucio, "empezar hay que guardarlo");
+    // Un reinicio a mitad: sigue por donde iba.
+    COMPRUEBA(n0_pomo_cargar(&q, &p.d, sizeof(p.d), t + 600, 0), "no cargó");
+    n0_pomo_foto_t f;
+    n0_pomo_foto(&q, t + 600, &f);
+    COMPRUEBA(f.minutos == 15 && f.estado == N0_POMO_CORRIENDO, "tras reiniciar: %d", f.minutos);
+    // Cumplido con el aparato apagado: vale lo previsto, no las horas de después.
+    n0_pomo_cargar(&q, &p.d, sizeof(p.d), t + 9000, 0);
+    COMPRUEBA(q.d.total.conc_s == 1500 && q.d.total.bloques == 1 && q.d.fase == N0_POMO_CORTO && q.sucio,
+              "cumplido apagado: %u s", (unsigned)q.d.total.conc_s);
+    // Apagar pausa.
+    n0_pomo_al_apagar(&p, t + 300, 0);
+    n0_pomo_foto(&p, t + 90000, &f);
+    COMPRUEBA(f.minutos == 20 && f.estado == N0_POMO_PAUSA, "apagado a los 5 min: %d", f.minutos);
+    // Y lo que no cuadra se rechaza sin dejar nada a medias.
+    n0_pomo_datos_t malo = p.d;
+    malo.aj[N0_POMO_AJ_CONCENTRACION] = 0;
+    COMPRUEBA(!n0_pomo_cargar(&q, &malo, sizeof(malo), t, 0) && q.d.aj[0] == 25, "ajuste imposible");
+    malo = p.d;
+    malo.version = 9;
+    COMPRUEBA(!n0_pomo_cargar(&q, &malo, sizeof(malo), t, 0), "versión de otro");
+    COMPRUEBA(!n0_pomo_cargar(&q, &p.d, 12, t, 0), "a medias");
+    for (int i = 0; i < 300; i++) n0_pomo_ajustar(&p, N0_POMO_AJ_CONCENTRACION, 1);
+    COMPRUEBA(p.d.aj[0] == 120, "el tope de concentración es %d", p.d.aj[0]);
+}
+
+static void test_pomodoro_cuentas(void) {
+    n0_pomo_t p;
+    n0_pomo_init(&p);
+    // Un bloque diario durante 400 días: los días viejos se van, el total no.
+    for (int d = LUNES - 399; d <= LUNES; d++) {
+        n0_pomo_pulsar(&p, (int64_t)d * 86400 + 3600, 0);
+        n0_pomo_terminar(&p, (int64_t)d * 86400 + 3600 + 1500, 0);
+        n0_pomo_ciclo_nuevo(&p, 0, 0);
+    }
+    COMPRUEBA(p.d.total.bloques == 400 && p.d.total.conc_s == 600000, "total %u", p.d.total.bloques);
+    COMPRUEBA(n0_pomo_entre(&p, LUNES - 6, LUNES).bloques == 7, "una semana");
+    COMPRUEBA(n0_pomo_entre(&p, LUNES - 500, LUNES).bloques == N0_POMO_DIAS, "los días que caben");
+    int32_t dic = n0_pomo_mes_de(LUNES);
+    COMPRUEBA(dic == LUNES - 20, "el 1 de diciembre es %d", (int)dic);
+    COMPRUEBA(n0_pomo_un_mes(&p, dic).bloques == 21, "diciembre: %u", n0_pomo_un_mes(&p, dic).bloques);
+    COMPRUEBA(n0_pomo_un_mes(&p, n0_pomo_mes_de(dic - 1)).bloques == 30, "noviembre");
+    COMPRUEBA(n0_pomo_mes_de(dic + 31) == dic + 31, "enero empieza 31 días después");
+    // El día es el de AQUÍ: las 23:30 UTC del lunes ya son martes en Madrid.
+    n0_pomo_init(&p);
+    n0_pomo_pulsar(&p, (int64_t)LUNES * 86400 + 84600, 3600);
+    n0_pomo_terminar(&p, (int64_t)LUNES * 86400 + 86100, 3600);
+    COMPRUEBA(n0_pomo_un_dia(&p, LUNES + 1).bloques == 1 && n0_pomo_un_dia(&p, LUNES).bloques == 0, "hora local");
+}
+
+// La app: cualquier botón vale con el tiempo cumplido, atrás incluido; y se puede cerrar
+// sin que deje de contar.
+static void test_pomodoro_app(void) {
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.tablero_hora = hora_de_prueba;
+    n0_pomo_init(n0_pomo());
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    g_ahora_s = 0;
+    COMPRUEBA(n0_abrir(&l, "pomodoro", true) == N0_OK, "no abre");
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    COMPRUEBA(!l.error_pendiente, "sin hora falla");
+    n0_evento_t elegir = {N0_EV_ACCION, N0_ACT_ELEGIR, 0, 0}, atras = {N0_EV_ACCION, N0_ACT_ATRAS, 0, 0};
+    n0_evento(&l, &elegir);
+    COMPRUEBA(n0_pomo()->d.estado == N0_POMO_LISTO, "sin hora no puede empezar");
+
+    g_ahora_s = (int64_t)LUNES * 86400 + 36000;
+    n0_evento(&l, &elegir);
+    COMPRUEBA(n0_pomo()->d.estado == N0_POMO_CORRIENDO, "elegir empieza");
+    n0_evento(&l, &atras);
+    COMPRUEBA(n0_activa(&l) < 0 && n0_pomo()->d.estado == N0_POMO_CORRIENDO, "salir no lo para");
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    bool dice = false;
+    for (int i = 0; i < n0_ultima_vista()->n; i++) {
+        const char *a = n0_ultima_vista()->nodos[i].a;
+        if (a && strcmp(a, "25 min") == 0) dice = true;
+    }
+    COMPRUEBA(dice, "el inicio no dice cuánto queda");
+
+    // Se acaba con otra app delante: el Pomodoro se pone encima y luego se vuelve a ella.
+    g_ahora_s += 1510;
+    n0_abrir(&l, "clima", true);
+    COMPRUEBA(n0_apps_pomodoro_delante(&l) && n0_apps_pomodoro_activo(&l), "no se puso delante");
+    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_evento(&l, &atras);
+    COMPRUEBA(n0_apps_pomodoro_activo(&l), "con el tiempo cumplido, atrás es un botón más");
+    COMPRUEBA(n0_pomo()->d.fase == N0_POMO_CORTO && n0_pomo()->d.estado == N0_POMO_LISTO, "y pasa al descanso");
+    n0_evento(&l, &atras);
+    COMPRUEBA(n0_activa(&l) >= 0 && strcmp(l.apps[n0_activa(&l)].app->id, "clima") == 0, "no volvió a la de antes");
+
+    // Todas las pantallas, con todas las maquetas y en los dos extremos de los ajustes.
+    n0_cerrar(&l);
+    n0_abrir(&l, "pomodoro", true);
+    for (int extremo = -200; extremo <= 200; extremo += 400) {
+        for (int i = 0; i < N0_POMO_AJ__N; i++) n0_pomo_ajustar(n0_pomo(), (n0_pomo_ajuste_t)i, extremo);
+        const uint8_t PASOS[] = {N0_ACT_ELEGIR, N0_ACT_ELEGIR, N0_ACT_ANTERIOR, N0_ACT_DERECHA, N0_ACT_DERECHA,
+                                 N0_ACT_DERECHA, N0_ACT_ATRAS, N0_ACT_SIGUIENTE, N0_ACT_SIGUIENTE, N0_ACT_DERECHA,
+                                 N0_ACT_ATRAS, N0_ACT_ATRAS_LARGO};
+        for (size_t i = 0; i < sizeof(PASOS); i++) {
+            n0_evento_t ev = {N0_EV_ACCION, PASOS[i], 1, 0};
+            n0_evento(&l, &ev);
+            for (int k = 0; k < 3; k++) n0_pintar(&l, &lz, n0_maquetas[k]);
+            COMPRUEBA(!l.error_pendiente && n0_apps_pomodoro_activo(&l), "falló en el paso %d", (int)i);
+        }
+    }
+    for (int k = 0; k < N0_POMO_CUADROS; k++) n0_pomo_destello(&lz, n0_maquetas[0], k, "CONCENTRACIÓN");
+    n0_desenrollar(&l);
+    n0_pomo_init(n0_pomo());
+}
+
 // Una app prevista se abre, dice qué va a ser y dice que no está. Lo que NO
 // hace es fallar: un icono que al pulsarlo da una pantalla de error enseña un
 // fallo donde lo que hay es una cosa por hacer.
@@ -1499,7 +1712,7 @@ static void test_una_app_prevista_se_abre_y_lo_dice(void) {
     n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
     n0_registrar_apps(&l);
 
-    n0_err_t e = n0_abrir(&l, "pomodoro", true);
+    n0_err_t e = n0_abrir(&l, "horario", true);
     COMPRUEBA(e == N0_OK, "abrir una app prevista dio %s", n0_err_codigo(e));
 
     n0_lienzo_t lz;
@@ -1512,7 +1725,7 @@ static void test_una_app_prevista_se_abre_y_lo_dice(void) {
     bool dice_el_nombre = false, dice_que_no_esta = false, tiene_atras = false;
     for (int i = 0; i < v->n; i++) {
         const n0_nodo_t *nd = &v->nodos[i];
-        if (nd->a && strcmp(nd->a, "Pomodoro") == 0) dice_el_nombre = true;
+        if (nd->a && strcmp(nd->a, "Horario") == 0) dice_el_nombre = true;
         if (nd->c && strcmp(nd->c, "Todavía no está hecha.") == 0) dice_que_no_esta = true;
         if (nd->tipo == N0_NODO_ACCION && nd->accion == N0_ACT_ATRAS) tiene_atras = true;
     }
@@ -3947,6 +4160,11 @@ int main(void) {
     test_los_iconos_tienen_un_grosor_solo();
     test_las_ocho_apps_del_diseno();
     test_una_app_prevista_se_abre_y_lo_dice();
+    test_pomodoro_un_ciclo();
+    test_pomodoro_saltar_y_olvidar();
+    test_pomodoro_guardar();
+    test_pomodoro_cuentas();
+    test_pomodoro_app();
     test_tareas_no_ensena_la_compra();
     test_los_bancos_salen_por_su_puerta();
     test_edicion();

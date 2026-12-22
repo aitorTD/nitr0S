@@ -18,6 +18,7 @@ extern const n0_fuente_t n0_fuente_titulo;
 extern const n0_fuente_t n0_fuente_fuerte;
 extern const n0_fuente_t n0_fuente_pequena;
 extern const n0_fuente_t n0_fuente_reloj;
+extern const n0_fuente_t n0_fuente_contador;
 extern const n0_fuente_t n0_fuente_logo;
 
 // A — densa. LA DEL APARATO, y desde el 22-12-2026 la que lleva la línea de
@@ -56,6 +57,7 @@ const n0_maqueta_t n0_maqueta_densa = {
     .f_barra = &n0_fuente_pequena,
     .f_valor = &n0_fuente_pequena,
     .f_reloj = &n0_fuente_reloj,
+    .f_contador = &n0_fuente_contador,
     .f_logo = &n0_fuente_logo,
 };
 
@@ -81,6 +83,7 @@ const n0_maqueta_t n0_maqueta_holgada = {
     .f_barra = &n0_fuente_pequena,
     .f_valor = &n0_fuente_pequena,
     .f_reloj = &n0_fuente_reloj,
+    .f_contador = &n0_fuente_contador,
     .f_logo = &n0_fuente_logo,
 };
 
@@ -111,6 +114,7 @@ const n0_maqueta_t n0_maqueta_cuna = {
     .f_barra = &n0_fuente_pequena,
     .f_valor = &n0_fuente_pequena,
     .f_reloj = &n0_fuente_reloj,
+    .f_contador = &n0_fuente_contador,
     .f_logo = &n0_fuente_logo,
 };
 

@@ -115,6 +115,8 @@ void botones_tic(uint64_t ahora_us);
 
 // Saca el siguiente evento, si lo hay. Devuelve false cuando no queda nada.
 bool botones_siguiente(n0_evento_t *ev);
+// ¿Hay algo por recoger? Sin recogerlo.
+bool botones_en_cola(void);
 
 // ¿Hay algún botón pulsado ahora mismo? Lo pregunta el árbitro antes de
 // dormir: dormirse con el dedo encima y despertar por esa misma pulsación es

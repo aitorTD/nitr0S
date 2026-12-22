@@ -93,6 +93,8 @@ typedef struct {
     // COBERTURA REDUCIDA (dígitos, dos puntos y guion), así que no sirve para
     // ningún otro texto. Si es nula se usa la del título.
     const n0_fuente_t *f_reloj;
+    // Los minutos del Pomodoro, y nada más: solo tiene cifras y el «+».
+    const n0_fuente_t *f_contador;
     // Fuente del LOGOTIPO, y solo de él: la palabra «nitr0S» de la franja de
     // estado del tablero. Existe porque la marca es lo único de la pantalla
     // que no es texto corriente, y en la maqueta va en un peso que no se usa
@@ -147,6 +149,13 @@ void n0_mayusculas(char *dst, int cap, const char *src);
 int16_t n0_titulares_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
 
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
+
+// LA ANIMACIÓN DEL FINAL DEL POMODORO, cuadro a cuadro. Aquí un refresco tarda seis
+// décimas, así que no son fotogramas de cine: son seis carteles, cada uno lo contrario
+// del anterior, para que se vea desde el otro lado de la habitación. Se dibujan directos
+// en el lienzo porque entre uno y otro no hay ninguna app a la que preguntar.
+#define N0_POMO_CUADROS 6
+void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo);
 
 // Pinta. Devuelve 0 si todo fue bien, o el error de validación del árbol: el
 // núcleo no pinta un árbol inválido, lo rechaza.

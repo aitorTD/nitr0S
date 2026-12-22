@@ -418,6 +418,13 @@ int64_t reloj_ahora_s(void) {
     return (int64_t)tv.tv_sec;
 }
 
+int32_t reloj_desfase_s(int64_t s) {
+    time_t t = (time_t)s;
+    struct tm l;
+    if (s <= 0 || !localtime_r(&t, &l)) return 0;
+    return (int32_t)(timegm(&l) - t);
+}
+
 bool reloj_fiable(void) { return g_puesta; }
 
 n0_err_t reloj_servicio_estado(n0_ctx_t *c, n0_reloj_estado_t *out) {
