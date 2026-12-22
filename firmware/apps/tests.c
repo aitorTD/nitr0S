@@ -513,8 +513,7 @@ static int16_t pregunta_corregida(n0_vista_t *v, int16_t p, const estado_t *e) {
     const int buena = e->buenas[e->i], mia = e->respuestas[e->i];
     int16_t pr = n0_pregunta(v, p, e->p.enunciado, (int16_t)(buena >= 0 ? buena : mia));
     for (int i = 0; i < e->p.n_opciones; i++)
-        n0_fila(v, pr, e->p.opciones[i],
-                i == buena ? "La correcta" : i == mia ? "Tu respuesta" : NULL,
+        n0_fila(v, pr, e->p.opciones[i], NULL,
                 i == buena ? N0_MARCA_HECHO : i == mia && buena >= 0 ? N0_MARCA_MAL : N0_MARCA_NINGUNA);
     return pr;
 }
@@ -597,8 +596,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (n == bk->preguntas) snprintf(sub[0], sizeof(sub[0]), "todas (%d)", n);
         else snprintf(sub[0], sizeof(sub[0]), "%d de %d", n, bk->preguntas);
         n0_fila(v, l, "Preguntas", sub[0], N0_MARCA_NINGUNA);
-        n0_fila(v, l, "Modo examen", g_gusto.examen ? "sí, nota al final" : "no, corrige cada una",
-                N0_MARCA_NINGUNA);
+        n0_fila(v, l, "Modo examen", g_gusto.examen ? "Sí" : "No", N0_MARCA_NINGUNA);
         n0_fila(v, l, "Empezar", NULL, N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");

@@ -1945,11 +1945,9 @@ static void casilla_mal(n0_lienzo_t *l, int16_t x, int16_t y) {
 }
 
 #define ALTO_VEREDICTO 36
-static int16_t alto_opcion(const n0_maqueta_t *m, const n0_fuente_t *f, const n0_nodo_t *o, int16_t ancho,
-                           bool notas) {
+static int16_t alto_opcion(const n0_maqueta_t *m, const n0_fuente_t *f, const n0_nodo_t *o, int16_t ancho) {
     int16_t h = 0;
     parrafo(NULL, f, o->a ? o->a : "", 0, 0, ancho, 2000, &h);
-    if (o->b && notas) h = (int16_t)(h + f_valor(m)->alto_linea + 2);
     const int16_t minimo = (int16_t)(m->alto_fila - HUECO_TARJETAS - SOMBRA);
     return h + 14 > minimo ? (int16_t)(h + 14) : minimo;
 }
@@ -1972,15 +1970,11 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         y0 = (int16_t)(y0 + ALTO_VEREDICTO);
         alto = (int16_t)(alto - ALTO_VEREDICTO);
     }
-    // Si no cabe: letra pequeña y, si ni así, sin las notas de las opciones, que lo que
-    // dicen ya lo dicen el visto y la cruz.
-    bool notas = true;
-    for (int intento = 0; intento < 3; intento++) {
+    for (int intento = 0; intento < 2; intento++) {
         if (intento) f = f_valor(m);
-        notas = intento < 2;
         opciones = 0;
         for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano)
-            opciones = (int16_t)(opciones + alto_opcion(m, f, &v->nodos[o], at, notas) + HUECO_TARJETAS + SOMBRA);
+            opciones = (int16_t)(opciones + alto_opcion(m, f, &v->nodos[o], at) + HUECO_TARJETAS + SOMBRA);
         parrafo(NULL, f, n->a ? n->a : "", 0, 0, ancho, 2000, &enun);
         if (enun + 24 + opciones <= alto) break;
     }
@@ -1995,7 +1989,7 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     const n0_fuente_t *fl = f_valor(m);
     for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano, k++) {
         const n0_nodo_t *op = &v->nodos[o];
-        const n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho - SOMBRA), alto_opcion(m, f, op, at, notas)};
+        const n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho - SOMBRA), alto_opcion(m, f, op, at)};
         if (caja.y + caja.h > y0 + alto + SOMBRA) break;
         tarjeta(l, caja, false);
         const int16_t cy = (int16_t)(y + caja.h / 2);
@@ -2012,12 +2006,8 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         }
         int16_t th = 0;
         parrafo(NULL, f, op->a ? op->a : "", 0, 0, at, 2000, &th);
-        const int16_t bloque = (int16_t)(th + (op->b && notas ? fl->alto_linea + 2 : 0));
-        const int16_t ty = (int16_t)(y + (caja.h - bloque) / 2 + 1);
+        const int16_t ty = (int16_t)(y + (caja.h - th) / 2 + 1);
         parrafo(l, f, op->a ? op->a : "", (int16_t)(caja.x + m->sangria_marca), ty, at, 2000, NULL);
-        if (op->b && notas)
-            n0_texto_pintar(l, fl, (int16_t)(caja.x + m->sangria_marca), (int16_t)(ty + th + fl->ascenso),
-                            op->b, N0_TINTA);
         if (k == n->sel) acuse_seleccion(l, m, caja);
         y = (int16_t)(y + caja.h + HUECO_TARJETAS + SOMBRA);
     }

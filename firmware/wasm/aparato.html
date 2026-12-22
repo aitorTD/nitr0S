@@ -766,8 +766,7 @@ function pintarPregunta(idx, dentro) {
     li.setAttribute('aria-checked', n === sel ? 'true' : 'false');
     li.tabIndex = 0;
     li.appendChild(elem('span', 'letra', SIMBOLO[ap.v_marca(h)] || String.fromCharCode(65 + n)));
-    const nota = cadena(ap.v_b(h));
-    li.appendChild(elem('span', 'texto', cadena(ap.v_a(h)) + (nota ? ' — ' + nota : '')));
+    li.appendChild(elem('span', 'texto', cadena(ap.v_a(h))));
     li.addEventListener('click', () => { ap.tocar_fila(n); refrescar(); });
     ul.appendChild(li);
   });

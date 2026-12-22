@@ -2707,7 +2707,7 @@ static void test_test_entra_por_dos_puertas(void) {
     op = fila_con_texto(n0_ultima_vista(), "32");
     COMPRUEBA(op && op->marca == N0_MARCA_MAL, "la elegida, con la cruz");
     op = fila_con_texto(n0_ultima_vista(), "128");
-    COMPRUEBA(op && op->marca == N0_MARCA_HECHO && op->b && !strcmp(op->b, "La correcta"), "y se dice la buena");
+    COMPRUEBA(op && op->marca == N0_MARCA_HECHO, "y la buena, con el visto");
     accion_de_prueba(&l, N0_ACT_ELEGIR);  // a la nota
     pintar_la_de_arriba(&l);
     v = n0_ultima_vista();
