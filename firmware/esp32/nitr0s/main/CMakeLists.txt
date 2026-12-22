@@ -55,6 +55,7 @@ idf_component_register(
          "${NUCLEO}/fuente_logo.c"
          "${NUCLEO}/fuente_pila.c"
          "${NUCLEO}/fuente_marca.c"
+         "${NUCLEO}/fuente_fuerte.c"
          "${NUCLEO}/iconos.c"
          "${NUCLEO}/teclas.c"
          "${NUCLEO}/portada.c"

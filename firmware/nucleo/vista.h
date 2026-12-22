@@ -198,6 +198,15 @@ int16_t n0_lista(n0_vista_t *v, int16_t padre, int16_t sel, int16_t pagina, int1
 // Opcional: sin rótulo, el renderizador decide, y una lista informativa no
 // necesita ninguno.
 void n0_lista_rotulo(n0_vista_t *v, int16_t lista, const char *rotulo);
+// El dato que va al otro lado de la etiqueta: «PENDIENTES: 6/7». Los corchetes
+// los pone el renderizador, que es quien sabe cómo se ve un dato de sistema.
+// El texto no se copia: tiene que vivir lo que viva la vista.
+void n0_lista_contador(n0_vista_t *v, int16_t lista, const char *contador);
+
+// Las etiquetas de pasar página. El renderizador las reconoce y les pone su
+// triángulo; con «Arriba» o «Abajo» en las mismas teclas no lo hace.
+#define N0_ETQ_PAG_ANT "Ant"
+#define N0_ETQ_PAG_SIG "Sig"
 
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m);
 int16_t n0_kv(n0_vista_t *v, int16_t padre, const char *etiqueta, const char *valor);
@@ -231,6 +240,10 @@ int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
 // «12%» al lado es peor que no pintar nada. Sin llamar a esto, la pila sale
 // vacía, que es lo que dice «no lo sé».
 void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct, bool cargando);
+// La batería en la cabecera de una app. La pone el LANZADOR después de que la
+// app pinte: es un dato del sistema, y ninguna app tiene que pedir permiso
+// para leer el medidor solo porque su cabecera lo enseñe.
+void n0_pantalla_bateria(n0_vista_t *v, const char *texto, int16_t pct, bool cargando);
 
 int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
                        const char *lugar, const char *fecha);
@@ -243,6 +256,9 @@ int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *ci
                   const char *icono);
 int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
                  const char *contador, const char *pie);
+// Qué decir cuando el panel SÍ tiene de dónde leer y no hay nada que enseñar.
+// Sin esto un panel sin filas dice «sin datos todavía», que es otra cosa.
+void n0_panel_vacio(n0_vista_t *v, int16_t panel, const char *texto);
 // CUÁNTAS COLUMNAS TIENE LA REJILLA. Está aquí y no en el renderizador porque
 // no es un detalle de dibujo: es lo que hace que «derecha» signifique la celda
 // de al lado y «abajo» la de la fila siguiente. Mientras el número vivió solo

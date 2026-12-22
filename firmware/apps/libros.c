@@ -310,8 +310,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // hace leyendo, así que va en los dos ejes.
         n0_accion(v, bar, N0_ACT_IZQUIERDA, "Anterior");
         n0_accion(v, bar, N0_ACT_DERECHA, "Siguiente");
-        n0_accion(v, bar, N0_ACT_ANTERIOR, "Pág. -");
-        n0_accion(v, bar, N0_ACT_SIGUIENTE, "Pág. +");
+        n0_accion(v, bar, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+        n0_accion(v, bar, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
         n0_accion(v, bar, N0_ACT_ATRAS, "Cerrar");
         return N0_OK;
     }
@@ -339,6 +339,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     portadas_de(c, e);
     int16_t paginas = (int16_t)((e->n + e->fpp - 1) / e->fpp);
     int16_t l = n0_lista(v, p, e->sel, e->pagina, paginas, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "Biblioteca");
     for (int i = 0; i < e->n; i++) {
         int k = i - e->pagina * e->fpp;
         const uint8_t *port = (k >= 0 && k < 4 && e->portada_hay[k]) ? e->portadas[k] : NULL;
@@ -347,8 +348,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR, "Leer");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
@@ -364,9 +365,9 @@ void n0_libros_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int
     // Cuántos libros caben en la estantería sale del mismo hueco. El tope de
     // cuatro no es de diseño: es que solo hay sitio reservado para cuatro
     // portadas, y una quinta se pintaría sin ella.
-    int16_t fpp = (int16_t)(alto / (N0_PORTADA_ALTO + 16));
+    int16_t fpp = (int16_t)((alto - (m ? m->alto_rotulo : 0)) / N0_LIBRO_ALTO);
     if (fpp < 1) fpp = 1;
-    if (fpp > 4) fpp = 4;
+    if (fpp > N0_LIBROS_POR_PAGINA) fpp = N0_LIBROS_POR_PAGINA;
     e->fpp = fpp;
     e->portadas_de_pagina = -1;
 }

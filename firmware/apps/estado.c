@@ -734,7 +734,8 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     int16_t fpp = e->fpp > 0 ? e->fpp : EDIT_FILAS;
     int16_t pags = (int16_t)((EDIT_FILAS + fpp - 1) / fpp);
     int16_t l = n0_lista(v, p, e->sel_edit, (int16_t)(e->sel_edit / fpp), pags,
-                         N0_LISTA_MARCA);
+                         N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "Qué hace cada una");
     for (int16_t i = 0; i < EDIT_FILAS; i++)
         n0_fila(v, l, e->izq[i], e->der[i], N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
@@ -798,6 +799,7 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     // en todas menos en una, diciendo con una «x» algo que la fila ya dice con
     // palabras a la derecha.
     int16_t l = n0_lista(v, p, e->wsel, (int16_t)(e->wsel / fpp), pags, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "Redes");
 
     // El interruptor. Lo que enseña a la derecha no es «sí/no»: es lo que hay,
     // que con el wifi encendido es el nombre de la red apuntada. Saber a qué
@@ -831,8 +833,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->wifi) return pintar_wifi(c, v, e);
     if (e->editando) return pintar_editor(c, v, e);
 
-    int16_t p = n0_pantalla(v, "Estado");
+    int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "Aparato");
     n0_fila(v, l, "Batería", e->bateria, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Sincronización", e->sync, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Reloj", e->reloj, N0_MARCA_NINGUNA);
@@ -850,8 +853,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR, "Elegir");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

@@ -57,6 +57,11 @@ void n0_lista_rotulo(n0_vista_t *v, int16_t lista, const char *rotulo) {
         v->nodos[lista].a = rotulo;
 }
 
+void n0_lista_contador(n0_vista_t *v, int16_t lista, const char *contador) {
+    if (lista >= 0 && lista < v->n && v->nodos[lista].tipo == N0_NODO_LISTA)
+        v->nodos[lista].b = contador;
+}
+
 int16_t n0_tablero(n0_vista_t *v, const char *marca, const char *estado,
                    const char *bateria, const char *pie) {
     int16_t i = nuevo(v, -1, N0_NODO_TABLERO);
@@ -77,6 +82,15 @@ void n0_tablero_nivel(n0_vista_t *v, int16_t tablero, int16_t pct, bool cargando
     if (pct > 100) pct = 100;
     v->nodos[tablero].sel = pct;
     v->nodos[tablero].cargando = cargando ? 1 : 0;
+}
+
+void n0_pantalla_bateria(n0_vista_t *v, const char *texto, int16_t pct, bool cargando) {
+    if (v->n == 0 || v->nodos[0].tipo != N0_NODO_PANTALLA) return;
+    if (pct < 0) pct = -1;
+    if (pct > 100) pct = 100;
+    v->nodos[0].c = texto;
+    v->nodos[0].sel = pct;
+    v->nodos[0].cargando = cargando ? 1 : 0;
 }
 
 int16_t n0_reloj_vista(n0_vista_t *v, int16_t padre, const char *hora,
@@ -110,6 +124,11 @@ int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
         v->nodos[i].c = pie;
     }
     return i;
+}
+
+void n0_panel_vacio(n0_vista_t *v, int16_t panel, const char *texto) {
+    if (panel >= 0 && panel < v->n && v->nodos[panel].tipo == N0_NODO_PANEL)
+        v->nodos[panel].d = texto;
 }
 
 int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,

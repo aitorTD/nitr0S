@@ -39,6 +39,10 @@ typedef struct {
     // barra sin tener que leerlas.
     n0_completar_t comp;
     int16_t otros;
+    // Para la etiqueta de sección: cuánto queda y cuánto hay, contando TODO el
+    // conjunto y no solo las filas que caben en ids[].
+    int16_t quedan, total;
+    char contador[28];
 } estado_t;
 
 // Tope VISIBLE de un artículo. Bajo a propósito: el teclado del aparato es el
@@ -56,6 +60,8 @@ static n0_err_t releer(n0_ctx_t *c) {
     if (r != N0_OK) return r;
     e->n = 0;
     e->otros = 0;
+    e->quedan = 0;
+    e->total = 0;
     for (;;) {
         const char *t = NULL;
         n0_id_t id = {0, 0};
@@ -66,6 +72,8 @@ static n0_err_t releer(n0_ctx_t *c) {
         // Se recorre TODO y se filtra, en vez de parar a las 24: las filas
         // que no salen en esta pantalla salen en la otra, y hay que contarlas
         // para poder decir cuántas hay allí.
+        e->total++;
+        if (m != N0_MARCA_HECHO) e->quedan++;
         if (!n0_completar_visible(&e->comp, id, m)) {
             e->otros++;
             continue;
@@ -249,9 +257,20 @@ static void barra_teclado(n0_vista_t *v, int16_t p) {
     n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Guardar");
 }
 
+// «■ ARTÍCULOS                [PENDIENTES: 6/7]». Lo que está en su margen de
+// cinco segundos ya cuenta como hecho: el número dice lo que hay guardado.
+static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
+    if (e->comp.mirando_hechos)
+        snprintf(e->contador, sizeof(e->contador), "HECHOS: %d/%d", e->total - e->quedan, e->total);
+    else
+        snprintf(e->contador, sizeof(e->contador), "PENDIENTES: %d/%d", e->quedan, e->total);
+    n0_lista_rotulo(v, l, "Artículos");
+    n0_lista_contador(v, l, e->contador);
+}
+
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    const char *titulo = e->comp.mirando_hechos ? "Completados" : "Compra";
+    const char *titulo = e->comp.mirando_hechos ? "Completados" : "Lista de la compra";
     int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : titulo);
 
     if (e->editando) {
@@ -262,7 +281,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (e->n > 0) {
             int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
             int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-            n0_lista_rotulo(v, l, "Artículos");
+            encabezar(v, l, e);
             for (int16_t i = 0; i < e->n; i++)
                 n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
         }
@@ -297,7 +316,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
     int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
     int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-    n0_lista_rotulo(v, l, e->comp.mirando_hechos ? "Completados" : "Artículos");
+    encabezar(v, l, e);
     for (int16_t i = 0; i < e->n; i++)
         n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
 
@@ -311,8 +330,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     // Las dos laterales. No se pintan en la barra —la barra son los cuatro de
     // abajo—, pero se declaran: es lo que lee la consola web, y es lo que hace
     // que un mapa de teclas cambiado las siga encontrando.
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR,
               n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");

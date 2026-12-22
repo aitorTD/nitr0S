@@ -294,6 +294,60 @@ bool n0_almacen_tiempo(n0_tiempo_dato_t *out) {
     return true;
 }
 
+// ¿Va `a` antes que `b`? Tres montones —por venir, vencidos, sin hora— y
+// dentro de cada uno el más cercano a ahora.
+static bool toca_antes(int64_t a, int64_t b, int64_t ahora) {
+    int ma = a == 0 ? 2 : (ahora > 0 && a < ahora) ? 1 : 0;
+    int mb = b == 0 ? 2 : (ahora > 0 && b < ahora) ? 1 : 0;
+    if (ma != mb) return ma < mb;
+    return ma == 1 ? a > b : a < b;
+}
+
+int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes) {
+    if (pendientes) *pendientes = 0;
+    if (!out || max <= 0 || !g_al) return 0;
+    const n0_fusion_t *f = &g_al->fus;
+    int n = 0;
+    for (int i = 0; i < f->n; i++) {
+        const n0_ent_t *e = &f->ents[i];
+        if (e->tipo != TIPO_RECORDATORIO || n0_ent_borrada(f, e)) continue;
+        uint16_t nt = 0, nh = 0;
+        const uint8_t *t = n0_ent_valor(f, e, CAMPO_TEXTO, &nt);
+        if (!t || nt == 0) continue;
+        const uint8_t *h = n0_ent_valor(f, e, CAMPO_HECHO, &nh);
+        if (h && nh > 0 && h[0] == 1) continue;
+        if (pendientes) (*pendientes)++;
+
+        int64_t cuando = 0;
+        if (!leer_i64(f, e, CAMPO_CUANDO, &cuando) || cuando < 0) cuando = 0;
+
+        // Inserción ordenada en un hueco de `max`. A igualdad se queda delante
+        // el que ya estaba: el orden del almacén es estable y el panel no
+        // puede bailar entre dos pintados.
+        int k = n;
+        while (k > 0 && toca_antes(cuando, out[k - 1].cuando_s, ahora_s)) k--;
+        if (k >= max) continue;
+        for (int j = n < max ? n : max - 1; j > k; j--) out[j] = out[j - 1];
+        if (n < max) n++;
+
+        n0_proximo_t *p = &out[k];
+        // El corte, entre caracteres: medio carácter UTF-8 no se pinta.
+        uint16_t m = nt < sizeof(p->texto) ? nt : (uint16_t)(sizeof(p->texto) - 1);
+        while (m < nt && m > 0 && (t[m] & 0xC0u) == 0x80u) m--;
+        memcpy(p->texto, t, m);
+        p->texto[m] = 0;
+        p->cuando_s = cuando;
+        p->vencido = cuando > 0 && ahora_s > 0 && cuando < ahora_s;
+        p->cuando[0] = 0;
+    }
+    for (int k = 0; k < n; k++)
+        if (out[k].cuando_s > 0 && g_formato_instante) {
+            g_formato_instante(out[k].cuando_s, out[k].cuando, (int)sizeof(out[k].cuando));
+            out[k].cuando[sizeof(out[k].cuando) - 1] = 0;
+        }
+    return n;
+}
+
 static void (*g_al_recibir)(const uint8_t *, size_t);
 
 void n0_almacen_al_recibir(void (*f)(const uint8_t *log, size_t n)) {

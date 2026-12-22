@@ -74,6 +74,7 @@ static n0_dueno_t dueno(uint16_t t) {
 }
 
 static n0_err_t sv_bateria(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
+    if (cargando) *cargando = false;  // el navegador no lo dice
     if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
     // En el móvil no hay celda que medir, y decir un número inventado sería
     // peor que decir la verdad: se declara lo que es.

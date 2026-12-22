@@ -46,6 +46,10 @@ typedef struct {
     // Lo hecho y lo que queda, igual que en Compra: ver completar.h.
     n0_completar_t comp;
     int16_t otros;
+    // Para la etiqueta de sección: cuánto queda y cuánto hay, contando TODO el
+    // conjunto y no solo las filas que caben en ids[].
+    int16_t quedan, total;
+    char contador[28];
 } estado_t;
 
 // Tope VISIBLE de un recordatorio. Más largo que un artículo de la compra
@@ -62,6 +66,8 @@ static n0_err_t releer(n0_ctx_t *c) {
     if (r != N0_OK) return r;
     e->n = 0;
     e->otros = 0;
+    e->quedan = 0;
+    e->total = 0;
     for (;;) {
         const char *t = NULL, *cuando = NULL;
         n0_id_t id = {0, 0};
@@ -69,6 +75,8 @@ static n0_err_t releer(n0_ctx_t *c) {
         if (c->sv->lista_siguiente(c, it, &t, &cuando, &id, &m) != N0_OK) break;
         // Se recorre todo y se filtra: lo que no sale aquí sale en la otra
         // lista, y hay que contarlo para poder decir cuánto hay allí.
+        e->total++;
+        if (m != N0_MARCA_HECHO) e->quedan++;
         if (!n0_completar_visible(&e->comp, id, m)) {
             e->otros++;
             continue;
@@ -227,16 +235,27 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     return N0_OK;
 }
 
+// «■ TAREAS                [PENDIENTES: 6/7]». Lo que está en su margen de
+// cinco segundos ya cuenta como hecho: el número dice lo que hay guardado.
+static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
+    if (e->comp.mirando_hechos)
+        snprintf(e->contador, sizeof(e->contador), "HECHOS: %d/%d", e->total - e->quedan, e->total);
+    else
+        snprintf(e->contador, sizeof(e->contador), "PENDIENTES: %d/%d", e->quedan, e->total);
+    n0_lista_rotulo(v, l, "Tareas");
+    n0_lista_contador(v, l, e->contador);
+}
+
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    const char *titulo = e->comp.mirando_hechos ? "Completados" : "Tareas";
+    const char *titulo = e->comp.mirando_hechos ? "Completados" : "Recordatorios";
     int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : titulo);
 
     if (e->editando) {
         if (e->n > 0) {
             int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
             int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-            n0_lista_rotulo(v, l, "Recordatorios");
+            encabezar(v, l, e);
             for (int16_t i = 0; i < e->n; i++) {
                 const char *cuando = e->cuandos[i][0] ? e->cuandos[i] : NULL;
                 n0_fila(v, l, e->textos[i], cuando, (n0_marca_t)e->marcas[i]);
@@ -282,7 +301,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
     int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
     int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-    n0_lista_rotulo(v, l, e->comp.mirando_hechos ? "Completados" : "Recordatorios");
+    encabezar(v, l, e);
     for (int16_t i = 0; i < e->n; i++) {
         // La hora va de secundaria cuando la hay. Una cadena vacía no es
         // «sin hora» para el renderizador, es una cadena vacía que ocupa
@@ -301,8 +320,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     // Las dos laterales. No se pintan en la barra —la barra son los cuatro de
     // abajo—, pero se declaran: es lo que lee la consola web, y es lo que hace
     // que un mapa de teclas cambiado las siga encontrando.
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR,
               n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");

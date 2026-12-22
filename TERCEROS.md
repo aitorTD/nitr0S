@@ -40,6 +40,9 @@ los pesos Regular, Medium y Bold—, así que son obra derivada y les vale la
 OFL 1.1 de la fuente original, con su cláusula de nombre reservado. La
 herramienta no lo es: es código del autor y es MIT.
 
+`firmware/nucleo/fuente_fuerte.c` sale igual, pero de **Space Grotesk Bold**
+(<https://github.com/floriankarsten/space-grotesk>), también OFL 1.1.
+
 Hasta el 16-12-2026 salían de **DejaVu Sans**, como marcadores de posición.
 Ya no: la familia del aparato está decidida y es la de la maqueta.
 

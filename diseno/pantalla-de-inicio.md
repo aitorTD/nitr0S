@@ -113,7 +113,7 @@ verdad, con su código, junto con la fila «Tiempo» de la tabla de abajo.
 | Batería       | CW2017 en I2C 0x63| El driver. Las patas ya se conocen (F-34).     |
 | Hora          | En el aparato     | `reloj_estado` dice si es fiable, no qué hora. |
 | Tiempo        | En ninguna parte  | La cadena entera: servidor, sincronía y campo. |
-| Recordatorios | En la app Tareas  | Un servicio de vista cruzada entre apps.       |
+| Recordatorios | Los tres más próximos | Nada: resuelto el 22-12-2026, ver `linea-de-diseno.md`. |
 | Sincronía     | `sync_estado`     | Solo el cable: el lanzador no tiene contexto.  |
 
 La última es la más barata con diferencia.

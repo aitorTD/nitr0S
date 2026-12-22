@@ -14,9 +14,11 @@
 
 static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pags) {
     n0_vista_init(v);
-    int16_t p = n0_pantalla(v, "Compra");
+    int16_t p = n0_pantalla(v, "Lista de la compra");
+    n0_pantalla_bateria(v, "62%", 62, false);
     int16_t l = n0_lista(v, p, sel, pag, pags, N0_LISTA_MARCA);
     n0_lista_rotulo(v, l, "Artículos");
+    n0_lista_contador(v, l, "PENDIENTES: 8/10");
     n0_fila(v, l, "Leche entera", NULL, N0_MARCA_HECHO);
     n0_fila(v, l, "Pan de centeno", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Pilas AAA", NULL, N0_MARCA_HECHO);
@@ -34,8 +36,8 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR, "Marcar");
     // Mantener «elegir» abre el teclado. Sale en la barra como segunda línea
     // del mismo hueco, que es la única forma de que mantener un botón deje
@@ -51,9 +53,11 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
 // conviviendo con las demás, que es lo que hay que poder mirar.
 static void pantalla_tareas(n0_vista_t *v) {
     n0_vista_init(v);
-    int16_t p = n0_pantalla(v, "Tareas");
+    int16_t p = n0_pantalla(v, "Recordatorios");
+    n0_pantalla_bateria(v, "62%", 62, false);
     int16_t l = n0_lista(v, p, 1, 0, 1, N0_LISTA_MARCA);
-    n0_lista_rotulo(v, l, "Recordatorios");
+    n0_lista_rotulo(v, l, "Tareas");
+    n0_lista_contador(v, l, "PENDIENTES: 4/5");
     n0_fila(v, l, "Llamar al médico", "hoy 09:00", N0_MARCA_HECHO);
     n0_fila(v, l, "Sacar la basura", "hoy 21:30", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Entregar la práctica de Fisiología", "mañana 23:59", N0_MARCA_VENCIDO);
@@ -66,8 +70,8 @@ static void pantalla_tareas(n0_vista_t *v) {
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR, "Desmarcar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -105,8 +109,8 @@ static void pantalla_tests(n0_vista_t *v) {
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR, "Empezar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -183,8 +187,8 @@ static void barra_inicio(n0_vista_t *v, int16_t t) {
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Pág. -");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Pág. +");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
     n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
 }
@@ -208,12 +212,11 @@ static void pantalla_inicio_lleno(n0_vista_t *v) {
     n0_tablero_nivel(v, t, 62, true);
     n0_reloj_vista(v, t, "12:20", "GRANADA", "Sábado, 12 dic 2026");
     n0_tiempo(v, t, "13°", "NUBES", "tiempo-nube");
-    int16_t p = n0_panel(v, t, "RECORDATORIOS", "4 PENDIENTES", "SYNC 12:30");
-    n0_fila(v, p, "Medicamento", "14:00", N0_MARCA_HECHO);
-    n0_fila(v, p, "Cita tutoría UNED", "18:30", N0_MARCA_NINGUNA);
-    n0_fila(v, p, "Repasar Tema 4", "20:15", N0_MARCA_NINGUNA);
-    n0_fila(v, p, "Comprar recambios SD", "21:30", N0_MARCA_NINGUNA);
-    rejilla_apps(v, t, 1, "[08 HUECOS]");
+    int16_t p = n0_panel(v, t, "RECORDATORIOS", "PENDIENTES: 4", NULL);
+    n0_fila(v, p, "Cita tutoría UNED", "hoy 18:30", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Repasar Tema 4", "mañana 20:15", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Medicamento", "hoy 09:00", N0_MARCA_VENCIDO);
+    rejilla_apps(v, t, 1, "08 HUECOS");
     barra_inicio(v, t);
 }
 

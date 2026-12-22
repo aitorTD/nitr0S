@@ -121,6 +121,10 @@ spacing:
   space-xl: 3rem
 ---
 
+> **Desde el 22-12-2026, en el aparato manda [`linea-de-diseno.md`](linea-de-diseno.md)**
+> allí donde contradiga a este documento (sombras duras, tipografía de los
+> nombres, tarjetas).
+
 ## Brand & Style
 
 This design system establishes an ultra-refined, literary operating environment engineered for reflective display surfaces and distraction-free digital hardware. Inspired by the clarity of modernist Swiss graphic design and the tactile quietude of pristine archival book paper, the interface eschews the crude, noisy artifacts of vintage dithering in favor of razor-sharp vector precision, deliberate typographic tension, and quiet, high-legibility structure.

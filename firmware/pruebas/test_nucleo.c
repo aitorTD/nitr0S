@@ -170,9 +170,9 @@ static void test_maquetas(void) {
         int16_t y_cuerpo = (int16_t)(y_cab + m->alto_cabecera);
         int16_t fin = m->barra_arriba ? (int16_t)(N0_PANEL_ALTO - m->margen_y)
                                       : (int16_t)(N0_PANEL_ALTO - m->margen_y - m->alto_barra);
-        COMPRUEBA(y_cuerpo + fpp * m->alto_fila <= fin,
+        COMPRUEBA(y_cuerpo + m->alto_rotulo + fpp * m->alto_fila <= fin,
                   "la maqueta %s dice %d filas pero se sale (%d > %d)",
-                  m->nombre, fpp, y_cuerpo + fpp * m->alto_fila, fin);
+                  m->nombre, fpp, y_cuerpo + m->alto_rotulo + fpp * m->alto_fila, fin);
 
         // Y una pantalla llena se pinta sin que el renderizador la rechace.
         n0_vista_init(&v);
@@ -1052,6 +1052,7 @@ static void test_modo_sin_barra(void) {
         const n0_maqueta_t *con = n0_maquetas[mi];
         n0_maqueta_t sin = *con;
         sin.sin_barra = true;
+        sin.fondo = 0;  // se cuenta tinta suelta, y el relieve lo es
 
         COMPRUEBA(!con->sin_barra, "la maqueta %s del aparato no puede venir sin barra",
                   con->nombre);
@@ -1086,7 +1087,7 @@ static void test_modo_sin_barra(void) {
         // tabla, y el día que se añadió una muestra delante la prueba pasó a
         // medir otra pantalla: el tablero de inicio sí pinta ahí abajo, y con
         // razón, porque su pie no es una barra de etiquetas de botón.
-        buscar_muestra("compra")(&v);
+        buscar_muestra("vacia")(&v);
         n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         n0_render(&l, &v, &sin);
         int tinta = 0;
@@ -1114,7 +1115,10 @@ static void test_el_texto_no_se_sale(void) {
     n0_lienzo_t l;
     n0_vista_t v;
     for (int mi = 0; mi < n0_n_maquetas; mi++) {
-        const n0_maqueta_t *m = n0_maquetas[mi];
+        // Sin relieve: aquí cualquier punto en el margen es un fallo.
+        n0_maqueta_t lisa = *n0_maquetas[mi];
+        lisa.fondo = 0;
+        const n0_maqueta_t *m = &lisa;
         for (int si = 0; si < n0_n_muestras; si++) {
             int interesa = 0;
             for (size_t k = 0; k < sizeof(SOLO_TEXTO) / sizeof(SOLO_TEXTO[0]); k++)
@@ -1127,6 +1131,10 @@ static void test_el_texto_no_se_sale(void) {
                       m->nombre, n0_muestras[si].nombre);
             int fuera = 0;
             for (int16_t y = 0; y < N0_PANEL_ALTO; y++) {
+                // Las reglas de la cabecera y del pie van a sangre a propósito.
+                int16_t corrida = 0;
+                while (corrida < N0_PANEL_ANCHO && n0_leer(&l, corrida, y)) corrida++;
+                if (corrida == N0_PANEL_ANCHO) continue;
                 for (int16_t x = 0; x < m->margen_x; x++) {
                     if (n0_leer(&l, x, y)) fuera++;
                     if (n0_leer(&l, (int16_t)(N0_PANEL_ANCHO - 1 - x), y)) fuera++;
@@ -3148,6 +3156,181 @@ static void test_nadie_se_queda_con_atras_para_siempre(void) {
     n0_almacen_activar(NULL);
 }
 
+// --- La línea de diseño -------------------------------------------------------
+
+static void test_mayusculas(void) {
+    char b[32];
+    n0_mayusculas(b, sizeof(b), "Piñón, café y pingüino");
+    COMPRUEBA(strcmp(b, "PIÑÓN, CAFÉ Y PINGÜINO") == 0, "mayúsculas: \"%s\"", b);
+    n0_mayusculas(b, sizeof(b), "10 € · «ya» ÷ 2…");
+    COMPRUEBA(strcmp(b, "10 € · «YA» ÷ 2…") == 0, "lo que no es letra cambió: \"%s\"", b);
+    // Cuatro bytes: caben «añ» y el cero, y no media «ñ» de más.
+    char c[4];
+    n0_mayusculas(c, sizeof(c), "aññ");
+    COMPRUEBA(strcmp(c, "AÑ") == 0, "el corte partió un carácter: \"%s\"", c);
+    n0_mayusculas(b, sizeof(b), NULL);
+    COMPRUEBA(b[0] == 0, "sin texto tenía que salir vacío");
+}
+
+// Lo hecho es la tarjeta entera en negro y lo pendiente es blanco. Es lo que
+// se mira de lejos, y es la razón de que el cursor no pueda ser una inversión.
+static void test_lo_hecho_va_en_negativo(void) {
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    const n0_maqueta_t *m = n0_maquetas[0];
+    n0_vista_t v;
+    n0_vista_init(&v);
+    int16_t p = n0_pantalla(&v, "Lista");
+    int16_t li = n0_lista(&v, p, 1, 0, 1, N0_LISTA_MARCA);
+    n0_fila(&v, li, "a", NULL, N0_MARCA_HECHO);
+    n0_fila(&v, li, "b", NULL, N0_MARCA_NINGUNA);
+    barra_minima(&v, p);
+    n0_lienzo_t l;
+    n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    COMPRUEBA(n0_render(&l, &v, m) == N0_VISTA_OK, "no se pintó la lista");
+    int16_t y0 = (int16_t)(n0_cuerpo_y(m) + m->alto_rotulo);
+    // Lejos del texto y de la casilla: ahí solo está el relleno.
+    int16_t x = 300, dy = 27;
+    COMPRUEBA(n0_leer(&l, x, (int16_t)(y0 + dy)) == N0_TINTA, "lo hecho no va en negro");
+    COMPRUEBA(n0_leer(&l, x, (int16_t)(y0 + m->alto_fila + dy)) == N0_PAPEL,
+              "la fila del cursor va en negro, y eso ya significa otra cosa");
+}
+
+// La última tarjeta de una página llena se ve entera, con su sombra. Es el
+// fallo de contar las filas en un sitio y reservar la etiqueta en otro.
+static void test_la_ultima_tarjeta_cabe(void) {
+    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
+    for (int i = 0; i < n0_n_maquetas; i++) {
+        const n0_maqueta_t *m = n0_maquetas[i];
+        int16_t fpp = n0_filas_por_pagina(m, N0_PANEL_ALTO);
+        n0_vista_t v;
+        n0_vista_init(&v);
+        int16_t p = n0_pantalla(&v, "Lista");
+        int16_t li = n0_lista(&v, p, 0, 0, 1, N0_LISTA_MARCA);
+        n0_lista_rotulo(&v, li, "Cosas");
+        n0_lista_contador(&v, li, "PENDIENTES: 24/24");
+        for (int k = 0; k < fpp; k++) n0_fila(&v, li, "cosa", NULL, N0_MARCA_HECHO);
+        barra_minima(&v, p);
+        n0_lienzo_t l;
+        n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_render(&l, &v, m);
+        int16_t y = (int16_t)(n0_cuerpo_y(m) + m->alto_rotulo + (fpp - 1) * m->alto_fila + 27);
+        COMPRUEBA(n0_leer(&l, 300, y) == N0_TINTA, "en %s falta la tarjeta %d de %d",
+                  m->nombre, fpp, fpp);
+    }
+}
+
+// --- El panel de recordatorios del inicio --------------------------------------
+
+static n0_entidad_t recordar(n0_almacen_t *a, const char *txt, int64_t cuando) {
+    n0_entidad_t e = n0_almacen_crear(a, 12);
+    n0_almacen_fijar(a, e, 12, 1, txt, (uint16_t)strlen(txt));
+    if (cuando) poner_instante(a, e, 12, cuando);
+    return e;
+}
+
+static int64_t g_ahora_s;
+static n0_err_t hora_de_prueba(n0_ctx_t *c, n0_tablero_hora_t *out) {
+    (void)c;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->hora, sizeof(out->hora), "12:00");
+    out->sinc_min = -1;
+    out->ahora_s = g_ahora_s;
+    return N0_OK;
+}
+
+static const n0_nodo_t *panel_de(const n0_vista_t *v) {
+    for (int16_t i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_PANEL) return &v->nodos[i];
+    return NULL;
+}
+
+static void test_los_tres_recordatorios_mas_proximos(void) {
+    static uint8_t log[16384], valores[16384];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+    n0_almacen_formato_instante(formato_de_prueba);
+
+    n0_proximo_t p[3];
+    int pend = -1;
+    COMPRUEBA(n0_almacen_proximos(1000, p, 3, &pend) == 0 && pend == 0,
+              "un almacén vacío no tiene próximos");
+
+    // Metidos DESORDENADOS, que es como están en el almacén de verdad.
+    recordar(&al, "sin hora", 0);
+    recordar(&al, "lejano", 9000);
+    recordar(&al, "vencido viejo", 100);
+    n0_entidad_t hecho = recordar(&al, "ya hecho", 1100);
+    uint8_t uno = 1;
+    n0_almacen_fijar(&al, hecho, 12, 2, &uno, 1);
+    n0_entidad_t borrado = recordar(&al, "borrado", 1050);
+    n0_almacen_borrar(&al, borrado, 12);
+    recordar(&al, "vencido reciente", 900);
+    recordar(&al, "cercano", 1200);
+    // Y un artículo de la compra, que no pinta nada aquí.
+    n0_entidad_t art = n0_almacen_crear(&al, 10);
+    n0_almacen_fijar(&al, art, 10, 1, "leche", 5);
+
+    int n = n0_almacen_proximos(1000, p, 3, &pend);
+    COMPRUEBA(n == 3 && pend == 5, "salieron %d de %d pendientes y esperaba 3 de 5", n, pend);
+    COMPRUEBA(strcmp(p[0].texto, "cercano") == 0, "el primero es \"%s\"", p[0].texto);
+    COMPRUEBA(strcmp(p[1].texto, "lejano") == 0, "el segundo es \"%s\"", p[1].texto);
+    COMPRUEBA(strcmp(p[2].texto, "vencido reciente") == 0 && p[2].vencido,
+              "el tercero es \"%s\" (vencido %d)", p[2].texto, p[2].vencido);
+    COMPRUEBA(!p[0].vencido && strcmp(p[0].cuando, "hoy 09:00") == 0,
+              "el cercano lleva \"%s\"", p[0].cuando);
+
+    // SIN HORA DE FIAR nada se da por vencido: van por fecha y sin hora al final.
+    n = n0_almacen_proximos(0, p, 3, &pend);
+    COMPRUEBA(n == 3 && strcmp(p[0].texto, "vencido viejo") == 0 && !p[0].vencido,
+              "sin reloj el primero es \"%s\"", p[0].texto);
+
+    n0_proximo_t todos[8];
+    n = n0_almacen_proximos(1000, todos, 8, NULL);
+    COMPRUEBA(n == 5 && strcmp(todos[4].texto, "sin hora") == 0 && todos[4].cuando[0] == 0,
+              "el que no tiene hora tenía que ir el último y sin hora inventada");
+
+    // Un texto que se corta en mitad de una «ñ» se queda sin ella, no con media.
+    char largo[80];
+    memset(largo, 'a', 62);
+    memcpy(largo + 62, "ññ", 5);
+    recordar(&al, largo, 1001);
+    n0_almacen_proximos(1000, p, 3, NULL);
+    COMPRUEBA(strlen(p[0].texto) == 62, "el corte dejó %d bytes", (int)strlen(p[0].texto));
+
+    // --- Y en la pantalla de inicio de verdad ---
+    n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
+    sv.tablero_hora = hora_de_prueba;
+    g_ahora_s = 1000;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    pintar_la_de_arriba(&l);
+    const n0_vista_t *v = n0_ultima_vista();
+    const n0_nodo_t *pan = panel_de(v);
+    int filas = 0;
+    for (int16_t i = pan ? pan->hijo : -1; i >= 0; i = v->nodos[i].hermano) filas++;
+    COMPRUEBA(filas == 3, "el inicio enseña %d recordatorios y son tres", filas);
+    COMPRUEBA(pan && pan->b && strcmp(pan->b, "PENDIENTES: 6") == 0, "el contador dice \"%s\"",
+              pan && pan->b ? pan->b : "(nada)");
+
+    // Marcar uno en su app lo quita del inicio sin que nadie avise al panel.
+    const n0_nodo_t *f = fila_con_texto(v, "cercano");
+    COMPRUEBA(f != NULL, "el cercano no está en el inicio");
+    for (int i = 0; i < al.fus.n; i++) {
+        uint16_t nt = 0;
+        const uint8_t *t = n0_ent_valor(&al.fus, &al.fus.ents[i], 1, &nt);
+        if (t && nt == 7 && memcmp(t, "cercano", 7) == 0) {
+            n0_almacen_fijar(&al, al.fus.ents[i].id, 12, 2, &uno, 1);
+            break;
+        }
+    }
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "cercano") == NULL,
+              "un recordatorio hecho sigue en el inicio");
+    n0_almacen_formato_instante(NULL);
+}
+
 int main(void) {
     printf("pruebas del núcleo de nitr0S\n");
     test_validacion();
@@ -3155,6 +3338,10 @@ int main(void) {
     test_lienzo();
     test_maquetas();
     test_mover_el_cursor_cambia_poca_anchura();
+    test_mayusculas();
+    test_lo_hecho_va_en_negativo();
+    test_la_ultima_tarjeta_cabe();
+    test_los_tres_recordatorios_mas_proximos();
     test_carga();
     test_cuarentena();
     test_plazo_es_un_fallo();

@@ -86,6 +86,28 @@ typedef struct {
 // con su edad al lado.
 bool n0_almacen_tiempo(n0_tiempo_dato_t *out);
 
+// --- Los recordatorios más próximos -------------------------------------------
+//
+// Para el panel de la pantalla principal. Es una lectura del almacén y no un
+// servicio de app por lo mismo que el parte del tiempo: el inicio es del
+// lanzador, que no abre conjuntos de datos.
+typedef struct {
+    char texto[64];
+    char cuando[24];   // ya escrito por la plataforma; "" si no hay hora
+    int64_t cuando_s;  // unix UTC, 0 si no tiene hora
+    bool vencido;      // su hora ya pasó y sigue sin marcar
+} n0_proximo_t;
+
+// Llena `out` con los `max` recordatorios SIN HACER que tocan antes y devuelve
+// cuántos puso. En `pendientes`, si no es nulo, deja cuántos hay en total.
+//
+// EL ORDEN: primero los que están por venir, del más cercano al más lejano;
+// luego los vencidos, del más reciente al más viejo; y al final los que no
+// tienen hora. Los vencidos no van delante a propósito: tres cosas olvidadas
+// hace un mes taparían para siempre la cita de esta tarde. Con `ahora_s` a 0
+// —reloj dudoso— no se sabe qué ha vencido, y van todos por fecha.
+int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes);
+
 // Quién se entera de lo que acaba de entrar, para poder GUARDARLO.
 //
 // Esto existe porque lo recibido no entra en el registro de salida —cada lado

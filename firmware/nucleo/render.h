@@ -50,8 +50,13 @@ typedef struct {
     int16_t margen_x;       // margen lateral
     int16_t margen_y;       // margen superior e inferior
     int16_t alto_cabecera;  // alto reservado al título
-    int16_t alto_fila;      // alto de una fila de lista
+    int16_t alto_fila;      // alto de una fila de lista, hueco entre tarjetas incluido
     int16_t alto_barra;     // alto de la barra de acciones
+    // Lo que se reserva SIEMPRE bajo la cabecera para la etiqueta de sección
+    // de una lista («■ ARTÍCULOS», «[PENDIENTES: 6/7]») y su regla. Entra en
+    // n0_filas_por_pagina(): si solo lo supiera quien pinta, la última fila de
+    // cada página desaparecería sin que la app se enterase.
+    int16_t alto_rotulo;
     // No pintar la barra de acciones, y dar su sitio al cuerpo.
     //
     // Es PARA EL MÓVIL, no para el aparato. El Xteink tiene cuatro botones
@@ -62,12 +67,15 @@ typedef struct {
     bool sin_barra;
     int16_t sangria_marca;  // hueco a la izquierda para la marca de estado
 
-    int regla_cabecera;  // línea bajo la cabecera
-    int regla_filas;     // línea entre filas
+    int fondo;           // relieve topográfico punteado detrás de las tarjetas
     int sel_invertida;   // 1 = barra invertida; 0 = cuña a la izquierda
     int barra_arriba;    // 1 = barra de acciones arriba; 0 = abajo
 
     const n0_fuente_t *f_titulo;
+    // Título de la cabecera y nombre de cada tarjeta. Negrita y de palo seco:
+    // es la única que tiene que aguantar en blanco sobre negro, tachada, sin
+    // perderse. Si es nula se usa la del cuerpo.
+    const n0_fuente_t *f_fuerte;
     const n0_fuente_t *f_cuerpo;
     // La barra de acciones lleva su propia fuente: cuatro etiquetas en 480 px
     // no caben al tamaño del cuerpo, y encogerlas es mejor que recortarlas,
@@ -98,6 +106,13 @@ typedef struct {
     const n0_teclas_t *teclas;
 } n0_maqueta_t;
 
+// Lo que ocupa un libro en la estantería, hueco incluido. Está aquí y no en el
+// renderizador porque la app de libros pagina con el mismo número: mientras
+// cada uno tuvo el suyo —cinco por página uno y cuatro la otra— la segunda
+// página se saltaba libros.
+#define N0_LIBRO_ALTO (N0_PORTADA_ALTO + 28)
+#define N0_LIBROS_POR_PAGINA 4
+
 // CUÁNTO TEXTO CABE en un rectángulo, en bytes. Es la misma función que lo
 // pinta, llamada sin lienzo, y por eso la cuenta no puede discrepar del
 // dibujo. La usa la app de libros para saber dónde acaba la página que se está
@@ -127,6 +142,10 @@ int n0_etiqueta_cabe(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones
 // Dónde empieza el cuerpo, debajo de la cabecera. Lo necesita quien traduzca
 // una posición a un número de fila.
 int16_t n0_cuerpo_y(const n0_maqueta_t *m);
+
+// Pasa a mayúsculas un texto UTF-8, con las letras del español (á, ñ, ü…). Lo
+// que no quepa entero se queda fuera: nunca parte un carácter.
+void n0_mayusculas(char *dst, int cap, const char *src);
 
 // Cuántas filas caben con esta maqueta. Es lo que necesita una app para
 // paginar, porque aquí NO se hace scroll: se pagina.

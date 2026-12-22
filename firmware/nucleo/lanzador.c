@@ -413,18 +413,31 @@ static void hace_cuanto(char *out, size_t n, int32_t min) {
     else snprintf(out, n, "HACE %d DÍAS", (int)(min / 1440));
 }
 
+// Cuántos recordatorios enseña la pantalla principal. Tres: los pidió el autor
+// y son los que caben con tres filas de aplicaciones debajo.
+#define N0_PROXIMOS 3
+
+// La batería para enseñarla, en el tablero y en la cabecera de las apps. Si el
+// medidor no contesta no toca nada, y eso se pinta como una pila vacía con un
+// guion: «no lo sé» no es «queda un cero».
+static void leer_bateria(n0_lanzador_t *l, const char **txt, int16_t *nivel, bool *cargando) {
+    static char buf[12];
+    int pct = 0, mv = 0;
+    bool carga = false;
+    if (!l->sv || !l->sv->bateria) return;
+    if (l->sv->bateria(&l->propio, &pct, &mv, &carga) != N0_OK) return;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    snprintf(buf, sizeof(buf), "%d%%", pct);
+    *txt = buf;
+    *nivel = (int16_t)pct;
+    *cargando = carga;
+}
+
 static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     n0_vista_init(v);
     // EL TABLERO. Todo lo que no se sabe va a NULL y el renderizador lo pinta
-    // como hueco marcado. Lo que falta hoy, y es la verdad:
-    //
-    //   agenda   las tareas existen, pero son de su app: el inicio no tiene
-    //            vista cruzada y hace falta un servicio que la dé.
-    //
-    // EL TIEMPO YA NO FALTA, y la nota que había aquí decía que no existía «ni
-    // aquí ni en el servidor», lo cual era falso: el servidor lo baja desde el
-    // principio. Lo que faltaba era el último tramo —que el aparato lo leyera—
-    // y es lo que hace ahora, del propio almacén.
+    // como hueco marcado: un dato que falta se ve que falta.
     //
     // LA HORA Y EL PIE SÍ SE SABEN, desde que existe `tablero_hora`. Antes
     // iban a NULL con una nota que decía que el aparato tenía la hora pero no
@@ -436,20 +449,10 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     // contesta, devuelve error y aquí se queda en NULL, que es lo que el
     // renderizador pinta como pila vacía con un guion. El shell la pide y no
     // una app porque el tablero es suyo.
-    static char bateria[12];
     const char *bat = NULL;
     int16_t nivel = -1;
     bool cargando = false;
-    if (l->sv && l->sv->bateria) {
-        int pct = 0, mv = 0;
-        if (l->sv->bateria(&l->propio, &pct, &mv, &cargando) == N0_OK) {
-            if (pct < 0) pct = 0;
-            if (pct > 100) pct = 100;
-            snprintf(bateria, sizeof(bateria), "%d%%", pct);
-            bat = bateria;
-            nivel = (int16_t)pct;
-        }
-    }
+    leer_bateria(l, &bat, &nivel, &cargando);
 
     // LA HORA, LA FECHA Y EL PIE. Los tres salen del mismo servicio porque son
     // la misma lectura del reloj: preguntar la hora dos veces podría dar las
@@ -458,6 +461,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     static char pie_buf[56];
     const char *hora = NULL, *fecha = NULL, *pie = NULL;
     h.hora[0] = h.fecha[0] = 0;
+    h.ahora_s = 0;
     h.sinc_min = -1;
     if (l->sv && l->sv->tablero_hora && l->sv->tablero_hora(&l->propio, &h) == N0_OK) {
         if (h.hora[0]) hora = h.hora;
@@ -546,7 +550,24 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         cielo = cielo_buf;
     }
     n0_tiempo(v, t, temp, cielo, icono);
-    n0_panel(v, t, "RECORDATORIOS", NULL, NULL);
+
+    // LOS TRES RECORDATORIOS MÁS PRÓXIMOS. El panel estuvo meses diciendo «sin
+    // datos todavía» con los recordatorios ya en el almacén: lo que faltaba
+    // era quien los leyera ordenados por hora.
+    static n0_proximo_t prox[N0_PROXIMOS];
+    static char cont_buf[32];
+    int pendientes = 0;
+    int n_prox = n0_almacen_proximos(h.ahora_s, prox, N0_PROXIMOS, &pendientes);
+    const char *contador = NULL;
+    if (pendientes > 0) {
+        snprintf(cont_buf, sizeof(cont_buf), "PENDIENTES: %d", pendientes);
+        contador = cont_buf;
+    }
+    int16_t pan = n0_panel(v, t, "RECORDATORIOS", contador, NULL);
+    n0_panel_vacio(v, pan, "Nada pendiente.");
+    for (int k = 0; k < n_prox; k++)
+        n0_fila(v, pan, prox[k].texto, prox[k].cuando[0] ? prox[k].cuando : NULL,
+                prox[k].vencido ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA);
 
     int n = inicio_n(l);
     if (n == 0) {
@@ -592,6 +613,12 @@ void n0_pintar(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m) {
         n0_err_t e = medido(l, i, 5, N0_PRESUP_PINTAR_US, l->apps[i].app->pintar(&l->ctx[i], v), t0);
 
         if (e == N0_OK) {
+            // La cabecera de la app lleva la batería, y la pone el shell.
+            const char *bat = NULL;
+            int16_t nivel = -1;
+            bool cargando = false;
+            leer_bateria(l, &bat, &nivel, &cargando);
+            n0_pantalla_bateria(v, bat, nivel, cargando);
             n0_vista_err_t ve = n0_render(lz, v, m);
             if (ve == N0_VISTA_OK) return;
             // Un árbol inválido es un fallo de la app, no una pantalla a medias.

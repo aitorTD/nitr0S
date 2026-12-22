@@ -1,0 +1,61 @@
+# La línea de diseño del aparato
+
+Elegida por el autor el 22-12-2026 con una maqueta de la lista de la compra
+(«Opción A: inversión sólida, 1 bit») y esta frase: *«vamos a usar esta línea
+de diseño a partir de ahora para todas las apps y pantallas»*.
+
+Por eso no está escrita dentro de Compra: son piezas de `nucleo/render.c`, y
+una app nueva sale con este aspecto sin hacer nada. Una app declara un árbol de
+vista; cómo se ve lo decide el renderizador.
+
+## Las tres reglas
+
+| Señal | Qué significa |
+| --- | --- |
+| Borde de 2 px + sombra dura de 2 px | Una cosa: una fila, un botón, un aviso |
+| Negro entero | Hecho. En el inicio, la app elegida |
+| Entre corchetes, en monoespaciada | Un dato del sistema: `[PENDIENTES: 6/7]` |
+
+## Las piezas
+
+* **Cabecera.** Franja blanca a sangre con regla de 2 px. Caja con la flecha,
+  cuadradito, título en versales y batería. La batería la pone el lanzador:
+  ninguna app pide permiso para leer el medidor.
+* **Etiqueta de sección.** Nombre en negativo, dato a la derecha, regla debajo.
+  Su hueco (`alto_rotulo`) se reserva siempre y cuenta en
+  `n0_filas_por_pagina()`.
+* **Tarjeta.** 54 px de alto, una cada 64: caben diez. Con casilla de 24 px si
+  la lista es de marcar. Lo hecho va en negativo y tachado.
+* **Aviso.** Una tarjeta centrada. Con borde doble si tapa una lista.
+* **Pie.** Un botón por tecla física, y debajo, con un punto, lo que hace
+  mantenerla. «PÁGINA 1 / 2» va bajo los dos botones que la cambian. Un botón
+  que no lleva a ninguna página pierde la sombra y se queda en punteado.
+* **Relieve.** Curvas de nivel punteadas detrás de las tarjetas, calculadas y
+  siempre iguales. No va detrás de lo que se lee seguido: páginas y preguntas.
+
+## Dónde se aparta de la maqueta, y por qué
+
+* **Hay una cuña en el margen izquierdo.** La maqueta no enseña el cursor
+  porque está pensada para tocarla, y el aparato no tiene táctil. No puede ser
+  una inversión, que ya significa «hecho», y tiene que ser estrecha: en este
+  cristal un refresco cuesta según el ANCHO de lo que cambia.
+* **El pie tiene cuatro botones y no dos.** Son las cuatro teclas de abajo, y
+  la pantalla es el único sitio donde pone qué hace cada una.
+* **Los textos pequeños van a 16 px y no a 10.** A 217 PPI, 10 px son 1,2 mm.
+* **Las versales, solo donde el nombre es una nota propia.** En la lista de
+  redes o en la de libros se respeta lo escrito: «MiCasa» y «MICASA» son dos
+  redes distintas.
+* **No hay grises.** Lo que la maqueta apaga en gris aquí se puntea.
+
+## Los tres recordatorios del inicio
+
+Salen los tres más próximos de los que están **sin hacer**, por este orden:
+
+1. los que están por venir, del más cercano al más lejano;
+2. los vencidos, del más reciente al más viejo, con la hora en negativo;
+3. los que no tienen hora.
+
+Los vencidos no van delante a propósito: tres cosas olvidadas hace un mes
+taparían para siempre la cita de esta tarde. El contador dice cuántos quedan en
+total, así que nada desaparece sin que se note. Si el reloj no es de fiar no se
+da nada por vencido y van todos por fecha. Es `n0_almacen_proximos()`.
