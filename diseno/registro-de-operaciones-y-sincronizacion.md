@@ -246,6 +246,16 @@ POST /v1/sync/ops     -> 401  {"code":"NET-01","message":"firma no válida o apa
 POST /v1/sync/events  -> 404
 ```
 
+**Actualización, 2026-12-22.** El aparato ya usa `/v1/sync/events`: por ahí sube las respuestas de
+los tests (`nucleo/repasos.c`). Va firmada igual que `/v1/sync/ops`. Mientras no se publique en el
+Funnel da 404, el aparato conserva las respuestas en la tarjeta y lo intenta en cada
+sincronización. Publicarla lo decide el dueño:
+
+```
+sudo tailscale funnel --bg --https=8443 \
+     --set-path=/v1/sync/events http://127.0.0.1:8080/v1/sync/events
+```
+
 **Lo que cuesta, que es el precio y conviene no disimularlo: el sincronizador queda alcanzable
 desde internet.** Lo que lo defiende es exactamente lo que dice §5.2 —el HMAC es el autenticador,
 el TLS es confidencialidad— y esa frase deja de ser teórica el día que alguien de fuera puede

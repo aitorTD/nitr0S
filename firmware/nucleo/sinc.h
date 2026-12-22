@@ -133,6 +133,11 @@ const char *n0_sinc_str(n0_sinc_res_t r);
 // Un ciclo: sube lo pendiente, baja lo que falte y lo fusiona.
 n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t *t);
 
+// Un lote de hechos que solo se añaden: las respuestas de los tests. `ops` son operaciones
+// enteras y tienen que caber en un sobre. No se fusiona nada; con N0_SINC_OK el servidor
+// las tiene, y repetir un lote no las duplica.
+n0_sinc_res_t n0_sinc_eventos(n0_sinc_t *s, const uint8_t *ops, size_t n, const n0_transporte_t *t);
+
 // --- El ciclo partido por el transporte --------------------------------------
 //
 // Para quien no pueda llamar a la red de forma síncrona, que es el caso del

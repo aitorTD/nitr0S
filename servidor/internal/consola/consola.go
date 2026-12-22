@@ -149,6 +149,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /noticias/crear", c.proteger(c.crearNoticia))
 	mux.HandleFunc("POST /noticias/editar", c.proteger(c.editarNoticia))
 	mux.HandleFunc("POST /noticias/borrar", c.proteger(c.borrarNoticias))
+	mux.HandleFunc("GET /resultados", c.proteger(c.resultados))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
@@ -934,6 +935,7 @@ var titulos = map[string]string{
 	"listas.html":        "Lista de la compra",
 	"conflictos.html":    "Conflictos",
 	"bancos.html":        "Bancos",
+	"resultados.html":    "Resultados",
 	"ajustes.html":       "Ajustes",
 	"recordatorios.html": "Recordatorios",
 	"noticias.html":      "Noticias",

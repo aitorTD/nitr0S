@@ -8,6 +8,11 @@
 
 ---
 
+> **Qué hay hecho (2026-12-22):** el registro y su subida, sin planificador. Cada repaso va dentro
+> de una operación de `opfmt` (que pone schema, autor, lamport y CRC) y los campos del
+> planificador viajan como «no se sabe». En la tarjeta está en `/nitr0s/datos/repasos.log`. Código:
+> `firmware/nucleo/repasos.c`, `esp32/nitr0s/main/repasos_sd.c`, `servidor/internal/repasos`.
+
 ## 0. Qué fija este documento y qué deja abierto a propósito
 
 **Fija:** la identidad de las preguntas, los campos exactos del evento de repaso, su codificación en la tarjeta, el comportamiento con el reloj no fiable, la forma del estado derivado, la interfaz del planificador, la aritmética con la que calcula y la prueba que respalda que sea reemplazable.

@@ -82,6 +82,10 @@ typedef struct {
     int16_t i;        // pregunta actual
     int16_t sel_op;   // opción marcada
     int16_t sel_aj;   // fila de los ajustes
+    uint32_t bank_id;
+    uint32_t desde_ms;  // cuándo salió la pregunta
+    int16_t anotadas;   // respuestas que se han guardado
+    int16_t perdidas;   // y las que no se pudo
     bool corregida;   // la de delante ya está contestada y se está viendo la solución
     int16_t n;        // preguntas de la sesión
     int16_t aciertos;
@@ -277,6 +281,8 @@ static void cargar_pregunta(n0_ctx_t *c) {
     if (c->sv->banco_bytes(c, e->bancos[e->sel_banco].hash, &datos, &n) != N0_OK) return;
     if (!datos) return;
     e->hay_p = n0_banco_pregunta(datos, n, e->cuales[e->i], &e->p);
+    e->bank_id = n0_banco_id(datos, n);
+    e->desde_ms = c->sv->ahora_ms ? c->sv->ahora_ms(c) : 0;
 }
 
 // --- El ciclo de vida de la app ----------------------------------------------
@@ -330,6 +336,7 @@ static void empezar_sesion(n0_ctx_t *c) {
     }
     e->vistas = v->hechas;
     e->corregida = false;
+    e->anotadas = e->perdidas = 0;
     e->vista = VISTA_SESION;
     e->i = 0;
     e->sel_op = 0;
@@ -338,6 +345,23 @@ static void empezar_sesion(n0_ctx_t *c) {
     memset(e->respuestas, -1, sizeof(e->respuestas));
     memset(e->buenas, -1, sizeof(e->buenas));
     cargar_pregunta(c);
+}
+
+// Sin solución en el banco no hay acierto ni fallo que apuntar.
+static void anotar(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    if (e->p.correcta < 0) return;
+    const n0_respuesta_t r = {
+        .question_id = e->p.question_id,
+        .bank_id = e->bank_id,
+        .tardo_ms = c->sv->ahora_ms ? c->sv->ahora_ms(c) - e->desde_ms : 0,
+        .elegida = (uint8_t)e->sel_op,
+        .acierto = e->sel_op == e->p.correcta,
+        .examen = g_gusto.examen,
+        .primera = e->anotadas == 0,
+    };
+    if (c->sv->test_respuesta && c->sv->test_respuesta(c, &r) == N0_OK) e->anotadas++;
+    else e->perdidas++;
 }
 
 static void siguiente(n0_ctx_t *c) {
@@ -465,6 +489,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 e->buenas[e->i] = e->p.correcta;
                 if (e->p.correcta >= 0) e->puntuan++;
                 if (e->p.correcta >= 0 && e->sel_op == e->p.correcta) e->aciertos++;
+                anotar(c);
                 if (g_gusto.examen) siguiente(c);
                 else e->corregida = true;
             }
@@ -635,6 +660,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             return N0_OK;
         }
         int16_t pr = n0_pregunta(v, p, e->p.enunciado, e->sel_op);
+        if (!g_gusto.examen) n0_pregunta_veredicto(v, pr, N0_MARCA_NINGUNA, "");
         for (int i = 0; i < e->p.n_opciones; i++)
             n0_fila(v, pr, e->p.opciones[i], NULL, N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
@@ -671,13 +697,11 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     const banco_t *bk = &e->bancos[e->sel_banco];
     snprintf(sub[2], sizeof(sub[2]), "%d de %d vistas", e->vistas, bk->preguntas);
     n0_fila(v, l, bk->nombre, sub[2], N0_MARCA_NINGUNA);
-    // LO QUE NO SE HACE TODAVÍA, DICHO. Esta fila ponía «se suben al
-    // sincronizar», y no se suben: el registro de repasos —los 24 campos de
-    // diseno/registro-de-repasos-y-planificador.md— no está escrito, así que
-    // de esta sesión no queda nada cuando se sale. Una pantalla que promete lo
-    // que no hace es peor que una que no lo menciona, porque quien la lee deja
-    // de comprobarlo.
-    n0_fila(v, l, "Repasos", "aún no se guardan", N0_MARCA_SIN_ENTREGAR);
+    // Que se guarden es lo normal y no se dice. Que no, sí.
+    if (e->perdidas) {
+        snprintf(sub[3], sizeof(sub[3]), "%d sin guardar", e->perdidas);
+        n0_fila(v, l, "Respuestas", sub[3], N0_MARCA_SIN_ENTREGAR);
+    }
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, fallos > 0 ? "Ver fallos" : "Otro banco");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");

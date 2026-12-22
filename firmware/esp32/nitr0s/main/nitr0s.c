@@ -35,6 +35,7 @@
 #include "patas.h"
 #include "contenido.h"
 #include "red.h"
+#include "repasos_sd.h"
 #include "reloj.h"
 #include "selector.h"
 #include "sueno.h"
@@ -515,6 +516,7 @@ static bool ciclo_de_sincronizacion(motivo_t motivo) {
         // vuelve a intentar en el ciclo siguiente sin que cueste nada, porque
         // lo que ya está en la cache no se vuelve a pedir.
         if (ok && !(prisa && prisa())) contenido_bajar_pendientes();
+        if (ok && !(prisa && prisa())) repasos_subir(&S.sinc, red_transporte(), prisa);
     }
     red_apagar();
     red_cortar_si(NULL);
@@ -896,6 +898,16 @@ static n0_err_t sv_banco_bytes(n0_ctx_t *c, const char *hash64, const char **dat
     *datos = b;
     if (n) *n = cuantos;
     return N0_OK;
+}
+
+static n0_err_t sv_test_respuesta(n0_ctx_t *c, const n0_respuesta_t *r) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    return repasos_anotar(r) ? N0_OK : N0_ERR_SIN_CAP;
+}
+
+static uint32_t sv_ahora_ms(n0_ctx_t *c) {
+    (void)c;
+    return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
 static n0_err_t sv_tests_gusto(n0_ctx_t *c, uint32_t *v, bool guardar) {
@@ -1399,6 +1411,7 @@ static bool pintar_portada(const char *rotulo, const char *antes) {
 }
 
 static void apagar_de_verdad(void) {
+    repasos_vaciar();
     ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
     // Apagar SÍ olvida dónde estabas. Encender es empezar, y quien enciende
     // espera la primera aplicación, no la que dejó ayer a medias.
@@ -1909,11 +1922,14 @@ void app_main(void) {
     S.sv.banco_bytes = sv_banco_bytes;
     S.sv.banco_por_que = sv_banco_por_que;
     S.sv.tests_gusto = sv_tests_gusto;
+    S.sv.test_respuesta = sv_test_respuesta;
+    S.sv.ahora_ms = sv_ahora_ms;
     // La cache de los bancos de preguntas, que también vive en la tarjeta.
     // Va DESPUÉS de montarla y aparte de los libros a propósito: son dos cosas
     // que usan la tarjeta y que fallan por separado, y juntarlas haría que
     // quedarse sin sitio para un banco apagase los libros.
     contenido_init();
+    repasos_init(S.device_id);
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);
@@ -2283,6 +2299,8 @@ void app_main(void) {
             vTaskDelay(pdMS_TO_TICKS(50));
             continue;
         }
+
+        repasos_vaciar();
 
         // YA NADIE LO ESTÁ USANDO: si se acaba de enchufar, o es por la mañana, ahora.
         if (!g_escribiendo && sincronizar_si_toca()) avisar_de_datos();

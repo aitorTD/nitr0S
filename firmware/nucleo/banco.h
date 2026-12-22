@@ -67,4 +67,7 @@ bool n0_banco_pregunta(const char *json, size_t n, int i, n0_banco_pregunta_t *o
 // El nombre del banco, por si hace falta sin mirar la entidad que lo apunta.
 bool n0_banco_nombre(const char *json, size_t n, char *out, size_t cap);
 
+// Su bank_id, o 0 si no lo trae.
+uint32_t n0_banco_id(const char *json, size_t n);
+
 #endif

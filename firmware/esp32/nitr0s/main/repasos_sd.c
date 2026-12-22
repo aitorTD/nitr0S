@@ -1,0 +1,171 @@
+// repasos_sd — ver repasos_sd.h.
+#include "repasos_sd.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "ajustes.h"
+#include "esp_log.h"
+#include "reloj.h"
+#include "tarjeta.h"
+
+static const char *ETQ = "repasos";
+
+#define DIR_DATOS TARJETA_RAIZ "/nitr0s/datos"
+#define FICHERO DIR_DATOS "/repasos.log"
+#define REG N0_REPASO_BYTES
+
+// EL NÚMERO DE CADA RESPUESTA NO SE REPITE NUNCA: el servidor tira en silencio lo que llegue
+// con uno ya visto. Con mirar el último de la tarjeta no basta —puede ser otra tarjeta, o
+// esta misma borrada—, así que en la NVS va un techo que se sube de RESERVA en RESERVA
+// ANTES de usar los números. En cada arranque se saltan unos cuantos y no pasa nada.
+#define RESERVA 64
+
+#define COLA 16
+static struct {
+    n0_respuesta_t r;
+    int64_t hora_s;
+} g_cola[COLA];
+static int g_n;
+
+static bool g_hay;
+static uint64_t g_aparato, g_siguiente, g_techo, g_sesion;
+
+static long cuantos(FILE *f) {
+    if (fseek(f, 0, SEEK_END) != 0) return 0;
+    return ftell(f) / REG;
+}
+
+static bool leer(FILE *f, long i, uint8_t *dst) {
+    return fseek(f, i * REG, SEEK_SET) == 0 && fread(dst, 1, REG, f) == REG;
+}
+
+// Lo que cabe en un sobre. Uno solo para escribir y para subir, que no coinciden.
+#define POR_LOTE ((N0_SINC_BUF - N0_SOBRE_CAB - N0_SHA256_LEN) / REG)
+static uint8_t g_lote[POR_LOTE * REG];
+_Static_assert(POR_LOTE >= COLA, "la cola entera tiene que caber en el lote");
+
+void repasos_init(uint64_t aparato) {
+    g_aparato = aparato;
+    g_hay = false;
+    if (!tarjeta_montada() || !aparato) return;
+    mkdir(TARJETA_RAIZ "/nitr0s", 0777);
+    mkdir(DIR_DATOS, 0777);
+    struct stat st;
+    if (stat(DIR_DATOS, &st) != 0) {
+        ESP_LOGE(ETQ, "no se pudo crear %s", DIR_DATOS);
+        return;
+    }
+    // Un corte a mitad de una escritura deja un trozo al final: fuera, o descolocaría todo
+    // lo que viniera detrás.
+    if (stat(FICHERO, &st) == 0 && st.st_size % REG != 0) {
+        ESP_LOGW(ETQ, "el último registro quedó a medias: se quita");
+        if (truncate(FICHERO, st.st_size - st.st_size % REG) != 0) {
+            ESP_LOGE(ETQ, "no se pudo: hoy no se apuntan respuestas");
+            return;
+        }
+    }
+    g_techo = g_siguiente = ajustes_repasos_techo();
+    if (g_siguiente == 0) g_techo = g_siguiente = 1;
+    // Y si lo que se borró fue la NVS, manda la tarjeta.
+    FILE *f = fopen(FICHERO, "rb");
+    if (f) {
+        uint8_t reg[REG];
+        for (long i = cuantos(f); i > 0; i--) {
+            uint64_t num = leer(f, i - 1, reg) ? n0_repaso_numero(reg, aparato) : 0;
+            if (num == 0) continue;
+            if (num >= g_siguiente) g_techo = g_siguiente = num + 1;
+            break;
+        }
+        fclose(f);
+    }
+    g_hay = true;
+}
+
+bool repasos_anotar(const n0_respuesta_t *r) {
+    if (!g_hay) return false;
+    if (g_n == COLA) repasos_vaciar();
+    if (g_n == COLA) return false;
+    g_cola[g_n].r = *r;
+    g_cola[g_n++].hora_s = reloj_fiable() ? reloj_ahora_s() : 0;
+    return true;
+}
+
+void repasos_vaciar(void) {
+    if (g_n == 0 || !g_hay) return;
+    if (g_siguiente + (uint64_t)g_n > g_techo) {
+        const uint64_t techo = g_siguiente + RESERVA;
+        if (!ajustes_fijar_repasos_techo(techo)) {
+            ESP_LOGE(ETQ, "no se pudo reservar numeración: siguen en cola");
+            return;
+        }
+        g_techo = techo;
+    }
+    FILE *f = fopen(FICHERO, "ab");
+    if (!f) {
+        ESP_LOGE(ETQ, "no se abre %s: %d respuesta(s) en cola", FICHERO, g_n);
+        return;
+    }
+    long antes = cuantos(f);
+    size_t n = 0;
+    for (int i = 0; i < g_n; i++) {
+        if (g_cola[i].r.primera || g_sesion == 0) g_sesion = g_siguiente;
+        n += n0_repaso_codificar(g_lote + n, sizeof(g_lote) - n, &g_cola[i].r, g_aparato, g_siguiente++,
+                                 g_sesion, g_cola[i].hora_s);
+    }
+    bool ok = fwrite(g_lote, 1, n, f) == n;
+    ok = fclose(f) == 0 && ok;
+    if (!ok) {
+        // Lo que entrara a medias se quita y se reintenta con números nuevos.
+        ESP_LOGE(ETQ, "no se pudo escribir: %d respuesta(s) en cola", g_n);
+        if (truncate(FICHERO, antes * REG) != 0) g_hay = false;
+        return;
+    }
+    ESP_LOGI(ETQ, "%d respuesta(s) guardadas, %ld en total", g_n, antes + g_n);
+    g_n = 0;
+}
+
+void repasos_subir(n0_sinc_t *s, const n0_transporte_t *t, bool (*prisa)(void)) {
+    repasos_vaciar();
+    if (!g_hay) return;
+    FILE *f = fopen(FICHERO, "rb");
+    if (!f) return;  // aún no se ha contestado nada
+    const uint64_t subido = ajustes_repasos_subido();
+    const long total = cuantos(f);
+    // Del final hacia atrás hasta el primero que ya tiene. Los números solo crecen, y lo
+    // normal es que falten unas pocas.
+    long i = total;
+    while (i > 0) {
+        uint8_t reg[REG];
+        if (!leer(f, i - 1, reg)) break;
+        uint64_t num = n0_repaso_numero(reg, g_aparato);
+        if (num != 0 && num <= subido) break;
+        i--;
+    }
+    int subidas = 0;
+    n0_sinc_res_t r = N0_SINC_OK;
+    while (i < total && r == N0_SINC_OK && !(prisa && prisa())) {
+        size_t n = 0;
+        uint64_t ultimo = 0;
+        for (; i < total && n + REG <= sizeof(g_lote); i++) {
+            if (!leer(f, i, g_lote + n)) break;
+            uint64_t num = n0_repaso_numero(g_lote + n, g_aparato);
+            if (num == 0) continue;  // roto o ajeno: ese no se manda
+            ultimo = num;
+            n += REG;
+        }
+        if (n == 0) break;
+        r = n0_sinc_eventos(s, g_lote, n, t);
+        if (r == N0_SINC_OK) {
+            ajustes_fijar_repasos_subido(ultimo);
+            subidas += (int)(n / REG);
+        }
+    }
+    fclose(f);
+    if (subidas) ESP_LOGI(ETQ, "%d respuesta(s) subidas", subidas);
+    if (r != N0_SINC_OK)
+        ESP_LOGW(ETQ, "quedan respuestas sin subir: %s (HTTP %d)%s", n0_sinc_str(r), s->ultimo_http,
+                 s->ultimo_http == 404 ? ". ¿Está publicada /v1/sync/events en el Funnel?" : "");
+}

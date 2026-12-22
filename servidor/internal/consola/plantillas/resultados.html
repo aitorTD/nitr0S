@@ -1,0 +1,45 @@
+{{template "cabeza" .}}
+{{if not .R.Todo.Total}}
+<div class="marco">
+  <header><span class="et cuadro">Resultados</span></header>
+  <div class="dentro"><p class="tenue" style="margin:0">Aún no ha llegado ninguna respuesta.
+    El aparato las sube al sincronizar.</p></div>
+</div>
+{{else}}
+<div class="marco">
+  <header>
+    <span class="et cuadro">Por banco</span>
+    <span class="et tenue">{{.R.Todo.Total}} respuestas · {{.R.Todo.Nota}}% bien{{if .R.Semana.Total}} · últimos 7 días: {{.R.Semana.Total}}, {{.R.Semana.Nota}}%{{end}}</span>
+  </header>
+  <table>
+    <thead><tr><th>Banco</th><th>Respuestas</th><th>Fallos</th><th>Bien</th></tr></thead>
+    <tbody>{{range .R.Bancos}}
+      <tr><td>{{.Nombre}}</td><td>{{.Total}}</td><td>{{.Mal}}</td><td>{{.Nota}}%</td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+
+{{if .R.Falladas}}
+<div class="marco">
+  <header><span class="et cuadro">Las que más fallas</span></header>
+  <table>
+    <thead><tr><th>Pregunta</th><th>Respuesta correcta</th><th>Fallos</th></tr></thead>
+    <tbody>{{range .R.Falladas}}
+      <tr><td>{{.Enunciado}}<br><span class="et tenue">{{.Banco}}</span></td><td>{{.Correcta}}</td><td>{{.Mal}} de {{.Total}}</td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
+
+<div class="marco">
+  <header><span class="et cuadro">Últimas sesiones</span></header>
+  <table>
+    <thead><tr><th>Cuándo</th><th>Banco</th><th>Modo examen</th><th>Aciertos</th><th>Nota</th></tr></thead>
+    <tbody>{{range .R.Sesiones}}
+      <tr><td class="tenue">{{if .Cuando.IsZero}}sin hora{{else}}{{.Cuando.Local.Format "02-01-2006 15:04"}}{{end}}</td>
+        <td>{{.Banco}}</td><td>{{if .Examen}}Sí{{else}}No{{end}}</td><td>{{.Bien}} de {{.Total}}</td><td>{{.Nota}}%</td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
+{{template "pie" .}}

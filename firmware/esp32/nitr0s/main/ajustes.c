@@ -185,14 +185,28 @@ bool ajustes_fijar_servidor(const char *url) {
     return fijar_cadena("url", url);
 }
 
-uint64_t ajustes_marca(void) {
+static uint64_t leer_u64(const char *clave) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return 0;
     uint64_t v = 0;
-    if (nvs_get_u64(h, "marca", &v) != ESP_OK) v = 0;
+    if (nvs_get_u64(h, clave, &v) != ESP_OK) v = 0;
     nvs_close(h);
     return v;
 }
+
+static bool fijar_u64(const char *clave, uint64_t v) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_u64(h, clave, v) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
+uint64_t ajustes_marca(void) { return leer_u64("marca"); }
+uint64_t ajustes_repasos_techo(void) { return leer_u64("rep_techo"); }
+bool ajustes_fijar_repasos_techo(uint64_t v) { return fijar_u64("rep_techo", v); }
+uint64_t ajustes_repasos_subido(void) { return leer_u64("rep_subido"); }
+bool ajustes_fijar_repasos_subido(uint64_t v) { return fijar_u64("rep_subido", v); }
 
 // LA CLAVE LLEVA NÚMERO, y hay que subirlo cada vez que cambie el SIGNIFICADO
 // de lo guardado. Un mapa es un montón de bytes, y cada byte es un n0_accion_t
@@ -259,13 +273,7 @@ bool ajustes_fijar_pomodoro(const void *b, size_t n) {
     return ok;
 }
 
-bool ajustes_fijar_marca(uint64_t bytes) {
-    nvs_handle_t h;
-    if (!con_nvs(true, &h)) return false;
-    bool ok = nvs_set_u64(h, "marca", bytes) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
-    return ok;
-}
+bool ajustes_fijar_marca(uint64_t bytes) { return fijar_u64("marca", bytes); }
 
 // --- El aprovisionamiento por consola ----------------------------------------
 

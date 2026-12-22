@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../nucleo/repasos.h"
 #include "../nucleo/sinc.h"
 
 const n0_transporte_t *transporte_http(const char *host, const char *puerto);
@@ -136,6 +137,19 @@ int sincronizar(const char *ruta_provision, const char *host, const char *puerto
         return 1;
     }
     printf("  el segundo ciclo no duplica nada: siguen %d entidades\n", al.fus.n);
+
+    // Las respuestas de los tests, dos veces: el reenvío se acepta y no duplica.
+    uint8_t rep[2 * N0_REPASO_BYTES];
+    size_t n_rep = 0;
+    for (uint64_t i = 1; i <= 2; i++) {
+        const n0_respuesta_t resp = {.question_id = i, .bank_id = 7, .acierto = i == 1};
+        n_rep += n0_repaso_codificar(rep + n_rep, sizeof(rep) - n_rep, &resp, device_id, i, 1, 0);
+    }
+    for (int i = 0; i < 2; i++) {
+        r = n0_sinc_eventos(&s, rep, n_rep, t);
+        printf("respuestas: %s (HTTP %d)\n", n0_sinc_str(r), s.ultimo_http);
+        if (r != N0_SINC_OK) return 1;
+    }
 
     // Y un sobre con una firma mala tiene que dar 401 con la hora dentro.
     n0_sinc_t malo;

@@ -310,3 +310,16 @@ bool n0_banco_nombre(const char *json, size_t n, char *out, size_t cap) {
         if (!come(&l, ',')) return false;
     }
 }
+
+uint32_t n0_banco_id(const char *json, size_t n) {
+    if (!json || n == 0) return 0;
+    lec_t l = {json, json + n};
+    if (!come(&l, '{')) return 0;
+    for (;;) {
+        char clave[32];
+        uint64_t v = 0;
+        if (!cadena(&l, clave, sizeof(clave), NULL) || !come(&l, ':')) return 0;
+        if (strcmp(clave, "bank_id") == 0) return entero(&l, &v) ? (uint32_t)v : 0;
+        if (!salta_valor(&l) || !come(&l, ',')) return 0;
+    }
+}

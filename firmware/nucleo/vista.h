@@ -229,7 +229,8 @@ int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *sec
 int16_t n0_kv(n0_vista_t *v, int16_t padre, const char *etiqueta, const char *valor);
 int16_t n0_texto(n0_vista_t *v, int16_t padre, const char *contenido, int16_t pagina, int16_t paginas);
 int16_t n0_pregunta(n0_vista_t *v, int16_t padre, const char *enunciado, int16_t sel);
-// Ya corregida: una banda con el visto (HECHO) o la cruz (MAL) y lo que ha pasado.
+// Ya corregida: una banda con el visto (HECHO) o la cruz (MAL) y lo que ha pasado. Con el
+// texto vacío se guarda su sitio sin pintarla: así la pregunta no se mueve al contestar.
 void n0_pregunta_veredicto(n0_vista_t *v, int16_t pregunta, n0_marca_t m, const char *texto);
 int16_t n0_vacio(n0_vista_t *v, int16_t padre, const char *que_falta, const char *que_hacer);
 int16_t n0_ocupado(n0_vista_t *v, int16_t padre, const char *haciendo, int16_t paso, int16_t total);

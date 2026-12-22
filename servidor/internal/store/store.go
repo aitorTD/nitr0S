@@ -537,3 +537,21 @@ func (d *DB) AckConflict(id int64) error {
 	_, err := d.sql.Exec(`UPDATE conflicts SET acknowledged=1 WHERE id=?`, id)
 	return err
 }
+
+// Eventos devuelve las cargas tal como se guardaron, por autor y en el orden en que pasaron.
+func (d *DB) Eventos() ([][]byte, error) {
+	rows, err := d.sql.Query(`SELECT payload FROM events ORDER BY author_id, lamport`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out [][]byte
+	for rows.Next() {
+		var b []byte
+		if err := rows.Scan(&b); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}

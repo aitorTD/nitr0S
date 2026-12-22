@@ -71,5 +71,9 @@ for t in "Pilas de" "Caf" "Leche entera"; do
 done
 [ "$FALTA" = 0 ] || { echo "FALLO: la subida del aparato no llegó a la consola"; exit 1; }
 
+$CURL -c "$TMP/ck" -b "$TMP/ck" "http://127.0.0.1:$PUERTO/resultados" | grep -q "2 respuestas · 50% bien" ||
+    { echo "FALLO: las respuestas de los tests no llegaron a la consola"; exit 1; }
+echo "   la consola muestra las respuestas de los tests"
+
 echo
 echo "camino completo correcto: consola -> servidor -> aparato -> servidor -> consola"

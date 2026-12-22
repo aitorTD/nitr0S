@@ -66,6 +66,12 @@ bool ajustes_fijar_wifi(const char *ssid, const char *clave);
 // Apagado quiere decir apagado del todo: no se sincroniza. Es el modo avión de
 // este aparato, y vale también para dejarlo semanas en un cajón sin que un
 // despertar accidental encienda la radio.
+// La numeración de las respuestas y hasta cuál tiene el servidor. Ver repasos_sd.c.
+uint64_t ajustes_repasos_techo(void);
+bool ajustes_fijar_repasos_techo(uint64_t v);
+uint64_t ajustes_repasos_subido(void);
+bool ajustes_fijar_repasos_subido(uint64_t v);
+
 // Cómo se quieren los tests: lo empaqueta y lo entiende apps/tests.c.
 bool ajustes_tests(uint32_t *v);
 bool ajustes_fijar_tests(uint32_t v);

@@ -25,7 +25,7 @@ echo "== el diagnóstico =="
 echo "  diagnostico.c"
 
 echo "== el firmware de nitr0S =="
-for f in nitr0s botones panel reloj bm8563 red sueno guardado ajustes consolapantalla selector energia tarjeta libroteca epub tapa; do
+for f in nitr0s botones panel reloj bm8563 red sueno guardado ajustes consolapantalla selector energia tarjeta libroteca epub tapa repasos_sd; do
     # shellcheck disable=SC2086
     "$CC" $FLAGS "$AQUI/nitr0s/main/$f.c"
     echo "  $f.c"

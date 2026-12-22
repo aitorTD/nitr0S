@@ -151,6 +151,17 @@ typedef enum {
     N0_WIFI_LISTO,
 } n0_wifi_estado_t;
 
+// Una respuesta de un test, tal como se guarda. Ver repasos.h.
+typedef struct {
+    uint64_t question_id;
+    uint32_t bank_id;
+    uint32_t tardo_ms;
+    uint8_t elegida;
+    bool acierto;
+    bool examen;
+    bool primera;  // empieza una sesión
+} n0_respuesta_t;
+
 typedef struct {
     uint8_t a, b;    // n0_tecla_t
     uint8_t accion;  // n0_accion_t, o N0_ACT__MAX para «ninguna»
@@ -448,6 +459,10 @@ typedef struct {
     // Cómo se quieren los tests, para la próxima vez: un número que solo entiende la app.
     // Leer da N0_ERR_NO_ENCONTRADO si nunca se ha elegido.
     n0_err_t (*tests_gusto)(n0_ctx_t *, uint32_t *v, bool guardar);
+    // Apuntar una respuesta para siempre. Con N0_OK está guardada o a punto: subirla no es
+    // cosa de la app. `ahora_ms` es un cronómetro, no una hora: solo sirve para restar.
+    n0_err_t (*test_respuesta)(n0_ctx_t *, const n0_respuesta_t *r);
+    uint32_t (*ahora_ms)(n0_ctx_t *);
 
     // --- El wifi -------------------------------------------------------
     //

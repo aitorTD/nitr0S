@@ -245,11 +245,11 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
 //
 // `reintentado` acota a UNO el reintento por contador perdido: ponerse al día
 // no puede convertirse en un bucle contra el servidor.
+static uint8_t pet[N0_SINC_BUF];
+static uint8_t resp[N0_SINC_BUF];
+
 static n0_sinc_res_t ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
                              const n0_transporte_t *t, bool reintentado) {
-    static uint8_t pet[N0_SINC_BUF];
-    static uint8_t resp[N0_SINC_BUF];
-
     size_t n_pet = n0_sinc_preparar(s, a, pet, sizeof(pet));
     if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;
 
@@ -268,4 +268,39 @@ static n0_sinc_res_t ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
 
 n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t *t) {
     return ciclo_r(s, a, t, false);
+}
+
+static n0_sinc_res_t eventos_r(n0_sinc_t *s, const uint8_t *ops, size_t n, const n0_transporte_t *t,
+                               bool reintentado) {
+    n0_sobre_t sob;
+    memset(&sob, 0, sizeof(sob));
+    sob.proto = N0_PROTO_VERSION;
+    sob.dataset = s->dataset;
+    sob.emisor = s->device_id;
+    sob.emisor_tipo = N0_AUTOR_APARATO;
+    sob.sobre_seq = ++s->sobre_seq;
+    sob.n_ops = contar(ops, n);
+    sob.confirmado_hasta = s->recibido_hasta;
+    size_t n_pet = n0_sobre_empaquetar(pet, sizeof(pet), &sob, ops, n, s->secreto, s->n_secreto);
+    if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;
+    size_t n_resp = 0;
+    int http = 0;
+    if (t->post(t->ctx, "/v1/sync/events", pet, n_pet, resp, sizeof(resp), &n_resp, &http) != 0)
+        return N0_SINC_SIN_RED;
+    s->ultimo_http = http;
+    if (http == 401) return N0_SINC_NO_AUTORIZADO;
+    if (http == 409) {
+        int64_t visto = leer_num((const char *)resp, n_resp, "\"last_envelope_seq\":");
+        if (visto > 0 && (uint64_t)visto >= s->sobre_seq) s->sobre_seq = (uint64_t)visto;
+        return reintentado ? N0_SINC_RECHAZADO : eventos_r(s, ops, n, t, true);
+    }
+    if (http != 200) return N0_SINC_RECHAZADO;
+    // Un 200 de otro que no sea el servidor —un portal de wifi— no confirma nada.
+    if (leer_num((const char *)resp, n_resp, "\"accepted\":") != (int64_t)sob.n_ops)
+        return N0_SINC_RESPUESTA_MALA;
+    return N0_SINC_OK;
+}
+
+n0_sinc_res_t n0_sinc_eventos(n0_sinc_t *s, const uint8_t *ops, size_t n, const n0_transporte_t *t) {
+    return eventos_r(s, ops, n, t, false);
 }

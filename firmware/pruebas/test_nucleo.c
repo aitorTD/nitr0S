@@ -9,6 +9,7 @@
 #include "../nucleo/panel.h"
 #include "../sim/muestras.h"
 #include "../nucleo/arbitro.h"
+#include "../nucleo/repasos.h"
 #include "../nucleo/sinc.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
@@ -2698,7 +2699,7 @@ static void test_test_entra_por_dos_puertas(void) {
     accion_de_prueba(&l, N0_ACT_DERECHA);  // moverse no se lleva la solución
     pintar_la_de_arriba(&l);
     pc = nodo_de(N0_NODO_PREGUNTA, 0);
-    COMPRUEBA(pc && pc->b, "una tecla de moverse ha pasado de pregunta");
+    COMPRUEBA(pc && pc->b && pc->b[0], "una tecla de moverse ha pasado de pregunta");
     accion_de_prueba(&l, N0_ACT_ELEGIR);  // siguiente
     accion_de_prueba(&l, N0_ACT_ELEGIR);  // mal
     pintar_la_de_arriba(&l);
@@ -2735,13 +2736,104 @@ static n0_err_t hora_97(n0_ctx_t *c, n0_tablero_hora_t *out) {
     return N0_OK;
 }
 
+static n0_respuesta_t g_resp[128];
+static int g_n_resp;
+static bool g_resp_llena;
+static n0_err_t respuesta_p(n0_ctx_t *c, const n0_respuesta_t *r) {
+    (void)c;
+    if (g_resp_llena || g_n_resp == 128) return N0_ERR_SIN_CAP;
+    g_resp[g_n_resp++] = *r;
+    return N0_OK;
+}
+
+static void test_repaso_codificado(void) {
+    // Los mismos bytes que lee servidor/internal/repasos en su prueba.
+    static const n0_respuesta_t R[3] = {
+        {.question_id = 1001, .bank_id = 7, .tardo_ms = 4200, .elegida = 1, .acierto = true},
+        {.question_id = 1002, .bank_id = 7, .tardo_ms = 99999, .elegida = 1},
+        {.question_id = 1002, .bank_id = 7, .elegida = 1, .examen = true},
+    };
+    uint8_t b[3 * N0_REPASO_BYTES], leido[sizeof(b) + 1];
+    size_t n = 0;
+    for (int i = 0; i < 3; i++)
+        n += n0_repaso_codificar(b + n, sizeof(b) - n, &R[i], 0xD0, 5u + (uint64_t)i,
+                                 i < 2 ? 5 : 7, i < 2 ? 1764300000 + i : 0);
+    COMPRUEBA(n == sizeof(b), "ocupan %zu y no %zu", n, sizeof(b));
+    if (getenv("ESCRIBIR_REPASOS")) {
+        FILE *w = fopen("pruebas/datos/repasos.bin", "wb");
+        if (w) { fwrite(b, 1, n, w); fclose(w); }
+    }
+    FILE *f = fopen("pruebas/datos/repasos.bin", "rb");
+    size_t k = f ? fread(leido, 1, sizeof(leido), f) : 0;
+    if (f) fclose(f);
+    COMPRUEBA(k == n && !memcmp(b, leido, n), "no son los bytes de pruebas/datos/repasos.bin");
+    COMPRUEBA(n0_repaso_codificar(b, N0_REPASO_BYTES - 1, &R[0], 0xD0, 1, 1, 0) == 0, "no cabe y escribe");
+
+    static n0_op_t op;
+    const uint8_t *segundo = leido + N0_REPASO_BYTES;
+    COMPRUEBA(n0_op_decodificar(segundo, N0_REPASO_BYTES, &op, &k) == N0_DEC_OK && op.lamport == 6 &&
+              n0_repaso_numero(segundo, 0xD0) == 6, "el número no es el de la operación");
+    COMPRUEBA(n0_repaso_numero(segundo, 0xD1) == 0, "da por propio el de otro aparato");
+    leido[N0_REPASO_BYTES + 70] ^= 1;
+    COMPRUEBA(n0_repaso_numero(segundo, 0xD0) == 0, "da por bueno uno roto");
+}
+
+static struct {
+    int http, n;
+    const char *cuerpo;
+    uint64_t seq[4];
+} g_ev;
+static int post_ev(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n, uint8_t *resp,
+                   size_t cap, size_t *n_resp, int *http) {
+    (void)ctx; (void)cap;
+    COMPRUEBA(!strcmp(ruta, "/v1/sync/events"), "va a %s", ruta);
+    n0_sobre_t s;
+    const uint8_t *ops;
+    size_t k;
+    COMPRUEBA(n0_sobre_desempaquetar(cuerpo, n, &s, &ops, &k, (const uint8_t *)"clave", 5) == N0_SOBRE_OK &&
+              s.n_ops == 3 && k == 3 * N0_REPASO_BYTES, "el sobre no lleva los tres");
+    if (g_ev.n < 4) g_ev.seq[g_ev.n] = s.sobre_seq;
+    // El contador perdido se arregla solo a la segunda.
+    const bool conflicto = g_ev.http == 409 && g_ev.n > 0;
+    g_ev.n++;
+    *http = conflicto ? 200 : g_ev.http;
+    const char *c = conflicto ? "{\"accepted\":3,\"new\":3}" : g_ev.cuerpo;
+    *n_resp = strlen(c);
+    memcpy(resp, c, *n_resp);
+    return 0;
+}
+
+static void test_subir_repasos(void) {
+    uint8_t b[3 * N0_REPASO_BYTES];
+    const n0_respuesta_t r = {.question_id = 1};
+    for (size_t i = 0; i < 3; i++)
+        n0_repaso_codificar(b + i * N0_REPASO_BYTES, N0_REPASO_BYTES, &r, 0xD0, i + 1, 1, 0);
+    static const struct { int http; const char *cuerpo; n0_sinc_res_t sale; int veces; } C[] = {
+        {200, "{\"accepted\":3,\"new\":0}", N0_SINC_OK, 1},
+        {200, "<html>Acepta las condiciones</html>", N0_SINC_RESPUESTA_MALA, 1},
+        {404, "", N0_SINC_RECHAZADO, 1},
+        {401, "{}", N0_SINC_NO_AUTORIZADO, 1},
+        {409, "{\"last_envelope_seq\":500}", N0_SINC_OK, 2},
+    };
+    const n0_transporte_t t = {.post = post_ev};
+    for (size_t i = 0; i < sizeof(C) / sizeof(C[0]); i++) {
+        n0_sinc_t s;
+        n0_sinc_init(&s, 0xD0, 1, (const uint8_t *)"clave", 5);
+        g_ev.http = C[i].http; g_ev.cuerpo = C[i].cuerpo; g_ev.n = 0;
+        n0_sinc_res_t sale = n0_sinc_eventos(&s, b, sizeof(b), &t);
+        COMPRUEBA(sale == C[i].sale && g_ev.n == C[i].veces, "con HTTP %d: %s, %d viajes",
+                  C[i].http, n0_sinc_str(sale), g_ev.n);
+        if (C[i].http == 409) COMPRUEBA(g_ev.seq[1] == 501, "reintenta con %d", (int)g_ev.seq[1]);
+    }
+}
+
 static void test_un_banco_grande_sale_entero(void) {
     static uint8_t log[4096], valores[4096];
     static n0_almacen_t al;
     n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
     n0_almacen_activar(&al);
     poner_banco(&al, "Grande", "tai", "cccc444444444444444444444444444444444444444444444444444444444444");
-    size_t w = (size_t)snprintf(g_banco97, sizeof(g_banco97), "{\"nombre\":\"G\",\"preguntas\":[");
+    size_t w = (size_t)snprintf(g_banco97, sizeof(g_banco97), "{\"bank_id\":44,\"nombre\":\"G\",\"preguntas\":[");
     // Buena la «b»; las múltiplos de diez, sin solución.
     for (int i = 0; i < 97; i++)
         w += (size_t)snprintf(g_banco97 + w, sizeof(g_banco97) - w,
@@ -2753,6 +2845,7 @@ static void test_un_banco_grande_sale_entero(void) {
     sv.banco_bytes = banco97;
     sv.tablero_hora = hora_97;
     sv.tests_gusto = gusto_p;
+    sv.test_respuesta = respuesta_p;
     g_gusto_p = 20;
     static n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, NULL);
@@ -2780,6 +2873,8 @@ static void test_un_banco_grande_sale_entero(void) {
         accion_de_prueba(&l, N0_ACT_ELEGIR);
         accion_de_prueba(&l, N0_ACT_ELEGIR);  // empezar
         int n = 0, fallos = 0, puntuan = 0, puestas[20];
+        g_n_resp = 0;
+        g_resp_llena = sesion == 4;
         for (;; n++) {
             pintar_la_de_arriba(&l);
             const n0_nodo_t *p = nodo_de(N0_NODO_PREGUNTA, 0);
@@ -2797,6 +2892,23 @@ static void test_un_banco_grande_sale_entero(void) {
             accion_de_prueba(&l, N0_ACT_ELEGIR);
         }
         COMPRUEBA(n == 20, "la sesión %d ha sido de %d preguntas", sesion, n);
+        // Se guarda una por pregunta con solución, y si no se puede se dice.
+        const n0_nodo_t *falta = fila_con_texto(n0_ultima_vista(), "Respuestas");
+        if (g_resp_llena) {
+            char pone[24];
+            snprintf(pone, sizeof(pone), "%d sin guardar", puntuan);
+            COMPRUEBA(falta && !strcmp(falta->b, pone), "no avisa: %s", falta ? falta->b : "nada");
+        } else {
+            COMPRUEBA(!falta && g_n_resp == puntuan, "guardadas %d de %d", g_n_resp, puntuan);
+        }
+        for (int k = 0, j = 0; k < n && j < g_n_resp; k++) {
+            if (!(puestas[k] % 10)) continue;
+            const n0_respuesta_t *r = &g_resp[j];
+            COMPRUEBA((int)r->question_id == puestas[k] && r->bank_id == 44 && r->examen &&
+                      r->primera == (j == 0) && r->acierto == !(k % 3) && r->elegida == !(k % 3),
+                      "la respuesta %d no es la que se dio", j);
+            j++;
+        }
         char nota[8];
         snprintf(nota, sizeof(nota), "%d%%", 100 * (puntuan - fallos) / puntuan);
         const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Nota");
@@ -4497,6 +4609,8 @@ int main(void) {
     test_lo_que_se_reescribe_no_llena_nada();
     test_los_registros_no_se_llenan();
     test_letra_de_leer_alineada();
+    test_repaso_codificado();
+    test_subir_repasos();
     test_un_banco_grande_sale_entero();
     test_test_entra_por_dos_puertas();
     test_una_lista_pinta_su_rotulo();

@@ -1958,7 +1958,7 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     const int16_t at = (int16_t)(ancho - SOMBRA - m->sangria_marca - 10);
     const n0_fuente_t *f = m->f_cuerpo;
     int16_t opciones = 0, enun = 0;
-    if (n->b) {
+    if (n->b && n->b[0]) {
         const n0_rect_t banda = {m->margen_x, (int16_t)(y0 + 2), ancho, ALTO_VEREDICTO - 8};
         n0_rect_lleno(l, banda, N0_TINTA);
         const int16_t cx = (int16_t)(banda.x + 8), cy = (int16_t)(banda.y + (banda.h - CASILLA) / 2);
@@ -1967,6 +1967,8 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         const int16_t tx = n->marca == N0_MARCA_NINGUNA ? cx : (int16_t)(cx + CASILLA + 10);
         n0_texto_pintar(l, m->f_cuerpo, tx,
                         (int16_t)(banda.y + (banda.h + n0_texto_subida(m->f_cuerpo, "X")) / 2), n->b, N0_PAPEL);
+    }
+    if (n->b) {
         y0 = (int16_t)(y0 + ALTO_VEREDICTO);
         alto = (int16_t)(alto - ALTO_VEREDICTO);
     }
