@@ -66,7 +66,7 @@ static time_t g_ultima_sinc;
 
 static n0_err_t sync_forzar_real(n0_ctx_t *c) {
     if (!(c->capacidades & N0_CAP_SYNC_FORCE)) return N0_ERR_SIN_CAP;
-    if (!n0_arbitro_puede_sincronizar(&SIS.arb)) {
+    if (!n0_arbitro_bateria_da(&SIS.arb)) {
         printf("    el árbitro deniega la radio (batería %d%%, fallos %u)\n",
                SIS.arb.bateria_pct, SIS.cont.fallos_sinc_seguidos);
         return N0_ERR_ESTADO;

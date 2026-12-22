@@ -42,6 +42,18 @@ bool ajustes_init(void);
 bool ajustes_identidad(uint64_t *device_id, uint8_t *secreto, size_t cap, size_t *n);
 bool ajustes_fijar_identidad(uint64_t device_id, const uint8_t *secreto, size_t n);
 
+// LAS REDES QUE RECUERDA: la de casa, la del teléfono y dos más. Se prueban por orden, la
+// más antigua primero. `ajustes_fijar_wifi` añade, o cambia la clave de una que ya está;
+// con todas ocupadas se pierde la última. Las claves salen de aquí para el driver y para
+// nadie más: quien las pida borra su copia.
+#define AJUSTES_REDES 4
+typedef struct {
+    char ssid[AJUSTES_MAX_SSID + 1];
+    char clave[AJUSTES_MAX_CLAVE + 1];  // vacía: red abierta
+} ajustes_red_t;
+int ajustes_redes(ajustes_red_t out[AJUSTES_REDES]);
+
+// La primera de ellas.
 bool ajustes_wifi(char *ssid, size_t ssid_cap, char *clave, size_t clave_cap);
 bool ajustes_fijar_wifi(const char *ssid, const char *clave);
 

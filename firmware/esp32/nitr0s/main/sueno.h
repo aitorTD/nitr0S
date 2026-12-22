@@ -23,13 +23,19 @@ n0_contabilidad_t *sueno_contabilidad(void);
 // dormir? El árbitro lo necesita para no contar un despertar como un arranque.
 n0_causa_t sueno_causa(void);
 
+// Tras un despertar por carga: ¿la había?
+void sueno_carga_resultado(bool de_verdad);
+
 // ¿Venimos de un reinicio que NO fue ni corriente ni sueño? Un cuelgue, un
 // pánico o un perro guardián. El brief lo quiere registrado, no escondido.
 bool sueno_fue_fallo(void);
 
 // Ejecuta la decisión del árbitro. En sueño profundo NO VUELVE: el aparato
 // reinicia al despertar, y lo que había en RAM se perdió a propósito.
-void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d);
+//
+// `despertar_s`: dentro de cuánto hay que despertar solo, o -1 si no hay para qué. También
+// despierta si se enchufa el cargador.
+void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d, int64_t despertar_s);
 
 // Una cabezada: sueño LIGERO de como mucho `ms`. Vuelve con la RAM intacta en
 // cuanto se pulsa algo o se cumple el plazo. No cierra la contabilidad ni pinta:

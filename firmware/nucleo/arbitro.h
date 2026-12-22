@@ -128,6 +128,7 @@ typedef struct {
     n0_contabilidad_t *cont;  // en memoria RTC
     uint64_t (*ahora_us)(void);
     int bateria_pct;
+    bool cargando;
     // Quién dejó caducar un cerrojo en este despertar. Soltar un cerrojo es
     // buen comportamiento; dejarlo caducar es que alguien no lo devolvió, y es
     // justo a quien hay que culpar de un sueño forzado aunque para entonces el
@@ -187,10 +188,10 @@ n0_decision_t n0_arbitro_evaluar(n0_arbitro_t *a);
 // Ejecuta la decisión y cierra la contabilidad del despertar.
 void n0_arbitro_dormir(n0_arbitro_t *a, n0_decision_t d);
 
-// ¿Se puede sincronizar? Por debajo del suelo de batería, no: hay que reservar
-// para pintar una pantalla y dormir.
-bool n0_arbitro_puede_sincronizar(const n0_arbitro_t *a);
+// ¿Da la batería para encender la radio? Cuántas veces se intenta lo decide la agenda. Hubo
+// aquí una racha: al quinto fallo se dejaba de sincronizar, y como solo la borraba un
+// acierto, los dos botones se quedaban sin efecto hasta gastar la batería.
+bool n0_arbitro_bateria_da(const n0_arbitro_t *a);
 void n0_arbitro_sinc_resultado(n0_arbitro_t *a, bool ok);
-uint32_t n0_arbitro_espera_ms(const n0_arbitro_t *a);
 
 #endif

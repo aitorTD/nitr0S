@@ -7,7 +7,7 @@
 #define WIFI_AUTH_WPA2_PSK 3
 typedef struct { int nada; } wifi_init_config_t;
 typedef struct { int rssi, authmode, rssi_5g_adjustment; } wifi_scan_threshold_t;
-typedef struct { uint8_t ssid[32], password[64]; wifi_scan_threshold_t threshold; } wifi_sta_config_t;
+typedef struct { uint8_t ssid[32], password[64]; wifi_scan_threshold_t threshold; uint8_t channel; int sae_pwe_h2e; } wifi_sta_config_t;
 typedef union { wifi_sta_config_t sta; } wifi_config_t;
 esp_err_t esp_wifi_init(const wifi_init_config_t*);
 esp_err_t esp_wifi_set_mode(int);
@@ -23,8 +23,9 @@ esp_err_t esp_wifi_disconnect(void);
 // una cabecera de mentira que miente sobre un tipo esconde justo el fallo que
 // tenía que enseñar.
 #define WIFI_AUTH_OPEN 0
-typedef struct { int show_hidden; } wifi_scan_config_t;
-typedef struct { uint8_t ssid[33]; int8_t rssi; int authmode; } wifi_ap_record_t;
+#define WPA3_SAE_PWE_BOTH 3
+typedef struct { uint8_t *ssid; int show_hidden; } wifi_scan_config_t;
+typedef struct { uint8_t ssid[33]; int8_t rssi; int authmode; uint8_t primary; } wifi_ap_record_t;
 esp_err_t esp_wifi_scan_start(const wifi_scan_config_t*, int bloqueante);
 esp_err_t esp_wifi_scan_get_ap_num(uint16_t*);
 esp_err_t esp_wifi_scan_get_ap_records(uint16_t*, wifi_ap_record_t*);

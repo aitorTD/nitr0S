@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../nucleo/agenda.h"
 #include "../nucleo/arbitro.h"
 
 static int fallos = 0;
@@ -134,32 +135,82 @@ static void test_suelo_de_bateria_y_espera(void) {
     n0_arbitro_despertar(&a, N0_DESPERTAR_TEMPORIZADOR);
 
     a.bateria_pct = 50;
-    COMPRUEBA(n0_arbitro_puede_sincronizar(&a), "con batería de sobra, se sincroniza");
+    COMPRUEBA(n0_arbitro_bateria_da(&a), "con batería de sobra, se sincroniza");
     a.bateria_pct = 15;
-    COMPRUEBA(!n0_arbitro_puede_sincronizar(&a),
+    COMPRUEBA(!n0_arbitro_bateria_da(&a),
               "por debajo del suelo no se enciende la radio: hay que reservar para "
               "pintar una pantalla y dormir");
 
     // Cargando el suelo baja: el riesgo de quedarse sin batería es otro.
     n0_arbitro_despertar(&a, N0_DESPERTAR_CARGA);
-    COMPRUEBA(n0_arbitro_puede_sincronizar(&a), "cargando, el suelo baja");
+    COMPRUEBA(n0_arbitro_bateria_da(&a), "cargando, el suelo baja");
 
     a.bateria_pct = 100;
     n0_arbitro_despertar(&a, N0_DESPERTAR_TEMPORIZADOR);
     for (int i = 0; i < N0_FALLOS_ANTES_DE_ESPERA; i++) n0_arbitro_sinc_resultado(&a, false);
-    COMPRUEBA(!n0_arbitro_puede_sincronizar(&a),
-              "al quinto fallo seguido se para, no se reintenta otra vez");
-    COMPRUEBA(n0_arbitro_espera_ms(&a) > 0, "y hay espera creciente");
-
-    uint32_t antes = n0_arbitro_espera_ms(&a);
-    n0_arbitro_sinc_resultado(&a, false);
-    COMPRUEBA(n0_arbitro_espera_ms(&a) > antes, "la espera crece");
-    for (int i = 0; i < 40; i++) n0_arbitro_sinc_resultado(&a, false);
-    COMPRUEBA(n0_arbitro_espera_ms(&a) <= 3600000u, "pero está acotada a una hora");
-
+    COMPRUEBA(n0_arbitro_bateria_da(&a), "una racha de fallos no deja sin sincronizar para siempre");
+    COMPRUEBA(c.fallos_sinc_seguidos == N0_FALLOS_ANTES_DE_ESPERA, "pero se cuenta");
     n0_arbitro_sinc_resultado(&a, true);
-    COMPRUEBA(n0_arbitro_espera_ms(&a) == 0, "un éxito borra la racha");
-    COMPRUEBA(n0_arbitro_puede_sincronizar(&a), "y se vuelve a sincronizar");
+    COMPRUEBA(c.fallos_sinc_seguidos == 0, "un éxito borra la racha");
+}
+
+// --- La agenda ----------------------------------------------------------------
+
+static void test_agenda(void) {
+    const int32_t H = 3600, DESF = 3600;
+    const int64_t dia = 20000ll * 86400 - DESF;  // medianoche de pared
+    n0_agenda_t a;
+    memset(&a, 0, sizeof(a));
+    int64_t ultima = dia - 5 * H;
+
+    // Una semana con red, mirando cada minuto: una al día y a las siete.
+    int veces = 0;
+    for (int64_t t = dia; t < dia + 7 * 86400; t += 60) {
+        COMPRUEBA(n0_agenda_faltan_s(&a, t, DESF, ultima) <= 86400, "nunca más de un día");
+        if (!n0_agenda_toca(&a, t, DESF, ultima)) continue;
+        COMPRUEBA((t - dia) % 86400 == 7 * H, "a las siete en punto");
+        n0_agenda_hecho(&a, t, DESF);
+        ultima = t;
+        veces++;
+    }
+    COMPRUEBA(veces == 7, "siete días, %d veces", veces);
+
+    // Sin red: tres intentos en el día, separados, y el despertador salta al día siguiente.
+    int64_t d8 = dia + 7 * 86400, antes = 0;
+    veces = 0;
+    for (int64_t t = d8; t < d8 + 86400; t += 60) {
+        if (!n0_agenda_toca(&a, t, DESF, ultima)) continue;
+        COMPRUEBA(!antes || t - antes >= N0_MANANA_REINTENTO_S, "separados");
+        n0_agenda_hecho(&a, t, DESF);
+        antes = t;
+        veces++;
+    }
+    COMPRUEBA(veces == N0_MANANA_INTENTOS, "tres intentos y no %d", veces);
+    COMPRUEBA(n0_agenda_faltan_s(&a, d8 + 12 * H, DESF, ultima) == 19 * H, "hasta mañana a las siete");
+
+    // Sincronizar a mano a las ocho ya vale por la de la mañana; a las seis, no.
+    int64_t d9 = d8 + 86400;
+    COMPRUEBA(!n0_agenda_toca(&a, d9 + 9 * H, DESF, d9 + 8 * H), "ya se hizo a mano");
+    n0_agenda_hecho(&a, d9 + 6 * H, DESF);
+    COMPRUEBA(n0_agenda_toca(&a, d9 + 7 * H, DESF, d9 + 6 * H), "la de las seis no es la de la mañana");
+
+    // El cargador: una vez al enchufar, y no por seguir enchufado.
+    memset(&a, 0, sizeof(a));
+    int64_t t = d9 + 20 * H;
+    n0_agenda_hecho(&a, t - H, DESF);
+    n0_agenda_carga(&a, true);
+    COMPRUEBA(n0_agenda_toca(&a, t, DESF, t - H), "al enchufar");
+    COMPRUEBA(n0_agenda_toca(&a, 0, DESF, 0), "y sin hora también");
+    n0_agenda_hecho(&a, t, DESF);
+    n0_agenda_carga(&a, true);
+    COMPRUEBA(!n0_agenda_toca(&a, t + 5 * H - 60 * 60, DESF, t), "no se repite enchufado");
+    n0_agenda_carga(&a, false);
+    n0_agenda_carga(&a, true);
+    COMPRUEBA(!n0_agenda_toca(&a, t + 60, DESF, t), "ni con un cargador que entra y sale");
+    COMPRUEBA(n0_agenda_toca(&a, t + N0_CARGA_HUECO_S, DESF, t), "pasado el cuarto de hora, sí");
+    n0_agenda_carga(&a, false);
+    COMPRUEBA(!n0_agenda_toca(&a, t + N0_CARGA_HUECO_S, DESF, t), "y al desenchufar se olvida");
+    COMPRUEBA(n0_agenda_faltan_s(&a, 0, DESF, 0) == -1, "sin hora no hay despertador");
 }
 
 // --- El techo de inactividad y el absoluto -----------------------------------
@@ -390,6 +441,7 @@ int main(void) {
     test_soltar_por_dueno();
     test_movimiento_racionado();
     test_suelo_de_bateria_y_espera();
+    test_agenda();
     test_exhaustiva();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;

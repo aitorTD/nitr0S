@@ -178,6 +178,105 @@ bool red_init(void) {
 
 bool red_conectada(void) { return g_encendida; }
 
+static bool g_habia;
+static bool (*g_prisa)(void);
+
+bool red_habia(void) { return g_habia; }
+void red_cortar_si(bool (*prisa)(void)) { g_prisa = prisa; }
+static bool hay_prisa(void) { return g_prisa && g_prisa(); }
+
+// Arriba y SIN entrar en ningún sitio: con g_conectando en false, el manejador de
+// WIFI_EVENT_STA_START no llama a esp_wifi_connect().
+static bool radio_arriba(void) {
+    g_conectando = false;
+    if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK || esp_wifi_start() != ESP_OK) return false;
+    g_encendida = true;
+    return true;
+}
+
+// En qué canal se oye mejor cada una de las conocidas; 0, la que no está.
+static bool mirar_canales(const ajustes_red_t *redes, int n, uint8_t *canal) {
+    int8_t mejor[AJUSTES_REDES];
+    // Dos vueltas como mucho. La segunda pregunta por su nombre a la primera de la lista:
+    // así salen las ocultas, y la que justo no se había oído.
+    for (int vuelta = 0; vuelta < 2; vuelta++) {
+        uint8_t nombre[AJUSTES_MAX_SSID + 1];
+        memcpy(nombre, redes[0].ssid, sizeof(nombre));
+        wifi_scan_config_t sc = {0};
+        if (vuelta) {
+            sc.ssid = nombre;
+            sc.show_hidden = true;
+        }
+        if (esp_wifi_scan_start(&sc, true) != ESP_OK) return false;
+        uint16_t hay = 0;
+        esp_wifi_scan_get_ap_num(&hay);
+        if (hay > 40) hay = 40;
+        wifi_ap_record_t *recs = hay ? calloc(hay, sizeof(*recs)) : NULL;
+        if (recs && esp_wifi_scan_get_ap_records(&hay, recs) != ESP_OK) hay = 0;
+        if (!recs) esp_wifi_clear_ap_list();
+        bool alguna = false;
+        for (uint16_t k = 0; recs && k < hay; k++)
+            for (int i = 0; i < n; i++) {
+                if (strcmp((const char *)recs[k].ssid, redes[i].ssid) != 0) continue;
+                if (canal[i] && recs[k].rssi <= mejor[i]) continue;
+                canal[i] = recs[k].primary;
+                mejor[i] = recs[k].rssi;
+                alguna = true;
+            }
+        free(recs);
+        if (alguna || hay_prisa()) break;
+    }
+    return true;
+}
+
+// Entrar en una red con la radio ya arriba. `canal` 0 es «no sé cuál».
+static bool entrar(const char *ssid, const char *clave, uint8_t canal) {
+    // Lo que quedara del intento anterior.
+    g_conectando = false;
+    esp_wifi_disconnect();
+
+    // NO con snprintf: estos campos NO son cadenas con cero al final, son
+    // arrays de 32 y 64 bytes exactos. Un SSID de 32 caracteres es legal y
+    // snprintf lo cortaría a 31 para meter el cero, con lo que el aparato no
+    // encontraría esa red y el fallo parecería del router.
+    wifi_config_t wc = {0};
+    size_t n_ssid = strlen(ssid);
+    if (n_ssid > sizeof(wc.sta.ssid)) n_ssid = sizeof(wc.sta.ssid);
+    memcpy(wc.sta.ssid, ssid, n_ssid);
+    size_t n_clave = strlen(clave);
+    if (n_clave > sizeof(wc.sta.password)) n_clave = sizeof(wc.sta.password);
+    memcpy(wc.sta.password, clave, n_clave);
+    // El suelo de seguridad. Con contraseña se exige WPA2, que es lo que
+    // impide que una red abierta con el mismo nombre se haga pasar por la de
+    // casa. Sin contraseña se pide OPEN explícitamente: dejar el suelo en WPA2
+    // en una red abierta hace que no se conecte nunca y el fallo parece del
+    // router.
+    wc.sta.threshold.authmode = n_clave ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    // Los iPhone ofrecen WPA3 además de WPA2, y hay que saber las dos formas.
+    wc.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+    wc.sta.channel = canal;
+    bool puesta = esp_wifi_set_config(WIFI_IF_STA, &wc) == ESP_OK;
+    // La contraseña sale de la pila en cuanto está en la configuración del driver.
+    memset(&wc, 0, sizeof(wc));
+    if (!puesta) return false;
+
+    g_intentos = 0;
+    xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO);
+    g_conectando = true;
+    if (esp_wifi_connect() != ESP_OK) return false;
+    // A trozos, para poder dejarlo si alguien pulsa algo.
+    for (int ms = 0; ms < RED_ESPERA_MS; ms += 100) {
+        EventBits_t b = xEventGroupWaitBits(g_ev, BIT_IP | BIT_FALLO, pdFALSE, pdFALSE,
+                                            pdMS_TO_TICKS(100));
+        if (b & BIT_IP) {
+            g_con_ip = true;
+            return true;
+        }
+        if ((b & BIT_FALLO) || hay_prisa()) break;
+    }
+    return false;
+}
+
 bool red_encender(void) {
     // EL INTERRUPTOR DE LA PANTALLA DE WIFI, y se mira lo primero. Apagado
     // quiere decir apagado: ni para sincronizar. Quien lo apagó lo apagó
@@ -192,45 +291,25 @@ bool red_encender(void) {
     // vuelve a subir con la configuración puesta.
     if (g_encendida) red_apagar();
 
-    char ssid[AJUSTES_MAX_SSID + 1] = {0};
-    char clave[AJUSTES_MAX_CLAVE + 1] = {0};
-    if (!ajustes_wifi(ssid, sizeof(ssid), clave, sizeof(clave))) {
+    g_habia = false;
+    ajustes_red_t redes[AJUSTES_REDES];
+    int n = ajustes_redes(redes);
+    if (n == 0) {
         ESP_LOGE(ETQ, "no hay credenciales de red en NVS");
         return false;
     }
-
-    // NO con snprintf: estos campos NO son cadenas con cero al final, son
-    // arrays de 32 y 64 bytes exactos. Un SSID de 32 caracteres es legal y
-    // snprintf lo cortaría a 31 para meter el cero, con lo que el aparato no
-    // encontraría esa red y el fallo parecería del router.
-    wifi_config_t wc = {0};
-    size_t n_ssid = strlen(ssid);
-    if (n_ssid > sizeof(wc.sta.ssid)) n_ssid = sizeof(wc.sta.ssid);
-    memcpy(wc.sta.ssid, ssid, n_ssid);
-    size_t n_clave = strlen(clave);
-    if (n_clave > sizeof(wc.sta.password)) n_clave = sizeof(wc.sta.password);
-    memcpy(wc.sta.password, clave, n_clave);
-    // Anidado: wifi_sta_config_t lleva un wifi_scan_threshold_t, no un campo
-    // suelto. Sin esto el aparato se conectaría a una red abierta con el mismo
-    // nombre, que es el ataque de toda la vida.
-    wc.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
-    // La contraseña se borra de la pila en cuanto está en la configuración.
-    memset(clave, 0, sizeof(clave));
-
-    g_intentos = 0;
-    g_conectando = true;
-    xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO);
-    if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
-    if (esp_wifi_set_config(WIFI_IF_STA, &wc) != ESP_OK) return false;
-    memset(&wc, 0, sizeof(wc));
-    if (esp_wifi_start() != ESP_OK) return false;
-    g_encendida = true;
-
-    EventBits_t b = xEventGroupWaitBits(g_ev, BIT_IP | BIT_FALLO, pdFALSE, pdFALSE,
-                                       pdMS_TO_TICKS(RED_ESPERA_MS));
-    if (b & BIT_IP) {
-        g_con_ip = true;
-        ESP_LOGI(ETQ, "conectado a %s", ssid);
+    uint8_t canal[AJUSTES_REDES] = {0};
+    bool entro = false;
+    if (radio_arriba() && mirar_canales(redes, n, canal)) {
+        for (int i = 0; i < n && !entro && !hay_prisa(); i++) {
+            if (!canal[i]) continue;
+            g_habia = true;
+            entro = entrar(redes[i].ssid, redes[i].clave, canal[i]);
+            if (entro) ESP_LOGI(ETQ, "conectado a %s", redes[i].ssid);
+        }
+    }
+    memset(redes, 0, sizeof(redes));
+    if (entro) {
         decir_dns();
         // LA HORA, AHORA QUE HAY INTERNET. Cuatro segundos de tope y no falla
         // nada si no contesta. Va antes de la sincronización a propósito: si la
@@ -240,7 +319,7 @@ bool red_encender(void) {
         reloj_poner_en_hora_por_red();
         return true;
     }
-    ESP_LOGW(ETQ, "sin IP tras %d ms", RED_ESPERA_MS);
+    ESP_LOGW(ETQ, "%s", g_habia ? "no se pudo entrar en ninguna red" : "ninguna red conocida a la vista");
     red_apagar();
     return false;
 }
@@ -270,18 +349,14 @@ static uint8_t barras(int8_t rssi) {
     return 1;
 }
 
-// La red que el aparato tiene apuntada, para marcarla en la lista. Se lee una
-// vez por exploración y no una por red: son treinta lecturas de NVS en un
-// bloque de pisos y el dato es el mismo las treinta veces.
-static void marcar_la_apuntada(void) {
-    char ssid[AJUSTES_MAX_SSID + 1] = {0};
-    char clave[AJUSTES_MAX_CLAVE + 1] = {0};
-    if (!ajustes_wifi(ssid, sizeof(ssid), clave, sizeof(clave))) return;
-    // La contraseña se ha leído porque ajustes_wifi las da juntas, y se borra
-    // aquí mismo: en esta función no pinta nada.
-    memset(clave, 0, sizeof(clave));
+// Las que el aparato ya conoce, para marcarlas en la lista.
+static void marcar_las_apuntadas(void) {
+    ajustes_red_t r[AJUSTES_REDES];
+    int n = ajustes_redes(r);
     for (int i = 0; i < g_n_halladas; i++)
-        if (strcmp(g_halladas[i].ssid, ssid) == 0) g_halladas[i].guardada = true;
+        for (int k = 0; k < n; k++)
+            if (strcmp(g_halladas[i].ssid, r[k].ssid) == 0) g_halladas[i].guardada = true;
+    memset(r, 0, sizeof(r));  // traen las claves, que aquí no pintan nada
 }
 
 int red_explorar(void) {
@@ -291,12 +366,7 @@ int red_explorar(void) {
 
     bool ya_estaba = g_encendida;
     if (!ya_estaba) {
-        // Arriba SIN conectar: g_conectando se queda en false, así que el
-        // manejador de WIFI_EVENT_STA_START no llama a esp_wifi_connect().
-        g_conectando = false;
-        if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return -1;
-        if (esp_wifi_start() != ESP_OK) return -1;
-        g_encendida = true;
+        if (!radio_arriba()) return -1;
     }
 
     wifi_scan_config_t sc = {0};
@@ -356,7 +426,7 @@ int red_explorar(void) {
         }
         g_halladas[j + 1] = t;
     }
-    marcar_la_apuntada();
+    marcar_las_apuntadas();
 
     if (!ya_estaba) red_apagar();
     ESP_LOGI(ETQ, "%d red(es) a la vista", g_n_halladas);
@@ -377,45 +447,9 @@ bool red_conectar_a(const char *ssid, const char *clave) {
     if (!g_init && !red_init()) return false;
     red_apagar();  // se empieza de cero: puede venir de estar mirando
 
-    wifi_config_t wc = {0};
-    // Igual que en red_encender: estos campos NO llevan cero al final, así que
-    // nada de snprintf. Un SSID de 32 caracteres es legal.
-    size_t n_ssid = strlen(ssid);
-    if (n_ssid > sizeof(wc.sta.ssid)) n_ssid = sizeof(wc.sta.ssid);
-    memcpy(wc.sta.ssid, ssid, n_ssid);
-    bool abierta = (clave == NULL || clave[0] == 0);
-    if (!abierta) {
-        size_t n_clave = strlen(clave);
-        if (n_clave > sizeof(wc.sta.password)) n_clave = sizeof(wc.sta.password);
-        memcpy(wc.sta.password, clave, n_clave);
-    }
-    // El suelo de seguridad. Con contraseña se exige WPA2, que es lo que
-    // impide que una red abierta con el mismo nombre se haga pasar por la de
-    // casa. Sin contraseña se pide OPEN explícitamente: dejar el suelo en WPA2
-    // en una red abierta hace que no se conecte nunca y el fallo parece del
-    // router.
-    wc.sta.threshold.authmode = abierta ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
-
-    g_intentos = 0;
-    g_conectando = true;
-    xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO);
-    bool arrancada = esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK &&
-                     esp_wifi_set_config(WIFI_IF_STA, &wc) == ESP_OK &&
-                     esp_wifi_start() == ESP_OK;
-    // La contraseña sale de la pila en cuanto está en la configuración del
-    // driver, pase lo que pase con el arranque.
-    memset(&wc, 0, sizeof(wc));
-    if (!arrancada) {
-        g_conectando = false;
-        return false;
-    }
-    g_encendida = true;
-
-    EventBits_t b = xEventGroupWaitBits(g_ev, BIT_IP | BIT_FALLO, pdFALSE, pdFALSE,
-                                        pdMS_TO_TICKS(RED_ESPERA_MS));
-    bool entro = (b & BIT_IP) != 0;
+    const bool abierta = (clave == NULL || clave[0] == 0);
+    bool entro = radio_arriba() && entrar(ssid, abierta ? "" : clave, 0);
     if (entro) {
-        g_con_ip = true;
         // APUNTADA. Hasta aquí era un intento; a partir de aquí es la red del
         // aparato, y la contraseña vive en la NVS, que no se monta en ningún
         // ordenador cuando se enchufa el cable (ver ajustes.h).

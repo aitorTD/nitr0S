@@ -200,13 +200,9 @@ void n0_arbitro_dormir(n0_arbitro_t *a, n0_decision_t d) {
     a->estado = (d == N0_DORMIR_LIGERO) ? N0_ENERGIA_LIGERO : N0_ENERGIA_PROFUNDO;
 }
 
-bool n0_arbitro_puede_sincronizar(const n0_arbitro_t *a) {
-    // Por debajo del suelo no se enciende la radio: hay que reservar para
-    // pintar una pantalla y dormir. Cargando, el suelo baja.
-    int suelo = (a->causa_actual == N0_DESPERTAR_CARGA) ? SUELO_BATERIA_CARGANDO_PCT
-                                                        : SUELO_BATERIA_PCT;
-    if (a->bateria_pct < suelo) return false;
-    return a->cont == NULL || a->cont->fallos_sinc_seguidos < N0_FALLOS_ANTES_DE_ESPERA;
+bool n0_arbitro_bateria_da(const n0_arbitro_t *a) {
+    const bool carga = a->cargando || a->causa_actual == N0_DESPERTAR_CARGA;
+    return a->bateria_pct >= (carga ? SUELO_BATERIA_CARGANDO_PCT : SUELO_BATERIA_PCT);
 }
 
 void n0_arbitro_sinc_resultado(n0_arbitro_t *a, bool ok) {
@@ -216,14 +212,4 @@ void n0_arbitro_sinc_resultado(n0_arbitro_t *a, bool ok) {
     } else if (a->cont->fallos_sinc_seguidos < 0xFFFFFFFFu) {
         a->cont->fallos_sinc_seguidos++;
     }
-}
-
-uint32_t n0_arbitro_espera_ms(const n0_arbitro_t *a) {
-    // Espera creciente a partir del quinto fallo, acotada a una hora: otro
-    // reintento inmediato solo gasta batería.
-    if (!a->cont || a->cont->fallos_sinc_seguidos < N0_FALLOS_ANTES_DE_ESPERA) return 0;
-    uint32_t extra = a->cont->fallos_sinc_seguidos - N0_FALLOS_ANTES_DE_ESPERA;
-    if (extra > 10) extra = 10;
-    uint32_t ms = 60000u << (extra > 5 ? 5 : extra);
-    return ms > 3600000u ? 3600000u : ms;
 }

@@ -1,9 +1,12 @@
 #pragma once
 #include <stdint.h>
+#include "driver/gpio.h"
 #include "esp_err.h"
 typedef enum { ESP_SLEEP_WAKEUP_UNDEFINED=0, ESP_SLEEP_WAKEUP_ALL=1, ESP_SLEEP_WAKEUP_TIMER=4,
+               ESP_SLEEP_WAKEUP_EXT0=2,
                ESP_SLEEP_WAKEUP_EXT1=6, ESP_SLEEP_WAKEUP_GPIO=7 } esp_sleep_source_t;
 typedef enum { ESP_EXT1_WAKEUP_ANY_LOW = 0, ESP_EXT1_WAKEUP_ANY_HIGH = 1 } esp_sleep_ext1_wakeup_mode_t;
+esp_err_t esp_sleep_enable_ext0_wakeup(gpio_num_t, int nivel);
 esp_err_t esp_sleep_enable_timer_wakeup(uint64_t);
 esp_err_t esp_sleep_enable_ext1_wakeup_io(uint64_t, esp_sleep_ext1_wakeup_mode_t);
 esp_sleep_source_t esp_sleep_get_wakeup_cause(void);

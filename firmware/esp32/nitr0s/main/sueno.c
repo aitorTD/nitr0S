@@ -52,8 +52,10 @@ n0_contabilidad_t *sueno_contabilidad(void) {
 }
 
 n0_causa_t sueno_causa(void) {
+    rtc_gpio_deinit(PATA_CARGA);  // la dejó en manos del RTC el despertar por carga
     switch (esp_sleep_get_wakeup_cause()) {
         case ESP_SLEEP_WAKEUP_TIMER: return N0_DESPERTAR_TEMPORIZADOR;
+        case ESP_SLEEP_WAKEUP_EXT0: return N0_DESPERTAR_CARGA;
         case ESP_SLEEP_WAKEUP_EXT1:
         case ESP_SLEEP_WAKEUP_GPIO: return N0_DESPERTAR_BOTON;
         default: break;
@@ -168,7 +170,23 @@ static bool armar_botones(void) {
     return true;
 }
 
-void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
+// Despertares por carga en los que no había carga, seguidos. A la tercera se deja de armar:
+// una pata que baila sería el aparato arrancando toda la noche.
+static RTC_DATA_ATTR uint8_t g_carga_falsa;
+
+void sueno_carga_resultado(bool de_verdad) {
+    g_carga_falsa = de_verdad ? 0 : (uint8_t)(g_carga_falsa + 1);
+}
+
+// Que enchufarlo despierte. Va por EXT0 porque EXT1 mira las teclas, y las teclas son
+// «alguna baja» y esto es «esta alta». Si ya está alta no se arma: despertaría en el acto.
+static void armar_carga(void) {
+    if (g_carga_falsa >= 3 || gpio_get_level(PATA_CARGA) != 0) return;
+    if (esp_sleep_enable_ext0_wakeup(PATA_CARGA, 1) != ESP_OK)
+        ESP_LOGW(ETQ, "no se pudo armar el despertar por carga");
+}
+
+void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d, int64_t despertar_s) {
     // La contabilidad se cierra ANTES de dormir, no después: después no hay
     // después.
     n0_arbitro_dormir(a, d);
@@ -181,7 +199,6 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
 
     if (d == N0_SEGUIR) return;
 
-    uint32_t espera = n0_arbitro_espera_ms(a);
     ESP_LOGI(ETQ, "%s, %u ms despierto, %u forzados, culpable «%s»",
              n0_decision_str(d), (unsigned)g_cont.ms_despierto_total,
              (unsigned)g_cont.suenos_forzados,
@@ -190,7 +207,11 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d) {
     // Lo que dejara armado una cabezada no vale aquí.
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     bool hay_teclas = armar_botones();
-    if (espera > 0) esp_sleep_enable_timer_wakeup((uint64_t)espera * 1000u);
+    if (d != N0_DORMIR_LIGERO) armar_carga();
+    // Un minuto de propina: el oscilador del sueño se adelanta o se atrasa, y llegar antes
+    // de hora es despertar para nada.
+    uint64_t espera = despertar_s >= 0 ? ((uint64_t)despertar_s + 60) * 1000u : 0;
+    if (espera > 0) esp_sleep_enable_timer_wakeup(espera * 1000u);
 
     // Sin ninguna tecla que despierte, el sueño profundo deja de ser dormir y
     // pasa a ser apagarse sin avisar. Se degrada a ligero con un plazo corto:

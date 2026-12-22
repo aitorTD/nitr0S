@@ -284,6 +284,8 @@ static void acuse_seleccion(n0_lienzo_t *l, const n0_maqueta_t *m, n0_rect_t fil
     n0_rect_lleno(l, (n0_rect_t){x, fila.y, N0_ANCHO_CUNA, fila.h}, N0_TINTA);
 }
 
+static n0_rect_t g_radio;
+
 // La batería: el número, el rayo si está cargando y la pila. La misma en el
 // tablero y en la cabecera de las apps. Se alinea por la DERECHA, contra
 // `x_der`, y devuelve dónde empieza lo que ha pintado.
@@ -345,7 +347,29 @@ static int16_t pila(n0_lienzo_t *l, const n0_fuente_t *fp, int16_t x_der, int16_
             n0_rect_lleno(l, (n0_rect_t){(int16_t)(caja.x + 3 + k * 6),
                                          (int16_t)(caja.y + 3), 4, 8}, N0_TINTA);
     }
-    return (int16_t)(x_der - pilas_w - 6 - hueco_rayo - aw);
+    const int16_t x_izq = (int16_t)(x_der - pilas_w - 6 - hueco_rayo - aw);
+    // El sitio del wifi, justo al lado y a múltiplo de ocho: es una ventana del panel.
+    g_radio = (n0_rect_t){(int16_t)((x_izq - 6 - N0_RADIO_ANCHO) & ~7), (int16_t)(base - 15),
+                          N0_RADIO_ANCHO, 16};
+    return x_izq;
+}
+
+bool n0_radio_sitio(n0_rect_t *r) {
+    *r = g_radio;
+    return g_radio.w > 0 && g_radio.y >= 0;
+}
+
+void n0_radio_pintar(n0_lienzo_t *l, n0_rect_t r, bool encendida) {
+    n0_rect_lleno(l, r, N0_PAPEL);
+    if (!encendida) return;
+    // Un punto y dos arcos, en el ángulo recto que mira hacia arriba.
+    const int cx = r.x + r.w / 2, cy = r.y + 14;
+    for (int dy = 0; dy <= 12; dy++)
+        for (int dx = -dy; dx <= dy; dx++) {
+            const int d2 = dx * dx + dy * dy;
+            if (d2 <= 6 || (d2 >= 26 && d2 <= 56) || (d2 >= 100 && d2 <= 156))
+                n0_punto(l, (int16_t)(cx + dx), (int16_t)(cy - dy), N0_TINTA);
+        }
 }
 
 // LA CABECERA: franja blanca a sangre, el título en versales con su cuadradito,
@@ -363,14 +387,14 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, 
     int16_t cy = (int16_t)(y0 + (alto - GRUESO) / 2);
 
     int16_t base = (int16_t)(cy + n0_texto_subida(f, "X") / 2);
-    int16_t x_pila = pila(l, f_valor(m), (int16_t)(l->ancho - m->margen_x), (int16_t)(cy + 7), p);
+    pila(l, f_valor(m), (int16_t)(l->ancho - m->margen_x), (int16_t)(cy + 7), p);
 
     int16_t x = m->margen_x;
     n0_rect_lleno(l, (n0_rect_t){x, (int16_t)(cy - 5), 10, 10}, N0_TINTA);
     x = (int16_t)(x + 18);
     char titulo[96];
     n0_mayusculas(titulo, (int)sizeof(titulo), p->a);
-    n0_texto_pintar_ancho(l, f, x, base, titulo, (int16_t)(x_pila - 12 - x), N0_TINTA);
+    n0_texto_pintar_ancho(l, f, x, base, titulo, (int16_t)(g_radio.x - 4 - x), N0_TINTA);
 }
 
 // Busca la etiqueta que la pantalla ha declarado para una acción, o NULL si
@@ -1968,6 +1992,7 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
 }
 
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
+    g_radio = (n0_rect_t){0, 0, 0, 0};
     n0_vista_err_t e = n0_vista_validar(v);
     if (e != N0_VISTA_OK) return e;
 

@@ -32,7 +32,16 @@
 bool red_init(void);
 
 // Enciende la radio y espera IP. Devuelve false si no la hubo.
+//
+// Mira qué redes hay en el aire y entra en la primera que conozca. Si no hay ninguna, se
+// sabe en dos o tres segundos y no en doce.
 bool red_encender(void);
+
+// ¿Había alguna conocida a la vista la última vez? «No estoy en casa» no es un fallo.
+bool red_habia(void);
+
+// Quien pueda tener prisa: mientras se espera a la red se le pregunta, y con un sí se deja.
+void red_cortar_si(bool (*prisa)(void));
 
 // Apaga la radio del todo. Se llama SIEMPRE que se terminó, también cuando
 // falló: dejarla encendida tras un fallo es el caso que más batería se come.

@@ -87,25 +87,62 @@ static bool fijar_cadena(const char *clave, const char *valor) {
     return ok;
 }
 
+int ajustes_redes(ajustes_red_t out[AJUSTES_REDES]) {
+    memset(out, 0, AJUSTES_REDES * sizeof(*out));
+    nvs_handle_t h;
+    if (!con_nvs(false, &h)) return 0;
+    size_t largo = AJUSTES_REDES * sizeof(*out);
+    bool ok = nvs_get_blob(h, "redes", out, &largo) == ESP_OK && largo == AJUSTES_REDES * sizeof(*out);
+    if (!ok) {
+        // De cuando solo se guardaba una.
+        memset(out, 0, AJUSTES_REDES * sizeof(*out));
+        largo = sizeof(out[0].ssid);
+        if (nvs_get_str(h, "ssid", out[0].ssid, &largo) != ESP_OK) out[0].ssid[0] = 0;
+        largo = sizeof(out[0].clave);
+        if (nvs_get_str(h, "clave", out[0].clave, &largo) != ESP_OK) out[0].clave[0] = 0;
+    }
+    nvs_close(h);
+    int n = 0;
+    while (n < AJUSTES_REDES && out[n].ssid[0]) {
+        out[n].ssid[sizeof(out[n].ssid) - 1] = 0;
+        out[n].clave[sizeof(out[n].clave) - 1] = 0;
+        n++;
+    }
+    return n;
+}
+
 bool ajustes_wifi(char *ssid, size_t ssid_cap, char *clave, size_t clave_cap) {
     if (!ssid || !clave) return false;
-    return leer_cadena("ssid", ssid, ssid_cap) && leer_cadena("clave", clave, clave_cap);
+    ajustes_red_t r[AJUSTES_REDES];
+    int n = ajustes_redes(r);
+    if (n > 0) {
+        snprintf(ssid, ssid_cap, "%s", r[0].ssid);
+        snprintf(clave, clave_cap, "%s", r[0].clave);
+    }
+    memset(r, 0, sizeof(r));
+    return n > 0;
 }
 
 bool ajustes_fijar_wifi(const char *ssid, const char *clave) {
     if (!ssid || !clave || !*ssid) return false;
-    // Se registra el SSID, que es público —va en el aire en cada baliza— y
-    // NUNCA la contraseña.
-    if (!fijar_cadena("ssid", ssid) || !fijar_cadena("clave", clave)) return false;
-    ESP_LOGI(ETQ, "red guardada: %s", ssid);
-    return true;
+    ajustes_red_t r[AJUSTES_REDES];
+    int n = ajustes_redes(r), i = 0;
+    while (i < n && strcmp(r[i].ssid, ssid) != 0) i++;
+    if (i == AJUSTES_REDES) i--;  // llena: se pierde la última
+    snprintf(r[i].ssid, sizeof(r[i].ssid), "%s", ssid);
+    snprintf(r[i].clave, sizeof(r[i].clave), "%s", clave);
+    nvs_handle_t h;
+    bool ok = con_nvs(true, &h);
+    if (ok) {
+        ok = nvs_set_blob(h, "redes", r, sizeof(r)) == ESP_OK && nvs_commit(h) == ESP_OK;
+        nvs_close(h);
+    }
+    memset(r, 0, sizeof(r));
+    if (ok) ESP_LOGI(ETQ, "red guardada: %s", ssid);
+    return ok;
 }
 
-// La clave es u8 y no un bool porque NVS no tiene booleanos, y 0 no puede
-// significar «no hay nada guardado»: en una clave que no existe nvs_get_u8
-// falla y aquí se contesta que sí. Lo contrario —arrancar con la radio
-// apagada porque nadie la ha encendido nunca— dejaría sin red a cualquier
-// aparato recién flasheado, y sin forma de saber por qué.
+// --- El interruptor del wifi -------------------------------------------------
 bool ajustes_wifi_permitido(void) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return true;
@@ -337,14 +374,12 @@ void ajustes_decir(void) {
     // Se borra en cuanto se ha contado su tamaño; no se mira su contenido.
     memset(secreto, 0, sizeof(secreto));
 
-    char ssid[AJUSTES_MAX_SSID + 1], clave[AJUSTES_MAX_CLAVE + 1];
-    if (ajustes_wifi(ssid, sizeof(ssid), clave, sizeof(clave))) {
-        ESP_LOGI(ETQ, "wifi: SSID «%s» (%u caracteres), clave de %u caracteres", ssid,
-                 (unsigned)strlen(ssid), (unsigned)strlen(clave));
-    } else {
-        ESP_LOGW(ETQ, "wifi: NO hay credenciales");
-    }
-    memset(clave, 0, sizeof(clave));
+    // De la clave no se dice nada, ni su longitud.
+    ajustes_red_t redes[AJUSTES_REDES];
+    int n_redes = ajustes_redes(redes);
+    for (int i = 0; i < n_redes; i++) ESP_LOGI(ETQ, "wifi %d: «%s»", i + 1, redes[i].ssid);
+    if (n_redes == 0) ESP_LOGW(ETQ, "wifi: NO hay credenciales");
+    memset(redes, 0, sizeof(redes));
 
     char url[AJUSTES_MAX_URL];
     if (ajustes_servidor(url, sizeof(url))) {
@@ -365,6 +400,7 @@ bool ajustes_olvidar(bool wifi, bool url, bool identidad) {
     // fallo: olvidar lo que ya no existe es el resultado que se pedía.
     esp_err_t a = wifi ? nvs_erase_key(h, "ssid") : ESP_OK;
     esp_err_t b = wifi ? nvs_erase_key(h, "clave") : ESP_OK;
+    esp_err_t g = wifi ? nvs_erase_key(h, "redes") : ESP_OK;
     esp_err_t c = url ? nvs_erase_key(h, "url") : ESP_OK;
     esp_err_t d = identidad ? nvs_erase_key(h, "dev_id") : ESP_OK;
     esp_err_t e = identidad ? nvs_erase_key(h, "secreto") : ESP_OK;
@@ -372,7 +408,7 @@ bool ajustes_olvidar(bool wifi, bool url, bool identidad) {
     // nuevo el servidor no ha visto nada de este aparato, así que dejarla
     // puesta haría que el primer ciclo se saltara todo lo ya escrito.
     esp_err_t f = identidad ? nvs_erase_key(h, "marca") : ESP_OK;
-    esp_err_t errs[] = {a, b, c, d, e, f};
+    esp_err_t errs[] = {a, b, c, d, e, f, g};
     bool mal = false;
     for (size_t i = 0; i < sizeof(errs) / sizeof(errs[0]); i++)
         if (errs[i] != ESP_OK && errs[i] != ESP_ERR_NVS_NOT_FOUND) mal = true;
