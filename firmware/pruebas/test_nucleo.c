@@ -2191,6 +2191,15 @@ static n0_err_t banco_bytes_de_prueba(n0_ctx_t *c, const char *hash64, const cha
     return N0_OK;
 }
 
+static uint32_t g_gusto_p;
+static n0_err_t gusto_p(n0_ctx_t *c, uint32_t *v, bool guardar) {
+    (void)c;
+    if (guardar) g_gusto_p = *v;
+    else *v = g_gusto_p;
+    return guardar || g_gusto_p ? N0_OK : N0_ERR_NO_ENCONTRADO;
+}
+
+static const n0_nodo_t *nodo_de(n0_nodo_tipo_t t, int cual);
 static void accion_de_prueba(n0_lanzador_t *l, n0_accion_t a) {
     n0_evento_t ev = {N0_EV_ACCION, (uint8_t)a, 0, 0};
     n0_evento(l, &ev);
@@ -2589,6 +2598,8 @@ static void test_test_entra_por_dos_puertas(void) {
     static n0_servicios_t sv;
     sv = N0_SERVICIOS_ALMACEN;
     sv.banco_bytes = banco_bytes_de_prueba;
+    sv.tests_gusto = gusto_p;
+    g_gusto_p = 20;  // veinte, sin modo examen
     n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, NULL);
     n0_registrar_apps(&l);
@@ -2655,7 +2666,15 @@ static void test_test_entra_por_dos_puertas(void) {
     COMPRUEBA(fila_con_texto(v, "Constitucion") == NULL,
               "Test Psicología esta ensenando los bancos de TAI");
 
+    accion_de_prueba(&l, N0_ACT_ELEGIR);  // cuántas y cómo
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *cuantas = fila_con_texto(n0_ultima_vista(), "Preguntas");
+    COMPRUEBA(cuantas && !strcmp(cuantas->b, "todas (2)"), "dice «%s»", cuantas ? cuantas->b : "?");
+    accion_de_prueba(&l, N0_ACT_ATRAS);  // la corta vuelve a los bancos, no sale
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Aprendizaje") != NULL, "atrás no vuelve a los bancos");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);  // empezar
     pintar_la_de_arriba(&l);
     v = n0_ultima_vista();
     const n0_nodo_t *pregunta = NULL;
@@ -2669,9 +2688,27 @@ static void test_test_entra_por_dos_puertas(void) {
     COMPRUEBA(fila_con_texto(v, "Once") != NULL, "falta una opcion del banco");
 
     // Se contesta bien la primera (la «b», indice 1) y mal la segunda.
+    // Sin modo examen, cada una se corrige al contestarla.
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *pc = nodo_de(N0_NODO_PREGUNTA, 0), *op = fila_con_texto(n0_ultima_vista(), "Diez");
+    COMPRUEBA(pc && pc->marca == N0_MARCA_HECHO && pc->b, "un acierto lleva el visto");
+    COMPRUEBA(op && op->marca == N0_MARCA_HECHO, "y la buena también");
+    accion_de_prueba(&l, N0_ACT_DERECHA);  // moverse no se lleva la solución
+    pintar_la_de_arriba(&l);
+    pc = nodo_de(N0_NODO_PREGUNTA, 0);
+    COMPRUEBA(pc && pc->b, "una tecla de moverse ha pasado de pregunta");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);  // siguiente
+    accion_de_prueba(&l, N0_ACT_ELEGIR);  // mal
+    pintar_la_de_arriba(&l);
+    pc = nodo_de(N0_NODO_PREGUNTA, 0);
+    COMPRUEBA(pc && pc->marca == N0_MARCA_MAL, "un fallo lleva la cruz");
+    op = fila_con_texto(n0_ultima_vista(), "32");
+    COMPRUEBA(op && op->marca == N0_MARCA_MAL, "la elegida, con la cruz");
+    op = fila_con_texto(n0_ultima_vista(), "128");
+    COMPRUEBA(op && op->marca == N0_MARCA_HECHO && op->b && !strcmp(op->b, "La correcta"), "y se dice la buena");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);  // a la nota
     pintar_la_de_arriba(&l);
     v = n0_ultima_vista();
     const n0_nodo_t *nota = fila_con_texto(v, "Nota");
@@ -2684,7 +2721,6 @@ static void test_test_entra_por_dos_puertas(void) {
 
 // UN BANCO DE 97 PREGUNTAS SALE ENTERO, salteado y sin repetir. Antes salían siempre las 32
 // primeras y las demás no se veían nunca.
-static const n0_nodo_t *nodo_de(n0_nodo_tipo_t t, int cual);
 static char g_banco97[16384];
 static n0_err_t banco97(n0_ctx_t *c, const char *h, const char **datos, size_t *n) {
     (void)c;
@@ -2716,14 +2752,32 @@ static void test_un_banco_grande_sale_entero(void) {
     sv = N0_SERVICIOS_ALMACEN;
     sv.banco_bytes = banco97;
     sv.tablero_hora = hora_97;
+    sv.tests_gusto = gusto_p;
+    g_gusto_p = 20;
     static n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, NULL);
     n0_registrar_apps(&l);
     COMPRUEBA(n0_abrir(&l, "tests", true) == N0_OK, "abrir Test");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
 
+    // Las cantidades dan la vuelta por todas y vuelven a veinte; y el modo examen, puesto.
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);  // de «Empezar» a «Preguntas»
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    static const char *const CICLO[] = {"30 de 97", "50 de 97", "todas (97)", "5 de 97", "10 de 97", "20 de 97"};
+    for (int i = 0; i < 6; i++) {
+        accion_de_prueba(&l, N0_ACT_ELEGIR);
+        pintar_la_de_arriba(&l);
+        const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Preguntas");
+        COMPRUEBA(f && !strcmp(f->b, CICLO[i]), "la cantidad %d es «%s»", i, f ? f->b : "?");
+    }
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+
     int veces[97] = {0}, seguidas = 0, antes = -5;
     for (int sesion = 0; sesion < 5; sesion++) {
+        accion_de_prueba(&l, N0_ACT_ELEGIR);
         accion_de_prueba(&l, N0_ACT_ELEGIR);  // empezar
         int n = 0, fallos = 0, puntuan = 0, puestas[20];
         for (;; n++) {
@@ -2731,6 +2785,8 @@ static void test_un_banco_grande_sale_entero(void) {
             const n0_nodo_t *p = nodo_de(N0_NODO_PREGUNTA, 0);
             if (!p || n >= 20) break;
             int q = atoi(p->a);
+            COMPRUEBA(!p->b, "en examen no se corrige");
+            for (int k = 0; k < n; k++) COMPRUEBA(puestas[k] != q, "la %d, dos veces en la sesión", q);
             veces[q]++;
             seguidas += q == antes + 1;
             antes = q;
@@ -2740,7 +2796,7 @@ static void test_un_banco_grande_sale_entero(void) {
             else accion_de_prueba(&l, N0_ACT_DERECHA);  // la «b»
             accion_de_prueba(&l, N0_ACT_ELEGIR);
         }
-        COMPRUEBA(n == (sesion < 4 ? 20 : 17), "la sesión %d ha sido de %d preguntas", sesion, n);
+        COMPRUEBA(n == 20, "la sesión %d ha sido de %d preguntas", sesion, n);
         char nota[8];
         snprintf(nota, sizeof(nota), "%d%%", 100 * (puntuan - fallos) / puntuan);
         const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Nota");
@@ -2760,8 +2816,9 @@ static void test_un_banco_grande_sale_entero(void) {
         accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);  // y a los bancos
     }
     int mal = 0;
-    for (int i = 0; i < 97; i++) mal += veces[i] != 1;
-    COMPRUEBA(mal == 0, "%d preguntas no han salido exactamente una vez", mal);
+    for (int i = 0; i < 97; i++) mal += veces[i] == 0;
+    COMPRUEBA(mal == 0, "%d preguntas no han salido", mal);
+    COMPRUEBA(g_gusto_p == (20u | 1u << 16), "no se guarda lo elegido: %x", (unsigned)g_gusto_p);
     COMPRUEBA(seguidas < 20, "salen en el orden del banco");
     n0_cerrar(&l);
     n0_almacen_activar(NULL);

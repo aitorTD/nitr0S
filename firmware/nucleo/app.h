@@ -445,6 +445,9 @@ typedef struct {
     // Por qué no están, para poder decirlo en la pantalla. Nunca NULL cuando
     // el servicio existe.
     const char *(*banco_por_que)(n0_ctx_t *);
+    // Cómo se quieren los tests, para la próxima vez: un número que solo entiende la app.
+    // Leer da N0_ERR_NO_ENCONTRADO si nunca se ha elegido.
+    n0_err_t (*tests_gusto)(n0_ctx_t *, uint32_t *v, bool guardar);
 
     // --- El wifi -------------------------------------------------------
     //

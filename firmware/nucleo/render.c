@@ -1935,10 +1935,21 @@ static void lista_noche(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t 
 }
 
 // La altura de la tarjeta de una opción, con esa letra.
-static int16_t alto_opcion(const n0_maqueta_t *m, const n0_fuente_t *f, const n0_nodo_t *o, int16_t ancho) {
+// La cruz del fallo, en el sitio y con el grueso del visto de casilla().
+static void casilla_mal(n0_lienzo_t *l, int16_t x, int16_t y) {
+    casilla(l, x, y, false, true);
+    for (int16_t g = 0; g < 3; g++) {
+        n0_linea(l, (int16_t)(x + 5 + g), (int16_t)(y + 6), (int16_t)(x + 16 + g), (int16_t)(y + 17), N0_PAPEL);
+        n0_linea(l, (int16_t)(x + 16 + g), (int16_t)(y + 6), (int16_t)(x + 5 + g), (int16_t)(y + 17), N0_PAPEL);
+    }
+}
+
+#define ALTO_VEREDICTO 36
+static int16_t alto_opcion(const n0_maqueta_t *m, const n0_fuente_t *f, const n0_nodo_t *o, int16_t ancho,
+                           bool notas) {
     int16_t h = 0;
     parrafo(NULL, f, o->a ? o->a : "", 0, 0, ancho, 2000, &h);
-    if (o->b) h = (int16_t)(h + f_valor(m)->alto_linea + 2);
+    if (o->b && notas) h = (int16_t)(h + f_valor(m)->alto_linea + 2);
     const int16_t minimo = (int16_t)(m->alto_fila - HUECO_TARJETAS - SOMBRA);
     return h + 14 > minimo ? (int16_t)(h + 14) : minimo;
 }
@@ -1949,11 +1960,27 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     const int16_t at = (int16_t)(ancho - SOMBRA - m->sangria_marca - 10);
     const n0_fuente_t *f = m->f_cuerpo;
     int16_t opciones = 0, enun = 0;
-    for (int intento = 0; intento < 2; intento++) {
+    if (n->b) {
+        const n0_rect_t banda = {m->margen_x, (int16_t)(y0 + 2), ancho, ALTO_VEREDICTO - 8};
+        n0_rect_lleno(l, banda, N0_TINTA);
+        const int16_t cx = (int16_t)(banda.x + 8), cy = (int16_t)(banda.y + (banda.h - CASILLA) / 2);
+        if (n->marca == N0_MARCA_HECHO) casilla(l, cx, cy, true, true);
+        else if (n->marca == N0_MARCA_MAL) casilla_mal(l, cx, cy);
+        const int16_t tx = n->marca == N0_MARCA_NINGUNA ? cx : (int16_t)(cx + CASILLA + 10);
+        n0_texto_pintar(l, m->f_cuerpo, tx,
+                        (int16_t)(banda.y + (banda.h + n0_texto_subida(m->f_cuerpo, "X")) / 2), n->b, N0_PAPEL);
+        y0 = (int16_t)(y0 + ALTO_VEREDICTO);
+        alto = (int16_t)(alto - ALTO_VEREDICTO);
+    }
+    // Si no cabe: letra pequeña y, si ni así, sin las notas de las opciones, que lo que
+    // dicen ya lo dicen el visto y la cruz.
+    bool notas = true;
+    for (int intento = 0; intento < 3; intento++) {
         if (intento) f = f_valor(m);
+        notas = intento < 2;
         opciones = 0;
         for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano)
-            opciones = (int16_t)(opciones + alto_opcion(m, f, &v->nodos[o], at) + HUECO_TARJETAS + SOMBRA);
+            opciones = (int16_t)(opciones + alto_opcion(m, f, &v->nodos[o], at, notas) + HUECO_TARJETAS + SOMBRA);
         parrafo(NULL, f, n->a ? n->a : "", 0, 0, ancho, 2000, &enun);
         if (enun + 24 + opciones <= alto) break;
     }
@@ -1968,22 +1995,27 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     const n0_fuente_t *fl = f_valor(m);
     for (int16_t o = n->hijo; o >= 0; o = v->nodos[o].hermano, k++) {
         const n0_nodo_t *op = &v->nodos[o];
-        const n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho - SOMBRA), alto_opcion(m, f, op, at)};
+        const n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho - SOMBRA), alto_opcion(m, f, op, at, notas)};
         if (caja.y + caja.h > y0 + alto + SOMBRA) break;
         tarjeta(l, caja, false);
         const int16_t cy = (int16_t)(y + caja.h / 2);
         // La letra va en la casilla, en el sitio del visto: es la misma pieza que en las
         // listas de marcar.
-        casilla(l, (int16_t)(caja.x + 10), (int16_t)(cy - CASILLA / 2), false, false);
-        const char letra[2] = {(char)('A' + k), 0};
-        n0_texto_pintar(l, fl, (int16_t)(caja.x + 10 + (CASILLA - n0_texto_ancho(fl, letra)) / 2),
-                        (int16_t)(cy + n0_texto_subida(fl, "X") / 2), letra, N0_TINTA);
+        const int16_t qx = (int16_t)(caja.x + 10), qy = (int16_t)(cy - CASILLA / 2);
+        if (op->marca == N0_MARCA_HECHO) casilla(l, qx, qy, true, true);
+        else if (op->marca == N0_MARCA_MAL) casilla_mal(l, qx, qy);
+        else {
+            casilla(l, qx, qy, false, false);
+            const char letra[2] = {(char)('A' + k), 0};
+            n0_texto_pintar(l, fl, (int16_t)(qx + (CASILLA - n0_texto_ancho(fl, letra)) / 2),
+                            (int16_t)(cy + n0_texto_subida(fl, "X") / 2), letra, N0_TINTA);
+        }
         int16_t th = 0;
         parrafo(NULL, f, op->a ? op->a : "", 0, 0, at, 2000, &th);
-        const int16_t bloque = (int16_t)(th + (op->b ? fl->alto_linea + 2 : 0));
+        const int16_t bloque = (int16_t)(th + (op->b && notas ? fl->alto_linea + 2 : 0));
         const int16_t ty = (int16_t)(y + (caja.h - bloque) / 2 + 1);
         parrafo(l, f, op->a ? op->a : "", (int16_t)(caja.x + m->sangria_marca), ty, at, 2000, NULL);
-        if (op->b)
+        if (op->b && notas)
             n0_texto_pintar(l, fl, (int16_t)(caja.x + m->sangria_marca), (int16_t)(ty + th + fl->ascenso),
                             op->b, N0_TINTA);
         if (k == n->sel) acuse_seleccion(l, m, caja);

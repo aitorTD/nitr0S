@@ -257,6 +257,12 @@ int16_t n0_pregunta(n0_vista_t *v, int16_t padre, const char *enunciado, int16_t
     return i;
 }
 
+void n0_pregunta_veredicto(n0_vista_t *v, int16_t pregunta, n0_marca_t m, const char *texto) {
+    if (pregunta < 0) return;
+    v->nodos[pregunta].marca = (uint8_t)m;
+    v->nodos[pregunta].b = texto;
+}
+
 int16_t n0_vacio(n0_vista_t *v, int16_t padre, const char *que_falta, const char *que_hacer) {
     int16_t i = nuevo(v, padre, N0_NODO_VACIO);
     if (i >= 0) {

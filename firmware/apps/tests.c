@@ -4,8 +4,9 @@
 //  T1: el registro guarda CUATRO niveles, pero la interfaz de v1 ofrece dos.
 //      El fallo se registra como "otra vez" y el acierto como "bien", con
 //      grade_source = derivada.
-//  T2: v1 lleva los dos modos y el principal es el EXAMEN: contestas un
-//      bloque y la nota sale al final.
+//  T2: los dos modos, y se elige antes de empezar junto con cuántas preguntas. Por
+//      omisión se corrige cada una al contestarla; en modo EXAMEN no se dice nada hasta
+//      la nota. Cambiado por el autor el 22-12-2026: antes solo había examen.
 //
 // POR QUÉ DOS PUERTAS Y NO UNA LISTA CON TODO.
 //
@@ -43,13 +44,15 @@
 // arena de la app no dependa de cuántos bancos publique la consola.
 #define MAX_BANCOS 12
 #define MAX_NOMBRE 40
-// Preguntas por sesión. Un banco puede traer mil; se contestan de veinte en veinte,
-// salteadas, y no se repite ninguna hasta haber pasado por todas.
-#define MAX_PREGUNTAS 20
+// Preguntas por sesión, como mucho. Un banco puede traer mil; salen salteadas y no se
+// repite ninguna hasta haber pasado por todas.
+#define MAX_PREGUNTAS 200
+#define TODAS 9999  // en el gusto guardado: todas las que haya
 
 typedef enum {
     VISTA_PUERTAS = 0,  // «Test TAI» o «Test Psicología»
     VISTA_BANCOS,       // los bancos de la puerta elegida
+    VISTA_AJUSTES,      // cuántas y en qué modo
     VISTA_SESION,       // una pregunta
     VISTA_RESULTADO,
     VISTA_FALLOS,       // las falladas, con la buena a la vista
@@ -78,6 +81,8 @@ typedef struct {
     // La sesión en marcha.
     int16_t i;        // pregunta actual
     int16_t sel_op;   // opción marcada
+    int16_t sel_aj;   // fila de los ajustes
+    bool corregida;   // la de delante ya está contestada y se está viendo la solución
     int16_t n;        // preguntas de la sesión
     int16_t aciertos;
     int16_t vistas;   // del banco, contando esta sesión
@@ -143,6 +148,49 @@ static vuelta_t *vuelta_de(n0_ctx_t *c, const char *hash, int16_t total) {
         }
     }
     return v;
+}
+
+// CÓMO SE QUIEREN LOS TESTS. Vale para todos los bancos y lo guarda la plataforma, para no
+// tener que elegirlo cada día.
+static struct {
+    int16_t cuantas;
+    bool examen;
+} g_gusto = {20, false};
+
+static void gusto_leer(n0_ctx_t *c) {
+    uint32_t v = 0;
+    if (!c->sv->tests_gusto || c->sv->tests_gusto(c, &v, false) != N0_OK) return;
+    if ((v & 0xFFFF) == 0 || (v & 0xFFFF) > TODAS) return;
+    g_gusto.cuantas = (int16_t)(v & 0xFFFF);
+    g_gusto.examen = (v >> 16) & 1;
+}
+
+static void gusto_guardar(n0_ctx_t *c) {
+    uint32_t v = (uint32_t)g_gusto.cuantas | (g_gusto.examen ? 1u << 16 : 0);
+    if (c->sv->tests_gusto) c->sv->tests_gusto(c, &v, true);
+}
+
+static int16_t tope_de(const banco_t *b) { return b->preguntas < MAX_PREGUNTAS ? b->preguntas : MAX_PREGUNTAS; }
+
+static int16_t cuantas_de(const banco_t *b) {
+    const int16_t t = tope_de(b);
+    return g_gusto.cuantas < t ? g_gusto.cuantas : t;
+}
+
+static void otra_cantidad(const banco_t *b) {
+    static const int16_t PASOS[] = {5, 10, 20, 30, 50, 100};
+    const int16_t t = tope_de(b), hay = cuantas_de(b);
+    if (t <= PASOS[0]) return;  // no hay qué elegir, y no se toca lo de los demás bancos
+    if (hay >= t) {
+        g_gusto.cuantas = PASOS[0];
+        return;
+    }
+    g_gusto.cuantas = TODAS;
+    for (size_t i = 0; i < sizeof(PASOS) / sizeof(PASOS[0]); i++)
+        if (PASOS[i] > hay && PASOS[i] < t) {
+            g_gusto.cuantas = PASOS[i];
+            return;
+        }
 }
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
@@ -233,6 +281,8 @@ static void cargar_pregunta(n0_ctx_t *c) {
 
 // --- El ciclo de vida de la app ----------------------------------------------
 
+_Static_assert(sizeof(estado_t) <= 4000, "no cabe en su arena (registro.c)");
+
 static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
@@ -243,6 +293,7 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     e->fpp = 6;
     memset(e->respuestas, -1, sizeof(e->respuestas));
     contar_puertas(c);
+    gusto_leer(c);
     return N0_OK;
 }
 
@@ -265,11 +316,20 @@ static void empezar_sesion(n0_ctx_t *c) {
     estado_t *e = est(c);
     const banco_t *b = &e->bancos[e->sel_banco];
     if (b->preguntas <= 0) return;  // sin preguntas no hay sesión que empezar
-    vuelta_t *v = vuelta_de(c, b->hash, b->preguntas);
+    // Si la vuelta se acaba a medias se empieza otra, saltándose las que ya están en esta
+    // sesión: quien pide veinte tiene veinte, y ninguna dos veces.
+    const int16_t quiere = cuantas_de(b);
+    vuelta_t *v = NULL;
     e->n = 0;
-    while (e->n < MAX_PREGUNTAS && v->hechas < v->total)
-        e->cuales[e->n++] = (int16_t)((v->desde + (int32_t)v->paso * v->hechas++) % v->total);
+    while (e->n < quiere) {
+        v = vuelta_de(c, b->hash, b->preguntas);
+        const int16_t q = (int16_t)((v->desde + (int32_t)v->paso * v->hechas++) % v->total);
+        int k = 0;
+        while (k < e->n && e->cuales[k] != q) k++;
+        if (k == e->n) e->cuales[e->n++] = q;
+    }
     e->vistas = v->hechas;
+    e->corregida = false;
     e->vista = VISTA_SESION;
     e->i = 0;
     e->sel_op = 0;
@@ -278,6 +338,14 @@ static void empezar_sesion(n0_ctx_t *c) {
     memset(e->respuestas, -1, sizeof(e->respuestas));
     memset(e->buenas, -1, sizeof(e->buenas));
     cargar_pregunta(c);
+}
+
+static void siguiente(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    e->corregida = false;
+    e->sel_op = 0;
+    if (++e->i >= e->n) e->vista = VISTA_RESULTADO;
+    else cargar_pregunta(c);
 }
 
 static bool fallada(const estado_t *e, int k) { return e->buenas[k] >= 0 && e->respuestas[k] != e->buenas[k]; }
@@ -306,6 +374,8 @@ static bool ir_a_fallo(n0_ctx_t *c, int desde, int dir) {
 // salida por ese botón y obligaría a pulsar dos veces para lo mismo.
 static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     estado_t *e = est(c);
+    // De elegir cuántas se vuelve a los bancos: todavía no hay nada que dejar a medias.
+    if (e->vista == VISTA_AJUSTES && a == N0_ACT_ATRAS) return true;
     if (a != N0_ACT_ATRAS_LARGO) return false;
     return e->vista != VISTA_PUERTAS;
 }
@@ -317,7 +387,9 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             if ((int)ev->arg < 2) e->sel_puerta = (int16_t)ev->arg;
         } else if (e->vista == VISTA_BANCOS) {
             if ((int)ev->arg < e->n_bancos) e->sel_banco = (int16_t)ev->arg;
-        } else if (e->vista == VISTA_SESION && e->hay_p) {
+        } else if (e->vista == VISTA_AJUSTES) {
+            if ((int)ev->arg < 3) e->sel_aj = (int16_t)ev->arg;
+        } else if (e->vista == VISTA_SESION && e->hay_p && !e->corregida) {
             if ((int)ev->arg < e->p.n_opciones) e->sel_op = (int16_t)ev->arg;
         }
         return N0_OK;
@@ -340,8 +412,11 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         case VISTA_BANCOS:
             e->sel_banco = n0_mover_sel(e->sel_banco, e->n_bancos, e->fpp, ev->accion, paso);
             if (ev->accion == N0_ACT_ELEGIR && e->n_bancos > 0 &&
-                e->bancos[e->sel_banco].bajado)
-                empezar_sesion(c);
+                e->bancos[e->sel_banco].bajado && e->bancos[e->sel_banco].preguntas > 0) {
+                e->vista = VISTA_AJUSTES;
+                e->sel_aj = 2;  // en «Empezar»: lo de la última vez está a una pulsación
+                break;
+            }
             // Volver a elegir asignatura es navegación INTERNA de la app, así
             // que va en una acción propia y no en «atrás»: atrás es del shell
             // y sale de la app entera, que no es lo que quiere quien se ha
@@ -349,6 +424,18 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             if (ev->accion == N0_ACT_ATRAS_LARGO) {
                 e->vista = VISTA_PUERTAS;
                 e->sel_puerta = e->puerta;
+            }
+            break;
+
+        case VISTA_AJUSTES:
+            e->sel_aj = n0_mover_sel(e->sel_aj, 3, 1, ev->accion, paso);
+            if (ev->accion == N0_ACT_ATRAS || ev->accion == N0_ACT_ATRAS_LARGO) e->vista = VISTA_BANCOS;
+            if (ev->accion != N0_ACT_ELEGIR) break;
+            if (e->sel_aj == 0) otra_cantidad(&e->bancos[e->sel_banco]);
+            else if (e->sel_aj == 1) g_gusto.examen = !g_gusto.examen;
+            else {
+                gusto_guardar(c);
+                empezar_sesion(c);
             }
             break;
 
@@ -361,6 +448,10 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 if (ev->accion == N0_ACT_ELEGIR) e->vista = VISTA_BANCOS;
                 break;
             }
+            if (e->corregida) {  // solo ELEGIR: que un roce no se lleve la solución
+                if (ev->accion == N0_ACT_ELEGIR) siguiente(c);
+                break;
+            }
             int16_t nop = e->p.n_opciones > 0 ? e->p.n_opciones : 1;
             // Una página de UNA fila. En una lista larga las teclas del canto
             // dan el salto grande, pero aquí no hay nada grande que saltar:
@@ -370,16 +461,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             // cuatro recorre las respuestas y ninguna hace algo raro.
             e->sel_op = n0_mover_sel(e->sel_op, nop, 1, ev->accion, paso);
             if (ev->accion == N0_ACT_ELEGIR) {
-                // Modo examen: se guarda la respuesta y NO se corrige ahora.
-                // La nota sale al final, y de ahí se deriva la valoración.
                 e->respuestas[e->i] = (int8_t)e->sel_op;
                 e->buenas[e->i] = e->p.correcta;
                 if (e->p.correcta >= 0) e->puntuan++;
                 if (e->p.correcta >= 0 && e->sel_op == e->p.correcta) e->aciertos++;
-                e->i++;
-                e->sel_op = 0;
-                if (e->i >= e->n) e->vista = VISTA_RESULTADO;
-                else cargar_pregunta(c);
+                if (g_gusto.examen) siguiente(c);
+                else e->corregida = true;
             }
             break;
         }
@@ -420,6 +507,17 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 // El contador va en el rótulo y no en el título porque el título dice DÓNDE
 // estás y el contador dice CUÁNTO hay, y mezclarlos obliga a leer el título
 // entero para saber si hay algo.
+
+// Una pregunta con la buena señalada con el visto y, si se falló, la elegida con la cruz.
+static int16_t pregunta_corregida(n0_vista_t *v, int16_t p, const estado_t *e) {
+    const int buena = e->buenas[e->i], mia = e->respuestas[e->i];
+    int16_t pr = n0_pregunta(v, p, e->p.enunciado, (int16_t)(buena >= 0 ? buena : mia));
+    for (int i = 0; i < e->p.n_opciones; i++)
+        n0_fila(v, pr, e->p.opciones[i],
+                i == buena ? "La correcta" : i == mia ? "Tu respuesta" : NULL,
+                i == buena ? N0_MARCA_HECHO : i == mia && buena >= 0 ? N0_MARCA_MAL : N0_MARCA_NINGUNA);
+    return pr;
+}
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
@@ -484,9 +582,29 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
         n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-        n0_accion(v, b, N0_ACT_ELEGIR, "Empezar");
+        n0_accion(v, b, N0_ACT_ELEGIR, "Elegir");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Materia");
+        return N0_OK;
+    }
+
+    if (e->vista == VISTA_AJUSTES) {
+        const banco_t *bk = &e->bancos[e->sel_banco];
+        const int16_t n = cuantas_de(bk);
+        int16_t p = n0_pantalla(v, bk->nombre);
+        int16_t l = n0_lista(v, p, e->sel_aj, 0, 1, N0_LISTA_ABRE);
+        n0_lista_rotulo(v, l, "ANTES DE EMPEZAR");
+        if (n == bk->preguntas) snprintf(sub[0], sizeof(sub[0]), "todas (%d)", n);
+        else snprintf(sub[0], sizeof(sub[0]), "%d de %d", n, bk->preguntas);
+        n0_fila(v, l, "Preguntas", sub[0], N0_MARCA_NINGUNA);
+        n0_fila(v, l, "Modo examen", g_gusto.examen ? "sí, nota al final" : "no, corrige cada una",
+                N0_MARCA_NINGUNA);
+        n0_fila(v, l, "Empezar", NULL, N0_MARCA_NINGUNA);
+        int16_t b = n0_barra(v, p);
+        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+        n0_accion(v, b, N0_ACT_ELEGIR, e->sel_aj == 2 ? "Empezar" : "Cambiar");
+        n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
 
@@ -506,6 +624,18 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // único dato que cambia.
         snprintf(titulo, sizeof(titulo), "Pregunta %d de %d", e->i + 1, e->n);
         int16_t p = n0_pantalla(v, titulo);
+        if (e->corregida) {
+            const int buena = e->buenas[e->i];
+            const bool bien = buena == e->respuestas[e->i];
+            int16_t q = pregunta_corregida(v, p, e);
+            n0_pregunta_veredicto(v, q, buena < 0 ? N0_MARCA_NINGUNA : bien ? N0_MARCA_HECHO : N0_MARCA_MAL,
+                                  buena < 0 ? "Sin solución en el banco" : bien ? "Has acertado" : "Has fallado");
+            int16_t b = n0_barra(v, p);
+            n0_accion(v, b, N0_ACT_ELEGIR, e->i + 1 < e->n ? "Siguiente" : "Ver nota");
+            n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
+            n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Bancos");
+            return N0_OK;
+        }
         int16_t pr = n0_pregunta(v, p, e->p.enunciado, e->sel_op);
         for (int i = 0; i < e->p.n_opciones; i++)
             n0_fila(v, pr, e->p.opciones[i], NULL, N0_MARCA_NINGUNA);
@@ -522,11 +652,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->vista == VISTA_FALLOS && e->hay_p) {
         snprintf(titulo, sizeof(titulo), "Fallo %d de %d", e->i_fallo, fallos);
         int16_t p = n0_pantalla(v, titulo);
-        int16_t pr = n0_pregunta(v, p, e->p.enunciado, e->buenas[e->i]);
-        for (int i = 0; i < e->p.n_opciones; i++)
-            n0_fila(v, pr, e->p.opciones[i],
-                    i == e->buenas[e->i] ? "La correcta" : i == e->respuestas[e->i] ? "Tu respuesta" : NULL,
-                    N0_MARCA_NINGUNA);
+        pregunta_corregida(v, p, e);
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_ELEGIR, e->i_fallo < fallos ? "Otro" : "Acabar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");

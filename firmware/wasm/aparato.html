@@ -254,6 +254,8 @@ li.fila .flecha { flex: 0 0 auto; font-family: var(--mono); font-size: 19px;
 .pregunta { padding: 16px 0 8px; }
 .pregunta .enunciado { margin: 0 0 16px; font-family: var(--rotulo); font-size: 19px;
                        font-weight: 700; line-height: 1.3; }
+.pregunta .veredicto { margin: 0 0 14px; padding: 8px 12px; background: var(--tinta);
+                       color: var(--papel); font-family: var(--rotulo); font-weight: 700; }
 ul.opciones { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
 li.opcion { display: flex; align-items: center; gap: 12px; padding: 13px 14px;
             border: 2px solid var(--tinta); background: var(--papel);
@@ -538,7 +540,7 @@ const NODO = { PANTALLA: 0, LISTA: 1, FILA: 2, KV: 3, TEXTO: 4, PREGUNTA: 5,
                VACIO: 6, OCUPADO: 7, ERROR: 8, INSIGNIA: 9, BARRA: 10, ACCION: 11,
                CLIMA: 20, TRAMO: 21, DIA: 22,
                POMODORO: 23, POMO_DATOS: 24 };
-const MARCA = { NINGUNA: 0, HECHO: 1, PENDIENTE: 2, VENCIDO: 3, SIN_ENTREGAR: 4 };
+const MARCA = { NINGUNA: 0, HECHO: 1, PENDIENTE: 2, VENCIDO: 3, SIN_ENTREGAR: 4, MAL: 5 };
 // Qué pasa al elegir una fila. Lo dice la app en el árbol de vista; el
 // renderizador no lo adivina. De ahí sale si la fila lleva una casilla
 // —cambia aquí mismo— o una flecha —te lleva a otro sitio—, que es lo que el
@@ -638,11 +640,11 @@ function avisar(txt) {
 
 const SIMBOLO = {
   [MARCA.HECHO]: '✓', [MARCA.PENDIENTE]: '•', [MARCA.VENCIDO]: '•',
-  [MARCA.SIN_ENTREGAR]: '↑',
+  [MARCA.SIN_ENTREGAR]: '↑', [MARCA.MAL]: '✗',
 };
 const NOMBRE_MARCA = {
   [MARCA.HECHO]: 'hecho', [MARCA.PENDIENTE]: 'pendiente',
-  [MARCA.VENCIDO]: 'vencido', [MARCA.SIN_ENTREGAR]: 'sin entregar',
+  [MARCA.VENCIDO]: 'vencido', [MARCA.SIN_ENTREGAR]: 'sin entregar', [MARCA.MAL]: 'mal',
 };
 
 function elem(tag, clase, texto) {
@@ -752,6 +754,9 @@ function irPagina(d) {
 // qué has marcado antes de confirmarlo, que era justo lo que faltaba.
 function pintarPregunta(idx, dentro) {
   const caja = elem('div', 'pregunta');
+  const veredicto = cadena(ap.v_b(idx));
+  if (veredicto)
+    caja.appendChild(elem('p', 'veredicto', ((SIMBOLO[ap.v_marca(idx)] || '') + ' ' + veredicto).trim()));
   caja.appendChild(elem('p', 'enunciado', cadena(ap.v_a(idx))));
   const sel = ap.v_sel(idx);
   const ul = elem('ul', 'opciones');
@@ -760,7 +765,7 @@ function pintarPregunta(idx, dentro) {
     li.setAttribute('role', 'radio');
     li.setAttribute('aria-checked', n === sel ? 'true' : 'false');
     li.tabIndex = 0;
-    li.appendChild(elem('span', 'letra', String.fromCharCode(65 + n)));
+    li.appendChild(elem('span', 'letra', SIMBOLO[ap.v_marca(h)] || String.fromCharCode(65 + n)));
     const nota = cadena(ap.v_b(h));
     li.appendChild(elem('span', 'texto', cadena(ap.v_a(h)) + (nota ? ' — ' + nota : '')));
     li.addEventListener('click', () => { ap.tocar_fila(n); refrescar(); });

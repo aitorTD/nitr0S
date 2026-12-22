@@ -143,6 +143,24 @@ bool ajustes_fijar_wifi(const char *ssid, const char *clave) {
 }
 
 // --- El interruptor del wifi -------------------------------------------------
+bool ajustes_tests(uint32_t *v) {
+    nvs_handle_t h;
+    if (!con_nvs(false, &h)) return false;
+    bool ok = nvs_get_u32(h, "tests", v) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
+bool ajustes_fijar_tests(uint32_t v) {
+    uint32_t hay = 0;
+    if (ajustes_tests(&hay) && hay == v) return true;  // no se gasta flash por lo mismo
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_u32(h, "tests", v) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 bool ajustes_wifi_permitido(void) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return true;

@@ -898,6 +898,12 @@ static n0_err_t sv_banco_bytes(n0_ctx_t *c, const char *hash64, const char **dat
     return N0_OK;
 }
 
+static n0_err_t sv_tests_gusto(n0_ctx_t *c, uint32_t *v, bool guardar) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (guardar) return ajustes_fijar_tests(*v) ? N0_OK : N0_ERR_ARG;
+    return ajustes_tests(v) ? N0_OK : N0_ERR_NO_ENCONTRADO;
+}
+
 static const char *sv_banco_por_que(n0_ctx_t *c) {
     (void)c;
     return contenido_por_que();
@@ -1902,6 +1908,7 @@ void app_main(void) {
     }
     S.sv.banco_bytes = sv_banco_bytes;
     S.sv.banco_por_que = sv_banco_por_que;
+    S.sv.tests_gusto = sv_tests_gusto;
     // La cache de los bancos de preguntas, que también vive en la tarjeta.
     // Va DESPUÉS de montarla y aparte de los libros a propósito: son dos cosas
     // que usan la tarjeta y que fallan por separado, y juntarlas haría que
