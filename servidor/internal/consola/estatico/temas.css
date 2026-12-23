@@ -35,13 +35,13 @@
 
 /* === Nitro: un cartel ============================================================= */
 :root[data-piel=nitro] {
-  --pistacho: #a8d46f; --papel: #f1f1f0; --sombra: none;
+  --pistacho: #93c572; --papel: #f1f1f0; --sombra: none;
   --prieta: 3px 3px 0 var(--tinta);
 }
 :root[data-piel=nitro][data-tema=oscuro] { --papel: #0b0b0b; --base: #0b0b0b; --pozo: #1f1f1e; }
 [data-piel=nitro] {
   /* El pistacho es un color plano, igual de día que de noche, y encima siempre va tinta negra. */
-  .lado, .arriba, &:has(.entrar) body { --papel: var(--pistacho); --base: var(--pistacho); --pozo: #bfe291; --raya: #0003; --tinta: #000; --tenue: #000; --sel: #000; --sel-tinta: #fff;
+  .lado, .arriba, &:has(.entrar) body { --papel: var(--pistacho); --base: var(--pistacho); --pozo: #a9d18e; --raya: #0003; --tinta: #000; --tenue: #000; --sel: #000; --sel-tinta: #fff;
     --borde: 2px solid #000; --filo: 2px solid #000; background: var(--pistacho); color: #000; }
   .arriba .logo { font-size: 42px; }
   .lado nav p { font-weight: 700; }
@@ -56,7 +56,7 @@
   .cifras b { font-size: clamp(22px, 2.3vw, 34px); line-height: 1.02; letter-spacing: -.035em; margin-bottom: 6px; }
   .cifras > * { padding: 16px 16px 14px; display: flex; flex-direction: column; justify-content: space-between; }
   .cifras .llena { background: var(--pistacho); color: #000; }
-  .cifras a.llena:hover { background: #bfe291; }
+  .cifras a.llena:hover { background: #a9d18e; }
   /* El rótulo, en negativo y pegado a la esquina, como en el aparato. */
   .marco > header, details.marco > summary { padding: 0; align-items: stretch; }
   .marco > header h2, .marco > header h1, details.marco > summary h2 { padding: 9px 16px; background: var(--tinta); color: var(--base); letter-spacing: -.01em; }
