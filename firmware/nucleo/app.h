@@ -369,9 +369,6 @@ typedef struct {
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv, bool *cargando);
     // Las horas que quedan al ritmo medido, o -1 si aún no se sabe.
     int (*bateria_horas)(n0_ctx_t *);
-    // El localizador: 1 encendido, 0 apagado, -1 si este aparato no tiene. Con `poner` a
-    // 0 o 1 lo cambia; con -1 solo pregunta.
-    int (*localizador)(n0_ctx_t *, int poner);
     // Cómo se quiere ver el aparato. Con `poner` a -1 solo pregunta. La app no pinta
     // distinto por esto: lo mira quien pinta.
     int (*gusto)(n0_ctx_t *, n0_gusto_t cual, int poner);

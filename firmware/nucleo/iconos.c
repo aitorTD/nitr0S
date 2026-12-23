@@ -310,9 +310,6 @@ static const pieza_t ico_aj_pantalla[] = {
     CAJA(10, 4, 28, 40), L(16, 12, 32, 12), L(16, 20, 32, 20), L(16, 28, 26, 28), FIN,
 };
 static const pieza_t ico_aj_reloj[] = {A(24, 24, 19, ARC_TODO), L(24, 12, 24, 24), L(24, 24, 33, 29), FIN};
-static const pieza_t ico_aj_sitio[] = {
-    A(24, 18, 14, O6 | O7 | O0 | O1 | O2 | O5), L(14, 28, 24, 45), L(34, 28, 24, 45), A(24, 18, 5, ARC_TODO), FIN,
-};
 static const pieza_t ico_aj_teclas[] = {
     CAJA(4, 14, 17, 20), CAJA(27, 14, 17, 20), L(15, 19, 10, 24), L(10, 24, 15, 29),
     L(33, 19, 38, 24), L(38, 24, 33, 29), FIN,
@@ -358,8 +355,8 @@ static const pieza_t *dibujo(const char *id) {
         {"aj-wifi", ico_aj_wifi},                 {"aj-sinc", ico_aj_sinc},
         {"aj-bateria", ico_aj_bateria},           {"aj-tema", ico_aj_tema},
         {"aj-pantalla", ico_aj_pantalla},         {"aj-reloj", ico_aj_reloj},
-        {"aj-sitio", ico_aj_sitio},               {"aj-teclas", ico_aj_teclas},
-        {"aj-version", ico_aj_version},           {"aj-fallo", ico_aj_fallo},
+        {"aj-teclas", ico_aj_teclas},             {"aj-version", ico_aj_version},
+        {"aj-fallo", ico_aj_fallo},
     };
     for (unsigned i = 0; i < sizeof(DE_CLIMA) / sizeof(DE_CLIMA[0]); i++)
         if (mismo(id, DE_CLIMA[i].id)) return DE_CLIMA[i].p;

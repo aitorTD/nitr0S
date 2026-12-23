@@ -124,13 +124,6 @@ static n0_err_t bateria(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
     return N0_OK;
 }
 
-static int localizador(n0_ctx_t *c, int poner) {
-    (void)c;
-    static int si = 1;
-    if (poner >= 0) si = poner;
-    return si;
-}
-
 int g_gustos_falsos[N0_GUSTO__N] = {0, 1, 0};  // con ellos pinta el guion
 static int gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
@@ -479,7 +472,6 @@ const n0_servicios_t ALMACEN_FALSO = {
     .sync_forzar = sync_forzar,
     .bateria = bateria,
     .bateria_horas = bateria_horas,
-    .localizador = localizador,
     .gusto = gusto,
     .fw_estado = fw_estado,
     .fw_poner = fw_poner,

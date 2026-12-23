@@ -117,7 +117,6 @@ static n0_servicios_t componer(void) {
     sv.avisar_en = guion_avisar_en;
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.bateria_horas = ALMACEN_FALSO.bateria_horas;
-    sv.localizador = ALMACEN_FALSO.localizador;
     sv.gusto = ALMACEN_FALSO.gusto;
     sv.pantalla_calibrar = nada;
     sv.teclas_leer = teclas_leer;

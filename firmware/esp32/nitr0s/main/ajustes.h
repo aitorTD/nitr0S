@@ -78,10 +78,9 @@ bool ajustes_fijar_repasos_subido(uint64_t v);
 bool ajustes_tests(uint32_t *v);
 bool ajustes_fijar_tests(uint32_t v);
 
-// El localizador: la clave pública (faro.h) y si se quiere encendido. Sin clave, no hay.
-bool ajustes_faro(uint8_t clave[28], bool *encendido);
+// El localizador: la clave pública (faro.h). Falso si no hay, y sin clave no se emite.
+bool ajustes_faro(uint8_t clave[28]);
 bool ajustes_fijar_faro_clave(const uint8_t clave[28]);
-bool ajustes_fijar_faro_encendido(bool si);
 
 // Cómo se quiere ver el aparato: lo que da n0_servicios_t.gusto. `si_no`, si nunca se eligió.
 uint32_t ajustes_gusto(n0_gusto_t cual, uint32_t si_no);

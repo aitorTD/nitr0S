@@ -1800,22 +1800,16 @@ static int sv_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     return g_tema;
 }
 
-static int sv_localizador(n0_ctx_t *c, int poner) {
-    (void)c;
-    bool si;
-    if (!ajustes_faro(g_faro_clave, &si)) return -1;
-    if (poner >= 0 && si != (poner != 0) && ajustes_fijar_faro_encendido(poner != 0)) si = poner != 0;
+// Con clave, el localizador va SIEMPRE, y no sale en Ajustes: el aparato no tiene contraseña,
+// así que quien se lo llevara podría apagarlo. De paso dice lo que lleva emitido: al arrancar
+// y al enchufar, que es cuando hay quien lo lea.
+static void poner_localizador(void) {
+    const bool si = ajustes_faro(g_faro_clave);
     sueno_faro(si ? FARO_CADA_S : 0);
-    return si;
-}
-
-// Lo que lleva emitido. Al arrancar y otra vez al enchufar, que es cuando hay quien lo lea.
-static void decir_localizador(void) {
-    const int si = sv_localizador(NULL, -1);
-    if (si < 0) return;
+    if (!si) return;
     const sueno_faro_t f = sueno_faro_cuenta();
-    ESP_LOGI(ETQ, "localizador: %s, %u avisos, %u fallidos, %u cortados; de media %u ms en "
-                  "arrancar y %u despierto", si ? "sí" : "no", (unsigned)f.n, (unsigned)f.fallos,
+    ESP_LOGI(ETQ, "localizador: %u avisos, %u fallidos, %u cortados; de media %u ms en "
+                  "arrancar y %u despierto", (unsigned)f.n, (unsigned)f.fallos,
              (unsigned)f.cortados, (unsigned)f.arranque_ms, (unsigned)f.despierto_ms);
 }
 
@@ -1889,7 +1883,7 @@ void app_main(void) {
     // delante porque la acción se decide al pulsar, no al recoger.
     bool hay_ajustes = ajustes_init();
     actualiza_arranca();
-    decir_localizador();
+    poner_localizador();
     if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
     {
         n0_teclas_t t;
@@ -2163,7 +2157,6 @@ void app_main(void) {
     S.sv = N0_SERVICIOS_ALMACEN;
     S.sv.bateria = sv_bateria;
     S.sv.bateria_horas = sv_bateria_horas;
-    S.sv.localizador = sv_localizador;
     S.sv.gusto = sv_gusto;
     g_tema = (int)ajustes_gusto(N0_GUSTO_TEMA, 0);
     if (g_tema >= N0_TEMAS) g_tema = 0;
@@ -2630,7 +2623,7 @@ void app_main(void) {
             if (!aviso_usb) {
                 uint32_t cn, cb, cf;
                 sueno_cabezadas(&cn, &cb, &cf);
-                decir_localizador();
+                poner_localizador();
                 ESP_LOGI(ETQ, "USB conectado: no duermo mientras haya cable. Cabezadas: %u, "
                               "%u por botón, %u fallidas",
                          (unsigned)cn, (unsigned)cb, (unsigned)cf);

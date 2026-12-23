@@ -184,15 +184,12 @@ bool ajustes_fijar_tests(uint32_t v) {
     return ok;
 }
 
-bool ajustes_faro(uint8_t clave[28], bool *encendido) {
+bool ajustes_faro(uint8_t clave[28]) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return false;
     size_t n = 28;
     bool ok = nvs_get_blob(h, "faro_pub", clave, &n) == ESP_OK && n == 28;
-    uint8_t v = 1;
-    if (nvs_get_u8(h, "faro_on", &v) != ESP_OK) v = 1;
     nvs_close(h);
-    *encendido = v != 0;
     return ok;
 }
 
@@ -200,14 +197,6 @@ bool ajustes_fijar_faro_clave(const uint8_t clave[28]) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_blob(h, "faro_pub", clave, 28) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
-    return ok;
-}
-
-bool ajustes_fijar_faro_encendido(bool si) {
-    nvs_handle_t h;
-    if (!con_nvs(true, &h)) return false;
-    bool ok = nvs_set_u8(h, "faro_on", si) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     return ok;
 }

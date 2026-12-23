@@ -21,7 +21,7 @@
 // La lista se arma AQUÍ y en ningún otro sitio. Antes se contaban por un lado y se
 // pintaban por otro, y hubo filas fantasma: se podían elegir y no se veían.
 typedef enum {
-    F_WIFI, F_SINCRONIZAR, F_BATERIA, F_PANTALLA, F_RELOJ, F_LOCALIZADOR, F_TECLAS,
+    F_WIFI, F_SINCRONIZAR, F_BATERIA, F_PANTALLA, F_RELOJ, F_TECLAS,
     F_VERSION, F_FALLO, F__N
 } fila_t;
 
@@ -35,7 +35,6 @@ static int16_t filas(const n0_ctx_t *c, uint8_t out[F__N]) {
     out[n++] = F_BATERIA;
     if (sv->gusto) out[n++] = F_PANTALLA;
     out[n++] = F_RELOJ;
-    if (sv->localizador && sv->localizador((n0_ctx_t *)c, -1) >= 0) out[n++] = F_LOCALIZADOR;
     if (sv->teclas_leer) out[n++] = F_TECLAS;
     if (sv->fw_estado) out[n++] = F_VERSION;
     out[n++] = F_FALLO;
@@ -1000,9 +999,6 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             e->ver = VER_MENU;
             e->vsel = 0;
             return N0_OK;
-        case F_LOCALIZADOR:
-            c->sv->localizador(c, !c->sv->localizador(c, -1));
-            return N0_OK;
         case F_TECLAS:
             e->editando = true;
             e->sel_edit = 0;
@@ -1210,9 +1206,6 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                 n0_fila_icono(v, l, "aj-pantalla", "Pantalla", n0_tema(c->sv->gusto(c, N0_GUSTO_TEMA, -1))->nombre);
                 break;
             case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
-            case F_LOCALIZADOR:
-                n0_fila_icono(v, l, "aj-sitio", "Localizador", c->sv->localizador(c, -1) > 0 ? "Activado" : "Desactivado");
-                break;
             case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Teclas", NULL); break;
             case F_VERSION:
                 n0_fila_icono(v, l, "aj-version", "Versión",
