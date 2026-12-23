@@ -1,0 +1,33 @@
+{{template "cabeza" .}}
+{{$t := .Tema}}{{$v := .Capturas}}
+{{with .App}}
+<p class="migas"><a href="/apps">App Store</a></p>
+<div class="una-app">
+  <img class="pantalla" src="/captura/{{.ID}}-{{$t}}.png?v={{$v}}" width="480" height="800" alt="{{.Nombre}} en el aparato">
+  <div class="pila">
+    <div class="presenta">
+      <span class="app-ico">{{template "ico" .Icono}}</span>
+      <div class="cuerpo"><h1>{{.Nombre}}</h1><p>{{.Subtitulo}}</p></div>
+      {{template "obtener" (con "App" . "A" "ficha")}}
+    </div>
+    <section class="marco">
+      <header><h2>Qué hace</h2></header>
+      <div class="dentro"><p class="lectura">{{.Texto}}</p>
+        {{if .Ruta}}<div class="botones"><a class="boton" href="{{.Ruta}}">Abrir en el panel</a></div>{{end}}</div>
+    </section>
+    <section class="marco">
+      <header><h2>Novedades</h2><span class="dato">nitr0S {{.Version}}</span></header>
+      <div class="dentro"><p>{{.Novedades}}</p></div>
+    </section>
+    <section class="marco">
+      <header><h2>Información</h2></header>
+      <div class="dentro"><dl class="pares">
+        <div><dt>En el aparato</dt><dd>{{if .Puesta}}{{if .Espera}}Sale al sincronizar{{else}}Puesta{{end}}{{else}}{{if .Espera}}Se quita al sincronizar{{else}}No está{{end}}{{end}}</dd></div>
+        <div><dt>Categoría</dt><dd>{{.Categoria}}</dd></div>
+        <div><dt>Sus datos</dt><dd>{{.Datos}}</dd></div>
+      </dl></div>
+    </section>
+  </div>
+</div>
+{{end}}
+{{template "pie" .}}

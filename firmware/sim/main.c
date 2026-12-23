@@ -31,9 +31,11 @@ static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
 int guion_ejecutar(const char *dir, int tema);
 int sincronizar(const char *ruta_provision, const char *host, const char *puerto);
 int completo(const char *provision, const char *host, const char *puerto, const char *dir);
+int catalogo(void);
 
 int main(int argc, char **argv) {
     const char *dir = (argc > 1) ? argv[1] : ".";
+    if (argc > 1 && strcmp(argv[1], "-catalogo") == 0) return catalogo();
     if (argc > 2 && strcmp(argv[2], "-guion") == 0) return guion_ejecutar(dir, argc > 3 ? atoi(argv[3]) : 0);
     if (argc > 4 && strcmp(argv[2], "-sinc") == 0) return sincronizar(argv[3], argv[4], argc > 5 ? argv[5] : "8080");
     if (argc > 4 && strcmp(argv[2], "-completo") == 0)

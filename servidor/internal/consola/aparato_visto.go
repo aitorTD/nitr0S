@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/ajustes"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
@@ -80,6 +81,7 @@ func porEntregar(set *merge.Set, acked uint64) (total int, clases []espera) {
 		{calendario.Tipo, espera{Uno: "calendario", Varios: "calendarios"}},
 		{noticias.Tipo, espera{Uno: "edición de noticias", Varios: "ediciones de noticias"}},
 		{bancos.Tipo, espera{Uno: "banco de preguntas", Varios: "bancos de preguntas"}},
+		{ajustes.Tipo, espera{Uno: "ajuste", Varios: "ajustes"}},
 		{firmware.Tipo, espera{Uno: "versión de nitr0S", Varios: "versiones de nitr0S"}},
 	}
 	for _, e := range set.Entities() {

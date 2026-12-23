@@ -96,12 +96,16 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     mirar_hora(c);
     if (!e->hoy || !e->hay) return N0_OK;
     int32_t dia = e->dia;
-    const int32_t paso = ev->repeat > 1 ? ev->repeat : 1;
+    const int32_t lunes = lunes_de(e->hoy);
     switch (ev->accion) {
-        case N0_ACT_DERECHA: dia += paso; break;
-        case N0_ACT_IZQUIERDA: dia -= paso; break;
-        case N0_ACT_SIGUIENTE: dia += 7; break;
-        case N0_ACT_ANTERIOR: dia -= 7; break;
+        // Del último día se vuelve al primero, y con las semanas igual.
+        case N0_ACT_DERECHA:
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_SIGUIENTE:
+        case N0_ACT_ANTERIOR:
+            dia = lunes + n0_mover_sel((int16_t)(dia - lunes), (int16_t)(e->ultimo - lunes + 1), 7, ev->accion,
+                                       (int16_t)(ev->repeat > 1 ? ev->repeat : 1));
+            break;
         case N0_ACT_ELEGIR: e->semana = !e->semana; break;
         case N0_ACT_ATRAS:
             // Desde la semana se vuelve a hoy, que es por donde se entró.
@@ -110,9 +114,6 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             break;
         default: return N0_OK;
     }
-    const int32_t lunes = lunes_de(e->hoy);
-    if (dia < lunes) dia = lunes;
-    if (dia > e->ultimo) dia = e->ultimo;
     if (dia != e->dia) {
         e->dia = dia;
         cargar(c);

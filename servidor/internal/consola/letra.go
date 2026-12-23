@@ -30,21 +30,24 @@ func letra(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(datos)
 }
 
-// La hoja de estilo y el guion. También van sin sesión: son iguales para todos.
+// Las hojas de estilo y el guion. También van sin sesión: son iguales para todos.
 //
-//go:embed estatico/consola.css estatico/consola.js
+//go:embed estatico/*.css estatico/*.js
 var estaticos embed.FS
 
 // versionEstatica va en su dirección, y así el navegador los guarda para siempre y pide los
 // nuevos en cuanto cambian.
-var versionEstatica = func() string {
+var versionEstatica = resumen(estaticos, "estatico")
+
+func resumen(de embed.FS, carpeta string) string {
 	h := fnv.New64a()
-	for _, n := range []string{"consola.css", "consola.js"} {
-		b, _ := estaticos.ReadFile("estatico/" + n)
+	fs, _ := de.ReadDir(carpeta)
+	for _, f := range fs {
+		b, _ := de.ReadFile(carpeta + "/" + f.Name())
 		_, _ = h.Write(b)
 	}
 	return strconv.FormatUint(h.Sum64(), 36)
-}()
+}
 
 func estatico(w http.ResponseWriter, r *http.Request) {
 	n := path.Base(r.PathValue("fichero"))

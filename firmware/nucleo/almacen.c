@@ -49,6 +49,9 @@
 #define CAMPO_FW_VERSION 2
 #define CAMPO_FW_FECHA 3
 #define CAMPO_FW_TAMANO 4
+// Los ajustes que se cambian también desde el panel. Ver servidor/internal/ajustes.
+#define TIPO_AJUSTE 30
+#define CAMPO_VALOR 1
 
 // --- De conjunto de datos a tipo de entidad ----------------------------------
 //
@@ -712,6 +715,30 @@ int n0_almacen_conciliar(n0_almacen_t *nuevo, const n0_almacen_t *viejo, uint8_t
         van++;
     }
     return nuevo->fus.desbordado ? -1 : van;
+}
+
+// --- Los ajustes que se comparten con el panel ---------------------------------
+
+static n0_entidad_t de_ajuste(uint64_t cual) { return (n0_entidad_t){N0_CREADOR_AJUSTES, cual}; }
+
+int n0_almacen_ajuste(uint64_t cual) {
+    const n0_ent_t *e = g_al ? n0_fusion_entidad(&g_al->fus, de_ajuste(cual)) : NULL;
+    uint16_t n = 0;
+    const uint8_t *v = e && e->tipo == TIPO_AJUSTE ? n0_ent_valor(&g_al->fus, e, CAMPO_VALOR, &n) : NULL;
+    return v && n == 1 ? v[0] : -1;
+}
+
+n0_err_t n0_almacen_ajuste_fijar(uint64_t cual, uint8_t valor) {
+    if (!g_al) return N0_ERR_ESTADO;
+    if (n0_almacen_ajuste(cual) == valor) return N0_OK;
+    const n0_entidad_t id = de_ajuste(cual);
+    const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, id);
+    // La crea quien la escribe primero, sea el aparato o la Pi: la segunda creación no hace nada.
+    if (!e || !e->creada) {
+        const n0_err_t r = emitir(g_al, N0_OP_CREAR, id, TIPO_AJUSTE, 0, NULL, 0);
+        if (r != N0_OK) return r;
+    }
+    return emitir(g_al, N0_OP_FIJAR, id, TIPO_AJUSTE, CAMPO_VALOR, &valor, 1);
 }
 
 // --- La tabla de servicios ---------------------------------------------------

@@ -39,6 +39,14 @@ void n0_inicio_escribir(n0_ctx_t *c, const uint8_t orden[N0_MAX_APPS]);
 bool n0_inicio_tiene(n0_ctx_t *c, int i);
 void n0_inicio_poner(n0_ctx_t *c, int i, bool puesta);
 
+// El tema, y que lo sepa el panel.
+void n0_tema_poner(n0_ctx_t *c, int tema);
+
+// LO QUE TAMBIÉN SE CAMBIA EN EL PANEL: el tema y qué apps están puestas (almacen.h). Al
+// arrancar y después de cada sincronización: pone lo que haya llegado, y cuenta lo que se
+// cambió aquí antes de que el panel supiera de esto. Devuelve si algo ha cambiado en pantalla.
+bool n0_compartidos_al_dia(n0_lanzador_t *l);
+
 // Pone delante el Pomodoro, en la pantalla del temporizador: se acabó el tiempo. Encima de
 // lo que hubiera, que sigue ahí al salir. Devuelve false si no se puede.
 bool n0_apps_pomodoro_delante(n0_lanzador_t *l);
@@ -57,6 +65,9 @@ void n0_apps_fijar_caja(n0_lanzador_t *l, const n0_maqueta_t *m, int16_t ancho, 
 // Vive aquí y no copiada en cada app por la misma razón que lo de arriba: lo
 // que una página significa es `fpp` filas, y eso tiene que ser lo mismo en
 // las tres listas o la misma tecla hace tres cosas distintas.
+//
+// DA LA VUELTA: tras el último va el primero, y antes del primero, el último. Con las páginas
+// igual. Un texto que se lee no usa esto: al acabar no se vuelve a la primera página.
 //
 // `paso` es el repeat del evento: cinco pulsaciones rápidas son un salto de
 // cinco, nunca cinco eventos descartados.

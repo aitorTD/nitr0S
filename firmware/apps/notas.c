@@ -184,7 +184,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             else if (ev->accion == N0_ACT_ELEGIR_LARGO) e->vista = VISTA_BORRAR;
             else if (ev->accion == N0_ACT_ELEGIR) {
                 if (cabe_mas(e)) escribir(c, false);
-            } else a_la_pagina(e, n0_mover_sel(e->pagina, e->n_paginas, 1, ev->accion, paso));
+            } else {
+                // Es un texto: en la última página se acaba.
+                const bool mas = ev->accion == N0_ACT_DERECHA || ev->accion == N0_ACT_SIGUIENTE;
+                const int va = e->pagina + (mas ? paso : -paso);
+                a_la_pagina(e, (int16_t)(va < 0 ? 0 : va >= e->n_paginas ? e->n_paginas - 1 : va));
+            }
             break;
         case VISTA_BORRAR:
             if (ev->accion == N0_ACT_ELEGIR) {

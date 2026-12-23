@@ -21,6 +21,14 @@ un CDN.
 | `SpaceGrotesk.woff2` | Space Grotesk | SIL Open Font License 1.1 |
 | `Geist.woff2` | Geist | SIL Open Font License 1.1 |
 | `GeistPixel.woff2` | Geist (variante de píxel) | SIL Open Font License 1.1 |
+| `Inter.woff2` | Inter | SIL Open Font License 1.1 |
+| `Literata.woff2` | Literata | SIL Open Font License 1.1 |
+| `Jersey15.woff2` | Jersey 15 | SIL Open Font License 1.1 |
+| `AoboshiOne.woff2` | Aoboshi One | SIL Open Font License 1.1 |
+| `SpaceMono.woff2`, `SpaceMonoBold.woff2` | Space Mono | SIL Open Font License 1.1 |
+
+Las seis últimas son las de los temas: recortes al alfabeto latino de las de
+<https://github.com/google/fonts>. Windows 95 no trae ninguna: usa la Arial de quien mira.
 
 La OFL permite empotrarlas y redistribuirlas. Su obligación viva es la
 **cláusula de nombre reservado**: una versión modificada no puede seguir

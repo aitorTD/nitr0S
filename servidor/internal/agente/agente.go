@@ -196,7 +196,7 @@ func (s *Servidor) salud(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 		"puedo":               s.rutasDe(a),
 		"no_puedo_por_ambito": s.rutasVedadas(a),
 		"no_puedo": map[string]string{
-			"ajustes del aparato": "son del aparato; lo que escribiera aquí lo pisaría él en la siguiente sincronización",
+			"ajustes del aparato": "el tema, las apps puestas y lo demás los elige una persona, en el aparato o en el panel",
 		},
 		"ojo": "lo que escribas vive en la Pi hasta que el aparato sincronice. " +
 			"En la lista de la compra manda el aparato: si los dos tocáis el mismo " +

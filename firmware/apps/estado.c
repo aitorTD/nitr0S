@@ -876,7 +876,8 @@ static n0_err_t ver_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     if (g != N0_GUSTO_TEMA && v)
         v = (int)n0_trozos_cambiar((uint32_t)c->sv->gusto(c, g, -1), (n0_trozo_que_t)v,
                                    g == N0_GUSTO_INICIO ? N0_TROZOS_INICIO : N0_TROZOS_APAGADO);
-    c->sv->gusto(c, g, v);
+    if (g == N0_GUSTO_TEMA) n0_tema_poner(c, v);
+    else c->sv->gusto(c, g, v);
     return N0_OK;
 }
 

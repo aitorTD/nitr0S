@@ -21,14 +21,18 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/noticias.c apps/clima.c apps/pomodoro.c apps/estado.c \
            apps/horario.c apps/calendario.c apps/libros.c apps/estudio.c apps/tarjetas.c apps/notas.c apps/tienda.c apps/capturas.c apps/registro.c apps/completar.c
 SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
-           sim/transporte.c sim/sincronizar.c sim/completo.c
+           sim/transporte.c sim/sincronizar.c sim/completo.c sim/catalogo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo botones sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub
-todo: sim pruebas botones arbitro transponer bm8563 tapa epub cruzado
+.PHONY: todo catalogo botones sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub
+todo: sim pruebas botones arbitro transponer bm8563 tapa epub cruzado catalogo
 
 sim: $(NUCLEO) $(APPS) $(SIM)
 	$(CC) $(CFLAGS) -o nitr0sim $(NUCLEO) $(APPS) $(SIM)
+
+# Que las fichas y los temas que enseña el panel son los de este firmware.
+catalogo: sim
+	python3 ../herramientas/catalogo.py --mirar
 
 pruebas: $(NUCLEO) $(APPS) $(PRUEBAS)
 	$(CC) $(CFLAGS) -o nitr0test $(NUCLEO) $(APPS) $(PRUEBAS)

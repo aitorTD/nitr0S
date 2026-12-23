@@ -111,6 +111,22 @@ typedef struct {
 // Falso si no hay ninguna o el anuncio no está entero.
 bool n0_almacen_firmware(n0_firmware_t *out);
 
+// --- Los ajustes que se comparten con el panel ---------------------------------
+//
+// El tema y qué apps están puestas se cambian en el aparato o en la consola. Cada uno es una
+// entidad con un valor de un octeto, y su identificador se sabe de antemano: así no hace
+// falta que uno de los dos lados la cree antes que el otro, y poner una app allí no pisa la
+// que se quita aquí a la vez. A igual versión gana el aparato.
+//
+// Los números son los de servidor/internal/ajustes, y no se cambian.
+#define N0_CREADOR_AJUSTES 0x03000000u
+#define N0_AJUSTE_TEMA 1u
+#define N0_AJUSTE_APP 100u  // más el número de la app en el registro
+// Lo que vale, o -1 si nadie lo ha escrito.
+int n0_almacen_ajuste(uint64_t cual);
+// No escribe nada si ya valía eso.
+n0_err_t n0_almacen_ajuste_fijar(uint64_t cual, uint8_t valor);
+
 // --- Los recordatorios más próximos -------------------------------------------
 //
 // Para el panel de la pantalla principal. Es una lectura del almacén y no un

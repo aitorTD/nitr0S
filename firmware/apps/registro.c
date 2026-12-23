@@ -1,5 +1,7 @@
 #include "registro.h"
 
+#include "../nucleo/almacen.h"
+
 // Las ocho del diseño, en el orden del diseño, y las que han venido después: la rejilla se lee de izquierda
 // a derecha y de arriba abajo, así que el orden de esta tabla es la posición de fábrica de
 // cada icono en la pantalla principal. Lo que se elige en Ajustes se guarda por el NÚMERO de
@@ -144,12 +146,45 @@ void n0_inicio_poner(n0_ctx_t *c, int i, bool puesta) {
     uint8_t orden[N0_MAX_APPS];
     const int n = n0_inicio_leer(c, orden);
     c->sv->gusto(c, N0_GUSTO_APPS, (int)(cambiadas_de(c) ^ 1u << i));
+    (void)n0_almacen_ajuste_fijar(N0_AJUSTE_APP + (unsigned)i, puesta);
     if (!puesta) return;
     int k = n;
     while (orden[k] != i) k++;
     for (; k > n; k--) orden[k] = orden[k - 1];
     orden[n] = (uint8_t)i;
     n0_inicio_escribir(c, orden);
+}
+
+void n0_tema_poner(n0_ctx_t *c, int tema) {
+    if (!c->sv->gusto || tema < 0 || tema >= N0_TEMAS) return;
+    c->sv->gusto(c, N0_GUSTO_TEMA, tema);
+    (void)n0_almacen_ajuste_fijar(N0_AJUSTE_TEMA, (uint8_t)tema);
+}
+
+bool n0_compartidos_al_dia(n0_lanzador_t *l) {
+    n0_ctx_t *c = &l->propio;
+    if (!c->sv || !c->sv->gusto) return false;
+    bool cambia = false;
+    const int tema = c->sv->gusto(c, N0_GUSTO_TEMA, -1), dicho = n0_almacen_ajuste(N0_AJUSTE_TEMA);
+    if (dicho >= 0 && dicho < N0_TEMAS) {
+        if (dicho != tema) {
+            c->sv->gusto(c, N0_GUSTO_TEMA, dicho);
+            cambia = true;
+        }
+    } else if (dicho < 0 && tema != 0) (void)n0_almacen_ajuste_fijar(N0_AJUSTE_TEMA, (uint8_t)tema);
+    for (int i = 0; i < N_APPS; i++) {
+        const n0_app_t *app = tabla(i).app;
+        if (!n0_app_quitable(app)) continue;
+        const int d = n0_almacen_ajuste(N0_AJUSTE_APP + (unsigned)i);
+        const bool tiene = n0_inicio_tiene(c, i);
+        if (d >= 0) {
+            if ((d != 0) != tiene) {
+                n0_inicio_poner(c, i, d != 0);
+                cambia = true;
+            }
+        } else if (tiene != n0_app_puesta(app, i, 0)) (void)n0_almacen_ajuste_fijar(N0_AJUSTE_APP + (unsigned)i, tiene);
+    }
+    return cambia;
 }
 
 // Cuántas filas caben se lo dice el shell a la app, y no todas las apps tienen
@@ -222,20 +257,22 @@ int16_t n0_mover_sel(int16_t sel, int16_t n, int16_t fpp, uint8_t accion, int16_
     if (paso < 1) paso = 1;
     int16_t pag = (int16_t)(fpp > 0 ? fpp : 1);
     switch (accion) {
-        case N0_ACT_DERECHA: sel = (int16_t)(sel + paso); break;
-        case N0_ACT_IZQUIERDA: sel = (int16_t)(sel - paso); break;
-        // Una página entera. NO salta al principio de la página: salta `fpp`
-        // filas desde donde estabas, así que la fila elegida se queda en el
-        // mismo sitio de la pantalla y la vista entera se desplaza. Saltar al
-        // principio movería la selección y la página a la vez, y entonces no
-        // se sabe a cuál de las dos cosas respondió la tecla.
-        case N0_ACT_SIGUIENTE: sel = (int16_t)(sel + pag * paso); break;
-        case N0_ACT_ANTERIOR: sel = (int16_t)(sel - pag * paso); break;
+        case N0_ACT_DERECHA: return (int16_t)((sel + paso) % n);
+        case N0_ACT_IZQUIERDA: return (int16_t)((sel - paso % n + n) % n);
+        // Una página entera. NO salta al principio de la página: la fila elegida se queda en
+        // el mismo sitio de la pantalla y cambia la vista entera. Saltar al principio movería
+        // la selección y la página a la vez, y entonces no se sabe a cuál de las dos cosas
+        // respondió la tecla.
+        case N0_ACT_SIGUIENTE:
+        case N0_ACT_ANTERIOR: break;
         default: return sel;
     }
-    if (sel < 0) sel = 0;
-    if (sel >= n) sel = (int16_t)(n - 1);
-    return sel;
+    const bool baja = accion == N0_ACT_SIGUIENTE;
+    const int pags = (n + pag - 1) / pag;
+    // Con una sola página, a sus extremos: del primero al último y al revés.
+    if (pags == 1) return (int16_t)(baja ? (sel == n - 1 ? 0 : n - 1) : (sel == 0 ? n - 1 : 0));
+    const int va = (sel / pag + (baja ? paso : pags - paso % pags)) % pags * pag + sel % pag;
+    return (int16_t)(va < n ? va : n - 1);
 }
 
 // --- El Pomodoro se abre solo -------------------------------------------------

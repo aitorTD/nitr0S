@@ -49,7 +49,7 @@ var esquemaV1 = merge.MapSchema{
 	12: merge.OwnerShared, // recordatorio: igual que la compra, gana el aparato
 	13: merge.OwnerShared, // nota: igual que la compra, gana el aparato
 	20: merge.OwnerServer, // banco de preguntas
-	30: merge.OwnerDevice, // ajustes del aparato
+	30: merge.OwnerShared, // ajustes: el tema y las apps, desde el aparato y desde la consola
 	40: merge.OwnerServer, // parte del tiempo: lo baja la Pi, el aparato no opina
 	60: merge.OwnerServer, // qué nitr0S hay para ponerse: solo se publica desde la Pi
 	70: merge.OwnerServer, // horario: se escribe en la Pi, el aparato lo enseña

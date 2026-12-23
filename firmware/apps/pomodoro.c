@@ -108,14 +108,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     const bool mas = a == N0_ACT_DERECHA || a == N0_ACT_SIGUIENTE;
     const bool menos = a == N0_ACT_IZQUIERDA || a == N0_ACT_ANTERIOR;
     if (e->pantalla == P_DATOS) {
-        if (mas) e->pestana = (int16_t)(e->pestana + 1 < N0_POMO_PESTANAS ? e->pestana + 1 : e->pestana);
-        if (menos) e->pestana = (int16_t)(e->pestana > 0 ? e->pestana - 1 : 0);
+        e->pestana = n0_mover_sel(e->pestana, N0_POMO_PESTANAS, 1, a, 1);
         return N0_OK;
     }
     // AJUSTES. Los del canto recorren y los del pulgar cambian el valor: así no hace falta
     // entrar a editar cada fila y salir de ella.
-    if (a == N0_ACT_DERECHA) e->fila = (int16_t)(e->fila + paso > FILA_CICLO ? FILA_CICLO : e->fila + paso);
-    else if (a == N0_ACT_IZQUIERDA) e->fila = (int16_t)(e->fila - paso < 0 ? 0 : e->fila - paso);
+    if (a == N0_ACT_DERECHA || a == N0_ACT_IZQUIERDA) e->fila = n0_mover_sel(e->fila, FILA_CICLO + 1, 1, a, paso);
     else if (e->fila < FILA_CICLO && (mas || menos))
         n0_pomo_ajustar(e->p, (n0_pomo_ajuste_t)e->fila, mas ? paso : -paso);
     else if (e->fila == FILA_CICLO && a == N0_ACT_ELEGIR) {
@@ -255,8 +253,8 @@ static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
 
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ATRAS, "Volver");
-    if (e->pestana > 0) n0_accion(v, b, N0_ACT_ANTERIOR, "Anterior");
-    if (e->pestana + 1 < N0_POMO_PESTANAS) n0_accion(v, b, N0_ACT_SIGUIENTE, "Siguiente");
+    n0_accion(v, b, N0_ACT_ANTERIOR, "Anterior");
+    n0_accion(v, b, N0_ACT_SIGUIENTE, "Siguiente");
 }
 
 static void pintar_ajustes(estado_t *e, n0_vista_t *v, int16_t p) {

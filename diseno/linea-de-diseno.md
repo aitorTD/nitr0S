@@ -71,7 +71,8 @@ inicio dice qué toca, no todo lo apuntado. En Tareas están todos.
 
 ## Temas
 
-Hay siete, en Ajustes › Pantalla › Temas. La elección se guarda en el aparato.
+Hay siete, en Ajustes › Pantalla › Temas del aparato y en **Temas** del panel web. Es una
+sola elección para los dos: ver «El tema en el panel web».
 
 | Tema | Cómo es | Letra |
 | --- | --- | --- |
@@ -124,6 +125,40 @@ negro con un refresco rápido deja la imagen anterior asomando.
 Para añadir uno: su tabla en `maquetas.c`, su sitio en `n0_temas[]` y, si trae letra,
 una línea en `herramientas/gentemas.py`. `./nitr0sim <carpeta> -guion N` saca todas las
 pantallas en el tema N.
+
+### El tema en el panel web
+
+El panel lleva puesto el mismo tema que el aparato, también en la entrada, y desde él se
+cambia. No es un juego de colores: cada tema dice qué es una caja, un título, un botón y lo
+elegido, igual que en la tinta. Con color, que aquí lo hay.
+
+| Tema | En el panel |
+| --- | --- |
+| **Nitro** | Bordes de 2 px y sombra dura. Es la base, en `consola.css` |
+| **Limpio** | Líneas finas, esquinas suaves y la página puesta en un menú gris |
+| **Papel** | Un periódico: cabecera centrada con doble filete, secciones sin caja, sepia |
+| **Clásico** | Escritorio tramado, ventanas de título a rayas, el botón de borde doble |
+| **Cupertino** | Tarjetas sin borde, píldoras, casillas redondas y un solo azul |
+| **Windows 95** | Escritorio verde, biseles, el menú de Inicio y los campos hundidos |
+| **Outer Wilds** | Noche, órbitas en la esquina y el naranja de la hoguera para lo elegido |
+
+Lo que **no** cambia: el orden de las cosas, dónde se tocan y los textos. Una página se
+escribe una vez y no sabe qué tema hay; si algo solo se ve bien en uno, está mal.
+
+Clásico, Windows 95 y Outer Wilds no tienen modo oscuro: son como son, y el botón se quita.
+
+Para añadir uno: su bloque en `estatico/temas.css`, su línea en `pieles` (`aparato_ajustes.go`)
+y `python3 herramientas/catalogo.py`, que saca del firmware los nombres, las fichas de las
+apps y las capturas.
+
+## Dar la vuelta
+
+Desde el 23-12-2026 moverse es un **bucle**, en listas, rejillas, pestañas y páginas: después
+del último va el primero, y antes del primero, el último. Con un salto de página se conserva
+la fila, y si solo hay una página lleva al final o al principio.
+
+No da la vuelta lo que se lee —un libro, una noticia, una nota, el repaso de un test—, donde
+acabar en la primera página sería perderse, ni el tamaño de letra, que tiene un máximo.
 
 ## Los textos
 

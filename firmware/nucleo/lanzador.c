@@ -251,30 +251,23 @@ static int inicio_apps(n0_lanzador_t *l, uint8_t out[N0_MAX_APPS]) {
 // Es el mismo reparto que en una lista: el pulgar va cosa por cosa y el canto da el salto
 // grande. Lo único que cambia es cuánto mide el salto, porque aquí una «página» es una fila.
 //
-// Los topes se calculan sobre la celda que se pide, no sobre el índice suelto: bajar desde
-// una fila incompleta lleva a la última app que haya, no a ninguna parte, y subir desde la
-// primera fila no se lleva el cursor a la columna 0.
+// DA LA VUELTA POR LOS CUATRO LADOS: tras la última app va la primera, y bajar desde la fila
+// de abajo lleva a la de arriba, en la misma columna. Donde la fila está incompleta y no hay
+// celda debajo, se cae en la última app que haya.
 int16_t n0_rejilla_mover(int16_t sel, int16_t n, uint8_t accion, int16_t paso) {
+    if (n <= 0) return 0;
+    if (paso < 1) paso = 1;
+    const int filas = (n - 1) / N0_REJILLA_COLS + 1, fila = sel / N0_REJILLA_COLS;
+    int va;
     switch (accion) {
-        case N0_ACT_SIGUIENTE: {  // ABAJO: una fila
-            const int16_t d = (int16_t)(sel + paso * N0_REJILLA_COLS);
-            if (d < n) return d;
-            // Si la fila de abajo existe pero está incompleta, se cae en su última celda. Si
-            // no existe, no se mueve: nada que hacer.
-            const int16_t ultima_fila = (int16_t)(((n - 1) / N0_REJILLA_COLS) * N0_REJILLA_COLS);
-            return sel < ultima_fila ? (int16_t)(n - 1) : sel;
-        }
-        case N0_ACT_ANTERIOR: {  // ARRIBA: una fila
-            const int16_t d = (int16_t)(sel - paso * N0_REJILLA_COLS);
-            return d < 0 ? sel : d;
-        }
-        case N0_ACT_DERECHA:
-            return (int16_t)(sel + paso >= n ? n - 1 : sel + paso);
-        case N0_ACT_IZQUIERDA:
-            return (int16_t)(sel < paso ? 0 : sel - paso);
-        default:
-            return sel;
+        case N0_ACT_SIGUIENTE: va = (fila + paso) % filas; break;
+        case N0_ACT_ANTERIOR: va = (fila + filas - paso % filas) % filas; break;
+        case N0_ACT_DERECHA: return (int16_t)((sel + paso) % n);
+        case N0_ACT_IZQUIERDA: return (int16_t)((sel - paso % n + n) % n);
+        default: return sel;
     }
+    const int d = va * N0_REJILLA_COLS + sel % N0_REJILLA_COLS;
+    return (int16_t)(d < n ? d : n - 1);
 }
 
 static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {

@@ -22,15 +22,15 @@
 .casillas a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0 9px; text-decoration: none;
              border-top: 1px solid var(--raya); font-size: 20px; line-height: 1; }
 .casillas a.fuera { opacity: .4; }
-.casillas a u { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50% !important; text-decoration: none; border: 2px solid transparent; }
+.casillas a u { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; text-decoration: none; border: 2px solid transparent; }
 .casillas a:hover u { background: var(--pozo); }
 .casillas a[aria-current] u { border-color: var(--tinta); }
-.casillas a.hoy u { background: var(--tinta); color: var(--papel); }
+.casillas a.hoy u { background: var(--sel); color: var(--sel-tinta); }
 .casillas a.hoy[aria-current] u { box-shadow: inset 0 0 0 2px var(--base); }
-.casillas i { height: 6px; border-radius: 3px !important; background: var(--tinta); width: 0; }
+.casillas i { height: 6px; border-radius: 3px; background: var(--tinta); width: 0; }
 .casillas i.n1 { width: 6px; } .casillas i.n2 { width: 13px; } .casillas i.n3 { width: 20px; }
-.redondo { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50% !important;
-           background: var(--tinta); color: var(--papel); font-weight: 700; text-transform: uppercase; }
+.redondo { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+           background: var(--sel); color: var(--sel-tinta); font-weight: 700; text-transform: uppercase; }
 .a-que-hora { flex: 0 0 auto; font: 500 13.5px/1.35 var(--mono); text-align: right; }
 </style>
 <div class="titulo">

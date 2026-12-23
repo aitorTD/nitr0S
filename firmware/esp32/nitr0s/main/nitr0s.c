@@ -551,6 +551,8 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         }
         if (ok && S.sinc.ultimas_ops == 0 && S.sinc.enviado_bytes == S.al->n && !ajustes_conciliado())
             conciliar_registro();
+        // El tema y las apps que se hayan cambiado en el panel.
+        if (ok && n0_compartidos_al_dia(&S.lanz)) ESP_LOGI(ETQ, "el panel ha cambiado el tema o las apps");
         // La Pi no ha contestado, y con ella venía la hora: que la dé internet.
         if (!ok && !(prisa && prisa())) reloj_poner_en_hora_por_red();
         // Lo que haya bajado el servidor ya está en el registro en RAM; a la
@@ -2196,6 +2198,7 @@ void app_main(void) {
     n0_apps_arenas(pedir_psram);
     int cargadas = n0_registrar_apps(&S.lanz);
     ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
+    n0_compartidos_al_dia(&S.lanz);
 
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
     n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);

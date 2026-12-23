@@ -153,7 +153,7 @@ Lo primero que debería llamar un asistente. Dice quién es, qué puede hacer y
   "author_id": 167772160,
   "puedo": ["GET    /v1/agente/items", "POST   /v1/agente/items", "…"],
   "no_puedo": {
-    "ajustes del aparato": "son del aparato; lo que escribiera aquí lo pisaría él"
+    "ajustes del aparato": "el tema, las apps puestas y lo demás los elige una persona, en el aparato o en el panel"
   },
   "ojo": "lo que escribas vive en la Pi hasta que el aparato sincronice…"
 }
@@ -409,7 +409,7 @@ no pasó nada.
 
 | | |
 | --- | --- |
-| Escribir ajustes del aparato | Son suyos (`owner: device`). Lo que escribiera un agente lo pisaría el aparato en la siguiente sincronización, así que ofrecerlo sería prometer algo que no pasa. |
+| Escribir ajustes del aparato | El tema y las apps puestas los elige una persona, en el aparato o en el panel. Los demás ni se sincronizan. |
 | Ver los recordatorios en el aparato | Se escriben desde el agente y desde la consola, y se ven en la consola, pero el aparato todavía no sabe pintarlos: la tarjeta de la portada está hecha y su app no existe. Mientras tanto el «hecho» también se marca desde la web, porque si no nadie podría completar lo que dicte un agente. |
 | Crear listas | El tipo de entidad «lista» está en la tabla de propiedad pero no lo usa nadie todavía; hoy un artículo lleva el nombre de su lista en un campo. |
 

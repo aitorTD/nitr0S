@@ -93,12 +93,8 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     switch (ev->accion) {
         case N0_ACT_DERECHA:
         case N0_ACT_SIGUIENTE:
-            if (e->sel + 1 < e->n) e->sel++;
-            break;
         case N0_ACT_IZQUIERDA:
-        case N0_ACT_ANTERIOR:
-            if (e->sel > 0) e->sel--;
-            break;
+        case N0_ACT_ANTERIOR: e->sel = n0_mover_sel(e->sel, e->n, 1, ev->accion, (int16_t)(ev->repeat > 0 ? ev->repeat : 1)); break;
         case N0_ACT_ELEGIR: e->sel = 0; break;
         default: break;
     }

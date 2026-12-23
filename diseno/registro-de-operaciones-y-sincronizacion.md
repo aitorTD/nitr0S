@@ -293,8 +293,9 @@ red, no la de que haya que pulsar dos botones.
 | Banco de preguntas | `server` | C1 | Se reemplaza entero, direccionado por hash |
 | Repaso / resultado de test | `device` | C3 | Solo añadir, nunca entra en la fusión |
 | Diagnóstico y contabilidad de energía | `device` | C3 | Solo añadir |
-| Ajustes del aparato | `device` | C2 | |
-| Conjunto de apps instaladas | — | — | **Dos cosas distintas:** lo marcado en la Pi es el estado *deseado*, el manifiesto de la tarjeta es el *real*, y la **reconciliación** es una operación con nombre |
+| Tema y apps del inicio (tipo 30) | `shared` | C2 | Se cambian en el aparato y en la consola desde el 23-12-2026. Un ajuste es una entidad de un octeto con **identificador sabido de antemano** —creador `0x03000000` y su número: 1 el tema, 100 + n la app n—, así que la escribe quien antes la cambie. Ponen `create` los dos y el segundo no hace nada. No salen en Conflictos: que ganara el otro tema se ve |
+| Los demás ajustes del aparato | — | — | Se quedan en él: widgets, teclado, orden de las apps, wifi |
+| Apps que se bajaran de la Pi (no existen: hoy todas van en el firmware, y ponerlas o quitarlas es la fila del tipo 30) | — | — | **Dos cosas distintas:** lo marcado en la Pi es el estado *deseado*, el manifiesto de la tarjeta es el *real*, y la **reconciliación** es una operación con nombre |
 
 ---
 

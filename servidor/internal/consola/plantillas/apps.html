@@ -1,0 +1,29 @@
+{{define "obtener"}}<form method="post" action="/apps/poner">
+  <input type="hidden" name="id" value="{{.App.ID}}"><input type="hidden" name="hecho" value="{{if .App.Puesta}}0{{else}}1{{end}}">
+  <input type="hidden" name="a" value="{{.A}}">
+  <button{{if not .App.Puesta}} class="fuerte"{{end}} type="submit" aria-label="{{if .App.Puesta}}Quitar{{else}}Obtener{{end}} {{.App.Nombre}}">{{if .App.Puesta}}Quitar{{else}}Obtener{{end}}</button>
+</form>{{end}}
+{{template "cabeza" .}}
+<div class="titulo">
+  <div><h1>App Store</h1><p>{{cuenta .Puestas "aplicación" "aplicaciones"}} en el aparato, además de Ajustes y la App Store.</p></div>
+</div>
+<div class="pila">
+{{range .Estantes}}
+<section class="marco">
+  <header><h2>{{.Nombre}}</h2></header>
+  <ul class="tienda">
+    {{range .Apps}}
+    <li>
+      <a class="ficha" href="/apps?app={{.ID}}">
+        <span class="app-ico">{{template "ico" .Icono}}</span>
+        <span class="cuerpo"><span class="nombre">{{.Nombre}}</span><span class="meta">{{.Subtitulo}}</span>
+          {{if .Espera}}<span class="meta"><b>{{if .Puesta}}Sale{{else}}Se quita{{end}} al sincronizar</b></span>{{end}}</span>
+      </a>
+      {{template "obtener" (con "App" . "A" "lista")}}
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+</div>
+{{template "pie" .}}

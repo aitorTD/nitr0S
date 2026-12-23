@@ -40,6 +40,10 @@ Se pensó en que cada app se bajara suelta de la Pi y se dejó. Todas juntas ocu
 2 MB en una partición de 8, y un código que se carga aparte habría que firmarlo, comprobarlo
 y mantenerlo acorde con el sistema, para ahorrar un sitio que sobra.
 
+Desde el 23-12-2026 está también en el panel web (`/apps`), con las mismas fichas: salen del
+firmware con `herramientas/catalogo.py`, que hay que volver a pasar al cambiar una ficha o una
+pantalla (`make catalogo` avisa). Lo que se cambia allí llega al sincronizar, y al revés.
+
 No se pueden quitar **Ajustes** ni la propia **App Store**. Una app nueva puede nacer fuera
 del inicio (`a_demanda` en su ficha): se anuncia en la tienda y no le mueve los iconos a nadie.
 

@@ -80,12 +80,10 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             e->sel = n0_mover_sel(e->sel, e->n, 1, ev->accion, paso);
             break;
         case N0_ACT_SIGUIENTE:
-        case N0_ACT_ANTERIOR: {
-            const int va = e->pagina[e->sel] + (ev->accion == N0_ACT_SIGUIENTE ? paso : -paso);
+        case N0_ACT_ANTERIOR:
             if (e->ficha) e->sel = n0_mover_sel(e->sel, e->n, 1, ev->accion, paso);
-            else if (va <= e->pagina[e->n - 1]) e->sel = primera_de(e, va);
+            else e->sel = primera_de(e, n0_mover_sel(e->pagina[e->sel], (int16_t)(e->pagina[e->n - 1] + 1), 1, ev->accion, paso));
             break;
-        }
         case N0_ACT_ELEGIR:
             if (!e->ficha) e->ficha = true;
             else if (puesta) c->abrir = esta(e)->id;

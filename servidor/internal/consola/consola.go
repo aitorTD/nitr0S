@@ -36,6 +36,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/ajustes"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/cambios"
@@ -106,13 +107,14 @@ type Cielo interface {
 }
 
 type Consola struct {
-	cfg        Config
-	db         *store.DB
-	tmpl       *template.Template
-	noticias   *noticias.Servicio
-	bancos     *bancos.Servicio
-	horario    *horario.Servicio
-	calendario *calendario.Servicio
+	cfg            Config
+	db             *store.DB
+	tmpl           *template.Template
+	noticias       *noticias.Servicio
+	bancos         *bancos.Servicio
+	horario        *horario.Servicio
+	calendario     *calendario.Servicio
+	ajustesAparato *ajustes.Servicio
 
 	mu     sync.Mutex
 	freno  *freno
@@ -156,10 +158,11 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 		return nil, err
 	}
 	return &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
-		noticias:   noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		bancos:     bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		horario:    horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		calendario: calendario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
+		noticias:       noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		bancos:         bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		horario:        horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		calendario:     calendario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		ajustesAparato: ajustes.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
 }
 
 func (c *Consola) Rutas(mux *http.ServeMux) {
@@ -205,6 +208,11 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("POST /conflictos/recuperar", c.proteger(c.conflictoRecuperar))
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
+	mux.HandleFunc("GET /temas", c.proteger(c.verTemas))
+	mux.HandleFunc("POST /temas", c.proteger(c.ponerTema))
+	mux.HandleFunc("GET /apps", c.proteger(c.verApps))
+	mux.HandleFunc("POST /apps/poner", c.proteger(c.ponerApp))
+	mux.HandleFunc("GET /captura/{fichero}", c.proteger(captura))
 	mux.HandleFunc("POST /agentes/crear", c.proteger(c.crearAgente))
 	mux.HandleFunc("POST /agentes/revocar", c.proteger(c.revocarAgente))
 	mux.HandleFunc("POST /agentes/borrar", c.proteger(c.borrarAgente))
@@ -336,6 +344,9 @@ var titulos = map[string]string{
 	"clima.html":      "Tiempo",
 	"buscar.html":     "Buscar",
 	"banco.html":      "Bancos",
+	"temas.html":      "Temas",
+	"apps.html":       "App Store",
+	"app.html":        "App Store",
 }
 
 type enlace struct {
@@ -358,7 +369,9 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/noticias", Rotulo: "Noticias", Icono: "noticias"},
 		{Ruta: "/bancos", Rotulo: "Bancos", Icono: "bancos", Grupo: "Estudio"},
 		{Ruta: "/resultados", Rotulo: "Resultados", Icono: "resultados"},
-		{Ruta: "/bateria", Rotulo: "Batería", Icono: "bateria", Grupo: "Aparato"},
+		{Ruta: "/apps", Rotulo: "App Store", Icono: "tienda", Grupo: "Aparato"},
+		{Ruta: "/temas", Rotulo: "Temas", Icono: "temas"},
+		{Ruta: "/bateria", Rotulo: "Batería", Icono: "bateria"},
 		{Ruta: "/conflictos", Rotulo: "Conflictos", Icono: "conflictos", N: choques},
 		{Ruta: "/ajustes", Rotulo: "Ajustes", Icono: "ajustes"},
 	}
@@ -435,7 +448,7 @@ func (c *Consola) renderCon(w http.ResponseWriter, r *http.Request, codigo int, 
 		datos = map[string]any{}
 	}
 	datos["Version"] = c.cfg.Version
-	datos["Host"], datos["Estilo"] = r.Host, versionEstatica
+	datos["Host"], datos["Estilo"], datos["Piel"] = r.Host, versionEstatica, c.piel()
 	if datos["Titulo"] == nil {
 		datos["Titulo"] = titulos[nombre]
 	}

@@ -771,7 +771,8 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
             n0_rect_t boton = {(int16_t)(cx + 1), yb, (int16_t)(ancho - BOTON_AIRE), ALTO_BOTON};
             // Sin página a la que ir, el botón se queda sin cuerpo: borde
             // punteado y sin sombra. La maqueta lo pone gris, y gris no hay.
-            bool muerto = !leyendo && ((ant && pagina <= 0) || (sig && pagina + 1 >= paginas));
+            // Entre páginas se da la vuelta: solo sobran los botones si no hay más que una.
+            bool muerto = !leyendo && (ant || sig) && paginas <= 1;
             const bool apagado = muerto && (m->cajas == N0_CAJA_GRUPO || m->cajas == N0_CAJA_BISEL);
             if (apagado) {
                 if (m->cajas == N0_CAJA_BISEL) boton_de(l, boton);

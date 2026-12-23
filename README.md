@@ -101,6 +101,18 @@ Donde se escribe. Es la única parte con teclado, así que es la que crea artíc
 
 Se abre también desde el teléfono, con el navegador. Marcar o añadir algo no recarga la página. Si está abierta se pone al día sola en cuanto el aparato sincroniza, un agente escribe o se cambia algo desde otro sitio, salvo que haya algo a medio escribir: entonces espera. Si no hay guiones sigue funcionando con formularios de siempre. La hoja de estilo, el guion y las letras los sirve la propia Pi.
 
+Lleva puesto el tema del aparato, y se cambia en cualquiera de los dos: Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds, además de Nitro, que es el de arriba.
+
+<p align="center">
+  <img src="capturas/consola-temas.png" width="95%" alt="El inicio de la consola en los otros seis temas: Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds">
+</p>
+
+Y tiene la misma App Store que el aparato: lo que se obtiene o se quita aquí cambia allí al sincronizar.
+
+<p align="center">
+  <img src="capturas/consola-tienda.png" width="80%" alt="La App Store en la consola, con las aplicaciones por categorías y su botón de Obtener o Quitar">
+</p>
+
 Fíjate en el último recordatorio, *«de un agente»*: lo escribió un asistente externo por la API, y se sabe suyo. Y en *«sin entregar»*: lo que se cambia aquí llega al Xteink en la próxima sincronización, no antes. La consola nunca finge que algo ya ha pasado.
 
 ---

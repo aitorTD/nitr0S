@@ -1,7 +1,7 @@
 {{define "ico"}}<svg class="ico" aria-hidden="true"><use href="#i-{{.}}"/></svg>{{end}}
 
 {{define "cabeza"}}<!doctype html>
-<html lang="es">
+<html lang="es" data-piel="{{.Piel.Clase}}"{{if .Piel.Modo}} data-modo{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -23,6 +23,7 @@
 })();
 </script>
 <link rel="stylesheet" href="/estatico/consola.css?v={{.Estilo}}">
+<link rel="stylesheet" href="/estatico/temas.css?v={{.Estilo}}">
 <script defer src="/estatico/consola.js?v={{.Estilo}}"></script>
 </head>
 <body{{if .Entrar}} class="entrar"{{end}}>
@@ -43,6 +44,12 @@
   <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 5h4v4h-4zM7 15h4v4H7z"/></symbol>
   <symbol id="i-buscar" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20"/></symbol>
   <symbol id="i-mas" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-tienda" viewBox="0 0 24 24"><path d="M5 8h14l1.5 12h-17zM8.5 8a3.5 3.5 0 0 1 7 0M9 17l3-6 3 6M10 15.2h4"/></symbol>
+  <symbol id="i-temas" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 3v18M12 8h7.6M12 12h9M12 16h7.6"/></symbol>
+  <symbol id="i-tests" viewBox="0 0 24 24"><path d="M2.5 9.5 12 5l9.5 4.5L12 14zM6.5 11.5V16c0 1.5 2.5 3 5.5 3s5.5-1.5 5.5-3v-4.5M21.5 9.5v5"/></symbol>
+  <symbol id="i-pomodoro" viewBox="0 0 24 24"><path d="M12 6a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15M10 3h4M12 3v3M18 6l1.5 1.5M12 9.5V14h3"/></symbol>
+  <symbol id="i-libros" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM8 4h4v16H8zM13.2 5.2l3.9-1 4 15.5-3.9 1zM4 8h4M8 8h4"/></symbol>
+  <symbol id="i-tarjetas" viewBox="0 0 24 24"><path d="M3 8h14v12H3zM7 8V4h14v12h-4M6.5 12h7M6.5 16h4"/></symbol>
   {{range $i, $d := cielos}}<symbol id="i-cielo{{$i}}" viewBox="0 0 24 24"><path d="{{$d}}"/></symbol>
   {{end}}
 </svg>
@@ -61,7 +68,7 @@
     {{end}}
   </nav>
   <div class="mandos">
-    <button id="tema" type="button">Tema</button>
+    <button id="modo" type="button">Modo</button>
     <form method="post" action="/logout"><button type="submit">Salir</button></form>
   </div>
   <p class="version lit">{{.Version}}</p>

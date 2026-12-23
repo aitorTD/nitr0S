@@ -143,6 +143,8 @@ int completo(const char *provision, const char *host, const char *puerto, const 
 
     n0_almacen_init(&SIS.al, g_log, sizeof(g_log), device_id, dueno, g_valores, sizeof(g_valores));
     n0_almacen_activar(&SIS.al);
+    // Los números ya gastados en otra ejecución no se repiten: el servidor los daría por vistos.
+    SIS.al.lamport = 1000;
     n0_sinc_init(&SIS.sinc, device_id, 2001, secreto, n_sec);
     SIS.tr = transporte_http(host, puerto);
     memset(&SIS.cont, 0, sizeof(SIS.cont));
@@ -174,12 +176,16 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     sv.wifi_info = ALMACEN_FALSO.wifi_info;
     sv.wifi_conectar = ALMACEN_FALSO.wifi_conectar;
     sv.wifi_ultimo = ALMACEN_FALSO.wifi_ultimo;
+    sv.gusto = ALMACEN_FALSO.gusto;
     (void)sv_sync_forzar;
 
     n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, ahora_us);
     n0_lanzador_arbitro(&l, &SIS.arb);
     if (n0_registrar_apps(&l) != n0_apps_n()) return 1;
+    // Una app puesta aquí antes de que el panel supiera de esto: se lo cuenta el aparato.
+    sv.gusto(&l.propio, N0_GUSTO_APPS, 1 << 12);
+    n0_compartidos_al_dia(&l);
 
     n0_lienzo_t lz;
     char ruta[512];
@@ -228,6 +234,13 @@ int completo(const char *provision, const char *host, const char *puerto, const 
         printf("    FALLO: no bajó nada del servidor\n");
         return 1;
     }
+
+    // Lo que se ha cambiado en el panel: el tema y las apps.
+    n0_compartidos_al_dia(&l);
+    printf("    tema: %s; apps:", n0_tema(sv.gusto(&l.propio, N0_GUSTO_TEMA, -1))->nombre);
+    for (int i = 0; i < n0_apps_n(); i++)
+        if (n0_inicio_tiene(&l.propio, i)) printf(" %s", n0_apps_app(i)->id);
+    printf("\n");
 
     // 4. Se marca algo: eso escribe en el registro de salida.
     printf("\n[4] Se marca un ítem desde el aparato\n");

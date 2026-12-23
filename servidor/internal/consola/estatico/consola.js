@@ -7,8 +7,8 @@
   if (d.body.classList.contains('entrar')) return;
   history.scrollRestoration = 'manual';
 
-  // --- El tema
-  var tinta = function (t) { d.getElementById('tema').textContent = t === 'oscuro' ? 'Tema claro' : 'Tema oscuro'; };
+  // --- Claro u oscuro. El tema, que es otra cosa, lo pone la Pi: es el del aparato.
+  var tinta = function (t) { d.getElementById('modo').textContent = t === 'oscuro' ? 'Modo claro' : 'Modo oscuro'; };
 
   // --- El menú del teléfono
   function menu(si) {
@@ -55,6 +55,9 @@
     } else if (como.envio) history.replaceState(null, '', u);
     aqui = u.pathname + u.search;
     d.title = n.title;
+    var suyo = n.documentElement;
+    d.documentElement.dataset.piel = suyo.dataset.piel;
+    d.documentElement.toggleAttribute('data-modo', suyo.hasAttribute('data-modo'));
     var malo = como.callado && main().querySelector('.aviso[data-malo]');
     if (malo) nuevo.insertBefore(malo, nuevo.firstChild);
     // El tiempo llega aparte: que no se vaya y vuelva.
@@ -107,7 +110,7 @@
   window.ir = function (url) { pedir(url, {}, { pon: true, hash: new URL(url, location.href).hash }); };
 
   d.addEventListener('click', function (e) {
-    var t = e.target.closest('#tema');
+    var t = e.target.closest('#modo');
     if (t) return tinta(tema(d.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro'));
     var a = e.target.closest('a[href]');
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;

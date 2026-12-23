@@ -47,6 +47,11 @@ for t in "Leche entera" "Pan de centeno" "Pilas AAA"; do
 done
 echo "   escritos desde la consola: Leche entera, Pan de centeno, Pilas AAA"
 
+echo "== y cambia el tema, quita Pomodoro y pone Tarjetas =="
+$CURL -b "$TMP/ck" -o /dev/null -d "tema=6" "http://127.0.0.1:$PUERTO/temas"
+$CURL -b "$TMP/ck" -o /dev/null -d "id=pomodoro&hecho=0" "http://127.0.0.1:$PUERTO/apps/poner"
+$CURL -b "$TMP/ck" -o /dev/null -d "id=tarjetas&hecho=1" "http://127.0.0.1:$PUERTO/apps/poner"
+
 echo "== el aparato sincroniza (ciclos sueltos) =="
 cd "$RAIZ/firmware"
 ./nitr0sim . -sinc "$TMP/provision.json" 127.0.0.1 "$PUERTO"
@@ -54,14 +59,22 @@ cd "$RAIZ/firmware"
 echo
 echo "== y el recorrido COMPLETO: apps, árbitro y sincronización en una ejecución =="
 mkdir -p "$TMP/fotogramas"
-./nitr0sim "$TMP/fotogramas" -completo "$TMP/provision.json" 127.0.0.1 "$PUERTO"
+./nitr0sim "$TMP/fotogramas" -completo "$TMP/provision.json" 127.0.0.1 "$PUERTO" >"$TMP/completo.txt" ||
+    { cat "$TMP/completo.txt"; exit 1; }
+cat "$TMP/completo.txt"
+AJUSTES="$(grep "tema: " "$TMP/completo.txt")"
+case "$AJUSTES" in
+    *pomodoro*) echo "FALLO: el aparato no ha quitado Pomodoro"; exit 1 ;;
+    *"tema: Outer Wilds"*notas*tarjetas* | *"tema: Outer Wilds"*tarjetas*notas*) echo "   el aparato lleva el tema y las apps de la consola" ;;
+    *) echo "FALLO: el tema o las apps no llegaron al aparato"; exit 1 ;;
+esac
 
 echo
 echo "== y la consola ve lo que escribió el aparato =="
 # La otra dirección: lo que el aparato subió tiene que aparecer en la web.
 PAG="$($CURL -c "$TMP/ck" -b "$TMP/ck" "http://127.0.0.1:$PUERTO/listas")"
 FALTA=0
-for t in "Pilas de" "Caf" "Leche entera" "Pegamento"; do
+for t in "Pilas de" "Caf" "Pan de centeno" "Pegamento"; do
     if printf '%s' "$PAG" | grep -q "$t"; then
         echo "   la consola muestra: $t..."
     else
@@ -71,9 +84,16 @@ for t in "Pilas de" "Caf" "Leche entera" "Pegamento"; do
 done
 [ "$FALTA" = 0 ] || { echo "FALLO: la subida del aparato no llegó a la consola"; exit 1; }
 
+$CURL -b "$TMP/ck" "http://127.0.0.1:$PUERTO/listas?ver=hechos" | grep -q "Leche entera" ||
+    { echo "FALLO: lo marcado en el aparato no llegó a la consola"; exit 1; }
+echo "   la consola muestra lo que se marcó en el aparato"
 $CURL -c "$TMP/ck" -b "$TMP/ck" "http://127.0.0.1:$PUERTO/resultados" | grep -q "2 respuestas · 50% bien" ||
     { echo "FALLO: las respuestas de los tests no llegaron a la consola"; exit 1; }
 echo "   la consola muestra las respuestas de los tests"
+
+$CURL -b "$TMP/ck" "http://127.0.0.1:$PUERTO/apps" | grep -q "Quitar Notas" ||
+    { echo "FALLO: la consola no sabe que el aparato tiene Notas"; exit 1; }
+echo "   la consola sabe qué apps tenía puestas el aparato"
 
 echo
 echo "camino completo correcto: consola -> servidor -> aparato -> servidor -> consola"

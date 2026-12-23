@@ -28,6 +28,7 @@
 #include "../nucleo/lectura.h"
 #include "../nucleo/render.h"
 #include "../nucleo/vista.h"
+#include "registro.h"
 
 #define LIBROS_MAX 16
 // Cuánto texto se tiene en memoria de una vez. Con la letra pequeña una página
@@ -377,20 +378,10 @@ static n0_err_t atender(n0_ctx_t *c, const n0_evento_t *ev) {
 
     switch (ev->accion) {
         case N0_ACT_DERECHA:
-            e->sel = (int16_t)(e->sel + paso);
-            if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
-            break;
         case N0_ACT_IZQUIERDA:
-            e->sel = (int16_t)(e->sel - paso);
-            if (e->sel < 0) e->sel = 0;
-            break;
         case N0_ACT_SIGUIENTE:
-            e->sel = (int16_t)(e->sel + e->fpp * paso);
-            if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
-            break;
         case N0_ACT_ANTERIOR:
-            e->sel = (int16_t)(e->sel - e->fpp * paso);
-            if (e->sel < 0) e->sel = 0;
+            e->sel = n0_mover_sel(e->sel, e->n, e->fpp, ev->accion, paso);
             break;
         case N0_ACT_ELEGIR:
             if (e->n > 0) return abrir_libro(c, e->sel);

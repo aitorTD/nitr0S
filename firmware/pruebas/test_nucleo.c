@@ -3957,7 +3957,14 @@ static void test_la_app_del_clima(void) {
                   dice(nodo_de(N0_NODO_DIA, 1), "Mié 23", "0°", "tiempo-sol"), "el miércoles sale mal");
 
     accion_de_prueba(&l, N0_ACT_DERECHA);
-    accion_de_prueba(&l, N0_ACT_DERECHA);  // no hay más: se queda
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CLIMA, 0);
+    COMPRUEBA(n && n->sel == 1, "derecha no pasa al día siguiente");
+    accion_de_prueba(&l, N0_ACT_DERECHA);  // no hay más: da la vuelta
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CLIMA, 0);
+    COMPRUEBA(n && n->sel == 0, "tras el último día no va el primero");
+    accion_de_prueba(&l, N0_ACT_ANTERIOR);
     pintar_la_de_arriba(&l);
     n = nodo_de(N0_NODO_CLIMA, 0);
     COMPRUEBA(n && n->sel == 1 && dice(n, "0°", "Despejado", "tiempo-sol"), "mañana sale mal");
@@ -4109,12 +4116,21 @@ static void test_horario_app(void) {
     pintar_la_de_arriba(&l);
     COMPRUEBA(nodo_de(N0_NODO_VACIO, 0), "el viernes es libre");
 
-    // Los topes: el lunes de esta semana y el último día que cuenta la Pi.
-    for (int i = 0; i < 9; i++) accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    // Antes del lunes de esta semana va el último día que cuenta la Pi, y al revés. Con las
+    // semanas igual.
+    for (int i = 0; i < 5; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
     pintar_la_de_arriba(&l);
     n = nodo_de(N0_NODO_HORARIO, 0);
     COMPRUEBA(n && !strcmp(n->a, "Domingo 24 ene"), "el último día es \"%s\"", n ? n->a : "");
-    for (int i = 0; i < 9; i++) accion_de_prueba(&l, N0_ACT_ANTERIOR);
+    accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_HORARIO, 0);
+    COMPRUEBA(n && strstr(n->a, "3 ene"), "tras la última semana va la primera, y es \"%s\"", n ? n->a : "");
+    accion_de_prueba(&l, N0_ACT_ANTERIOR);
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_HORARIO, 0);
+    COMPRUEBA(n && strstr(n->a, "28 dic"), "tras el último día va el primero, y es \"%s\"", n ? n->a : "");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     pintar_la_de_arriba(&l);
     COMPRUEBA(nodo_de(N0_NODO_SEMANA, 0), "OK tenía que enseñar la semana");
@@ -4635,12 +4651,35 @@ static void test_en_una_lista_derecha_es_bajar(void) {
               "la lateral de abajo no salta una página");
     COMPRUEBA(n0_mover_sel(20, n, fpp, N0_ACT_ANTERIOR, 1) == 20 - fpp,
               "la lateral de arriba no salta una página");
-    // Los topes, por los dos extremos: nada saca la selección de la lista.
-    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_IZQUIERDA, 9) == 0, "se sale por arriba");
-    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_ANTERIOR, 9) == 0, "se sale por arriba paginando");
-    COMPRUEBA(n0_mover_sel(n - 1, n, fpp, N0_ACT_DERECHA, 9) == n - 1, "se sale por abajo");
-    COMPRUEBA(n0_mover_sel(n - 1, n, fpp, N0_ACT_SIGUIENTE, 9) == n - 1,
-              "se sale por abajo paginando");
+    // DA LA VUELTA por los dos extremos, y con varias pulsaciones juntas cuenta todas.
+    COMPRUEBA(n0_mover_sel(n - 1, n, fpp, N0_ACT_DERECHA, 1) == 0, "tras la última no va la primera");
+    COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_IZQUIERDA, 1) == n - 1, "antes de la primera no va la última");
+    COMPRUEBA(n0_mover_sel(n - 2, n, fpp, N0_ACT_DERECHA, 5) == 3, "cinco pulsaciones no son cinco filas");
+    COMPRUEBA(n0_mover_sel(1, n, fpp, N0_ACT_IZQUIERDA, 90) == 31, "muchas pulsaciones se pierden");
+    COMPRUEBA(n0_mover_sel(34, n, fpp, N0_ACT_SIGUIENTE, 1) == 4, "tras la última página no va la primera");
+    COMPRUEBA(n0_mover_sel(4, n, fpp, N0_ACT_ANTERIOR, 1) == 34, "antes de la primera página no va la última");
+    // A una página que no está llena, a su última fila.
+    COMPRUEBA(n0_mover_sel(18, 23, fpp, N0_ACT_SIGUIENTE, 1) == 22, "la página a medias");
+    COMPRUEBA(n0_mover_sel(8, 23, fpp, N0_ACT_ANTERIOR, 1) == 22, "la página a medias, al revés");
+    // Si todo cabe en una página, a sus extremos.
+    COMPRUEBA(n0_mover_sel(2, 6, fpp, N0_ACT_SIGUIENTE, 1) == 5 && n0_mover_sel(5, 6, fpp, N0_ACT_SIGUIENTE, 1) == 0 &&
+                  n0_mover_sel(2, 6, fpp, N0_ACT_ANTERIOR, 1) == 0 && n0_mover_sel(0, 6, fpp, N0_ACT_ANTERIOR, 1) == 5,
+              "con una sola página");
+    // Vaya como vaya, nunca se sale.
+    static const uint8_t CUATRO[] = {N0_ACT_DERECHA, N0_ACT_IZQUIERDA, N0_ACT_SIGUIENTE, N0_ACT_ANTERIOR};
+    bool dentro = true;
+    for (int16_t t = 1; t <= 25; t++)
+        for (int16_t k = 0; k < t; k++)
+            for (int16_t veces = 1; veces <= 30; veces++)
+                for (int a = 0; a < 4; a++) {
+                    const int16_t s = n0_mover_sel(k, t, 7, CUATRO[a], veces), r = n0_rejilla_mover(k, t, CUATRO[a], veces);
+                    dentro = dentro && s >= 0 && s < t && r >= 0 && r < t;
+                }
+    COMPRUEBA(dentro, "se sale de la lista");
+    // El inicio, con trece apps en filas de cuatro.
+    COMPRUEBA(n0_rejilla_mover(12, 13, N0_ACT_DERECHA, 1) == 0 && n0_rejilla_mover(0, 13, N0_ACT_IZQUIERDA, 1) == 12, "la rejilla no da la vuelta");
+    COMPRUEBA(n0_rejilla_mover(12, 13, N0_ACT_SIGUIENTE, 1) == 0 && n0_rejilla_mover(0, 13, N0_ACT_ANTERIOR, 1) == 12, "sus filas no dan la vuelta");
+    COMPRUEBA(n0_rejilla_mover(1, 13, N0_ACT_ANTERIOR, 1) == 12 && n0_rejilla_mover(10, 13, N0_ACT_SIGUIENTE, 1) == 12, "sin celda debajo se cae en la última");
     // Una lista vacía no mueve nada ni se va a un índice negativo.
     COMPRUEBA(n0_mover_sel(0, 0, fpp, N0_ACT_DERECHA, 1) == 0, "una lista vacía se movió");
 
@@ -5011,6 +5050,7 @@ static void test_los_temas(void) {
     COMPRUEBA(g_tema_p == 0, "moverse ya cambia el tema");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     COMPRUEBA(g_tema_p == 1 && !strcmp(en_fila(&l, n0_tema(1)->nombre), "En uso"), "no lo pone");
+    COMPRUEBA(n0_almacen_ajuste(N0_AJUSTE_TEMA) == 1, "el panel no se entera del tema");
     for (int i = 0; i < 2; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);  // por arriba, al último
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     COMPRUEBA(g_tema_p == N0_TEMAS - 1, "no da la vuelta");
@@ -5158,6 +5198,87 @@ static void test_el_orden_de_las_apps(void) {
     n0_almacen_activar(NULL);
 }
 
+// Lo que escribe la Pi en un ajuste: así lo hace servidor/internal/ajustes.
+static void pon_desde_el_panel(n0_almacen_t *a, uint64_t cual, uint8_t v) {
+    static uint64_t lamport = 100;
+    static uint8_t buf[512];
+    n0_op_t op;
+    memset(&op, 0, sizeof(op));
+    op.schema = N0_OP_SCHEMA;
+    op.autor = 1;
+    op.autor_tipo = N0_AUTOR_CONSOLA;
+    op.tipo_entidad = 30;
+    op.entidad = (n0_entidad_t){N0_CREADOR_AJUSTES, cual};
+    const n0_ent_t *e = n0_fusion_entidad(&a->fus, op.entidad);
+    if (!e) {
+        op.kind = N0_OP_CREAR;
+        op.lamport = ++lamport;
+        n0_almacen_recibir(a, buf, n0_op_codificar(buf, sizeof(buf), &op));
+        e = n0_fusion_entidad(&a->fus, op.entidad);
+    }
+    const n0_campo_t *hay = n0_ent_campo(e, 1);
+    op.kind = N0_OP_FIJAR;
+    op.lamport = ++lamport;
+    op.campo = 1;
+    op.version_campo = hay ? hay->version + 1 : 1;
+    op.n_valor = 1;
+    op.valor[0] = v;
+    n0_almacen_recibir(a, buf, n0_op_codificar(buf, sizeof(buf), &op));
+}
+
+static void test_lo_que_se_cambia_en_el_panel(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.gusto = ver_p;
+    memset(g_ver_p, 0, sizeof(g_ver_p));
+    n0_lanzador_init(&l, &sv, NULL);
+    COMPRUEBA(n0_registrar_apps(&l) == n0_apps_n(), "no cargan las apps");
+    n0_ctx_t *c = &l.propio;
+
+    // De fábrica no hay nada que contar.
+    COMPRUEBA(!n0_compartidos_al_dia(&l) && al.n == 0, "de fábrica se escribe algo");
+    // Lo que se cambió aquí antes de que hubiera panel que lo supiera, sí, y una vez.
+    g_ver_p[N0_GUSTO_TEMA] = 4;
+    g_ver_p[N0_GUSTO_APPS] = 1 << 12 | 1 << 7;  // Notas puesta, Pomodoro quitado
+    COMPRUEBA(!n0_compartidos_al_dia(&l), "contarlo no cambia nada en pantalla");
+    COMPRUEBA(n0_almacen_ajuste(N0_AJUSTE_TEMA) == 4 && n0_almacen_ajuste(N0_AJUSTE_APP + 12) == 1 &&
+                  n0_almacen_ajuste(N0_AJUSTE_APP + 7) == 0 && n0_almacen_ajuste(N0_AJUSTE_APP) == -1,
+              "no se cuenta lo que había");
+    const size_t antes = al.n;
+    n0_compartidos_al_dia(&l);
+    COMPRUEBA(al.n == antes, "se cuenta dos veces");
+
+    // Lo del panel llega: el tema, una app puesta —al final— y otra quitada.
+    pon_desde_el_panel(&al, N0_AJUSTE_TEMA, 6);
+    pon_desde_el_panel(&al, N0_AJUSTE_APP + 11, 1);
+    pon_desde_el_panel(&al, N0_AJUSTE_APP, 0);
+    COMPRUEBA(n0_compartidos_al_dia(&l), "no dice que ha cambiado");
+    uint8_t o[N0_MAX_APPS];
+    const int n = n0_inicio_leer(c, o);
+    COMPRUEBA(g_ver_p[N0_GUSTO_TEMA] == 6 && n0_inicio_tiene(c, 11) && !n0_inicio_tiene(c, 0) && o[n - 1] == 11,
+              "lo del panel no se pone");
+    COMPRUEBA(al.n == antes, "ponerlo no es escribirlo otra vez");
+    COMPRUEBA(!n0_compartidos_al_dia(&l), "la segunda vez no cambia nada");
+
+    // Cambiado aquí después, manda lo de aquí.
+    n0_tema_poner(c, 2);
+    n0_inicio_poner(c, 0, true);
+    COMPRUEBA(al.n > antes && !n0_compartidos_al_dia(&l) && g_ver_p[N0_GUSTO_TEMA] == 2 && n0_inicio_tiene(c, 0),
+              "el panel deshace lo del aparato");
+    // Lo que este nitr0S no conoce no hace nada: ni temas, ni apps, ni quitar Ajustes.
+    pon_desde_el_panel(&al, N0_AJUSTE_TEMA, 200);
+    pon_desde_el_panel(&al, N0_AJUSTE_APP + 6, 0);
+    pon_desde_el_panel(&al, N0_AJUSTE_APP + 60, 1);
+    COMPRUEBA(!n0_compartidos_al_dia(&l) && g_ver_p[N0_GUSTO_TEMA] == 2 && n0_inicio_tiene(c, 6), "se pone lo que no se conoce");
+    memset(g_ver_p, 0, sizeof(g_ver_p));
+    n0_almacen_activar(NULL);
+}
+
 // --- La App Store y las que vienen con ella ---------------------------------------
 
 static const n0_nodo_t *hay_nodo(n0_nodo_tipo_t t) {
@@ -5234,7 +5355,13 @@ static void test_la_app_store(void) {
     COMPRUEBA(__builtin_popcount((unsigned)salen) == con_ficha && obtener == 2, "salen %x y se obtienen %d", (unsigned)salen, obtener);
 
     // Tarjetas es la cuarta: obtenerla la pone la última del inicio, y luego se abre encima.
-    for (int k = 0; k < n; k++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    // La vuelta entera ha dejado la tienda en la primera.
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(hay_nodo(N0_NODO_LISTA)->sel == 0 && hay_nodo(N0_NODO_LISTA)->pagina == 0, "tras la última app no va la primera");
+    accion_de_prueba(&l, N0_ACT_ANTERIOR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(hay_nodo(N0_NODO_LISTA)->pagina == hay_nodo(N0_NODO_LISTA)->paginas - 1, "antes de la primera página no va la última");
+    accion_de_prueba(&l, N0_ACT_SIGUIENTE);
     for (int k = 0; k < 3; k++) accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     pintar_la_de_arriba(&l);
@@ -6601,6 +6728,7 @@ int main(void) {
     test_el_tablero_dice_el_tiempo();
     test_la_pila_dibuja_lo_que_queda();
     test_en_una_lista_derecha_es_bajar();
+    test_lo_que_se_cambia_en_el_panel();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos == 0 ? 0 : 1;
 }

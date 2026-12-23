@@ -235,6 +235,19 @@ func (d *DB) Ops() ([]opfmt.Op, error) {
 	return scanOps(rows)
 }
 
+// OpsDe devuelve lo que se ha escrito en una sola entidad.
+func (d *DB) OpsDe(e opfmt.EntityID) ([]opfmt.Op, error) {
+	rows, err := d.sql.Query(`SELECT author_id,lamport,author_kind,kind,entity_creator,
+		entity_seq,entity_type,field_id,field_version,wall_clock,value
+		FROM ops WHERE entity_creator=? AND entity_seq=? ORDER BY author_id, lamport`,
+		int64(e.CreatorID), int64(e.CreatorSeq))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanOps(rows)
+}
+
 func scanOps(rows *sql.Rows) ([]opfmt.Op, error) {
 	var out []opfmt.Op
 	for rows.Next() {
@@ -592,11 +605,18 @@ const fueChoque = `(NOT EXISTS (SELECT 1 FROM ops p WHERE p.entity_creator=c.ent
 	WHERE p.entity_creator=c.entity_creator AND p.entity_seq=c.entity_seq
 	AND p.field_id=c.field_id AND p.author_id=c.loser_author AND p.value IS c.loser_value))`
 
-// Conflicts devuelve los conflictos sin reconocer, los más nuevos primero.
+// CreadorAjustes es de quién son, en su identificador, las entidades de internal/ajustes: de
+// nadie, que así las puede crear cualquiera de los dos lados. Está fuera de los tramos de los
+// aparatos, de la app del móvil que hubo y de los agentes.
+const CreadorAjustes uint64 = 0x03000000
+
+// Conflicts devuelve los conflictos sin reconocer, los más nuevos primero. Los de los ajustes
+// no: que el aparato se quedara con otro tema se ve, y no se ha perdido nada escrito.
 func (d *DB) Conflicts(limit int) ([]Conflicto, error) {
 	rows, err := d.sql.Query(`SELECT id,entity_creator,entity_seq,field_id,reason,
 		loser_kind,loser_value,winner_value,created_at FROM conflicts c
-		WHERE acknowledged=0 AND `+fueChoque+` ORDER BY id DESC LIMIT ?`, limit)
+		WHERE acknowledged=0 AND entity_creator<>? AND `+fueChoque+` ORDER BY id DESC LIMIT ?`,
+		int64(CreadorAjustes), limit)
 	if err != nil {
 		return nil, err
 	}
