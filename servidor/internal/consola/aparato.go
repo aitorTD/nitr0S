@@ -107,7 +107,7 @@ func (c *Consola) credenciales(w http.ResponseWriter, r *http.Request) {
 			c.fallo(w, err)
 			return
 		}
-		id = 0x01000000 | (uint64(b[0])<<16 | uint64(b[1])<<8 | uint64(b[2]))
+		id = baseMovil | (uint64(b[0])<<16 | uint64(b[1])<<8 | uint64(b[2]))
 		nuevo = true
 	}
 	sec := make([]byte, 32)

@@ -19,8 +19,8 @@ func TestNoticiasSeEscribenSeCorrigenYSeBorran(t *testing.T) {
 		t.Fatalf("hay %d noticias (%v), tenía que haber una", len(ns), err)
 	}
 	// Sin contenido no se crea, y se dice por qué.
-	resp, _ := f.post("/noticias/crear", url.Values{"titular": {"Vacía"}})
-	if resp.Request.URL.Query().Get("error") == "" {
+	_, html = f.post("/noticias/crear", url.Values{"titular": {"Vacía"}})
+	if !strings.Contains(html, "No se ha guardado") {
 		t.Error("una noticia sin contenido se ha aceptado sin decir nada")
 	}
 	// Un borrado sin decir cuál no puede llevarse ninguna.

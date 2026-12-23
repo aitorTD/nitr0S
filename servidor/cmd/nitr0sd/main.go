@@ -69,7 +69,7 @@ func main() {
 		copia     = flag.String("copia", "", "deja en este fichero una copia de la base, sin secretos, y sale")
 		firm      = flag.String("firmware", "", "publica este nitr0s.bin para el aparato («-»: la entrada estándar) y sale")
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
-		deviceID  = flag.Uint64("device-id", 1, "aparato cuyos estados de entrega muestra la consola")
+		deviceID  = flag.Uint64("device-id", 0, "aparato del que habla la consola; 0, el último que se conectó")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
 		webDir    = flag.String("web-dir", "/var/lib/nitr0s/web", "directorio con aparato.html y aparato.wasm")
 		listenTLS = flag.String("listen-tls", "", "dirección adicional donde escuchar con TLS propio, p.ej. 0.0.0.0:9443")

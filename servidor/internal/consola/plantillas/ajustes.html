@@ -1,175 +1,78 @@
 {{template "cabeza" .}}
-<div class="rejilla dos">
-
-  <div class="marco">
-    <header>
-      <span class="et cuadro">[01] Apariencia</span>
-      <span class="et tenue">Solo en este navegador</span>
-    </header>
-    <div class="dentro">
-      <div class="pozo">
-        <div class="cab">
-          <span class="et">Tema</span>
-          <span class="et tenue" id="tema-ahora">&mdash;</span>
-        </div>
-        <p class="et tenue" style="margin:0 0 10px">Arranca con el del sistema y se queda
-          con lo que elijas. Se guarda aquí, no en la Pi: es de este navegador, no del
-          aparato.</p>
-        <button class="fuerte ancho" id="tema-grande" type="button">
-          <span class="cuadro">Cambiar tema</span><span>&gt;</span>
-        </button>
-      </div>
-      <dl class="pares">
-        <div><dt>Marca y logo</dt><dd>Geist Pixel</dd></div>
-        <div><dt>Encabezados</dt><dd>Space Grotesk</dd></div>
-        <div><dt>Datos y telemetría</dt><dd>JetBrains Mono</dd></div>
-      </dl>
-    </div>
-  </div>
-
-  <div class="marco">
-    <header>
-      <span class="et cuadro">[02] Sincronización</span>
-      <span class="et tenue">Solo lectura</span>
-    </header>
-    <div class="dentro">
-      <div class="pozo">
-        <div class="cab">
-          <span class="et">Guardado en la Pi, no entregado</span>
-          <span class="entrega{{if .Pendientes}} no{{end}}">{{if .Pendientes}}Pendiente{{else}}Al día{{end}}</span>
-        </div>
-        <div class="valor">{{.Pendientes}} operaciones</div>
-      </div>
-      <dl class="pares">
-        <div><dt>Última vez que se conectó</dt><dd>{{fecha .UltimaSync}}</dd></div>
-        <div><dt>Confirmado hasta</dt><dd>lamport {{.AckedThrough}}</dd></div>
-      </dl>
-      <p class="et tenue" style="margin:12px 0 0">No hay botón de «forzar»: manda el
-        aparato, que se conecta cuando puede. Desde aquí no se le puede despertar, y un
-        botón que no hiciera nada sería peor que no tenerlo.</p>
-    </div>
-  </div>
-
-  <div class="marco">
-    <header>
-      <span class="et cuadro">[03] Sistema</span>
-      <span class="et tenue">Esta Pi</span>
-    </header>
-    <div class="dentro">
-      <dl class="pares">
-        <div><dt>Versión</dt><dd class="lit">{{.Version}}</dd></div>
-        <div><dt>Arquitectura</dt><dd class="lit">{{.Arch}}</dd></div>
-        <div><dt>Aparato</dt><dd class="lit">{{.DeviceID}}</dd></div>
-        <div><dt>Conjunto de datos</dt><dd class="lit">{{.DatasetID}}</dd></div>
-        <div><dt>Registro en disco</dt><dd>{{.TamanoDB}}</dd></div>
-      </dl>
-    </div>
-  </div>
-
-  <div class="marco">
-    <header>
-      <span class="et cuadro">[04] Escritores de fuera</span>
-      <span class="et tenue">Agentes</span>
-    </header>
-    <div class="dentro">
-      {{if .ErrorAgente}}<p class="aviso malo" role="alert">{{.ErrorAgente}}</p>{{end}}
-
-      {{if .TokenNuevo}}
-      <div class="pozo">
-        <div class="cab">
-          <span class="et">Token de «{{.AgenteNuevo}}»</span>
-          <span class="et tenue">Se enseña una sola vez</span>
-        </div>
-        <p class="token" role="status">{{.TokenNuevo}}</p>
-        <p class="et tenue" style="margin:0">Cópialo ahora. De él solo se guarda una
-          huella, así que si lo pierdes no hay forma de recuperarlo: habría que hacer
-          otro y revocar este.</p>
-      </div>
-      {{end}}
-
-      <p class="et tenue">Un agente escribe por <code>/v1/agente/</code> con su token, y lo
-        hace con <strong>identificador propio</strong>: lo que escriba se sabrá suyo dentro
-        de un año. En la lista de la compra manda el aparato, así que un choque con él
-        acaba en el registro de conflictos, no encima de lo suyo.</p>
-
-      {{if .Agentes}}
-      <p class="et tenue"><a href="/agentes">Ver qué han escrito &rsaquo;</a></p>
-      <ul class="articulos">
-        {{range .Agentes}}
-        <li class="articulo{{if .Revocado}} hecho{{end}}">
-          <span class="estado" aria-hidden="true">{{if .Revocado}}&times;{{else}}&bull;{{end}}</span>
-          <span class="nombre">{{.Nombre}}</span>
-          <span class="et tenue">#{{.AuthorID}} ·
-            {{if .UsadoEn.IsZero}}no ha entrado nunca{{else}}visto {{.UsadoEn.Format "2006-01-02 15:04"}}{{end}}{{if .Escrituras}} ·
-            {{.Escrituras}} escrit{{if eq .Escrituras 1}}a{{else}}as{{end}}{{end}}</span>
-          {{if .Revocado}}
-          <span class="entrega no">Revocado</span>
-          <!-- Borrar va DESPUÉS de revocar y solo aquí: revocar apaga el token y
-               deja el nombre, borrar quita el nombre. Ofrecer el borrado de uno
-               activo invitaría a creer que se ha quitado un acceso cuando lo que
-               se ha quitado es la etiqueta. -->
-          <form class="quitar" method="post" action="/agentes/borrar">
-            <input type="hidden" name="id" value="{{.AuthorID}}">
-            <button class="icono" type="submit"
-                    title="Quitar «{{.Nombre}}» de esta lista{{if .Escrituras}}. Lo que escribió se queda en el registro, pero sin nombre: saldrá como #{{.AuthorID}}{{end}}"
-                    aria-label="Borrar {{.Nombre}} de la lista">Borrar</button>
-          </form>
-          {{else}}
-          <form class="quitar" method="post" action="/agentes/revocar">
-            <input type="hidden" name="id" value="{{.AuthorID}}">
-            <button class="icono" type="submit" title="Revocar el token de {{.Nombre}}">Revocar</button>
-          </form>
-          {{end}}
-        </li>
-        {{end}}
-      </ul>
-      {{else}}
-      <p class="et tenue">Todavía no hay ninguno.</p>
-      {{end}}
-
-      <form method="post" action="/agentes/crear" style="margin-top:12px">
-        <div class="anadir" style="margin-bottom:10px">
-          <div class="caja">
-            <span class="prefijo" aria-hidden="true">+</span>
-            <input name="nombre" required placeholder="Nombre del agente, p. ej. Instinct"
-                   aria-label="Nombre del agente">
-          </div>
-          <button class="fuerte" type="submit">Dar de alta</button>
-        </div>
-        <p class="et tenue" style="margin:0">Todos los tokens pueden lo mismo:
-          leer, añadir, editar y borrar, en todas las apps. No hay nada que elegir.</p>
-      </form>
-    </div>
-  </div>
-
-  <div class="marco">
-    <header>
-      <span class="et cuadro">[05] Sesión</span>
-      <span class="et tenue">Consola</span>
-    </header>
-    <div class="dentro">
-      <p class="et tenue">Quien entra aquí puede dar de alta el móvil y escribir en los
-        datos del aparato. Cerrar la sesión es lo único que esta consola puede apagar.</p>
-      <form method="post" action="/logout">
-        <button class="fuerte ancho" type="submit">
-          <span class="cuadro">Cerrar sesión</span><span>&gt;</span>
-        </button>
-      </form>
-    </div>
+<h1 class="oculto">Ajustes</h1>
+{{with .Aviso}}{{if .Token}}
+<div class="marco" style="margin-bottom:20px" role="status">
+  <header><h2>Token de «{{.Agente}}»</h2><span class="dato">Se enseña una sola vez</span></header>
+  <div class="dentro">
+    <p class="token" id="token">{{.Token}}</p>
+    <div class="botones"><button id="copiar" type="button" hidden>Copiar</button>
+      <span class="nota">Si lo pierdes, revócalo y crea otro.</span></div>
   </div>
 </div>
 <script>
 (function () {
-  var g = document.getElementById('tema-grande');
-  var ahora = document.getElementById('tema-ahora');
-  var di = function () {
-    ahora.textContent = document.documentElement.dataset.tema === 'oscuro' ? 'Oscuro' : 'Claro';
-  };
-  di();
-  g.addEventListener('click', function () {
-    document.getElementById('tema').click();
-    di();
+  var b = document.getElementById('copiar');
+  if (!navigator.clipboard) return;
+  b.hidden = false;
+  b.addEventListener('click', function () {
+    navigator.clipboard.writeText(document.getElementById('token').textContent).then(function () { b.textContent = 'Copiado'; });
   });
 })();
 </script>
+{{end}}{{end}}
+<div class="rejilla">
+  <div class="columna">
+    <section class="marco">
+      <header><h2>Agentes</h2>{{if .Agentes}}<a class="dato" href="/agentes">Ver qué han escrito</a>{{end}}</header>
+      <form class="anadir" method="post" action="/agentes/crear">
+        <input name="nombre" required maxlength="40" autocomplete="off" placeholder="Nombre, p. ej. Instinct" aria-label="Nombre del agente">
+        <button class="fuerte" type="submit">Dar de alta</button>
+      </form>
+      {{if .Agentes}}
+      <ul class="filas">
+        {{range .Agentes}}
+        <li class="{{if .Revocado}}ido{{end}}"><div class="fila fija">
+          <span class="cuerpo"><span class="nombre">{{.Nombre}}</span>
+            <span class="meta">{{if .Revocado}}Revocado{{else if .UsadoEn.IsZero}}No ha entrado nunca{{else}}Entró {{hace .UsadoEn.Unix}}{{end}} · {{cuenta .Escrituras "cambio" "cambios"}}</span></span>
+          <!-- Primero se revoca, que apaga el token; borrar solo quita el nombre. -->
+          <form method="post" action="/agentes/{{if .Revocado}}borrar{{else}}revocar{{end}}"
+                onsubmit="return confirm('{{if .Revocado}}¿Quitarlo de la lista? Lo que escribió se queda, sin su nombre.{{else}}¿Revocar su token? Dejará de poder entrar.{{end}}')">
+            <input type="hidden" name="id" value="{{.AuthorID}}">
+            <button type="submit" aria-label="{{if .Revocado}}Borrar{{else}}Revocar{{end}} {{.Nombre}}">{{if .Revocado}}Borrar{{else}}Revocar{{end}}</button>
+          </form>
+        </div></li>
+        {{end}}
+      </ul>
+      {{end}}
+      <p class="dentro nota" style="margin:0{{if .Agentes}};border-top:1px solid var(--raya){{end}}">Un agente lee, añade, edita y borra
+        en todas las apps por <code>/v1/agente/</code>, con su token.</p>
+    </section>
+  </div>
+
+  <div class="columna">
+    <section class="marco">
+      <header><h2>Aparato</h2></header>
+      <div class="dentro">
+        <dl class="pares">
+          <div><dt>Última sincronización</dt><dd>{{fecha .Aparato.Visto}}</dd></div>
+          {{if .Aparato.ID}}<div><dt>Identificador</dt><dd class="lit">{{.Aparato.ID}}</dd></div>{{end}}
+          {{with .Firmware}}<div><dt>Versión que se le ofrece</dt><dd class="lit">{{.}}</dd></div>{{end}}
+          {{if .Moviles}}<div><dt>{{cuenta .Moviles "móvil" "móviles"}} con la app web</dt><dd>{{hace .MovilVisto}}</dd></div>{{end}}
+        </dl>
+      </div>
+    </section>
+
+    <section class="marco">
+      <header><h2>Servidor</h2></header>
+      <div class="dentro">
+        <dl class="pares">
+          <div><dt>Versión</dt><dd class="lit">{{.Version}}</dd></div>
+          <div><dt>Sistema</dt><dd class="lit">{{.Arch}}</dd></div>
+          <div><dt>Base de datos</dt><dd>{{.TamanoDB}}</dd></div>
+          <div><dt>Registro</dt><dd>{{cuenta .Operaciones "cambio" "cambios"}}, {{cuenta .Eventos "medida" "medidas"}}</dd></div>
+        </dl>
+      </div>
+    </section>
+  </div>
+</div>
 {{template "pie" .}}

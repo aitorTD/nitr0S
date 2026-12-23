@@ -1,47 +1,75 @@
 {{template "cabeza" .}}
-{{if .Ok}}<p class="aviso" role="status">{{.Ok}}</p>{{end}}
+{{$d := .}}
 {{if .Errores}}
 <div class="aviso malo" role="alert">
-  El banco no es válido. Se listan todos los problemas, no solo el primero:
+  No se ha publicado. Hay que corregir:
   <ul>{{range .Errores}}<li>{{.}}</li>{{end}}</ul>
 </div>
 {{end}}
 
 <div class="marco">
-  <header>
-    <span class="et cuadro">Validar banco de preguntas</span>
-    <span class="et tenue">[JSON]</span>
-  </header>
-  <form class="dentro" method="post" action="/bancos">
-    <p class="et tenue">El validador es estricto a propósito: como gana el aparato, un
-      dato que esta pantalla aceptara y él rechazara se perdería en silencio en el lado
-      que manda.</p>
-    <div class="campo">
-      <label class="et" for="categoria">De qué son estas preguntas</label>
-      <select id="categoria" name="categoria" required>
-        <option value="">— elige —</option>
-        {{$sel := .Categoria}}
-        {{range .Categorias}}
-        <option value="{{.Clave}}"{{if eq .Clave $sel}} selected{{end}}>{{.Rotulo}}</option>
-        {{end}}
-      </select>
-      <p class="et tenue">En el aparato, la app Test tiene dos puertas de entrada y cada
-        banco sale solo por la suya. La categoría va en el puntero y no dentro del JSON:
-        mover un banco de un sitio a otro no cambia sus bytes, así que tampoco su hash.</p>
-    </div>
-    <div class="campo">
-      <label class="et" for="json">JSON del banco</label>
-      <textarea id="json" name="json" rows="18" required>{{.JSON}}</textarea>
-    </div>
-    <button class="fuerte ancho" type="submit">
-      <span class="cuadro">Validar</span><span>&gt;</span>
-    </button>
-  </form>
+  <header><h1>Bancos de preguntas</h1>{{if .Publicados}}<span class="dato">{{cuenta (len .Publicados) "publicado" "publicados"}}</span>{{end}}</header>
+  {{if .Publicados}}
+  <ul class="filas">
+    {{range .Publicados}}{{$b := .}}
+    <li>
+      <details class="fila">
+        <summary><span class="cuerpo">
+          <span class="nombre">{{.Nombre}}</span>
+          <span class="meta">{{if .Clave}}{{.Rotulo}}{{else}}<b>Sin categoría: no sale en el aparato</b>{{end}} · {{.Preguntas}} · {{.CreadoEn.Local.Format "02-01-2006"}}</span>
+        </span></summary>
+        <div class="dentro">
+          <form class="campo" method="post" action="/bancos/mover">
+            <input type="hidden" name="hash" value="{{.Hash}}">
+            <label for="d{{.Hash}}">En qué test sale</label>
+            <div class="botones" style="flex-wrap:nowrap">
+              <select id="d{{.Hash}}" name="categoria" required>
+                {{if not .Clave}}<option value="">Elige</option>{{end}}
+                {{range $d.Categorias}}<option value="{{.Clave}}"{{if eq .Clave $b.Clave}} selected{{end}}>{{.Rotulo}}</option>{{end}}
+              </select>
+              <button type="submit">Mover</button>
+            </div>
+          </form>
+          <div class="botones">
+            <a class="boton" href="/bancos?editar={{.Hash}}#publicar">Editar las preguntas</a>
+            <form class="derecha" method="post" action="/bancos/retirar" onsubmit="return confirm('¿Quitar este banco del aparato? Sus resultados se quedan.')">
+              <input type="hidden" name="hash" value="{{.Hash}}">
+              <button type="submit">Retirar</button>
+            </form>
+          </div>
+        </div>
+      </details>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}<p class="vacio">Todavía no hay ninguno.</p>{{end}}
 </div>
 
-<details>
-  <summary>Formato</summary>
-<pre>{
+<details class="marco" id="publicar"{{if or .Editando .Errores (not .Publicados)}} open{{end}}>
+  <summary><h2>{{if .Editando}}Editar el banco{{else}}Publicar un banco{{end}}</h2></summary>
+  <div class="dentro">
+    <form method="post" action="/bancos">
+      <div class="campo">
+        <label for="categoria">En qué test sale</label>
+        <select id="categoria" name="categoria" required>
+          <option value="">Elige</option>
+          {{range .Categorias}}<option value="{{.Clave}}"{{if eq .Clave $d.Categoria}} selected{{end}}>{{.Rotulo}}</option>{{end}}
+        </select>
+      </div>
+      <div class="campo">
+        <label for="json">Preguntas, en JSON</label>
+        <textarea class="codigo" id="json" name="json" rows="14" required spellcheck="false" autocapitalize="none">{{.JSON}}</textarea>
+      </div>
+      <div class="campo" id="fichero" hidden>
+        <label for="f">O elige un fichero</label>
+        <input id="f" type="file" accept=".json,application/json,text/plain">
+      </div>
+      <button class="fuerte" type="submit">Publicar</button>
+      <p class="nota" style="margin-top:12px">Con el <code>bank_id</code> de uno que ya está, lo sustituye.</p>
+    </form>
+    <details>
+      <summary style="text-decoration:underline;font-size:14px;padding:12px 0">Ver el formato</summary>
+      <pre>{
   "bank_id": 1,
   "nombre": "Farmacología, tema 3",
   "preguntas": [
@@ -54,43 +82,18 @@
     }
   ]
 }</pre>
-  <p class="et tenue">El <code>question_id</code> es estable para siempre y <b>no se
-  reutiliza nunca</b>, ni después de borrar la pregunta: el progreso de repetición
-  espaciada va atado a él.</p>
-</details>
-{{if .Publicados}}
-<div class="marco">
-  <header>
-    <span class="et cuadro">Publicados</span>
-    <span class="et tenue">{{len .Publicados}} · clase C1, por hash</span>
-  </header>
-  <div class="dentro">
-    <p class="et tenue">Un banco se guarda ENTERO y se identifica por el resumen de
-      su contenido, no por un número de versión: publicar lo mismo dos veces es el
-      mismo objeto, y el aparato puede comprobar que lo que se bajó es lo que pidió.</p>
+      <p class="nota"><code>correcta</code> cuenta desde 0. El <code>question_id</code> no se reutiliza
+        nunca, ni al borrar la pregunta: tu progreso va atado a él.</p>
+    </details>
   </div>
-  <table>
-    <thead><tr><th>Nombre</th><th>Dónde</th><th>Hash</th><th>Tamaño</th><th>Publicado</th></tr></thead>
-    <tbody>
-      {{range .Publicados}}
-      <tr>
-        <td>{{.Nombre}}</td>
-        <td>{{if .Vigente}}{{$b := .}}
-          <form method="post" action="/bancos/mover">
-            <input type="hidden" name="hash" value="{{.Hash}}">
-            <select name="categoria" aria-label="Dónde sale {{.Nombre}}">
-              {{if not .Clave}}<option value="">sin categoría: no sale en el aparato</option>{{end}}
-              {{range $.Categorias}}<option value="{{.Clave}}"{{if eq .Clave $b.Clave}} selected{{end}}>{{.Rotulo}}</option>{{end}}
-            </select>
-            <button type="submit">Mover</button>
-          </form>{{else}}<span class="tenue">versión anterior</span>{{end}}</td>
-        <td class="tenue"><a href="/v1/content/{{.Hash}}">{{slice .Hash 0 16}}…</a></td>
-        <td class="tenue">{{.Tamano}} B</td>
-        <td class="tenue">{{.CreadoEn.Format "2006-01-02 15:04"}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-</div>
-{{end}}
+</details>
+<script>
+(function () {
+  var f = document.getElementById('f');
+  document.getElementById('fichero').hidden = false;
+  f.addEventListener('change', function () {
+    if (f.files[0]) f.files[0].text().then(function (t) { document.getElementById('json').value = t; });
+  });
+})();
+</script>
 {{template "pie" .}}

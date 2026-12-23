@@ -26,14 +26,22 @@ type Apunte struct {
 	Cuando   time.Time
 	Accion   string // creó, cambió el texto, marcó, desmarcó, borró
 	Clave    string // la entidad, «creador-número»
+	Tipo     uint16 // de entidad
+	Campo    uint16
+	Creo     bool
 	Valor    string // lo que escribió, cuando se puede enseñar
 	Perdio   bool   // lo pisó otro y está en el registro de conflictos
 	GanoOtro string // con qué se quedó el sistema, si perdió
 	Borrado  bool   // el agente que lo escribió ya no está dado de alta
 }
 
-// tipoNoticias es noticias.Tipo; ese paquete usa este, así que no se puede importar.
-const tipoNoticias = 50
+// Los de noticias, bancos y recordatorios: esos paquetes usan este, así que no se pueden
+// importar.
+const (
+	tipoRecordatorio = 12
+	tipoBanco        = 20
+	tipoNoticias     = 50
+)
 
 // Auditoria devuelve lo último que han escrito los agentes, lo más nuevo
 // primero. Si authorID es 0, son todos.
@@ -88,12 +96,12 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 			Agente: nombre, Borrado: !dadoDeAlta, AuthorID: autor,
 			Cuando: time.Unix(wall, 0),
 			Clave:  claveDe(creador, seq),
-			Accion: accionDe(opfmt.OpKind(kind), uint16(field), valor),
+			Tipo:   uint16(tipo), Campo: uint16(field), Creo: opfmt.OpKind(kind) == opfmt.OpCreate,
+			Accion: accionDe(opfmt.OpKind(kind), uint16(tipo), uint16(field), valor),
 		}
-		if tipo == tipoNoticias {
-			// El valor es el hash de la edición, que no le dice nada a nadie.
-			ap.Accion = "cambió las noticias"
-		} else if opfmt.OpKind(kind) == opfmt.OpSetField && field == 1 {
+		// Solo lo que se lee: el campo 1 de un banco y de las noticias es un hash.
+		if opfmt.OpKind(kind) == opfmt.OpSetField &&
+			(tipo == tipoBanco && field == 2 || tipo != tipoBanco && tipo != tipoNoticias && field == 1) {
 			ap.Valor = string(valor)
 		}
 		ap.Perdio, ap.GanoOtro = d.perdio(creador, seq, uint16(field), autor, valor)
@@ -108,9 +116,9 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 func (d *DB) perdio(creador, seq uint64, field uint16, autor uint64, valor []byte) (bool, string) {
 	var ganador []byte
 	err := d.sql.QueryRow(
-		`SELECT winner_value FROM conflicts
+		`SELECT winner_value FROM conflicts c
 		 WHERE entity_creator=? AND entity_seq=? AND field_id=? AND loser_author=? AND loser_value=?
-		 ORDER BY id DESC LIMIT 1`,
+		 AND `+fueChoque+` ORDER BY id DESC LIMIT 1`,
 		creador, seq, field, autor, valor).Scan(&ganador)
 	if err != nil {
 		return false, ""
@@ -139,24 +147,35 @@ func itoa(v uint64) string {
 // accionDe traduce una operación a lo que una persona diría que pasó. El
 // registro guarda números; una pantalla de auditoría que enseñe «kind=2
 // field=2 value=01» no la lee nadie, y lo que no se lee no se revisa.
-func accionDe(kind opfmt.OpKind, field uint16, valor []byte) string {
-	switch kind {
-	case opfmt.OpCreate:
-		return "creó el artículo"
-	case opfmt.OpDelete:
-		return "lo borró"
-	case opfmt.OpSetField:
-		switch field {
-		case 1:
-			return "cambió el texto"
-		case 2:
-			if len(valor) > 0 && valor[0] == 1 {
-				return "lo marcó como hecho"
-			}
-			return "lo desmarcó"
-		case 3:
-			return "lo movió de lista"
-		}
+func accionDe(kind opfmt.OpKind, tipo, field uint16, valor []byte) string {
+	cosa := "el artículo"
+	switch tipo {
+	case tipoNoticias:
+		return "cambió las noticias"
+	case tipoRecordatorio:
+		cosa = "el recordatorio"
+	case tipoBanco:
+		cosa = "el banco"
 	}
-	return "escribió algo que esta pantalla no sabe nombrar"
+	switch {
+	case kind == opfmt.OpCreate:
+		return "creó " + cosa
+	case kind == opfmt.OpDelete:
+		return "borró " + cosa
+	case tipo == tipoBanco:
+		return "publicó el banco"
+	case field == 1:
+		return "cambió el texto"
+	case field == 2 && len(valor) > 0 && valor[0] == 1:
+		return "lo marcó como hecho"
+	case field == 2:
+		return "lo desmarcó"
+	case field == 3:
+		return "lo movió de lista"
+	case field == 4 && len(valor) == 0:
+		return "le quitó la hora"
+	case field == 4:
+		return "le puso hora"
+	}
+	return "cambió algo"
 }

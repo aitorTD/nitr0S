@@ -1,8 +1,8 @@
 {{template "cabeza" .}}
 <div class="marco">
   <header>
-    <span class="et cuadro">Nivel</span>
-    <span class="et tenue">{{with .Ultima}}{{.Pct}}% el {{.Cuando.Local.Format "02-01 15:04"}}{{if .Cable}}, con cable{{end}}{{else}}últimos {{.Dias}} días{{end}}</span>
+    <h1>Batería</h1>
+    <span class="dato">{{with .Ultima}}{{.Pct}}%{{if .Cable}}, con cable{{end}} · {{hace .Cuando.Unix}}{{end}}</span>
   </header>
   <div class="dentro">
   {{if .G}}
@@ -12,13 +12,13 @@
       .graf text { font: 400 12px var(--mono); fill: var(--tenue); }
       @media (max-width: 820px) { .graf text { font-size: 24px; } }
       .graf .ley { display: inline-flex; align-items: center; gap: 7px; margin: 8px 0 0; }
-      .graf .ley i { width: 18px; height: 12px; background: var(--pozo); border: 1px solid var(--tenue); }
+      .graf .ley i { width: 18px; height: 12px; background: var(--raya); border: 1px solid var(--tenue); }
       .graf output { position: absolute; top: 0; padding: 4px 8px; background: var(--tinta);
                      color: var(--papel); font-size: 12px; white-space: nowrap; pointer-events: none; }
     </style>
     <div class="graf">
       <svg viewBox="0 0 900 240" role="img" aria-label="Nivel de la batería en los últimos días" tabindex="0">
-        {{range .G.Cable}}<rect x="{{printf "%.1f" .X}}" y="12" width="{{printf "%.1f" .Ancho}}" height="192" fill="var(--pozo)"/>{{end}}
+        {{range .G.Cable}}<rect x="{{printf "%.1f" .X}}" y="12" width="{{printf "%.1f" .Ancho}}" height="192" fill="var(--raya)"/>{{end}}
         {{range .G.Alturas}}<line x1="62" x2="890" y1="{{.Pos}}" y2="{{.Pos}}" stroke="var(--raya)"/>
         <text x="56" y="{{.Pos}}" dy="4" text-anchor="end">{{.Texto}}</text>{{end}}
         {{range .G.Dias}}<line x1="{{printf "%.1f" .Pos}}" x2="{{printf "%.1f" .Pos}}" y1="204" y2="210" stroke="var(--tenue)"/>
@@ -28,7 +28,7 @@
         <circle class="cruz" r="5" fill="var(--tinta)" stroke="var(--base)" stroke-width="2" visibility="hidden"/>
       </svg>
       <output hidden></output>
-      <p class="et tenue ley"><i></i>Con cable</p>
+      {{if .G.Cable}}<p class="nota ley"><i></i>Con cable</p>{{end}}
     </div>
     <script>
     (function () {
@@ -65,27 +65,25 @@
     })();
     </script>
   {{else}}
-    <p class="tenue" style="margin:0">Aún no hay medidas de estos {{.Dias}} días. El aparato las apunta solo y las sube al sincronizar.</p>
+    <p class="vacio">Aún no hay medidas de estos {{.Dias}} días. El aparato las apunta solo y las sube al sincronizar.</p>
   {{end}}
   </div>
 </div>
 
 <div class="marco">
-  <header><span class="et cuadro">Cada carga</span><span class="et tenue">de un enchufe al siguiente</span></header>
+  <header><h2>Cada carga</h2><span class="dato">De un enchufe al siguiente</span></header>
   {{if .Usos}}
-  <div style="overflow-x:auto;white-space:nowrap">
-  <table style="word-break:normal;overflow-wrap:normal">
-    <thead><tr><th>Desde</th><th>Hasta</th><th>Nivel</th><th>Gasto al día</th><th>Del 100 al 10%</th>
-      <th>Despierto al día</th><th>Wifi al día</th><th>Refrescos al día</th></tr></thead>
+  <table>
+    <thead><tr><th>Cuándo</th><th>Nivel</th><th class="num">Gasto al día</th><th class="num">Del 100 al 10%</th>
+      <th class="num">Encendido al día</th><th class="num">Wifi al día</th><th class="num">Refrescos al día</th></tr></thead>
     <tbody>{{range .Usos}}
-      <tr><td class="tenue">{{.Desde.Local.Format "02-01 15:04"}}</td><td class="tenue">{{.Hasta.Local.Format "02-01 15:04"}}</td>
-        <td>{{.Empieza}} → {{.Acaba}}%</td><td>{{printf "%.1f" .PorDia}}%</td><td><b>{{printf "%.1f" .Duracion}} días</b></td>
-        <td>{{printf "%.0f" .DespiertoDia}} min</td><td>{{printf "%.1f" .RadioDia}} min</td><td>{{printf "%.0f" .PintadosDia}}</td></tr>{{end}}
+      <tr><td class="titular">{{.Desde.Local.Format "02-01 15:04"}} a {{.Hasta.Local.Format "02-01 15:04"}}</td>
+        <td data-t="Nivel">{{.Empieza}} → {{.Acaba}}%</td><td class="num" data-t="Gasto al día">{{printf "%.1f" .PorDia}}%</td><td class="num" data-t="Del 100 al 10%"><b>{{printf "%.1f" .Duracion}} días</b></td>
+        <td class="num" data-t="Encendido al día">{{printf "%.0f" .DespiertoDia}} min</td><td class="num" data-t="Wifi al día">{{printf "%.1f" .RadioDia}} min</td><td class="num" data-t="Refrescos al día">{{printf "%.0f" .PintadosDia}}</td></tr>{{end}}
     </tbody>
   </table>
-  </div>
   {{else}}
-  <div class="dentro"><p class="tenue" style="margin:0">Hace falta un rato de uso sin cable: al menos seis horas y un 5% gastado.</p></div>
+  <p class="vacio">Hace falta un rato de uso sin cable: al menos seis horas y un 5% gastado.</p>
   {{end}}
 </div>
 {{template "pie" .}}

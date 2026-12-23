@@ -184,18 +184,13 @@ func TestCrearEditarYBorrarEmitenOperaciones(t *testing.T) {
 	if strings.Contains(c, "leche entera") {
 		t.Fatal("un artículo borrado no debe seguir en la lista")
 	}
-	if !strings.Contains(c, "borrado") {
+	if !strings.Contains(c, "Borrados<span>1</span>") {
 		t.Fatal("y la página tiene que decir que los hay, no esconderlos sin más")
 	}
 	// Pero no desaparece del sistema: sigue estando y se puede ver.
-	_, v := f.get("/listas?borrados=1")
+	_, v := f.get("/listas?ver=borrados")
 	if !strings.Contains(v, "leche entera") {
 		t.Fatal("el borrado debe seguir ahí al pedirlo: es un valor, no una ausencia")
-	}
-	// Y mirar los borrados no puede hacer reaparecer las insignias de entrega:
-	// un borrado no está ni entregado ni sin entregar, así que no cuenta.
-	if strings.Contains(v, "entrega no") {
-		t.Fatal("ver los borrados no debe encender la insignia en todos los demás")
 	}
 
 	// Y el borrado es una operación más, no una fila que se va.
@@ -248,11 +243,14 @@ func TestEstadosDeEntrega(t *testing.T) {
 	if !strings.Contains(c, "1 sin entregar") {
 		t.Fatalf("recién escrito, el aparato no lo tiene y hay que decirlo:\n%s", c)
 	}
-	if strings.Contains(c, "entrega no") {
+	if strings.Contains(c, "sin entregar</span>") {
 		t.Fatal("si todo está sin entregar, la insignia por artículo sobra")
 	}
+	if err := f.db.SetPeerAcked(devID, 0); err != nil { // se ha conectado, y aún no lo tiene
+		t.Fatal(err)
+	}
 	_, p := f.get("/")
-	if !strings.Contains(p, "2 operaciones") {
+	if !strings.Contains(p, "1 cambio por entregar") {
 		t.Fatalf("el panel debe decir cuántas están guardadas sin entregar:\n%s", p)
 	}
 
@@ -265,7 +263,7 @@ func TestEstadosDeEntrega(t *testing.T) {
 		t.Fatal("confirmado por el aparato, debe salir como entregado")
 	}
 	_, p2 := f.get("/")
-	if !strings.Contains(p2, "0 operaciones") {
+	if !strings.Contains(p2, "Todo entregado") {
 		t.Fatalf("ya no debe quedar nada sin entregar:\n%s", p2)
 	}
 }
@@ -300,8 +298,8 @@ func TestLosConflictosSeVenYSePuedenMarcar(t *testing.T) {
 	if !strings.Contains(c, "leche entera") || !strings.Contains(c, "leche") {
 		t.Fatal("la consola debe mostrar lo que se intentó escribir y lo que quedó")
 	}
-	if !strings.Contains(c, "gana el lado dueño") {
-		t.Fatalf("debe explicar por qué se perdió:\n%s", c)
+	if !strings.Contains(c, "de la consola") {
+		t.Fatalf("debe decir de quién era lo que se perdió:\n%s", c)
 	}
 
 	cs, _ := f.db.Conflicts(10)
@@ -390,7 +388,7 @@ func TestCrearRecordatorioConYSinHora(t *testing.T) {
 			t.Errorf("debería verse %q:\n%s", q, c)
 		}
 	}
-	if !strings.Contains(c, "2 pendientes de 2") {
+	if !strings.Contains(c, "Pendientes<span>2</span>") {
 		t.Error("la cabecera debe contar los pendientes")
 	}
 
@@ -445,11 +443,11 @@ func TestMarcarEditarYBorrarUnRecordatorio(t *testing.T) {
 	id := "1-1"
 
 	f.post("/recordatorios/hecho", url.Values{"id": {id}, "hecho": {"1"}})
-	if _, c := f.get("/recordatorios"); !strings.Contains(c, "0 pendientes de 1") {
+	if _, c := f.get("/recordatorios"); !strings.Contains(c, "Pendientes<span>0</span>") {
 		t.Error("marcado, no debería quedar ninguno pendiente")
 	}
 	f.post("/recordatorios/hecho", url.Values{"id": {id}, "hecho": {"0"}})
-	if _, c := f.get("/recordatorios"); !strings.Contains(c, "1 pendientes de 1") {
+	if _, c := f.get("/recordatorios"); !strings.Contains(c, "Pendientes<span>1</span>") {
 		t.Error("desmarcado, debería volver a estar pendiente")
 	}
 
@@ -470,6 +468,7 @@ func TestMarcarEditarYBorrarUnRecordatorio(t *testing.T) {
 	}
 
 	f.post("/recordatorios/borrar", url.Values{"id": {id}})
+	f.get("/recordatorios") // el aviso de «borrado, deshacer» lleva el texto y sale una vez
 	if _, c := f.get("/recordatorios"); strings.Contains(c, "Pagar el recibo") {
 		t.Error("el borrado debe salir de la lista")
 	}

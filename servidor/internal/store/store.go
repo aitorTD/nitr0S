@@ -463,6 +463,34 @@ func (d *DB) PeerLastSeen(peerID uint64) (int64, error) {
 	return v, err
 }
 
+// Par es alguien que sincroniza: el aparato, o un móvil con la app web.
+type Par struct {
+	ID    uint64
+	Acked uint64 // hasta dónde dice tener lo que escribe el servidor
+	Visto int64
+}
+
+// Pares devuelve los que se han conectado alguna vez, el último primero.
+func (d *DB) Pares() ([]Par, error) {
+	rows, err := d.sql.Query(`SELECT peer_id,acked_through,last_seen FROM peers
+		WHERE last_seen>0 ORDER BY last_seen DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Par
+	for rows.Next() {
+		var id, acked int64
+		var p Par
+		if err := rows.Scan(&id, &acked, &p.Visto); err != nil {
+			return nil, err
+		}
+		p.ID, p.Acked = uint64(id), uint64(acked)
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 // NextFieldVersion devuelve la versión siguiente de un campo concreto. Se
 // calcula desde el registro, que es la verdad, y no desde ningún contador.
 func (d *DB) NextFieldVersion(e opfmt.EntityID, field uint16) (uint64, error) {
@@ -511,11 +539,25 @@ type Conflicto struct {
 	CreatedAt  int64
 }
 
+// fueChoque separa, de lo apuntado en conflicts (alias c), los choques de verdad de las
+// correcciones. La fusión apunta todo valor que pisa otro autor, y ahí entra también quien
+// cambia lo que ya había visto: ése escribe con una versión más que la que vio. Dos que
+// escriben sin verse dejan la MISMA versión en el campo, y eso es lo que se busca. Si la
+// operación perdedora ya no está en el registro, se deja: ante la duda, se enseña.
+const fueChoque = `(NOT EXISTS (SELECT 1 FROM ops p WHERE p.entity_creator=c.entity_creator
+	AND p.entity_seq=c.entity_seq AND p.field_id=c.field_id AND p.author_id=c.loser_author
+	AND p.value IS c.loser_value)
+	OR EXISTS (SELECT 1 FROM ops p JOIN ops g ON g.entity_creator=p.entity_creator
+	AND g.entity_seq=p.entity_seq AND g.field_id=p.field_id
+	AND g.field_version=p.field_version AND g.author_id<>p.author_id AND g.value IS NOT p.value
+	WHERE p.entity_creator=c.entity_creator AND p.entity_seq=c.entity_seq
+	AND p.field_id=c.field_id AND p.author_id=c.loser_author AND p.value IS c.loser_value))`
+
 // Conflicts devuelve los conflictos sin reconocer, los más nuevos primero.
 func (d *DB) Conflicts(limit int) ([]Conflicto, error) {
 	rows, err := d.sql.Query(`SELECT id,entity_creator,entity_seq,field_id,reason,
-		loser_kind,loser_value,winner_value,created_at FROM conflicts
-		WHERE acknowledged=0 ORDER BY id DESC LIMIT ?`, limit)
+		loser_kind,loser_value,winner_value,created_at FROM conflicts c
+		WHERE acknowledged=0 AND `+fueChoque+` ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}

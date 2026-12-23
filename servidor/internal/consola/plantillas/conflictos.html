@@ -1,37 +1,36 @@
 {{template "cabeza" .}}
-{{if .Conflictos}}
 <div class="marco">
-  <header>
-    <span class="et cuadro">Ediciones perdidas al fusionar</span>
-    <span class="et tenue">{{len .Conflictos}} sin revisar</span>
-  </header>
-  <div class="dentro">
-    <p class="et tenue">No se descartan en silencio: aquí está lo que se escribió, lo que
-      quedó y por qué.</p>
-    <table>
-      <thead><tr><th>Cuándo<th>Artículo<th>Campo<th>Se intentó<th>Quedó<th>Por qué<th></tr></thead>
-      <tbody>
-      {{range .Conflictos}}
-        <tr>
-          <td>{{fecha .CreatedAt}}</td>
-          <td class="lit">{{.Entity.CreatorID}}-{{.Entity.CreatorSeq}}</td>
-          <td class="lit">{{.FieldID}}</td>
-          <td>{{texto .LoserValue}}</td>
-          <td>{{texto .WinnerVal}}</td>
-          <td>{{.Reason}}</td>
-          <td>
-            <form method="post" action="/conflictos/visto">
-              <input type="hidden" name="id" value="{{.ID}}">
-              <button type="submit">Visto</button>
-            </form>
-          </td>
-        </tr>
-      {{end}}
-      </tbody>
-    </table>
-  </div>
+  <header><h1>Conflictos</h1>{{if .Conflictos}}<span class="dato">{{len .Conflictos}} sin revisar</span>{{end}}</header>
+  {{if .Conflictos}}
+  <p class="dentro nota" style="margin:0;border-bottom:1px solid var(--raya)">Lo que se cambió a la vez en dos
+    sitios antes de sincronizar. Se quedó un valor; el otro está aquí por si era el bueno.</p>
+  <ul class="filas">
+    {{range .Conflictos}}
+    <li><div class="fila dentro" style="padding:14px">
+      <span class="nombre">{{.Que}}</span>
+      <span class="meta" style="margin-bottom:10px">{{.Campo}} · {{hace .Cuando}}</span>
+      <dl class="pares" style="margin-bottom:14px">
+        <div><dt>Se quedó</dt><dd>{{.Quedo}}</dd></div>
+        <div><dt>Se perdió, de {{.Quien}}</dt><dd>{{.Perdio}}</dd></div>
+      </dl>
+      <div class="botones">
+        <form method="post" action="/conflictos/visto">
+          <input type="hidden" name="id" value="{{.ID}}"><button type="submit">Dejarlo así</button>
+        </form>
+        {{if .SePuedeVolver}}<form method="post" action="/conflictos/recuperar">
+          <input type="hidden" name="id" value="{{.ID}}"><button type="submit">Poner lo que se perdió</button>
+        </form>{{end}}
+      </div>
+    </div></li>
+    {{end}}
+  </ul>
+  {{if gt (len .Conflictos) 1}}
+  <form class="paginas" method="post" action="/conflictos/visto" onsubmit="return confirm('¿Dejarlos todos como están?')">
+    <input type="hidden" name="id" value="todos"><button type="submit">Dejarlos todos así</button>
+  </form>
+  {{end}}
+  {{else}}
+  <p class="vacio">No hay ningún conflicto sin revisar.</p>
+  {{end}}
 </div>
-{{else}}
-<p class="aviso">No hay ningún conflicto sin revisar.</p>
-{{end}}
 {{template "pie" .}}

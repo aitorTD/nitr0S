@@ -1,89 +1,98 @@
 {{template "cabeza" .}}
-{{if .Error}}<p class="aviso malo" role="alert">{{.Error}}</p>{{end}}
-
+{{$d := .}}
 <div class="marco">
   <header>
-    <span class="et cuadro">Lista de la compra</span>
-    <span class="et tenue">
-      {{if .Filas}}{{.Desde}}–{{.Hasta}} de {{.Total}} · {{end}}{{.Pendientes}} pendientes
-      {{if .SinEntregar}} · {{.SinEntregar}} sin entregar{{end}}
-    </span>
+    <h1>{{.Titulo}}</h1>
+    {{if .SinEntregar}}<span class="dato">{{.SinEntregar}} sin entregar al aparato</span>{{end}}
   </header>
 
-  <!-- Añadir es la primera fila del mismo marco, no un marco aparte: su
-       cabecera repetía la cuenta de abajo y costaba medio centenar de píxeles
-       de los pocos que tiene una pantalla de móvil. -->
-  <form class="dentro anadir" method="post" action="/listas/crear">
-    <div class="caja">
-      <span class="prefijo" aria-hidden="true">+</span>
-      <input name="texto" required placeholder="Artículo nuevo…" aria-label="Artículo nuevo">
-    </div>
+  <form class="anadir{{if .L.ConHora}} con-hora{{end}}" method="post" action="{{.L.Ruta}}/crear">
+    <input name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done"
+           placeholder="{{.L.Nuevo}}" aria-label="{{.L.Nuevo}}"{{if .Seguir}} autofocus{{end}}>
+    {{if .L.ConHora}}<div class="cuando"><label for="cuando">Cuándo (opcional)</label><input id="cuando" type="datetime-local" name="cuando"></div>{{end}}
     <button class="fuerte" type="submit">Añadir</button>
   </form>
 
+  <nav class="pestanas" aria-label="Qué se ve">
+    <a href="{{.L.Ruta}}"{{if eq .Ver ""}} aria-current="true"{{end}}>Pendientes<span>{{.NPend}}</span></a>
+    <a href="{{.L.Ruta}}?ver=hechos"{{if eq .Ver "hechos"}} aria-current="true"{{end}}>Completados<span>{{.NHechos}}</span></a>
+    {{if or .NBorrado (eq .Ver "borrados")}}<a href="{{.L.Ruta}}?ver=borrados"{{if eq .Ver "borrados"}} aria-current="true"{{end}}>Borrados<span>{{.NBorrado}}</span></a>{{end}}
+  </nav>
+
   {{if .Filas}}
-  <div class="dentro">
-    <ul class="articulos">
-      {{range .Filas}}
-      <li class="articulo{{if .Hecho}} hecho{{end}}{{if .Borrado}} fuera{{end}}">
-        {{if .Borrado}}
-          <span class="estado" aria-hidden="true">&times;</span>
-          <span class="nombre"><del>{{.Texto}}</del></span>
-          <span class="et tenue">Borrado</span>
-        {{else}}
-          <form class="editar" method="post" action="/listas/editar">
+  <ul class="filas">
+    {{range .Filas}}
+    <li class="{{if .Borrado}}ido{{else if .Hecho}}hecho{{end}}{{if eq .Clave $d.Mira}} mira{{end}}">
+      {{if .Borrado}}
+      <div class="fila fija">
+        <span class="cuerpo"><span class="nombre">{{.Texto}}</span></span>
+        <form method="post" action="{{$d.L.Ruta}}/recuperar">
+          <input type="hidden" name="id" value="{{.Clave}}">
+          <button type="submit" aria-label="Recuperar {{.Texto}}">Recuperar</button>
+        </form>
+      </div>
+      {{else}}
+      <form method="post" action="{{$d.L.Ruta}}/hecho">
+        <input type="hidden" name="id" value="{{.Clave}}">
+        <input type="hidden" name="hecho" value="{{if .Hecho}}0{{else}}1{{end}}">
+        <input type="hidden" name="ver" value="{{$d.Ver}}"><input type="hidden" name="p" value="{{$d.Pagina}}">
+        <button class="casilla" type="submit" title="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}"
+                aria-label="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}: {{.Texto}}"><i>{{if .Hecho}}&#10003;{{end}}</i></button>
+      </form>
+      <details class="fila">
+        <summary>
+          <span class="cuerpo">
+            <span class="nombre">{{.Texto}}</span>
+            {{if or .Hora .DeAgente (and (not .Entregado) $d.MarcarEntrega)}}
+            <span class="meta">{{if .Hora}}{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{end}}{{if .DeAgente}}{{if .Hora}} · {{end}}de un agente{{end}}{{if and (not .Entregado) $d.MarcarEntrega}}{{if or .Hora .DeAgente}} · {{end}}sin entregar{{end}}</span>
+            {{end}}
+          </span>
+        </summary>
+        <div class="dentro">
+          <form id="e{{.Clave}}" method="post" action="{{$d.L.Ruta}}/editar">
             <input type="hidden" name="id" value="{{.Clave}}">
-            <span class="estado" title="{{if .Hecho}}Hecho en el aparato{{else}}Pendiente{{end}}"
-                  aria-hidden="true">{{if .Hecho}}&#10003;{{else}}&#9633;{{end}}</span>
-            <input name="texto" value="{{.Texto}}" aria-label="Texto del artículo">
-            <button class="icono guardar" type="submit">Guardar</button>
+            <input type="hidden" name="ver" value="{{$d.Ver}}"><input type="hidden" name="p" value="{{$d.Pagina}}">
+            <div class="campo">
+              <label for="t{{.Clave}}">Texto</label>
+              <input id="t{{.Clave}}" name="texto" value="{{.Texto}}" required maxlength="{{$d.MaxTexto}}" autocomplete="off">
+            </div>
+            {{if $d.L.ConHora}}
+            <div class="campo cuando">
+              <label for="h{{.Clave}}">Cuándo</label>
+              <input id="h{{.Clave}}" type="datetime-local" name="cuando" value="{{.CampoHora}}">
+            </div>
+            {{end}}
           </form>
-          {{if and (not .Entregado) $.MarcarEntrega}}
-            <span class="entrega no" title="El aparato todavía no lo tiene">Sin entregar</span>
-          {{end}}
-          <form class="quitar" method="post" action="/listas/borrar">
-            <input type="hidden" name="id" value="{{.Clave}}">
-            <button class="icono" type="submit" title="Borrar «{{.Texto}}»"
-                    aria-label="Borrar {{.Texto}}">&times;</button>
-          </form>
-        {{end}}
-      </li>
+          <div class="botones">
+            <button class="fuerte" type="submit" form="e{{.Clave}}">Guardar</button>
+            <form class="derecha" method="post" action="{{$d.L.Ruta}}/borrar">
+              <input type="hidden" name="id" value="{{.Clave}}">
+              <input type="hidden" name="ver" value="{{$d.Ver}}"><input type="hidden" name="p" value="{{$d.Pagina}}">
+              <button type="submit">Borrar</button>
+            </form>
+          </div>
+        </div>
+      </details>
       {{end}}
-    </ul>
-  </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="vacio">{{if eq .Ver "hechos"}}Lo que marques como hecho aparece aquí.{{else if eq .Ver "borrados"}}No hay nada borrado.{{else}}{{.L.Vacia}}{{end}}</p>
+  {{end}}
 
   {{if gt .Paginas 1}}
   <nav class="paginas" aria-label="Páginas de la lista">
-    {{if .HayAnterior}}
-      <a class="et" href="/listas?p={{.Anterior}}{{if .VerBorrados}}&amp;borrados=1{{end}}" rel="prev">&lsaquo; Anterior</a>
-    {{else}}<span class="et inerte">&lsaquo; Anterior</span>{{end}}
-    <span class="et tenue">Página {{.Pagina}} de {{.Paginas}}</span>
-    {{if .HaySiguiente}}
-      <a class="et" href="/listas?p={{.Siguiente}}{{if .VerBorrados}}&amp;borrados=1{{end}}" rel="next">Siguiente &rsaquo;</a>
-    {{else}}<span class="et inerte">Siguiente &rsaquo;</span>{{end}}
+    <a class="boton{{if eq .Pagina 1}} inerte{{end}}" href="{{.L.Ruta}}?p={{.Anterior}}{{if .Ver}}&amp;ver={{.Ver}}{{end}}" rel="prev">&lsaquo; Anterior</a>
+    <span class="tenue">Página {{.Pagina}} de {{.Paginas}}</span>
+    <a class="boton{{if eq .Pagina .Paginas}} inerte{{end}}" href="{{.L.Ruta}}?p={{.Siguiente}}{{if .Ver}}&amp;ver={{.Ver}}{{end}}" rel="next">Siguiente &rsaquo;</a>
   </nav>
   {{end}}
-  {{else}}
-  <div class="dentro">
-    <p class="tenue" style="margin:0">
-      {{if .Borrados}}Todo lo que había está borrado.
-      {{else}}Todavía no hay ningún artículo. Añade el primero con el campo de arriba.{{end}}
-    </p>
-  </div>
-  {{end}}
-</div>
 
-<div class="marco">
-  <div class="dentro">
-    <p class="et tenue" style="margin:0">
-      Lo que cambies aquí llega al Xteink en la próxima sincronización, no antes.
-      Hasta entonces vive solo en la Pi.
-      {{if .Borrados}}
-        · Hay {{.Borrados}} {{if eq .Borrados 1}}artículo borrado{{else}}artículos borrados{{end}}:
-        {{if .VerBorrados}}<a href="/listas">ocultarlos</a>{{else}}<a href="/listas?borrados=1">verlos</a>{{end}}.
-        Un borrado no se va del registro —sin él los dos lados no convergen—, solo de esta lista.
-      {{end}}
-    </p>
-  </div>
+  {{if and (eq .Ver "hechos") .Filas}}
+  <form class="paginas" method="post" action="{{.L.Ruta}}/vaciar" onsubmit="return confirm('¿Borrar todo lo completado?')">
+    <button type="submit">Borrar los completados</button>
+  </form>
+  {{end}}
 </div>
 {{template "pie" .}}

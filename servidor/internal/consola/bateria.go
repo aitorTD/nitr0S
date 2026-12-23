@@ -83,7 +83,7 @@ func dibujar(ms []bateria.Muestra, desde, hasta time.Time) grafica {
 func (c *Consola) verBateria(w http.ResponseWriter, r *http.Request) {
 	hasta := c.cfg.Now()
 	desde := hasta.AddDate(0, 0, -diasGrafica)
-	res, err := bateria.Resumir(c.db, c.cfg.DeviceID, desde)
+	res, err := bateria.Resumir(c.db, c.aparato().ID, desde)
 	if err != nil {
 		c.fallo(w, err)
 		return

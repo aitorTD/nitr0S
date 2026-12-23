@@ -9,7 +9,7 @@ Type=simple
 User=nitr0s
 Group=nitr0s
 WorkingDirectory=/var/lib/nitr0s
-ExecStart=/usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -listen 127.0.0.1:8080 -device-id 1 -listen-tls 0.0.0.0:9443 -tls-cert /var/lib/nitr0s/tls/servidor.crt -tls-key /var/lib/nitr0s/tls/servidor.key
+ExecStart=/usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -listen 127.0.0.1:8080 -listen-tls 0.0.0.0:9443 -tls-cert /var/lib/nitr0s/tls/servidor.crt -tls-key /var/lib/nitr0s/tls/servidor.key
 Restart=on-failure
 RestartSec=5
 

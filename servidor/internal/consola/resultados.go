@@ -9,7 +9,7 @@ import (
 // Lo que se ha contestado en los tests del aparato. Solo se mira: las respuestas son
 // hechos y no se corrigen.
 func (c *Consola) resultados(w http.ResponseWriter, r *http.Request) {
-	res, err := repasos.Resumir(c.db, c.cfg.Now(), 25)
+	res, err := repasos.Resumir(c.db, c.cfg.Now(), 12)
 	if err != nil {
 		c.fallo(w, err)
 		return

@@ -73,7 +73,11 @@ Donde se escribe. Es la única parte con teclado, así que es la que crea artíc
   <img src="capturas/consola-recordatorios.png" width="47%" alt="Recordatorios en la consola, uno de ellos escrito por un agente">
 </p>
 
-Fíjate en la etiqueta **AGENTE** del tercer recordatorio: lo escribió un asistente externo por la API, y se sabe suyo. Y en el pie de página de la lista: *«lo que cambies aquí llega al Xteink en la próxima sincronización, no antes»*. La consola nunca finge que algo ya ha pasado.
+<p align="center">
+  <img src="capturas/consola-movil-inicio.png" width="235" alt="La portada de la consola en el móvil: qué le falta al aparato, la compra y los recordatorios">
+</p>
+
+Fíjate en el último recordatorio, *«de un agente»*: lo escribió un asistente externo por la API, y se sabe suyo. Y en *«sin entregar»*: lo que se cambia aquí llega al Xteink en la próxima sincronización, no antes. La consola nunca finge que algo ya ha pasado.
 
 ---
 

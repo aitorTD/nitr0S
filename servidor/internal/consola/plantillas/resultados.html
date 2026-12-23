@@ -1,43 +1,43 @@
 {{template "cabeza" .}}
 {{if not .R.Todo.Total}}
 <div class="marco">
-  <header><span class="et cuadro">Resultados</span></header>
-  <div class="dentro"><p class="tenue" style="margin:0">Aún no ha llegado ninguna respuesta.
-    El aparato las sube al sincronizar.</p></div>
+  <header><h1>Resultados</h1></header>
+  <p class="vacio">Aún no ha llegado ninguna respuesta. El aparato las sube al sincronizar.</p>
 </div>
 {{else}}
 <div class="marco">
-  <header>
-    <span class="et cuadro">Por banco</span>
-    <span class="et tenue">{{.R.Todo.Total}} respuestas · {{.R.Todo.Nota}}% bien{{if .R.Semana.Total}} · últimos 7 días: {{.R.Semana.Total}}, {{.R.Semana.Nota}}%{{end}}</span>
+  <header><h1>Por banco</h1>
+    <span class="dato">{{.R.Todo.Total}} respuestas · {{.R.Todo.Nota}}% bien{{if .R.Semana.Total}} · últimos 7 días: {{.R.Semana.Total}}, {{.R.Semana.Nota}}%{{end}}</span>
   </header>
   <table>
-    <thead><tr><th>Banco</th><th>Respuestas</th><th>Fallos</th><th>Bien</th></tr></thead>
+    <thead><tr><th>Banco</th><th class="num">Respuestas</th><th class="num">Fallos</th><th class="num">Bien</th></tr></thead>
     <tbody>{{range .R.Bancos}}
-      <tr><td>{{.Nombre}}</td><td>{{.Total}}</td><td>{{.Mal}}</td><td>{{.Nota}}%</td></tr>{{end}}
+      <tr><td class="titular">{{.Nombre}}</td><td class="num" data-t="Respuestas">{{.Total}}</td><td class="num" data-t="Fallos">{{.Mal}}</td><td class="num" data-t="Bien">{{.Nota}}%</td></tr>{{end}}
     </tbody>
   </table>
 </div>
 
 {{if .R.Falladas}}
 <div class="marco">
-  <header><span class="et cuadro">Las que más fallas</span></header>
-  <table>
-    <thead><tr><th>Pregunta</th><th>Respuesta correcta</th><th>Fallos</th></tr></thead>
-    <tbody>{{range .R.Falladas}}
-      <tr><td>{{.Enunciado}}<br><span class="et tenue">{{.Banco}}</span></td><td>{{.Correcta}}</td><td>{{.Mal}} de {{.Total}}</td></tr>{{end}}
-    </tbody>
-  </table>
+  <header><h2>Las que más fallas</h2><span class="dato">Toca una para ver la respuesta</span></header>
+  <ul class="filas">{{range .R.Falladas}}
+    <li><details class="fila">
+      <summary><span class="cuerpo"><span class="nombre">{{.Enunciado}}</span>
+        <span class="meta">Fallada {{.Mal}} de {{.Total}} · {{.Banco}}</span></span></summary>
+      <div class="dentro"><p><b>{{.Correcta}}</b></p></div>
+    </details></li>{{end}}
+  </ul>
 </div>
 {{end}}
 
 <div class="marco">
-  <header><span class="et cuadro">Últimas sesiones</span></header>
+  <header><h2>Últimas sesiones</h2></header>
   <table>
-    <thead><tr><th>Cuándo</th><th>Banco</th><th>Modo examen</th><th>Aciertos</th><th>Nota</th></tr></thead>
+    <thead><tr><th>Banco</th><th>Cuándo</th><th>Modo examen</th><th class="num">Aciertos</th><th class="num">Nota</th></tr></thead>
     <tbody>{{range .R.Sesiones}}
-      <tr><td class="tenue">{{if .Cuando.IsZero}}sin hora{{else}}{{.Cuando.Local.Format "02-01-2006 15:04"}}{{end}}</td>
-        <td>{{.Banco}}</td><td>{{if .Examen}}Sí{{else}}No{{end}}</td><td>{{.Bien}} de {{.Total}}</td><td>{{.Nota}}%</td></tr>{{end}}
+      <tr><td class="titular">{{.Banco}}</td>
+        <td data-t="Cuándo">{{if .Cuando.IsZero}}sin hora{{else}}{{fecha .Cuando.Unix}}{{end}}</td>
+        <td data-t="Modo examen">{{if .Examen}}Sí{{else}}No{{end}}</td><td class="num" data-t="Aciertos">{{.Bien}} de {{.Total}}</td><td class="num" data-t="Nota">{{.Nota}}%</td></tr>{{end}}
     </tbody>
   </table>
 </div>

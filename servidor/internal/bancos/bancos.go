@@ -166,6 +166,23 @@ func (s *Servicio) Mover(a Autor, hash, categoria string) (bool, error) {
 	return false, nil
 }
 
+// Retirar quita del aparato el banco que apunta a ese hash. Los bytes se quedan: las
+// respuestas que ya se dieron siguen necesitando el texto de sus preguntas.
+func (s *Servicio) Retirar(a Autor, hash string) (bool, error) {
+	cerrojo.Lock()
+	defer cerrojo.Unlock()
+	set, _, err := s.estado()
+	if err != nil {
+		return false, err
+	}
+	for _, e := range set.Entities() {
+		if e.Type == Tipo && !e.Deleted() && campo(e, CampoHash) == hash {
+			return true, s.emitir(a, e.ID, Tipo, opfmt.OpDelete, opfmt.FieldDeleted, []byte{1})
+		}
+	}
+	return false, nil
+}
+
 func (s *Servicio) apuntar(a Autor, bankID uint32, hash, nombre, categoria string) error {
 	set, _, err := s.estado()
 	if err != nil {
@@ -219,6 +236,17 @@ func (s *Servicio) emitir(a Autor, e opfmt.EntityID, tipo uint16, kind opfmt.OpK
 	}
 	_, err = s.db.PutOps([]opfmt.Op{op})
 	return err
+}
+
+// retirado: lo hubo y se quitó a propósito, así que Reparar no lo puede devolver.
+func retirado(set *merge.Set, bankID uint32) bool {
+	for _, e := range set.Entities() {
+		if v, ok := e.Field(CampoBankID); ok && e.Type == Tipo && e.Deleted() &&
+			len(v) == 4 && binary.BigEndian.Uint32(v) == bankID {
+			return true
+		}
+	}
+	return false
 }
 
 // Reparar deshace los choques de cuando el bank_id era el identificador: el banco pasa
@@ -278,7 +306,7 @@ func (s *Servicio) Reparar() error {
 			}
 		}
 		bankID := uint32(id.CreatorSeq)
-		if hash := string(c.banco[CampoHash].Value); hash != "" && s.buscar(set, bankID) == nil {
+		if hash := string(c.banco[CampoHash].Value); hash != "" && s.buscar(set, bankID) == nil && !retirado(set, bankID) {
 			if err := s.apuntar(yo, bankID, hash, string(c.banco[CampoNombre].Value),
 				string(c.banco[CampoCategoria].Value)); err != nil {
 				return err

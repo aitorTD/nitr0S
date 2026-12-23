@@ -1,44 +1,18 @@
 {{template "cabeza" .}}
-<div class="portada">
-  <div class="tira" style="border:0;padding:0;justify-content:center">
-    <span class="et cuadro">Terminal :: <span class="lit">{{.Host}}</span></span>
-  </div>
-  <h1 class="logo">nitr0<b>S</b></h1>
-  <p class="et">Dumb phone custom firmware</p>
-</div>
-
+<h1 class="portada"><span class="logo">nitr0<b>S</b></span></h1>
+{{if .Error}}<p class="aviso malo" role="alert">Usuario o contraseña incorrectos.</p>{{end}}
 <div class="marco">
-  <header>
-    <span class="et cuadro">[ Consola <span class="marca">nitr0S</span> · Acceso ]</span>
-    <span class="et tenue">Protocolo: v1</span>
-  </header>
   <form class="dentro" method="post" action="/login">
-    {{if .Error}}<p class="aviso malo" role="alert">Usuario o contraseña incorrectos.</p>{{end}}
     <div class="campo">
-      <div class="linea">
-        <label class="et" for="usuario">01 // Usuario de consola</label>
-        <span class="et tenue">[Texto]</span>
-      </div>
-      <div class="caja">
-        <span class="prefijo" aria-hidden="true">@</span>
-        <input id="usuario" name="usuario" autocomplete="username" required autofocus>
-      </div>
+      <label for="usuario">Usuario</label>
+      <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
     </div>
     <div class="campo">
-      <div class="linea">
-        <label class="et" for="clave">02 // Contraseña</label>
-        <span class="et tenue">[Oculta]</span>
-      </div>
-      <div class="caja">
-        <span class="prefijo" aria-hidden="true">&gt;</span>
-        <input id="clave" name="clave" type="password" autocomplete="current-password" required>
-      </div>
+      <label for="clave">Contraseña</label>
+      <input id="clave" name="clave" type="password" autocomplete="current-password" required>
     </div>
-    <button class="fuerte ancho" type="submit">
-      <span class="cuadro">Iniciar sesión</span><span>&gt;</span>
-    </button>
+    <button class="fuerte ancho" type="submit">Entrar</button>
   </form>
 </div>
-<p class="et tenue" style="text-align:center"><span class="marca">nitr0S</span>
-  <span class="lit">{{.Version}}</span> · Aitor Trillo Díaz</p>
+<p class="nota" style="text-align:center;margin:18px 0 0"><span class="lit">{{.Host}} · {{.Version}}</span></p>
 {{template "pie" .}}
