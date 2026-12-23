@@ -19,6 +19,8 @@ import freetype as ft2
 SIGNOS = sorted(set(list(range(32, 127)) + [ord(c) for c in
     "¡ª«°·º»¿ÁÉÍÑÓÚÜáéíñóúü—…€ÀÈÌÒÙàèìòùÇçÄËÏÖäëïöâêîôû–‘’“”"]))
 CIFRAS = sorted(ord(c) for c in " 0123456789:-—%°")
+# Las muy grandes llevan solo lo que dicen: los minutos del Pomodoro y el logotipo.
+MINUTOS, MARCA = sorted(map(ord, "0123456789+")), sorted(map(ord, "nitr0S"))
 # nombre, fichero, ejes, px, umbral, qué es. El umbral dice cómo se pasa a un bit: un número,
 # ese gris; 0, sin suavizar (las de píxel); -1, lo que digan las instrucciones de la
 # fuente, y -2, lo mismo a mitad de tamaño y cada punto doble, como en una pantalla de 1995.
@@ -45,6 +47,20 @@ LETRAS = [
     ("hoguera_dato", "SpaceMono-Regular.ttf", None, 17, 85, "tema Outer Wilds, los datos"),
     ("hoguera_texto", "SpaceMono-Regular.ttf", None, 21, 105, "tema Outer Wilds, el texto"),
     ("hoguera_reloj", "AoboshiOne-Regular.ttf", None, 70, 128, "tema Outer Wilds, la hora"),
+    ("limpia_titular", "Inter.ttf", dict(opsz=28, wght=650), 26, 115, "temas Limpio y Cupertino, un titular sin leer"),
+    ("limpia_leida", "Inter.ttf", dict(opsz=28, wght=400), 26, 105, "temas Limpio y Cupertino, un titular leído"),
+    ("hoguera_titular", "AoboshiOne-Regular.ttf", None, 26, 112, "tema Outer Wilds, un titular"),
+    ("limpia_contador", "Inter.ttf", dict(opsz=32, wght=600), 136, 128, "tema Limpio, los minutos"),
+    ("papel_contador", "Literata.ttf", dict(opsz=72, wght=600), 140, 128, "tema Papel, los minutos"),
+    ("clasica_contador", "Jersey10.ttf", None, 200, 0, "tema Clásico, los minutos"),
+    ("cupertino_contador", "Inter.ttf", dict(opsz=32, wght=300), 140, 128, "tema Cupertino, los minutos"),
+    ("ventanas_contador", "LiberationSans-Bold.ttf", None, 144, -2, "tema Windows 95, los minutos"),
+    ("hoguera_contador", "AoboshiOne-Regular.ttf", None, 140, 128, "tema Outer Wilds, los minutos"),
+    ("limpia_marca", "Inter.ttf", dict(opsz=32, wght=600), 84, 128, "temas Limpio y Cupertino, el logotipo"),
+    ("papel_marca", "Literata.ttf", dict(opsz=72, wght=600), 92, 128, "tema Papel, el logotipo"),
+    ("clasica_marca", "Jersey10.ttf", None, 100, 0, "tema Clásico, el logotipo"),
+    ("ventanas_marca", "LiberationSans-Bold.ttf", None, 88, -2, "tema Windows 95, el logotipo"),
+    ("hoguera_marca", "AoboshiOne-Regular.ttf", None, 80, 128, "tema Outer Wilds, el logotipo"),
 ]
 
 def glifo(cara, cp, umbral):
@@ -72,6 +88,17 @@ def glifo(cara, cp, umbral):
         return filas, 2 * x0, 2 * y0, 2 * avance
     return filas, x0, y0, avance
 
+def tachar(filas, u):
+    """El 0 del logotipo va tachado, y ninguna de estas fuentes lo trae: una raya de abajo a
+    la izquierda a arriba a la derecha, solo por el hueco, en puntos de `u` píxeles."""
+    h, w = len(filas), len(filas[0])
+    t = max(u, w * 0.2)
+    for y, f in enumerate(filas):
+        dentro = [x for x, v in enumerate(f) if v]
+        cy = (y // u + .5) * u
+        for x in range(dentro[0], dentro[-1]):
+            if abs((x // u + .5) * u - w * (1 - cy / h)) <= t / 2: f[x] = True
+
 def main():
     o = ["// GENERADO POR herramientas/gentemas.py. No editar a mano.", "//",
          "// Procedencia: Literata, Inter, Jersey 10 y 15, Liberation Sans, Aoboshi One y Space Mono. OFL 1.1.", "",
@@ -88,9 +115,11 @@ def main():
         cara = ft2.Face(tmp.name)
         cara.set_pixel_sizes(0, px // 2 if umbral == -2 else px)
         bits, gl = bytearray(), []
-        for cp in CIFRAS if nombre.endswith("_reloj") else SIGNOS:
+        for cp in (CIFRAS if nombre.endswith("_reloj") else MINUTOS if nombre.endswith("_contador") else
+                   MARCA if nombre.endswith("_marca") else SIGNOS):
             if cp not in mapa: sys.exit(f"{fichero}: falta U+{cp:04X}")
             filas, ox, oy, avance = glifo(cara, cp, umbral)
+            if nombre.endswith("_marca") and cp == ord("0"): tachar(filas, {0: 10, -2: 2}.get(umbral, 1))
             w, h = (len(filas[0]) if filas else 0), len(filas)
             gl.append((cp, w, h, ox, oy, avance, len(bits)))
             for fl in filas:
@@ -108,6 +137,7 @@ def main():
               f"static const uint8_t {n}_bits[] = {{"]
         o += ["    " + "".join(f"0x{b:02X}," for b in bits[i:i+16]) for i in range(0, len(bits), 16)]
         o += ["};", f"static const n0_glifo_t {n}_glifos[] = {{"]
+        assert all(max(w, h, a, abs(x), abs(y)) < 128 for _, w, h, x, y, a, _ in gl), nombre
         o += [f"    {{0x{c:04X}, {w}, {h}, {x}, {y}, {a}, {off}}}," for c, w, h, x, y, a, off in gl]
         o += ["};", f"const n0_fuente_t {n} = {{", f'    .nombre = "{nombre}",',
               f"    .alto_linea = {asc + desc + 1},", f"    .ascenso = {asc},", f"    .n_glifos = {len(gl)},",

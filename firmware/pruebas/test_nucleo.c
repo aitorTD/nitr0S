@@ -4939,23 +4939,45 @@ static void test_los_temas(void) {
             COMPRUEBA(n0_render(&lz, &v, m) == N0_VISTA_OK, "%s no pinta %s", m->nombre, n0_muestras[s].nombre);
         }
     }
-    // La portada es la misma en todos menos en los dos que la visten, y siempre sale igual:
-    // al encender se compara con la que quedó puesta para no parpadear.
-    static uint8_t p0[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8], p1[sizeof(p0)];
+    // Cada tema tiene su portada, y siempre sale igual: al encender se compara con la que
+    // quedó puesta para no parpadear. Apagado y encendiendo no se pueden confundir.
+    static uint8_t p0[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8], p1[sizeof(p0)], todas[N0_TEMAS][sizeof(p0)];
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, p0, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", NULL);
-    int distintas = 0;
     for (int i = 0; i < N0_TEMAS; i++) {
         n0_lienzo_init(&lz, p1, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", n0_tema(i));
-        distintas += memcmp(p0, p1, sizeof(p0)) != 0;
+        COMPRUEBA((memcmp(p0, p1, sizeof(p0)) == 0) == (i == 0), "la portada de %s", n0_tema(i)->nombre);
+        memcpy(todas[i], p1, sizeof(p1));
+        for (int k = 0; k < i; k++)
+            COMPRUEBA(memcmp(todas[k], p1, sizeof(p1)), "%s y %s tienen la misma portada", n0_tema(i)->nombre, n0_tema(k)->nombre);
         static uint8_t otra[sizeof(p0)];
         n0_lienzo_init(&lz, otra, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", n0_tema(i));
         COMPRUEBA(!memcmp(p1, otra, sizeof(otra)), "la portada de %s no sale dos veces igual", n0_tema(i)->nombre);
+        n0_lienzo_init(&lz, otra, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "APAGADO", n0_tema(i));
+        COMPRUEBA(memcmp(p1, otra, sizeof(otra)), "en %s no se sabe si está apagado", n0_tema(i)->nombre);
+        n0_portada(&lz, a->f_logo, a->f_valor, NULL, NULL, n0_tema(i));  // sin nada que decir, no se cae
     }
-    COMPRUEBA(distintas == 2, "%d portadas distintas de la de fábrica, y son 2", distintas);
+    // Y las apps también cambian: el mismo árbol, siete dibujos.
+    static n0_vista_t v7;
+    for (int cual = 0; cual < 3; cual++) {
+        n0_vista_init(&v7);
+        const int16_t p = n0_pantalla(&v7, "Prueba");
+        if (cual == 0) n0_mes(&v7, p, "Diciembre", "2026", "Hoy", "0010000000000000000000000000000", 1, 30, 23, 0);
+        else if (cual == 1) n0_pomodoro(&v7, p, N0_POMO_V_CORRE, 0, "17", "hasta las 18:05", 680, 25);
+        else n0_nota(&v7, p, "66", "Constitución", 66);
+        const int16_t b = n0_barra(&v7, p);
+        n0_accion(&v7, b, N0_ACT_ATRAS, "Atrás");
+        for (int i = 0; i < N0_TEMAS; i++) {
+            n0_lienzo_init(&lz, todas[i], N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            COMPRUEBA(n0_render(&lz, &v7, n0_tema(i)) == N0_VISTA_OK, "%s no pinta la app %d", n0_tema(i)->nombre, cual);
+            for (int k = 0; k < i; k++)
+                COMPRUEBA(memcmp(todas[k], todas[i], sizeof(p0)), "la app %d es igual en %s y en %s", cual, n0_tema(i)->nombre, n0_tema(k)->nombre);
+        }
+    }
 
     // Los planetas: quietos los 22 minutos que dura la vuelta, a cualquier hora en su sitio.
     n0_lienzo_init(&lz, p0, N0_PANEL_ANCHO, N0_PANEL_ALTO);

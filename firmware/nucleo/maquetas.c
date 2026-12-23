@@ -27,6 +27,10 @@ extern const n0_fuente_t n0_fuente_cupertino_reloj;
 extern const n0_fuente_t n0_fuente_ventanas, n0_fuente_ventanas_titulo, n0_fuente_ventanas_dato, n0_fuente_ventanas_reloj;
 extern const n0_fuente_t n0_fuente_hoguera, n0_fuente_hoguera_titulo, n0_fuente_hoguera_dato, n0_fuente_hoguera_texto,
     n0_fuente_hoguera_reloj;
+extern const n0_fuente_t n0_fuente_limpia_titular, n0_fuente_limpia_leida, n0_fuente_limpia_contador, n0_fuente_limpia_marca;
+extern const n0_fuente_t n0_fuente_papel_contador, n0_fuente_papel_marca, n0_fuente_clasica_contador, n0_fuente_clasica_marca;
+extern const n0_fuente_t n0_fuente_cupertino_contador, n0_fuente_ventanas_contador, n0_fuente_ventanas_marca;
+extern const n0_fuente_t n0_fuente_hoguera_titular, n0_fuente_hoguera_contador, n0_fuente_hoguera_marca;
 extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_texto, n0_fuente_limpia_titulo, n0_fuente_clasica_titulo;
 
 // A — densa. LA DEL APARATO, y desde el 22-12-2026 la que lleva la línea de
@@ -159,8 +163,12 @@ static const n0_maqueta_t limpio = {
     .f_barra = &n0_fuente_limpia_dato,
     .f_valor = &n0_fuente_limpia_dato,
     .f_reloj = &n0_fuente_reloj,
-    .f_contador = &n0_fuente_contador,
+    .f_contador = &n0_fuente_limpia_contador,
     .f_logo = &n0_fuente_logo,
+    .f_marca = &n0_fuente_limpia_marca,
+    .f_titular = &n0_fuente_limpia_titular,
+    .f_leida = &n0_fuente_limpia_leida,
+    .f_resumen = &n0_fuente_limpia_texto,
 };
 
 // Una página impresa: letra de libro y rayas en vez de cajas.
@@ -183,8 +191,9 @@ static const n0_maqueta_t papel = {
     .f_barra = &n0_fuente_papel_dato,
     .f_valor = &n0_fuente_papel_dato,
     .f_reloj = &n0_fuente_reloj,
-    .f_contador = &n0_fuente_contador,
+    .f_contador = &n0_fuente_papel_contador,
     .f_logo = &n0_fuente_logo,
+    .f_marca = &n0_fuente_papel_marca,
 };
 
 // Los ordenadores de 1984, que también eran de un bit: rayas en el título, ventanas y letra
@@ -209,8 +218,12 @@ static const n0_maqueta_t clasico = {
     .f_barra = &n0_fuente_clasica_dato,
     .f_valor = &n0_fuente_clasica_dato,
     .f_reloj = &n0_fuente_reloj,
-    .f_contador = &n0_fuente_contador,
+    .f_contador = &n0_fuente_clasica_contador,
     .f_logo = &n0_fuente_logo,
+    .f_marca = &n0_fuente_clasica_marca,
+    .f_titular = &n0_fuente_clasica_titulo,
+    .f_leida = &n0_fuente_clasica,
+    .f_resumen = &n0_fuente_clasica_dato,
 };
 
 // Los tres que pidió el autor el 23-12-2026. Son «a la manera de»: aquí no hay ni un
@@ -236,8 +249,12 @@ static const n0_maqueta_t cupertino = {
     .f_barra = &n0_fuente_limpia_dato,
     .f_valor = &n0_fuente_limpia_dato,
     .f_reloj = &n0_fuente_cupertino_reloj,
-    .f_contador = &n0_fuente_contador,
+    .f_contador = &n0_fuente_cupertino_contador,
     .f_logo = &n0_fuente_logo,
+    .f_marca = &n0_fuente_limpia_marca,
+    .f_titular = &n0_fuente_limpia_titular,
+    .f_leida = &n0_fuente_limpia_leida,
+    .f_resumen = &n0_fuente_limpia_texto,
 };
 
 // El ordenador de 1995: escritorio, ventanas con bisel y barra de tareas.
@@ -261,8 +278,12 @@ static const n0_maqueta_t ventanas = {
     .f_barra = &n0_fuente_ventanas_dato,
     .f_valor = &n0_fuente_ventanas_dato,
     .f_reloj = &n0_fuente_ventanas_reloj,
-    .f_contador = &n0_fuente_contador,
+    .f_contador = &n0_fuente_ventanas_contador,
     .f_logo = &n0_fuente_logo,
+    .f_marca = &n0_fuente_ventanas_marca,
+    .f_titular = &n0_fuente_ventanas_titulo,
+    .f_leida = &n0_fuente_ventanas,
+    .f_resumen = &n0_fuente_ventanas,
 };
 
 // Una acampada en el espacio. Los planetas del inicio cambian de sitio cada 22 minutos y
@@ -288,8 +309,12 @@ static const n0_maqueta_t outer_wilds = {
     .f_barra = &n0_fuente_hoguera_dato,
     .f_valor = &n0_fuente_hoguera_dato,
     .f_reloj = &n0_fuente_hoguera_reloj,
-    .f_contador = &n0_fuente_contador,
+    .f_contador = &n0_fuente_hoguera_contador,
     .f_logo = &n0_fuente_logo,
+    .f_marca = &n0_fuente_hoguera_marca,
+    .f_titular = &n0_fuente_hoguera_titular,
+    .f_leida = &n0_fuente_hoguera,
+    .f_resumen = &n0_fuente_hoguera_texto,
 };
 
 const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico,

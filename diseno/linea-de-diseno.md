@@ -92,7 +92,25 @@ refresco de más, porque solo cambian cuando la pantalla ya iba a cambiar:
 * los planetas del inicio cambian de sitio **cada 22 minutos**. Con pocos recordatorios
   el sistema solar sale entero; si no, en miniatura al lado de la hora;
 * la luna que se ve detrás de las listas está en un sitio distinto en cada pantalla;
-* al apagar, el logotipo ocupa el lugar del sol.
+* al apagar, el logotipo ocupa el lugar del sol. Cada tema tiene su pantalla de apagado.
+
+**Las apps también cambian**, desde el 23-12-2026. El Calendario y el Pomodoro de Nitro son
+los que eligió el autor; en los demás, cada uno los dibuja a su manera:
+
+| Tema | Pomodoro | Calendario | Apagado |
+| --- | --- | --- | --- |
+| **Nitro** | Esfera de marcas, en negro | Como el del iPhone | El logotipo, en negro |
+| **Limpio** | Un aro fino con su bolita | Sin rayas, fichas redondeadas | El logotipo en blanco |
+| **Papel** | Un reloj de bolsillo, con su aguja | Filetes, como un almanaque | La primera página de un libro |
+| **Clásico** | Visor y barra, en una ventana | Una cuadrícula | Un aviso, con el aparato dormido |
+| **Cupertino** | Un aro grueso de puntas redondas | Como el del iPhone | Un icono en una pantalla negra |
+| **Windows 95** | Pestañas, visor y barra a bloques | Una ventana con su título | «El aparato está apagado.» |
+| **Outer Wilds** | La esfera, entre estrellas | Órbitas: el día elegido tiene su luna | El sistema solar |
+
+Cambian también los titulares, la barra de lo leído, la tapa de un libro que no trae, la
+nota de un test y los bloques de la semana. Lo que **no** cambia, para que se use igual en
+todos: dónde está cada cosa, cuántas filas caben, que lo macizo es lo de ahora o lo hecho,
+el visto y la X de las respuestas, y la letra de los libros, que decide por qué página vas.
 
 Detrás de lo que se lee seguido —libros, noticias, preguntas, horario— no hay paisaje.
 

@@ -44,6 +44,11 @@ void n0_linea(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, ui
 // selección invertida es todo el truco (brief, técnicas de respuesta).
 void n0_invertir(n0_lienzo_t *l, n0_rect_t r);
 
+// Una caja maciza de esquinas redondas. El radio se queda en lo que quepa.
+void n0_rect_redondo(n0_lienzo_t *l, n0_rect_t r, int16_t radio, uint8_t v);
+// Lo que la esquina se come del renglón `y` de esa caja, por cada lado.
+int16_t n0_quita_esquina(n0_rect_t r, int16_t radio, int16_t y);
+
 // Recorte: sirve para que una fila no pueda pintar fuera de su sitio.
 void n0_recorte(n0_lienzo_t *l, n0_rect_t r);
 void n0_sin_recorte(n0_lienzo_t *l);

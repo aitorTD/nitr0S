@@ -142,3 +142,20 @@ void n0_linea(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, ui
 }
 
 void n0_invertir(n0_lienzo_t *l, n0_rect_t r) { tramos(l, r, TRAMO_INVERTIR); }
+
+int16_t n0_quita_esquina(n0_rect_t r, int16_t radio, int16_t y) {
+    const int32_t dy = y < radio ? radio - 1 - y : y >= r.h - radio ? y - (r.h - radio) : -1;
+    int16_t q = 0;
+    if (dy >= 0)
+        while (q < radio && (radio - q) * (radio - q) + dy * dy > radio * radio) q++;
+    return q;
+}
+
+void n0_rect_redondo(n0_lienzo_t *l, n0_rect_t r, int16_t radio, uint8_t v) {
+    if (radio > r.h / 2) radio = (int16_t)(r.h / 2);
+    if (radio > r.w / 2) radio = (int16_t)(r.w / 2);
+    for (int16_t y = 0; y < r.h; y++) {
+        const int16_t q = n0_quita_esquina(r, radio, y);
+        n0_hlinea(l, (int16_t)(r.x + q), (int16_t)(r.y + y), (int16_t)(r.w - 2 * q), v);
+    }
+}

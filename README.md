@@ -62,6 +62,12 @@ En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto
   <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los siete temas: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds">
 </p>
 
+El tema viste también las apps y la pantalla de apagado. Lo que no cambia es dónde está cada cosa.
+
+<p align="center">
+  <img src="capturas/aparato-temas-apps.png" width="100%" alt="El calendario, el Pomodoro y la pantalla de apagado en los siete temas">
+</p>
+
 Se conecta solo a las redes que conoce: al llegar a casa se pone al día en menos de media hora sin tocar nada, y apaga la radio al acabar. También al enchufarlo, cada mañana a las siete y cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.
 
 Las dos últimas no son de relleno. Un **estado vacío** dice qué falta *y* qué hacer; una **pantalla de error** lleva código, frase en castellano y salida. Están en el mismo guion de capturas que las pantallas normales, porque son pantallas normales: se ven tanto como las otras y se cuidan igual.

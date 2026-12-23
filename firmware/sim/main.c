@@ -64,14 +64,18 @@ int main(int argc, char **argv) {
             }
         }
     }
-    // La portada va aparte del bucle de maquetas: no es un árbol de vista. Sale
-    // la de fábrica y las de los temas que la cambian.
+    // La portada va aparte del bucle de maquetas: no es un árbol de vista. Una por tema.
     {
         extern const n0_fuente_t n0_fuente_marca, n0_fuente_pequena;
         static const struct { const char *sufijo, *estado; int tema; } PORTADAS[] = {
             {"apagado", "APAGADO", 0},
             {"iniciando", "INICIANDO SISTEMA", 0},
-            {"apagado-ventanas", "ENCENDIENDO", 5},
+            {"apagado-limpio", "APAGADO", 1},
+            {"apagado-papel", "APAGADO", 2},
+            {"apagado-clasico", "APAGADO", 3},
+            {"apagado-cupertino", "APAGADO", 4},
+            {"apagado-ventanas", "APAGADO", 5},
+            {"encendiendo-ventanas", "ENCENDIENDO", 5},
             {"apagado-outer-wilds", "APAGADO", 6},
         };
         for (size_t i = 0; i < sizeof(PORTADAS) / sizeof(PORTADAS[0]); i++) {
@@ -87,6 +91,6 @@ int main(int argc, char **argv) {
     }
 
     printf("%d pantallas escritas en %s\n",
-           n0_n_maquetas * n0_n_muestras + 4 - fallos, dir);
+           n0_n_maquetas * n0_n_muestras + 9 - fallos, dir);
     return fallos == 0 ? 0 : 1;
 }

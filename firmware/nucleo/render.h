@@ -102,6 +102,11 @@ typedef struct {
     // en ningún otro sitio. También tiene COBERTURA REDUCIDA: seis glifos.
     // Si es nula se usa la del valor, y la marca deja de distinguirse.
     const n0_fuente_t *f_logo;
+    // Lo que sigue puede ser nulo, y entonces se queda lo de fábrica.
+    const n0_fuente_t *f_marca;    // el logotipo de la portada: solo «nitr0S»
+    const n0_fuente_t *f_titular;  // Noticias: un titular sin leer,
+    const n0_fuente_t *f_leida;    // uno leído
+    const n0_fuente_t *f_resumen;  // y cómo empieza
     // El mapa de teclas, para saber qué etiqueta va encima de qué botón. Si
     // es nulo se usa el de fábrica: el simulador y el navegador no tienen
     // mapa guardado, y enseñar la barra del mapa de fábrica es más útil que
@@ -177,6 +182,8 @@ int16_t n0_cuerpo_y(const n0_maqueta_t *m);
 // Pasa a mayúsculas un texto UTF-8, con las letras del español (á, ñ, ü…). Lo
 // que no quepa entero se queda fuera: nunca parte un carácter.
 void n0_mayusculas(char *dst, int cap, const char *src);
+// Al revés: un rótulo en versales, dicho como una frase. Lo que ya trae minúsculas se respeta.
+void n0_frase(char *dst, int cap, const char *src);
 
 // Cuántas filas caben con esta maqueta. Es lo que necesita una app para
 // paginar, porque aquí NO se hace scroll: se pagina.
