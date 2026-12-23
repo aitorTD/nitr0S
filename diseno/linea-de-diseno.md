@@ -134,7 +134,7 @@ las páginas, qué es una caja, un título, un botón y lo elegido. Con color, q
 
 | Tema | En el panel | Las páginas | El logotipo |
 | --- | --- | --- | --- |
-| **Nitro** | Un cartel: campo rojo, rótulos en negativo; solo hace sombra lo que se pulsa | En el campo rojo | De canto, a lo alto de la ventana |
+| **Nitro** | Un cartel: campo pistacho, rótulos en negativo; solo hace sombra lo que se pulsa | En el campo pistacho | De canto, a lo alto de la ventana |
 | **Limpio** | Una sala vacía: sin cajas ni iconos | Una lista; lo elegido lleva un punto negro | Solo, con aire |
 | **Papel** | Un diario salmón, con columnas y filetes | En una línea que se queda arriba al bajar | La cabecera del diario, con la S en lacre |
 | **Clásico** | Escritorio tramado, ventanas de título a rayas, el botón de borde doble | Una ventana de iconos | Se funde en trama |

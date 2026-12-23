@@ -2,7 +2,7 @@
    tiene su propia composición. Dónde están las páginas, qué es una caja, un título, un botón y
    lo elegido, y qué se hace con el logotipo, que siempre es la misma letra de puntos.
 
-     Nitro         un cartel: campo rojo y el logotipo de canto, a toda altura
+     Nitro         un cartel: campo pistacho y el logotipo de canto, a toda altura
      Limpio        una sala vacía: ni cajas ni iconos, y un punto negro para lo elegido
      Papel         un diario salmón: cabecera, secciones en una línea, columnas con filete
      Clásico       el escritorio de 1984, con las páginas en una ventana de iconos
@@ -35,14 +35,14 @@
 
 /* === Nitro: un cartel ============================================================= */
 :root[data-piel=nitro] {
-  --rojo: #ff4a1c; --papel: #f1f1f0; --sombra: none;
+  --pistacho: #a8d46f; --papel: #f1f1f0; --sombra: none;
   --prieta: 3px 3px 0 var(--tinta);
 }
 :root[data-piel=nitro][data-tema=oscuro] { --papel: #0b0b0b; --base: #0b0b0b; --pozo: #1f1f1e; }
 [data-piel=nitro] {
-  /* El rojo es un color plano, igual de día que de noche, y encima siempre va tinta negra. */
-  .lado, .arriba, &:has(.entrar) body { --papel: var(--rojo); --base: var(--rojo); --pozo: #ff6a43; --raya: #0003; --tinta: #000; --tenue: #000; --sel: #000; --sel-tinta: #fff;
-    --borde: 2px solid #000; --filo: 2px solid #000; background: var(--rojo); color: #000; }
+  /* El pistacho es un color plano, igual de día que de noche, y encima siempre va tinta negra. */
+  .lado, .arriba, &:has(.entrar) body { --papel: var(--pistacho); --base: var(--pistacho); --pozo: #bfe291; --raya: #0003; --tinta: #000; --tenue: #000; --sel: #000; --sel-tinta: #fff;
+    --borde: 2px solid #000; --filo: 2px solid #000; background: var(--pistacho); color: #000; }
   .arriba .logo { font-size: 42px; }
   .lado nav p { font-weight: 700; }
   .lado input { background: #fff; }
@@ -55,8 +55,8 @@
   .clima span { color: var(--tinta); }
   .cifras b { font-size: clamp(22px, 2.3vw, 34px); line-height: 1.02; letter-spacing: -.035em; margin-bottom: 6px; }
   .cifras > * { padding: 16px 16px 14px; display: flex; flex-direction: column; justify-content: space-between; }
-  .cifras .llena { background: var(--rojo); color: #000; }
-  .cifras a.llena:hover { background: #ff6a43; }
+  .cifras .llena { background: var(--pistacho); color: #000; }
+  .cifras a.llena:hover { background: #bfe291; }
   /* El rótulo, en negativo y pegado a la esquina, como en el aparato. */
   .marco > header, details.marco > summary { padding: 0; align-items: stretch; }
   .marco > header h2, .marco > header h1, details.marco > summary h2 { padding: 9px 16px; background: var(--tinta); color: var(--base); letter-spacing: -.01em; }
@@ -67,20 +67,20 @@
   main button:not(.casilla), main .boton { box-shadow: var(--prieta); }
   main button:not(.casilla):active, main .boton:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--tinta); }
   main button.fuerte { box-shadow: none; }
-  button.fuerte:hover { opacity: 1; background: var(--rojo); color: #000; }
+  button.fuerte:hover { opacity: 1; background: var(--pistacho); color: #000; }
   .entrar button.fuerte:hover { background: #fff; }
   .toques button.toques, .toques button, .toques a { border-width: 2px; }
-  .dia .ahora .que, .horas .col a.ahora, li.ahora > .fila > summary, .casillas a.hoy u { background: var(--rojo); color: #000; }
+  .dia .ahora .que, .horas .col a.ahora, li.ahora > .fila > summary, .casillas a.hoy u { background: var(--pistacho); color: #000; }
   li.ahora summary .meta, li.ahora summary .meta b, li.ahora .hora span, .dia .ahora .meta, .dia .ahora .meta b { color: #000; }
-  .dia .ahora .hilo::after { background: var(--rojo); }
-  .aviso { background: var(--rojo); color: #000; border: 2px solid #000; outline: 0; }
+  .dia .ahora .hilo::after { background: var(--pistacho); }
+  .aviso { background: var(--pistacho); color: #000; border: 2px solid #000; outline: 0; }
   .aviso button { background: #000; color: #fff; border-color: #000; box-shadow: none !important; }
-  .temas [aria-pressed=true] { outline: 0; background: var(--rojo); color: #000; }
+  .temas [aria-pressed=true] { outline: 0; background: var(--pistacho); color: #000; }
   .temas button { box-shadow: var(--prieta); }
   .app-ico { background: var(--tinta); color: var(--base); }
   .entrar .marco { background: #fff; }
   .entrar .marco input { background: #fff; }
-  .abajo { --sel: var(--rojo); --sel-tinta: #000; }
+  .abajo { --sel: var(--pistacho); --sel-tinta: #000; }
 }
 @media (min-width: 901px) {
   /* El logotipo va de canto y ocupa el alto de la ventana. */
