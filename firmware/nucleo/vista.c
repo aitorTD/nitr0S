@@ -247,6 +247,21 @@ int16_t n0_semana_dia(n0_vista_t *v, int16_t semana, const char *corto, const ch
     return i;
 }
 
+int16_t n0_mes(n0_vista_t *v, int16_t padre, const char *mes, const char *anyo, const char *dia,
+               const char *puntos, int16_t columna, int16_t sel, int16_t hoy, int16_t quedan) {
+    int16_t i = de_clima(v, padre, N0_NODO_CALENDARIO, mes, anyo, dia, puntos, columna);
+    if (i < 0) return i;
+    v->nodos[i].sel = sel;
+    v->nodos[i].modo = (uint8_t)hoy;
+    v->nodos[i].paginas = quedan;
+    return i;
+}
+
+int16_t n0_cita(n0_vista_t *v, int16_t mes, const char *que, const char *cuando, const char *donde,
+                const char *hasta) {
+    return de_clima(v, mes, N0_NODO_CITA, que, cuando, donde, hasta, 0);
+}
+
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu) {
     int16_t i = nuevo(v, padre, N0_NODO_LECTURA);

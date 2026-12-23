@@ -586,6 +586,8 @@ function formatoInstante(segundos, ptr, cap) {
 const imports = { env: {
   js_ahora_us: () => BigInt(Math.round(performance.now() * 1000)),
   js_formato_instante: formatoInstante,
+  js_ahora_s: () => BigInt(Math.floor(Date.now() / 1000)),
+  js_desfase_s: s => -60 * new Date(Number(s) * 1000).getTimezoneOffset(),
 } };
 
 const $ = id => document.getElementById(id);
@@ -910,7 +912,7 @@ function render() {
 const ICONO_APP = {
   tests: 'tests', compra: 'listas', listas: 'listas',
   tareas: 'tareas', recordatorios: 'tareas',
-  noticias: 'noticias', horario: 'horario', clima: 'clima',
+  noticias: 'noticias', horario: 'horario', calendario: 'horario', clima: 'clima',
   ajustes: 'ajustes', pomodoro: 'pomodoro',
   lectura: 'lectura', notas: 'notas', estado: 'estado',
 };

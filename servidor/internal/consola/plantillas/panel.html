@@ -31,6 +31,16 @@
   </div>
 
   <div class="columna">
+    {{if .Eventos}}
+    <section class="marco">
+      <header><h2>Hoy en el calendario</h2><span class="dato">{{cuenta (len .Eventos) "evento" "eventos"}}</span></header>
+      <ul class="filas">{{range .Eventos}}
+        <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta">{{.Cuando}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span></div></li>{{end}}
+      </ul>
+      <a class="ir" href="/calendario">Abrir el calendario</a>
+    </section>
+    {{end}}
+
     <section class="marco">
       <header><h2>Lo que queda de hoy</h2><span class="dato">{{cuenta .NHorario "cosa" "cosas"}}</span></header>
       {{if .Horario}}<ul class="filas">{{range .Horario}}

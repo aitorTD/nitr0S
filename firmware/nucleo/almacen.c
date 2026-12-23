@@ -1,6 +1,9 @@
 #include "almacen.h"
+
+#include "repetir.h"
 #include "sinc.h"
 
+#include <stdio.h>
 #include <string.h>
 
 // Campos del ítem de lista. Los asigna el esquema del manifiesto; aquí se
@@ -8,6 +11,7 @@
 #define CAMPO_TEXTO 1
 #define CAMPO_HECHO 2
 #define CAMPO_CUANDO 4
+#define CAMPO_REPETIR 5  // modo y día del mes: ver repetir.h
 #define TIPO_ITEM 10
 #define TIPO_RECORDATORIO 12
 // El banco de preguntas. 20 en la tabla de propiedad del estado, y sus campos
@@ -35,6 +39,8 @@
 #define TIPO_HORARIO 70
 #define CAMPO_SEMANA 1
 #define CAMPO_DIAS 2
+// El calendario, repartido en N0_CAL_CAMPOS campos (servidor/internal/calendario).
+#define TIPO_CALENDARIO 80
 // Qué nitr0S hay publicado. Una entidad que se reutiliza; ver servidor/internal/firmware.
 #define TIPO_FIRMWARE 60
 #define CAMPO_FW_VERSION 2
@@ -139,6 +145,14 @@ static void (*g_formato_instante)(int64_t, char *, int);
 
 void n0_almacen_formato_instante(void (*f)(int64_t, char *, int)) {
     g_formato_instante = f;
+}
+
+static int64_t (*g_ahora_s)(void);
+static int32_t (*g_desfase_s)(int64_t);
+
+void n0_almacen_reloj(int64_t (*ahora_s)(void), int32_t (*desfase_s)(int64_t)) {
+    g_ahora_s = ahora_s;
+    g_desfase_s = desfase_s;
 }
 
 static n0_almacen_t *g_al;  // el almacén del sistema
@@ -664,6 +678,11 @@ static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto,
                         for (int b = 0; b < 8; b++) t = (t << 8) | sv[b];
                         g_formato_instante(t, s->segunda, (int)sizeof(s->segunda));
                         s->segunda[sizeof(s->segunda) - 1] = 0;
+                        uint16_t nr = 0;
+                        const uint8_t *rep = n0_ent_valor(&g_al->fus, e, CAMPO_REPETIR, &nr);
+                        const char *cada = rep && nr ? n0_repite_nombre(rep[0]) : NULL;
+                        const size_t k = strlen(s->segunda);
+                        if (cada && k) snprintf(s->segunda + k, sizeof(s->segunda) - k, "\n%s", cada);
                     }
                 } else if (s->clase == SEC_PUNTERO) {
                     // Un puntero se entrega ENTERO o no se entrega. Recortarlo
@@ -697,6 +716,45 @@ static n0_err_t sv_cerrar(n0_ctx_t *c, void *it) {
     return N0_OK;
 }
 
+// El último que se repite que se ha completado, por si es sin querer: su hora de antes.
+static struct {
+    n0_entidad_t id;
+    int64_t cuando;
+    bool hay;
+} g_vuelta;
+
+static n0_err_t fijar_cuando(n0_entidad_t id, int64_t t) {
+    uint8_t b[8];
+    for (int i = 0; i < 8; i++) b[i] = (uint8_t)((uint64_t)t >> (56 - 8 * i));
+    return n0_almacen_fijar(g_al, id, TIPO_RECORDATORIO, CAMPO_CUANDO, b, 8);
+}
+
+// Lo que se repite no se queda hecho: pasa a la vez siguiente. Devuelve si era de esos.
+static bool marcar_repetido(n0_entidad_t id, bool hecho, n0_err_t *r) {
+    const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, id);
+    if (!e) return false;
+    uint16_t nh = 0, nr = 0;
+    const uint8_t *h = n0_ent_valor(&g_al->fus, e, CAMPO_HECHO, &nh);
+    if (h && nh > 0 && h[0] == 1) return false;  // está en Completados: se devuelve y ya
+    if (!hecho) {
+        if (!g_vuelta.hay || g_vuelta.id.creador != id.creador || g_vuelta.id.seq != id.seq) return false;
+        g_vuelta.hay = false;
+        *r = fijar_cuando(id, g_vuelta.cuando);
+        return true;
+    }
+    int64_t cuando = 0;
+    const uint8_t *rep = n0_ent_valor(&g_al->fus, e, CAMPO_REPETIR, &nr);
+    if (!rep || nr == 0 || !n0_repite_nombre(rep[0]) || !leer_i64(&g_al->fus, e, CAMPO_CUANDO, &cuando))
+        return false;
+    const int64_t luego = n0_repite_siguiente(rep[0], nr > 1 ? rep[1] : 0, cuando,
+                                              g_ahora_s ? g_ahora_s() : 0, g_desfase_s);
+    *r = fijar_cuando(id, luego);
+    g_vuelta.id = id;
+    g_vuelta.cuando = cuando;
+    g_vuelta.hay = *r == N0_OK;
+    return true;
+}
+
 static n0_err_t sv_marcar(n0_ctx_t *c, uint32_t ds, n0_id_t id, bool hecho) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al) return N0_ERR_ESTADO;
@@ -709,6 +767,8 @@ static n0_err_t sv_marcar(n0_ctx_t *c, uint32_t ds, n0_id_t id, bool hecho) {
     if (d.solo_lectura) return N0_ERR_SIN_CAP;
     uint8_t v = hecho ? 1 : 0;
     n0_entidad_t e = {id.creador, id.seq};
+    n0_err_t r = N0_OK;
+    if (d.tipo == TIPO_RECORDATORIO && marcar_repetido(e, hecho, &r)) return r;
     return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_HECHO, &v, 1);
 }
 
@@ -770,6 +830,24 @@ static n0_err_t sv_horario(n0_ctx_t *c, int32_t dia, n0_horario_dia_t *out, int3
     return N0_ERR_NO_ENCONTRADO;
 }
 
+static n0_err_t sv_calendario(n0_ctx_t *c, int32_t primero, int32_t dia, n0_calendario_t *out) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al || !out) return N0_ERR_ARG;
+    memset(out, 0, sizeof(*out));
+    const n0_fusion_t *f = &g_al->fus;
+    for (int i = 0; i < f->n; i++) {
+        const n0_ent_t *e = &f->ents[i];
+        if (e->tipo != TIPO_CALENDARIO || n0_ent_borrada(f, e)) continue;
+        for (uint16_t k = 1; k <= N0_CAL_CAMPOS; k++) {
+            uint16_t n = 0;
+            const uint8_t *b = n0_ent_valor(f, e, k, &n);
+            n0_calendario_leer(b, n, primero, dia, out);
+        }
+        if (out->ultimo) return N0_OK;
+    }
+    return N0_ERR_NO_ENCONTRADO;
+}
+
 static n0_err_t sv_pomodoro(n0_ctx_t *c, n0_pomo_t **out) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!out) return N0_ERR_ARG;
@@ -824,6 +902,7 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .noticias_leidas = sv_noticias_leidas,
     .clima = sv_clima,
     .horario = sv_horario,
+    .calendario = sv_calendario,
     .pomodoro = sv_pomodoro,
     .sync_estado = sv_sync_estado,
     .sync_forzar = NULL,

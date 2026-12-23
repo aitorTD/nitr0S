@@ -1,11 +1,12 @@
 #include "registro.h"
 
-// Las OCHO del diseño, en el orden del diseño: la rejilla se lee de izquierda
+// Las ocho del diseño, en el orden del diseño, y las que han venido después: la rejilla se lee de izquierda
 // a derecha y de arriba abajo, así que el orden de esta tabla ES la posición
 // de cada icono en la pantalla principal.
 //
 //   Test         Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
+//   Libros       Calendario
 //
 // Una app nueva es su fichero y su línea de aquí: ni la pantalla de inicio, ni el icono, ni
 // el orden se tocan.
@@ -18,15 +19,18 @@ extern const n0_app_t n0_app_clima;
 extern const n0_app_t n0_app_estado;
 extern const n0_app_t n0_app_pomodoro;
 extern const n0_app_t n0_app_libros;
+extern const n0_app_t n0_app_calendario;
 
 // Las arenas. El tamaño va junto a la app a propósito: así se ve de un vistazo qué cuesta
 // cada una.
 #define ARENA_APP 4096
+#define ARENA_CALENDARIO 2048
 
 static char arena_tests[ARENA_APP];
 static char arena_listas[ARENA_APP];
 static char arena_tareas[ARENA_APP];
 static char arena_estado[ARENA_APP];
+static char arena_calendario[ARENA_CALENDARIO];
 // Libros necesita más que las demás: tres portadas de 128×176 son 8,3 KB, las
 // fichas de los libros 3,6 y el trozo de texto otros 3. Es la app más cara del
 // aparato y se ve aquí, que es donde hay que verlo.
@@ -74,15 +78,16 @@ static entrada_t tabla(int i) {
         // busca en unos ajustes.
         case 6: return (entrada_t){&n0_app_estado, arena_estado, ARENA_APP};
         case 7: return (entrada_t){&n0_app_pomodoro, arena_pomodoro, ARENA_POMODORO};
-        // La novena, y la que estrena la tercera fila de la rejilla. Va al
+        // La tercera fila de la rejilla. Lo nuevo va al
         // final y no en medio porque el orden de esta tabla es el orden de la
         // pantalla de inicio, y mover una app de sitio le cambia el botón a
         // quien ya se lo sabe.
-        default: return (entrada_t){&n0_app_libros, arena_libros, ARENA_LIBROS};
+        case 8: return (entrada_t){&n0_app_libros, arena_libros, ARENA_LIBROS};
+        default: return (entrada_t){&n0_app_calendario, arena_calendario, ARENA_CALENDARIO};
     }
 }
 
-#define N_APPS 9
+#define N_APPS 10
 
 int n0_apps_n(void) { return N_APPS; }
 

@@ -6,6 +6,7 @@
 
 #include "../nucleo/lectura.h"
 #include "../nucleo/almacen.h"
+#include "../nucleo/repetir.h"
 #include "../nucleo/panel.h"
 #include "../sim/muestras.h"
 #include "../nucleo/arbitro.h"
@@ -1475,9 +1476,9 @@ static void test_las_ocho_apps_del_diseno(void) {
     // tercera fila de la rejilla. El orden de esta lista es el orden de la
     // pantalla de inicio, y por eso se comprueba: mover una app de sitio le
     // cambia el botón a quien ya se lo sabe.
-    static const char *ESPERADAS[9] = {
+    static const char *ESPERADAS[10] = {
         "tests", "listas", "tareas", "noticias", "horario",
-        "clima", "estado", "pomodoro", "libros",
+        "clima", "estado", "pomodoro", "libros", "calendario",
     };
     const int N = (int)(sizeof(ESPERADAS) / sizeof(ESPERADAS[0]));
     n0_lanzador_t l;
@@ -3944,7 +3945,7 @@ static void test_horario_formato(void) {
     }
 }
 
-static void mete_campo_horario(n0_almacen_t *a, uint64_t lam, uint16_t campo, const uint8_t *val, uint16_t n) {
+static void mete_campo_de(n0_almacen_t *a, uint16_t tipo, uint64_t lam, uint16_t campo, const uint8_t *val, uint16_t n) {
     static uint8_t buf[8192];
     static n0_op_t op;
     memset(&op, 0, sizeof(op));
@@ -3953,8 +3954,8 @@ static void mete_campo_horario(n0_almacen_t *a, uint64_t lam, uint16_t campo, co
     op.autor = 1;
     op.autor_tipo = N0_AUTOR_CONSOLA;
     op.lamport = lam;
-    op.tipo_entidad = 70;
-    op.entidad = (n0_entidad_t){1, 1};
+    op.tipo_entidad = tipo;
+    op.entidad = (n0_entidad_t){1, tipo};
     op.campo = campo;
     op.version_campo = lam;
     op.n_valor = n;
@@ -3987,8 +3988,8 @@ static void test_horario_app(void) {
     COMPRUEBA(nodo_de(N0_NODO_VACIO, 0) && !nodo_de(N0_NODO_HORARIO, 0), "sin horario tenía que decirlo");
     n0_cerrar(&l);
 
-    mete_campo_horario(&a, 1, 1, HORARIO_SEMANA, sizeof(HORARIO_SEMANA));
-    mete_campo_horario(&a, 2, 2, HORARIO_DIAS, sizeof(HORARIO_DIAS));
+    mete_campo_de(&a, 70, 1, 1, HORARIO_SEMANA, sizeof(HORARIO_SEMANA));
+    mete_campo_de(&a, 70, 2, 2, HORARIO_DIAS, sizeof(HORARIO_DIAS));
     COMPRUEBA(n0_abrir(&l, "horario", true) == N0_OK, "no se abre");
     pintar_la_de_arriba(&l);
     COMPRUEBA(dice(nodo_de(N0_NODO_AHORA, 0), "Clase", "09:00-10:30 · Aula 3", "QUEDAN 30 MIN"), "ahora sale mal");
@@ -4026,6 +4027,263 @@ static void test_horario_app(void) {
     pintar_la_de_arriba(&l);
     n = nodo_de(N0_NODO_HORARIO, 0);
     COMPRUEBA(n && !strcmp(n->a, "Hoy · Jueves 31 dic"), "tras las doce el título es \"%s\"", n ? n->a : "");
+    n0_cerrar(&l);
+    g_ahora_s = 0;
+    n0_almacen_activar(NULL);
+}
+
+// --- Lo que se repite -------------------------------------------------------------
+//
+// Los mismos casos que servidor/internal/repetir/repetir_test.go: si el aparato y la Pi no
+// echan la misma cuenta, completar algo en los dos deja dos horas distintas.
+
+// La hora de Madrid, sin tablas: cambia el último domingo de marzo y el de octubre, a la
+// una de la madrugada UTC.
+static int32_t desfase_madrid(int64_t s) {
+    int d;
+    const int32_t mes = n0_mes_de((int32_t)(s / 86400), &d);
+    int64_t cambio[2];
+    for (int i = 0; i < 2; i++) {
+        const int32_t u = n0_mes_dia(mes / 12 * 12 + (i ? 9 : 2), 31);
+        cambio[i] = (int64_t)(u - n0_dia_semana(u)) * 86400 + 3600;
+    }
+    return s >= cambio[0] && s < cambio[1] ? 7200 : 3600;
+}
+
+static int64_t en_madrid(int a, int m, int d, int hh, int mm) {
+    const int64_t pared = (int64_t)n0_mes_dia(a * 12 + m - 1, d) * 86400 + hh * 3600 + mm * 60;
+    return pared - desfase_madrid(pared - 3600);
+}
+
+static void test_repetir(void) {
+    static const struct {
+        uint8_t modo, dia;
+        int c[5], a[5], l[5];
+    } CASOS[] = {
+        {1, 0, {2026, 12, 24, 9, 0}, {2026, 12, 24, 9, 5}, {2026, 12, 25, 9, 0}},
+        {1, 0, {2026, 12, 24, 9, 0}, {2026, 12, 24, 8, 0}, {2026, 12, 25, 9, 0}},   // antes de su hora
+        {1, 0, {2026, 12, 20, 9, 0}, {2026, 12, 24, 10, 0}, {2026, 12, 25, 9, 0}},  // olvidado
+        {1, 0, {2026, 12, 20, 9, 0}, {2026, 12, 24, 8, 0}, {2026, 12, 24, 9, 0}},
+        {1, 0, {2027, 3, 27, 9, 0}, {2027, 3, 27, 9, 1}, {2027, 3, 28, 9, 0}},  // cambia la hora
+        {1, 0, {2027, 10, 30, 9, 0}, {2027, 10, 30, 9, 1}, {2027, 10, 31, 9, 0}},
+        {2, 0, {2026, 12, 24, 20, 30}, {2026, 12, 24, 21, 0}, {2026, 12, 31, 20, 30}},
+        {2, 0, {2026, 10, 22, 20, 30}, {2026, 12, 24, 21, 0}, {2026, 12, 31, 20, 30}},
+        {3, 31, {2027, 1, 31, 8, 0}, {2027, 1, 31, 8, 1}, {2027, 2, 28, 8, 0}},
+        {3, 31, {2027, 2, 28, 8, 0}, {2027, 2, 28, 8, 1}, {2027, 3, 31, 8, 0}},  // vuelve al 31
+        {3, 0, {2026, 12, 5, 8, 0}, {2026, 12, 24, 8, 1}, {2027, 1, 5, 8, 0}},
+        {3, 0, {2025, 1, 5, 8, 0}, {2026, 12, 24, 8, 1}, {2027, 1, 5, 8, 0}},
+        {3, 29, {2028, 1, 29, 8, 0}, {2028, 1, 29, 8, 1}, {2028, 2, 29, 8, 0}},  // bisiesto
+    };
+#define EN(x) en_madrid((x)[0], (x)[1], (x)[2], (x)[3], (x)[4])
+    for (size_t i = 0; i < sizeof(CASOS) / sizeof(CASOS[0]); i++) {
+        const int64_t t = n0_repite_siguiente(CASOS[i].modo, CASOS[i].dia, EN(CASOS[i].c), EN(CASOS[i].a), desfase_madrid);
+        COMPRUEBA(t == EN(CASOS[i].l), "el caso %d se va %lld s", (int)i, (long long)(t - EN(CASOS[i].l)));
+    }
+#undef EN
+    COMPRUEBA(n0_repite_siguiente(0, 0, 5, 100, NULL) == 5 && n0_repite_siguiente(9, 0, 5, 100, NULL) == 5,
+              "lo que no se repite no se mueve");
+    COMPRUEBA(!n0_repite_nombre(0) && !n0_repite_nombre(9) && !strcmp(n0_repite_nombre(2), "cada semana"), "nombres");
+    // Con una hora absurda acaba, y pronto.
+    n0_repite_siguiente(1, 0, -5000000000, 1798000000, NULL);
+    n0_repite_siguiente(3, 77, 0, 1798000000, NULL);
+}
+
+static int64_t reloj_de_repetir(void) { return 1798000000; }
+static void formato_de_repetir(int64_t t, char *out, int cap) { snprintf(out, (size_t)cap, "%lld", (long long)t); }
+
+static int64_t cuando_de(const n0_almacen_t *a, n0_id_t id) {
+    uint16_t n = 0;
+    const n0_ent_t *e = n0_fusion_entidad(&a->fus, (n0_entidad_t){id.creador, id.seq});
+    const uint8_t *b = e ? n0_ent_valor(&a->fus, e, 4, &n) : NULL;
+    int64_t t = 0;
+    for (int i = 0; b && i < 8 && n == 8; i++) t = t << 8 | b[i];
+    return t;
+}
+
+static void test_completar_lo_que_se_repite(void) {
+    static n0_almacen_t a;
+    static uint8_t log[8192], valores[4096];
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&a);
+    n0_almacen_reloj(reloj_de_repetir, NULL);
+    n0_almacen_formato_instante(formato_de_repetir);
+    const int64_t ERA = 1798000000 - 600;
+    uint8_t b[8];
+    for (int i = 0; i < 8; i++) b[i] = (uint8_t)((uint64_t)ERA >> (56 - 8 * i));
+    n0_entidad_t e = n0_almacen_crear(&a, 12);
+    n0_almacen_fijar(&a, e, 12, 1, "Pastilla", 8);
+    n0_almacen_fijar(&a, e, 12, 4, b, 8);
+    n0_almacen_fijar(&a, e, 12, 5, "\x01", 1);
+
+    n0_ctx_t c;
+    memset(&c, 0, sizeof(c));
+    c.capacidades = N0_CAP_STORE;
+    const n0_id_t id = {e.creador, e.seq};
+    const n0_servicios_t *sv = &N0_SERVICIOS_ALMACEN;
+    COMPRUEBA(sv->marcar(&c, 1002u, id, true) == N0_OK && cuando_de(&a, id) == ERA + 86400,
+              "al completarlo toca a las %lld", (long long)cuando_de(&a, id));
+    void *it = NULL;
+    const char *t = NULL, *s = NULL;
+    n0_id_t x;
+    uint8_t marca = 9;
+    char espera[40];
+    snprintf(espera, sizeof(espera), "%lld\ncada día", (long long)ERA + 86400);
+    COMPRUEBA(sv->lista_abrir(&c, 1002u, &it) == N0_OK && sv->lista_siguiente(&c, it, &t, &s, &x, &marca) == N0_OK,
+              "no se puede leer");
+    COMPRUEBA(marca == N0_MARCA_NINGUNA && s && !strcmp(s, espera), "sigue pendiente, y dice \"%s\"", s ? s : "");
+    sv->lista_cerrar(&c, it);
+    // Deshacerlo en su margen le devuelve la hora; desmarcarlo otra vez no hace nada raro.
+    sv->marcar(&c, 1002u, id, false);
+    COMPRUEBA(cuando_de(&a, id) == ERA, "al deshacer queda en %lld", (long long)cuando_de(&a, id));
+    sv->marcar(&c, 1002u, id, false);
+    COMPRUEBA(cuando_de(&a, id) == ERA, "deshacer dos veces lo mueve");
+    // Sin repetición, se completa como siempre.
+    n0_almacen_fijar(&a, e, 12, 5, "", 0);
+    sv->marcar(&c, 1002u, id, true);
+    uint16_t n = 0;
+    const uint8_t *h = n0_ent_valor(&a.fus, n0_fusion_entidad(&a.fus, e), 2, &n);
+    COMPRUEBA(cuando_de(&a, id) == ERA && h && n == 1 && h[0] == 1, "sin repetirse tenía que quedar hecho");
+    n0_almacen_reloj(NULL, NULL);
+    n0_almacen_formato_instante(NULL);
+    n0_almacen_activar(NULL);
+}
+
+// --- Calendario -------------------------------------------------------------------
+//
+// EL MISMO VECTOR está en servidor/internal/calendario/calendario_test.go: vacaciones del 28
+// al 2, el 30 un examen de 10 a 12 y médico a las 17, y un viaje del 3 a las 18 al 4 a las 12.
+static const uint8_t CALENDARIO[] = {
+    0x01, 0x51, 0x16, 0x52, 0xbf, 0x51, 0x4f, 0x05, 0xff, 0xff, 0xff, 0xff, 0x10, 0x00, 0x56, 0x61,
+    0x63, 0x61, 0x63, 0x69, 0x6f, 0x6e, 0x65, 0x73, 0x20, 0x4d, 0x61, 0x72, 0x74, 0x61, 0x51, 0x51,
+    0x00, 0x02, 0x58, 0x02, 0xd0, 0x06, 0x06, 0x45, 0x78, 0x61, 0x6d, 0x65, 0x6e, 0x41, 0x75, 0x6c,
+    0x61, 0x20, 0x33, 0x51, 0x51, 0x00, 0x03, 0xfc, 0xff, 0xff, 0x07, 0x00, 0x4d, 0xc3, 0xa9, 0x64,
+    0x69, 0x63, 0x6f, 0x51, 0x55, 0x01, 0x04, 0x38, 0x02, 0xd0, 0x05, 0x00, 0x56, 0x69, 0x61, 0x6a,
+    0x65};
+
+static void test_calendario_formato(void) {
+    // Los meses, contra la otra cuenta de días que tiene el núcleo.
+    for (int32_t d = 0; d < 60000; d++) {
+        int dd, mm, k;
+        n0_dia_civil(d, &dd, &mm);
+        const int32_t mes = n0_mes_de(d, &k);
+        if (dd != k || mm != mes % 12 + 1 || n0_mes_dia(mes, k) != d || k > n0_mes_largo(mes)) {
+            COMPRUEBA(false, "el día %d sale %d del mes %d", (int)d, k, (int)mes);
+            break;
+        }
+    }
+    COMPRUEBA(n0_mes_de(HORARIO_MIE, NULL) == 2026 * 12 + 11 && n0_mes_largo(2028 * 12 + 1) == 29, "mes o bisiesto");
+
+    static n0_calendario_t c;
+    const int32_t dic = HORARIO_MIE - 29;
+    memset(&c, 0, sizeof(c));
+    COMPRUEBA(n0_calendario_leer(CALENDARIO, sizeof(CALENDARIO), dic, HORARIO_MIE, &c), "no se lee");
+    COMPRUEBA(c.n == 3 && c.total == 3 && !strcmp(c.citas[0].titulo, "Vacaciones Marta") && c.citas[0].ini == N0_CAL_SIN_HORA &&
+                  !strcmp(c.citas[1].titulo, "Examen") && !strcmp(c.citas[1].lugar, "Aula 3") && c.citas[1].fin == 720 &&
+                  !strcmp(c.citas[2].titulo, "Médico") && c.citas[2].fin == N0_CAL_SIN_HORA, "lo del 30 sale mal");
+    COMPRUEBA(!c.cuantas[26] && c.cuantas[27] == 1 && c.cuantas[28] == 1 && c.cuantas[29] == 3 && c.cuantas[30] == 1, "los puntos de diciembre");
+    COMPRUEBA(c.siguiente == HORARIO_MIE + 4 && c.desde == 0x5116 && c.ultimo == 0x52bf, "el siguiente o la ventana");
+    memset(&c, 0, sizeof(c));
+    n0_calendario_leer(CALENDARIO, sizeof(CALENDARIO), dic + 31, HORARIO_MIE + 5, &c);
+    COMPRUEBA(c.cuantas[0] == 1 && c.cuantas[1] == 1 && c.cuantas[2] == 1 && c.cuantas[3] == 1 && !c.cuantas[4] && c.n == 1 && !c.siguiente,
+              "los puntos de enero");
+
+    // Muchos el mismo día, y desordenados: salen los primeros por hora.
+    uint8_t m[200] = {1, 0, 0, 0xff, 0xff};
+    size_t w = 5;
+    for (int i = 0; i < 10; i++, w += 10) {
+        const int h = (i * 7 % 10) * 60;
+        const uint8_t e[10] = {0x51, 0x51, 0, (uint8_t)(h >> 8), (uint8_t)h, 0xff, 0xff, 1, 0, (uint8_t)('0' + i * 7 % 10)};
+        memcpy(m + w, e, 10);
+    }
+    memset(&c, 0, sizeof(c));
+    n0_calendario_leer(m, w, dic, HORARIO_MIE, &c);
+    COMPRUEBA(c.n == N0_CAL_CITAS && c.total == 10 && c.cuantas[29] == 10, "caben %d de %d", (int)c.n, (int)c.total);
+    for (int i = 0; i < c.n; i++) COMPRUEBA(c.citas[i].titulo[0] == '0' + i, "en el puesto %d está %s", i, c.citas[i].titulo);
+
+    // Cortado por cualquier sitio o con un byte cambiado, no se lee fuera ni a medias.
+    for (size_t n = 0; n < sizeof(CALENDARIO); n++) {
+        uint8_t *corto = malloc(n ? n : 1);
+        memcpy(corto, CALENDARIO, n);
+        memset(&c, 0, sizeof(c));
+        if (!n0_calendario_leer(corto, n, dic, HORARIO_MIE, &c)) COMPRUEBA(!c.n && !c.ultimo && !c.cuantas[29], "cortado a %d deja algo", (int)n);
+        free(corto);
+    }
+    for (size_t i = 0; i < sizeof(CALENDARIO); i++) {
+        uint8_t *roto = malloc(sizeof(CALENDARIO));
+        for (int x = 0; x < 256; x++) {
+            memcpy(roto, CALENDARIO, sizeof(CALENDARIO));
+            roto[i] = (uint8_t)x;
+            memset(&c, 0, sizeof(c));
+            n0_calendario_leer(roto, sizeof(CALENDARIO), dic, HORARIO_MIE, &c);
+            COMPRUEBA(c.n <= N0_CAL_CITAS && c.n <= c.total, "con el byte %d", (int)i);
+        }
+        free(roto);
+    }
+}
+
+static void test_calendario_app(void) {
+    static n0_almacen_t a;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    static uint8_t log[8192], valores[4096];
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&a);
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.tablero_hora = hora_de_prueba;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+
+    g_ahora_s = 0;
+    COMPRUEBA(n0_abrir(&l, "calendario", true) == N0_OK, "no se abre sin hora");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_VACIO, 0) && !nodo_de(N0_NODO_CALENDARIO, 0), "sin hora tenía que decirlo");
+    // Con hora y sin nada de la Pi es un calendario de pared.
+    g_ahora_s = (int64_t)HORARIO_MIE * 86400 + 600 * 60;
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *n = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(n && !strcmp(n->a, "Diciembre") && !strcmp(n->b, "2026") && !strcmp(n->c, "Hoy · Miércoles 30 dic") &&
+                  strlen(n->d) == 31 && n->pagina == 1 && n->sel == 30 && n->modo == 30, "el mes de hoy sale mal");
+    accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(n && !strcmp(n->a, "Enero") && !strcmp(n->b, "2027") && n->sel == 6 && n->modo == 0 && n->pagina == 4, "una semana más");
+    n0_cerrar(&l);
+
+    mete_campo_de(&a, 80, 1, 1, CALENDARIO, sizeof(CALENDARIO));
+    n0_abrir(&l, "calendario", true);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(n && !strcmp(n->d + 26, "01131"), "los puntos son %s", n ? n->d + 26 : "");
+    COMPRUEBA(dice(nodo_de(N0_NODO_CITA, 0), "Vacaciones Marta", "TODO EL DÍA", "") && !strcmp(nodo_de(N0_NODO_CITA, 0)->d, "HASTA 2 ENE"), "las vacaciones");
+    COMPRUEBA(dice(nodo_de(N0_NODO_CITA, 1), "Examen", "10:00", "Aula 3") && !strcmp(nodo_de(N0_NODO_CITA, 1)->d, "12:00"), "el examen");
+    COMPRUEBA(dice(nodo_de(N0_NODO_CITA, 2), "Médico", "17:00", "") && !nodo_de(N0_NODO_CITA, 2)->d[0], "el médico");
+    // OK va al siguiente día con algo, y tras el último vuelve a hoy.
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(dice(nodo_de(N0_NODO_CITA, 0), "Viaje", "18:00", "") && !strcmp(nodo_de(N0_NODO_CITA, 0)->d, "HASTA 4 ENE"), "sale el viaje");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(dice(nodo_de(N0_NODO_CITA, 0), "Viaje", "HASTA 12:00", ""), "y acaba");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(n && n->sel == 30 && n->modo == 30, "tras el último se vuelve a hoy");
+    // Los topes son los de la Pi.
+    for (int i = 0; i < 80; i++) accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(n && !strcmp(n->c, "Viernes 31 dic") && !strcmp(n->b, "2027"), "por delante llega al %s", n ? n->c : "");
+    for (int i = 0; i < 80; i++) accion_de_prueba(&l, N0_ACT_ANTERIOR);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(n && !strcmp(n->c, "Domingo 1 nov") && n->pagina == 6, "por detrás llega al %s", n ? n->c : "");
+    // Pasa la medianoche con la app abierta.
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    g_ahora_s += 86400;
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(n && !strcmp(n->c, "Hoy · Jueves 31 dic"), "tras las doce el título es %s", n ? n->c : "");
     n0_cerrar(&l);
     g_ahora_s = 0;
     n0_almacen_activar(NULL);
@@ -5201,6 +5459,10 @@ int main(void) {
     test_las_ocho_apps_del_diseno();
     test_horario_formato();
     test_horario_app();
+    test_repetir();
+    test_completar_lo_que_se_repite();
+    test_calendario_formato();
+    test_calendario_app();
     test_pomodoro_un_ciclo();
     test_pomodoro_saltar_y_olvidar();
     test_pomodoro_guardar();

@@ -12,6 +12,7 @@ import (
 
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
+	"github.com/aitorTD/nitr0S/servidor/internal/repetir"
 )
 
 // --- La compra y los recordatorios ------------------------------------------------
@@ -62,6 +63,7 @@ type fila struct {
 	Vencido         bool
 	Hora            string // para leer
 	CampoHora       string // para el <input type="datetime-local">
+	Repite, Cada    string // «semanal» y «cada semana», o nada
 	cuando, tocadoA int64
 }
 
@@ -88,6 +90,10 @@ func (c *Consola) filas(set *merge.Set, l lista, acked uint64) []fila {
 			f.cuando = t.Unix()
 			f.Hora, f.CampoHora = cuando(ahora, t), t.Local().Format("2006-01-02T15:04")
 			f.Vencido = !f.Hecho && t.Before(ahora)
+		}
+		if v, ok := e.Field(repetir.Campo); ok && l.ConHora {
+			m, _ := repetir.De(v)
+			f.Repite, f.Cada = m.Clave(), m.Nombre()
 		}
 		out = append(out, f)
 	}
@@ -285,25 +291,36 @@ func horaDeFormulario(v string) ([]byte, error) {
 
 // leer lo que trae el formulario de crear o de editar. Si algo no vale, dice qué. Un texto
 // largo que ya estaba (`actual`) se deja: cambiarle la hora no obliga a acortarlo.
-func leer(r *http.Request, l lista, actual string) (txt string, hora []byte, malo string) {
+func leer(r *http.Request, l lista, actual string) (txt string, hora []byte, rep repetir.Modo, malo string) {
 	txt = limpio(r.FormValue("texto"))
 	switch {
 	case txt == "":
-		return "", nil, "No se ha guardado: estaba sin texto."
+		return "", nil, rep, "No se ha guardado: estaba sin texto."
 	case len(txt) > maxTexto && txt != actual:
-		return "", nil, "No se ha guardado: es demasiado largo para la pantalla del aparato."
+		return "", nil, rep, "No se ha guardado: es demasiado largo para la pantalla del aparato."
 	}
 	if l.ConHora {
 		var err error
 		if hora, err = horaDeFormulario(r.FormValue("cuando")); err != nil {
-			return "", nil, "No se ha guardado: esa hora no se entiende."
+			return "", nil, rep, "No se ha guardado: esa hora no se entiende."
+		}
+		rep, _ = repetir.Leer(r.FormValue("repetir"))
+		if rep != repetir.No && hora == nil {
+			return "", nil, rep, "No se ha guardado: para que se repita, dile cuándo toca la primera vez."
 		}
 	}
-	return txt, hora, ""
+	return txt, hora, rep, ""
+}
+
+func segundos(hora []byte) int64 {
+	if len(hora) != 8 {
+		return 0
+	}
+	return int64(binary.BigEndian.Uint64(hora))
 }
 
 func (c *Consola) crearEn(w http.ResponseWriter, r *http.Request, l lista) {
-	txt, hora, malo := leer(r, l, "")
+	txt, hora, rep, malo := leer(r, l, "")
 	if malo != "" {
 		c.ir(w, r, l.Ruta, malo)
 		return
@@ -311,6 +328,9 @@ func (c *Consola) crearEn(w http.ResponseWriter, r *http.Request, l lista) {
 	campos := []cambio{{CampoTexto, []byte(txt)}}
 	if hora != nil {
 		campos = append(campos, cambio{CampoCuando, hora})
+	}
+	if rep != repetir.No {
+		campos = append(campos, cambio{repetir.Campo, repetir.Anclar(rep, segundos(hora), nil, 0, time.Local)})
 	}
 	e, err := c.nueva(l, campos)
 	if err != nil {
@@ -326,7 +346,7 @@ func (c *Consola) editarEn(w http.ResponseWriter, r *http.Request, l lista) {
 		c.ir(w, r, volver(r, l, nil), err.Error())
 		return
 	}
-	txt, hora, malo := leer(r, l, texto(e))
+	txt, hora, rep, malo := leer(r, l, texto(e))
 	if malo != "" {
 		c.ir(w, r, volver(r, l, nil), malo)
 		return
@@ -336,8 +356,13 @@ func (c *Consola) editarEn(w http.ResponseWriter, r *http.Request, l lista) {
 	if txt != texto(e) {
 		err = c.emitir(opfmt.OpSetField, e.ID, l.tipo, CampoTexto, []byte(txt))
 	}
-	if v, _ := e.Field(CampoCuando); err == nil && l.ConHora && string(v) != string(hora) {
+	era, _ := e.Field(CampoCuando)
+	if err == nil && l.ConHora && string(era) != string(hora) {
 		err = c.emitir(opfmt.OpSetField, e.ID, l.tipo, CampoCuando, hora)
+	}
+	habia, _ := e.Field(repetir.Campo)
+	if v := repetir.Anclar(rep, segundos(hora), habia, segundos(era), time.Local); err == nil && l.ConHora && string(v) != string(habia) {
+		err = c.emitir(opfmt.OpSetField, e.ID, l.tipo, repetir.Campo, v)
 	}
 	if err != nil {
 		c.fallo(w, err)
@@ -352,6 +377,9 @@ func (c *Consola) marcarEn(w http.ResponseWriter, r *http.Request, l lista) {
 		c.ir(w, r, volver(r, l, nil), err.Error())
 		return
 	}
+	if c.marcarRepetido(w, r, l, e) {
+		return
+	}
 	v, contrario, dice := byte(0), "1", "vuelve a la lista"
 	if r.FormValue("hecho") == "1" {
 		v, contrario, dice = 1, "0", "completado"
@@ -361,8 +389,41 @@ func (c *Consola) marcarEn(w http.ResponseWriter, r *http.Request, l lista) {
 		return
 	}
 	c.avisar(r, aviso{Texto: "«" + texto(e) + "»: " + dice + ".",
-		Volver: &deshacer{l.Ruta + "/hecho", clave(e.ID), contrario}})
+		Volver: &deshacer{Ruta: l.Ruta + "/hecho", ID: clave(e.ID), Hecho: contrario}})
 	c.ir(w, r, volver(r, l, nil), "")
+}
+
+// marcarRepetido atiende lo que se repite, que no se queda hecho: pasa a la vez siguiente,
+// como en el aparato. Deshacerlo le devuelve la hora que tenía.
+func (c *Consola) marcarRepetido(w http.ResponseWriter, r *http.Request, l lista, e *merge.Entity) bool {
+	rep, _ := e.Field(repetir.Campo)
+	hora, _ := e.Field(CampoCuando)
+	hecho, _ := e.Field(CampoHecho)
+	modo, dia := repetir.De(rep)
+	if !l.ConHora || modo == repetir.No || len(hora) != 8 || len(hecho) > 0 && hecho[0] == 1 {
+		return false
+	}
+	era := segundos(hora)
+	t, dice := int64(0), ""
+	var atras *deshacer
+	if r.FormValue("hecho") == "1" {
+		t = repetir.Siguiente(modo, dia, era, c.cfg.Now().Unix(), time.Local)
+		dice = "hecho. La próxima vez, " + cuando(c.cfg.Now(), time.Unix(t, 0))
+		atras = &deshacer{Ruta: l.Ruta + "/hecho", ID: clave(e.ID), Hecho: "0", Cuando: era}
+	} else {
+		var err error
+		if t, err = strconv.ParseInt(r.FormValue("cuando"), 10, 64); err != nil || t <= 0 {
+			return false
+		}
+		dice = "vuelve a su hora"
+	}
+	if err := c.emitir(opfmt.OpSetField, e.ID, l.tipo, CampoCuando, binary.BigEndian.AppendUint64(nil, uint64(t))); err != nil {
+		c.fallo(w, err)
+		return true
+	}
+	c.avisar(r, aviso{Texto: "«" + texto(e) + "»: " + dice + ".", Volver: atras})
+	c.ir(w, r, volver(r, l, nil), "")
+	return true
 }
 
 func (c *Consola) borrarEn(w http.ResponseWriter, r *http.Request, l lista) {
@@ -390,7 +451,7 @@ func (c *Consola) recuperarEn(w http.ResponseWriter, r *http.Request, l lista) {
 		return
 	}
 	var campos []cambio
-	for _, id := range []uint16{CampoTexto, CampoHecho, CampoCuando} {
+	for _, id := range []uint16{CampoTexto, CampoHecho, CampoCuando, repetir.Campo} {
 		if v, ok := e.Field(id); ok {
 			campos = append(campos, cambio{id, v})
 		}

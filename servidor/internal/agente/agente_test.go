@@ -29,6 +29,7 @@ var esquema = merge.MapSchema{
 	agente.TipoBanco:        merge.OwnerServer,
 	50:                      merge.OwnerShared, // noticias.Tipo
 	70:                      merge.OwnerServer, // horario.Tipo
+	80:                      merge.OwnerServer, // calendario.Tipo
 }
 
 const bancoBueno = `{

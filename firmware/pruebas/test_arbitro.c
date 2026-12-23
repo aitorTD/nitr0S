@@ -156,62 +156,117 @@ static void test_suelo_de_bateria_y_espera(void) {
 
 // --- La agenda ----------------------------------------------------------------
 
+#define H 3600
+#define DESF 3600
+
+static bool toca(const n0_agenda_t *a, int64_t t, int64_t ultima, bool subir) {
+    n0_agenda_ahora_t h = {t, DESF, ultima, subir};
+    return n0_agenda_toca(a, &h);
+}
+static int64_t faltan(const n0_agenda_t *a, int64_t t, int64_t ultima, bool subir) {
+    n0_agenda_ahora_t h = {t, DESF, ultima, subir};
+    return n0_agenda_faltan_s(a, &h);
+}
+
+// Un día entero dormido, despertando solo cuando dice la agenda. Hay red en casa: hasta
+// `sale` y desde `vuelve`. Devuelve los despertares, y en `al_volver` cuánto tarda en
+// ponerse al día al llegar.
+static int un_dia(n0_agenda_t *a, int64_t dia, int64_t *ultima, int sale, int vuelve,
+                  int64_t *al_volver) {
+    int veces = 0;
+    *al_volver = -1;
+    for (int64_t t = dia;;) {
+        const int64_t f = faltan(a, t, *ultima, false);
+        COMPRUEBA(f >= 0 && f <= 86400, "siempre hay una próxima, y no a más de un día: %lld", (long long)f);
+        t += f;
+        if (t >= dia + 86400) return veces;
+        COMPRUEBA(toca(a, t, *ultima, false), "se despierta cuando toca, no antes");
+        COMPRUEBA(t - dia >= 7 * H, "de madrugada, no");
+        const bool casa = t - dia < sale || t - dia >= vuelve;
+        n0_agenda_hecho(a, t, casa ? N0_INTENTO_BIEN : N0_INTENTO_SIN_RED);
+        if (casa) {
+            *ultima = t;
+            if (t - dia >= vuelve && *al_volver < 0) *al_volver = t - dia - vuelve;
+        }
+        veces++;
+        t += 5;
+    }
+}
+
 static void test_agenda(void) {
-    const int32_t H = 3600, DESF = 3600;
     const int64_t dia = 20000ll * 86400 - DESF;  // medianoche de pared
     n0_agenda_t a;
     memset(&a, 0, sizeof(a));
-    int64_t ultima = dia - 5 * H;
+    n0_agenda_hecho(&a, dia - 2 * H, N0_INTENTO_BIEN);
+    int64_t ultima = dia - 2 * H, tarda = 0;
 
-    // Una semana con red, mirando cada minuto: una al día y a las siete.
-    int veces = 0;
-    for (int64_t t = dia; t < dia + 7 * 86400; t += 60) {
-        COMPRUEBA(n0_agenda_faltan_s(&a, t, DESF, ultima) <= 86400, "nunca más de un día");
-        if (!n0_agenda_toca(&a, t, DESF, ultima)) continue;
-        COMPRUEBA((t - dia) % 86400 == 7 * H, "a las siete en punto");
-        n0_agenda_hecho(&a, t, DESF);
-        ultima = t;
-        veces++;
+    COMPRUEBA(faltan(&a, dia, ultima, false) == 7 * H, "la primera, a las siete");
+    int n = un_dia(&a, dia, &ultima, 24 * H, 24 * H, &tarda);
+    COMPRUEBA(n >= 5 && n <= 7, "en casa todo el día, de tres en tres horas: %d", n);
+
+    // Se sale a las ocho y se vuelve a cualquier hora: nunca más de media hora sin enterarse.
+    for (int vuelve = 11 * H; vuelve < 23 * H; vuelve += 7 * 60) {
+        n0_agenda_t b;
+        memset(&b, 0, sizeof(b));
+        n0_agenda_hecho(&b, dia - 2 * H, N0_INTENTO_BIEN);
+        int64_t u = dia - 2 * H;
+        n = un_dia(&b, dia, &u, 8 * H, vuelve, &tarda);
+        COMPRUEBA(tarda >= 0 && tarda <= N0_ESPERA_SIN_RED_S + 60, "al volver tarda %lld s", (long long)tarda);
+        COMPRUEBA(n <= 30, "y no se pasa el día despierto: %d", n);
     }
-    COMPRUEBA(veces == 7, "siete días, %d veces", veces);
 
-    // Sin red: tres intentos en el día, separados, y el despertador salta al día siguiente.
-    int64_t d8 = dia + 7 * 86400, antes = 0;
-    veces = 0;
-    for (int64_t t = d8; t < d8 + 86400; t += 60) {
-        if (!n0_agenda_toca(&a, t, DESF, ultima)) continue;
-        COMPRUEBA(!antes || t - antes >= N0_MANANA_REINTENTO_S, "separados");
-        n0_agenda_hecho(&a, t, DESF);
-        antes = t;
-        veces++;
+    // Una semana fuera, sin ninguna red conocida: cada media hora, de siete a doce.
+    int64_t d = dia + 86400;
+    for (int k = 0; k < 7; k++, d += 86400) {
+        n = un_dia(&a, d, &ultima, 0, 24 * H, &tarda);
+        COMPRUEBA(n <= 35, "fuera, %d búsquedas al día", n);
     }
-    COMPRUEBA(veces == N0_MANANA_INTENTOS, "tres intentos y no %d", veces);
-    COMPRUEBA(n0_agenda_faltan_s(&a, d8 + 12 * H, DESF, ultima) == 19 * H, "hasta mañana a las siete");
 
-    // Sincronizar a mano a las ocho ya vale por la de la mañana; a las seis, no.
-    int64_t d9 = d8 + 86400;
-    COMPRUEBA(!n0_agenda_toca(&a, d9 + 9 * H, DESF, d9 + 8 * H), "ya se hizo a mano");
-    n0_agenda_hecho(&a, d9 + 6 * H, DESF);
-    COMPRUEBA(n0_agenda_toca(&a, d9 + 7 * H, DESF, d9 + 6 * H), "la de las seis no es la de la mañana");
+    // Lo que se apunta estando en casa sube pronto; lo que ya está, no gasta radio.
+    memset(&a, 0, sizeof(a));
+    int64_t t = d + 12 * H;
+    n0_agenda_hecho(&a, t, N0_INTENTO_BIEN);
+    COMPRUEBA(!toca(&a, t + 20 * 60, t, false), "al día, no se repite");
+    COMPRUEBA(toca(&a, t + 20 * 60, t, true), "con algo por subir, al cuarto de hora");
+    COMPRUEBA(faltan(&a, t, t, true) == N0_ESPERA_POR_SUBIR_S, "y se despierta para eso");
+
+    // Con alguien usándolo se busca más a menudo que dormido.
+    n0_agenda_hecho(&a, t, N0_INTENTO_SIN_RED);
+    COMPRUEBA(toca(&a, t + N0_ESPERA_EN_USO_S, 0, false), "en uso, a los diez minutos");
+    COMPRUEBA(faltan(&a, t, 0, false) == N0_ESPERA_SIN_RED_S, "dormido, a la media hora");
+    n0_agenda_hecho(&a, t, N0_INTENTO_CORTADO);
+    COMPRUEBA(!toca(&a, t + 30, 0, false) && toca(&a, t + 120, 0, false), "cortada por una tecla, enseguida");
+    n0_agenda_hecho(&a, t, N0_INTENTO_FALLO);
+    COMPRUEBA(!toca(&a, t + H - 1, 0, true) && toca(&a, t + H, 0, true), "si la Pi no contesta, una hora");
+
+    // Sincronizar de madrugada no vale por la de la mañana; a las ocho, sí.
+    n0_agenda_hecho(&a, d + 5 * H, N0_INTENTO_BIEN);
+    COMPRUEBA(toca(&a, d + 7 * H, d + 5 * H, false), "la de las cinco no es la de la mañana");
+    n0_agenda_hecho(&a, d + 8 * H, N0_INTENTO_BIEN);
+    COMPRUEBA(!toca(&a, d + 9 * H, d + 8 * H, false), "ya se hizo a mano");
 
     // El cargador: una vez al enchufar, y no por seguir enchufado.
     memset(&a, 0, sizeof(a));
-    int64_t t = d9 + 20 * H;
-    n0_agenda_hecho(&a, t - H, DESF);
+    n0_agenda_hecho(&a, t - H, N0_INTENTO_BIEN);
     n0_agenda_carga(&a, true);
-    COMPRUEBA(n0_agenda_toca(&a, t, DESF, t - H), "al enchufar");
-    COMPRUEBA(n0_agenda_toca(&a, 0, DESF, 0), "y sin hora también");
-    n0_agenda_hecho(&a, t, DESF);
+    COMPRUEBA(toca(&a, t, t - H, false), "al enchufar");
+    COMPRUEBA(toca(&a, 0, 0, false), "y sin hora también");
+    n0_agenda_hecho(&a, t, N0_INTENTO_BIEN);
     n0_agenda_carga(&a, true);
-    COMPRUEBA(!n0_agenda_toca(&a, t + 5 * H - 60 * 60, DESF, t), "no se repite enchufado");
+    COMPRUEBA(!toca(&a, t + H, t, false), "no se repite enchufado");
     n0_agenda_carga(&a, false);
     n0_agenda_carga(&a, true);
-    COMPRUEBA(!n0_agenda_toca(&a, t + 60, DESF, t), "ni con un cargador que entra y sale");
-    COMPRUEBA(n0_agenda_toca(&a, t + N0_CARGA_HUECO_S, DESF, t), "pasado el cuarto de hora, sí");
+    COMPRUEBA(!toca(&a, t + 60, t, false), "ni con un cargador que entra y sale");
+    COMPRUEBA(toca(&a, t + N0_CARGA_HUECO_S, t, false), "pasado el cuarto de hora, sí");
     n0_agenda_carga(&a, false);
-    COMPRUEBA(!n0_agenda_toca(&a, t + N0_CARGA_HUECO_S, DESF, t), "y al desenchufar se olvida");
-    COMPRUEBA(n0_agenda_faltan_s(&a, 0, DESF, 0) == -1, "sin hora no hay despertador");
+    COMPRUEBA(!toca(&a, t + N0_CARGA_HUECO_S, t, false), "y al desenchufar se olvida");
+
+    // Sin hora no hay despertador, y un reloj que se corrige hacia atrás no lo deja mudo.
+    COMPRUEBA(!toca(&a, 0, 0, true) && faltan(&a, 0, 0, true) == -1, "sin hora, solo el cargador");
+    COMPRUEBA(toca(&a, t - 10 * 86400, 0, false), "el reloj iba adelantado");
 }
+#undef H
+#undef DESF
 
 // --- El techo de inactividad y el absoluto -----------------------------------
 //

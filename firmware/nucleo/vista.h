@@ -72,6 +72,12 @@ typedef enum {
     N0_NODO_BLOQUE,  // `a` qué, `b` de qué hora a cuál, `c` dónde; de `pagina` a `paginas`
     // La semana en una rejilla. Dentro, siete DIA (`modo` a 1, el de hoy) con sus bloques.
     N0_NODO_SEMANA,
+    // Un mes: `a` cuál, `b` el año, `c` el día elegido y `d` una cifra por día con cuántos
+    // eventos tiene, hasta 3. `sel` es el elegido y `modo` hoy (0, no es este mes), los dos
+    // desde 1; `pagina`, en qué columna cae el 1 y `paginas`, los eventos del día que no
+    // salen. Dentro, los que sí.
+    N0_NODO_CALENDARIO,
+    N0_NODO_CITA,  // `a` qué, `b` cuándo, `c` dónde y `d` hasta cuándo
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -349,6 +355,13 @@ int16_t n0_semana(n0_vista_t *v, int16_t padre, const char *titulo, int16_t sel,
 // `corto` es «LUN 21»; `largo`, el nombre entero para cuando está elegido.
 int16_t n0_semana_dia(n0_vista_t *v, int16_t semana, const char *corto, const char *largo,
                       const char *cuanto, bool hoy);
+
+// EL CALENDARIO. `quedan` son los eventos del día que no se han colgado. En una cita solo
+// son obligatorios `que` y `cuando`.
+int16_t n0_mes(n0_vista_t *v, int16_t padre, const char *mes, const char *anyo, const char *dia,
+               const char *puntos, int16_t columna, int16_t sel, int16_t hoy, int16_t quedan);
+int16_t n0_cita(n0_vista_t *v, int16_t mes, const char *que, const char *cuando, const char *donde,
+                const char *hasta);
 
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu);

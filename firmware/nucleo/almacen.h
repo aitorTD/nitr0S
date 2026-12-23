@@ -174,4 +174,8 @@ void n0_almacen_activar(n0_almacen_t *a);
 // Sin formateador instalado, los campos de instante no se pintan.
 void n0_almacen_formato_instante(void (*f)(int64_t s, char *buf, int cap));
 
+// La hora de pared (0 si no es de fiar) y lo que se separa de la universal en un instante.
+// Hace falta para saber cuándo vuelve a tocar un recordatorio que se repite.
+void n0_almacen_reloj(int64_t (*ahora_s)(void), int32_t (*desfase_s)(int64_t s));
+
 #endif

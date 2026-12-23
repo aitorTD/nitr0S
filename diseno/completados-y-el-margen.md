@@ -49,6 +49,20 @@ no puede quedarse en su número —acabaría encima de otra cosa, y la pulsació
 siguiente marcaría lo que no era—, así que sigue a la fila sobre la que
 actuaste.
 
+## Lo que se repite no se completa: pasa a la siguiente
+
+Un recordatorio puede repetirse **cada día, cada semana o cada mes**. Al marcarlo no
+se va a Completados: su hora pasa a la siguiente vez que esté por venir. Durante el
+margen sale tachado y con la hora nueva, y «Deshacer» le devuelve la que tenía.
+
+- La cuenta es de calendario y en hora de aquí: las nueve son las nueve aunque esa
+  noche cambie la hora. Si lleva días olvidado, no hay que marcarlo uno a uno.
+- Un mensual del **31** cae en 28 en febrero y en marzo vuelve al 31: el día pedido
+  se guarda aparte, en el campo 5, junto al modo.
+- La echan igual el aparato (`nucleo/repetir.c`) y la Pi (`internal/repetir`), con los
+  mismos casos de prueba, por si se completa en los dos sitios sin verse.
+- Se elige en el panel web o por la API. En el aparato se ve y se completa.
+
 ## Cómo se llega, y por qué atrás no vuelve
 
 * **Mantener «Atrás»** alterna entre las dos listas. Es el único botón largo

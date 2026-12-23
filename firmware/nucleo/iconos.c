@@ -89,8 +89,16 @@ static const pieza_t ico_noticias[] = {
     FIN,
 };
 
-// Calendario.
+// El día por horas: la línea del tiempo y dos ratos ocupados.
 static const pieza_t ico_horario[] = {
+    L(8, 6, 8, 42),
+    L(8, 8, 14, 8), L(8, 19, 14, 19), L(8, 30, 14, 30), L(8, 41, 14, 41),
+    CAJA(20, 8, 22, 11), CAJA(20, 30, 22, 11),
+    FIN,
+};
+
+// Calendario.
+static const pieza_t ico_calendario[] = {
     CAJA(6, 8, 36, 34),
     L(6, 18, 42, 18),
     L(16, 4, 16, 12), L(32, 4, 32, 12),
@@ -296,6 +304,7 @@ static const pieza_t *dibujo(const char *id) {
     if (mismo(id, "tareas")) return ico_tareas;
     if (mismo(id, "noticias")) return ico_noticias;
     if (mismo(id, "horario")) return ico_horario;
+    if (mismo(id, "calendario")) return ico_calendario;
     if (mismo(id, "clima")) return ico_clima;
     if (mismo(id, "estado")) return ico_estado;
     if (mismo(id, "pomodoro")) return ico_pomodoro;

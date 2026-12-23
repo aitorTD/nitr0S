@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"strconv"
 	"time"
+
+	"github.com/aitorTD/nitr0S/servidor/internal/repetir"
 )
 
 // --- Qué sabe escribir un agente ----------------------------------------------
@@ -101,6 +103,25 @@ func campoCuando(id uint16) campo {
 		}}
 }
 
+// repetir es cada cuánto vuelve a tocar un recordatorio. Al completarlo no se queda hecho:
+// su hora pasa a la siguiente vez.
+func campoRepetir(id uint16) campo {
+	return campo{id: id, nombre: "repetir",
+		leer: func(b []byte) any { m, _ := repetir.De(b); return m.Clave() },
+		meter: func(v any) ([]byte, error) {
+			s, err := comoTexto(v)
+			if err != nil {
+				return nil, err
+			}
+			m, ok := repetir.Leer(s)
+			if !ok {
+				return nil, errCampo("es «diario», «semanal», «mensual» o vacío")
+			}
+			// El día del mes lo pone quien lo guarda, que sabe la hora.
+			return repetir.Valor(m, time.Time{}), nil
+		}}
+}
+
 // lista es a qué lista pertenece un artículo. Texto porque todavía no existe
 // la entidad «lista»: hoy un artículo lleva el nombre escrito.
 func campoLista(id uint16) campo {
@@ -124,7 +145,7 @@ var recursos = []recurso{
 		// Son objetivo de v1 desde la primera línea del brief, y hasta ahora
 		// la portada del móvil decía literalmente que no existían.
 		tipo: TipoRecordatorio, ruta: "recordatorios", uno: "recordatorio",
-		campos: []campo{campoTexto(1), campoHecho(2), campoCuando(4)},
+		campos: []campo{campoTexto(1), campoHecho(2), campoCuando(4), campoRepetir(repetir.Campo)},
 	},
 }
 

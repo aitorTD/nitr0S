@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
+	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
@@ -73,6 +74,7 @@ func porEntregar(set *merge.Set, acked uint64) (total int, clases []espera) {
 		{TipoItem, espera{Uno: "artículo de la compra", Varios: "artículos de la compra"}},
 		{TipoRecordatorio, espera{Uno: "recordatorio", Varios: "recordatorios"}},
 		{horario.Tipo, espera{Uno: "horario", Varios: "horarios"}},
+		{calendario.Tipo, espera{Uno: "calendario", Varios: "calendarios"}},
 		{noticias.Tipo, espera{Uno: "edición de noticias", Varios: "ediciones de noticias"}},
 		{bancos.Tipo, espera{Uno: "banco de preguntas", Varios: "bancos de preguntas"}},
 		{firmware.Tipo, espera{Uno: "versión de nitr0S", Varios: "versiones de nitr0S"}},

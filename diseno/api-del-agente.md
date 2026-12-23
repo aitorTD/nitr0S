@@ -165,7 +165,11 @@ rutas y forma. Lo que cambia es la ruta y los campos:
 | Aplicación | Ruta | Campos |
 | --- | --- | --- |
 | Lista de la compra | `/items` | `texto`, `hecho`, `lista` |
-| Recordatorios | `/recordatorios` | `texto`, `hecho`, `cuando` |
+| Recordatorios | `/recordatorios` | `texto`, `hecho`, `cuando`, `repetir` |
+
+`repetir` es `diario`, `semanal`, `mensual` o vacío, y necesita `cuando`: la hora de la
+primera vez. Uno que se repite no se queda hecho: con `{"hecho": true}` su `cuando` pasa
+a la vez siguiente, que es lo que devuelve la respuesta.
 
 Los campos propios van agrupados en `campos`, no sueltos en la raíz, para que
 añadir una app no cambie la forma de la respuesta de las otras.
@@ -298,6 +302,39 @@ PUT /v1/agente/horario/semana
   Caben 16 por día. Si algo no vale, no se cambia nada.
 - «Hoy» y «mañana» son los de la Pi, con su hora local.
 - El aparato ve esta semana y las tres siguientes; se puede escribir hasta a un año.
+
+### `/calendario`
+
+Eventos con fecha: un cumpleaños, un examen, unas vacaciones.
+
+| Campo | |
+| --- | --- |
+| `titulo` | Obligatorio, hasta 60 bytes. |
+| `dia` | Obligatorio: `2026-12-24`, `hoy` o `mañana`. |
+| `hasta` | El último día, si dura varios (hasta 250). |
+| `inicio`, `fin` | `10:00`. Sin `inicio` dura **todo el día**; `fin` puede faltar. Si hay `hasta`, `fin` es la hora de ese último día. |
+| `lugar` | Opcional, hasta 40 bytes. |
+
+```
+POST /v1/agente/calendario
+[
+  {"titulo": "Examen de Estadística", "dia": "2027-01-18", "inicio": "10:00", "fin": "12:00", "lugar": "Aula magna"},
+  {"titulo": "Vacaciones", "dia": "2027-01-25", "hasta": "2027-01-31"}
+]
+```
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /calendario` | Los eventos de los próximos 31 días, con su `id`. `?desde=2027-01-01&dias=90`, otros (hasta 366). |
+| `POST /calendario` | Añade uno o una lista (hasta 200). Entran todos o ninguno. |
+| `GET /calendario/{id}` | Uno. |
+| `PATCH /calendario/{id}` | Cambia solo lo que venga. `"inicio": ""` le quita la hora. Cambiar `dia` lo mueve sin acortarlo. |
+| `DELETE /calendario/{id}` | Lo borra. Pide el ámbito `borrar`. |
+
+- **Repetir una petición no duplica**: un evento igual a otro devuelve el que había.
+- Lo que cruza la medianoche se dice con `hasta`: de 22:00 a 02:00 es `hasta` el día
+  siguiente.
+- El aparato ve desde el mes pasado hasta dentro de un año.
 
 ### `POST /bancos` y `GET /bancos`
 

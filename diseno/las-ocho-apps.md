@@ -1,4 +1,4 @@
-# Las ocho apps
+# Las apps
 
 Esta es la lista de apps del proyecto, y el orden es el de la rejilla de la
 pantalla principal: se lee de izquierda a derecha y de arriba abajo.
@@ -9,10 +9,12 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 2 | **Compra** | carrito | Existe (`apps/listas.c`, id `listas`) |
 | 3 | **Tareas** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
 | 4 | **Noticias** | periódico | Existe (`apps/noticias.c`, id `noticias`) |
-| 5 | **Horario** | calendario | Existe (`apps/horario.c`, id `horario`): el día hora a hora y la semana |
+| 5 | **Horario** | el día por horas | Existe (`apps/horario.c`, id `horario`): el día hora a hora y la semana |
 | 6 | **Clima** | sol tras nube | Existe (`apps/clima.c`, id `clima`): la semana que baja la Pi |
 | 7 | **Ajustes** | controles | Existe (`apps/estado.c`, id `estado`) |
 | 8 | **Pomodoro** | cronómetro | Existe (`apps/pomodoro.c`, id `pomodoro`); ver [Pomodoro](pomodoro.md) |
+| 9 | **Libros** | libro abierto | Existe (`apps/libros.c`, id `libros`) |
+| 10 | **Calendario** | calendario | Existe (`apps/calendario.c`, id `calendario`): el mes y lo de cada día |
 
 La lista vive en **un solo sitio**: `firmware/apps/registro.c`. De ahí salen la
 pantalla de inicio del aparato, la rejilla del móvil y el orden de los iconos.
@@ -43,6 +45,25 @@ resueltos: la semana tipo y, de aquí a cuatro semanas, los que se salen de ella
 Son dos campos de **una sola** entidad del registro, como mucho 4 096 bytes cada
 uno. Va por el registro y no por el canal de contenido, como las noticias, porque
 el contenido se baja sin firmar y esto dice dónde va a estar alguien a cada hora.
+
+## Calendario: el del iPhone, en tinta
+
+Lo pidió así el autor, con una captura: el mes arriba, **un punto** bajo los días que
+tienen algo (más largo cuantas más cosas) y, debajo, lo del día elegido con su hora.
+Hoy va en un círculo negro y el elegido, rodeado. Por eso esta pantalla no lleva las
+cajas con sombra de las demás, y sus números son de Inter.
+
+El canto pasa de día y el pulgar de semana, que es una fila. **OK** salta al siguiente
+día que tenga algo y, tras el último, vuelve a hoy; manteniéndolo se vuelve siempre.
+
+Un evento dura todo el día o tiene hora, y puede ocupar varios días: el primero dice
+desde qué hora, el último hasta cuál y los de en medio, todo el día. Se escriben en el
+panel web o los pone el agente ([la API](api-del-agente.md)).
+
+Viaja como el horario: una sola entidad del registro (`servidor/internal/calendario`),
+en tres campos de hasta 4 096 bytes. Son unos doscientos eventos con títulos normales,
+desde el mes pasado hasta dentro de un año. Si no caben, se deja antes lo ya pasado y
+luego lo más lejano, y ni el aparato ni el panel hacen como que ese tramo está libre.
 
 ## Dos nombres que no son el id
 

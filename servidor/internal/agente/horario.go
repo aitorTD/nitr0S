@@ -107,6 +107,8 @@ func (s *Servidor) falloHorario(w http.ResponseWriter, err error, forma string) 
 		s.fallo(w, http.StatusBadRequest, "CUERPO", c.Error(), forma)
 	case !errors.As(err, &e):
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
+	case e.Codigo == "NO-ESTA":
+		s.fallo(w, http.StatusNotFound, e.Codigo, e.Mensaje, forma)
 	case e.Codigo == "SE-PISAN" || e.Codigo == "NO-CABE":
 		s.fallo(w, http.StatusConflict, e.Codigo, e.Mensaje, forma)
 	default:

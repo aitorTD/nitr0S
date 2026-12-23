@@ -24,6 +24,9 @@
 // durmió antes— la fila simplemente se va antes de tiempo. Se puede recuperar
 // desde Completados, que es donde estaba yendo de todas formas. Ningún camino
 // pierde el dato.
+//
+// LO QUE SE REPITE no va a Completados: marcarlo lo pasa a la vez siguiente (lo hace el
+// almacén) y, cumplido el margen, sigue en la lista con su hora nueva y sin marcar.
 #ifndef NITR0S_COMPLETAR_H
 #define NITR0S_COMPLETAR_H
 

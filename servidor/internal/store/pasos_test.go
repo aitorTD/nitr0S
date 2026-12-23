@@ -21,7 +21,7 @@ func TestPasoMueveLasOpsDeAgenteALaCadenaDelServidor(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario} {
+	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario, schemaEventos} {
 		if _, err := h.Exec(s); err != nil {
 			t.Fatal(err)
 		}
@@ -139,7 +139,7 @@ func TestPasoQuitaLosConflictosRepetidos(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario} {
+	for _, s := range []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario, schemaEventos} {
 		if _, err := h.Exec(s); err != nil {
 			t.Fatal(err)
 		}

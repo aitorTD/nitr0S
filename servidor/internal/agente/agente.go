@@ -24,6 +24,8 @@
 package agente
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,10 +34,12 @@ import (
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
+	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
+	"github.com/aitorTD/nitr0S/servidor/internal/repetir"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 )
 
@@ -62,11 +66,12 @@ type Config struct {
 }
 
 type Servidor struct {
-	db       *store.DB
-	cfg      Config
-	noticias *noticias.Servicio
-	bancos   *bancos.Servicio
-	horario  *horario.Servicio
+	db         *store.DB
+	cfg        Config
+	noticias   *noticias.Servicio
+	bancos     *bancos.Servicio
+	horario    *horario.Servicio
+	calendario *calendario.Servicio
 }
 
 func New(db *store.DB, cfg Config) *Servidor {
@@ -77,9 +82,10 @@ func New(db *store.DB, cfg Config) *Servidor {
 		cfg.ServerID = 1
 	}
 	return &Servidor{db: db, cfg: cfg,
-		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		bancos:   bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		horario:  horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}
+		noticias:   noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		bancos:     bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		horario:    horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		calendario: calendario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}
 }
 
 // Enrutador es lo único que hace falta para montar las rutas: un sitio donde
@@ -111,6 +117,7 @@ func (s *Servidor) Rutas(mux Enrutador) {
 	s.rutasBancos(mux)
 	s.rutasNoticias(mux)
 	s.rutasHorario(mux)
+	s.rutasCalendario(mux)
 }
 
 // --- Entrada ------------------------------------------------------------------
@@ -242,7 +249,7 @@ var tablaRutas = func() []entradaRuta {
 		entradaRuta{"GET    /v1/agente/bancos", store.AmbitoLeer},
 		entradaRuta{"POST   /v1/agente/bancos", store.AmbitoEscribir},
 	)
-	return append(append(t, tablaNoticias...), tablaHorario...)
+	return append(append(append(t, tablaNoticias...), tablaHorario...), tablaCalendario...)
 }()
 
 // deRuta saca el recurso de la URL. Las rutas se montan desde la misma tabla,
@@ -336,6 +343,11 @@ func (s *Servidor) crear(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 
 	// La entidad la crea el AGENTE, así que lleva su creator_id. Eso es lo que
 	// hace que «lo escribió Instinct» siga siendo cierto dentro de un año.
+	valores, err := s.preparar(rec, nil, in)
+	if err != nil {
+		s.fallo(w, http.StatusBadRequest, "CUERPO", err.Error(), s.formaDe(rec))
+		return
+	}
 	seq, err := s.db.NextCreatorSeq(a.AuthorID)
 	if err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
@@ -346,7 +358,7 @@ func (s *Servidor) crear(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
-	if err := s.aplicar(a, rec, e, in); err != nil {
+	if err := s.aplicar(a, rec, e, valores); err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
@@ -380,7 +392,17 @@ func (s *Servidor) editar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 	if !s.vive(w, rec, e) {
 		return
 	}
-	if err := s.aplicar(a, rec, e, in); err != nil {
+	actual, _, err := s.entidad(e)
+	if err != nil {
+		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
+		return
+	}
+	valores, err := s.preparar(rec, &actual, in)
+	if err != nil {
+		s.fallo(w, http.StatusBadRequest, "CUERPO", err.Error(), s.formaDe(rec))
+		return
+	}
+	if err := s.aplicar(a, rec, e, valores); err != nil {
 		s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 		return
 	}
@@ -498,17 +520,72 @@ func (s *Servidor) formaDe(rec recurso) string {
 	return "un " + rec.uno + " tiene " + strings.Join(nombres, ", ")
 }
 
+// preparar pasa lo pedido a los bytes de cada campo. `actual` es lo que hay, o nil si es
+// nuevo. En `in`, que es lo que se le contesta al agente, deja lo que de verdad se escribe.
+func (s *Servidor) preparar(rec recurso, actual *merge.Entity, in map[string]any) (map[uint16][]byte, error) {
+	out := map[uint16][]byte{}
+	for _, c := range rec.campos {
+		if v, hay := in[c.nombre]; hay {
+			b, err := c.meter(v)
+			if err != nil {
+				return nil, err
+			}
+			out[c.id] = b
+		}
+	}
+	if rec.tipo != TipoRecordatorio {
+		return out, nil
+	}
+	tenia := func(id uint16) []byte {
+		if actual == nil {
+			return nil
+		}
+		v, _ := actual.Field(id)
+		return v
+	}
+	ahora := func(id uint16) []byte {
+		if v, hay := out[id]; hay {
+			return v
+		}
+		return tenia(id)
+	}
+	modo, _ := repetir.De(ahora(repetir.Campo))
+	if modo == repetir.No {
+		return out, nil
+	}
+	cuando, era := ahora(CampoCuando), int64(0)
+	if len(cuando) != 8 {
+		return nil, errCampo("para repetirse necesita «cuando»: la hora de la primera vez")
+	}
+	if v := tenia(CampoCuando); len(v) == 8 {
+		era = int64(binary.BigEndian.Uint64(v))
+	}
+	t := int64(binary.BigEndian.Uint64(cuando))
+	rep := repetir.Anclar(modo, t, tenia(repetir.Campo), era, time.Local)
+	if !bytes.Equal(rep, tenia(repetir.Campo)) {
+		out[repetir.Campo] = rep
+	} else {
+		delete(out, repetir.Campo)
+	}
+	// Completar lo que se repite es pasar a la vez siguiente, como en el aparato.
+	h, estaba := out[CampoHecho], tenia(CampoHecho)
+	if len(h) > 0 && h[0] == 1 && !(len(estaba) > 0 && estaba[0] == 1) {
+		_, dia := repetir.De(rep)
+		t = repetir.Siguiente(modo, dia, t, s.cfg.Now().Unix(), time.Local)
+		delete(out, CampoHecho)
+		out[CampoCuando] = binary.BigEndian.AppendUint64(nil, uint64(t))
+		in["hecho"], in["cuando"] = false, time.Unix(t, 0).UTC().Format(time.RFC3339)
+	}
+	return out, nil
+}
+
 // aplicar escribe los campos pedidos, en el orden del recurso para que el
 // registro salga siempre igual ante la misma petición.
-func (s *Servidor) aplicar(a ctxAgente, rec recurso, e opfmt.EntityID, in map[string]any) error {
+func (s *Servidor) aplicar(a ctxAgente, rec recurso, e opfmt.EntityID, valores map[uint16][]byte) error {
 	for _, c := range rec.campos {
-		v, hay := in[c.nombre]
+		b, hay := valores[c.id]
 		if !hay {
 			continue
-		}
-		b, err := c.meter(v)
-		if err != nil {
-			return err
 		}
 		if err := s.emitir(a, rec, opfmt.OpSetField, e, c.id, b); err != nil {
 			return err

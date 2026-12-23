@@ -110,7 +110,7 @@ func Open(path string) (*DB, error) {
 		h.Close()
 		return nil, fmt.Errorf("pragmas: %w", err)
 	}
-	esquemas := []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario}
+	esquemas := []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario, schemaEventos}
 	for _, s := range esquemas {
 		if _, err := h.Exec(s); err != nil {
 			h.Close()

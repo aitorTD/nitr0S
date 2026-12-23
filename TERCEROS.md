@@ -43,6 +43,9 @@ herramienta no lo es: es código del autor y es MIT.
 `firmware/nucleo/fuente_fuerte.c` sale igual, pero de **Space Grotesk Bold**
 (<https://github.com/floriankarsten/space-grotesk>), también OFL 1.1.
 
+`firmware/nucleo/fuente_mes.c` y `fuente_mes_titulo.c`, los números y el mes del
+Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
+
 `firmware/nucleo/fuente_lectura.c`, la letra de los libros, la genera
 `herramientas/genlectura.py` a partir de **Literata**
 (<https://github.com/googlefonts/literata>), OFL 1.1.

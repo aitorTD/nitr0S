@@ -1,0 +1,123 @@
+{{define "campos-evento"}}
+<div class="campo"><label for="t{{.K}}">Qué</label>
+  <input id="t{{.K}}" name="titulo" value="{{.E.Titulo}}" required maxlength="{{.D.MaxTitulo}}" autocomplete="off"{{if not .E.ID}} placeholder="Cumpleaños de Marta"{{end}}></div>
+<div class="campo de-a">
+  <div><label for="d{{.K}}">Empieza</label><input id="d{{.K}}" type="date" name="dia" value="{{.E.Dia}}" required></div>
+  <div><label for="i{{.K}}">Hora (opcional)</label><input id="i{{.K}}" type="time" name="inicio" value="{{.E.DeHora}}"></div>
+</div>
+<div class="campo de-a">
+  <div><label for="h{{.K}}">Acaba</label><input id="h{{.K}}" type="date" name="hasta" value="{{.E.Hasta}}"></div>
+  <div><label for="f{{.K}}">Hora (opcional)</label><input id="f{{.K}}" type="time" name="fin" value="{{.E.AHora}}"></div>
+</div>
+<div class="campo"><label for="l{{.K}}">Dónde (opcional)</label>
+  <input id="l{{.K}}" name="lugar" value="{{.E.Lugar}}" maxlength="{{.D.MaxLugar}}" autocomplete="off"></div>
+{{end}}
+{{template "cabeza" .}}
+{{$d := .}}
+<style>
+/* Redondo, contra la costumbre de la casa: imita al calendario del iPhone, como en el aparato. */
+.pasa { display: flex; align-items: center; gap: 10px; }
+.pasa .boton { padding: 6px 12px; min-height: 0; }
+.mes header h1 { font-size: 30px; line-height: 1.2; }
+.dos .marco + .marco { margin-top: 20px; }
+.mes h1::first-letter { text-transform: uppercase; }
+.mes h1 span { font-weight: 400; color: var(--tenue); }
+.casillas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 10px 6px; }
+.casillas b { padding: 10px 0 6px; text-align: center; font: 600 13px/1.2 var(--mono); }
+.casillas b.finde, .casillas a.finde { color: var(--tenue); }
+.casillas a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0 9px; text-decoration: none;
+             border-top: 1px solid var(--raya); font-size: 20px; line-height: 1; }
+.casillas a.fuera { opacity: .4; }
+.casillas a u { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50% !important; text-decoration: none; border: 2px solid transparent; }
+.casillas a:hover u { background: var(--pozo); }
+.casillas a[aria-current] u { border-color: var(--tinta); }
+.casillas a.hoy u { background: var(--tinta); color: var(--papel); }
+.casillas a.hoy[aria-current] u { box-shadow: inset 0 0 0 2px var(--base); }
+.casillas i { height: 6px; border-radius: 3px !important; background: var(--tinta); width: 0; }
+.casillas i.n1 { width: 6px; } .casillas i.n2 { width: 13px; } .casillas i.n3 { width: 20px; }
+.redondo { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50% !important;
+           background: var(--tinta); color: var(--papel); font-weight: 700; text-transform: uppercase; }
+.a-que-hora { flex: 0 0 auto; font: 500 13.5px/1.35 var(--mono); text-align: right; }
+.de-a { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+input[type=time], input[type=date] { -webkit-appearance: none; appearance: none; font-family: var(--mono); width: 100%; min-width: 0; }
+@media (min-width: 1000px) { .dos { display: grid; grid-template-columns: 3fr 2fr; gap: 0 24px; align-items: start; } }
+</style>
+<div class="dos">
+<div class="marco mes">
+  <header>
+    <h1>{{.Mes}} <span>{{.Anyo}}</span></h1>
+    <nav class="pasa" aria-label="Meses">
+      {{if not .EsHoy}}<a class="boton" href="/calendario">Hoy</a>{{end}}
+      <a class="boton" href="/calendario?dia={{.Anterior}}" aria-label="Mes anterior">&lsaquo;</a>
+      <a class="boton" href="/calendario?dia={{.Siguiente}}" aria-label="Mes siguiente">&rsaquo;</a>
+    </nav>
+  </header>
+  <div class="casillas">
+    <b>L</b><b>M</b><b>X</b><b>J</b><b>V</b><b class="finde">S</b><b class="finde">D</b>
+    {{range .Dias}}<a href="/calendario?dia={{.F}}" class="{{if .Hoy}}hoy {{end}}{{if .Finde}}finde {{end}}{{if .Fuera}}fuera{{end}}" aria-label="{{.Dice}}"{{if .Elegido}} aria-current="date"{{end}}><u>{{.Num}}</u><i class="n{{.N}}"></i></a>
+    {{end}}
+  </div>
+</div>
+
+<div>
+<div class="marco">
+  <header><h2 class="frase">{{.Letra}}</h2>{{if .EsHoy}}<span class="dato">Hoy</span>{{end}}</header>
+  {{if .Eventos}}
+  <ul class="filas">
+    {{range .Eventos}}
+    <li>
+      <details class="fila">
+        <summary>
+          <span class="redondo" aria-hidden="true">{{inicial .Titulo}}</span>
+          <span class="cuerpo"><span class="nombre">{{.Titulo}}</span>
+            {{if or .Lugar .Largo}}<span class="meta">{{.Lugar}}{{if .Largo}}{{if .Lugar}} · {{end}}{{.Fechas}}{{end}}</span>{{end}}</span>
+          <span class="a-que-hora">{{.Cuando}}</span>
+        </summary>
+        <div class="dentro">
+          <form id="e{{.ID}}" method="post" action="/calendario/cambiar">
+            <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="vista" value="{{$d.Dia}}">
+            {{template "campos-evento" (evento . .ID $d)}}
+          </form>
+          <div class="botones">
+            <button class="fuerte" type="submit" form="e{{.ID}}">Guardar</button>
+            <button class="derecha" type="submit" form="e{{.ID}}" name="quitar" value="1" formnovalidate>Borrar</button>
+          </div>
+        </div>
+      </details>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}<p class="vacio">No hay nada este día.</p>{{end}}
+  {{if .NoLlega}}<p class="paginas tenue">El aparato tiene el calendario hasta el {{.Hasta}}.</p>{{end}}
+</div>
+
+<details class="marco"{{if not .Eventos}} open{{end}}>
+  <summary><h2>Añadir evento</h2></summary>
+  <form class="dentro" method="post" action="/calendario/crear">
+    {{template "campos-evento" (evento .Nuevo "n" .)}}
+    <p class="nota">Sin hora, dura todo el día.</p>
+    <button class="fuerte" type="submit">Añadir</button>
+  </form>
+</details>
+</div>
+</div>
+<script>
+// Al mover el comienzo, el final va detrás lo mismo que estaba; y la hora de fin, una hora después.
+document.querySelectorAll('form').forEach(function (f) {
+  var d = f.elements.dia, h = f.elements.hasta, i = f.elements.inicio, x = f.elements.fin;
+  if (!d || !h) return;
+  var era = d.value;
+  d.addEventListener('change', function () {
+    var a = Date.parse(era), b = Date.parse(d.value), c = Date.parse(h.value || era);
+    if (isNaN(b)) return;
+    if (!isNaN(a) && !isNaN(c)) h.value = new Date(c + b - a).toISOString().slice(0, 10);
+    era = d.value;
+  });
+  i.addEventListener('change', function () {
+    if (!i.value) { x.value = ''; return; }
+    var n = +i.value.slice(0, 2) + 1;
+    if (!x.value && n < 24) x.value = ('0' + n).slice(-2) + i.value.slice(2);
+  });
+});
+</script>
+{{template "pie" .}}

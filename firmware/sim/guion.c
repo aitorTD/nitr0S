@@ -4,7 +4,7 @@
 // acabará dentro.
 // El simulador es código de anfitrión, así que puede pedir POSIX; el núcleo
 // se queda en C11 estricto porque se compila tal cual para el aparato.
-#define _POSIX_C_SOURCE 199309L
+#define _DEFAULT_SOURCE  // timegm()
 
 #include <stdio.h>
 #include <string.h>
@@ -33,6 +33,14 @@ void almacen_poner(uint32_t id, const char *texto, uint8_t marca);
 // segundos Unix a una hora que se lee. «hoy»/«mañana» en vez de la fecha
 // cuando cae cerca, porque en una pantalla que se mira de pasada «18 dic» hace
 // pensar y «mañana» no.
+static int64_t ahora_s_local(void) { return (int64_t)time(NULL); }
+static int32_t desfase_local(int64_t s) {
+    time_t t = (time_t)s;
+    struct tm l;
+    if (!localtime_r(&t, &l)) return 0;
+    return (int32_t)(timegm(&l) - t);
+}
+
 static void formato_instante_local(int64_t t, char *buf, int cap) {
     time_t s = (time_t)t;
     struct tm cuando;
@@ -214,6 +222,40 @@ static void sembrar_horario(int64_t miercoles) {
     n0_almacen_fijar(&g_almacen, e, 70, 2, d, w);
 }
 
+// Un mes con de todo, con el formato de servidor/internal/calendario.
+static void sembrar_calendario(int64_t hoy) {
+    static const struct { int d, mas; uint16_t ini, fin; const char *que, *donde; } C[] = {
+        {-9, 0, 540, 600, "Dentista", ""},
+        {-2, 5, 0xFFFF, 0xFFFF, "Vacaciones Marta", ""},
+        {0, 0, 600, 690, "Examen de Estadística", "Aula magna"},
+        {0, 0, 1020, 0xFFFF, "Recoger el paquete", ""},
+        {0, 0, 1230, 1380, "Cena con la familia de Marta en el restaurante", "Casa Paco"},
+        {1, 0, 1080, 1140, "Peluquería", ""},
+        {4, 1, 1080, 720, "Viaje a Granada", "Estación de Atocha"},
+        {7, 0, 0xFFFF, 0xFFFF, "Cumpleaños de Aitana", ""},
+        {8, 0, 480, 540, "Uno", ""}, {8, 0, 540, 600, "Dos", ""}, {8, 0, 600, 660, "Tres", ""},
+        {8, 0, 660, 720, "Cuatro", ""}, {8, 0, 720, 780, "Cinco", ""}, {8, 0, 780, 840, "Seis", ""},
+        {8, 0, 840, 900, "Siete", ""},
+    };
+    static uint8_t b[2048];
+    const int64_t desde = hoy - 45, hasta = hoy + 300;
+    const uint8_t cab[5] = {1, (uint8_t)(desde >> 8), (uint8_t)desde, (uint8_t)(hasta >> 8), (uint8_t)hasta};
+    memcpy(b, cab, 5);
+    uint16_t w = 5;
+    for (size_t i = 0; i < sizeof(C) / sizeof(C[0]); i++) {
+        const int64_t d = hoy + C[i].d;
+        const size_t nt = strlen(C[i].que), nl = strlen(C[i].donde);
+        const uint8_t k[9] = {(uint8_t)(d >> 8), (uint8_t)d, (uint8_t)C[i].mas, (uint8_t)(C[i].ini >> 8),
+                              (uint8_t)C[i].ini, (uint8_t)(C[i].fin >> 8), (uint8_t)C[i].fin, (uint8_t)nt, (uint8_t)nl};
+        memcpy(b + w, k, 9);
+        memcpy(b + w + 9, C[i].que, nt);
+        memcpy(b + w + 9 + nt, C[i].donde, nl);
+        w = (uint16_t)(w + 9 + nt + nl);
+    }
+    n0_entidad_t e = n0_almacen_crear(&g_almacen, 80);
+    n0_almacen_fijar(&g_almacen, e, 80, 1, b, w);
+}
+
 static void sembrar_pomodoros(void) {
     n0_pomo_t *p = n0_pomo();
     static const uint8_t HECHOS[7] = {6, 8, 5, 7, 3, 0, 2};
@@ -280,6 +322,7 @@ int guion_ejecutar(const char *dir) {
             {"Sacar la basura", 1766086200},            // el mismo día, 21:30
             {"Entregar la práctica de Fisiología", 1766184000},
             {"Comprar el regalo", 0},                   // sin hora, y es válido
+            {"Tomar la pastilla", 1766044800},          // este se repite cada día
         };
         for (size_t i = 0; i < sizeof(RECS) / sizeof(RECS[0]); i++) {
             n0_entidad_t e = n0_almacen_crear(&g_almacen, 12);
@@ -289,6 +332,7 @@ int guion_ejecutar(const char *dir) {
                 int64_t t = RECS[i].cuando;
                 for (int k = 7; k >= 0; k--) { b[k] = (uint8_t)(t & 0xFF); t >>= 8; }
                 n0_almacen_fijar(&g_almacen, e, 12, 4, b, 8);
+                if (i == 4) n0_almacen_fijar(&g_almacen, e, 12, 5, "\x01", 1);
             }
         }
     }
@@ -364,10 +408,12 @@ int guion_ejecutar(const char *dir) {
     int64_t miercoles = (int64_t)time(NULL) / 86400 + 1;
     while (n0_dia_semana((int32_t)miercoles) != 3) miercoles++;
     sembrar_horario(miercoles);
+    sembrar_calendario(miercoles);
     // El simulador corre en un ordenador con reloj y con husos, así que SÍ
     // puede escribir la hora. El aparato todavía no, y por eso esto se instala
     // desde la plataforma y no vive dentro del almacén.
     n0_almacen_formato_instante(formato_instante_local);
+    n0_almacen_reloj(ahora_s_local, desfase_local);
     n0_fusion_ordenar(&g_almacen.fus);
 
     static n0_servicios_t sv;
@@ -514,6 +560,14 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "80-horario-vuelve"},
         {NULL, 0, 0, 0, 200 * 60, "81-horario-libre"},
         {NULL, 0, 0, 0, 480 * 60, "82-horario-acabado"},
+        {"calendario", 0, 0, 0, 0, "83-calendario-hoy"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "84-calendario-manana"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "85-calendario-viaje"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "86-calendario-viaje-vuelta"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "87-calendario-libre"},
+        {NULL, N0_ACT_IZQUIERDA, 4, 0, 0, "88-calendario-lleno"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "89-calendario-vuelve"},
+        {NULL, N0_ACT_SIGUIENTE, 5, 0, 0, "90-calendario-otro-mes"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 

@@ -55,6 +55,9 @@ func (c *Consola) panel(w http.ResponseWriter, r *http.Request) {
 		}
 		datos["Horario"], datos["NHorario"] = quedan[:min(len(quedan), 5)], len(quedan)
 	}
+	if es, err := c.calendario.Leer(); err == nil {
+		datos["Eventos"] = vistos(es, c.calendario.Hoy())
+	}
 	if res, err := repasos.Resumir(c.db, c.cfg.Now(), 0); err == nil {
 		datos["Tests"] = res
 	}

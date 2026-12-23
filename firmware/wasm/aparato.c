@@ -49,10 +49,12 @@ extern uint64_t js_ahora_us(void);
 // La hora de un recordatorio la escribe JavaScript, que tiene `Date` y el huso
 // del navegador. El núcleo no: sabe que el campo es un instante y nada más.
 extern void js_formato_instante(int64_t segundos, char *buf, int cap);
+extern int64_t js_ahora_s(void);
+extern int32_t js_desfase_s(int64_t segundos);
 
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO_MAX];
 static uint8_t g_log[32 * 1024];
-static uint8_t g_valores[16 * 1024];
+static uint8_t g_valores[64 * 1024];
 
 static n0_almacen_t AL;
 static n0_sinc_t SI;
@@ -298,6 +300,7 @@ __attribute__((export_name("arrancar"))) void arrancar(uint32_t device_id, int a
     n0_almacen_init(&AL, g_log, sizeof(g_log), device_id, dueno, g_valores, sizeof(g_valores));
     n0_almacen_activar(&AL);
     n0_almacen_formato_instante(js_formato_instante);
+    n0_almacen_reloj(js_ahora_s, js_desfase_s);
 
     SV = N0_SERVICIOS_ALMACEN;
     SV.bateria = sv_bateria;

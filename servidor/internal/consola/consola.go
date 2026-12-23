@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
+	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
@@ -96,15 +97,16 @@ type Config struct {
 }
 
 type Consola struct {
-	cfg       Config
-	db        *store.DB
-	tmpl      *template.Template
-	webDir    string
-	datasetID uint64
-	tiempoSrv *tiempo.Servicio
-	noticias  *noticias.Servicio
-	bancos    *bancos.Servicio
-	horario   *horario.Servicio
+	cfg        Config
+	db         *store.DB
+	tmpl       *template.Template
+	webDir     string
+	datasetID  uint64
+	tiempoSrv  *tiempo.Servicio
+	noticias   *noticias.Servicio
+	bancos     *bancos.Servicio
+	horario    *horario.Servicio
+	calendario *calendario.Servicio
 
 	mu     sync.Mutex
 	freno  *freno
@@ -118,6 +120,15 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	t, err := template.New("").Funcs(template.FuncMap{
 		"fecha": fecha,
 		"hace":  func(ts int64) string { return hace(cfg.Now(), time.Unix(ts, 0)) },
+		// Los campos de un evento son una plantilla con tres cosas: el evento, con qué se
+		// distinguen sus identificadores y la página.
+		"evento": func(e eventoVisto, k, d any) map[string]any { return map[string]any{"E": e, "K": k, "D": d} },
+		"inicial": func(s string) string {
+			for _, r := range s {
+				return string(r)
+			}
+			return ""
+		},
 		"cuenta": func(n int, uno, varios string) string {
 			if n == 1 {
 				return "1 " + uno
@@ -129,9 +140,10 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 		return nil, err
 	}
 	return &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
-		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		bancos:   bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		horario:  horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
+		noticias:   noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		bancos:     bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		horario:    horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		calendario: calendario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
 }
 
 func (c *Consola) Rutas(mux *http.ServeMux) {
@@ -147,6 +159,9 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /horario/crear", c.proteger(c.crearBloque))
 	mux.HandleFunc("POST /horario/cambiar", c.proteger(c.tocarBloque))
 	mux.HandleFunc("POST /horario/dia", c.proteger(c.diaHorarioA))
+	mux.HandleFunc("GET /calendario", c.proteger(c.verCalendario))
+	mux.HandleFunc("POST /calendario/crear", c.proteger(c.crearEvento))
+	mux.HandleFunc("POST /calendario/cambiar", c.proteger(c.cambiarEvento))
 	mux.HandleFunc("GET /noticias", c.proteger(c.verNoticias))
 	mux.HandleFunc("POST /noticias/crear", c.proteger(c.crearNoticia))
 	mux.HandleFunc("POST /noticias/editar", c.proteger(c.editarNoticia))
@@ -273,6 +288,7 @@ var titulos = map[string]string{
 	"bateria.html":    "Batería",
 	"ajustes.html":    "Ajustes",
 	"horario.html":    "Horario",
+	"calendario.html": "Calendario",
 	"noticias.html":   "Noticias",
 	"agentes.html":    "Agentes",
 }
@@ -286,7 +302,7 @@ type enlace struct {
 func navegacion(titulo string, choques int) []enlace {
 	n := []enlace{
 		{"/", "Inicio", false, 0}, {"/listas", "Compra", false, 0}, {"/recordatorios", "Recordatorios", false, 0},
-		{"/horario", "Horario", false, 0}, {"/noticias", "Noticias", false, 0}, {"/bancos", "Bancos", false, 0}, {"/resultados", "Resultados", false, 0},
+		{"/calendario", "Calendario", false, 0}, {"/horario", "Horario", false, 0}, {"/noticias", "Noticias", false, 0}, {"/bancos", "Bancos", false, 0}, {"/resultados", "Resultados", false, 0},
 		{"/bateria", "Batería", false, 0}, {"/conflictos", "Conflictos", false, choques}, {"/ajustes", "Ajustes", false, 0},
 	}
 	if titulo == "Agentes" {
@@ -312,6 +328,7 @@ type aviso struct {
 // deshacer es el formulario que devuelve las cosas a como estaban.
 type deshacer struct {
 	Ruta, ID, Hecho string
+	Cuando          int64 // la hora que tenía lo que se repite
 }
 
 func sesion(r *http.Request) string {

@@ -36,22 +36,25 @@ No es una maqueta: el de la izquierda lo pinta el mismo C que corre en el aparat
 Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se **describe**. Cada pantalla es un árbol de nodos —pantalla, lista, fila, barra, acción, estado vacío…— y hay **dos renderizadores** que lo convierten en píxeles: uno en C para la tinta electrónica y otro en HTML para el móvil y la consola.
 
 <p align="center">
+  <img src="capturas/aparato-calendario.png" width="235" alt="El calendario: el mes con un punto en los días que tienen algo, y lo de hoy debajo">
   <img src="capturas/aparato-horario.png" width="235" alt="El horario de hoy: qué toca ahora, qué viene después y el día hora a hora">
   <img src="capturas/aparato-compra.png" width="235" alt="Lista de la compra en el aparato">
-  <img src="capturas/aparato-tests.png" width="235" alt="Una pregunta de test, corregida al contestarla">
 </p>
 <p align="center">
+  <img src="capturas/aparato-tests.png" width="235" alt="Una pregunta de test, corregida al contestarla">
   <img src="capturas/aparato-libros.png" width="235" alt="Leyendo un libro EPUB">
   <img src="capturas/aparato-clima.png" width="235" alt="El tiempo: hoy, por horas y la semana">
-  <img src="capturas/aparato-pomodoro.png" width="235" alt="Pomodoro contando">
 </p>
 <p align="center">
+  <img src="capturas/aparato-pomodoro.png" width="235" alt="Pomodoro contando">
   <img src="capturas/aparato-bateria.png" width="235" alt="La batería de los últimos días y lo que queda">
+</p>
+<p align="center">
   <img src="capturas/aparato-vacia.png" width="235" alt="Estado vacío: dice qué falta y qué hacer">
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
 </p>
 
-Se sincroniza solo al enchufarlo y cada mañana a las siete, o cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.
+Se conecta solo a las redes que conoce: al llegar a casa se pone al día en menos de media hora sin tocar nada, y apaga la radio al acabar. También al enchufarlo, cada mañana a las siete y cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.
 
 Las dos últimas no son de relleno. Un **estado vacío** dice qué falta *y* qué hacer; una **pantalla de error** lleva código, frase en castellano y salida. Están en el mismo guion de capturas que las pantallas normales, porque son pantallas normales: se ven tanto como las otras y se cuidan igual.
 
@@ -66,10 +69,11 @@ El mismo núcleo en C, compilado a **WebAssembly** y pintado como HTML. No es un
 
 ### La consola
 
-Donde se escribe. Es la única parte con teclado, así que es la que crea artículos y recordatorios, lleva el horario, publica bancos de preguntas y da de alta a los escritores de fuera.
+Donde se escribe. Es la única parte con teclado, así que es la que crea artículos y recordatorios, lleva el calendario y el horario, publica bancos de preguntas y da de alta a los escritores de fuera.
 
 <p align="center">
   <img src="capturas/consola-compra.png" width="47%" alt="Lista de la compra en la consola web">
+  <img src="capturas/consola-calendario.png" width="47%" alt="El calendario en la consola">
   <img src="capturas/consola-horario.png" width="47%" alt="La semana en la consola, con lo que se repite y lo de cada día">
   <img src="capturas/consola-recordatorios.png" width="47%" alt="Recordatorios en la consola, uno de ellos escrito por un agente">
 </p>

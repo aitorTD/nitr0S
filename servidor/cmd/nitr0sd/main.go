@@ -29,6 +29,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/agente"
 	"github.com/aitorTD/nitr0S/servidor/internal/api"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
+	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/consola"
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
@@ -50,6 +51,7 @@ var esquemaV1 = merge.MapSchema{
 	40: merge.OwnerServer, // parte del tiempo: lo baja la Pi, el aparato no opina
 	60: merge.OwnerServer, // qué nitr0S hay para ponerse: solo se publica desde la Pi
 	70: merge.OwnerServer, // horario: se escribe en la Pi, el aparato lo enseña
+	80: merge.OwnerServer, // calendario: igual que el horario
 	50: merge.OwnerShared, // noticias: la edición la pone la Pi y las leídas el aparato, cada uno su campo
 }
 
@@ -199,9 +201,10 @@ func run(o opciones) error {
 		ServerID: o.serverID, Esquema: esquemaV1, Cada: 10 * time.Minute,
 	}).Bucle(ctx)
 
-	// El horario se publica al escribirlo; esto es para que los días vayan entrando y
-	// saliendo de la ventana que ve el aparato aunque nadie toque nada.
+	// El horario y el calendario se publican al escribirlos; esto es para que los días vayan
+	// entrando y saliendo de la ventana que ve el aparato aunque nadie toque nada.
 	go horario.Nuevo(h, esquemaV1, o.serverID, nil).Bucle(ctx)
+	go calendario.Nuevo(h, esquemaV1, o.serverID, nil).Bucle(ctx)
 
 	// EL SEGUNDO OÍDO, EL DE LA RED DE CASA.
 	//

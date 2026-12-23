@@ -42,6 +42,7 @@ const (
 	tipoBanco        = 20
 	tipoNoticias     = 50
 	tipoHorario      = 70
+	tipoCalendario   = 80
 )
 
 // Auditoria devuelve lo último que han escrito los agentes, lo más nuevo
@@ -100,10 +101,10 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 			Tipo:   uint16(tipo), Campo: uint16(field), Creo: opfmt.OpKind(kind) == opfmt.OpCreate,
 			Accion: accionDe(opfmt.OpKind(kind), uint16(tipo), uint16(field), valor),
 		}
-		// Solo lo que se lee: el campo 1 de un banco y de las noticias es un hash, y el del
-		// horario va en binario.
+		// Solo lo que se lee: el campo 1 de un banco y de las noticias es un hash, y el
+		// horario y el calendario van en binario.
 		if opfmt.OpKind(kind) == opfmt.OpSetField &&
-			(tipo == tipoBanco && field == 2 || tipo != tipoBanco && tipo != tipoNoticias && tipo != tipoHorario && field == 1) {
+			(tipo == tipoBanco && field == 2 || tipo != tipoBanco && tipo != tipoNoticias && tipo != tipoHorario && tipo != tipoCalendario && field == 1) {
 			ap.Valor = string(valor)
 		}
 		ap.Perdio, ap.GanoOtro = d.perdio(creador, seq, uint16(field), autor, valor)
@@ -159,6 +160,8 @@ func accionDe(kind opfmt.OpKind, tipo, field uint16, valor []byte) string {
 			return "cambió el horario de la semana"
 		}
 		return "cambió el horario de algún día"
+	case tipoCalendario:
+		return "cambió el calendario"
 	case tipoRecordatorio:
 		cosa = "el recordatorio"
 	case tipoBanco:
@@ -183,6 +186,10 @@ func accionDe(kind opfmt.OpKind, tipo, field uint16, valor []byte) string {
 		return "le quitó la hora"
 	case field == 4:
 		return "le puso hora"
+	case field == 5 && len(valor) > 0 && valor[0] != 0:
+		return "hizo que se repitiera"
+	case field == 5:
+		return "hizo que no se repitiera"
 	}
 	return "cambió algo"
 }

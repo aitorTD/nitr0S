@@ -28,7 +28,7 @@ const base = 'http://127.0.0.1:' + P;
   let esperadasN = 0;
   const faltan = await p.evaluate(async (u) => {
     const r = await WebAssembly.instantiate(await (await fetch(u)).arrayBuffer(),
-      { env: { js_ahora_us: () => 0n, js_formato_instante: () => {} } });
+      { env: { js_ahora_us: () => 0n, js_ahora_s: () => 0n, js_desfase_s: () => 0, js_formato_instante: () => {} } });
     const esperadas = ['arrancar','pintar','pulsar','abrir','ancho','alto','pantalla',
       'pantalla_bytes','registro','registro_n','entidades','entrada','entrada_cap',
       'recibir','cargar_registro','salida','secreto','credenciales','sinc_preparar',

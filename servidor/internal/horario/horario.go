@@ -14,7 +14,6 @@
 package horario
 
 import (
-	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -31,6 +30,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
+	"github.com/aitorTD/nitr0S/servidor/internal/unica"
 )
 
 // Los mismos números que firmware/nucleo/almacen.c.
@@ -450,65 +450,9 @@ func (h *Horario) vacio() bool {
 }
 
 func (s *Servicio) publicar(a Autor, h *Horario) error {
-	ops, err := s.db.Ops()
-	if err != nil {
-		return err
-	}
-	set := merge.New(s.esquema)
-	set.ApplyAll(ops)
-	var e *merge.Entity
-	for _, x := range set.Entities() {
-		if x.Type == Tipo && !x.Deleted() {
-			e = x
-			break
-		}
-	}
-	id := opfmt.EntityID{CreatorID: s.serverID}
-	if e == nil {
-		if h.vacio() {
-			return nil
-		}
-		if id.CreatorSeq, err = s.db.NextCreatorSeq(s.serverID); err != nil {
-			return err
-		}
-		if err := s.emitir(a, id, opfmt.OpCreate, 0, nil); err != nil {
-			return err
-		}
-	} else {
-		id = e.ID
-	}
-	for _, c := range []struct {
-		campo uint16
-		valor []byte
-	}{{CampoSemana, h.componerSemana()}, {CampoDias, h.componerDias(s.Hoy())}} {
-		if e != nil {
-			if v, ok := e.Field(c.campo); ok && bytes.Equal(v, c.valor) {
-				continue
-			}
-		}
-		if err := s.emitir(a, id, opfmt.OpSetField, c.campo, c.valor); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *Servicio) emitir(a Autor, e opfmt.EntityID, kind opfmt.OpKind, campo uint16, valor []byte) error {
-	lam, err := s.db.NextLamport(s.serverID)
-	if err != nil {
-		return err
-	}
-	op := opfmt.Op{
-		Schema: opfmt.SchemaVersion, Kind: kind, AuthorID: a.ID, AuthorKind: a.Tipo,
-		Lamport: lam, WallClock: s.ahora().Unix(), EntityType: Tipo, Entity: e, FieldID: campo, Value: valor,
-	}
-	if kind == opfmt.OpSetField {
-		if op.FieldVersion, err = s.db.NextFieldVersion(e, campo); err != nil {
-			return err
-		}
-	}
-	_, err = s.db.PutOps([]opfmt.Op{op})
-	return err
+	return unica.Publicador{DB: s.db, Esquema: s.esquema, ServerID: s.serverID, Ahora: s.ahora, Tipo: Tipo}.Publicar(
+		a.ID, a.Tipo, h.vacio(),
+		unica.Campo{ID: CampoSemana, Valor: h.componerSemana()}, unica.Campo{ID: CampoDias, Valor: h.componerDias(s.Hoy())})
 }
 
 // Los dos campos llevan el mismo formato, que lee firmware/nucleo/horario.c:

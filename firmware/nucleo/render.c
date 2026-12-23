@@ -83,6 +83,7 @@ int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo) {
 // La fuente del porcentaje de batería. Va aquí y no en la maqueta porque no es
 // una decisión de maqueta: la pila se lee de un vistazo o no sirve de nada.
 extern const n0_fuente_t n0_fuente_pila;
+extern const n0_fuente_t n0_fuente_mes, n0_fuente_mes_titulo;  // solo las usa el calendario
 
 static void visto(n0_lienzo_t *l, n0_rect_t c, uint8_t tinta);
 static int16_t base_en(const n0_fuente_t *f, int16_t cy);
@@ -786,7 +787,17 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         const int16_t RESPIRO = 12;
         const int16_t borde = (int16_t)(caja.x + caja.w - RESPIRO);
         const int16_t tx = (int16_t)(caja.x + sangria);
-        int16_t w_sec = (f->b && f->b[0]) ? n0_texto_ancho(fv, f->b) : 0;
+        // El dato puede traer dos renglones: la hora y cada cuánto se repite.
+        const char *dos = f->b ? strchr(f->b, '\n') : NULL;
+        char uno[48];
+        const char *dato = f->b;
+        if (dos) {
+            snprintf(uno, sizeof(uno), "%.*s", (int)(dos - f->b), f->b);
+            dato = uno;
+            dos++;
+        }
+        int16_t w_sec = (dato && dato[0]) ? n0_texto_ancho(fv, dato) : 0;
+        if (dos && n0_texto_ancho(fv, dos) > w_sec) w_sec = n0_texto_ancho(fv, dos);
         int16_t w_pri = n0_texto_ancho(fn, txt);
         int16_t hueco = (int16_t)(borde - tx);
         if (w_sec > 0) {
@@ -811,8 +822,16 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         }
         // El dato se apoya en la MISMA línea base que el nombre: centrar cada
         // tamaño por su lado los deja desalineados.
-        if (w_sec > 0)
+        if (dos) {
+            const char *r[2] = {dato, dos};
+            for (int k = 0; k < 2; k++) {
+                const int16_t aw = n0_texto_ancho(fv, r[k]);
+                n0_texto_pintar_ancho(l, fv, (int16_t)(borde - (aw < w_sec ? aw : w_sec)),
+                                      base_en(fv, (int16_t)(cy + (k ? 11 : -11))), r[k], w_sec, tinta);
+            }
+        } else if (w_sec > 0) {
             n0_texto_pintar_ancho(l, fv, (int16_t)(borde - w_sec), base, f->b, w_sec, tinta);
+        }
 
         if (idx == ln->sel) acuse_seleccion(l, m, caja);
         y = (int16_t)(y + m->alto_fila);
@@ -1008,7 +1027,21 @@ static void rotulo_celda(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t celda,
     for (int i = 0; nom[i]; i++)
         if (nom[i] == ' ' && n0_texto_ancho_n(f, nom, i) <= disp) corte = i;
     if (corte == 0) {
-        // Una sola palabra que no cabe: se recorta, que es lo único que queda.
+        // Una sola palabra que no cabe. Si es por poco, se aprietan las letras un punto.
+        int letras = 0;
+        for (int i = 0; nom[i]; i++) letras += (nom[i] & 0xC0) != 0x80;
+        if (aw - letras <= disp) {
+            int16_t x = (int16_t)(celda.x + (celda.w - (aw - letras)) / 2);
+            for (int i = 0; nom[i];) {
+                uint32_t cp = 0;
+                const int k = n0_utf8(nom + i, &cp);
+                n0_texto_pintar_n(l, f, x, (int16_t)(celda.y + celda.h - 9), nom + i, k, N0_TINTA);
+                x = (int16_t)(x + n0_texto_ancho_n(f, nom + i, k) - 1);
+                i += k;
+            }
+            return;
+        }
+        // Si no, se recorta, que es lo único que queda.
         n0_texto_pintar_ancho(l, f, (int16_t)(celda.x + 3),
                               (int16_t)(celda.y + celda.h - 9), nom, disp, N0_TINTA);
         return;
@@ -1258,6 +1291,12 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         }
         yd = (int16_t)(yd + ft->alto_linea);
         aw = n0_texto_ancho(fp, cielo);
+        // Si pisa el reloj se queda en lo de hace cuánto: el cielo ya lo dice el dibujo.
+        const char *edad = strstr(cielo, " · ");
+        if (edad && aw > w - n0_texto_ancho(fr, hora) - 12) {
+            cielo = edad + strlen(" · ");
+            aw = n0_texto_ancho(fp, cielo);
+        }
         n0_texto_pintar(l, fp, (int16_t)(x0 + w - aw), (int16_t)(yd + fp->ascenso), cielo, N0_TINTA);
         yd = (int16_t)(yd + fp->alto_linea);
         aw = n0_texto_ancho(fp, fecha);
@@ -1833,6 +1872,130 @@ static void semana(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, c
         char txt[96];
         n0_mayusculas(txt, (int)sizeof(txt), b[j]->a);
         n0_texto_pintar_ancho(l, fg, x, base_en(fg, cy), txt, (int16_t)(xi + wi - x), tinta);
+    }
+}
+
+// --- El calendario ---------------------------------------------------------------
+//
+// El mes arriba y lo del día elegido debajo, como el calendario del iPhone, que es lo que
+// pidió el autor (23-12-2026): sin cajas ni sombras, una raya fina entre semanas, el fin de
+// semana en gris, hoy en un círculo negro y un punto bajo los días que tienen algo.
+
+// Gris con lo que hay: se quita un punto de cada dos.
+static void agrisar(n0_lienzo_t *l, n0_rect_t r) {
+    for (int16_t y = r.y; y < r.y + r.h; y++)
+        for (int16_t x = (int16_t)(r.x + ((r.x + y) & 1)); x < r.x + r.w; x = (int16_t)(x + 2))
+            n0_punto(l, x, y, N0_PAPEL);
+}
+
+static void disco(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t tinta);
+static void redonda(n0_lienzo_t *l, n0_rect_t r, int16_t radio, uint8_t tinta);
+
+static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
+                       int16_t y0, int16_t alto) {
+    const n0_fuente_t *fp = f_valor(m), *fg = f_fuerte(m);
+    const n0_fuente_t *fc = &n0_fuente_mes, *ft = &n0_fuente_mes_titulo;
+    const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x);
+    enum { FILA = 60, RADIO = 18, CITA = 54 };
+    const int dias = (int)strlen(n->d);
+    #define COLUMNA(k) ((int16_t)(x0 + (int32_t)w * (k) / 7))
+
+    // «Diciembre 2026», el año en gris.
+    int16_t y = (int16_t)(y0 + 2), base = (int16_t)(y + ft->ascenso);
+    int16_t x = (int16_t)(x0 + 4);
+    x = (int16_t)(x + n0_texto_pintar(l, ft, x, base, n->a, N0_TINTA) + 12);
+    const int16_t aw = n0_texto_pintar(l, ft, x, base, n->b, N0_TINTA);
+    agrisar(l, (n0_rect_t){x, y, aw, ft->alto_linea});
+    y = (int16_t)(y + ft->alto_linea + 2);
+
+    static const char *const LETRAS[7] = {"L", "M", "X", "J", "V", "S", "D"};
+    for (int k = 0; k < 7; k++) {
+        const int16_t a = COLUMNA(k), b = COLUMNA(k + 1);
+        centrado(l, fp, a, (int16_t)(b - a), (int16_t)(y + fp->ascenso), LETRAS[k]);
+        if (k >= 5) agrisar(l, (n0_rect_t){a, y, (int16_t)(b - a), fp->alto_linea});
+    }
+    y = (int16_t)(y + fp->alto_linea + 4);
+
+    int16_t fila = 0;
+    for (int d = 1; d <= dias; d++) {
+        const int col = (n->pagina + d - 1) % 7;
+        fila = (int16_t)((n->pagina + d - 1) / 7);
+        const int16_t yf = (int16_t)(y + fila * FILA);
+        const int16_t a = COLUMNA(col), b = COLUMNA(col + 1), cx = (int16_t)((a + b) / 2);
+        const int16_t cy = (int16_t)(yf + 5 + RADIO);
+        // La raya de la semana, solo sobre los días que tiene.
+        if (d == 1 || col == 0) {
+            const int quedan = dias - d, cols = quedan < 6 - col ? quedan + 1 : 7 - col;
+            n0_hlinea(l, a, yf, (int16_t)(COLUMNA(col + cols) - a), N0_TINTA);
+        }
+        char t[4];
+        snprintf(t, sizeof(t), "%d", d % 100);
+        const bool hoy = d == n->modo, elegido = d == n->sel;
+        if (elegido) {
+            disco(l, cx, cy, RADIO + 3, N0_TINTA);
+            disco(l, cx, cy, RADIO + 1, N0_PAPEL);
+        }
+        if (hoy) disco(l, cx, cy, elegido ? RADIO - 1 : RADIO, N0_TINTA);
+        const int16_t tw = n0_texto_ancho(fc, t);
+        n0_texto_pintar(l, fc, (int16_t)(cx - tw / 2), (int16_t)(cy + n0_texto_subida(fc, "8") / 2), t, hoy ? N0_PAPEL : N0_TINTA);
+        if (col >= 5 && !hoy) agrisar(l, (n0_rect_t){(int16_t)(cx - 15), (int16_t)(cy - 14), 30, 28});
+        const int c = n->d[d - 1] - '0';
+        if (c > 0) {
+            const int16_t pw = (int16_t)(7 + 7 * (c > 3 ? 2 : c - 1));
+            redonda(l, (n0_rect_t){(int16_t)(cx - pw / 2), (int16_t)(yf + FILA - 11), pw, 7}, 3, N0_TINTA);
+        }
+    }
+    y = (int16_t)(y + (fila + 1) * FILA + 2);
+    regla(l, x0, y, w);
+    #undef COLUMNA
+
+    // Lo del día elegido.
+    y = (int16_t)(y + 10);
+    char dia[48];
+    n0_mayusculas(dia, (int)sizeof(dia), n->c ? n->c : "");
+    n0_texto_pintar(l, fp, (int16_t)(x0 + 4), (int16_t)(y + fp->ascenso), dia, N0_TINTA);
+    y = (int16_t)(y + fp->alto_linea + 6);
+    const int16_t fin = (int16_t)(y0 + alto - 6);
+    if (n->hijo < 0) {
+        n0_texto_pintar(l, m->f_cuerpo, (int16_t)(x0 + 4), base_en(m->f_cuerpo, (int16_t)(y + CITA / 2)),
+                        "Nada este día.", N0_TINTA);
+        return;
+    }
+    int faltan = n->paginas;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) faltan++;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano, faltan--, y = (int16_t)(y + CITA)) {
+        const n0_nodo_t *c = &v->nodos[i];
+        const int16_t cy = (int16_t)(y + CITA / 2);
+        // Un renglón se guarda para decir que hay más.
+        if (faltan > 1 && y + CITA + fp->alto_linea > fin) {
+            char t[24];
+            snprintf(t, sizeof(t), "Y %d MÁS", faltan);
+            n0_texto_pintar(l, fp, (int16_t)(x0 + 4), (int16_t)(y + fp->ascenso), t, N0_TINTA);
+            return;
+        }
+        // La inicial en un círculo, donde el iPhone pone el icono.
+        char ini[8] = "", may[8];
+        uint32_t cp = 0;
+        const int k = n0_utf8(c->a, &cp);
+        if (k > 0 && k < (int)sizeof(ini)) memcpy(ini, c->a, (size_t)k);
+        n0_mayusculas(may, (int)sizeof(may), ini);
+        const int16_t cx = (int16_t)(x0 + 20);
+        disco(l, cx, cy, 16, N0_TINTA);
+        n0_texto_pintar(l, fg, (int16_t)(cx - n0_texto_ancho(fg, may) / 2), base_en(fg, cy), may, N0_PAPEL);
+
+        const bool dos = c->d && c->d[0];
+        const int16_t w1 = n0_texto_ancho(fp, c->b), w2 = dos ? n0_texto_ancho(fp, c->d) : 0;
+        const int16_t hw = w1 > w2 ? w1 : w2, xd = (int16_t)(x0 + w - 4);
+        n0_texto_pintar(l, fp, (int16_t)(xd - w1), base_en(fp, (int16_t)(cy - (dos ? 11 : 0))), c->b, N0_TINTA);
+        if (dos) {
+            const int16_t yb = (int16_t)(cy + 11);
+            n0_texto_pintar(l, fp, (int16_t)(xd - w2), base_en(fp, yb), c->d, N0_TINTA);
+        }
+        const int16_t xt = (int16_t)(x0 + 46), libre = (int16_t)(xd - hw - 12 - xt);
+        const bool lugar = c->c && c->c[0];
+        n0_texto_pintar_ancho(l, fg, xt, base_en(fg, (int16_t)(cy - (lugar ? 11 : 0))), c->a, libre, N0_TINTA);
+        if (lugar) n0_texto_pintar_ancho(l, fp, xt, base_en(fp, (int16_t)(cy + 13)), c->c, libre, N0_TINTA);
+        if (v->nodos[i].hermano >= 0) n0_hlinea(l, xt, (int16_t)(y + CITA - 1), (int16_t)(xd - xt), N0_TINTA);
     }
 }
 
@@ -2472,7 +2635,7 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
     bool leer = false, tiene_lista = false;
     for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
         uint8_t t = v->nodos[i].tipo;
-        if (t == N0_NODO_TEXTO || t == N0_NODO_PREGUNTA) leer = true;
+        if (t == N0_NODO_TEXTO || t == N0_NODO_PREGUNTA || t == N0_NODO_CALENDARIO) leer = true;
         if (t == N0_NODO_LISTA) tiene_lista = true;
     }
     if (m->fondo && !leer) relieve(l, (int16_t)(y_cuerpo - 8), fin_cuerpo);
@@ -2561,6 +2724,9 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
                 break;
             case N0_NODO_SEMANA:
                 semana(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            case N0_NODO_CALENDARIO:
+                calendario(l, v, m, n, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_BATERIA:
                 bateria(l, v, m, n, y_cuerpo, alto_cuerpo);

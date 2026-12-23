@@ -1,3 +1,4 @@
+{{define "repetir"}}<option value="">No se repite</option><option value="diario"{{if eq . "diario"}} selected{{end}}>Cada día</option><option value="semanal"{{if eq . "semanal"}} selected{{end}}>Cada semana</option><option value="mensual"{{if eq . "mensual"}} selected{{end}}>Cada mes</option>{{end}}
 {{template "cabeza" .}}
 {{$d := .}}
 <div class="marco">
@@ -9,7 +10,8 @@
   <form class="anadir{{if .L.ConHora}} con-hora{{end}}" method="post" action="{{.L.Ruta}}/crear">
     <input name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done"
            placeholder="{{.L.Nuevo}}" aria-label="{{.L.Nuevo}}"{{if .Seguir}} autofocus{{end}}>
-    {{if .L.ConHora}}<div class="cuando"><label for="cuando">Cuándo (opcional)</label><input id="cuando" type="datetime-local" name="cuando"></div>{{end}}
+    {{if .L.ConHora}}<div class="cuando"><label for="cuando">Cuándo (opcional)</label><input id="cuando" type="datetime-local" name="cuando"></div>
+    <div class="cuando repite"><label for="repetir">Se repite</label><select id="repetir" name="repetir" aria-label="Se repite">{{template "repetir" ""}}</select></div>{{end}}
     <button class="fuerte" type="submit">Añadir</button>
   </form>
 
@@ -44,7 +46,7 @@
           <span class="cuerpo">
             <span class="nombre">{{.Texto}}</span>
             {{if or .Hora .DeAgente (and (not .Entregado) $d.MarcarEntrega)}}
-            <span class="meta">{{if .Hora}}{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{end}}{{if .DeAgente}}{{if .Hora}} · {{end}}de un agente{{end}}{{if and (not .Entregado) $d.MarcarEntrega}}{{if or .Hora .DeAgente}} · {{end}}sin entregar{{end}}</span>
+            <span class="meta">{{if .Hora}}{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{if .Cada}} · {{.Cada}}{{end}}{{end}}{{if .DeAgente}}{{if .Hora}} · {{end}}de un agente{{end}}{{if and (not .Entregado) $d.MarcarEntrega}}{{if or .Hora .DeAgente}} · {{end}}sin entregar{{end}}</span>
             {{end}}
           </span>
         </summary>
@@ -60,6 +62,10 @@
             <div class="campo cuando">
               <label for="h{{.Clave}}">Cuándo</label>
               <input id="h{{.Clave}}" type="datetime-local" name="cuando" value="{{.CampoHora}}">
+            </div>
+            <div class="campo cuando">
+              <label for="r{{.Clave}}">Se repite</label>
+              <select id="r{{.Clave}}" name="repetir">{{template "repetir" .Repite}}</select>
             </div>
             {{end}}
           </form>

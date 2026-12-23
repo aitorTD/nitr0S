@@ -28,7 +28,7 @@
 #define DS_RECORDATORIOS 1002u
 #define MAX_VISIBLES 24
 #define MAX_TEXTO 48
-#define MAX_CUANDO 20
+#define MAX_CUANDO 40  // «mañana 09:00 · cada semana»
 
 typedef struct {
     int16_t sel;
@@ -73,6 +73,9 @@ static n0_err_t releer(n0_ctx_t *c) {
         n0_id_t id = {0, 0};
         uint8_t m = 0;
         if (c->sv->lista_siguiente(c, it, &t, &cuando, &id, &m) != N0_OK) break;
+        // Lo que se repite no se queda hecho, pasa a la vez siguiente. En su margen se
+        // enseña marcado igual, y con la hora nueva.
+        if (e->comp.hay_margen && n0_completar_misma(e->comp.margen, id)) m = N0_MARCA_HECHO;
         // Se recorre todo y se filtra: lo que no sale aquí sale en la otra
         // lista, y hay que contarlo para poder decir cuánto hay allí.
         e->total++;

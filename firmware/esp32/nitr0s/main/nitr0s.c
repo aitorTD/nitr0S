@@ -413,13 +413,13 @@ static RTC_DATA_ATTR n0_agenda_t g_agenda;
 typedef enum {
     SINC_A_MANO,      // los dos botones, o la fila de Ajustes
     SINC_AL_ENCENDER, // detrás de la portada
-    SINC_SOLA,        // el cargador o la mañana: sin cartel, solo el icono
+    SINC_SOLA,        // la agenda: sin cartel, solo el icono
 } motivo_t;
 
 // Un ciclo entero: enciende la radio, sincroniza, la apaga. SIEMPRE la apaga,
 // también cuando falla. El cerrojo lleva nombre y caducidad, que es lo que
 // impide que un fallo de red deje el aparato despierto para siempre.
-static bool ciclo_de_sincronizacion(motivo_t motivo) {
+static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
     // EL INTERRUPTOR DE WIFI, lo primero y antes del árbitro. Se mira aquí y
     // no dentro de red_encender() para no contarlo como un fallo de red: un
     // fallo hace que el árbitro espacie el reintento siguiente, y esto no es
@@ -427,11 +427,11 @@ static bool ciclo_de_sincronizacion(motivo_t motivo) {
     // dejaría al aparato esperando cada vez más tiempo para no hacer nada.
     if (!ajustes_wifi_permitido()) {
         ESP_LOGW(ETQ, "el wifi está apagado en Ajustes: no se sincroniza");
-        return false;
+        return N0_INTENTO_FALLO;
     }
     if (!n0_arbitro_bateria_da(&S.arb)) {
         ESP_LOGW(ETQ, "poca batería: no se enciende la radio");
-        return false;
+        return N0_INTENTO_FALLO;
     }
     int cer = n0_cerrojo_pedir(&S.arb, "sinc", 20000);
     bool ok = false;
@@ -532,15 +532,23 @@ static bool ciclo_de_sincronizacion(motivo_t motivo) {
     aviso_sincronizando(false);
     n0_cerrojo_soltar(&S.arb, cer);
     // «No estoy en casa» no es un fallo, y dejarlo a medias por una tecla tampoco.
-    if (ok || (red_habia() && !(prisa && prisa()))) n0_arbitro_sinc_resultado(&S.arb, ok);
-    return ok;
+    const n0_intento_t como = ok ? N0_INTENTO_BIEN
+                              : prisa && prisa() ? N0_INTENTO_CORTADO
+                              : red_habia() ? N0_INTENTO_FALLO : N0_INTENTO_SIN_RED;
+    if (como == N0_INTENTO_BIEN || como == N0_INTENTO_FALLO) n0_arbitro_sinc_resultado(&S.arb, ok);
+    return como;
 }
 
 static bool sincronizar_ahora(motivo_t motivo) {
-    bool ok = ciclo_de_sincronizacion(motivo);
-    int64_t s = reloj_ahora_s();
-    n0_agenda_hecho(&g_agenda, s, reloj_desfase_s(s));
-    return ok;
+    const n0_intento_t como = ciclo_de_sincronizacion(motivo);
+    n0_agenda_hecho(&g_agenda, reloj_ahora_s(), como);
+    return como == N0_INTENTO_BIEN;
+}
+
+static n0_agenda_ahora_t para_la_agenda(void) {
+    const int64_t s = reloj_ahora_s();
+    return (n0_agenda_ahora_t){s, reloj_desfase_s(s), sueno_contabilidad()->ultima_sinc_s,
+                               S.sinc.enviado_bytes < S.al->n};
 }
 
 static RTC_DATA_ATTR n0_autonomia_t g_autonomia;
@@ -598,16 +606,16 @@ static void bateria_vuelta(void) {
              m.cable || m.cargando ? ", con cable" : "", n0_autonomia_horas(&g_autonomia));
 }
 
-// ¿Se acaba de enchufar, o ya es por la mañana? Entonces, ahora. Se llama solo cuando el
-// aparato está quieto. Devuelve si se ha hecho algo, haya salido bien o mal.
+// ¿Se acaba de enchufar, o hace ya un rato de la última? Entonces, ahora: busca las redes
+// guardadas y, si hay alguna, entra y sincroniza (ver agenda.h). Se llama solo cuando el
+// aparato está quieto. Devuelve si ha sincronizado.
 static bool sincronizar_si_toca(void) {
     static int64_t mirado;
     int64_t t = esp_timer_get_time();
     if (mirado && t - mirado < 5 * 1000 * 1000) return false;
     mirado = t;
-    if (!S.hay_red) return false;
-    int64_t s = reloj_ahora_s();
-    if (n0_pomo_contando(n0_pomo(), s)) return false;
+    if (!S.hay_red || !ajustes_wifi_permitido()) return false;
+    if (n0_pomo_contando(n0_pomo(), reloj_ahora_s())) return false;
     energia_t e;
     if (energia_leer(&e)) {
         S.arb.bateria_pct = e.pct;
@@ -616,12 +624,17 @@ static bool sincronizar_si_toca(void) {
         // Enchufado casi vacío: se espera a que suba y no se pierde el turno.
         if (e.cargando && !n0_arbitro_bateria_da(&S.arb)) return false;
     }
-    if (!n0_agenda_toca(&g_agenda, s, reloj_desfase_s(s), sueno_contabilidad()->ultima_sinc_s))
+    const n0_agenda_ahora_t h = para_la_agenda();
+    if (!n0_agenda_toca(&g_agenda, &h)) return false;
+    // Con poca batería ni se busca, y se vuelve a mirar cuando toque otra vez.
+    if (!n0_arbitro_bateria_da(&S.arb)) {
+        n0_agenda_hecho(&g_agenda, h.ahora_s, N0_INTENTO_FALLO);
         return false;
-    ESP_LOGI(ETQ, "sincronizo solo: %s", g_agenda.por_carga ? "se ha enchufado" : "la de la mañana");
-    sincronizar_ahora(SINC_SOLA);
+    }
+    ESP_LOGI(ETQ, "busco red yo solo: %s", g_agenda.por_carga ? "se ha enchufado" : "ya toca");
+    const bool ok = sincronizar_ahora(SINC_SOLA);
     n0_arbitro_actividad(&S.arb);
-    return true;
+    return ok;
 }
 
 // TOPE de rápidos seguidos antes de limpiar a la fuerza. Era 8 y se sube a 24
@@ -1694,11 +1707,13 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
 
 // --- Arranque ----------------------------------------------------------------
 
-// Segundos hasta la sincronización de la mañana, o -1.
+// Segundos hasta la próxima vez que toca buscar red, o -1.
 static int64_t faltan_s(void) {
     if (!S.hay_red || !ajustes_wifi_permitido()) return -1;
-    int64_t s = reloj_ahora_s();
-    return n0_agenda_faltan_s(&g_agenda, s, reloj_desfase_s(s), sueno_contabilidad()->ultima_sinc_s);
+    const n0_agenda_ahora_t h = para_la_agenda();
+    const int64_t f = n0_agenda_faltan_s(&g_agenda, &h);
+    // Cinco minutos como poco: lo que no se ha podido hacer despierto no va a poder ahora.
+    return f >= 0 && f < 300 ? 300 : f;
 }
 
 static RTC_DATA_ATTR uint8_t g_faro_clave[FARO_CLAVE];
@@ -1922,6 +1937,7 @@ void app_main(void) {
     }
     n0_almacen_activar(S.al);
     n0_almacen_formato_instante(reloj_formato_instante);
+    n0_almacen_reloj(reloj_ahora_s, reloj_desfase_s);
 
     // 3b. Y lo que bajó del servidor, de SU región.
     //
@@ -2141,6 +2157,7 @@ void app_main(void) {
     // portada, sin red conocida se sabe en dos o tres segundos, y una tecla lo corta.
     //
     // Solo al encender. Al despertar con una tecla se quiere la pantalla ya.
+    bool nada_nuevo = false;
     const bool solo_de_paso = causa == N0_DESPERTAR_TEMPORIZADOR || causa == N0_DESPERTAR_CARGA;
     if (causa == N0_DESPERTAR_ARRANQUE) {
         n0_agenda_carga(&g_agenda, gpio_get_level(PATA_CARGA) != 0);
@@ -2153,7 +2170,7 @@ void app_main(void) {
         }
     } else if (solo_de_paso) {
         if (causa == N0_DESPERTAR_CARGA) sueno_carga_resultado(gpio_get_level(PATA_CARGA) != 0);
-        sincronizar_si_toca();
+        nada_nuevo = !sincronizar_si_toca() && causa == N0_DESPERTAR_TEMPORIZADOR;
         // El árbitro duerme ligero tras una carga, y aquí ya no hay nada que esperar.
         n0_arbitro_despertar(&S.arb, N0_DESPERTAR_TEMPORIZADOR);
     }
@@ -2184,9 +2201,11 @@ void app_main(void) {
     // antes de la tecla y, 600 ms después, la de después. Dos barridos para
     // enseñar un paso. Entregándola aquí, lo primero que aparece en el cristal
     // ya es el resultado de lo que la persona pulsó.
+    bool con_tecla = false;
     {
         n0_evento_t evd;
         while (botones_siguiente(&evd)) {
+            con_tecla = true;
             n0_arbitro_actividad(&S.arb);
             n0_err_t ed = n0_evento(&S.lanz, &evd);
             if (ed != N0_OK)
@@ -2194,11 +2213,14 @@ void app_main(void) {
                          n0_err_codigo(ed));
         }
     }
-    pintar(primero);
+    // Despertó solo a buscar red y no la había: la pantalla se queda como estaba. Un
+    // barrido cada media hora para cambiar el minuto no lo quiere nadie.
+    nada_nuevo = nada_nuevo && !con_tecla;
+    if (!nada_nuevo) pintar(primero);
 
     // Los libros y sus portadas, a la memoria, con la pantalla ya puesta: así la
     // estantería se abre sin esperar a la tarjeta.
-    if (tarjeta_montada()) libroteca_calentar();
+    if (!nada_nuevo && tarjeta_montada()) libroteca_calentar();
 
     // --- El bucle ------------------------------------------------------------
     // Por qué minuto iba el reloj la última vez que se pintó. -1 es «todavía
@@ -2210,7 +2232,7 @@ void app_main(void) {
     // despierta el aparato no pedía ninguno, así que pintaba y se volvía a dormir
     // en el acto. Cada pulsación siguiente pagaba otro arranque entero.
     // Salvo que se haya despertado solo: entonces no hay nadie mirando.
-    bool sin_nadie = solo_de_paso && !botones_en_cola();
+    bool sin_nadie = solo_de_paso && !con_tecla && !botones_en_cola();
     int cer_entrada = sin_nadie ? -1 : n0_cerrojo_pedir(&S.arb, "entrada", ENTRADA_CERROJO_MS);
     for (;;) {
         // Los botones ya NO se muestrean desde aquí. Lo hace su propio
@@ -2491,7 +2513,7 @@ void app_main(void) {
         bateria_vuelta();
         repasos_vaciar();
 
-        // YA NADIE LO ESTÁ USANDO: si se acaba de enchufar, o es por la mañana, ahora.
+        // YA NADIE LO ESTÁ USANDO: si toca buscar red, ahora.
         if (!g_escribiendo && sincronizar_si_toca()) avisar_de_datos();
 
         // CON EL CABLE PUESTO NO SE DUERME.

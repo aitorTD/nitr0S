@@ -203,6 +203,7 @@ summary:focus-visible { outline-offset: -2px; }
 .anadir .cuando { flex: 0 0 auto; min-width: 0; }
 .anadir .cuando label { display: none; }
 .cuando input { width: auto; min-width: 220px; }
+.anadir .repite { flex: 0 0 160px; }
 
 .pestanas { display: flex; border-bottom: 2px solid var(--tinta); overflow-x: auto; }
 .pestanas a { flex: 1 1 0; padding: 11px 8px; text-align: center; text-decoration: none; font-size: 14px;
@@ -245,7 +246,7 @@ body.entrar main { flex: 0 1 auto; max-width: 420px; margin: auto; }
 @media (max-width: 1360px) { .barra nav a { padding: 7px 6px; font-size: 13.5px; } }
 
 /* --- Pantallas estrechas ---------------------------------------------------- */
-@media (max-width: 1279px) {
+@media (max-width: 1299px) {
   .js #abrir { display: inline-flex; }
   .js .plegable { display: none; }
   .js .barra.abierta .plegable { display: block; position: absolute; left: 0; right: 0; top: 100%;
@@ -275,6 +276,7 @@ body.entrar main { flex: 0 1 auto; max-width: 420px; margin: auto; }
   .anadir.con-hora input[name=texto] { flex-basis: 100%; }
   .cuando input { width: 100%; }
   .anadir .cuando { flex: 1 1 0; }
+  .anadir.con-hora .cuando:not(.repite) { flex-basis: 100%; }
   .anadir .cuando input { min-width: 0; }
   thead { display: none; }
   table, tbody, tr, td { display: block; }
@@ -326,6 +328,7 @@ body.entrar main { flex: 0 1 auto; max-width: 420px; margin: auto; }
   <form method="post" action="{{.Ruta}}">
     <input type="hidden" name="id" value="{{.ID}}">
     {{if .Hecho}}<input type="hidden" name="hecho" value="{{.Hecho}}">{{end}}
+    {{if .Cuando}}<input type="hidden" name="cuando" value="{{.Cuando}}">{{end}}
     <button type="submit">Deshacer</button>
   </form>
   {{end}}
