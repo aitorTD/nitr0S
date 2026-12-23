@@ -66,7 +66,8 @@ typedef struct {
     // La pantalla de inicio es del LANZADOR, no una app. Con la pila vacía es
     // lo que se pinta y lo que recibe los eventos, así que «atrás» desde una
     // app lleva a un sitio con sentido en vez de a una pantalla de error.
-    int16_t sel_inicio;
+    int16_t sel_inicio;  // el SITIO en la rejilla, no el número de la app
+    int16_t elegida;     // la que se abrió desde ahí, o -1: al volver, el cursor va con ella
     bool error_pendiente;  // se enseña una vez y se descarta al pulsar
     uint64_t (*ahora_us)(void);
     // Tiempo que se ha ido en esperar a la tarjeta. No es de la app, así que no
@@ -109,6 +110,18 @@ void n0_desenrollar(n0_lanzador_t *l);
 void n0_pintar(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m);
 
 int n0_activa(const n0_lanzador_t *l);  // índice de app activa, -1 si ninguna
+
+// EL ORDEN DE LAS APPS, en un número. De cada app, cuántas de las que ya estaban antes que
+// ella en el registro van detrás; todo junto en base factorial. Así cero es el orden de
+// fábrica, cualquier número es un orden válido, y una app que venga con una versión nueva
+// sale la última sin tocar lo que se eligió. Doce caben en 31 bits.
+_Static_assert(N0_MAX_APPS <= 12, "el orden de más de doce apps no cabe en el número");
+void n0_orden_leer(uint32_t v, int n, uint8_t out[N0_MAX_APPS]);
+uint32_t n0_orden_escribir(const uint8_t *orden, int n);
+// Ajustes no se puede esconder: es donde se vuelven a enseñar las demás.
+bool n0_app_ocultable(const n0_app_t *a);
+// Moverse por una rejilla de `n` celdas con las cuatro direcciones.
+int16_t n0_rejilla_mover(int16_t sel, int16_t n, uint8_t accion, int16_t paso);
 
 // El último árbol que se pintó, sea de una app o de la pantalla de inicio.
 // Lo usa el táctil para saber dónde están las acciones: las zonas las dice el

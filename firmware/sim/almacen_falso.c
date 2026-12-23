@@ -124,7 +124,7 @@ static n0_err_t bateria(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
     return N0_OK;
 }
 
-int g_gustos_falsos[N0_GUSTO__N] = {0, 1, 0};  // con ellos pinta el guion
+int g_gustos_falsos[N0_GUSTO__N] = {[N0_GUSTO_INICIO] = 1};  // con ellos pinta el guion
 static int gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
     if (poner >= 0) g_gustos_falsos[cual] = poner;

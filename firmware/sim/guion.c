@@ -518,6 +518,16 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28e-widgets"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
+        // Las apps: Libros se esconde y el Calendario se lleva arriba.
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28f-apps"},
+        {NULL, N0_ACT_SIGUIENTE, 2, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "28g-apps-oculta"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ANTERIOR, 1, 0, 0, "28h-apps-mover"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "28i-pantalla"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
         // El wifi, que es la primera.
         //
@@ -644,6 +654,7 @@ int guion_ejecutar(const char *dir, int tema) {
     static const int INICIOS[] = {0, 1, 2, 3, 4, 5, 0x32, 0x54, 0x21},
                      APAGADOS[] = {1, 2, 3, 4, 5, 0x31, 0x54, 0x321, 0x542};
     while (n0_activa(&l) >= 0) n0_cerrar(&l);
+    g_gustos_falsos[N0_GUSTO_ORDEN] = g_gustos_falsos[N0_GUSTO_OCULTAS] = 0;
     g_adelanto = miercoles * 86400 + 680 * 60 - (int64_t)time(NULL);
     for (size_t k = 0; k < sizeof(INICIOS) / sizeof(INICIOS[0]); k++) {
         g_gustos_falsos[N0_GUSTO_INICIO] = INICIOS[k];

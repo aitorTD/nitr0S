@@ -1,8 +1,9 @@
 #include "registro.h"
 
 // Las ocho del diseño, en el orden del diseño, y las que han venido después: la rejilla se lee de izquierda
-// a derecha y de arriba abajo, así que el orden de esta tabla ES la posición
-// de cada icono en la pantalla principal.
+// a derecha y de arriba abajo, así que el orden de esta tabla es la posición de fábrica de
+// cada icono en la pantalla principal. Lo que se elige en Ajustes se guarda por el NÚMERO de
+// esta tabla: una app nueva va al final, y ninguna cambia de número.
 //
 //   Test         Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
@@ -90,6 +91,7 @@ static entrada_t tabla(int i) {
 #define N_APPS 10
 
 int n0_apps_n(void) { return N_APPS; }
+const n0_app_t *n0_apps_app(int i) { return tabla(i).app; }
 
 int n0_registrar_apps(n0_lanzador_t *l) {
     int cargadas = 0;

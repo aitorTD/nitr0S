@@ -50,6 +50,21 @@ mañana cuando hoy ya no queda nada.
 Cada uno es un `n0_trozo_t` de `nucleo/trozos.c`: título, cuenta y filas. El renderizador
 no sabe cuál pinta, así que añadir otro es escribir de dónde salen sus filas.
 
+## El orden de las apps
+
+En *Ajustes › Pantalla › Aplicaciones del inicio*, desde la 0.9.14, sobre la misma rejilla:
+OK coge una, las cuatro direcciones se la llevan —las de en medio se corren— y OK la suelta.
+Atrás la deja donde estaba. Mantener OK la esconde o la vuelve a enseñar. **Ajustes no se
+puede esconder**: es donde se vuelven a enseñar las demás. Una app escondida sigue
+funcionando; el fin de un Pomodoro sale igual.
+
+Se guardan dos números en el aparato, `orden` y `ocultas`. El orden va en base factorial
+(`n0_orden_leer`): cero es el de fábrica, cualquier número es un orden válido y una app nueva
+sale la última sin tocar lo elegido. Las apps se nombran por su puesto en
+`apps/registro.c`, así que **ninguna puede cambiar de número**: las nuevas, al final.
+
+Al cerrar una app, el cursor vuelve a ella esté donde esté.
+
 ## La pasada de diseño del 16-12-2026
 
 El autor dio cuatro pegas el 16-12-2026: que no se parecía a la maqueta, que

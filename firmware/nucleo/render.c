@@ -1410,6 +1410,8 @@ static void bloque_centrado(n0_lienzo_t *l, const n0_maqueta_t *m, int16_t y0, i
 #define TAB_CELDA_HUECO 10
 #define TAB_AIRE_PIE 10
 
+static int16_t rejilla_alto(const n0_vista_t *v, const n0_nodo_t *n, const n0_fuente_t *f);
+
 // Dónde empieza la rejilla de apps: PEGADA AL PIE, no centrada en lo que
 // sobra. Lo que sobra es para los recordatorios, y así además las apps no se
 // mueven de sitio cuando entra o sale uno.
@@ -1417,12 +1419,7 @@ static int16_t rejilla_y(const n0_vista_t *v, const n0_nodo_t *t, const n0_fuent
                          int16_t y_regla_pie) {
     for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
         if (v->nodos[i].tipo != N0_NODO_REJILLA) continue;
-        int celdas = 0;
-        for (int16_t c = v->nodos[i].hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
-        int filas = (celdas + N0_REJILLA_COLS - 1) / N0_REJILLA_COLS;
-        int alto = f->alto_linea + 2 + GRUESO + 8 + filas * TAB_CELDA_ALTO +
-                   (filas > 0 ? filas - 1 : 0) * TAB_CELDA_HUECO;
-        return (int16_t)(y_regla_pie - TAB_AIRE_PIE - alto);
+        return (int16_t)(y_regla_pie - TAB_AIRE_PIE - rejilla_alto(v, &v->nodos[i], f));
     }
     return y_regla_pie;
 }
@@ -1957,6 +1954,72 @@ static void celda_suelta(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t c, cons
     rotulo_celda(l, f, c, nom);
 }
 
+// Lo que mide la rejilla con su rótulo.
+static int16_t rejilla_alto(const n0_vista_t *v, const n0_nodo_t *n, const n0_fuente_t *f) {
+    int celdas = 0;
+    for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
+    const int filas = (celdas + N0_REJILLA_COLS - 1) / N0_REJILLA_COLS;
+    return (int16_t)(f->alto_linea + 2 + GRUESO + 8 + filas * TAB_CELDA_ALTO + (filas > 0 ? filas - 1 : 0) * TAB_CELDA_HUECO);
+}
+
+// La rejilla de apps, de `y` a `fin`. Cuatro columnas; la enfocada invierte. La pintan el
+// inicio y la pantalla que las ordena, que por eso es lo que se va a ver.
+static void rejilla(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y, int16_t fin) {
+    const n0_fuente_t *fp = f_valor(m);
+    const int16_t x0 = TAB_MARGEN, w = (int16_t)(l->ancho - 2 * TAB_MARGEN);
+    const int16_t cols = N0_REJILLA_COLS, hueco = TAB_CELDA_HUECO;
+    const int16_t lado = (int16_t)((w - (cols - 1) * hueco) / cols);
+    const bool sueltas = suave() || m->cajas == N0_CAJA_BISEL, ventana = m->cabeza == N0_CABEZA_BARRA;
+    if (ventana)
+        tarjeta(l, (n0_rect_t){(int16_t)(x0 - 6), (int16_t)(y - 7), (int16_t)(w + 12), (int16_t)(fin - y + 3)}, false);
+    y = ventana ? rotulo(l, fp, (int16_t)(x0 - 2), y, (int16_t)(w + 3), n->a, n->b) : rotulo(l, fp, x0, y, w, n->a, n->b);
+    if (m->cajas == N0_CAJA_CHAPA) {
+        // Las apps de una fila comparten órbita.
+        int celdas = 0;
+        for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
+        for (int f = 0; f * cols < celdas; f++) {
+            const int16_t yo = (int16_t)(y + 8 + f * (TAB_CELDA_ALTO + hueco));
+            n0_rect_lleno(l, (n0_rect_t){0, (int16_t)(yo - 2), l->ancho, TAB_CELDA_ALTO}, N0_PAPEL);
+            for (int32_t x = 0; x < l->ancho; x += 6)
+                n0_punto(l, (int16_t)x, (int16_t)(yo + 25 + (x - l->ancho / 2) * (x - l->ancho / 2) / 5200), N0_TINTA);
+        }
+    }
+    y = (int16_t)(y + 8);
+    int16_t k = 0;
+    for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano, k++) {
+        const n0_nodo_t *cel = &v->nodos[c];
+        const int16_t col = (int16_t)(k % cols), fil = (int16_t)(k / cols);
+        const n0_rect_t celda = {(int16_t)(x0 + col * (lado + hueco)), (int16_t)(y + fil * (TAB_CELDA_ALTO + hueco)),
+                                 (int16_t)(lado - SOMBRA), (int16_t)(TAB_CELDA_ALTO - SOMBRA)};
+        if (sueltas) {
+            celda_suelta(l, fp, celda, cel, k == n->sel);
+        } else {
+            tarjeta(l, celda, false);
+            // Icono arriba, rótulo abajo, como en la maqueta.
+            const int16_t lado_ico = TAB_CELDA_ICONO;
+            n0_icono(l, cel->d, (n0_rect_t){(int16_t)(celda.x + (lado - lado_ico) / 2), (int16_t)(celda.y + 9), lado_ico, lado_ico},
+                     N0_TINTA);
+            rotulo_celda(l, fp, celda, cel->a ? cel->a : "");
+            // La celda enfocada invierte ELLA SOLA, no la pantalla entera: es
+            // la región más pequeña que acusa la pulsación (brief §12.1) y en
+            // el panel real es la diferencia entre un barrido y un parpadeo.
+            // Por dentro del borde: invertir también el borde dejaba un filete
+            // blanco suelto entre la celda y su sombra.
+            if (k == n->sel) invertir_tarjeta(l, celda, celda.h);
+        }
+        if (cel->marca == N0_MARCA_PENDIENTE)
+            for (int16_t yy = (int16_t)(celda.y + 3); yy < celda.y + celda.h - 25; yy++)
+                for (int16_t xx = (int16_t)(celda.x + 3); xx < celda.x + celda.w - 3; xx++)
+                    if ((xx + yy) & 1) n0_punto(l, xx, yy, N0_PAPEL);
+        if (n->modo && k == n->sel) {
+            // Cogida: se puede llevar a los lados.
+            const int16_t cy = (int16_t)(celda.y + 31);
+            triangulo(l, (int16_t)(celda.x - 2 - TRIANGULO_ANCHO), cy, -1);
+            triangulo(l, (int16_t)(celda.x + celda.w + SOMBRA + 1), cy, 1);
+        }
+    }
+}
+
 static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
     // Las fuentes salen de la MAQUETA, no de un accesor global: quien decide
     // los tamaños sigue siendo ella, igual que en el resto del renderizador.
@@ -2147,57 +2210,9 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
                         pie, N0_TINTA);
     }
 
-    // 6. La rejilla de apps. Cuatro columnas; la enfocada invierte.
-    for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
-        const n0_nodo_t *n = &v->nodos[i];
-        if (n->tipo != N0_NODO_REJILLA) continue;
-        const int16_t cols = N0_REJILLA_COLS, hueco = TAB_CELDA_HUECO;
-        int16_t lado = (int16_t)((w - (cols - 1) * hueco) / cols);
-        if (y_rej > y) y = y_rej;
-        const bool sueltas = suave() || m->cajas == N0_CAJA_BISEL;
-        if (ventana)
-            tarjeta(l, (n0_rect_t){(int16_t)(x0 - 6), (int16_t)(y - 7), (int16_t)(w + 12), (int16_t)(y_pie - 10 - y + 3)}, false);
-        y = ventana ? rotulo(l, fp, (int16_t)(x0 - 2), y, (int16_t)(w + 3), n->a, n->b) : rotulo(l, fp, x0, y, w, n->a, n->b);
-        if (m->cajas == N0_CAJA_CHAPA) {
-            // Las apps de una fila comparten órbita.
-            int celdas = 0;
-            for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
-            for (int f = 0; f * cols < celdas; f++) {
-                const int16_t yo = (int16_t)(y + 8 + f * (TAB_CELDA_ALTO + hueco));
-                n0_rect_lleno(l, (n0_rect_t){0, (int16_t)(yo - 2), l->ancho, TAB_CELDA_ALTO}, N0_PAPEL);
-                for (int32_t x = 0; x < l->ancho; x += 6)
-                    n0_punto(l, (int16_t)x, (int16_t)(yo + 25 + (x - l->ancho / 2) * (x - l->ancho / 2) / 5200), N0_TINTA);
-            }
-        }
-        y = (int16_t)(y + 8);
-        int16_t k = 0;
-        for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano, k++) {
-            const n0_nodo_t *cel = &v->nodos[c];
-            int16_t col = (int16_t)(k % cols), fil = (int16_t)(k / cols);
-            n0_rect_t celda = {(int16_t)(x0 + col * (lado + hueco)),
-                               (int16_t)(y + fil * (TAB_CELDA_ALTO + hueco)),
-                               (int16_t)(lado - SOMBRA), (int16_t)(TAB_CELDA_ALTO - SOMBRA)};
-            if (sueltas) {
-                celda_suelta(l, fp, celda, cel, k == n->sel);
-                continue;
-            }
-            tarjeta(l, celda, false);
-            // Icono arriba, rótulo abajo, como en la maqueta.
-            const int16_t lado_ico = TAB_CELDA_ICONO;
-            n0_icono(l, cel->d,
-                     (n0_rect_t){(int16_t)(celda.x + (lado - lado_ico) / 2),
-                                 (int16_t)(celda.y + 9), lado_ico, lado_ico},
-                     N0_TINTA);
-            rotulo_celda(l, fp, celda, cel->a ? cel->a : "");
-            // La celda enfocada invierte ELLA SOLA, no la pantalla entera: es
-            // la región más pequeña que acusa la pulsación (brief §12.1) y en
-            // el panel real es la diferencia entre un barrido y un parpadeo.
-            // Por dentro del borde: invertir también el borde dejaba un filete
-            // blanco suelto entre la celda y su sombra.
-            if (k == n->sel)
-                invertir_tarjeta(l, celda, celda.h);
-        }
-    }
+    // 6. La rejilla de apps.
+    for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == N0_NODO_REJILLA) rejilla(l, v, m, &v->nodos[i], y_rej > y ? y_rej : y, (int16_t)(y_pie - 10));
 }
 
 // --- El clima -------------------------------------------------------------------
@@ -3683,6 +3698,7 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
         for (const char *q = p->a ? p->a : ""; *q; q++) semilla = semilla * 33 + (uint8_t)*q;
         for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano)
             if (v->nodos[i].tipo == N0_NODO_LISTA) semilla += (uint32_t)v->nodos[i].pagina * 7919u;
+            else if (v->nodos[i].tipo == N0_NODO_REJILLA) semilla += 2;  // una luna que no quede detrás de las apps
         n0_cielo_campamento(l, (int16_t)(y_cuerpo - 8), fin_cuerpo, semilla, N0_TINTA);
     } else if (m->fondo && !leer) {
         relieve(l, (int16_t)(y_cuerpo - 8), fin_cuerpo);
@@ -3762,6 +3778,11 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
                 // renglón con elipsis, y dos respuestas que solo se distinguen al final
                 // se veían iguales. Si todo no cabe con la letra normal, con la pequeña.
                 pregunta(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            }
+            case N0_NODO_REJILLA: {
+                const int16_t y = (int16_t)(y_cuerpo + 8);
+                rejilla(l, v, m, n, y, (int16_t)(y + rejilla_alto(v, n, f_valor(m)) + 12));
                 break;
             }
             case N0_NODO_CLIMA:

@@ -326,6 +326,8 @@ typedef enum {
     N0_GUSTO_TEMA = 0,  // su número en n0_temas
     N0_GUSTO_INICIO,    // qué trozos lleva la pantalla principal: ver trozos.h
     N0_GUSTO_APAGADO,   // y cuáles la de apagado; 0 es el logotipo
+    N0_GUSTO_ORDEN,     // cómo van las apps en el inicio: ver n0_orden_leer
+    N0_GUSTO_OCULTAS,   // y cuáles no salen, un bit cada una; Ajustes sale siempre
     N0_GUSTO__N,
 } n0_gusto_t;
 

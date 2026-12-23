@@ -146,6 +146,10 @@ int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,
     return i;
 }
 
+void n0_rejilla_mueve(n0_vista_t *v, int16_t rejilla, bool mueve) {
+    if (rejilla >= 0) v->nodos[rejilla].modo = mueve;
+}
+
 int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
                  const char *id, const char *nota, n0_marca_t m) {
     int16_t i = n0_fila(v, rejilla, nombre, nota, m);

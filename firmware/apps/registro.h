@@ -13,6 +13,8 @@
 
 // Cuántas apps trae el sistema. Es lo que la pantalla de inicio enseña.
 int n0_apps_n(void);
+// La número `i`, en el orden del registro. Con un número que no hay, la última.
+const n0_app_t *n0_apps_app(int i);
 
 // Carga todas en el lanzador, en el orden del diseño, con su arena.
 // Devuelve cuántas quedaron cargadas: si alguna no cabe, las demás siguen,

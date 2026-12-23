@@ -67,7 +67,7 @@ extern const n0_fuente_t n0_fuente_cuerpo;
 
 extern const n0_maqueta_t n0_maqueta_densa;
 static RTC_DATA_ATTR int g_tema;  // en n0_temas. En RTC: la portada sale antes de leer los ajustes
-static uint32_t g_trozos[N0_GUSTO__N];  // qué llevan el inicio y la pantalla de apagado
+static uint32_t g_trozos[N0_GUSTO__N];  // qué llevan el inicio y la pantalla de apagado, y en qué orden
 static bool g_tema_nuevo;  // recién cambiado: se friega la pantalla entera
 
 // --- La memoria del sistema, toda estática y toda contada ---------------------
@@ -2133,7 +2133,7 @@ void app_main(void) {
     g_tema = (int)ajustes_gusto(N0_GUSTO_TEMA, 0);
     if (g_tema >= N0_TEMAS) g_tema = 0;
     g_trozos[N0_GUSTO_INICIO] = ajustes_gusto(N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA);
-    g_trozos[N0_GUSTO_APAGADO] = ajustes_gusto(N0_GUSTO_APAGADO, 0);
+    for (int g = N0_GUSTO_APAGADO; g < N0_GUSTO__N; g++) g_trozos[g] = ajustes_gusto((n0_gusto_t)g, 0);
     S.sv.fw_estado = actualiza_estado;
     S.sv.fw_poner = sv_fw_poner;
     S.sv.bateria_historia = sv_bateria_historia;

@@ -5041,6 +5041,114 @@ static void test_los_temas(void) {
     n0_almacen_activar(NULL);
 }
 
+// El orden de las apps: el número que se guarda, la pantalla que lo cambia y el inicio.
+static void test_el_orden_de_las_apps(void) {
+    uint8_t o[N0_MAX_APPS], p[N0_MAX_APPS];
+    // Todos los órdenes de siete, cada uno una vez, y vuelven al mismo número.
+    for (uint32_t v = 0; v < 5040; v++) {
+        n0_orden_leer(v, 7, o);
+        unsigned vistas = 0;
+        for (int k = 0; k < 7; k++) vistas |= 1u << o[k];
+        COMPRUEBA(vistas == 127 && n0_orden_escribir(o, 7) == v, "el orden %u no va y vuelve", (unsigned)v);
+        // Con dos apps más, las de antes siguen como estaban y las nuevas van al final.
+        n0_orden_leer(v, 9, p);
+        COMPRUEBA(!memcmp(o, p, 7) && p[7] == 7 && p[8] == 8, "una app nueva descoloca el orden %u", (unsigned)v);
+    }
+    for (int k = 0; k < N0_MAX_APPS; k++) o[k] = (uint8_t)(N0_MAX_APPS - 1 - k);
+    const uint32_t peor = n0_orden_escribir(o, N0_MAX_APPS);
+    n0_orden_leer(peor, N0_MAX_APPS, p);
+    COMPRUEBA(peor < 0x80000000u && !memcmp(o, p, sizeof(o)), "el orden del revés no cabe: %u", (unsigned)peor);
+    // Un número cualquiera, como el de una memoria estropeada, sigue siendo un orden.
+    for (uint32_t v = 1; v; v = v * 5 + 3 > v ? v * 5 + 3 : 0) {
+        unsigned vistas = 0;
+        n0_orden_leer(v, N0_MAX_APPS, o);
+        for (int k = 0; k < N0_MAX_APPS; k++) vistas |= 1u << o[k];
+        COMPRUEBA(vistas == (1u << N0_MAX_APPS) - 1, "con %u falta alguna", (unsigned)v);
+    }
+
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.gusto = ver_p;
+    memset(g_ver_p, 0, sizeof(g_ver_p));
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    const int n = n0_registrar_apps(&l);
+    int ajustes = 0;
+    for (int i = 0; i < n; i++) {
+        COMPRUEBA(l.apps[i].app == n0_apps_app(i), "la app %d no es la misma en el registro", i);
+        if (!n0_app_ocultable(l.apps[i].app)) ajustes = i;
+    }
+    // Se entra por donde se entra: el inicio, Ajustes, Pantalla, Aplicaciones.
+    for (int i = 0; i < ajustes; i++) accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    ir_a(&l, "Pantalla");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "De fábrica"), "no dice que está como vino");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    // La primera, dos sitios a la derecha: hasta que no se suelta no se guarda.
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    COMPRUEBA(g_ver_p[N0_GUSTO_ORDEN] == 0, "se guarda a medias");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    n0_orden_leer((uint32_t)g_ver_p[N0_GUSTO_ORDEN], n, o);
+    COMPRUEBA(o[0] == 1 && o[1] == 2 && o[2] == 0 && o[3] == 3, "sale %d %d %d %d", o[0], o[1], o[2], o[3]);
+    // Una fila abajo y Atrás: se queda donde estaba, y sigue en la pantalla.
+    const int antes = g_ver_p[N0_GUSTO_ORDEN];
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(g_ver_p[N0_GUSTO_ORDEN] == antes, "cancelar guarda");
+    // Mantener OK la esconde, y otra vez la enseña.
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    COMPRUEBA(g_ver_p[N0_GUSTO_OCULTAS] == 1, "tras cancelar, el cursor no está en la de antes: %x", (unsigned)g_ver_p[N0_GUSTO_OCULTAS]);
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    COMPRUEBA(g_ver_p[N0_GUSTO_OCULTAS] == 0, "no vuelve a salir");
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    // Ajustes no se esconde, y se lleva la primera.
+    accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    COMPRUEBA(o[2 + N0_REJILLA_COLS] == ajustes, "la prueba no está en Ajustes");
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    COMPRUEBA(g_ver_p[N0_GUSTO_OCULTAS] == 1, "Ajustes se puede esconder");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    for (int i = 0; i < 6; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "1 oculta"), "no dice cuántas faltan");
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    // En el inicio: el cursor va con Ajustes a su sitio nuevo, y lo que se abre es lo que se ve.
+    COMPRUEBA(n0_activa(&l) < 0 && l.sel_inicio == 0, "el cursor se queda en %d", l.sel_inicio);
+    static const int VAN[] = {-1, 1, 2, 3};
+    for (int i = 1; i < 4; i++) {
+        accion_de_prueba(&l, N0_ACT_DERECHA);
+        accion_de_prueba(&l, N0_ACT_ELEGIR);
+        COMPRUEBA(n0_activa(&l) == VAN[i], "en el sitio %d se abre la %d", i, n0_activa(&l));
+        n0_cerrar(&l);
+        COMPRUEBA(l.sel_inicio == i, "al cerrar, el cursor salta a %d", l.sel_inicio);
+    }
+    // Con todas escondidas queda Ajustes, y se puede abrir.
+    static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
+    n0_lienzo_t lz;
+    g_ver_p[N0_GUSTO_OCULTAS] = 0x7FFFFFFF;
+    for (int t = 0; t < N0_TEMAS; t++) {
+        n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_pintar(&l, &lz, n0_tema(t));
+    }
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(n0_activa(&l) == ajustes, "escondiéndolo todo no se llega a Ajustes");
+    n0_cerrar(&l);
+    memset(g_ver_p, 0, sizeof(g_ver_p));
+    g_ver_p[N0_GUSTO_INICIO] = N0_TROZOS_DE_FABRICA;
+    n0_almacen_activar(NULL);
+}
+
 static void test_pantalla_de_version(void) {
     static uint8_t log[8192], val[4096];
     static n0_almacen_t al;
@@ -5889,6 +5997,7 @@ int main(void) {
     test_olvidar_una_red();
     test_novedad();
     test_anuncio_de_firmware();
+    test_el_orden_de_las_apps();
     test_pantalla_de_version();
     test_los_temas();
     test_los_paneles_llenan_el_sitio();

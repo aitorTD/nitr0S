@@ -62,6 +62,7 @@ void n0_lanzador_init(n0_lanzador_t *l, const n0_servicios_t *sv, uint64_t (*aho
     l->sv = sv;
     l->ahora_us = ahora_us;
     l->n_pila = 0;
+    l->elegida = -1;
 
     // El contexto DEL PROPIO SHELL. No es una app: no tiene arena, no se
     // carga, no se puede poner en cuarentena y no cuenta para el presupuesto
@@ -185,14 +186,84 @@ n0_err_t n0_abrir(n0_lanzador_t *l, const char *app_id, bool frio) {
     return N0_OK;
 }
 
-// Cuántas apps se pueden abrir ahora mismo. Una en cuarentena sigue en la
-// lista, pero se muestra como no disponible: esconderla haría que el autor no
-// supiera por qué le falta algo.
-static int inicio_n(const n0_lanzador_t *l) { return l->n_apps; }
+void n0_orden_leer(uint32_t v, int n, uint8_t out[N0_MAX_APPS]) {
+    for (int i = 0; i < n; i++) {
+        const int sitio = i - (int)(v % (uint32_t)(i + 1));
+        v /= (uint32_t)(i + 1);
+        for (int k = i; k > sitio; k--) out[k] = out[k - 1];
+        out[sitio] = (uint8_t)i;
+    }
+}
+
+uint32_t n0_orden_escribir(const uint8_t *orden, int n) {
+    uint32_t v = 0, peso = 1;
+    for (int i = 0; i < n; i++) {
+        uint32_t detras = 0;
+        bool visto = false;
+        for (int k = 0; k < n; k++) {
+            if (orden[k] == i) visto = true;
+            else if (visto && orden[k] < i) detras++;
+        }
+        v += detras * peso;
+        peso *= (uint32_t)(i + 1);
+    }
+    return v;
+}
+
+bool n0_app_ocultable(const n0_app_t *a) { return strcmp(a->id, "estado") != 0; }
+
+static uint32_t gusto(n0_lanzador_t *l, n0_gusto_t cual, uint32_t si_no);
+
+// Las apps que salen en el inicio, en su orden: cuántas son, y su número en `out`. Una en
+// cuarentena sigue en la lista, pero se muestra como no disponible: esconderla haría que el
+// autor no supiera por qué le falta algo. Las que ha escondido él, sí faltan.
+static int inicio_apps(n0_lanzador_t *l, uint8_t out[N0_MAX_APPS]) {
+    uint8_t orden[N0_MAX_APPS];
+    const uint32_t ocultas = gusto(l, N0_GUSTO_OCULTAS, 0);
+    int n = 0;
+    n0_orden_leer(gusto(l, N0_GUSTO_ORDEN, 0), l->n_apps, orden);
+    for (int k = 0; k < l->n_apps; k++)
+        if (!(ocultas >> orden[k] & 1u) || !n0_app_ocultable(l->apps[orden[k]].app)) out[n++] = orden[k];
+    return n;
+}
+
+// UNA REJILLA SE MUEVE COMO UNA REJILLA. Izquierda y derecha —la fila de abajo— van de celda
+// en celda; las dos laterales saltan una FILA entera, que es lo que evita tener que recorrer
+// todas las apps para llegar a la última.
+//
+// Es el mismo reparto que en una lista: el pulgar va cosa por cosa y el canto da el salto
+// grande. Lo único que cambia es cuánto mide el salto, porque aquí una «página» es una fila.
+//
+// Los topes se calculan sobre la celda que se pide, no sobre el índice suelto: bajar desde
+// una fila incompleta lleva a la última app que haya, no a ninguna parte, y subir desde la
+// primera fila no se lleva el cursor a la columna 0.
+int16_t n0_rejilla_mover(int16_t sel, int16_t n, uint8_t accion, int16_t paso) {
+    switch (accion) {
+        case N0_ACT_SIGUIENTE: {  // ABAJO: una fila
+            const int16_t d = (int16_t)(sel + paso * N0_REJILLA_COLS);
+            if (d < n) return d;
+            // Si la fila de abajo existe pero está incompleta, se cae en su última celda. Si
+            // no existe, no se mueve: nada que hacer.
+            const int16_t ultima_fila = (int16_t)(((n - 1) / N0_REJILLA_COLS) * N0_REJILLA_COLS);
+            return sel < ultima_fila ? (int16_t)(n - 1) : sel;
+        }
+        case N0_ACT_ANTERIOR: {  // ARRIBA: una fila
+            const int16_t d = (int16_t)(sel - paso * N0_REJILLA_COLS);
+            return d < 0 ? sel : d;
+        }
+        case N0_ACT_DERECHA:
+            return (int16_t)(sel + paso >= n ? n - 1 : sel + paso);
+        case N0_ACT_IZQUIERDA:
+            return (int16_t)(sel < paso ? 0 : sel - paso);
+        default:
+            return sel;
+    }
+}
 
 static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
+    uint8_t cual[N0_MAX_APPS];
+    const int n = inicio_apps(l, cual);
     if (ev->tipo == N0_EV_FILA) {
-        int n = inicio_n(l);
         if ((int)ev->arg < n) l->sel_inicio = (int16_t)ev->arg;
         return N0_OK;
     }
@@ -202,56 +273,13 @@ static n0_err_t evento_inicio(n0_lanzador_t *l, const n0_evento_t *ev) {
         l->error_pendiente = false;
         return N0_OK;
     }
-    int n = inicio_n(l);
     if (n == 0) return N0_OK;
-    int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
-
-    // EL INICIO ES UNA REJILLA, Y SE MUEVE COMO UNA REJILLA. Izquierda y
-    // derecha —la fila de abajo— van de celda en celda; las dos laterales
-    // saltan una FILA entera, que es lo que evita tener que recorrer las ocho
-    // apps para llegar a la última.
-    //
-    // Es el mismo reparto que en una lista: el pulgar va cosa por cosa y el
-    // canto da el salto grande. Lo único que cambia es cuánto mide el salto,
-    // porque aquí una «página» es una fila.
-    //
-    // Los topes se calculan sobre la celda que se pide, no sobre el índice
-    // suelto: bajar desde una fila incompleta lleva a la última app que haya,
-    // no a ninguna parte, y subir desde la primera fila no se lleva el cursor
-    // a la columna 0.
-    int16_t sel = l->sel_inicio;
-    switch (ev->accion) {
-        case N0_ACT_SIGUIENTE: {  // ABAJO: una fila
-            int16_t d = (int16_t)(sel + paso * N0_REJILLA_COLS);
-            if (d >= n) {
-                // Si la fila de abajo existe pero está incompleta, se cae en su
-                // última celda. Si no existe, no se mueve: nada que hacer.
-                int16_t ultima_fila = (int16_t)(((n - 1) / N0_REJILLA_COLS) * N0_REJILLA_COLS);
-                d = (sel < ultima_fila) ? (int16_t)(n - 1) : sel;
-            }
-            sel = d;
-            break;
-        }
-        case N0_ACT_ANTERIOR: {  // ARRIBA: una fila
-            int16_t d = (int16_t)(sel - paso * N0_REJILLA_COLS);
-            if (d < 0) d = sel;
-            sel = d;
-            break;
-        }
-        case N0_ACT_DERECHA:
-            sel = (int16_t)(sel + paso);
-            if (sel >= n) sel = (int16_t)(n - 1);
-            break;
-        case N0_ACT_IZQUIERDA:
-            sel = (int16_t)(sel - paso);
-            if (sel < 0) sel = 0;
-            break;
-        case N0_ACT_ELEGIR:
-            return n0_abrir(l, l->apps[l->sel_inicio].app->id, true);
-        default:
-            break;
+    if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
+    if (ev->accion == N0_ACT_ELEGIR) {
+        l->elegida = cual[l->sel_inicio];
+        return n0_abrir(l, l->apps[l->elegida].app->id, true);
     }
-    l->sel_inicio = sel;
+    l->sel_inicio = n0_rejilla_mover(l->sel_inicio, (int16_t)n, (uint8_t)ev->accion, (int16_t)(ev->repeat > 0 ? ev->repeat : 1));
     return N0_OK;
 }
 
@@ -343,6 +371,14 @@ n0_err_t n0_cerrar(n0_lanzador_t *l) {
     l->ctx[i].estado = NULL;
     soltar_vigilia(l, i);
     if (l->n_pila > 0) l->n_pila--;
+    if (l->n_pila == 0 && l->elegida == i) {
+        // Desde Ajustes se puede haber movido la propia Ajustes.
+        uint8_t cual[N0_MAX_APPS];
+        const int n = inicio_apps(l, cual);
+        for (int k = 0; k < n; k++)
+            if (cual[k] == i) l->sel_inicio = (int16_t)k;
+        l->elegida = -1;
+    }
     if (e != N0_OK) {
         l->ultimo_err = e;
         l->ultima_app = l->apps[i].app->id;
@@ -591,7 +627,8 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         colgar_trozo(v, t, &trozo[k]);
     }
 
-    int n = inicio_n(l);
+    uint8_t cual[N0_MAX_APPS];
+    const int n = inicio_apps(l, cual);
     if (n == 0) {
         n0_vacio(v, t, "Sin apps",
                  "Vuelve a instalar nitr0S.");
@@ -606,7 +643,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         const bool contando = h.ahora_s > 0 && pf.estado != N0_POMO_LISTO;
         if (contando) snprintf(pomo_buf, sizeof(pomo_buf), pf.terminado ? "+%d min" : "%d min", (int)pf.minutos);
         for (int i = 0; i < n; i++) {
-            const n0_ranura_t *ra = &l->apps[i];
+            const n0_ranura_t *ra = &l->apps[cual[i]];
             const bool es_pomo = contando && strcmp(ra->app->id, "pomodoro") == 0;
             n0_celda(v, r, es_pomo ? pomo_buf : ra->app->nombre ? ra->app->nombre : ra->app->id,
                      ra->app->id,

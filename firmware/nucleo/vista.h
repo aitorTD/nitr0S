@@ -316,6 +316,9 @@ int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,
                    const char *contador, int16_t sel);
 // Una celda de la rejilla. Lleva el ID DE LA APP además de su nombre porque el
 // icono se elige por el id: cambiarle el rótulo o el sitio no le cambia el dibujo.
+// `mueve`: la elegida está cogida y se mueve ella, no el cursor. Una celda con la marca
+// N0_MARCA_PENDIENTE sale apagada: es una app que en el inicio no se ve.
+void n0_rejilla_mueve(n0_vista_t *v, int16_t rejilla, bool mueve);
 int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
                  const char *id, const char *nota, n0_marca_t m);
 

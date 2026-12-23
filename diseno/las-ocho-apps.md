@@ -1,6 +1,6 @@
 # Las apps
 
-Esta es la lista de apps del proyecto, y el orden es el de la rejilla de la
+Esta es la lista de apps del proyecto, y el orden es el de fábrica de la rejilla de la
 pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 
 |   | App | Icono | Estado |
@@ -22,7 +22,8 @@ esa clase de duplicado no falla el día que se escribe: falla meses después,
 cuando una se queda atrás.
 
 **Para escribir una nueva:** se crea su fichero y se añade **su línea** en
-`registro.c`. Ni la pantalla de inicio, ni el icono, ni el orden.
+`registro.c`, **al final**: el orden que se elige en Ajustes se guarda por ese número (ver
+[la pantalla de inicio](pantalla-de-inicio.md)). Ni la pantalla de inicio ni el icono.
 
 ## Horario: una semana que se repite, y días encima
 
