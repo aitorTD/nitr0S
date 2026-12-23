@@ -97,10 +97,3 @@ propia entrada en este fichero diciendo lo que son.
 
 Está escrito ahora, antes de que existan, porque la hora de decidir dónde va
 algo que no se puede licenciar es antes de tenerlo dentro.
-
-## Lo que se instala en la Pi y no está aquí
-
-`despliegue/localizador.sh` instala en la Pi, con `pip`, **FindMy.py**
-(<https://github.com/malmeloo/FindMy.py>, MIT) y lo que necesita. Una de esas piezas,
-`anisette`, se baja la primera vez unas bibliotecas de Apple del servidor de su autor y las
-ejecuta en un procesador emulado. Nada de eso se reparte con nitr0S.

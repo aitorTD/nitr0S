@@ -45,7 +45,7 @@ ls -lh "/tmp/nitr0sd-$SUF" | awk '{print $5, $NF}'
 echo "== copiando =="
 scp "/tmp/nitr0sd-$SUF" "$RAIZ/despliegue/nitr0sd.service" "$RAIZ/despliegue/instalar.sh" \
     "$RAIZ/despliegue/nitr0s-alta" "$RAIZ/despliegue/nitr0s-copia" \
-    "$RAIZ/despliegue/nitr0s-firmware" "$RAIZ/despliegue/nitr0s-posiciones" "$DESTINO:~/"
+    "$RAIZ/despliegue/nitr0s-firmware" "$DESTINO:~/"
 
 echo "== instalando =="
 ssh -t "$DESTINO" "chmod +x ~/instalar.sh && sudo VERSION_ESPERADA='$VERSION_COMPLETA' ~/instalar.sh ~/nitr0sd-$SUF"

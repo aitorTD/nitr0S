@@ -203,7 +203,6 @@ Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 - **Unos días de uso seguido.** La estimación de batería, la sincronización de las siete y las respuestas de los tests están probadas con pruebas automáticas, todavía no en la vida diaria.
 - **La repetición espaciada es una primera versión.** El aparato decide qué pregunta toca cada día (SM-2), probado con días simulados. Falta ver si acierta con semanas de estudio de verdad, y que editar una pregunta reinicie su progreso.
 - **Más actualizaciones sin cable.** La primera de verdad se hizo el 23-12-2026: veinte segundos de descarga y seis de copia. La vuelta atrás automática solo está probada con pruebas, no en el aparato. Si se va la luz durante la copia, arranca el firmware de fábrica y hace falta el cable.
-- **El localizador es un experimento.** El aparato avisa por Bluetooth dormido o apagado, sin nada en Ajustes que lo apague, los iPhone que pasan cerca lo recogen y la Pi pregunta a Apple cada hora y lo enseña en la consola. No es oficial, necesita una cuenta de Apple aparte ([`localizador.sh`](despliegue/localizador.sh)) y la parte de Apple está probada con uno simulado, no con el de verdad.
 
 ---
 

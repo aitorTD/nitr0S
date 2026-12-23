@@ -69,8 +69,6 @@ func (d *DB) Copia(destino string) (err error) {
 		{`DELETE FROM device_secrets`, nil},
 		{`DELETE FROM users`, nil},
 		{`DELETE FROM sessions`, nil},
-		{`DELETE FROM posiciones`, nil},
-		{`DELETE FROM meta WHERE k=?`, []any{claveMirada}},
 		// Las filas se quedan, que dicen quién escribió cada cosa; el token no.
 		{`UPDATE agentes SET hash=randomblob(32), revocado_en=COALESCE(revocado_en,?)`,
 			[]any{time.Now().Unix()}},

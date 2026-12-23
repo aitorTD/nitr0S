@@ -140,18 +140,24 @@ install -m 0755 nitr0s-copia /usr/local/sbin/nitr0s-copia
 # desde Ajustes.
 install -m 0755 nitr0s-firmware /usr/local/sbin/nitr0s-firmware
 
-# Y la cuarta: apuntar las posiciones del localizador, que las recoge ese usuario con su
-# clave (localizador.sh). Escribe posiciones y nada más; no deja leerlas.
-install -m 0755 nitr0s-posiciones /usr/local/sbin/nitr0s-posiciones
-
 QUIEN="${SUDO_USER:-}"
+
+# El localizador se quitó el 23-12-2026: sin una cuenta de Apple aparte no había a quién
+# preguntarle. Lo que dejó se borra por su nombre, y su carpeta solo si se queda vacía.
+rm -f /usr/local/sbin/nitr0s-posiciones /etc/sudoers.d/nitr0s-posiciones
+CASA="$([ -z "$QUIEN" ] || getent passwd "$QUIEN" | cut -d: -f6)"
+if [ -n "$CASA" ] && [ -d "$CASA/.nitr0s-localizador" ]; then
+    rm -f "$CASA/nitr0s-posiciones" "$CASA/.nitr0s-localizador/clave.pem"
+    rmdir "$CASA/.nitr0s-localizador" 2>/dev/null && echo "localizador: borrada su clave" ||
+        echo "localizador: borrada su clave; queda algo más en $CASA/.nitr0s-localizador"
+fi
 if [ -n "$QUIEN" ] && [ "$QUIEN" != "root" ]; then
     # visudo -cf comprueba la sintaxis ANTES de dejar el fichero en su sitio: un
     # sudoers con una errata deja la máquina sin sudo, y esta máquina está al
     # otro lado de la casa.
     #
     # Las comillas vacías del final son de sudoers: sin argumentos, ninguno.
-    for orden in 'nitr0s-alta' 'nitr0s-copia ""' 'nitr0s-firmware ""' 'nitr0s-posiciones ""'; do
+    for orden in 'nitr0s-alta' 'nitr0s-copia ""' 'nitr0s-firmware ""'; do
         nombre="${orden%% *}"
         REGLA="$(mktemp)"
         printf '%s ALL=(nitr0s) NOPASSWD: /usr/local/sbin/%s\n' "$QUIEN" "$orden" > "$REGLA"

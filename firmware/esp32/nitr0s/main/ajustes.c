@@ -1,7 +1,6 @@
 // ajustes — NVS, espacio de nombres propio, sin borrar nunca lo de fábrica.
 #include "ajustes.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -180,23 +179,6 @@ bool ajustes_fijar_tests(uint32_t v) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_u32(h, "tests", v) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
-    return ok;
-}
-
-bool ajustes_faro(uint8_t clave[28]) {
-    nvs_handle_t h;
-    if (!con_nvs(false, &h)) return false;
-    size_t n = 28;
-    bool ok = nvs_get_blob(h, "faro_pub", clave, &n) == ESP_OK && n == 28;
-    nvs_close(h);
-    return ok;
-}
-
-bool ajustes_fijar_faro_clave(const uint8_t clave[28]) {
-    nvs_handle_t h;
-    if (!con_nvs(true, &h)) return false;
-    bool ok = nvs_set_blob(h, "faro_pub", clave, 28) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     return ok;
 }
@@ -533,24 +515,6 @@ bool ajustes_olvidar(bool wifi, bool url, bool identidad) {
     return ok;
 }
 
-// Por la consola, y es la PÚBLICA: la privada no tiene nada que hacer en el aparato.
-static bool pedir_faro(void) {
-    char t[60];
-    uint8_t k[28];
-    if (!linea("clave pública del localizador (56 hexadecimales): ", t, sizeof(t))) return false;
-    bool ok = strlen(t) == 56;
-    for (int i = 0; ok && i < 28; i++) {
-        unsigned v;
-        ok = isxdigit((unsigned char)t[2 * i]) && isxdigit((unsigned char)t[2 * i + 1]) &&
-             sscanf(t + 2 * i, "%2x", &v) == 1;
-        if (ok) k[i] = (uint8_t)v;
-    }
-    ok = ok && ajustes_fijar_faro_clave(k);
-    printf(ok ? "localizador guardado.\n" : "esa clave no vale; no toco nada.\n");
-    fflush(stdout);
-    return ok;
-}
-
 bool ajustes_ventana_reconfigurar(unsigned segundos) {
     if (!g_listo) return false;
     if (!consola_bloqueante()) return false;
@@ -600,8 +564,7 @@ bool ajustes_ventana_reconfigurar(unsigned segundos) {
     // Por eso la 4 va aparte y no dentro de «las dos cosas»: sigue sin ser algo
     // que se haga al cambiar de router, pero ya no es imposible.
     printf("  4) la identidad (el aparato y su secreto)\n");
-    printf("  5) el localizador\n");
-    printf("qué cambio (1/2/3/4/5, Enter = nada): ");
+    printf("qué cambio (1/2/3/4, Enter = nada): ");
     fflush(stdout);
     char que[8];
     if (!linea("", que, sizeof(que)) || que[0] == 0) {
@@ -609,7 +572,6 @@ bool ajustes_ventana_reconfigurar(unsigned segundos) {
         fflush(stdout);
         return false;
     }
-    if (que[0] == '5') return pedir_faro();
     bool toca_url = (que[0] == '1' || que[0] == '3');
     bool toca_wifi = (que[0] == '2' || que[0] == '3');
     bool toca_id = (que[0] == '4');

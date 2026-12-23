@@ -189,7 +189,6 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /noticias/borrar", c.proteger(c.borrarNoticias))
 	mux.HandleFunc("GET /resultados", c.proteger(c.resultados))
 	mux.HandleFunc("GET /bateria", c.proteger(c.verBateria))
-	mux.HandleFunc("GET /localizador", c.proteger(c.verLocalizador))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("POST /conflictos/recuperar", c.proteger(c.conflictoRecuperar))
@@ -302,21 +301,20 @@ func (c *Consola) logout(w http.ResponseWriter, r *http.Request) {
 // El título de cada página, en un sitio: lo usan la pestaña del navegador y la marca de
 // la navegación. La lista y los recordatorios comparten plantilla y ponen el suyo.
 var titulos = map[string]string{
-	"login.html":       "Entrar",
-	"panel.html":       "Inicio",
-	"conflictos.html":  "Conflictos",
-	"bancos.html":      "Bancos",
-	"resultados.html":  "Resultados",
-	"bateria.html":     "Batería",
-	"localizador.html": "Localizador",
-	"ajustes.html":     "Ajustes",
-	"horario.html":     "Horario",
-	"calendario.html":  "Calendario",
-	"noticias.html":    "Noticias",
-	"agentes.html":     "Agentes",
-	"clima.html":       "Tiempo",
-	"buscar.html":      "Buscar",
-	"banco.html":       "Bancos",
+	"login.html":      "Entrar",
+	"panel.html":      "Inicio",
+	"conflictos.html": "Conflictos",
+	"bancos.html":     "Bancos",
+	"resultados.html": "Resultados",
+	"bateria.html":    "Batería",
+	"ajustes.html":    "Ajustes",
+	"horario.html":    "Horario",
+	"calendario.html": "Calendario",
+	"noticias.html":   "Noticias",
+	"agentes.html":    "Agentes",
+	"clima.html":      "Tiempo",
+	"buscar.html":     "Buscar",
+	"banco.html":      "Bancos",
 }
 
 type enlace struct {
@@ -339,7 +337,6 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/bancos", Rotulo: "Bancos", Icono: "bancos", Grupo: "Tests"},
 		{Ruta: "/resultados", Rotulo: "Resultados", Icono: "resultados"},
 		{Ruta: "/bateria", Rotulo: "Batería", Icono: "bateria", Grupo: "Aparato"},
-		{Ruta: "/localizador", Rotulo: "Localizador", Icono: "localizador"},
 		{Ruta: "/conflictos", Rotulo: "Conflictos", Icono: "conflictos", N: choques},
 		{Ruta: "/ajustes", Rotulo: "Ajustes", Icono: "ajustes"},
 	}

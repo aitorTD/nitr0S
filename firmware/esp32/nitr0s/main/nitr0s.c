@@ -47,7 +47,6 @@
 #include "../../../nucleo/lanzador.h"
 #include "../../../nucleo/portada.h"
 #include "energia.h"
-#include "faro.h"
 #include "libroteca.h"
 #include "tarjeta.h"
 #include "../../../nucleo/sinc.h"
@@ -653,9 +652,6 @@ static void bateria_vuelta(void) {
         .forzados = k->suenos_forzados,
     };
     for (int i = 0; i < N0_DESPERTAR__MAX; i++) m.despertares += k->despertares[i];
-    // El localizador para al 10 %. Cada aviso gasta del orden de 0,03 mAh: con 200 por
-    // cada 1 % de esta batería, sobra margen.
-    sueno_faro_cupo(m.pct > 10 ? (uint32_t)(m.pct - 10) * 200u : 0);
     n0_niveles_apunta(&g_niveles, m.hora_s, m.pct, m.cable || m.cargando);
     if (!n0_autonomia_mira(&g_autonomia, &m)) return;
     repasos_anotar_muestra(&m);
@@ -1783,8 +1779,6 @@ static int64_t faltan_s(void) {
     return f >= 0 && f < 300 ? 300 : f;
 }
 
-static RTC_DATA_ATTR uint8_t g_faro_clave[FARO_CLAVE];
-
 // Si alguno no se guarda, vale hasta apagar.
 static int sv_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
@@ -1800,28 +1794,7 @@ static int sv_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     return g_tema;
 }
 
-// Con clave, el localizador va SIEMPRE, y no sale en Ajustes: el aparato no tiene contraseña,
-// así que quien se lo llevara podría apagarlo. De paso dice lo que lleva emitido: al arrancar
-// y al enchufar, que es cuando hay quien lo lea.
-static void poner_localizador(void) {
-    const bool si = ajustes_faro(g_faro_clave);
-    sueno_faro(si ? FARO_CADA_S : 0);
-    if (!si) return;
-    const sueno_faro_t f = sueno_faro_cuenta();
-    ESP_LOGI(ETQ, "localizador: %u avisos, %u fallidos, %u cortados; de media %u ms en "
-                  "arrancar y %u despierto", (unsigned)f.n, (unsigned)f.fallos,
-             (unsigned)f.cortados, (unsigned)f.arranque_ms, (unsigned)f.despierto_ms);
-}
-
 void app_main(void) {
-    // 0. ¿Solo toca emitir? Nada de lo de abajo hace falta. La NVS sí: guarda la
-    //    calibración de la radio, y sin ella se rehace entera cada vez.
-    if (sueno_faro_toca()) {
-        ajustes_init();
-        sueno_faro_seguir(faro_emitir(g_faro_clave, FARO_EMITE_MS, sueno_faro_tecla));
-    }
-    faro_soltar_memoria();
-
     // 1. La contabilidad primero: un reinicio por cuelgue tiene que quedar
     //    contado aunque todo lo de abajo falle.
     n0_contabilidad_t *cont = sueno_contabilidad();
@@ -1883,7 +1856,6 @@ void app_main(void) {
     // delante porque la acción se decide al pulsar, no al recoger.
     bool hay_ajustes = ajustes_init();
     actualiza_arranca();
-    poner_localizador();
     if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
     {
         n0_teclas_t t;
@@ -2623,7 +2595,6 @@ void app_main(void) {
             if (!aviso_usb) {
                 uint32_t cn, cb, cf;
                 sueno_cabezadas(&cn, &cb, &cf);
-                poner_localizador();
                 ESP_LOGI(ETQ, "USB conectado: no duermo mientras haya cable. Cabezadas: %u, "
                               "%u por botón, %u fallidas",
                          (unsigned)cn, (unsigned)cb, (unsigned)cf);

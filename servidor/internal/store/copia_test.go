@@ -41,9 +41,6 @@ func TestLaCopiaSeRestauraYNoLlevaSecretos(t *testing.T) {
 	_, err = db.CambiarNoticias([]store.Noticia{n}, nil)
 	falla(t, err)
 
-	falla(t, db.ApuntarPosiciones(store.Mirada{Mirado: time.Now().Unix()},
-		[]store.Posicion{{T: time.Now().Unix(), Lat: 1, Lon: 1}}, time.Now()))
-
 	hash, err := db.Publicar("firmware", "nitr0S", []byte("un firmware"), 1)
 	falla(t, err)
 
@@ -63,9 +60,6 @@ func TestLaCopiaSeRestauraYNoLlevaSecretos(t *testing.T) {
 	defer c.Close()
 	if _, _, hay := c.Bajar(hash); hay {
 		t.Fatal("la copia se lleva el firmware")
-	}
-	if ps, m, _ := c.Posiciones(time.Now()); len(ps) != 0 || m.Mirado != 0 {
-		t.Fatal("la copia dice por dónde ha pasado el aparato")
 	}
 	if s, _ := c.Secrets(0xD0); len(s) != 0 {
 		t.Fatal("la copia lleva el secreto del aparato")
