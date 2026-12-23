@@ -30,8 +30,12 @@ func (d *DB) AddUser(username, password string) error {
 	if err != nil {
 		return err
 	}
-	_, err = d.sql.Exec(`INSERT OR REPLACE INTO users (username,salt,hash,created_at)
-		VALUES (?,?,?,?)`, username, salt, h, time.Now().Unix())
+	if _, err = d.sql.Exec(`INSERT OR REPLACE INTO users (username,salt,hash,created_at)
+		VALUES (?,?,?,?)`, username, salt, h, time.Now().Unix()); err != nil {
+		return err
+	}
+	// Cambiar la contraseña echa a quien estuviera dentro con la de antes.
+	_, err = d.sql.Exec(`DELETE FROM sessions WHERE username=?`, username)
 	return err
 }
 

@@ -95,7 +95,7 @@ tocar nada:
 
 | | Puerto | Qué expone | Quién llega |
 | --- | --- | --- | --- |
-| **Serve** | 443 | `/` — la consola y `/aparato/` | **Solo la tailnet** |
+| **Serve** o **Funnel** | 443 | `/` — la consola y `/aparato/` | Con Serve, **solo la tailnet**; con Funnel, **todo internet** |
 | **Funnel** | 8443 | `/v1/agente` | **Todo internet** |
 | **Funnel** | 8443 | `/v1/sync/ops` | **Todo internet** |
 | **Funnel** | 8443 | `/v1/content` | **Todo internet** |
@@ -111,8 +111,8 @@ tailscale funnel status
 El reparto es deliberado: **el agente y el aparato entran desde fuera**
 —Instinct vive en un reloj y el Xteink es un ESP32, y ninguno de los dos puede
 estar en la tailnet— así que sus dos APIs tienen que ser públicas, y se publican
-**solo ellas**. La consola y la app del móvil no tienen por qué estarlo: son
-tuyas y tus aparatos sí están en tu tailnet.
+**solo ellas**. La consola se abre aparte, y solo si se quiere entrar sin
+Tailscale: ver [«Si lo quieres abierto sin Tailscale»](#si-lo-quieres-abierto-sin-tailscale).
 
 ### Dos cosas de esos comandos que no son opcionales
 
@@ -203,15 +203,33 @@ así que en una red nueva hay que repetirlo. En el resto de sitios la
 Retransmisión privada sigue encendida.
 
 La alternativa, si no quieres tocar nada del móvil, es publicar el servidor
-—`tailscale funnel --bg 443`—, y entonces el nombre es público y la
+—`tailscale funnel --bg 8080`—, y entonces el nombre es público y la
 Retransmisión privada deja de importar porque ya no hace falta la tailnet. El
 precio está dicho arriba: la consola queda en internet.
 
 ### Si lo quieres abierto sin Tailscale
 
 ```sh
-tailscale funnel --bg 443
+sudo tailscale funnel --bg 8080     # abrir: https://<tu-nombre>.ts.net
+sudo tailscale serve  --bg 8080     # volver a cerrarlo: la misma dirección, solo tailnet
 ```
+
+El número es el puerto del servidor en la Pi, no el público: el público es el 443
+si no se dice otro. El 8443 del aparato y del agente no se toca.
+
+Lo que hay delante de la consola entonces (`servidor/internal/consola/puerta.go`):
+
+* **Contraseña con tope.** Cinco fallos desde una dirección y espera un cuarto de
+  hora; cuarenta entre todo internet y se cierra una hora **para internet**. Desde
+  casa o con Tailscale se sigue entrando, y quien ya tenía la sesión abierta no se
+  entera. Los fallos quedan en `journalctl -u nitr0sd`.
+* **La cookie es `Secure`** cuando se entra por HTTPS, y **los formularios de otra
+  página se rechazan**.
+* **Cambiar la contraseña cierra las sesiones abiertas.** Es el mismo `-add-user`
+  de siempre, con el mismo nombre.
+
+Lo que no hay es segundo factor: que la contraseña sea larga y no se use en otro
+sitio es la mitad del trabajo.
 
 Piénsalo antes: eso publica **la consola entera** en internet, y entonces lo
 único que la protege es la contraseña. Mientras sea solo para tu móvil, la

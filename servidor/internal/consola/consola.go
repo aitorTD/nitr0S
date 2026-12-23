@@ -29,7 +29,9 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -103,6 +105,7 @@ type Consola struct {
 	bancos    *bancos.Servicio
 
 	mu     sync.Mutex
+	freno  *freno
 	avisos map[string]aviso // por sesión: lo que hay que decir en la página siguiente
 }
 
@@ -123,15 +126,15 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{},
+	return &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
 		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		bancos:   bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
 }
 
 func (c *Consola) Rutas(mux *http.ServeMux) {
-	mux.HandleFunc("GET /login", c.loginForm)
-	mux.HandleFunc("POST /login", c.login)
-	mux.HandleFunc("POST /logout", c.logout)
+	mux.HandleFunc("GET /login", puerta(c.loginForm))
+	mux.HandleFunc("POST /login", puerta(c.login))
+	mux.HandleFunc("POST /logout", puerta(c.logout))
 	mux.HandleFunc("GET /{$}", c.proteger(c.panel))
 	c.rutasLista(mux, compra)
 	c.rutasLista(mux, tareas)
@@ -158,7 +161,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 // --- Sesión ------------------------------------------------------------------
 
 func (c *Consola) proteger(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return puerta(func(w http.ResponseWriter, r *http.Request) {
 		ck, err := r.Cookie(cookieNombre)
 		if err != nil {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -174,16 +177,52 @@ func (c *Consola) proteger(h http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		h(w, r)
-	}
+	})
 }
 
 func (c *Consola) loginForm(w http.ResponseWriter, r *http.Request) {
-	c.render(w, r, "login.html", map[string]any{"Error": r.URL.Query().Get("error")})
+	malo := ""
+	if r.URL.Query().Get("error") != "" {
+		malo = "Usuario o contraseña incorrectos."
+	}
+	c.render(w, r, "login.html", map[string]any{"Error": malo})
+}
+
+// esperar es la página de entrar cuando se ha probado demasiado.
+func (c *Consola) esperar(w http.ResponseWriter, r *http.Request, falta time.Duration) {
+	min := int(falta/time.Minute) + 1
+	cuanto := fmt.Sprintf("%d minutos", min)
+	if min == 1 {
+		cuanto = "un minuto"
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(min*60))
+	c.renderCon(w, r, http.StatusTooManyRequests, "login.html",
+		map[string]any{"Error": "Demasiados intentos. Espera " + cuanto + "."})
 }
 
 func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	v := deDonde(r)
+	if e := c.freno.espera(v, c.cfg.Now()); e > 0 {
+		c.esperar(w, r, e)
+		return
+	}
+	soltar, ok := c.freno.turno(r, v)
+	if !ok {
+		c.esperar(w, r, 0)
+		return
+	}
+	defer soltar()
+	// Otra vez, ya con el turno: mientras esperaba han podido fallar los de delante.
+	if e := c.freno.espera(v, c.cfg.Now()); e > 0 {
+		c.esperar(w, r, e)
+		return
+	}
 	tok, err := c.db.Login(r.FormValue("usuario"), r.FormValue("clave"), sesionTTL)
 	if errors.Is(err, store.ErrBadLogin) {
+		c.freno.fallo(v, c.cfg.Now())
+		// Sin el usuario: a veces lo que se escribe ahí es la contraseña.
+		log.Printf("consola: intento de entrar fallido desde %s (internet: %t)", v.Sitio, v.Fuera)
 		http.Redirect(w, r, "/login?error=1", http.StatusSeeOther)
 		return
 	}
@@ -191,12 +230,13 @@ func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
 		c.fallo(w, err)
 		return
 	}
+	c.freno.acierto(v)
 	// MaxAge y no Expires: una fecha absoluta se compara contra el reloj del
 	// NAVEGADOR, así que un reloj desviado en el portátil tiraría una sesión
 	// perfectamente válida. MaxAge es relativo y no depende de ningún reloj.
 	http.SetCookie(w, &http.Cookie{
 		Name: cookieNombre, Value: hex.EncodeToString(tok), Path: "/",
-		HttpOnly: true, Secure: c.cfg.SecureCookie, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: c.cfg.SecureCookie || segura(r), SameSite: http.SameSiteLaxMode,
 		MaxAge: int(sesionTTL.Seconds()),
 	})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -301,6 +341,10 @@ func (c *Consola) ir(w http.ResponseWriter, r *http.Request, destino, malo strin
 // render pinta una página, con lo que llevan todas: versión, navegación y cuándo se vio
 // al aparato por última vez.
 func (c *Consola) render(w http.ResponseWriter, r *http.Request, nombre string, datos map[string]any) {
+	c.renderCon(w, r, http.StatusOK, nombre, datos)
+}
+
+func (c *Consola) renderCon(w http.ResponseWriter, r *http.Request, codigo int, nombre string, datos map[string]any) {
 	if datos == nil {
 		datos = map[string]any{}
 	}
@@ -324,6 +368,9 @@ func (c *Consola) render(w http.ResponseWriter, r *http.Request, nombre string, 
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; "+
+		"style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	w.WriteHeader(codigo)
 	_, _ = b.WriteTo(w)
 }
 
