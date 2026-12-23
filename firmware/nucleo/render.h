@@ -63,10 +63,10 @@ typedef struct {
     //
     // Los temas (N0_TEMAS) tienen TODOS las mismas medidas, y hay una prueba que lo
     // mira: así cambiar de tema no cambia cuántas filas caben, y ninguna app se entera.
-    int fondo;           // detrás de las tarjetas: 0 nada, 1 relieve punteado, 2 trama
+    int fondo;           // detrás de las tarjetas: N0_FONDO_*
     uint8_t cajas;       // cómo se pinta una caja: N0_CAJA_*
     uint8_t cabeza;      // cómo se pinta la cabecera: N0_CABEZA_*
-    uint8_t etiqueta;    // el nombre de una sección: 0 en negativo, 1 a secas, 2 en recuadro
+    uint8_t etiqueta;    // el nombre de una sección: N0_ETIQUETA_*
     bool minusculas;     // nombres y títulos tal cual, en vez de en versales
     bool noche;          // todo del revés
     int sel_invertida;   // 1 = barra invertida; 0 = cuña a la izquierda
@@ -121,12 +121,32 @@ enum {
     N0_CAJA_REDONDA,     // un hilo y las esquinas redondas
     N0_CAJA_RAYA,        // sin caja: las filas se separan con una raya
     N0_CAJA_VENTANA,     // un hilo y sombra, con los botones redondos
+    N0_CAJA_GRUPO,       // las filas seguidas, en una sola caja muy redonda
+    N0_CAJA_BISEL,       // un hilo y, por dentro, la sombra a cuadros
+    N0_CAJA_CHAPA,       // esquinas romas y cuatro remaches
 };
-enum { N0_CABEZA_MARCA = 0, N0_CABEZA_LISA, N0_CABEZA_CENTRADA, N0_CABEZA_RAYAS };
+enum {
+    N0_CABEZA_MARCA = 0, N0_CABEZA_LISA, N0_CABEZA_CENTRADA, N0_CABEZA_RAYAS,
+    N0_CABEZA_GRANDE,    // el título en grande y sin raya
+    N0_CABEZA_BARRA,     // en negativo, con los botones de una ventana
+    N0_CABEZA_PLANETA,
+};
+enum {
+    N0_ETIQUETA_NEGATIVO = 0, N0_ETIQUETA_LISA, N0_ETIQUETA_RECUADRO,
+    N0_ETIQUETA_FRASE,   // sin versales ni raya
+    N0_ETIQUETA_BARRA,   // la barra de título de una ventana
+    N0_ETIQUETA_ORBITA,  // una espiral y una raya de puntos
+};
+enum {
+    N0_FONDO_NADA = 0, N0_FONDO_RELIEVE,
+    N0_FONDO_TRAMA,      // la mitad de los puntos
+    N0_FONDO_ESCRITORIO, // uno de cada ocho
+    N0_FONDO_CIELO,      // ver cielo.h
+};
 
 // Los temas que se eligen en Ajustes. El 0 es el de fábrica. EL ORDEN SE GUARDA en el
 // aparato: los nuevos van al final.
-#define N0_TEMAS 5
+#define N0_TEMAS 8
 extern const n0_maqueta_t *const n0_temas[N0_TEMAS];
 // El que toca, o el de fábrica si el número no existe.
 const n0_maqueta_t *n0_tema(int i);

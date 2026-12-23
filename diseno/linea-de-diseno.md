@@ -71,7 +71,7 @@ inicio dice qué toca, no todo lo apuntado. En Tareas están todos.
 
 ## Temas
 
-Desde el 23-12-2026 hay cinco, en Ajustes › Temas. La elección se guarda en el aparato.
+Desde el 23-12-2026 hay ocho, en Ajustes › Temas. La elección se guarda en el aparato.
 
 | Tema | Cómo es | Letra |
 | --- | --- | --- |
@@ -80,9 +80,25 @@ Desde el 23-12-2026 hay cinco, en Ajustes › Temas. La elección se guarda en e
 | **Papel** | Un periódico: filetes dobles y texto con remates | Literata |
 | **Clásico** | Los ordenadores de 1984: rayas en el título y ventanas | Jersey 10 y 15 |
 | **Noche** | Nitro en negro. Las portadas de los libros no se invierten | La de Nitro |
+| **Cupertino** | El teléfono: listas en una caja redonda, iconos en su cuadradito y la hora centrada | Inter |
+| **Ventanas 95** | El ordenador de 1995: escritorio punteado, ventanas con bisel y barra de tareas | Liberation Sans, a puntos dobles |
+| **Outer Wilds** | Una acampada en el espacio, en negro | Aoboshi One y Space Mono |
+
+Los tres últimos son **a la manera de**: aquí no hay ni un dibujo, ni un logotipo ni una
+letra de Apple, de Microsoft o de Mobius Digital.
+
+**Outer Wilds** tiene paisaje, y está en `cielo.c`. Tres guiños que no cuestan ni un
+refresco de más, porque solo cambian cuando la pantalla ya iba a cambiar:
+
+* los planetas del inicio cambian de sitio **cada 22 minutos**. Con pocos recordatorios
+  el sistema solar sale entero; si no, en miniatura al lado de la hora;
+* la luna que se ve detrás de las listas está en un sitio distinto en cada pantalla;
+* al apagar, el logotipo ocupa el lugar del sol.
+
+Detrás de lo que se lee seguido —libros, noticias, preguntas, horario— no hay paisaje.
 
 Un tema es una `n0_maqueta_t` de `maquetas.c`: letras y estilo. **Las medidas son las
-mismas en los cinco**, y a propósito: caben las mismas filas, así que ninguna app
+mismas en todos**, y a propósito: caben las mismas filas, así que ninguna app
 cambia de página al cambiar de tema. Las apps no saben qué tema hay puesto.
 
 Al cambiarlo, la pantalla se limpia entera: en tinta electrónica, pasar de blanco a

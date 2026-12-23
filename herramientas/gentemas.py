@@ -6,9 +6,10 @@ signos que aquellas: con un signo de menos, un texto que se lee en un tema tendr
 hueco en otro.
 
     pip install fonttools freetype-py
-    herramientas/gentemas.py <carpeta con Literata.ttf, Inter.ttf, Jersey10.ttf y Jersey15.ttf>
+    herramientas/gentemas.py <carpeta con las .ttf que nombra LETRAS>
 
-Son las de github.com/google/fonts, todas OFL. Escribe firmware/nucleo/fuente_temas.c.
+Son las de github.com/google/fonts, menos Liberation Sans, que es la de
+github.com/liberationfonts porque hace falta con sus instrucciones de encaje. Todas OFL. Escribe firmware/nucleo/fuente_temas.c.
 """
 import os, sys, tempfile
 from fontTools.ttLib import TTFont
@@ -17,7 +18,10 @@ import freetype as ft2
 
 SIGNOS = sorted(set(list(range(32, 127)) + [ord(c) for c in
     "¡ª«°·º»¿ÁÉÍÑÓÚÜáéíñóúü—…€ÀÈÌÒÙàèìòùÇçÄËÏÖäëïöâêîôû–‘’“”"]))
-# nombre, fichero, ejes, px, umbral (0: sin suavizar, las de píxel), qué es
+CIFRAS = sorted(ord(c) for c in " 0123456789:-—%°")
+# nombre, fichero, ejes, px, umbral, qué es. El umbral dice cómo se pasa a un bit: un número,
+# ese gris; 0, sin suavizar (las de píxel); -1, lo que digan las instrucciones de la
+# fuente, y -2, lo mismo a mitad de tamaño y cada punto doble, como en una pantalla de 1995.
 LETRAS = [
     ("titular", "Literata.ttf", dict(opsz=24, wght=700), 27, 110, "los titulares de Noticias"),
     ("cabeza", "Literata.ttf", dict(opsz=36, wght=700), 32, 110, "el titular de la noticia abierta"),
@@ -31,16 +35,27 @@ LETRAS = [
     ("clasica_titulo", "Jersey10.ttf", None, 40, 0, "tema Clásico, los títulos grandes"),
     ("clasica", "Jersey10.ttf", None, 30, 0, "tema Clásico, los nombres"),
     ("clasica_dato", "Jersey15.ttf", None, 23, 0, "tema Clásico, los datos"),
+    ("cupertino_reloj", "Inter.ttf", dict(opsz=32, wght=650), 76, 128, "tema Cupertino, la hora"),
+    ("ventanas", "LiberationSans-Regular.ttf", None, 22, -2, "tema Ventanas 95, los nombres y el texto"),
+    ("ventanas_titulo", "LiberationSans-Bold.ttf", None, 28, -2, "tema Ventanas 95, los títulos"),
+    ("ventanas_dato", "LiberationSans-Bold.ttf", None, 16, -1, "tema Ventanas 95, los datos"),
+    ("ventanas_reloj", "LiberationSans-Bold.ttf", None, 72, -2, "tema Ventanas 95, la hora"),
+    ("hoguera", "AoboshiOne-Regular.ttf", None, 22, 110, "tema Outer Wilds, los nombres"),
+    ("hoguera_titulo", "AoboshiOne-Regular.ttf", None, 31, 115, "tema Outer Wilds, los títulos grandes"),
+    ("hoguera_dato", "SpaceMono-Regular.ttf", None, 17, 85, "tema Outer Wilds, los datos"),
+    ("hoguera_texto", "SpaceMono-Regular.ttf", None, 21, 105, "tema Outer Wilds, el texto"),
+    ("hoguera_reloj", "AoboshiOne-Regular.ttf", None, 70, 128, "tema Outer Wilds, la hora"),
 ]
 
 def glifo(cara, cp, umbral):
-    if umbral:
+    if umbral > 0:
         cara.load_char(chr(cp), ft2.FT_LOAD_TARGET_LIGHT | ft2.FT_LOAD_FORCE_AUTOHINT)
         cara.glyph.render(ft2.FT_RENDER_MODE_NORMAL)
     else:
-        cara.load_char(chr(cp), ft2.FT_LOAD_RENDER | ft2.FT_LOAD_TARGET_MONO | ft2.FT_LOAD_NO_HINTING)
+        cara.load_char(chr(cp), ft2.FT_LOAD_RENDER | ft2.FT_LOAD_TARGET_MONO |
+                       (0 if umbral else ft2.FT_LOAD_NO_HINTING))
     g, b = cara.glyph, cara.glyph.bitmap
-    if umbral:
+    if umbral > 0:
         filas = [[v > umbral for v in b.buffer[y * b.pitch:y * b.pitch + b.width]] for y in range(b.rows)]
     else:
         filas = [[bool(b.buffer[y * b.pitch + x // 8] >> (7 - x % 8) & 1) for x in range(b.width)]
@@ -51,11 +66,15 @@ def glifo(cara, cp, umbral):
     while filas and not any(f[0] for f in filas): filas = [f[1:] for f in filas]; x0 += 1
     while filas and not any(f[-1] for f in filas): filas = [f[:-1] for f in filas]
     if not filas: x0 = y0 = 0
-    return filas, x0, y0, round(g.advance.x / 64)
+    avance = round(g.advance.x / 64)
+    if umbral == -2:
+        filas = [[v for v in f for _ in (0, 1)] for f in filas for _ in (0, 1)]
+        return filas, 2 * x0, 2 * y0, 2 * avance
+    return filas, x0, y0, avance
 
 def main():
     o = ["// GENERADO POR herramientas/gentemas.py. No editar a mano.", "//",
-         "// Procedencia: Literata, Inter, Jersey 10 y Jersey 15 (Google Fonts), OFL 1.1.", "",
+         "// Procedencia: Literata, Inter, Jersey 10 y 15, Liberation Sans, Aoboshi One y Space Mono. OFL 1.1.", "",
          '#include "fuente.h"', ""]
     for nombre, fichero, ejes, px, umbral, que in LETRAS:
         f = TTFont(os.path.join(sys.argv[1], fichero))
@@ -67,9 +86,9 @@ def main():
         f.save(tmp.name)
         mapa = f.getBestCmap()
         cara = ft2.Face(tmp.name)
-        cara.set_pixel_sizes(0, px)
+        cara.set_pixel_sizes(0, px // 2 if umbral == -2 else px)
         bits, gl = bytearray(), []
-        for cp in SIGNOS:
+        for cp in CIFRAS if nombre.endswith("_reloj") else SIGNOS:
             if cp not in mapa: sys.exit(f"{fichero}: falta U+{cp:04X}")
             filas, ox, oy, avance = glifo(cara, cp, umbral)
             w, h = (len(filas[0]) if filas else 0), len(filas)
@@ -82,8 +101,8 @@ def main():
         os.unlink(tmp.name)
         assert len(bits) < 65536
         # Lo que suben y bajan de verdad estas letras, no lo que reserva la fuente.
-        asc = max(-g[4] for g in gl if chr(g[0]) in "ÁÉÑÜAbdl")
-        desc = max(g[4] + g[2] for g in gl if chr(g[0]) in "gjpqy")
+        asc = max(-g[4] for g in gl if chr(g[0]) in "ÁÉÑÜAbdl0")
+        desc = max(g[4] + g[2] for g in gl if chr(g[0]) in "gjpqy0")
         n = f"n0_fuente_{nombre}"
         o += [f"// {que[0].upper() + que[1:]}: {fichero[:-4]}, {px} px.",
               f"static const uint8_t {n}_bits[] = {{"]

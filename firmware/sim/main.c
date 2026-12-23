@@ -64,18 +64,20 @@ int main(int argc, char **argv) {
             }
         }
     }
-    // La portada va aparte del bucle de maquetas: no es un árbol de vista y no
-    // depende de la maqueta, así que sale UNA vez y no tres.
+    // La portada va aparte del bucle de maquetas: no es un árbol de vista. Sale
+    // la de fábrica y las de los temas que la cambian.
     {
         extern const n0_fuente_t n0_fuente_marca, n0_fuente_pequena;
-        static const struct { const char *sufijo, *estado; } PORTADAS[] = {
-            {"apagado", "APAGADO"},
-            {"iniciando", "INICIANDO SISTEMA"},
+        static const struct { const char *sufijo, *estado; int tema; } PORTADAS[] = {
+            {"apagado", "APAGADO", 0},
+            {"iniciando", "INICIANDO SISTEMA", 0},
+            {"apagado-ventanas", "ENCENDIENDO", 6},
+            {"apagado-outer-wilds", "APAGADO", 7},
         };
         for (size_t i = 0; i < sizeof(PORTADAS) / sizeof(PORTADAS[0]); i++) {
             n0_lienzo_init(&l, g_bits, ANCHO, ALTO);
             n0_portada(&l, &n0_fuente_marca, &n0_fuente_pequena,
-                       NITR0S_VERSION, PORTADAS[i].estado);
+                       NITR0S_VERSION, PORTADAS[i].estado, n0_tema(PORTADAS[i].tema));
             snprintf(ruta, sizeof(ruta), "%s/portada-%s.pbm", dir, PORTADAS[i].sufijo);
             if (n0_pbm_escribir(&l, ruta) != 0) {
                 fprintf(stderr, "  no se pudo escribir %s\n", ruta);
@@ -85,6 +87,6 @@ int main(int argc, char **argv) {
     }
 
     printf("%d pantallas escritas en %s\n",
-           n0_n_maquetas * n0_n_muestras + 2 - fallos, dir);
+           n0_n_maquetas * n0_n_muestras + 4 - fallos, dir);
     return fallos == 0 ? 0 : 1;
 }

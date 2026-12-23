@@ -17,6 +17,8 @@
 #include "../apps/registro.h"
 #include "../apps/completar.h"
 #include "../nucleo/render.h"
+#include "../nucleo/portada.h"
+#include "../nucleo/cielo.h"
 #include "../nucleo/iconos.h"
 #include "../nucleo/teclado.h"
 #include "../nucleo/banco.h"
@@ -4839,6 +4841,35 @@ static void test_los_temas(void) {
             n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
             COMPRUEBA(n0_render(&lz, &v, m) == N0_VISTA_OK, "%s no pinta %s", m->nombre, n0_muestras[s].nombre);
         }
+    }
+    // La portada es la misma en todos menos en los dos que la visten, y siempre sale igual:
+    // al encender se compara con la que quedó puesta para no parpadear.
+    static uint8_t p0[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8], p1[sizeof(p0)];
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, p0, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", NULL);
+    int distintas = 0;
+    for (int i = 0; i < N0_TEMAS; i++) {
+        n0_lienzo_init(&lz, p1, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", n0_tema(i));
+        distintas += memcmp(p0, p1, sizeof(p0)) != 0;
+        static uint8_t otra[sizeof(p0)];
+        n0_lienzo_init(&lz, otra, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", n0_tema(i));
+        COMPRUEBA(!memcmp(p1, otra, sizeof(otra)), "la portada de %s no sale dos veces igual", n0_tema(i)->nombre);
+    }
+    COMPRUEBA(distintas == 2, "%d portadas distintas de la de fábrica, y son 2", distintas);
+
+    // Los planetas: quietos los 22 minutos que dura la vuelta, a cualquier hora en su sitio.
+    n0_lienzo_init(&lz, p0, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_cielo_miniatura(&lz, 274, 66, 3, N0_TINTA);
+    n0_lienzo_init(&lz, p1, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_cielo_miniatura(&lz, 274, 66, 4, N0_TINTA);
+    COMPRUEBA(memcmp(p0, p1, sizeof(p0)) != 0, "los planetas no se mueven");
+    for (uint32_t vuelta = 0; vuelta <= 24 * 60 / N0_CIELO_BUCLE; vuelta++) {
+        n0_lienzo_init(&lz, p0, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+        n0_cielo_miniatura(&lz, 274, 66, vuelta, N0_TINTA);
+        n0_cielo_sistema(&lz, 240, 340, 1150, vuelta, NULL, 0, N0_TINTA);
     }
     COMPRUEBA(n0_tema(-1) == a && n0_tema(N0_TEMAS) == a, "un número que no existe es el de fábrica");
 

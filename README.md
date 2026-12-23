@@ -52,10 +52,10 @@ Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se *
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
 </p>
 
-Tiene **cinco temas**, que se cambian en *Ajustes › Temas*: Nitro, Limpio, Papel, Clásico y Noche.
+Tiene **ocho temas**, que se cambian en *Ajustes › Temas*: Nitro, Limpio, Papel, Clásico, Noche, Cupertino, Ventanas 95 y Outer Wilds.
 
 <p align="center">
-  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los cinco temas: Nitro, Limpio, Papel, Clásico y Noche">
+  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los ocho temas: Nitro, Limpio, Papel, Clásico, Noche, Cupertino, Ventanas 95 y Outer Wilds">
 </p>
 
 Se conecta solo a las redes que conoce: al llegar a casa se pone al día en menos de media hora sin tocar nada, y apaga la radio al acabar. También al enchufarlo, cada mañana a las siete y cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.

@@ -1,4 +1,5 @@
 #include "render.h"
+#include "cielo.h"
 #include "iconos.h"
 #include "lectura.h"
 #include "teclado.h"
@@ -117,6 +118,34 @@ static const n0_maqueta_t *g_tema = &DE_FABRICA;
 static n0_rect_t g_fotos[N0_LIBROS_POR_PAGINA];
 static int g_n_fotos;
 
+static void disco(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t tinta);
+static void agrisar(n0_lienzo_t *l, n0_rect_t r);
+
+// Los temas donde lo hecho se apaga en vez de ponerse en negativo.
+static bool suave(void) { return g_tema->cajas == N0_CAJA_GRUPO || g_tema->cajas == N0_CAJA_CHAPA; }
+
+// Un fondo limpio para un texto que cae sobre el cielo.
+static void placa(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (g_tema->fondo == N0_FONDO_CIELO)
+        n0_rect_lleno(l, (n0_rect_t){(int16_t)(x - 6), (int16_t)(y - 3), (int16_t)(w + 12), (int16_t)(h + 6)}, N0_PAPEL);
+}
+
+// Un rótulo que viene en versales, dicho como una frase: solo la primera. Lo que ya trae
+// minúsculas se respeta.
+static void frase(char *dst, int cap, const char *src) {
+    snprintf(dst, (size_t)cap, "%s", src ? src : "");
+    for (const char *q = dst; *q; q++)
+        if (*q >= 'a' && *q <= 'z') return;
+    for (int i = 0, n = 0; dst[i]; n++) {
+        uint32_t cp = 0;
+        const int k = n0_utf8(dst + i, &cp);
+        if (k <= 0) return;
+        if (n && cp >= 'A' && cp <= 'Z') dst[i] = (char)(dst[i] + 32);
+        else if (n && cp >= 0xC0 && cp <= 0xDE && cp != 0xD7) dst[i + 1] = (char)((unsigned char)dst[i + 1] + 32);
+        i += k;
+    }
+}
+static void en_medio(n0_lienzo_t *l, const n0_fuente_t *f, int16_t base, const char *s, uint8_t tinta);
 static void redonda(n0_lienzo_t *l, n0_rect_t r, int16_t radio, uint8_t tinta);
 
 // El texto de un nombre o de un título, como lo quiera el tema.
@@ -150,6 +179,32 @@ static void tarjeta(n0_lienzo_t *l, n0_rect_t r, bool negra) {
         if (!negra) n0_rect_borde(l, r, N0_TINTA);
         return;
     }
+    if (g_tema->cajas == N0_CAJA_GRUPO) {
+        hilo_redondo(l, r, (int16_t)(r.h < 60 ? 12 : 18), negra);
+        return;
+    }
+    if (g_tema->cajas == N0_CAJA_BISEL) {
+        n0_rect_lleno(l, r, negra ? N0_TINTA : N0_PAPEL);
+        n0_rect_borde(l, r, N0_TINTA);
+        if (negra) return;
+        const int16_t x1 = (int16_t)(r.x + r.w), y1 = (int16_t)(r.y + r.h);
+        for (int16_t g = 1; g <= 3; g++) {
+            for (int16_t x = (int16_t)(r.x + g); x < x1; x++)
+                if ((x ^ g) & 1) n0_punto(l, x, (int16_t)(y1 - 1 - g), N0_TINTA);
+            for (int16_t y = (int16_t)(r.y + g); y < y1; y++)
+                if ((y ^ g) & 1) n0_punto(l, (int16_t)(x1 - 1 - g), y, N0_TINTA);
+        }
+        return;
+    }
+    if (g_tema->cajas == N0_CAJA_CHAPA) {
+        redonda(l, r, 7, N0_TINTA);
+        if (negra) return;
+        redonda(l, (n0_rect_t){(int16_t)(r.x + 2), (int16_t)(r.y + 2), (int16_t)(r.w - 4), (int16_t)(r.h - 4)}, 5, N0_PAPEL);
+        if (r.h > 80 && r.w > 200)
+            for (int k = 0; k < 4; k++)
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(k & 1 ? r.x + r.w - 8 : r.x + 5), (int16_t)(k & 2 ? r.y + r.h - 8 : r.y + 5), 3, 3}, N0_TINTA);
+        return;
+    }
     if (g_tema->cajas == N0_CAJA_VENTANA) {
         n0_rect_lleno(l, (n0_rect_t){(int16_t)(r.x + SOMBRA), (int16_t)(r.y + SOMBRA), r.w, r.h}, N0_TINTA);
         n0_rect_lleno(l, r, negra ? N0_TINTA : N0_PAPEL);
@@ -162,8 +217,37 @@ static void tarjeta(n0_lienzo_t *l, n0_rect_t r, bool negra) {
     marco(l, r, N0_TINTA);
 }
 
+static int16_t quita_esquina(n0_rect_t r, int16_t radio, int16_t y) {
+    const int32_t dy = y < radio ? radio - 1 - y : y >= r.h - radio ? y - (r.h - radio) : -1;
+    int16_t q = 0;
+    if (dy >= 0)
+        while (q < radio && (radio - q) * (radio - q) + dy * dy > radio * radio) q++;
+    return q;
+}
+
+static void invertir_redonda(n0_lienzo_t *l, n0_rect_t r, int16_t radio) {
+    for (int16_t y = 0; y < r.h; y++) {
+        const int16_t q = quita_esquina(r, radio, y);
+        n0_invertir(l, (n0_rect_t){(int16_t)(r.x + q), (int16_t)(r.y + y), (int16_t)(r.w - 2 * q), 1});
+    }
+}
+
+// Pone en negativo lo de dentro de una `tarjeta`, siguiendo sus esquinas. Con `alto` menor
+// que ella, solo la parte de arriba.
+static void invertir_tarjeta(n0_lienzo_t *l, n0_rect_t r, int16_t alto) {
+    const int c = g_tema->cajas;
+    const int16_t radio = c == N0_CAJA_REDONDA ? 11 : c == N0_CAJA_GRUPO ? (r.h < 60 ? 12 : 18) : c == N0_CAJA_CHAPA ? 7 : 0;
+    const int16_t g = c == N0_CAJA_REDONDA || c == N0_CAJA_GRUPO ? 1 : GRUESO;
+    const n0_rect_t d = {(int16_t)(r.x + g), (int16_t)(r.y + g), (int16_t)(r.w - 2 * g), (int16_t)(r.h - 2 * g)};
+    for (int16_t y = 0; y < d.h && y < alto - 2 * g; y++) {
+        const int16_t q = radio ? quita_esquina(d, (int16_t)(radio - g), y) : 0;
+        n0_invertir(l, (n0_rect_t){(int16_t)(d.x + q), (int16_t)(d.y + y), (int16_t)(d.w - 2 * q), 1});
+    }
+}
+
 // Una fila de una lista: una tarjeta, o con el tema de rayas, solo la de debajo.
 static void fila(n0_lienzo_t *l, n0_rect_t r, bool negra) {
+    if (g_tema->cajas == N0_CAJA_GRUPO) return;  // la caja es una para todas: ver `lista`
     if (g_tema->cajas != N0_CAJA_RAYA) {
         tarjeta(l, r, negra);
         return;
@@ -174,14 +258,15 @@ static void fila(n0_lienzo_t *l, n0_rect_t r, bool negra) {
 
 // Un botón de la barra.
 static void boton_de(n0_lienzo_t *l, n0_rect_t r) {
-    if (g_tema->cajas == N0_CAJA_REDONDA) hilo_redondo(l, r, 14, false);
+    if (g_tema->cajas == N0_CAJA_REDONDA || g_tema->cajas == N0_CAJA_GRUPO) hilo_redondo(l, r, 14, false);
     else if (g_tema->cajas == N0_CAJA_VENTANA) hilo_redondo(l, r, 8, false);
     else tarjeta(l, r, false);
 }
 
 // Una línea de 2 px de punto a punto, para la cabecera y el pie.
 static void regla(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w) {
-    const bool fina = g_tema->cajas == N0_CAJA_REDONDA || g_tema->cajas == N0_CAJA_VENTANA;
+    const bool fina = g_tema->cajas == N0_CAJA_REDONDA || g_tema->cajas == N0_CAJA_VENTANA ||
+                      g_tema->cajas == N0_CAJA_GRUPO || g_tema->cajas == N0_CAJA_BISEL;
     n0_rect_lleno(l, (n0_rect_t){x, y, w, (int16_t)(fina ? 1 : GRUESO)}, N0_TINTA);
 }
 
@@ -200,8 +285,14 @@ static void triangulo(n0_lienzo_t *l, int16_t x, int16_t cy, int dir) {
 static void casilla(n0_lienzo_t *l, int16_t x, int16_t y, bool marcada, bool negativo) {
     n0_rect_t r = {x, y, CASILLA, CASILLA};
     uint8_t tinta = negativo ? N0_PAPEL : N0_TINTA;
-    n0_rect_lleno(l, r, negativo ? N0_TINTA : N0_PAPEL);
-    marco(l, r, tinta);
+    if (suave()) {
+        disco(l, x + 12, y + 12, 12, N0_TINTA);
+        if (!marcada) disco(l, x + 12, y + 12, 10, N0_PAPEL);
+        tinta = N0_PAPEL;
+    } else {
+        n0_rect_lleno(l, r, negativo ? N0_TINTA : N0_PAPEL);
+        marco(l, r, tinta);
+    }
     if (marcada)
         for (int16_t g = 0; g < 3; g++) {
             // Más grueso que el visto del teclado: uno fino en blanco sobre
@@ -273,9 +364,12 @@ static int32_t altura(int32_t cx, int32_t cy) {
 }
 
 static void relieve(n0_lienzo_t *l, int16_t y0, int16_t y1) {
-    if (g_tema->fondo == 2) {
-        for (int16_t y = y0; y < y1; y++)
-            for (int16_t x = (int16_t)(y & 1); x < l->ancho; x = (int16_t)(x + 2)) n0_punto(l, x, y, N0_TINTA);
+    if (g_tema->fondo != N0_FONDO_RELIEVE) {
+        // Cada cuántas filas y cada cuántas columnas va un punto, al tresbolillo.
+        const int16_t f = g_tema->fondo == N0_FONDO_TRAMA ? 1 : 2;
+        const int16_t c = (int16_t)(f * 2);
+        for (int16_t y = (int16_t)((y0 + f - 1) / f * f); y < y1; y = (int16_t)(y + f))
+            for (int16_t x = (int16_t)(y / f & 1 ? f : 0); x < l->ancho; x = (int16_t)(x + c)) n0_punto(l, x, y, N0_TINTA);
         return;
     }
     const int32_t ESCALON = 110;
@@ -338,7 +432,9 @@ static void acuse_seleccion(n0_lienzo_t *l, const n0_maqueta_t *m, n0_rect_t fil
     }
     int16_t x = (int16_t)((m->margen_x - N0_ANCHO_CUNA) / 2);
     if (x < 1) x = 1;
-    n0_rect_lleno(l, (n0_rect_t){x, fila.y, N0_ANCHO_CUNA, fila.h}, N0_TINTA);
+    const n0_rect_t c = {x, fila.y, N0_ANCHO_CUNA, fila.h};
+    if (suave()) redonda(l, c, N0_ANCHO_CUNA / 2, N0_TINTA);
+    else n0_rect_lleno(l, c, N0_TINTA);
 }
 
 static n0_rect_t g_radio;
@@ -388,6 +484,15 @@ static int16_t pila(n0_lienzo_t *l, const n0_fuente_t *fp, int16_t x_der, int16_
 
     n0_texto_pintar(l, fb, (int16_t)(x_der - pilas_w - 6 - hueco_rayo - aw),
                     (int16_t)(base), bat, N0_TINTA);
+    if (g_tema->cajas == N0_CAJA_GRUPO) {
+        // La del teléfono: redonda, con su pezón, y llena en proporción.
+        const n0_rect_t b = {(int16_t)(caja.x - 1), (int16_t)(caja.y - 1), 28, 15};
+        hilo_redondo(l, b, 5, false);
+        n0_vlinea(l, (int16_t)(b.x + 29), (int16_t)(b.y + 5), 5, N0_TINTA);
+        n0_vlinea(l, (int16_t)(b.x + 30), (int16_t)(b.y + 5), 5, N0_TINTA);
+        if (t->sel >= 0)
+            redonda(l, (n0_rect_t){(int16_t)(b.x + 3), (int16_t)(b.y + 3), (int16_t)(2 + t->sel * 20 / 100), 9}, 3, N0_TINTA);
+    } else {
     n0_rect_borde(l, caja, N0_TINTA);
     // Sin medida de batería no se pintan barritas: una caja vacía dice
     // «no lo sé», y cuatro barritas llenas dirían «lleno», que es mentira.
@@ -404,6 +509,7 @@ static int16_t pila(n0_lienzo_t *l, const n0_fuente_t *fp, int16_t x_der, int16_
             n0_rect_lleno(l, (n0_rect_t){(int16_t)(caja.x + 3 + k * 6),
                                          (int16_t)(caja.y + 3), 4, 8}, N0_TINTA);
     }
+    }
     const int16_t x_izq = (int16_t)(x_der - pilas_w - 6 - hueco_rayo - aw);
     // El sitio del wifi, justo al lado y a múltiplo de ocho: es una ventana del panel.
     g_radio = (n0_rect_t){(int16_t)((x_izq - 6 - N0_RADIO_ANCHO) & ~7), (int16_t)(base - 15),
@@ -418,7 +524,7 @@ bool n0_radio_sitio(n0_rect_t *r) {
 
 void n0_radio_pintar(n0_lienzo_t *l, n0_rect_t r, bool encendida) {
     // Va suelto, sobre una pantalla que en el tema Noche ya está del revés.
-    const uint8_t TINTA = g_tema->noche ? N0_PAPEL : N0_TINTA;
+    const uint8_t TINTA = g_tema->noche || g_tema->cabeza == N0_CABEZA_BARRA ? N0_PAPEL : N0_TINTA;
     n0_rect_lleno(l, r, TINTA ? N0_PAPEL : N0_TINTA);
     if (!encendida) return;
     // Un punto y dos arcos, en el ángulo recto que mira hacia arriba.
@@ -437,16 +543,42 @@ void n0_radio_pintar(n0_lienzo_t *l, n0_rect_t r, bool encendida) {
 // SIN FLECHA DE «ATRÁS». La maqueta la traía y estuvo unas horas: sin táctil
 // parece un botón que no se puede pulsar, y lo quitó el autor al verla en el
 // cristal. Salir sigue siendo la primera tecla de abajo en todas.
+//
+// Los tres botones de una ventana, pegados a `x1`. Devuelve dónde empiezan. Son de adorno.
+static int16_t botones_ventana(n0_lienzo_t *l, int16_t x1, int16_t cy, int cuantos) {
+    enum { LADO = 22 };
+    int16_t x = x1;
+    for (int k = 0; k < cuantos; k++) {
+        x = (int16_t)(x - LADO - (k == 1 ? 3 : 0));
+        const n0_rect_t b = {x, (int16_t)(cy - 10), LADO, 20};
+        tarjeta(l, b, false);
+        const int16_t cx = (int16_t)(x + LADO / 2 - 1), y = (int16_t)(cy - 1);
+        if (k == 0) {
+            for (int16_t g = 0; g < 2; g++) {
+                n0_linea(l, (int16_t)(cx - 4 + g), (int16_t)(y - 4), (int16_t)(cx + 3 + g), (int16_t)(y + 3), N0_TINTA);
+                n0_linea(l, (int16_t)(cx + 3 + g), (int16_t)(y - 4), (int16_t)(cx - 4 + g), (int16_t)(y + 3), N0_TINTA);
+            }
+        } else if (k == 1) {
+            n0_rect_borde(l, (n0_rect_t){(int16_t)(cx - 5), (int16_t)(y - 5), 11, 10}, N0_TINTA);
+            n0_hlinea(l, (int16_t)(cx - 5), (int16_t)(y - 4), 11, N0_TINTA);
+        } else {
+            n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - 5), (int16_t)(y + 2), 7, 2}, N0_TINTA);
+        }
+    }
+    return x;
+}
+
 static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, int16_t y0) {
-    const n0_fuente_t *f = f_fuerte(m);
+    const bool ventana = m->cabeza == N0_CABEZA_BARRA, grande = m->cabeza == N0_CABEZA_GRANDE;
+    const n0_fuente_t *f = ventana || grande ? m->f_titulo : f_fuerte(m);
     // Debajo de la regla queda aire hasta el cuerpo; eso ya no es franja.
     int16_t alto = (int16_t)(m->alto_cabecera - 8);
     n0_rect_lleno(l, (n0_rect_t){0, y0, l->ancho, alto}, N0_PAPEL);
-    regla(l, 0, (int16_t)(y0 + alto - GRUESO), l->ancho);
+    if (!grande) regla(l, 0, (int16_t)(y0 + alto - GRUESO), l->ancho);
     int16_t cy = (int16_t)(y0 + (alto - GRUESO) / 2);
 
     int16_t base = (int16_t)(cy + n0_texto_subida(f, "X") / 2);
-    pila(l, f_valor(m), (int16_t)(l->ancho - m->margen_x), (int16_t)(cy + 7), p);
+    pila(l, f_valor(m), (int16_t)(l->ancho - (ventana ? 84 : m->margen_x)), (int16_t)(cy + 7), p);
 
     int16_t x = m->margen_x;
     char titulo[96];
@@ -454,7 +586,14 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, 
     if (m->cabeza == N0_CABEZA_MARCA) {
         n0_rect_lleno(l, (n0_rect_t){x, (int16_t)(cy - 5), 10, 10}, N0_TINTA);
         x = (int16_t)(x + 18);
-    } else if (m->cabeza != N0_CABEZA_LISA) {
+    } else if (m->cabeza == N0_CABEZA_PLANETA) {
+        // Un mundo con su anillo de puntos.
+        for (int16_t k = -13; k <= 13; k = (int16_t)(k + 2)) n0_punto(l, (int16_t)(x + 12 + k), (int16_t)(cy - k / 3), N0_TINTA);
+        disco(l, x + 12, cy, 8, N0_PAPEL);
+        disco(l, x + 12, cy, 7, N0_TINTA);
+        disco(l, x + 9, cy - 2, 2, N0_PAPEL);
+        x = (int16_t)(x + 34);
+    } else if (m->cabeza == N0_CABEZA_CENTRADA || m->cabeza == N0_CABEZA_RAYAS) {
         // Centrado en la pantalla si la batería deja, y si no, en lo que queda.
         const int16_t tw = n0_texto_ancho(f, titulo), fin = (int16_t)(g_radio.x - 4);
         const bool rayas = m->cabeza == N0_CABEZA_RAYAS;
@@ -478,6 +617,10 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, 
         }
     }
     n0_texto_pintar_ancho(l, f, x, base, titulo, (int16_t)(g_radio.x - 4 - x), N0_TINTA);
+    if (ventana) {
+        n0_invertir(l, (n0_rect_t){3, (int16_t)(y0 + 3), (int16_t)(l->ancho - 6), (int16_t)(alto - 8)});
+        botones_ventana(l, (int16_t)(l->ancho - 8), cy, 3);
+    }
 }
 
 // Busca la etiqueta que la pantalla ha declarado para una acción, o NULL si
@@ -543,8 +686,14 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
             // Sin página a la que ir, el botón se queda sin cuerpo: borde
             // punteado y sin sombra. La maqueta lo pone gris, y gris no hay.
             bool muerto = !leyendo && ((ant && pagina <= 0) || (sig && pagina + 1 >= paginas));
-            if (muerto) caja_punteada(l, boton);
-            else boton_de(l, boton);
+            const bool apagado = muerto && (m->cajas == N0_CAJA_GRUPO || m->cajas == N0_CAJA_BISEL);
+            if (apagado) {
+                if (m->cajas == N0_CAJA_BISEL) boton_de(l, boton);
+            } else if (muerto) {
+                caja_punteada(l, boton);
+            } else {
+                boton_de(l, boton);
+            }
 
             char txt[32];
             rotular(txt, (int)sizeof(txt), corta);
@@ -562,7 +711,17 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
                 }
             } else {
                 etiqueta_en(l, fb, boton.x, boton.w, base_1, txt);
+                // La letra subrayada, como si hubiera teclado.
+                const int16_t tw = n0_texto_ancho(fb, txt);
+                uint32_t cp = 0;
+                if (m->cajas == N0_CAJA_BISEL && tw <= boton.w - 4)
+                    n0_hlinea(l, (int16_t)(boton.x + (boton.w - tw) / 2), (int16_t)(base_1 + 2),
+                              (int16_t)(n0_texto_ancho_n(fb, txt, n0_utf8(txt, &cp)) - 1), N0_TINTA);
             }
+            if (apagado)
+                agrisar(l, (n0_rect_t){(int16_t)(boton.x + 4), (int16_t)(boton.y + 4), (int16_t)(boton.w - 8), (int16_t)(boton.h - 8)});
+            // El de elegir, lleno: es el que se pulsa casi siempre.
+            if (m->cajas == N0_CAJA_GRUPO && t->corta[tecla] == N0_ACT_ELEGIR) invertir_redonda(l, boton, 14);
         }
         if (larga) {
             // El punto delante distingue «mantener» de «pulsar» sin gastar una
@@ -583,11 +742,11 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
         // qué parte se lleva leída, y eso es lo que trae el nodo.
         if (leyendo) snprintf(buf, sizeof(buf), "LEÍDO %d%%", pagina);
         else {
-            const char *que = "PÁGINA";
+            const char *que = m->minusculas ? "Página" : "PÁGINA";
             for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano) {
-                if (v->nodos[i].tipo == N0_NODO_CLIMA) que = "DÍA";
+                if (v->nodos[i].tipo == N0_NODO_CLIMA) que = m->minusculas ? "Día" : "DÍA";
                 if (v->nodos[i].tipo == N0_NODO_HORARIO || v->nodos[i].tipo == N0_NODO_SEMANA)
-                    que = "SEMANA";
+                    que = m->minusculas ? "Semana" : "SEMANA";
             }
             snprintf(buf, sizeof(buf), "%s %d / %d", que, pagina + 1, paginas);
         }
@@ -854,6 +1013,18 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
 
     int16_t idx = 0;
     int16_t pintadas = 0;
+    const bool grupo = m->cajas == N0_CAJA_GRUPO, abre = grupo && ln->modo == N0_LISTA_ABRE && ln->sel >= 0;
+    if (grupo) {
+        int16_t n = 0;
+        for (int16_t i = ln->hijo; i >= 0; i = v->nodos[i].hermano) n++;
+        n = (int16_t)(n - ln->pagina * fpp);
+        if (n > fpp) n = fpp;
+        while (n > 0 && y + n * m->alto_fila > fin) n--;
+        if (n > 0)
+            hilo_redondo(l, (n0_rect_t){m->margen_x, (int16_t)(y - 5), ancho, (int16_t)(n * m->alto_fila)}, 18, false);
+        for (int16_t k = 1; k < n; k++)
+            n0_hlinea(l, (int16_t)(m->margen_x + sangria), (int16_t)(y - 5 + k * m->alto_fila), (int16_t)(ancho - sangria), N0_TINTA);
+    }
     for (int16_t i = ln->hijo; i >= 0; i = v->nodos[i].hermano, idx++) {
         if (ln->pagina > 0 && idx < ln->pagina * fpp) continue;
         if (pintadas >= fpp || y + m->alto_fila > fin) break;
@@ -865,13 +1036,18 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         // cursor no puede ser una inversión: serían la misma sen para dos
         // cosas distintas. El cursor es la cuña del margen.
         const bool hecha = casillas && f->marca == N0_MARCA_HECHO;
-        const uint8_t tinta = hecha ? N0_PAPEL : N0_TINTA;
-        fila(l, caja, hecha);
+        const bool negra = hecha && !suave();
+        const uint8_t tinta = negra ? N0_PAPEL : N0_TINTA;
+        fila(l, caja, negra);
 
         const int16_t cy = (int16_t)(caja.y + caja.h / 2);
         const int16_t base = (int16_t)(cy + n0_texto_subida(fn, "X") / 2);
         if (casillas) {
-            casilla(l, (int16_t)(caja.x + 10), (int16_t)(cy - CASILLA / 2), hecha, hecha);
+            casilla(l, (int16_t)(caja.x + 10), (int16_t)(cy - CASILLA / 2), hecha, negra);
+        } else if (f->d && grupo) {
+            // En blanco sobre su cuadradito.
+            redonda(l, (n0_rect_t){(int16_t)(caja.x + 9), (int16_t)(cy - 17), 34, 34}, 9, N0_TINTA);
+            n0_icono(l, f->d, (n0_rect_t){(int16_t)(caja.x + 14), (int16_t)(cy - 12), 24, 24}, N0_PAPEL);
         } else if (f->d) {
             n0_icono(l, f->d, (n0_rect_t){(int16_t)(caja.x + 12), (int16_t)(cy - 14), 28, 28}, N0_TINTA);
         } else if (f->marca == N0_MARCA_HECHO) {
@@ -895,7 +1071,12 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         // media fila, pero el que necesita menos de su mitad cede el resto.
         const int16_t SEPARACION = 10;
         const int16_t RESPIRO = 12;
-        const int16_t borde = (int16_t)(caja.x + caja.w - RESPIRO);
+        const int16_t borde = (int16_t)(caja.x + caja.w - RESPIRO - (abre ? 14 : 0));
+        if (abre)
+            for (int16_t g = 0; g < 2; g++) {
+                n0_linea(l, (int16_t)(borde + 8 + g), (int16_t)(cy - 6), (int16_t)(borde + 14 + g), cy, N0_TINTA);
+                n0_linea(l, (int16_t)(borde + 14 + g), cy, (int16_t)(borde + 8 + g), (int16_t)(cy + 6), N0_TINTA);
+            }
         const int16_t tx = (int16_t)(caja.x + sangria);
         // El dato puede traer dos renglones: la hora y cada cuánto se repite.
         const char *dos = f->b ? strchr(f->b, '\n') : NULL;
@@ -926,6 +1107,7 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         n0_texto_pintar_ancho(l, fn, tx, base, txt, hueco, tinta);
         if (hecha) {
             int16_t w = w_pri < hueco ? w_pri : hueco;
+            if (!negra) agrisar(l, (n0_rect_t){tx, (int16_t)(cy - 16), w, 34});
             // Un píxel, no dos: con dos el nombre deja de leerse, y en la lista
             // de completados hay que leerlo para saber qué se devuelve.
             n0_hlinea(l, (int16_t)(tx - 3), cy, (int16_t)(w + 6), tinta);
@@ -1041,8 +1223,16 @@ static void bloque_centrado(n0_lienzo_t *l, const n0_maqueta_t *m, int16_t y0, i
     if (h <= 0) return;
     n0_rect_t caja = {m->margen_x, (int16_t)(y0 + (alto - h) / 2 - AIRE),
                       (int16_t)(l->ancho - 2 * m->margen_x - SOMBRA), (int16_t)(h + 2 * AIRE)};
-    tarjeta(l, caja, false);
-    if (encima)
+    if (m->etiqueta == N0_ETIQUETA_BARRA) {
+        const n0_rect_t v = {caja.x, (int16_t)(caja.y - 28), caja.w, (int16_t)(caja.h + 28)};
+        tarjeta(l, v, false);
+        n0_rect_lleno(l, (n0_rect_t){(int16_t)(v.x + 4), (int16_t)(v.y + 4), (int16_t)(v.w - 9), 28}, N0_TINTA);
+        n0_texto_pintar(l, f_valor(m), (int16_t)(v.x + 12), base_en(f_valor(m), (int16_t)(v.y + 18)), "nitr0S", N0_PAPEL);
+        botones_ventana(l, (int16_t)(v.x + v.w - 9), (int16_t)(v.y + 18), 1);
+    } else {
+        tarjeta(l, caja, false);
+    }
+    if (encima && m->etiqueta != N0_ETIQUETA_BARRA)
         marco(l, (n0_rect_t){(int16_t)(caja.x + 5), (int16_t)(caja.y + 5),
                              (int16_t)(caja.w - 10), (int16_t)(caja.h - 10)}, N0_TINTA);
     int16_t y = (int16_t)(caja.y + AIRE);
@@ -1090,6 +1280,22 @@ static int16_t rejilla_y(const n0_vista_t *v, const n0_nodo_t *t, const n0_fuent
     return y_regla_pie;
 }
 
+// La barra de título de una ventana pequeña: el nombre, el dato y el aspa.
+static void barra_titulo(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y, int16_t w,
+                         const char *titulo, const char *dato) {
+    const int16_t cy = (int16_t)(y + f->alto_linea / 2);
+    char buf[64];
+    n0_rect_lleno(l, (n0_rect_t){x, (int16_t)(cy - 13), w, 26}, N0_TINTA);
+    int16_t fin = (int16_t)(botones_ventana(l, (int16_t)(x + w - 3), cy, 1) - 8);
+    if (dato) {
+        fin = (int16_t)(fin - n0_texto_ancho(f, dato));
+        n0_texto_pintar(l, f, fin, base_en(f, cy), dato, N0_PAPEL);
+        fin = (int16_t)(fin - 8);
+    }
+    frase(buf, (int)sizeof(buf), titulo);
+    n0_texto_pintar_ancho(l, f, (int16_t)(x + 8), base_en(f, cy), buf, (int16_t)(fin - x - 8), N0_PAPEL);
+}
+
 // La etiqueta de sección: el nombre en negativo a la izquierda, con su
 // cuadradito, el dato entre corchetes a la derecha y la regla de 2 px debajo.
 // Devuelve la y de debajo de la regla.
@@ -1100,26 +1306,46 @@ static int16_t rotulo(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y
     int16_t cw = 0;
     char buf[64];
     if (contador && contador[0]) {
-        snprintf(buf, sizeof(buf), g_tema->etiqueta ? "%s" : "[%s]", contador);
+        if (g_tema->etiqueta == N0_ETIQUETA_FRASE || g_tema->etiqueta == N0_ETIQUETA_BARRA) frase(buf, (int)sizeof(buf), contador);
+        else snprintf(buf, sizeof(buf), g_tema->etiqueta ? "%s" : "[%s]", contador);
         cw = n0_texto_ancho(f, buf);
+        if (g_tema->etiqueta == N0_ETIQUETA_BARRA) {
+            barra_titulo(l, f, x, y, w, titulo, buf);
+            return (int16_t)(y + alto + 2 + GRUESO);
+        }
         // El dato va sobre blanco: detrás puede estar el relieve.
         n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + w - cw - 4), y, (int16_t)(cw + 4), alto},
                       N0_PAPEL);
         n0_texto_pintar(l, f, (int16_t)(x + w - cw), base, buf, N0_TINTA);
         cw = (int16_t)(cw + 12);
     }
+    if (g_tema->etiqueta == N0_ETIQUETA_BARRA) {
+        if (titulo && titulo[0]) barra_titulo(l, f, x, y, w, titulo, NULL);
+        return (int16_t)(y + alto + 2 + GRUESO);
+    }
     if (titulo && titulo[0]) {
-        n0_mayusculas(buf, (int)sizeof(buf), titulo);
+        if (g_tema->etiqueta == N0_ETIQUETA_FRASE) frase(buf, (int)sizeof(buf), titulo);
+        else n0_mayusculas(buf, (int)sizeof(buf), titulo);
         int16_t libre = (int16_t)(w - cw - 28);
         int16_t tw = n0_texto_ancho(f, buf);
         if (tw > libre) tw = libre;
+        if (g_tema->etiqueta == N0_ETIQUETA_ORBITA) {
+            const int16_t cy = (int16_t)(y + alto / 2);
+            n0_rect_lleno(l, (n0_rect_t){(int16_t)(x - 2), (int16_t)(y - 2), (int16_t)(tw + 30), (int16_t)(alto + 4)}, N0_PAPEL);
+            n0_cielo_espiral(l, x + 9, cy, 9, N0_TINTA);
+            n0_texto_pintar_ancho(l, f, (int16_t)(x + 24), base, buf, tw, N0_TINTA);
+            // La raya es una órbita, con su mundo al final.
+            linea_punteada(l, x, (int16_t)(y + alto + 3), (int16_t)(w - 12), 4);
+            disco(l, x + w - 6, y + alto + 3, 3, N0_TINTA);
+            return (int16_t)(y + alto + 2 + GRUESO);
+        }
         if (g_tema->etiqueta) {
-            const bool caja = g_tema->etiqueta == 2;
+            const bool caja = g_tema->etiqueta == N0_ETIQUETA_RECUADRO;
             const n0_rect_t r = {x, y, (int16_t)(tw + (caja ? 18 : 8)), alto};
             n0_rect_lleno(l, r, N0_PAPEL);
             if (caja) n0_rect_borde(l, r, N0_TINTA);
             n0_texto_pintar_ancho(l, f, (int16_t)(x + (caja ? 9 : 2)), base, buf, tw, N0_TINTA);
-            if (g_tema->cajas != N0_CAJA_REDONDA) regla(l, x, (int16_t)(y + alto + 2), w);
+            if (g_tema->cajas != N0_CAJA_REDONDA && g_tema->cajas != N0_CAJA_GRUPO) regla(l, x, (int16_t)(y + alto + 2), w);
             return (int16_t)(y + alto + 2 + GRUESO);
         }
         n0_rect_lleno(l, (n0_rect_t){x, y, (int16_t)(tw + 28), alto}, N0_TINTA);
@@ -1322,6 +1548,94 @@ static void entrada(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *n, i
     }
 }
 
+// Lo que mide el panel de recordatorios que empieza en `y`, y cuántas filas enseña.
+#define ALTO_FILA 32
+static int16_t alto_panel(const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y, int16_t y_rej,
+                          int *filas) {
+    const n0_fuente_t *fp = f_valor(m);
+    *filas = 0;
+    for (int16_t k = n->hijo; k >= 0; k = v->nodos[k].hermano) (*filas)++;
+    const int16_t fijo = (int16_t)(10 + fp->alto_linea + 2 + GRUESO + 6 + (n->c ? fp->alto_linea + 4 : 0) + 8);
+    int caben = (y_rej - 12 - y - fijo) / ALTO_FILA;
+    if (caben < 1) caben = 1;
+    if (*filas > caben) *filas = caben;
+    return (int16_t)(fijo + (*filas ? *filas : 1) * ALTO_FILA);
+}
+
+static int16_t alto_recordatorios(const n0_vista_t *v, const n0_maqueta_t *m, int16_t y, int16_t y_rej) {
+    int filas;
+    for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == N0_NODO_PANEL) return alto_panel(v, m, &v->nodos[i], y, y_rej, &filas);
+    return 0;
+}
+
+// La cabecera del teléfono: la fecha, la hora en grande y el tiempo, centrados. `y` es donde
+// acaba la franja de estado; devuelve dónde acaba esto, que es donde acaba en los demás.
+static int16_t cabecera_telefono(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *reloj,
+                                 const n0_nodo_t *tiempo, int16_t y) {
+    const n0_fuente_t *fp = f_valor(m), *ff = f_fuerte(m);
+    char buf[160];
+    const char *fecha = reloj && reloj->c ? reloj->c : TAB_SIN_DATO;
+    en_medio(l, fp, (int16_t)(y - 14 + fp->ascenso), fecha, N0_TINTA);
+    const int16_t base = (int16_t)(y + 66);
+    en_medio(l, m->f_reloj, base, reloj && reloj->a ? reloj->a : "--:--", N0_TINTA);
+    char cielo[48];
+    frase(cielo, (int)sizeof(cielo), tiempo && tiempo->b ? tiempo->b : "Sin datos de tiempo");
+    char lugar[48] = "";
+    if (reloj && reloj->b) frase(lugar, (int)sizeof(lugar), reloj->b);
+    snprintf(buf, sizeof(buf), "%s%s%s%s%s", tiempo && tiempo->a ? tiempo->a : "", tiempo && tiempo->a ? "  " : "", cielo,
+             lugar[0] ? " · " : "", lugar);
+    const int16_t ico = tiempo && tiempo->c ? 32 : 0, libre = (int16_t)(l->ancho - 2 * TAB_MARGEN - ico);
+    int16_t w = n0_texto_ancho(ff, buf);
+    if (w > libre) w = libre;
+    const int16_t x = (int16_t)((l->ancho - w - ico) / 2), cy = (int16_t)(base + 21);
+    if (ico) n0_icono(l, tiempo->c, (n0_rect_t){x, (int16_t)(cy - 13), 26, 26}, N0_TINTA);
+    n0_texto_pintar_ancho(l, ff, (int16_t)(x + ico), base_en(ff, cy), buf, libre, N0_TINTA);
+    return (int16_t)(base + 26);
+}
+
+// Una app sin tarjeta: el icono, el rótulo debajo y, si es la elegida, el icono lleno.
+static void celda_suelta(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t c, const n0_nodo_t *n, bool elegida) {
+    const int16_t cx = (int16_t)(c.x + c.w / 2);
+    const char *nom = n->a ? n->a : "";
+    if (g_tema->cajas == N0_CAJA_CHAPA) {
+        // Un mundo por app.
+        const int16_t cy = (int16_t)(c.y + 31);
+        placa(l, c.x, (int16_t)(c.y + c.h - 23), c.w, 18);
+        disco(l, cx, cy, 34, N0_PAPEL);
+        disco(l, cx, cy, 31, N0_TINTA);
+        disco(l, cx, cy, 29, N0_PAPEL);
+        n0_icono(l, n->d, (n0_rect_t){(int16_t)(cx - 17), (int16_t)(cy - 17), 34, 34}, N0_TINTA);
+        if (elegida) invertir_redonda(l, (n0_rect_t){(int16_t)(cx - 27), (int16_t)(cy - 27), 55, 55}, 27);
+    } else if (g_tema->cajas == N0_CAJA_GRUPO) {
+        const n0_rect_t r = {(int16_t)(cx - 29), c.y, 58, 58};
+        if (elegida) {  // un cerco alrededor
+            const n0_rect_t a = {(int16_t)(r.x - 7), (int16_t)(r.y - 7), 72, 72};
+            redonda(l, a, 20, N0_TINTA);
+            redonda(l, (n0_rect_t){(int16_t)(a.x + 3), (int16_t)(a.y + 3), 66, 66}, 17, N0_PAPEL);
+        }
+        redonda(l, r, 14, N0_TINTA);
+        n0_icono(l, n->d, (n0_rect_t){(int16_t)(cx - 18), (int16_t)(c.y + 11), 36, 36}, N0_PAPEL);
+        if (elegida) {  // y el rótulo en negativo, que el cerco pisa
+            const int16_t tw = n0_texto_ancho(f, nom), h = (int16_t)(f->ascenso + 7);
+            redonda(l, (n0_rect_t){(int16_t)(cx - tw / 2 - 8), (int16_t)(c.y + c.h - 9 - f->ascenso - 3), (int16_t)(tw + 16), h}, 10, N0_TINTA);
+            n0_texto_pintar(l, f, (int16_t)(cx - tw / 2), (int16_t)(c.y + c.h - 9), nom, N0_PAPEL);
+            return;
+        }
+    } else {
+        n0_icono(l, n->d, (n0_rect_t){(int16_t)(cx - 20), (int16_t)(c.y + 12), 40, 40}, N0_TINTA);
+        if (elegida) {
+            n0_invertir(l, (n0_rect_t){(int16_t)(cx - 24), (int16_t)(c.y + 8), 48, 48});
+            const int16_t w = (int16_t)(n0_texto_ancho(f, nom) + 6);
+            const n0_rect_t b = {(int16_t)(cx - w / 2), (int16_t)(c.y + c.h - 9 - f->ascenso - 1), w, (int16_t)(f->ascenso + 6)};
+            rotulo_celda(l, f, c, nom);
+            n0_invertir(l, b);
+            return;
+        }
+    }
+    rotulo_celda(l, f, c, nom);
+}
+
 static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
     // Las fuentes salen de la MAQUETA, no de un accesor global: quien decide
     // los tamaños sigue siendo ella, igual que en el resto del renderizador.
@@ -1342,9 +1656,39 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     int16_t alto_franja = fl->alto_linea > fp->alto_linea ? fl->alto_linea : fp->alto_linea;
     int16_t base = (int16_t)(y + (fl->ascenso > fp->ascenso ? fl->ascenso : fp->ascenso));
     int16_t cx = x0;
+    const bool ventana = m->cabeza == N0_CABEZA_BARRA;
+    if (m->fondo == N0_FONDO_CIELO) {
+        // Los planetas, según los minutos del día que enseña el reloj.
+        uint32_t minutos = 0;
+        for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
+            const char *h = v->nodos[i].tipo == N0_NODO_RELOJ ? v->nodos[i].a : NULL;
+            if (h && strlen(h) == 5 && h[0] >= '0' && h[0] <= '9')
+                minutos = (uint32_t)(((h[0] - '0') * 10 + h[1] - '0') * 60 + (h[3] - '0') * 10 + h[4] - '0');
+        }
+        n0_cielo_estrellas(l, (n0_rect_t){0, 4, l->ancho, (int16_t)(l->alto - 60)}, 41, N0_TINTA);
+        // Con sitio debajo de los recordatorios, el sistema entero va ahí; si no, en
+        // miniatura entre la hora y el tiempo, que está siempre libre.
+        const int16_t rej = rejilla_y(v, t, fp, (int16_t)(l->alto - TAB_MARGEN - fp->alto_linea - 10));
+        const int16_t fin = (int16_t)(164 + alto_recordatorios(v, m, 164, rej)), sitio = (int16_t)(rej - 4 - fin);
+        const uint32_t vuelta = minutos / N0_CIELO_BUCLE;
+        if (sitio >= 130) {
+            const n0_rect_t tapa[] = {{0, 0, l->ancho, fin}, {0, (int16_t)(rej - 4), l->ancho, l->alto}};
+            n0_cielo_sistema(l, l->ancho / 2, fin + sitio / 2, 860, vuelta, tapa, 2, N0_TINTA);
+            n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, 156}, N0_PAPEL);
+            n0_cielo_estrellas(l, (n0_rect_t){0, 4, l->ancho, 150}, 41, N0_TINTA);
+        } else {
+            n0_cielo_miniatura(l, 274, 66, vuelta, N0_TINTA);
+        }
+        placa(l, x0, y, 126, alto_franja);
+        placa(l, 330, y, (int16_t)(x0 + w - 330), alto_franja);
+    }
     if (t->a) cx = (int16_t)(cx + n0_texto_pintar(l, fl, cx, base, t->a, N0_TINTA) + 8);
     if (t->b) n0_texto_pintar(l, fp, cx, base, t->b, N0_TINTA);
-    pila(l, fp, (int16_t)(x0 + w), base, t);
+    pila(l, fp, (int16_t)(x0 + w - (ventana ? 70 : 0)), base, t);
+    if (ventana) {
+        n0_invertir(l, (n0_rect_t){3, 3, (int16_t)(l->ancho - 6), (int16_t)(y + alto_franja)});
+        botones_ventana(l, (int16_t)(l->ancho - 8), (int16_t)(3 + (y + alto_franja) / 2), 3);
+    }
     y = (int16_t)(y + alto_franja + 10);
 
     // 2. El titular: reloj grande a la izquierda, tiempo y fecha a la derecha.
@@ -1357,7 +1701,9 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         if (v->nodos[i].tipo == N0_NODO_RELOJ) reloj = &v->nodos[i];
         if (v->nodos[i].tipo == N0_NODO_TIEMPO) tiempo = &v->nodos[i];
     }
-    {
+    if (m->cabeza == N0_CABEZA_GRANDE) {
+        y = cabecera_telefono(l, m, reloj, tiempo, y);
+    } else {
         const char *hora = (reloj && reloj->a) ? reloj->a : "--:--";
         const char *lugar = reloj ? reloj->b : NULL;
         const char *temp = (tiempo && tiempo->a) ? tiempo->a : TAB_SIN_DATO;
@@ -1379,6 +1725,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         int16_t fondo = (int16_t)(y + (alto_izq > alto_der ? alto_izq : alto_der));
 
         int16_t base_reloj = (int16_t)(fondo - (lugar ? 6 + fp->alto_linea : 0));
+        placa(l, x0, (int16_t)(base_reloj - subida), n0_texto_ancho(fr, hora), subida);
         n0_texto_pintar(l, fr, x0, base_reloj, hora, N0_TINTA);
         if (lugar) {
             // El sitio que deja la fecha, que comparte renglón con el lugar.
@@ -1386,6 +1733,8 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
             // sobrara hueco a su derecha.
             int16_t libre_lugar = (int16_t)(w - n0_texto_ancho(fp, fecha) - 16);
             if (libre_lugar < 40) libre_lugar = 40;
+            const int16_t lw = n0_texto_ancho(fp, lugar);
+            placa(l, x0, (int16_t)(fondo - fp->alto_linea), lw < libre_lugar ? lw : libre_lugar, fp->alto_linea);
             n0_texto_pintar_ancho(l, fp, x0, (int16_t)(fondo - fp->alto_linea + fp->ascenso),
                                   lugar, libre_lugar, N0_TINTA);
         }
@@ -1393,6 +1742,10 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         // Columna derecha: temperatura, cielo y fecha, alineadas a la derecha.
         int16_t yd = (int16_t)(fondo - alto_der);
         int16_t aw = n0_texto_ancho(ft, temp);
+        {
+            const int16_t ico = tiempo && tiempo->c ? (int16_t)(8 + ft->alto_linea) : 0;
+            placa(l, (int16_t)(x0 + w - aw - ico), yd, (int16_t)(aw + ico), ft->alto_linea);
+        }
         n0_texto_pintar(l, ft, (int16_t)(x0 + w - aw), (int16_t)(yd + ft->ascenso), temp, N0_TINTA);
         // EL DIBUJO DEL TIEMPO, a la izquierda del número y a su misma altura.
         //
@@ -1416,9 +1769,11 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
             cielo = edad + strlen(" · ");
             aw = n0_texto_ancho(fp, cielo);
         }
+        placa(l, (int16_t)(x0 + w - aw), yd, aw, fp->alto_linea);
         n0_texto_pintar(l, fp, (int16_t)(x0 + w - aw), (int16_t)(yd + fp->ascenso), cielo, N0_TINTA);
         yd = (int16_t)(yd + fp->alto_linea);
         aw = n0_texto_ancho(fp, fecha);
+        placa(l, (int16_t)(x0 + w - aw), yd, aw, fp->alto_linea);
         n0_texto_pintar(l, fp, (int16_t)(x0 + w - aw), (int16_t)(yd + fp->ascenso), fecha, N0_TINTA);
 
         y = (int16_t)(fondo + 14);
@@ -1427,9 +1782,9 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     // 3. La regla que separa la cabecera del resto, a sangre como en las apps,
     // y el relieve de ahí para abajo. La hora y el tiempo se quedan sobre
     // blanco: son lo que se lee de lejos.
-    regla(l, 0, y, l->ancho);
+    if (m->fondo != N0_FONDO_CIELO && m->cabeza != N0_CABEZA_GRANDE) regla(l, 0, y, l->ancho);
     const int16_t y_pie = (int16_t)(l->alto - TAB_MARGEN - fp->alto_linea);
-    if (m->fondo) relieve(l, (int16_t)(y + GRUESO), (int16_t)(y_pie - 10));
+    if (m->fondo && m->fondo != N0_FONDO_CIELO) relieve(l, (int16_t)(y + GRUESO), (int16_t)(y_pie - 10));
     y = (int16_t)(y + 14);
 
     const int16_t y_rej = rejilla_y(v, t, fp, (int16_t)(y_pie - 10));
@@ -1439,21 +1794,13 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     for (int16_t i = t->hijo; i >= 0; i = v->nodos[i].hermano) {
         const n0_nodo_t *n = &v->nodos[i];
         if (n->tipo != N0_NODO_PANEL) continue;
-        int filas = 0;
-        for (int16_t k = n->hijo; k >= 0; k = v->nodos[k].hermano) filas++;
-        const int16_t ALTO_FILA = 32;
         const n0_fuente_t *fn = f_fuerte(m);
-        int16_t alto_rot = (int16_t)(fp->alto_linea + 2 + GRUESO);
-        int16_t alto_pie = (int16_t)(n->c ? fp->alto_linea + 4 : 0);
-        int caben = (y_rej - 12 - y - (10 + alto_rot + 6 + alto_pie + 8)) / ALTO_FILA;
-        if (caben < 1) caben = 1;
-        if (filas > caben) filas = caben;
-        n0_rect_t caja = {x0, y, (int16_t)(w - SOMBRA),
-                          (int16_t)(10 + alto_rot + 6 + (filas ? filas : 1) * ALTO_FILA +
-                                    alto_pie + 8)};
+        int filas = 0;
+        const n0_rect_t caja = {x0, y, (int16_t)(w - SOMBRA), alto_panel(v, m, n, y, y_rej, &filas)};
         tarjeta(l, caja, false);
         const int16_t xi = (int16_t)(caja.x + 10), wi = (int16_t)(caja.w - 20);
-        int16_t yi = (int16_t)(rotulo(l, fp, xi, (int16_t)(y + 10), wi, n->a, n->b) + 6);
+        int16_t yi = (int16_t)(ventana ? rotulo(l, fp, (int16_t)(caja.x + 4), (int16_t)(y + 8), (int16_t)(caja.w - 9), n->a, n->b) + 8
+                                       : rotulo(l, fp, xi, (int16_t)(y + 10), wi, n->a, n->b) + 6);
         if (filas == 0) {
             // Dos ausencias distintas: no haber de dónde leer —HUECO MARCADO—
             // y haber mirado y no quedar nada, que es una buena noticia.
@@ -1466,7 +1813,12 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
             int16_t cy = (int16_t)(yi + ALTO_FILA / 2);
             int16_t base_f = (int16_t)(cy + n0_texto_subida(fn, "X") / 2);
             n0_rect_t mk = {xi, (int16_t)(cy - 8), 16, 16};
-            marco(l, mk, N0_TINTA);
+            if (suave()) {
+                disco(l, xi + 8, cy, 8, N0_TINTA);
+                disco(l, xi + 8, cy, 6, N0_PAPEL);
+            } else {
+                marco(l, mk, N0_TINTA);
+            }
             if (f->marca == N0_MARCA_HECHO)
                 n0_rect_lleno(l, (n0_rect_t){(int16_t)(mk.x + 4), (int16_t)(mk.y + 4), 8, 8}, N0_TINTA);
             char txt[128];
@@ -1498,11 +1850,33 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
 
     // 5. El pie, a sangre. Va ANTES de la rejilla porque la rejilla se reparte
     // el hueco que queda entre el panel y él.
-    regla(l, 0, (int16_t)(y_pie - 10), l->ancho);
-    {
+    if (m->fondo == N0_FONDO_CIELO)
+        n0_rect_lleno(l, (n0_rect_t){0, (int16_t)(y_pie - 10), l->ancho, (int16_t)(l->alto - y_pie + 10)}, N0_PAPEL);
+    if (m->cabeza != N0_CABEZA_GRANDE) regla(l, 0, (int16_t)(y_pie - 10), l->ancho);
+    if (ventana) {
+        // La barra de tareas: el botón de siempre y, hundido, lo último que ha pasado.
+        const int16_t h = (int16_t)(l->alto - y_pie), cy = (int16_t)(y_pie - 9 + (l->alto - y_pie + 9) / 2);
+        const n0_rect_t b = {6, (int16_t)(cy - h / 2 - 1), 94, h}, c = {106, b.y, (int16_t)(l->ancho - 112), h};
+        const n0_fuente_t *fv = f_valor(m);
+        tarjeta(l, b, false);
+        for (int k = 0; k < 4; k++)
+            n0_rect_lleno(l, (n0_rect_t){(int16_t)(b.x + 9 + (k & 1) * 9), (int16_t)(cy - 9 + (k >> 1) * 9), 8, 8}, N0_TINTA);
+        n0_texto_pintar(l, fv, (int16_t)(b.x + 34), base_en(fv, (int16_t)(cy - 1)), "Inicio", N0_TINTA);
+        n0_rect_borde(l, c, N0_TINTA);
+        for (int16_t x = c.x; x < c.x + c.w; x = (int16_t)(x + 2)) n0_punto(l, x, (int16_t)(c.y + 1), N0_TINTA);
+        for (int16_t k = c.y; k < c.y + c.h; k = (int16_t)(k + 2)) n0_punto(l, (int16_t)(c.x + 1), k, N0_TINTA);
+        char pie[64];
+        frase(pie, (int)sizeof(pie), t->d ? t->d : TAB_SIN_DATO "  SIN SINCRONIZAR");
+        n0_texto_pintar_ancho(l, fv, (int16_t)(c.x + 12), base_en(fv, cy), pie, (int16_t)(c.w - 20), N0_TINTA);
+    } else {
         // Sin pie tampoco se deja el hueco en blanco: una franja vacía parece
         // una pantalla a medio pintar, y esto dice que falta el dato.
         const char *pie = t->d ? t->d : TAB_SIN_DATO "  SIN SINCRONIZAR";
+        char natural[64];
+        if (m->etiqueta == N0_ETIQUETA_FRASE) {
+            frase(natural, (int)sizeof(natural), pie);
+            pie = natural;
+        }
         int16_t aw = n0_texto_ancho(fp, pie);
         n0_texto_pintar(l, fp, (int16_t)(x0 + (w - aw) / 2), (int16_t)(y_pie + fp->ascenso),
                         pie, N0_TINTA);
@@ -1515,7 +1889,21 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         const int16_t cols = N0_REJILLA_COLS, hueco = TAB_CELDA_HUECO;
         int16_t lado = (int16_t)((w - (cols - 1) * hueco) / cols);
         if (y_rej > y) y = y_rej;
-        y = rotulo(l, fp, x0, y, w, n->a, n->b);
+        const bool sueltas = suave() || m->cajas == N0_CAJA_BISEL;
+        if (ventana)
+            tarjeta(l, (n0_rect_t){(int16_t)(x0 - 6), (int16_t)(y - 7), (int16_t)(w + 12), (int16_t)(y_pie - 10 - y + 3)}, false);
+        y = ventana ? rotulo(l, fp, (int16_t)(x0 - 2), y, (int16_t)(w + 3), n->a, n->b) : rotulo(l, fp, x0, y, w, n->a, n->b);
+        if (m->cajas == N0_CAJA_CHAPA) {
+            // Las apps de una fila comparten órbita.
+            int celdas = 0;
+            for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
+            for (int f = 0; f * cols < celdas; f++) {
+                const int16_t yo = (int16_t)(y + 8 + f * (TAB_CELDA_ALTO + hueco));
+                n0_rect_lleno(l, (n0_rect_t){0, (int16_t)(yo - 2), l->ancho, TAB_CELDA_ALTO}, N0_PAPEL);
+                for (int32_t x = 0; x < l->ancho; x += 6)
+                    n0_punto(l, (int16_t)x, (int16_t)(yo + 25 + (x - l->ancho / 2) * (x - l->ancho / 2) / 5200), N0_TINTA);
+            }
+        }
         y = (int16_t)(y + 8);
         int16_t k = 0;
         for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano, k++) {
@@ -1524,6 +1912,10 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
             n0_rect_t celda = {(int16_t)(x0 + col * (lado + hueco)),
                                (int16_t)(y + fil * (TAB_CELDA_ALTO + hueco)),
                                (int16_t)(lado - SOMBRA), (int16_t)(TAB_CELDA_ALTO - SOMBRA)};
+            if (sueltas) {
+                celda_suelta(l, fp, celda, cel, k == n->sel);
+                continue;
+            }
             tarjeta(l, celda, false);
             // Icono arriba, rótulo abajo, como en la maqueta.
             const int16_t lado_ico = TAB_CELDA_ICONO;
@@ -1538,9 +1930,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
             // Por dentro del borde: invertir también el borde dejaba un filete
             // blanco suelto entre la celda y su sombra.
             if (k == n->sel)
-                n0_invertir(l, (n0_rect_t){(int16_t)(celda.x + GRUESO), (int16_t)(celda.y + GRUESO),
-                                           (int16_t)(celda.w - 2 * GRUESO),
-                                           (int16_t)(celda.h - 2 * GRUESO)});
+                invertir_tarjeta(l, celda, celda.h);
         }
     }
 }
@@ -1676,8 +2066,7 @@ static void clima(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, co
         centrado(l, fp, r.x, r.w, (int16_t)(y + 110 + fp->ascenso), d->d);
         lluvia(l, fp, r.x, (int16_t)(y + COL_DIA - 32), r.w, d->pagina, N0_TINTA);
         if (k == n->sel)
-            n0_invertir(l, (n0_rect_t){(int16_t)(r.x + GRUESO), (int16_t)(r.y + GRUESO),
-                                       (int16_t)(r.w - 2 * GRUESO), (int16_t)(r.h - 2 * GRUESO)});
+            invertir_tarjeta(l, r, r.h);
         k++;
     }
 }
@@ -1728,15 +2117,14 @@ static int16_t lo_de_ahora(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
         marco(l, b, N0_TINTA);
         n0_rect_lleno(l, (n0_rect_t){b.x, b.y, (int16_t)((int32_t)b.w * va / 1000), b.h}, N0_TINTA);
         // Negra solo si toca algo: de lejos, negro es «estás en ello».
-        n0_invertir(l, (n0_rect_t){(int16_t)(x0 + GRUESO), (int16_t)(y + GRUESO),
-                                   (int16_t)(w - 2 * GRUESO), (int16_t)(alto - 2 * GRUESO)});
+        invertir_tarjeta(l, (n0_rect_t){x0, y, w, (int16_t)(alto + (luego ? FILA : 0))}, alto);
     }
     if (luego) {
         const int16_t base = base_en(fp, (int16_t)(y + alto + FILA / 2 - 1));
         regla(l, x0, (int16_t)(y + alto - GRUESO), w);
         int16_t x = (int16_t)(xi + n0_texto_pintar(l, fp, xi, base, luego->a, N0_TINTA) + 12);
         char txt[96];
-        n0_mayusculas(txt, (int)sizeof(txt), luego->b);
+        rotular(txt, (int)sizeof(txt), luego->b);
         n0_texto_pintar_ancho(l, fg, x, base_en(fg, (int16_t)(y + alto + FILA / 2 - 1)), txt,
                               (int16_t)(xi + wi - x), N0_TINTA);
     }
@@ -1803,7 +2191,7 @@ static void bloque(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *b, n0
     }
 
     char txt[96];
-    n0_mayusculas(txt, (int)sizeof(txt), b->a);
+    rotular(txt, (int)sizeof(txt), b->a);
     const int16_t xi = (int16_t)(r.x + 10), hw = n0_texto_ancho(fp, b->b);
     const int16_t libre = (int16_t)(r.w - 20 - hw - 12), tw = n0_texto_ancho(fg, txt);
     // Con sitio, dónde es va en su renglón; si no, detrás del nombre.
@@ -1930,8 +2318,7 @@ static void semana(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, c
         centrado(l, fp, r.x, r.w, (int16_t)(y + 23 + fp->ascenso), num ? num : "");
         if (k != n->sel) continue;
         elegido = d;
-        n0_invertir(l, (n0_rect_t){(int16_t)(r.x + GRUESO), (int16_t)(r.y + GRUESO),
-                                   (int16_t)(r.w - 2 * GRUESO), (int16_t)(r.h - 2 * GRUESO)});
+        invertir_tarjeta(l, r, r.h);
     }
 
     // La rejilla: aquí todas las horas miden lo mismo, que es lo que deja comparar días.
@@ -1989,7 +2376,7 @@ static void semana(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, c
         if (es) n0_rect_lleno(l, (n0_rect_t){(int16_t)(xi - 4), (int16_t)(y + 1), (int16_t)(wi + 8), FILA - 2}, N0_TINTA);
         const int16_t x = (int16_t)(xi + n0_texto_pintar(l, fp, xi, base_en(fp, cy), b[j]->b, tinta) + 12);
         char txt[96];
-        n0_mayusculas(txt, (int)sizeof(txt), b[j]->a);
+        rotular(txt, (int)sizeof(txt), b[j]->a);
         n0_texto_pintar_ancho(l, fg, x, base_en(fg, cy), txt, (int16_t)(xi + wi - x), tinta);
     }
 }
@@ -2309,8 +2696,7 @@ static void lectura(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
         n0_texto_pintar(l, f, (int16_t)(c.x + (c.w - aw) / 2),
                         (int16_t)(c.y + c.h / 2 + n0_texto_subida(f, "A") / 2), "Aa", N0_TINTA);
         if (k == n->sel)
-            n0_invertir(l, (n0_rect_t){(int16_t)(c.x + GRUESO), (int16_t)(c.y + GRUESO),
-                                       (int16_t)(c.w - 2 * GRUESO), (int16_t)(c.h - 2 * GRUESO)});
+            invertir_tarjeta(l, c, c.h);
     }
     for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano)
         if (v->nodos[i].tipo == N0_NODO_BARRA)
@@ -2382,10 +2768,7 @@ static void redonda(n0_lienzo_t *l, n0_rect_t r, int16_t radio, uint8_t tinta) {
     if (radio > r.h / 2) radio = (int16_t)(r.h / 2);
     if (radio > r.w / 2) radio = (int16_t)(r.w / 2);
     for (int16_t y = 0; y < r.h; y++) {
-        int32_t dy = y < radio ? radio - 1 - y : y >= r.h - radio ? y - (r.h - radio) : -1;
-        int32_t quita = 0;
-        if (dy >= 0)
-            while (quita < radio && (radio - quita) * (radio - quita) + dy * dy > radio * radio) quita++;
+        const int16_t quita = quita_esquina(r, radio, y);
         n0_hlinea(l, (int16_t)(r.x + quita), (int16_t)(r.y + y), (int16_t)(r.w - 2 * quita), tinta);
     }
 }
@@ -2487,6 +2870,11 @@ static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     const int16_t cx = (int16_t)(l->ancho / 2), cy = ESFERA_CY;
     const bool fin = n->modo == N0_POMO_V_FIN;
     n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
+    if (g_tema->fondo == N0_FONDO_CIELO) {
+        // La cuenta atrás, entre estrellas; las de dentro de la esfera se tapan.
+        n0_cielo_estrellas(l, (n0_rect_t){0, 80, l->ancho, 610}, 22, N0_PAPEL);
+        disco(l, cx, cy, 220, N0_TINTA);
+    }
     pildora(l, m, FASES, 3, n->sel);
 
     // UNA MARCA POR MINUTO, larga cada cinco. Con más de una hora no caben y van de dos en
@@ -2509,7 +2897,10 @@ static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         const int32_t c = h <= 1800 ? seno_mil(h) : -seno_mil(h - 1800);
         const int32_t r = ESFERA_R - ESFERA_GROSOR / 2;
         disco(l, cx + r * s / 1000, cy - r * c / 1000, 17, N0_TINTA);
-        disco(l, cx + r * s / 1000, cy - r * c / 1000, 12, N0_PAPEL);
+        if (g_tema->fondo == N0_FONDO_CIELO)
+            n0_cielo_astro(l, N0_ASTRO_LUMBRE, cx + r * s / 1000, cy - r * c / 1000, 16, N0_PAPEL);
+        else
+            disco(l, cx + r * s / 1000, cy - r * c / 1000, 12, N0_PAPEL);
     }
 
     const int16_t base = (int16_t)(cy + n0_texto_subida(fc, "0") / 2 - 16);
@@ -2824,11 +3215,20 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
         uint8_t t = v->nodos[i].tipo;
         if (t == N0_NODO_TEXTO || t == N0_NODO_PREGUNTA || t == N0_NODO_CALENDARIO) leer = true;
         // La trama se come las horas del margen, que van sobre el fondo.
-        if (m->fondo == 2 && (t == N0_NODO_HORARIO || t == N0_NODO_SEMANA)) leer = true;
+        if (m->fondo >= N0_FONDO_TRAMA && (t == N0_NODO_HORARIO || t == N0_NODO_SEMANA)) leer = true;
         if (t == N0_NODO_LISTA) tiene_lista = true;
         if (t == N0_NODO_LISTA && v->nodos[i].modo == N0_LISTA_TITULARES) leer = true;
     }
-    if (m->fondo && !leer) relieve(l, (int16_t)(y_cuerpo - 8), fin_cuerpo);
+    if (m->fondo == N0_FONDO_CIELO && !leer) {
+        // Cada pantalla tiene su luna: el nombre y la página dicen dónde.
+        uint32_t semilla = 5381;
+        for (const char *q = p->a ? p->a : ""; *q; q++) semilla = semilla * 33 + (uint8_t)*q;
+        for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano)
+            if (v->nodos[i].tipo == N0_NODO_LISTA) semilla += (uint32_t)v->nodos[i].pagina * 7919u;
+        n0_cielo_campamento(l, (int16_t)(y_cuerpo - 8), fin_cuerpo, semilla, N0_TINTA);
+    } else if (m->fondo && !leer) {
+        relieve(l, (int16_t)(y_cuerpo - 8), fin_cuerpo);
+    }
 
     int16_t pagina = 0, paginas = 0;
     bool leyendo = false;

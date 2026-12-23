@@ -18,6 +18,7 @@
 
 #include "fuente.h"
 #include "gfx.h"
+#include "render.h"
 
 // Pinta la portada entera en `l`, que se limpia antes.
 //
@@ -26,9 +27,12 @@
 //   version lo que va después del cuadradito, p. ej. «0.1.0+bac9be8».
 //   estado  lo que va después del punto medio, p. ej. «APAGADO».
 //
+//   tema    el que esté puesto: Outer Wilds pone el logotipo en el sitio del sol y
+//           Ventanas 95 le añade la barrita de arranque. Nulo es el de fábrica.
+//
 // Cualquiera de las dos cadenas puede ser nula y entonces esa parte no se
 // pinta; las dos fuentes hacen falta.
 void n0_portada(n0_lienzo_t *l, const n0_fuente_t *marca, const n0_fuente_t *pie,
-                const char *version, const char *estado);
+                const char *version, const char *estado, const n0_maqueta_t *tema);
 
 #endif

@@ -23,6 +23,10 @@ extern const n0_fuente_t n0_fuente_logo;
 extern const n0_fuente_t n0_fuente_papel, n0_fuente_papel_dato;
 extern const n0_fuente_t n0_fuente_limpia, n0_fuente_limpia_dato, n0_fuente_limpia_texto;
 extern const n0_fuente_t n0_fuente_clasica, n0_fuente_clasica_dato;
+extern const n0_fuente_t n0_fuente_cupertino_reloj;
+extern const n0_fuente_t n0_fuente_ventanas, n0_fuente_ventanas_titulo, n0_fuente_ventanas_dato, n0_fuente_ventanas_reloj;
+extern const n0_fuente_t n0_fuente_hoguera, n0_fuente_hoguera_titulo, n0_fuente_hoguera_dato, n0_fuente_hoguera_texto,
+    n0_fuente_hoguera_reloj;
 extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_texto, n0_fuente_limpia_titulo, n0_fuente_clasica_titulo;
 
 // A — densa. LA DEL APARATO, y desde el 22-12-2026 la que lleva la línea de
@@ -52,7 +56,7 @@ const n0_maqueta_t n0_maqueta_densa = {
     .alto_barra = 64,
     .alto_rotulo = 34,
     .sangria_marca = 44,
-    .fondo = 1,
+    .fondo = N0_FONDO_RELIEVE,
     .sel_invertida = 0,
     .barra_arriba = 0,
     .f_titulo = &n0_fuente_titulo,
@@ -78,7 +82,7 @@ const n0_maqueta_t n0_maqueta_holgada = {
     .alto_barra = 70,
     .alto_rotulo = 38,
     .sangria_marca = 48,
-    .fondo = 1,
+    .fondo = N0_FONDO_RELIEVE,
     .sel_invertida = 1,
     .barra_arriba = 0,
     .f_titulo = &n0_fuente_titulo,
@@ -109,7 +113,7 @@ const n0_maqueta_t n0_maqueta_cuna = {
     .alto_barra = 64,
     .alto_rotulo = 34,
     .sangria_marca = 46,
-    .fondo = 1,
+    .fondo = N0_FONDO_RELIEVE,
     .sel_invertida = 0,
     .barra_arriba = 1,
     .f_titulo = &n0_fuente_titulo,
@@ -147,7 +151,7 @@ static const n0_maqueta_t limpio = {
     .sangria_marca = 44,
     .cajas = N0_CAJA_REDONDA,
     .cabeza = N0_CABEZA_LISA,
-    .etiqueta = 1,
+    .etiqueta = N0_ETIQUETA_LISA,
     .minusculas = true,
     .f_titulo = &n0_fuente_limpia_titulo,
     .f_fuerte = &n0_fuente_limpia,
@@ -171,7 +175,7 @@ static const n0_maqueta_t papel = {
     .sangria_marca = 44,
     .cajas = N0_CAJA_RAYA,
     .cabeza = N0_CABEZA_CENTRADA,
-    .etiqueta = 1,
+    .etiqueta = N0_ETIQUETA_LISA,
     .minusculas = true,
     .f_titulo = &n0_fuente_cabeza,
     .f_fuerte = &n0_fuente_papel,
@@ -194,10 +198,10 @@ static const n0_maqueta_t clasico = {
     .alto_barra = 64,
     .alto_rotulo = 34,
     .sangria_marca = 44,
-    .fondo = 2,
+    .fondo = N0_FONDO_TRAMA,
     .cajas = N0_CAJA_VENTANA,
     .cabeza = N0_CABEZA_RAYAS,
-    .etiqueta = 2,
+    .etiqueta = N0_ETIQUETA_RECUADRO,
     .minusculas = true,
     .f_titulo = &n0_fuente_clasica_titulo,
     .f_fuerte = &n0_fuente_clasica,
@@ -230,6 +234,86 @@ static const n0_maqueta_t noche = {
     .f_logo = &n0_fuente_logo,
 };
 
-const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico, &noche};
+// Los tres que pidió el autor el 23-12-2026. Son «a la manera de»: aquí no hay ni un
+// dibujo ni una letra de Apple, de Microsoft ni de Mobius Digital.
+//
+// El teléfono: listas en una sola caja redonda y mucho blanco.
+static const n0_maqueta_t cupertino = {
+    .nombre = "Cupertino",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .cajas = N0_CAJA_GRUPO,
+    .cabeza = N0_CABEZA_GRANDE,
+    .etiqueta = N0_ETIQUETA_FRASE,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_limpia_titulo,
+    .f_fuerte = &n0_fuente_limpia,
+    .f_cuerpo = &n0_fuente_limpia_texto,
+    .f_barra = &n0_fuente_limpia_dato,
+    .f_valor = &n0_fuente_limpia_dato,
+    .f_reloj = &n0_fuente_cupertino_reloj,
+    .f_contador = &n0_fuente_contador,
+    .f_logo = &n0_fuente_logo,
+};
+
+// El ordenador de 1995: escritorio, ventanas con bisel y barra de tareas.
+static const n0_maqueta_t ventanas = {
+    .nombre = "Ventanas 95",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .fondo = N0_FONDO_ESCRITORIO,
+    .cajas = N0_CAJA_BISEL,
+    .cabeza = N0_CABEZA_BARRA,
+    .etiqueta = N0_ETIQUETA_BARRA,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_ventanas_titulo,
+    .f_fuerte = &n0_fuente_ventanas,
+    .f_cuerpo = &n0_fuente_ventanas,
+    .f_barra = &n0_fuente_ventanas_dato,
+    .f_valor = &n0_fuente_ventanas_dato,
+    .f_reloj = &n0_fuente_ventanas_reloj,
+    .f_contador = &n0_fuente_contador,
+    .f_logo = &n0_fuente_logo,
+};
+
+// Una acampada en el espacio. Los planetas del inicio cambian de sitio cada 22 minutos y
+// la luna de las listas no está dos veces en el mismo sitio: ver cielo.h.
+static const n0_maqueta_t outer_wilds = {
+    .nombre = "Outer Wilds",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .fondo = N0_FONDO_CIELO,
+    .cajas = N0_CAJA_CHAPA,
+    .cabeza = N0_CABEZA_PLANETA,
+    .etiqueta = N0_ETIQUETA_ORBITA,
+    .minusculas = true,
+    .noche = true,
+    .f_titulo = &n0_fuente_hoguera_titulo,
+    .f_fuerte = &n0_fuente_hoguera,
+    .f_cuerpo = &n0_fuente_hoguera_texto,
+    .f_barra = &n0_fuente_hoguera_dato,
+    .f_valor = &n0_fuente_hoguera_dato,
+    .f_reloj = &n0_fuente_hoguera_reloj,
+    .f_contador = &n0_fuente_contador,
+    .f_logo = &n0_fuente_logo,
+};
+
+const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico, &noche,
+                                                &cupertino, &ventanas, &outer_wilds};
 
 const n0_maqueta_t *n0_tema(int i) { return n0_temas[i >= 0 && i < N0_TEMAS ? i : 0]; }

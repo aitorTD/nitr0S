@@ -67,7 +67,7 @@ extern const n0_fuente_t n0_fuente_cuerpo;
 #define DATASET 2001u
 
 extern const n0_maqueta_t n0_maqueta_densa;
-static int g_tema;  // en n0_temas
+static RTC_DATA_ATTR int g_tema;  // en n0_temas. En RTC: la portada sale antes de leer los ajustes
 static bool g_tema_nuevo;  // recién cambiado: se friega la pantalla entera
 
 // --- La memoria del sistema, toda estática y toda contada ---------------------
@@ -1497,13 +1497,13 @@ static bool pintar_portada(const char *rotulo, const char *antes) {
     bool sembrada = false;
     if (antes && panel_listo() && g_col_firma == FIRMA_COL) {
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, antes);
+        n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, antes, n0_tema(g_tema));
         uint32_t f[COLS_BYTE];
         firmas_col(g_lienzo, f);
         sembrada = memcmp(f, g_col, sizeof(f)) == 0 && panel_sembrar(g_lienzo) == PANEL_OK;
     }
     n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, rotulo);
+    n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, rotulo, n0_tema(g_tema));
     if (!panel_listo()) {
         consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         return false;

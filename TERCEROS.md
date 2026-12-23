@@ -48,8 +48,14 @@ Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 (<https://github.com/googlefonts/literata>), OFL 1.1.
 
 `firmware/nucleo/fuente_temas.c`, las letras de los temas, la genera
-`herramientas/gentemas.py` a partir de **Literata**, **Inter** y **Jersey 10** y
-**Jersey 15** (<https://github.com/scfried/soft-type-jersey>), todas OFL 1.1.
+`herramientas/gentemas.py` a partir de **Literata**, **Inter**, **Jersey 10** y
+**Jersey 15** (<https://github.com/scfried/soft-type-jersey>), **Liberation Sans**
+(<https://github.com/liberationfonts/liberation-fonts>), **Aoboshi One**
+(<https://github.com/matsuba723/Aoboshi>) y **Space Mono**
+(<https://github.com/googlefonts/spacemono>), todas OFL 1.1.
+
+Los temas Cupertino, Ventanas 95 y Outer Wilds imitan un estilo. No llevan gráficos,
+logotipos ni letras de Apple, Microsoft o Mobius Digital; las marcas son de sus dueños.
 
 Hasta el 16-12-2026 salían de **DejaVu Sans**, como marcadores de posición.
 Ya no: la familia del aparato está decidida y es la de la maqueta.

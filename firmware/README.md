@@ -15,7 +15,7 @@ una maqueta que luego no se parece».
 | `nucleo/vista.c` — árbol de vista, conjunto cerrado de 17 nodos, validación | hecho |
 | `nucleo/fuente.c` — UTF-8, glifos de mapa de bits, recorte con elipsis | hecho |
 | `nucleo/render.c` — árbol de vista → lienzo, con la maqueta como datos | hecho |
-| `nucleo/maquetas.c` — los **cinco temas**, como datos | hecho |
+| `nucleo/maquetas.c` — los **ocho temas**, como datos | hecho |
 | `nucleo/teclado.c` — la rejilla de escribir y la máquina de entrada | escrito, **sin probar en el aparato** |
 | `sim/` — simulador y salida PBM | hecho |
 | `nucleo/lanzador.c` — pila de pantallas, presupuestos, cuarentena, arena | hecho |
@@ -68,7 +68,7 @@ consola web, no el aparato.
 | `fuente_reloj.c` | Bold | 62 px | **solo** el reloj del tablero; 13 glifos |
 | `fuente_logo.c` | Bold | 20 px | **solo** la palabra «nitr0S»; 6 glifos |
 
-Los temas Limpio, Papel y Clásico traen las suyas, doce tablas juntas en
+Los demás temas, menos Noche, traen las suyas, veintidós tablas juntas en
 `fuente_temas.c`. Esas las genera `herramientas/gentemas.py`; ver
 [la línea de diseño](../diseno/linea-de-diseno.md#temas).
 
