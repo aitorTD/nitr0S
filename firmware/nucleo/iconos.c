@@ -292,6 +292,38 @@ static const pieza_t ico_dato_anochece[] = {
     FIN,
 };
 
+// Los de Ajustes.
+static const pieza_t ico_aj_wifi[] = {
+    A(24, 38, 30, O7 | O0), A(24, 38, 19, O7 | O0), A(24, 38, 2, ARC_TODO), A(24, 38, 1, ARC_TODO), FIN,
+};
+static const pieza_t ico_aj_sinc[] = {
+    A(24, 24, 17, O7 | O0 | O1 | O6), A(24, 24, 17, O3 | O4 | O2 | O5),
+    L(41, 24, 47, 17), L(41, 24, 34, 18), L(7, 24, 1, 31), L(7, 24, 14, 30), FIN,
+};
+static const pieza_t ico_aj_bateria[] = {
+    CAJA(4, 15, 36, 19), L(44, 21, 44, 28), L(11, 21, 11, 28), L(18, 21, 18, 28), L(25, 21, 25, 28), FIN,
+};
+static const pieza_t ico_aj_tema[] = {
+    A(24, 24, 19, ARC_TODO), L(24, 5, 24, 43), L(29, 8, 29, 40), L(34, 10, 34, 38), L(39, 15, 39, 33), FIN,
+};
+static const pieza_t ico_aj_pantalla[] = {
+    CAJA(10, 4, 28, 40), L(16, 12, 32, 12), L(16, 20, 32, 20), L(16, 28, 26, 28), FIN,
+};
+static const pieza_t ico_aj_reloj[] = {A(24, 24, 19, ARC_TODO), L(24, 12, 24, 24), L(24, 24, 33, 29), FIN};
+static const pieza_t ico_aj_sitio[] = {
+    A(24, 18, 14, O6 | O7 | O0 | O1 | O2 | O5), L(14, 28, 24, 45), L(34, 28, 24, 45), A(24, 18, 5, ARC_TODO), FIN,
+};
+static const pieza_t ico_aj_teclas[] = {
+    CAJA(4, 14, 17, 20), CAJA(27, 14, 17, 20), L(15, 19, 10, 24), L(10, 24, 15, 29),
+    L(33, 19, 38, 24), L(38, 24, 33, 29), FIN,
+};
+static const pieza_t ico_aj_version[] = {
+    L(24, 5, 24, 31), L(24, 31, 14, 21), L(24, 31, 34, 21), L(6, 34, 6, 43), L(6, 43, 42, 43), L(42, 43, 42, 34), FIN,
+};
+static const pieza_t ico_aj_fallo[] = {
+    L(24, 5, 45, 42), L(45, 42, 3, 42), L(3, 42, 24, 5), L(24, 18, 24, 30), L(24, 35, 24, 36), FIN,
+};
+
 static int mismo(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
     return *a == 0 && *b == 0;
@@ -323,6 +355,11 @@ static const pieza_t *dibujo(const char *id) {
         {"dato-paraguas", ico_dato_paraguas},     {"dato-gota", ico_dato_gota},
         {"dato-humedad", ico_dato_humedad},       {"dato-viento", ico_dato_viento},
         {"dato-amanece", ico_dato_amanece},       {"dato-anochece", ico_dato_anochece},
+        {"aj-wifi", ico_aj_wifi},                 {"aj-sinc", ico_aj_sinc},
+        {"aj-bateria", ico_aj_bateria},           {"aj-tema", ico_aj_tema},
+        {"aj-pantalla", ico_aj_pantalla},         {"aj-reloj", ico_aj_reloj},
+        {"aj-sitio", ico_aj_sitio},               {"aj-teclas", ico_aj_teclas},
+        {"aj-version", ico_aj_version},           {"aj-fallo", ico_aj_fallo},
     };
     for (unsigned i = 0; i < sizeof(DE_CLIMA) / sizeof(DE_CLIMA[0]); i++)
         if (mismo(id, DE_CLIMA[i].id)) return DE_CLIMA[i].p;

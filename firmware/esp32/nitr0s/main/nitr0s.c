@@ -67,6 +67,8 @@ extern const n0_fuente_t n0_fuente_cuerpo;
 #define DATASET 2001u
 
 extern const n0_maqueta_t n0_maqueta_densa;
+static int g_tema;  // en n0_temas
+static bool g_tema_nuevo;  // recién cambiado: se friega la pantalla entera
 
 // --- La memoria del sistema, toda estática y toda contada ---------------------
 //
@@ -1218,7 +1220,7 @@ static void pintar(pinta_t modo) {
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     int64_t t_dibujo = esp_timer_get_time();
-    n0_pintar(&S.lanz, &lz, &n0_maqueta_densa);
+    n0_pintar(&S.lanz, &lz, n0_tema(g_tema));
     ESP_LOGI(ETQ, "dibujar: %d ms", (int)((esp_timer_get_time() - t_dibujo) / 1000));
     // Qué app, qué paso y cuánto tardó: con el código solo no se sabe dónde mirar.
     if (S.lanz.error_pendiente && S.lanz.ultima_app) {
@@ -1274,6 +1276,9 @@ static void pintar(pinta_t modo) {
         // esté puesto, una ventana estrecha no lo borraría y se quedaría ahí
         // colgado: con el aviso puesto se barre entero.
         if (g_aviso_puesto && cam != CAMBIO_ANCHO) cam = CAMBIO_ANCHO;
+        // De blanco a negro con un rápido se queda debajo el tema de antes.
+        if (g_tema_nuevo) modo = PINTA_LIMPIEZA;
+        g_tema_nuevo = false;
         if (cam == CAMBIO_NADA &&
             (modo == PINTA_RAPIDA || modo == PINTA_DESPERTAR || modo == PINTA_RELOJ)) {
             // Nada cambió: no se barre. Un barrido que no cambia nada es
@@ -1396,7 +1401,7 @@ static void pomodoro_animar(const char *titulo) {
         if (botones_en_cola() || botones_alguno_pulsado()) break;
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_pomo_destello(&lz, &n0_maqueta_densa, k, titulo);
+        n0_pomo_destello(&lz, n0_tema(g_tema), k, titulo);
         if (panel_pintar_rapido(g_lienzo) != PANEL_OK) break;
         rapidos++;
     }
@@ -1717,6 +1722,16 @@ static int64_t faltan_s(void) {
 }
 
 static RTC_DATA_ATTR uint8_t g_faro_clave[FARO_CLAVE];
+
+static int sv_tema(n0_ctx_t *c, int poner) {
+    (void)c;
+    if (poner >= 0 && poner < N0_TEMAS && poner != g_tema) {
+        g_tema = poner;
+        g_tema_nuevo = true;
+        ajustes_fijar_tema((uint8_t)poner);  // si no se guarda, vale hasta apagar
+    }
+    return g_tema;
+}
 
 static int sv_localizador(n0_ctx_t *c, int poner) {
     (void)c;
@@ -2077,6 +2092,8 @@ void app_main(void) {
     S.sv.bateria = sv_bateria;
     S.sv.bateria_horas = sv_bateria_horas;
     S.sv.localizador = sv_localizador;
+    S.sv.tema = sv_tema;
+    g_tema = ajustes_tema() < N0_TEMAS ? ajustes_tema() : 0;
     S.sv.fw_estado = actualiza_estado;
     S.sv.fw_poner = sv_fw_poner;
     S.sv.bateria_historia = sv_bateria_historia;

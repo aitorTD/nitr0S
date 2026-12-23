@@ -382,10 +382,10 @@ void n0_desenrollar(n0_lanzador_t *l) {
 // hacer, y ofrece acciones.
 static void vista_error(n0_vista_t *v, const char *codigo, const char *app, const char *gancho) {
     static char frase[128];
-    snprintf(frase, sizeof(frase), "La app «%s» falló en %s.", app ? app : "?", gancho ? gancho : "?");
+    snprintf(frase, sizeof(frase), "«%s» se ha cerrado (%s).", app ? app : "?", gancho ? gancho : "?");
     n0_vista_init(v);
-    int16_t p = n0_pantalla(v, "Algo ha fallado");
-    n0_error(v, p, codigo, frase, "Vuelve al menú. Si se repite, la app queda desactivada.");
+    int16_t p = n0_pantalla(v, "Error");
+    n0_error(v, p, codigo, frase, "Vuelve a abrirla. Si se repite, se desactivará.");
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ATRAS, "Al menú");
 }
@@ -478,8 +478,8 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         const char *que = NULL;
         switch (se) {
             case N0_SYNC_AL_DIA:     que = "AL DÍA"; break;
-            case N0_SYNC_PENDIENTE:  que = "SIN ENVIAR"; break;
-            case N0_SYNC_FALLANDO:   que = "FALLA LA SINCRONIZACIÓN"; break;
+            case N0_SYNC_PENDIENTE:  que = "PENDIENTE"; break;
+            case N0_SYNC_FALLANDO:   que = "ERROR AL SINCRONIZAR"; break;
             // NUNCA se queda en NULL: el hueco marcado del renderizador ya
             // dice «SIN SINCRONIZAR», y repetirlo aquí sería escribir el mismo
             // texto en dos sitios para que digan lo mismo.
@@ -577,15 +577,15 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         contador = cont_buf;
     }
     int16_t pan = n0_panel(v, t, "RECORDATORIOS", contador, NULL);
-    n0_panel_vacio(v, pan, "Nada pendiente.");
+    n0_panel_vacio(v, pan, pendientes > 0 ? "Nada esta semana" : "Nada pendiente");
     for (int k = 0; k < n_prox; k++)
         n0_fila(v, pan, prox[k].texto, prox[k].cuando[0] ? prox[k].cuando : NULL,
                 prox[k].vencido ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA);
 
     int n = inicio_n(l);
     if (n == 0) {
-        n0_vacio(v, t, "No hay ninguna app instalada.",
-                 "Copia sus carpetas a /nitr0s/apps en la tarjeta.");
+        n0_vacio(v, t, "Sin apps",
+                 "Vuelve a instalar nitr0S.");
     } else {
         if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
         if (l->sel_inicio < 0) l->sel_inicio = 0;

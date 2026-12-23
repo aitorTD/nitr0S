@@ -109,6 +109,10 @@ typedef struct {
 // tienen hora. Los vencidos no van delante a propósito: tres cosas olvidadas
 // hace un mes taparían para siempre la cita de esta tarde. Con `ahora_s` a 0
 // —reloj dudoso— no se sabe qué ha vencido, y van todos por fecha.
+//
+// LOS QUE QUEDAN LEJOS NO SALEN hasta que faltan N0_PROXIMOS_DIAS, aunque sobre sitio:
+// siguen contando en `pendientes` y están en la app. Sin hora de fiar salen todos.
+#define N0_PROXIMOS_DIAS 7
 int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes);
 
 // Quién se entera de lo que acaba de entrar, para poder GUARDARLO.

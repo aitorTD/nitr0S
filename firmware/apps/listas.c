@@ -295,16 +295,14 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // hacer" el núcleo rechaza el árbol, así que no es opcional.
         int16_t b0;
         if (e->comp.mirando_hechos) {
-            n0_vacio(v, p, "Todavía no hay nada completado.",
-                     "Marca algo en la lista y vendrá aquí.");
+            n0_vacio(v, p, "Sin completados",
+                     "Lo que marques aparecerá aquí.");
             b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
             return N0_OK;
         }
         n0_vacio(v, p,
-                 e->otros > 0 ? "No queda nada por comprar." : "La lista está vacía.",
-                 e->otros > 0 ? "Mantén «Atrás» para ver lo completado."
-                              : "Mantén «Elegir» para escribir el primero.");
+                 "Lista vacía", "Mantén OK para añadir.");
         b0 = n0_barra(v, p);
         // La barra del estado vacío declara lo de mantener: es la única
         // acción que hay aquí y tiene que verse, no solo leerse en la frase.

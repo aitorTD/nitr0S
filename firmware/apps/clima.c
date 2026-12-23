@@ -108,11 +108,11 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 static void vacia(n0_ctx_t *c, n0_vista_t *v, int16_t p) {
     estado_t *e = est(c);
     if (!e->hay)
-        n0_vacio(v, p, "Todavía no ha llegado el tiempo.", "Viene de la Pi al sincronizar.");
+        n0_vacio(v, p, "Sin datos", "Sincroniza para descargar el tiempo.");
     else if (e->p.n_dias == 0)
-        n0_vacio(v, p, "La Pi no ha mandado la semana.", "Actualízala y sincroniza.");
+        n0_vacio(v, p, "Sin previsión", "Actualiza la Pi y sincroniza.");
     else
-        n0_vacio(v, p, "La previsión ya ha pasado.", "Sincroniza para traer la de esta semana.");
+        n0_vacio(v, p, "Previsión caducada", "Sincroniza para actualizarla.");
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -181,7 +181,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     for (int k = 0; k < TRAMOS && desde + k < e->p.n_tramos; k++) {
         const n0_clima_tramo_t *t = &e->p.tramos[desde + k];
         const int di = (desde + k) / 8, h = (desde + k) % 8 * 3;
-        if (es_hoy && k == 0) snprintf(e->hora[k], sizeof(e->hora[k]), "AHORA");
+        if (es_hoy && k == 0) snprintf(e->hora[k], sizeof(e->hora[k]), "YA");
         else snprintf(e->hora[k], sizeof(e->hora[k]), "%02d H", h);
         grados(e->grados[k], sizeof(e->grados[k]), t->grados);
         n0_tramo(v, n, e->hora[k], e->grados[k],

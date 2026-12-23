@@ -118,8 +118,8 @@ static void pantalla_tests(n0_vista_t *v) {
 static void pantalla_vacia(n0_vista_t *v) {
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Compra");
-    n0_vacio(v, p, "La lista está vacía.",
-             "Añade cosas desde la consola, o pulsa Añadir.");
+    n0_vacio(v, p, "Lista vacía",
+             "Mantén OK para añadir.");
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, "Añadir");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -171,11 +171,11 @@ static void pantalla_estado(n0_vista_t *v) {
 // las muestras del simulador y no en el firmware.
 static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *contador) {
     static const char *const ids[] = {"tests", "listas", "tareas", "noticias",
-                                      "horario", "clima", "estado", "pomodoro", "libros"};
+                                      "horario", "clima", "estado", "pomodoro", "libros", "calendario"};
     static const char *const nom[] = {"Test", "Compra", "Tareas", "Noticias",
-                                      "Horario", "Clima", "Ajustes", "Pomodoro", "Libros"};
+                                      "Horario", "Clima", "Ajustes", "Pomodoro", "Libros", "Calendario"};
     int16_t r = n0_rejilla(v, t, "APLICACIONES", contador, sel);
-    for (int i = 0; i < 9; i++)
+    for (int i = 0; i < 10; i++)
         n0_celda(v, r, nom[i], ids[i], NULL, N0_MARCA_NINGUNA);
 }
 
@@ -215,8 +215,8 @@ static void pantalla_inicio_lleno(n0_vista_t *v) {
     int16_t p = n0_panel(v, t, "RECORDATORIOS", "PENDIENTES: 8", NULL);
     n0_fila(v, p, "Cita tutoría UNED", "hoy 18:30", N0_MARCA_NINGUNA);
     n0_fila(v, p, "Repasar Tema 4", "mañana 20:15", N0_MARCA_NINGUNA);
-    n0_fila(v, p, "Lentillas", "1/1 12:00", N0_MARCA_NINGUNA);
-    n0_fila(v, p, "Pedir cita en el dentista", "8/1 10:00", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Lentillas", "14/12 12:00", N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Pedir cita en el dentista", "18/12 10:00", N0_MARCA_NINGUNA);
     n0_fila(v, p, "Medicamento", "hoy 09:00", N0_MARCA_VENCIDO);
     n0_fila(v, p, "Agua", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, p, "Esta séptima no cabe y no se pinta", NULL, N0_MARCA_NINGUNA);

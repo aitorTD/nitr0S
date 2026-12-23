@@ -77,6 +77,7 @@ typedef enum {
     // desde 1; `pagina`, en qué columna cae el 1 y `paginas`, los eventos del día que no
     // salen. Dentro, los que sí.
     N0_NODO_CALENDARIO,
+    N0_NODO_NOTA,  // `a` la cifra, `b` qué dice y `sel` el tanto por ciento. Dentro, KV
     N0_NODO_CITA,  // `a` qué, `b` cuándo, `c` dónde y `d` hasta cuándo
 } n0_nodo_tipo_t;
 
@@ -243,6 +244,12 @@ void n0_lista_contador(n0_vista_t *v, int16_t lista, const char *contador);
 #define N0_ETQ_PAG_SIG "Sig"
 
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m);
+// Lo mismo con un dibujo delante, de los de iconos.h.
+int16_t n0_fila_icono(n0_vista_t *v, int16_t padre, const char *icono, const char *texto, const char *secundario);
+// Cómo empieza lo que dice una fila. Solo se pinta en N0_LISTA_TITULARES.
+void n0_fila_resumen(n0_vista_t *v, int16_t fila, const char *resumen);
+// Cómo ha ido un test: el tanto por ciento (-1, no se sabe) y qué dice de él. Dentro, KV.
+int16_t n0_nota(n0_vista_t *v, int16_t padre, const char *cifra, const char *dice, int16_t pct);
 int16_t n0_kv(n0_vista_t *v, int16_t padre, const char *etiqueta, const char *valor);
 int16_t n0_texto(n0_vista_t *v, int16_t padre, const char *contenido, int16_t pagina, int16_t paginas);
 int16_t n0_pregunta(n0_vista_t *v, int16_t padre, const char *enunciado, int16_t sel);
@@ -365,6 +372,8 @@ int16_t n0_cita(n0_vista_t *v, int16_t mes, const char *que, const char *cuando,
 
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu);
+// La primera página de una noticia lleva además su cabeza.
+void n0_lectura_noticia(n0_vista_t *v, int16_t lectura, const char *titular, const char *detalle);
 
 // EL POMODORO. `minutos` ya escrito («25», o «+3» cuando se pasa); `linea` va debajo.
 // `queda_mil` es lo que falta de 0 a 1000 y `plan_min` lo que dura entero, que son las

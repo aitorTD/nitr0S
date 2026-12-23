@@ -5,13 +5,10 @@
 El objetivo es concreto y poco ambicioso: **dejar el móvil en el coche** y seguir llevando encima la lista de la compra, los recordatorios y los tests de la carrera. Un aparato que se enciende, dice lo que tiene que decir y se vuelve a dormir.
 
 <p align="center">
-  <img src="capturas/aparato-inicio.png" width="300" alt="Pantalla de inicio en el panel de tinta electrónica: la hora, los recordatorios pendientes y las nueve apps en una rejilla">
-  &nbsp;&nbsp;
-  <img src="capturas/movil-inicio.png" width="300" alt="La misma pantalla en el móvil: reloj, recordatorios y las ocho apps en una rejilla de iconos">
+  <img src="capturas/aparato-inicio.png" width="300" alt="Pantalla de inicio en el panel de tinta electrónica: la hora, los recordatorios pendientes y las diez apps en una rejilla">
 </p>
 
-<p align="center"><em>La misma pantalla, los mismos datos, dos renderizadores. A la izquierda el panel de 480×800 a 1 bit; a la derecha el móvil.<br>
-No es una maqueta: el de la izquierda lo pinta el mismo C que corre en el aparato.</em></p>
+<p align="center"><em>El panel, de 480×800 a 1 bit. No es una maqueta: lo pinta el mismo C que corre en el aparato.</em></p>
 
 ---
 
@@ -21,19 +18,18 @@ No es una maqueta: el de la izquierda lo pinta el mismo C que corre en el aparat
 
 | Parte | Dónde corre | Estado |
 | --- | --- | --- |
-| Núcleo (C) | simulador de escritorio y navegador | **funciona** |
+| Núcleo (C) | el aparato y un simulador de escritorio | **funciona** |
 | Servidor y consola (Go) | Raspberry Pi 3 | **funciona, desplegado** |
-| App del móvil | iPhone, como app instalable | **funciona** |
 | API para agentes | la misma Pi | **funciona** |
 | Firmware en el ESP32-S3 | Xteink X4 Classic | **funciona** |
 
 ---
 
-## Las tres caras de lo mismo
+## Las dos caras de lo mismo
 
 ### El aparato
 
-Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se **describe**. Cada pantalla es un árbol de nodos —pantalla, lista, fila, barra, acción, estado vacío…— y hay **dos renderizadores** que lo convierten en píxeles: uno en C para la tinta electrónica y otro en HTML para el móvil y la consola.
+Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se **describe**. Cada pantalla es un árbol de nodos —pantalla, lista, fila, barra, acción, estado vacío…— y un renderizador en C lo convierte en píxeles. Las apps no saben de letras ni de cajas, y por eso cambiar de tema es cambiar una tabla.
 
 <p align="center">
   <img src="capturas/aparato-calendario.png" width="235" alt="El calendario: el mes con un punto en los días que tienen algo, y lo de hoy debajo">
@@ -46,26 +42,25 @@ Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se *
   <img src="capturas/aparato-clima.png" width="235" alt="El tiempo: hoy, por horas y la semana">
 </p>
 <p align="center">
+  <img src="capturas/aparato-noticias.png" width="235" alt="Las noticias, con la primera en grande y las demás con su entradilla">
   <img src="capturas/aparato-pomodoro.png" width="235" alt="Pomodoro contando">
   <img src="capturas/aparato-bateria.png" width="235" alt="La batería de los últimos días y lo que queda">
 </p>
 <p align="center">
+  <img src="capturas/aparato-ajustes.png" width="235" alt="Los ajustes: cada fila con su icono y cómo está">
   <img src="capturas/aparato-vacia.png" width="235" alt="Estado vacío: dice qué falta y qué hacer">
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
+</p>
+
+Tiene **cinco temas**, que se cambian en *Ajustes › Temas*: Nitro, Limpio, Papel, Clásico y Noche.
+
+<p align="center">
+  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los cinco temas: Nitro, Limpio, Papel, Clásico y Noche">
 </p>
 
 Se conecta solo a las redes que conoce: al llegar a casa se pone al día en menos de media hora sin tocar nada, y apaga la radio al acabar. También al enchufarlo, cada mañana a las siete y cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.
 
 Las dos últimas no son de relleno. Un **estado vacío** dice qué falta *y* qué hacer; una **pantalla de error** lleva código, frase en castellano y salida. Están en el mismo guion de capturas que las pantallas normales, porque son pantallas normales: se ven tanto como las otras y se cuidan igual.
-
-### El móvil
-
-El mismo núcleo en C, compilado a **WebAssembly** y pintado como HTML. No es una copia de la pantalla del aparato: es la misma descripción con las ventajas del teléfono —se toca una fila directamente, hay rejilla de iconos, hay reloj y tiempo—. Se instala en la pantalla de inicio y funciona sin cobertura.
-
-<p align="center">
-  <img src="capturas/movil-compra.png" width="235" alt="Lista de la compra en el móvil">
-  <img src="capturas/movil-tests.png" width="235" alt="Bancos de preguntas con su estado de repaso">
-</p>
 
 ### La consola
 
@@ -79,8 +74,10 @@ Donde se escribe. Es la única parte con teclado, así que es la que crea artíc
 </p>
 
 <p align="center">
-  <img src="capturas/consola-movil-inicio.png" width="235" alt="La portada de la consola en el móvil: qué le falta al aparato, la compra y los recordatorios">
+  <img src="capturas/consola-movil-inicio.png" width="235" alt="La portada de la consola en el teléfono: qué le falta al aparato, la compra y los recordatorios">
 </p>
+
+Se abre también desde el teléfono, con el navegador.
 
 Fíjate en el último recordatorio, *«de un agente»*: lo escribió un asistente externo por la API, y se sabe suyo. Y en *«sin entregar»*: lo que se cambia aquí llega al Xteink en la próxima sincronización, no antes. La consola nunca finge que algo ya ha pasado.
 
@@ -145,10 +142,10 @@ cd ../herramientas/pbm2png && go run . -escala 2 ../../firmware/*.pbm
 # El servidor y la consola
 cd servidor && go test ./...
 go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre
-go run ./cmd/nitr0sd -db /tmp/nitr0s.db -listen 127.0.0.1:8080 -web-dir ../firmware/wasm
+go run ./cmd/nitr0sd -db /tmp/nitr0s.db -listen 127.0.0.1:8080
 ```
 
-La consola queda en `http://127.0.0.1:8080` y la app del móvil en `http://127.0.0.1:8080/aparato/`.
+La consola queda en `http://127.0.0.1:8080`.
 
 Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, compila lo que toca y lo instala: [`despliegue/README.md`](despliegue/README.md).
 
@@ -163,7 +160,6 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 | `firmware/apps/` | Las apps de la pantalla principal. |
 | `firmware/sim/` | Simulador de escritorio: el mismo núcleo, sacado a PBM. |
 | `firmware/esp32/` | Lo que es del aparato: panel, botones, reloj, batería, wifi, tarjeta, sueño. |
-| `firmware/wasm/` | El núcleo compilado a WebAssembly y el armazón del móvil. |
 | `servidor/` | Servidor de sincronización, consola web y API de agentes (Go, sin cgo). |
 | `diseno/` | Los documentos de diseño: formato de operaciones, API del agente, planificador de repasos, las apps, y el **dossier de hardware** con lo medido en la unidad. |
 | `despliegue/` | Guiones y servicio systemd para la Pi. |
@@ -172,8 +168,8 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 ### Qué se comprueba
 
 ```
-8904   comprobaciones del núcleo (vista, fusión, almacén, sobres, tipografía, apps)
-22852  comprobaciones del árbitro de sueño
+52309  comprobaciones del núcleo (vista, fusión, almacén, sobres, tipografía, apps)
+19408  comprobaciones del árbitro de sueño
 7835   comprobaciones de panel, reloj, portadas y EPUB
        prueba cruzada C ↔ Go: convergen al mismo estado, y es idempotente
        make e2e: consola → servidor → aparato → servidor → consola
@@ -186,11 +182,9 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 
 **Sin Lua, sin generador de CRUD.** Eran las dos piezas que más complejidad inventaban para un proyecto de un autor con cuatro pantallas de lista. Se cayeron en la revisión del concepto, antes de escribir una línea.
 
-**El `.wasm` está versionado en el repositorio.** A propósito: el `clang` de un Mac no trae el objetivo `wasm32`, así que sin el binario commiteado no se puede desplegar desde el portátil del autor. El guion de despliegue intenta recompilarlo y, si no puede, usa el del repositorio y lo dice.
+**El árbitro de sueño es el único código que puede dormir el aparato.** Los subsistemas piden cerrojos de vigilia con nombre, dueño y caducidad; al expirar, el árbitro los libera por la fuerza, anota quién fue y duerme igual. Eso convierte *«alguien se acuerda de dormir»* —indemostrable— en *«se duerme salvo que alguien lo impida, de forma identificable y acotada»* — demostrable, y con 19 408 comprobaciones detrás.
 
-**El árbitro de sueño es el único código que puede dormir el aparato.** Los subsistemas piden cerrojos de vigilia con nombre, dueño y caducidad; al expirar, el árbitro los libera por la fuerza, anota quién fue y duerme igual. Eso convierte *«alguien se acuerda de dormir»* —indemostrable— en *«se duerme salvo que alguien lo impida, de forma identificable y acotada»* — demostrable, y con 22 852 comprobaciones detrás.
-
-**Nada se inventa en pantalla.** Si no hay lectura de batería, no hay medidor. Si el servicio del tiempo no contesta, pone `--` y no un número verosímil. En la captura del móvil el tiempo sale `--` porque se tomaron sin acceso a internet: eso es el comportamiento correcto, no un fallo.
+**Nada se inventa en pantalla.** Si no hay lectura de batería, no hay medidor. Si el servicio del tiempo no contesta, pone `--` y no un número verosímil.
 
 ---
 
@@ -202,7 +196,6 @@ Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 - **La repetición espaciada es una primera versión.** El aparato decide qué pregunta toca cada día (SM-2), probado con días simulados. Falta ver si acierta con semanas de estudio de verdad, y que editar una pregunta reinicie su progreso.
 - **Más actualizaciones sin cable.** La primera de verdad se hizo el 23-12-2026: veinte segundos de descarga y seis de copia. La vuelta atrás automática solo está probada con pruebas, no en el aparato. Si se va la luz durante la copia, arranca el firmware de fábrica y hace falta el cable.
 - **El localizador es un prototipo.** Emite un aviso Bluetooth estando apagado, pero todavía no hay nada que recoja las posiciones.
-- **Parte de las capturas del móvil y de la consola son antiguas**, de antes del diseño actual.
 
 ---
 

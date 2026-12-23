@@ -131,6 +131,13 @@ static int localizador(n0_ctx_t *c, int poner) {
     return si;
 }
 
+int g_tema_falso;  // el que pinta el guion
+static int tema(n0_ctx_t *c, int poner) {
+    (void)c;
+    if (poner >= 0) g_tema_falso = poner;
+    return g_tema_falso;
+}
+
 static n0_err_t fw_estado(n0_ctx_t *c, n0_fw_t *out) {
     (void)c;
     *out = (n0_fw_t){.estado = N0_FW_LISTA, .corriente = true, .bajado = 100, .esta = "1.0.0+4f0c2ab",
@@ -165,7 +172,7 @@ static n0_err_t reloj_estado(n0_ctx_t *c, n0_reloj_estado_t *out) {
 
 static n0_err_t diag(n0_ctx_t *c, const char **ultimo, uint32_t *reinicios) {
     if (!(c->capacidades & N0_CAP_DIAG)) return N0_ERR_SIN_CAP;
-    *ultimo = "ninguno";
+    *ultimo = "";
     *reinicios = 0;
     return N0_OK;
 }
@@ -460,7 +467,7 @@ static n0_err_t banco_bytes(n0_ctx_t *c, const char *hash64, const char **datos,
 
 static const char *banco_por_que(n0_ctx_t *c) {
     (void)c;
-    return "en el simulador no hay cache de contenido";
+    return "Sin caché en el simulador.";
 }
 
 const n0_servicios_t ALMACEN_FALSO = {
@@ -473,6 +480,7 @@ const n0_servicios_t ALMACEN_FALSO = {
     .bateria = bateria,
     .bateria_horas = bateria_horas,
     .localizador = localizador,
+    .tema = tema,
     .fw_estado = fw_estado,
     .fw_poner = fw_poner,
     .bateria_historia = bateria_historia,

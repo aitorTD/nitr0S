@@ -204,7 +204,7 @@ static void ahora(estado_t *e, n0_vista_t *v, int16_t h, const n0_horario_dia_t 
         duracion(e->queda, sizeof(e->queda), "", d->b[s].ini - m5);
     } else {
         que = "Nada más por hoy";
-        snprintf(e->detalle, sizeof(e->detalle), "%s", e->manana.n ? "" : "Mañana tampoco hay nada apuntado");
+        snprintf(e->detalle, sizeof(e->detalle), "%s", e->manana.n ? "" : "Mañana, libre");
     }
     if (s >= 0) {
         char x[6];
@@ -216,7 +216,7 @@ static void ahora(estado_t *e, n0_vista_t *v, int16_t h, const n0_horario_dia_t 
         hora(x, e->manana.b[0].ini);
         snprintf(e->luego, sizeof(e->luego), "Mañana %s", x);
         luego = e->manana.b[0].titulo;
-        snprintf(e->detalle, sizeof(e->detalle), "Lo siguiente, mañana a las %s", x);
+        snprintf(e->detalle, sizeof(e->detalle), "Mañana a las %s", x);
     }
     char t[24];
     snprintf(t, sizeof(t), "%s", e->queda);
@@ -230,10 +230,10 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
     mirar_hora(c);
     int16_t p = n0_pantalla(v, "Horario");
-    const char *falta = !e->hoy ? "El aparato no sabe qué día es." : "Todavía no hay horario.";
+    const char *falta = !e->hoy ? "Sin fecha" : "Sin horario";
     if (!e->hoy || !e->hay) {
-        n0_vacio(v, p, falta, !e->hoy ? "Sincroniza y se pone en hora."
-                                      : "Escríbelo en el panel web, o que lo rellene tu agente, y sincroniza.");
+        n0_vacio(v, p, falta, !e->hoy ? "Sincroniza para poner el reloj en hora."
+                                      : "Créalo en el panel web y sincroniza.");
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -263,8 +263,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                                (int16_t)(es_hoy ? e->minuto - e->minuto % 5 : -1), sem, sems);
         if (es_hoy && d->n) ahora(e, v, h, d);
         bloques(e, v, h, i);
-        if (d->n == 0) n0_vacio(v, p, es_hoy ? "Hoy no hay nada apuntado." : "No hay nada apuntado.",
-                                "Se rellena desde el panel web, o lo hace tu agente.");
+        if (d->n == 0) n0_vacio(v, p, "Día libre",
+                                "Sin nada en el horario.");
     }
 
     int16_t b = n0_barra(v, p);

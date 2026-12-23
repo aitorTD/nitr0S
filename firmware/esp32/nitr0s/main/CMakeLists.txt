@@ -64,6 +64,7 @@ idf_component_register(
          "${NUCLEO}/fuente_marca.c"
          "${NUCLEO}/fuente_mes.c"
          "${NUCLEO}/fuente_mes_titulo.c"
+         "${NUCLEO}/fuente_temas.c"
          "${NUCLEO}/fuente_fuerte.c"
          "${NUCLEO}/fuente_lectura.c"
          "${NUCLEO}/lectura.c"

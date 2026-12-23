@@ -25,24 +25,19 @@ id -u nitr0s >/dev/null 2>&1 || useradd --system --home /var/lib/nitr0s --shell 
 install -d -o nitr0s -g nitr0s -m 0750 /var/lib/nitr0s
 install -m 0755 "$BIN" /usr/local/bin/nitr0sd
 
-# La página del aparato para el móvil, si vino en la copia.
-if [ -f aparato.html ] && [ -f aparato.wasm ]; then
-    install -d -o nitr0s -g nitr0s -m 0755 /var/lib/nitr0s/web
-    install -m 0644 aparato.html aparato.wasm /var/lib/nitr0s/web/
-    # El resto del armazón: el trabajador de servicio y los iconos, que son lo
-    # que hace que se pueda instalar en la pantalla de inicio y abrir sin red.
-    # Si faltan, el aparato sigue funcionando dentro del navegador, así que no
-    # se aborta la instalación por ellos; se dice y punto.
-    for f in sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png \
-             Inter.woff2 JetBrainsMono.woff2 GeistPixel.woff2 Geist.woff2 Michroma.woff2 SpaceGrotesk.woff2 SpaceMono.woff2 relieve.jpg; do
-        if [ -f "$f" ]; then
-            install -m 0644 "$f" /var/lib/nitr0s/web/
-        else
-            echo "AVISO: no llegó $f; el móvil funcionará, pero sin esto no se ve igual"
-        fi
+# La app del móvil se quitó el 23-12-2026, y las letras de la consola van dentro del
+# binario. Lo que dejaron las instalaciones de antes se borra por su nombre, y la carpeta
+# solo si se queda vacía.
+WEB=/var/lib/nitr0s/web
+if [ -d "$WEB" ]; then
+    for f in aparato.html aparato.wasm sw.js manifiesto.json icono-192.png icono-512.png icono-apple.png \
+             Inter.woff2 JetBrainsMono.woff2 GeistPixel.woff2 Geist.woff2 Michroma.woff2 SpaceGrotesk.woff2 \
+             SpaceMono.woff2 relieve.jpg; do
+        rm -f "$WEB/$f"
     done
-    echo "aparato del móvil instalado en /var/lib/nitr0s/web"
+    rmdir "$WEB" 2>/dev/null || echo "queda algo en $WEB que no es nuestro; no se toca"
 fi
+
 # --- El certificado de la red de casa ----------------------------------------
 #
 # El aparato no puede entrar en el tailnet, así que para él Tailscale no existe
@@ -193,7 +188,7 @@ fi
 
 # Y que se LLEGUE desde fuera. El servicio escucha solo en loopback a
 # propósito; quien lo expone es Funnel, y Funnel se apaga por su cuenta —un
-# reinicio de la Pi, una sesión que caduca—. Cuando pasa, desde el móvil sale
+# reinicio de la Pi, una sesión que caduca—. Cuando pasa, desde fuera sale
 # «no ha podido establecer una conexión segura» y el servidor está perfecto:
 # el despliegue decía «hecho» y no había forma de llegar.
 echo

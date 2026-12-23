@@ -484,7 +484,9 @@ Lo que sí hace es **confirmar la corrección 2 desde fuera**: el precedente má
 
 ---
 
-### 15. El aparato en el móvil (decidido el 28-11-2026)
+### 15. El aparato en el móvil (decidido el 28-11-2026, retirado el 23-12-2026)
+
+> **Retirado.** El autor decidió el 23-12-2026 quitar la versión del móvil y centrarse en el aparato y la Pi. Lo que sigue queda como historia de la decisión; ese código ya no está en el repositorio. La consola se sigue pudiendo abrir desde el navegador del teléfono.
 
 **15.1. Qué es.** El mismo núcleo en C —árbol de vista, lanzador, árbitro, almacén, sincronización y las tres apps de v1— compilado a WebAssembly y servido desde la Pi en `/aparato/`. No es una reimplementación parecida ni una maqueta: **son los mismos ficheros `.c`** que irán en el Xteink. Si una pantalla cambia en el aparato, cambia en el móvil, porque es el mismo código. Lo único que no comparten es **quién pinta el árbol de vista**, que es exactamente la separación que §2 ya había decidido.
 

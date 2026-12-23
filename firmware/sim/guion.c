@@ -25,6 +25,7 @@ extern const n0_app_t n0_app_tests;
 extern const n0_app_t n0_app_estado;
 extern const n0_servicios_t ALMACEN_FALSO;
 extern const n0_maqueta_t n0_maqueta_densa;
+extern int g_tema_falso;
 
 void almacen_reset(void);
 void almacen_poner(uint32_t id, const char *texto, uint8_t marca);
@@ -101,12 +102,25 @@ static n0_err_t guion_avisar_en(n0_ctx_t *c, uint32_t ms) {
     return N0_OK;
 }
 
+static n0_err_t nada(n0_ctx_t *c) {
+    (void)c;
+    return N0_OK;
+}
+static n0_err_t teclas_leer(n0_ctx_t *c, n0_teclas_t *out) {
+    (void)c;
+    n0_teclas_defecto(out);
+    return N0_OK;
+}
+
 static n0_servicios_t componer(void) {
     n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
     sv.avisar_en = guion_avisar_en;
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.bateria_horas = ALMACEN_FALSO.bateria_horas;
     sv.localizador = ALMACEN_FALSO.localizador;
+    sv.tema = ALMACEN_FALSO.tema;
+    sv.pantalla_calibrar = nada;
+    sv.teclas_leer = teclas_leer;
     sv.fw_estado = ALMACEN_FALSO.fw_estado;
     sv.fw_poner = ALMACEN_FALSO.fw_poner;
     sv.bateria_historia = ALMACEN_FALSO.bateria_historia;
@@ -283,7 +297,9 @@ typedef struct {
     const char *nombre;   // nombre del fotograma
 } paso_t;
 
-int guion_ejecutar(const char *dir) {
+// Con `tema` se recorre entero en otro de los de n0_temas.
+int guion_ejecutar(const char *dir, int tema) {
+    g_tema_falso = tema;
     n0_lanzador_t l;
     n0_lienzo_t lz;
     char ruta[512];
@@ -484,17 +500,20 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "25b-tests-fallo"},
         {NULL, 0, 0, 1, 0, "26-inicio"},
         {"estado", 0, 0, 0, 0, "27-estado"},
+        {NULL, N0_ACT_DERECHA, 2, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-bateria"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "28b-bateria-vuelve"},
-        // El wifi. Seis bajadas desde «Batería» hasta la fila de Wifi, que es
-        // la séptima: cuatro de información, sincronizar y calibrar.
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28c-temas"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
+        // El wifi, que es la primera.
         //
         // El segundo ELEGIR de aquí NO elige nada: recoge la búsqueda. En el
         // aparato la hace el bucle fuera del plazo del manejador y vuelve a
         // entregar el mismo evento; aquí no hay bucle, así que el evento
         // siguiente hace de ese segundo reparto. Que el guion tenga que
         // hacerlo a mano es justo lo que enseña dónde está la costura.
-        {NULL, N0_ACT_DERECHA, 6, 0, 0, "29-estado-fila-wifi"},
+        {NULL, N0_ACT_IZQUIERDA, 3, 0, 0, "29-estado-fila-wifi"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "30-wifi-buscando"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "31-wifi-redes"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "32-wifi-otra-red"},
@@ -504,8 +523,8 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34c-wifi-olvidar"},
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34d-wifi-olvidada"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "34e-wifi-vuelve-a-ajustes"},
-        // La versión: es la última fila, dos más abajo.
-        {NULL, N0_ACT_DERECHA, 2, 0, 0, "34f-estado-fila-version"},
+        // La versión: la penúltima, dando la vuelta por arriba.
+        {NULL, N0_ACT_IZQUIERDA, 2, 0, 0, "34f-estado-fila-version"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34g-version"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34h-version-seguro"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34i-version-preparando"},
@@ -600,15 +619,16 @@ int guion_ejecutar(const char *dir) {
         // que se ve siempre—. Un guion de regresión que no mira la pantalla
         // principal es el que deja pasar justo lo que todo el mundo ve.
 
+        if (!p->nombre) continue;
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
-        n0_pintar(&l, &lz, &n0_maqueta_densa);
+        n0_pintar(&l, &lz, n0_tema(g_tema_falso));
         snprintf(ruta, sizeof(ruta), "%s/%s.pbm", dir, p->nombre);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
 
     for (int k = 0; k < N0_POMO_CUADROS; k++) {
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
-        n0_pomo_destello(&lz, &n0_maqueta_densa, k, "Fin del enfoque");
+        n0_pomo_destello(&lz, n0_tema(g_tema_falso), k, "Fin del enfoque");
         snprintf(ruta, sizeof(ruta), "%s/80-destello-%d.pbm", dir, k);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }

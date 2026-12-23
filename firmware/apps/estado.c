@@ -14,41 +14,32 @@
 #include "../nucleo/render.h"
 #include "../nucleo/teclado.h"
 
-// Las filas de la pantalla de estado que hacen algo. Las cuatro primeras son
-// información, y de ellas solo la batería lleva a algún sitio.
-#define FILA_INFO_N 4
-#define FILA_BATERIA 0  // abre su gráfica, si el aparato la tiene
-#define FILA_SINCRONIZAR (FILA_INFO_N + 0)
-#define FILA_CALIBRAR (FILA_INFO_N + 1)
-
-// LAS DOS ÚLTIMAS FILAS SOLO EXISTEN SI SU SERVICIO EXISTE, y por eso se
-// cuentan y no se numeran con un #define.
+// LAS FILAS DE AJUSTES. Solo existen las que este aparato tiene: en el navegador no hay
+// radio ni teclas, y una fila que no hace nada al elegirla es peor que una que falta.
 //
-// Antes la cuenta era fija y la fila de teclas se pintaba solo si había
-// servicio: en el navegador, que no tiene teclas que mapear, la lista decía
-// que había siete filas y pintaba seis. La séptima se podía seleccionar, no se
-// veía, y al elegirla no pasaba nada. Con el wifi serían dos fantasmas en vez
-// de uno, así que se arregla aquí: lo que se puede elegir es exactamente lo
-// que se pinta, y en el mismo orden.
+// La lista se arma AQUÍ y en ningún otro sitio. Antes se contaban por un lado y se
+// pintaban por otro, y hubo filas fantasma: se podían elegir y no se veían.
+typedef enum {
+    F_WIFI, F_SINCRONIZAR, F_BATERIA, F_TEMA, F_CALIBRAR, F_RELOJ, F_LOCALIZADOR, F_TECLAS,
+    F_VERSION, F_FALLO, F__N
+} fila_t;
+
 static bool hay_wifi(const n0_ctx_t *c) { return c->sv->wifi_estado != NULL; }
-static bool hay_teclas(const n0_ctx_t *c) { return c->sv->teclas_leer != NULL; }
-static int16_t fila_wifi(const n0_ctx_t *c) {
-    return hay_wifi(c) ? (int16_t)(FILA_INFO_N + 2) : (int16_t)-1;
-}
-static int16_t fila_teclas(const n0_ctx_t *c) {
-    if (!hay_teclas(c)) return -1;
-    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0));
-}
-static int16_t fila_localizador(const n0_ctx_t *c) {
-    if (!c->sv->localizador || c->sv->localizador((n0_ctx_t *)c, -1) < 0) return -1;
-    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_teclas(c) ? 1 : 0));
-}
-static int16_t filas_estado(const n0_ctx_t *c) {
-    return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_teclas(c) ? 1 : 0) +
-                     (fila_localizador(c) >= 0 ? 1 : 0) + (c->sv->fw_estado ? 1 : 0));
-}
-static int16_t fila_version(const n0_ctx_t *c) {
-    return c->sv->fw_estado ? (int16_t)(filas_estado(c) - 1) : (int16_t)-1;
+
+static int16_t filas(const n0_ctx_t *c, uint8_t out[F__N]) {
+    const n0_servicios_t *sv = c->sv;
+    int16_t n = 0;
+    if (hay_wifi(c)) out[n++] = F_WIFI;
+    out[n++] = F_SINCRONIZAR;
+    out[n++] = F_BATERIA;
+    if (sv->tema) out[n++] = F_TEMA;
+    if (sv->pantalla_calibrar) out[n++] = F_CALIBRAR;
+    out[n++] = F_RELOJ;
+    if (sv->localizador && sv->localizador((n0_ctx_t *)c, -1) >= 0) out[n++] = F_LOCALIZADOR;
+    if (sv->teclas_leer) out[n++] = F_TECLAS;
+    if (sv->fw_estado) out[n++] = F_VERSION;
+    out[n++] = F_FALLO;
+    return n;
 }
 
 // --- La pantalla de la versión ---
@@ -99,6 +90,10 @@ typedef struct {
     char bnivel[8], bdice[24], bgasto[16], bdura[24], btension[16];
     char bpuntos[2 * N0_NIVELES + 1];
     char bdia[N0_NIVELES / 12 + 2][12];
+
+    // --- la pantalla de los temas ---
+    bool temas;
+    int16_t tsel;
 
     // --- la pantalla de la versión ---
     bool fw;
@@ -157,38 +152,31 @@ static void releer_wifi(n0_ctx_t *c, estado_t *e);
 
 static const char *sync_txt(n0_sync_estado_t s) {
     switch (s) {
-        case N0_SYNC_NUNCA: return "nunca";
-        case N0_SYNC_AL_DIA: return "al día";
-        case N0_SYNC_PENDIENTE: return "hay cambios sin subir";
-        case N0_SYNC_FALLANDO: return "fallando; se reintenta";
+        case N0_SYNC_NUNCA: return "Nunca";
+        case N0_SYNC_AL_DIA: return "Al día";
+        case N0_SYNC_PENDIENTE: return "Pendiente";
+        case N0_SYNC_FALLANDO: return "Con errores";
     }
     return "?";
 }
 
 static void queda(char *out, size_t cap, int horas) {
-    if (horas >= 48) snprintf(out, cap, "quedan %d días", horas / 24);
-    else snprintf(out, cap, "quedan %d h", horas);
+    if (horas >= 48) snprintf(out, cap, "%d días", horas / 24);
+    else snprintf(out, cap, "%d h", horas);
 }
 
-static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
-    (void)frio;
-    c->estado = n0_reservar(c, sizeof(estado_t));
-    if (!c->estado) return N0_ERR_CUOTA;
-    estado_t *e = (estado_t *)c->estado;
-    memset(e, 0, sizeof(*e));
-
+// Lo que va a la derecha de cada fila.
+static void releer(n0_ctx_t *c, estado_t *e) {
     int pct = 0, mv = 0;
     bool cargando = false;
     if (c->sv->bateria && c->sv->bateria(c, &pct, &mv, &cargando) == N0_OK) {
         const int h = c->sv->bateria_horas && !cargando ? c->sv->bateria_horas(c) : -1;
         char q[24];
-        if (h >= 0) {
-            queda(q, sizeof(q), h);
-            snprintf(e->bateria, sizeof(e->bateria), "%d%% · %s", pct, q);
-        } else snprintf(e->bateria, sizeof(e->bateria), "%d%% (%d mV)%s", pct, mv,
-                      cargando ? " cargando" : "");
+        if (h >= 0) queda(q, sizeof(q), h);
+        snprintf(e->bateria, sizeof(e->bateria), "%d %%%s%s", pct, cargando || h >= 0 ? " · " : "",
+                 cargando ? "Cargando" : h >= 0 ? q : "");
     } else {
-        snprintf(e->bateria, sizeof(e->bateria), "sin lectura");
+        snprintf(e->bateria, sizeof(e->bateria), "Sin lectura");
     }
 
     n0_sync_estado_t s = N0_SYNC_NUNCA;
@@ -197,21 +185,27 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
 
     n0_reloj_estado_t r = N0_RELOJ_FIABLE;
     if (c->sv->reloj_estado) c->sv->reloj_estado(c, &r);
-    snprintf(e->reloj, sizeof(e->reloj), "%s",
-             r == N0_RELOJ_FIABLE ? "en hora" : "dudoso desde el último apagón");
+    snprintf(e->reloj, sizeof(e->reloj), "%s", r == N0_RELOJ_FIABLE ? "En hora" : "Sin ajustar");
 
     const char *uf = NULL;
     uint32_t rein = 0;
-    if (c->sv->diag && c->sv->diag(c, &uf, &rein) == N0_OK) {
-        // El molde con (unsigned) no sobra: en xtensa uint32_t es
-        // «long unsigned int» y %u pide «unsigned int». En x86 son lo mismo,
-        // así que el simulador no podía ver este fallo; el compilador del
-        // aparato lo paró al primer intento.
-        snprintf(e->fallo, sizeof(e->fallo), "%s (%u reinicios)", uf ? uf : "ninguno",
-                 (unsigned)rein);
-    } else {
-        snprintf(e->fallo, sizeof(e->fallo), "sin registro");
-    }
+    if (!c->sv->diag || c->sv->diag(c, &uf, &rein) != N0_OK)
+        snprintf(e->fallo, sizeof(e->fallo), "Sin registro");
+    else if ((uf && uf[0]) || rein)
+        // El molde con (unsigned) no sobra: en xtensa uint32_t es «long unsigned int».
+        snprintf(e->fallo, sizeof(e->fallo), "%s · %u reinicio%s", uf && uf[0] ? uf : "Ninguno", (unsigned)rein,
+                 rein == 1 ? "" : "s");
+    else
+        snprintf(e->fallo, sizeof(e->fallo), "Ninguno");
+}
+
+static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
+    (void)frio;
+    c->estado = n0_reservar(c, sizeof(estado_t));
+    if (!c->estado) return N0_ERR_CUOTA;
+    estado_t *e = (estado_t *)c->estado;
+    memset(e, 0, sizeof(*e));
+    releer(c, e);
 
     e->fpp = 8;  // el armazón lo corrige antes de pintar
     n0_teclas_defecto(&e->borrador);
@@ -332,11 +326,11 @@ static int primera_mascara(uint32_t m, int desde) {
 }
 
 static void armar_filas(estado_t *e) {
-    snprintf(e->izq[EDIT_IDENT], sizeof(e->izq[0]), "¿Cuál es cuál?");
+    snprintf(e->izq[EDIT_IDENT], sizeof(e->izq[0]), "Identificar tecla");
     if (e->escuchando == ESCUCHA_IDENT)
-        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "pulsa una ahora");
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa una");
     else if (e->der[EDIT_IDENT][0] == 0)
-        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "pulsa para saberlo");
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa OK");
 
     for (int t = 0; t < N0_TECLA__MAX; t++) {
         int f = EDIT_TECLA0 + t;
@@ -351,13 +345,13 @@ static void armar_filas(estado_t *e) {
         int f = EDIT_COMBO0 + i;
         snprintf(e->izq[f], sizeof(e->izq[0]), "Combinación %d", i + 1);
         if (e->escuchando == ESCUCHA_COMBO && e->combo_que_escucha == i)
-            snprintf(e->der[f], sizeof(e->der[0]), "pulsa dos a la vez");
+            snprintf(e->der[f], sizeof(e->der[0]), "Pulsa dos a la vez");
         else if (k->a == k->b)
             // Las dos teclas iguales quieren decir que no hay combinación. Y
             // en vez de decir solo «sin usar», dice CÓMO se usa: es la única
             // cosa del editor que no se hace con ELEGIR a secas, así que la
             // pista tiene que estar justo donde hace falta.
-            snprintf(e->der[f], sizeof(e->der[0]), "mantén OK aquí");
+            snprintf(e->der[f], sizeof(e->der[0]), "Mantén OK");
         else
             snprintf(e->der[f], sizeof(e->der[0]), "%s+%s · %s",
                      n0_tecla_corta((n0_tecla_t)k->a), n0_tecla_corta((n0_tecla_t)k->b),
@@ -365,7 +359,7 @@ static void armar_filas(estado_t *e) {
     }
 
     snprintf(e->izq[EDIT_FABRICA], sizeof(e->izq[0]), "Valores de fábrica");
-    snprintf(e->der[EDIT_FABRICA], sizeof(e->der[0]), "restaurar");
+    snprintf(e->der[EDIT_FABRICA], sizeof(e->der[0]), "Restaurar");
 }
 
 // Llegó la pulsación en crudo que se había pedido. `m` es el mapa de bits de
@@ -374,18 +368,18 @@ static void llego_tecla(estado_t *e, uint32_t m) {
     int modo = e->escuchando;
     e->escuchando = ESCUCHA_NO;
     if (m == 0) {
-        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "pulsa para saberlo");
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa OK");
         return;
     }
     if (modo == ESCUCHA_IDENT) {
         int t = primera_mascara(m, 0);
         if (cuantas_mascara(m) != 1 || t < 0) {
-            snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "una sola, no dos");
+            snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa solo una");
             return;
         }
         // Y además de decirlo, LLEVA hasta su fila: lo que se quiere después
         // de saber cuál es, es cambiarla.
-        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "esa es «%s»",
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Es «%s»",
                  n0_tecla_str((n0_tecla_t)t));
         e->sel_edit = (int16_t)(EDIT_TECLA0 + t);
         return;
@@ -395,7 +389,7 @@ static void llego_tecla(estado_t *e, uint32_t m) {
         if (i < 0 || i >= N0_COMBOS_MAX) return;
         if (cuantas_mascara(m) != 2) {
             snprintf(e->aviso, sizeof(e->aviso),
-                     "Una combinación son DOS teclas a la vez, y llegaron %d.",
+                     "Pulsa dos teclas a la vez. Han llegado %d.",
                      cuantas_mascara(m));
             return;
         }
@@ -417,12 +411,12 @@ static bool guardar(n0_ctx_t *c, estado_t *e) {
     n0_accion_t falta = N0_ACT__MAX;
     if (!n0_teclas_utilizable(&e->borrador, &falta)) {
         snprintf(e->aviso, sizeof(e->aviso),
-                 "No se guarda: ninguna tecla hace «%s» y sin eso no se sale de aquí.",
+                 "Falta una tecla para «%s».",
                  n0_accion_str(falta));
         return false;
     }
     if (c->sv->teclas_fijar && c->sv->teclas_fijar(c, &e->borrador) != N0_OK) {
-        snprintf(e->aviso, sizeof(e->aviso), "No se pudo guardar el mapa de teclas.");
+        snprintf(e->aviso, sizeof(e->aviso), "No se ha podido guardar.");
         return false;
     }
     e->aviso[0] = 0;
@@ -433,9 +427,9 @@ static bool guardar(n0_ctx_t *c, estado_t *e) {
 
 static const char *fuerza_txt(uint8_t f) {
     switch (f) {
-        case 3: return "buena";
-        case 2: return "regular";
-        default: return "floja";
+        case 3: return "Señal buena";
+        case 2: return "Señal media";
+        default: return "Señal débil";
     }
 }
 
@@ -446,16 +440,16 @@ static void armar_redes(estado_t *e) {
     for (int16_t i = 0; i < e->wn && i < WIFI_MAX; i++) {
         const n0_wifi_red_t *r = &e->redes[i];
         if (i == e->wolvidar)
-            snprintf(e->wder[i], sizeof(e->wder[0]), "¿olvidar? mantén");
+            snprintf(e->wder[i], sizeof(e->wder[0]), "Mantén para olvidar");
         else if (r->lejos)
-            snprintf(e->wder[i], sizeof(e->wder[0]), "apuntada · lejos");
+            snprintf(e->wder[i], sizeof(e->wder[0]), "Guardada");
         else if (r->guardada)
-            snprintf(e->wder[i], sizeof(e->wder[0]), "apuntada · %s", fuerza_txt(r->fuerza));
+            snprintf(e->wder[i], sizeof(e->wder[0]), "Guardada · %s", fuerza_txt(r->fuerza) + 7);
         else if (r->abierta)
             // Que una red sea abierta no es una comodidad, es un aviso: lo que
             // se mande por ahí lo lee cualquiera que esté cerca. Por eso se
             // dice en la fila y no después de entrar.
-            snprintf(e->wder[i], sizeof(e->wder[0]), "SIN CLAVE · %s", fuerza_txt(r->fuerza));
+            snprintf(e->wder[i], sizeof(e->wder[0]), "Abierta · %s", fuerza_txt(r->fuerza));
         else
             snprintf(e->wder[i], sizeof(e->wder[0]), "%s", fuerza_txt(r->fuerza));
     }
@@ -500,7 +494,7 @@ static n0_err_t pedir_buscar(n0_ctx_t *c, estado_t *e) {
     n0_err_t r = c->sv->wifi_buscar(c);
     if (r != N0_OK) {
         e->wespera = WESPERA_NO;
-        snprintf(e->wnota, sizeof(e->wnota), "sin radio");
+        snprintf(e->wnota, sizeof(e->wnota), "No disponible");
     }
     return N0_OK;
 }
@@ -514,9 +508,9 @@ static void volvio_la_espera(n0_ctx_t *c, estado_t *e) {
     releer_wifi(c, e);
     if (que == WESPERA_BUSCAR) {
         if (e->wn == 0)
-            snprintf(e->wnota, sizeof(e->wnota), "ninguna");
+            snprintf(e->wnota, sizeof(e->wnota), "Ninguna");
         else
-            snprintf(e->wnota, sizeof(e->wnota), "%d a la vista", (int)e->wn);
+            snprintf(e->wnota, sizeof(e->wnota), "%d encontradas", (int)e->wn);
         // Dejar el cursor encima de la primera red: es lo que se va a elegir.
         if (e->wn > 0 && e->wsel < WIFI_RED0) e->wsel = WIFI_RED0;
         return;
@@ -531,9 +525,9 @@ static void volvio_la_espera(n0_ctx_t *c, estado_t *e) {
             // SIN el nombre de la red: ya está en la fila del interruptor,
             // que está dos filas más arriba, y un SSID largo echaría de la
             // fila al texto de la izquierda.
-            snprintf(e->wnota, sizeof(e->wnota), "conectada y guardada");
+            snprintf(e->wnota, sizeof(e->wnota), "Conectado");
         else
-            snprintf(e->wnota, sizeof(e->wnota), "no entró: ¿la clave?");
+            snprintf(e->wnota, sizeof(e->wnota), "Clave incorrecta");
     }
 }
 
@@ -567,7 +561,7 @@ static n0_err_t wifi_elegir(n0_ctx_t *c, estado_t *e) {
         // el teclado para no escribir nada.
         if (!c->sv->wifi_conectar) return N0_OK;
         e->wespera = WESPERA_CONECTAR;
-        snprintf(e->wnota, sizeof(e->wnota), "Entrando en %s…", e->redes[i].ssid);
+        snprintf(e->wnota, sizeof(e->wnota), "Conectando a %s…", e->redes[i].ssid);
         return c->sv->wifi_conectar(c, e->redes[i].ssid, "");
     }
     e->escribiendo = true;
@@ -588,7 +582,7 @@ static n0_err_t cerrar_clave(n0_ctx_t *c, estado_t *e) {
     n0_err_t r = N0_OK;
     if (entrar && c->sv->wifi_conectar && e->red_elegida >= 0 && e->red_elegida < e->wn) {
         e->wespera = WESPERA_CONECTAR;
-        snprintf(e->wnota, sizeof(e->wnota), "Entrando en %s…",
+        snprintf(e->wnota, sizeof(e->wnota), "Conectando a %s…",
                  e->redes[e->red_elegida].ssid);
         r = c->sv->wifi_conectar(c, e->redes[e->red_elegida].ssid, e->clave.texto);
     }
@@ -615,7 +609,7 @@ static n0_err_t olvidar_red(n0_ctx_t *c, estado_t *e) {
     }
     e->wolvidar = -1;
     const bool ok = c->sv->wifi_olvidar(c, e->redes[i].ssid) == N0_OK;
-    snprintf(e->wnota, sizeof(e->wnota), ok ? "red olvidada" : "no se pudo olvidar");
+    snprintf(e->wnota, sizeof(e->wnota), ok ? "Red olvidada" : "Error al olvidar");
     releer_wifi(c, e);
     if (e->wsel >= wifi_filas(e)) e->wsel = (int16_t)(wifi_filas(e) - 1);
     return N0_OK;
@@ -704,7 +698,7 @@ static n0_err_t fw_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     const n0_err_t r = c->sv->fw_poner(c, ant);
     if (r != N0_OK) return r;
     e->fwespera = true;
-    snprintf(e->fwnota, sizeof(e->fwnota), "Instalando la %s", ant ? e->fws.anterior : e->fws.nueva);
+    snprintf(e->fwnota, sizeof(e->fwnota), "Instalando %s", ant ? e->fws.anterior : e->fws.nueva);
     return N0_OK;
 }
 
@@ -712,12 +706,13 @@ static n0_err_t fw_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
 static n0_err_t al_cambiar_datos(n0_ctx_t *c, uint32_t ds) {
     (void)ds;
     estado_t *e = (estado_t *)c->estado;
+    releer(c, e);
     if (!c->sv->fw_estado) return N0_OK;
     c->sv->fw_estado(c, &e->fws);
     if (e->fwsel >= fw_filas(e)) e->fwsel = FW_ESTA;
     if (e->fwespera) {
         e->fwespera = false;
-        snprintf(e->fwnota, sizeof(e->fwnota), "no se ha podido instalar");
+        snprintf(e->fwnota, sizeof(e->fwnota), "Error al instalar");
     }
     return N0_OK;
 }
@@ -734,26 +729,68 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     int16_t l = n0_lista(v, p, e->fwsel, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "nitr0S");
     n0_fila(v, l, "Versión actual", f->esta, N0_MARCA_NINGUNA);
-    const char *pregunta = f->corriente ? "¿seguro? OK otra vez" : "enchúfalo o cárgalo al 30 %";
-    const char *der = "no hay";
+    const char *pregunta = f->corriente ? "OK para confirmar" : "Batería baja";
+    const char *der = "Al día";
     if (f->estado == N0_FW_LISTA) der = f->nueva;
     else if (f->estado == N0_FW_BAJANDO) {
         // Al encender no se baja nada, solo al sincronizar: a cero hay que decir qué hacer.
-        snprintf(e->fwder, sizeof(e->fwder), "descargada al %d %%", f->bajado);
-        der = f->bajado ? e->fwder : "sincroniza para bajarla";
-    } else if (f->estado == N0_FW_NO_FUE) der = "no arrancaba: se ha quitado";
+        snprintf(e->fwder, sizeof(e->fwder), "Descargando %d %%", f->bajado);
+        der = f->bajado ? e->fwder : "Sincroniza antes";
+    } else if (f->estado == N0_FW_NO_FUE) der = "No arrancaba";
     if (e->fwnota[0]) der = e->fwnota;
-    n0_fila(v, l, "Nueva versión",
+    n0_fila(v, l, "Actualización",
             e->fwseguro == FW_NUEVA ? pregunta : der, N0_MARCA_NINGUNA);
     if (f->anterior[0])
-        n0_fila(v, l, "Volver a la versión anterior",
+        n0_fila(v, l, "Versión anterior",
                 // Con ese rótulo la pregunta entera no cabe.
-                e->fwseguro != FW_ANTERIOR ? f->anterior : f->corriente ? "¿seguro? OK" : "falta batería",
+                e->fwseguro != FW_ANTERIOR ? f->anterior : f->corriente ? "OK, confirmar" : "Batería baja",
                 N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
     if (fw_se_puede(e, e->fwsel)) n0_accion(v, b, N0_ACT_ELEGIR, e->fwsel == FW_ANTERIOR ? "Volver" : "Instalar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
+// --- Los temas ----------------------------------------------------------------
+//
+// Elegir uno lo pone en el acto, y esta misma pantalla es la muestra: por eso no hay
+// una vista previa aparte.
+
+static n0_err_t temas_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    const int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE:
+            e->tsel = (int16_t)((e->tsel + paso) % N0_TEMAS);
+            return N0_OK;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR:
+            e->tsel = (int16_t)((e->tsel - paso % N0_TEMAS + N0_TEMAS) % N0_TEMAS);
+            return N0_OK;
+        case N0_ACT_ELEGIR:
+            c->sv->tema(c, e->tsel);
+            return N0_OK;
+        case N0_ACT_ATRAS:
+            e->temas = false;
+            return N0_OK;
+        default:
+            return N0_OK;
+    }
+}
+
+static n0_err_t pintar_temas(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    const int puesto = c->sv->tema(c, -1);
+    int16_t p = n0_pantalla(v, "Temas");
+    int16_t l = n0_lista(v, p, e->tsel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "Aspecto");
+    for (int i = 0; i < N0_TEMAS; i++)
+        n0_fila(v, l, n0_tema(i)->nombre, i == puesto ? "En uso" : NULL, N0_MARCA_NINGUNA);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Aplicar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
@@ -767,7 +804,7 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     const estado_t *e = (const estado_t *)c->estado;
     if (!e) return false;
     // En Wifi, la corta vuelve a Ajustes; la larga sigue saliendo del todo.
-    if ((e->wifi || e->bat || e->fw) && a == N0_ACT_ATRAS) return true;
+    if ((e->wifi || e->bat || e->fw || e->temas) && a == N0_ACT_ATRAS) return true;
     return e->escribiendo || e->editando;
 }
 
@@ -787,6 +824,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     if (e->wifi) return wifi_evento(c, e, ev);
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     if (e->fw) return fw_evento(c, e, ev);
+    if (e->temas) return temas_evento(c, e, ev);
     if (e->bat) {
         if (ev->accion == N0_ACT_ATRAS) e->bat = false;
         return N0_OK;
@@ -849,65 +887,69 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         }
     }
 
+    uint8_t fs[F__N];
+    const int16_t n = filas(c, fs);
+    if (e->sel >= n) e->sel = 0;
+    const int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
     switch (ev->accion) {
-        // Lista vertical: derecha baja, izquierda sube. Esta da la vuelta por
-        // los dos extremos porque son seis filas en una página y dar la vuelta
-        // es más corto que volver sobre tus pasos.
-        case N0_ACT_DERECHA: {
-            int16_t n = filas_estado(c);
-            e->sel = (int16_t)((e->sel + ev->repeat) % n);
+        // Da la vuelta por los dos extremos: cabe en una página, y es más corto que
+        // volver sobre tus pasos.
+        case N0_ACT_DERECHA:
+            e->sel = (int16_t)((e->sel + paso) % n);
             return N0_OK;
-        }
-        case N0_ACT_IZQUIERDA: {
-            int16_t n = filas_estado(c);
-            e->sel = (int16_t)((e->sel - ev->repeat % n + n) % n);
+        case N0_ACT_IZQUIERDA:
+            e->sel = (int16_t)((e->sel - paso % n + n) % n);
             return N0_OK;
-        }
-        case N0_ACT_ELEGIR:
-            if (e->sel == FILA_BATERIA && c->sv->bateria_historia) e->bat = true;
-            if (e->sel == FILA_SINCRONIZAR && c->sv->sync_forzar) {
-                // Que no haya red no es que Ajustes se haya roto: a la segunda lo bloqueaba.
-                const n0_err_t r = c->sv->sync_forzar(c);
-                return r == N0_ERR_ESTADO ? N0_OK : r;
-            }
-            if (e->sel == FILA_CALIBRAR && c->sv->pantalla_calibrar)
-                return c->sv->pantalla_calibrar(c);
-            if (e->sel == fila_wifi(c)) {
-                e->wifi = true;
-                e->wolvidar = -1;
-                e->wsel = WIFI_INTERRUPTOR;
-                e->wnota[0] = 0;
-                releer_wifi(c, e);
-                // Entrar es pedir ver las redes: es a lo que se entra. Con el
-                // wifi apagado no se busca, que encender la radio por haber
-                // abierto una pantalla es justo lo que este aparato no hace.
-                if (e->west != N0_WIFI_APAGADO) return pedir_buscar(c, e);
-                return N0_OK;
-            }
-            if (e->sel == fila_localizador(c)) {
-                c->sv->localizador(c, !c->sv->localizador(c, -1));
-                return N0_OK;
-            }
-            if (e->sel == fila_version(c)) {
-                e->fw = true;
-                e->fwseguro = -1;
-                e->fwnota[0] = 0;
-                c->sv->fw_estado(c, &e->fws);
-                e->fwsel = e->fws.estado == N0_FW_LISTA ? FW_NUEVA : FW_ESTA;
-                return N0_OK;
-            }
-            if (e->sel == fila_teclas(c)) {
-                e->editando = true;
-                e->sel_edit = 0;
-                e->aviso[0] = 0;
-            }
-            return N0_OK;
-        // Calibrar sigue estando en la pulsación LARGA de OK además de en su
-        // fila. La fila es para encontrarlo; el atajo es para quien ya sabe.
+        // Calibrar está en su fila y también en mantener OK, para quien ya lo sabe.
         case N0_ACT_ELEGIR_LARGO:
-            if (c->sv->pantalla_calibrar) return c->sv->pantalla_calibrar(c);
-            return N0_OK;
+            return c->sv->pantalla_calibrar ? c->sv->pantalla_calibrar(c) : N0_OK;
+        case N0_ACT_ELEGIR:
+            break;
         default:
+            return N0_OK;
+    }
+    switch ((fila_t)fs[e->sel]) {
+        case F_WIFI:
+            e->wifi = true;
+            e->wolvidar = -1;
+            e->wsel = WIFI_INTERRUPTOR;
+            e->wnota[0] = 0;
+            releer_wifi(c, e);
+            // Entrar es pedir ver las redes. Con el wifi apagado no se busca: encender la
+            // radio por abrir una pantalla es justo lo que este aparato no hace.
+            return e->west != N0_WIFI_APAGADO ? pedir_buscar(c, e) : N0_OK;
+        case F_SINCRONIZAR: {
+            if (!c->sv->sync_forzar) return N0_OK;
+            // Que no haya red no es que Ajustes se haya roto: a la segunda lo bloqueaba.
+            const n0_err_t r = c->sv->sync_forzar(c);
+            releer(c, e);
+            return r == N0_ERR_ESTADO ? N0_OK : r;
+        }
+        case F_BATERIA:
+            if (c->sv->bateria_historia) e->bat = true;
+            return N0_OK;
+        case F_TEMA:
+            e->temas = true;
+            e->tsel = (int16_t)c->sv->tema(c, -1);
+            return N0_OK;
+        case F_CALIBRAR:
+            return c->sv->pantalla_calibrar(c);
+        case F_LOCALIZADOR:
+            c->sv->localizador(c, !c->sv->localizador(c, -1));
+            return N0_OK;
+        case F_TECLAS:
+            e->editando = true;
+            e->sel_edit = 0;
+            e->aviso[0] = 0;
+            return N0_OK;
+        case F_VERSION:
+            e->fw = true;
+            e->fwseguro = -1;
+            e->fwnota[0] = 0;
+            c->sv->fw_estado(c, &e->fws);
+            e->fwsel = e->fws.estado == N0_FW_LISTA ? FW_NUEVA : FW_ESTA;
+            return N0_OK;
+        default:  // el reloj y el último fallo solo se miran
             return N0_OK;
     }
 }
@@ -916,7 +958,7 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     (void)c;
     armar_filas(e);
     int16_t p = n0_pantalla(v, "Teclas");
-    if (e->aviso[0]) n0_error(v, p, "TEC-01", e->aviso, "Dale a otra fila una acción que falte.");
+    if (e->aviso[0]) n0_error(v, p, "TEC-01", e->aviso, "Asígnala a otra tecla.");
     // Las doce filas caben en una página, pero la paginación se queda: el
     // número de filas depende de N0_TECLA__MAX y de N0_COMBOS_MAX, y el día
     // que el aparato tenga una tecla más esto no puede empezar a comerse la
@@ -930,7 +972,7 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     int16_t pags = (int16_t)((EDIT_FILAS + fpp - 1) / fpp);
     int16_t l = n0_lista(v, p, e->sel_edit, (int16_t)(e->sel_edit / fpp), pags,
                          N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, "Qué hace cada una");
+    n0_lista_rotulo(v, l, "Funciones");
     for (int16_t i = 0; i < EDIT_FILAS; i++)
         n0_fila(v, l, e->izq[i], e->der[i], N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
@@ -999,9 +1041,9 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     // El interruptor. Lo que enseña a la derecha no es «sí/no»: es lo que hay,
     // que con el wifi encendido es el nombre de la red apuntada. Saber a qué
     // red va el aparato es media pantalla de esta pantalla.
-    const char *der0 = "apagado";
-    if (e->west == N0_WIFI_LISTO) der0 = e->wssid[0] ? e->wssid : "encendido";
-    else if (e->west == N0_WIFI_SIN_RED) der0 = "encendido, sin red";
+    const char *der0 = "Desactivado";
+    if (e->west == N0_WIFI_LISTO) der0 = e->wssid[0] ? e->wssid : "Activado";
+    else if (e->west == N0_WIFI_SIN_RED) der0 = "Sin conexión";
     n0_fila(v, l, "Wifi", der0, N0_MARCA_NINGUNA);
 
     if (e->west != N0_WIFI_APAGADO) {
@@ -1031,12 +1073,16 @@ static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     static n0_bateria_historia_t h;
     if (!c->sv->bateria || c->sv->bateria(c, &pct, &mv, &cargando) != N0_OK ||
         c->sv->bateria_historia(c, &h) != N0_OK) {
-        n0_vacio(v, p, "El medidor de batería no contesta.", "Apaga el aparato y vuelve a encenderlo.");
+        n0_vacio(v, p, "Batería sin lectura", "Reinicia el aparato.");
     } else {
         const int horas = cargando || !c->sv->bateria_horas ? -1 : c->sv->bateria_horas(c);
         snprintf(e->bnivel, sizeof(e->bnivel), "%d", pct);
-        if (horas >= 0) queda(e->bdice, sizeof(e->bdice), horas);
-        else snprintf(e->bdice, sizeof(e->bdice), "%s", cargando ? "cargando" : "");
+        if (horas >= 0) {
+            char q[16];
+            queda(q, sizeof(q), horas);
+            snprintf(e->bdice, sizeof(e->bdice), "Quedan %s", q);
+        }
+        else snprintf(e->bdice, sizeof(e->bdice), "%s", cargando ? "Cargando" : "");
         // Desde el primer día que se sabe, y nunca menos de uno entero: con una tarde
         // estirada a todo lo ancho, bajar un 1 % parecería una caída.
         int f = 0;
@@ -1060,12 +1106,12 @@ static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
             snprintf(e->bgasto, sizeof(e->bgasto), "%d,%d %%", h.gasto_dia / 10, h.gasto_dia % 10);
             snprintf(e->bdura, sizeof(e->bdura), "%d,%d días", 9000 / h.gasto_dia / 10, 9000 / h.gasto_dia % 10);
         } else {
-            snprintf(e->bgasto, sizeof(e->bgasto), "midiendo");
-            snprintf(e->bdura, sizeof(e->bdura), "midiendo");
+            snprintf(e->bgasto, sizeof(e->bgasto), "Midiendo");
+            snprintf(e->bdura, sizeof(e->bdura), "Midiendo");
         }
         snprintf(e->btension, sizeof(e->btension), "%d mV", mv);
-        n0_bateria_dato(v, b, "Gasto al día", e->bgasto);
-        n0_bateria_dato(v, b, "Del 100 al 10 %", e->bdura);
+        n0_bateria_dato(v, b, "Consumo diario", e->bgasto);
+        n0_bateria_dato(v, b, "Duración", e->bdura);
         n0_bateria_dato(v, b, "Tensión", e->btension);
     }
     int16_t b = n0_barra(v, p);
@@ -1080,28 +1126,36 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->bat) return pintar_bateria(c, v, e);
     if (e->fw) return pintar_version(c, v, e);
 
+    if (e->temas) return pintar_temas(c, v, e);
+
     int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "Aparato");
-    n0_fila(v, l, "Batería", e->bateria, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Sincronización", e->sync, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Reloj", e->reloj, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Último fallo", e->fallo, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Sincronizar ahora", NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Calibrar pantalla", NULL, N0_MARCA_NINGUNA);
-    // Estas dos solo aparecen si el aparato tiene de verdad lo que prometen.
-    // En el navegador no hay radio ni teclas que mapear, y una fila que no
-    // hace nada al elegirla es peor que una fila que falta. El orden es el
-    // mismo que el de fila_wifi() y fila_teclas(), y tiene que seguir
-    // siéndolo: ahí se dice qué se elige y aquí qué se ve.
-    if (hay_wifi(c)) n0_fila(v, l, "Wifi", e->wssid[0] ? e->wssid : NULL, N0_MARCA_NINGUNA);
-    if (hay_teclas(c))
-        n0_fila(v, l, "Teclas y combinaciones", NULL, N0_MARCA_NINGUNA);
-    if (fila_localizador(c) >= 0)
-        n0_fila(v, l, "Localizador", c->sv->localizador(c, -1) ? "Sí" : "No", N0_MARCA_NINGUNA);
-    if (fila_version(c) >= 0)
-        n0_fila(v, l, "Versión", e->fws.estado == N0_FW_LISTA ? "hay una nueva" : e->fws.esta,
-                N0_MARCA_NINGUNA);
+    uint8_t fs[F__N];
+    const int16_t n = filas(c, fs);
+    for (int16_t i = 0; i < n; i++) {
+        switch ((fila_t)fs[i]) {
+            case F_WIFI:
+                n0_fila_icono(v, l, "aj-wifi", "Wifi", e->west == N0_WIFI_APAGADO ? "Desactivado"
+                              : e->wssid[0] ? e->wssid : "Sin conexión");
+                break;
+            case F_SINCRONIZAR: n0_fila_icono(v, l, "aj-sinc", "Sincronizar", e->sync); break;
+            case F_BATERIA: n0_fila_icono(v, l, "aj-bateria", "Batería", e->bateria); break;
+            case F_TEMA: n0_fila_icono(v, l, "aj-tema", "Temas", n0_tema(c->sv->tema(c, -1))->nombre); break;
+            case F_CALIBRAR: n0_fila_icono(v, l, "aj-pantalla", "Calibrar pantalla", NULL); break;
+            case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
+            case F_LOCALIZADOR:
+                n0_fila_icono(v, l, "aj-sitio", "Localizador", c->sv->localizador(c, -1) > 0 ? "Activado" : "Desactivado");
+                break;
+            case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Teclas", NULL); break;
+            case F_VERSION:
+                n0_fila_icono(v, l, "aj-version", "Versión",
+                              e->fws.estado == N0_FW_LISTA ? "Actualización" : e->fws.esta);
+                break;
+            case F_FALLO: n0_fila_icono(v, l, "aj-fallo", "Último fallo", e->fallo); break;
+            default: break;
+        }
+    }
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");

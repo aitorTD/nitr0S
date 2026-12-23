@@ -20,6 +20,10 @@ extern const n0_fuente_t n0_fuente_pequena;
 extern const n0_fuente_t n0_fuente_reloj;
 extern const n0_fuente_t n0_fuente_contador;
 extern const n0_fuente_t n0_fuente_logo;
+extern const n0_fuente_t n0_fuente_papel, n0_fuente_papel_dato;
+extern const n0_fuente_t n0_fuente_limpia, n0_fuente_limpia_dato, n0_fuente_limpia_texto;
+extern const n0_fuente_t n0_fuente_clasica, n0_fuente_clasica_dato;
+extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_texto, n0_fuente_limpia_titulo, n0_fuente_clasica_titulo;
 
 // A — densa. LA DEL APARATO, y desde el 22-12-2026 la que lleva la línea de
 // diseño que eligió el autor (diseno/linea-de-diseno.md): tarjetas de borde de
@@ -39,7 +43,7 @@ extern const n0_fuente_t n0_fuente_logo;
 // pedía que «el acuse de una pulsación quepa en la región más pequeña
 // posible», que es exactamente esto.
 const n0_maqueta_t n0_maqueta_densa = {
-    .nombre = "densa",
+    .nombre = "Nitro",
     .descripcion = "tarjetas de la línea de diseño, selección por cuña",
     .margen_x = 14,
     .margen_y = 0,
@@ -124,3 +128,108 @@ const n0_maqueta_t *const n0_maquetas[] = {
     &n0_maqueta_cuna,
 };
 const int n0_n_maquetas = 3;
+
+// --- LOS TEMAS ------------------------------------------------------------------
+//
+// Los pidió el autor el 23-12-2026: «añadir diferentes estilos visuales del firmware».
+// Cambian la letra, las cajas y el fondo; las medidas NO, que son las de la densa.
+// Están explicados en diseno/linea-de-diseno.md.
+
+// Aire: sin fondo, un hilo y esquinas redondas. Letra Inter.
+static const n0_maqueta_t limpio = {
+    .nombre = "Limpio",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .cajas = N0_CAJA_REDONDA,
+    .cabeza = N0_CABEZA_LISA,
+    .etiqueta = 1,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_limpia_titulo,
+    .f_fuerte = &n0_fuente_limpia,
+    .f_cuerpo = &n0_fuente_limpia_texto,
+    .f_barra = &n0_fuente_limpia_dato,
+    .f_valor = &n0_fuente_limpia_dato,
+    .f_reloj = &n0_fuente_reloj,
+    .f_contador = &n0_fuente_contador,
+    .f_logo = &n0_fuente_logo,
+};
+
+// Una página impresa: letra de libro y rayas en vez de cajas.
+static const n0_maqueta_t papel = {
+    .nombre = "Papel",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .cajas = N0_CAJA_RAYA,
+    .cabeza = N0_CABEZA_CENTRADA,
+    .etiqueta = 1,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_cabeza,
+    .f_fuerte = &n0_fuente_papel,
+    .f_cuerpo = &n0_fuente_papel_texto,
+    .f_barra = &n0_fuente_papel_dato,
+    .f_valor = &n0_fuente_papel_dato,
+    .f_reloj = &n0_fuente_reloj,
+    .f_contador = &n0_fuente_contador,
+    .f_logo = &n0_fuente_logo,
+};
+
+// Los ordenadores de 1984, que también eran de un bit: rayas en el título, trama
+// detrás y letra de píxel.
+static const n0_maqueta_t clasico = {
+    .nombre = "Clásico",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .fondo = 2,
+    .cajas = N0_CAJA_VENTANA,
+    .cabeza = N0_CABEZA_RAYAS,
+    .etiqueta = 2,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_clasica_titulo,
+    .f_fuerte = &n0_fuente_clasica,
+    .f_cuerpo = &n0_fuente_clasica,
+    .f_barra = &n0_fuente_clasica_dato,
+    .f_valor = &n0_fuente_clasica_dato,
+    .f_reloj = &n0_fuente_reloj,
+    .f_contador = &n0_fuente_contador,
+    .f_logo = &n0_fuente_logo,
+};
+
+// El de fábrica en negro. Sin relieve: un punto blanco sobre negro se ve más que al revés.
+static const n0_maqueta_t noche = {
+    .nombre = "Noche",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .noche = true,
+    .f_titulo = &n0_fuente_titulo,
+    .f_fuerte = &n0_fuente_fuerte,
+    .f_cuerpo = &n0_fuente_cuerpo,
+    .f_barra = &n0_fuente_pequena,
+    .f_valor = &n0_fuente_pequena,
+    .f_reloj = &n0_fuente_reloj,
+    .f_contador = &n0_fuente_contador,
+    .f_logo = &n0_fuente_logo,
+};
+
+const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico, &noche};
+
+const n0_maqueta_t *n0_tema(int i) { return n0_temas[i >= 0 && i < N0_TEMAS ? i : 0]; }

@@ -54,7 +54,8 @@ vista; cómo se ve lo decide el renderizador.
 
 ## Los recordatorios del inicio
 
-Salen los seis más próximos de los que están **sin hacer**, por este orden:
+Salen los seis más próximos de los que están **sin hacer** y son para **los próximos
+siete días** (`N0_PROXIMOS_DIAS`), por este orden:
 
 1. los que están por venir, del más cercano al más lejano;
 2. los vencidos, del más reciente al más viejo, con la hora en negativo;
@@ -62,8 +63,49 @@ Salen los seis más próximos de los que están **sin hacer**, por este orden:
 
 Los vencidos no van delante a propósito: tres cosas olvidadas hace un mes
 taparían para siempre la cita de esta tarde. El contador dice cuántos quedan en
-total, así que nada desaparece sin que se note. Si el reloj no es de fiar no se
-da nada por vencido y van todos por fecha. Es `n0_almacen_proximos()`.
+total, también los lejanos, así que nada desaparece sin que se note. Si el reloj no es de fiar no se
+da nada por vencido ni por lejano y van todos por fecha. Es `n0_almacen_proximos()`.
+
+Lo de dentro de un mes no sale hasta que le falte una semana. Lo pidió el autor: el
+inicio dice qué toca, no todo lo apuntado. En Tareas están todos.
+
+## Temas
+
+Desde el 23-12-2026 hay cinco, en Ajustes › Temas. La elección se guarda en el aparato.
+
+| Tema | Cómo es | Letra |
+| --- | --- | --- |
+| **Nitro** | El de fábrica: cajas con sombra y relieve de fondo | JetBrains Mono y Space Grotesk |
+| **Limpio** | Líneas finas, sin sombra ni fondo | Inter |
+| **Papel** | Un periódico: filetes dobles y texto con remates | Literata |
+| **Clásico** | Los ordenadores de 1984: rayas en el título y ventanas | Jersey 10 y 15 |
+| **Noche** | Nitro en negro. Las portadas de los libros no se invierten | La de Nitro |
+
+Un tema es una `n0_maqueta_t` de `maquetas.c`: letras y estilo. **Las medidas son las
+mismas en los cinco**, y a propósito: caben las mismas filas, así que ninguna app
+cambia de página al cambiar de tema. Las apps no saben qué tema hay puesto.
+
+Al cambiarlo, la pantalla se limpia entera: en tinta electrónica, pasar de blanco a
+negro con un refresco rápido deja la imagen anterior asomando.
+
+Para añadir uno: su tabla en `maquetas.c`, su sitio en `n0_temas[]` y, si trae letra,
+una línea en `herramientas/gentemas.py`. `./nitr0sim <carpeta> -guion N` saca todas las
+pantallas en el tema N.
+
+## Los textos
+
+Cortos, como los de un sistema operativo. Un aviso es **qué pasa** en dos o tres
+palabras y, si hay algo que hacer, **una frase** que lo dice: «Sin libros · Copia
+archivos .epub en la carpeta Pushed Books de la tarjeta». Sin explicar por qué está
+hecho así, sin pedir perdón y sin contar lo que el aparato hace por dentro.
+
+En Ajustes, cada fila es un icono, un nombre y **cómo está**: «Batería · 62 %».
+
+## Noticias
+
+La primera va en grande, con su entradilla; las demás, titular y dos líneas. Dentro, la
+fuente y la fecha van sobre el titular, y el pie dice por qué página vas.
+
 
 ## Libros
 

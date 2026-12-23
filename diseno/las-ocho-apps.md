@@ -17,8 +17,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 10 | **Calendario** | calendario | Existe (`apps/calendario.c`, id `calendario`): el mes y lo de cada día |
 
 La lista vive en **un solo sitio**: `firmware/apps/registro.c`. De ahí salen la
-pantalla de inicio del aparato, la rejilla del móvil y el orden de los iconos.
-Antes estaba escrita tres veces —en el wasm, en el simulador y en el guion— y
+pantalla de inicio, el orden de los iconos y el simulador. Antes estaba repetida y
 esa clase de duplicado no falla el día que se escribe: falla meses después,
 cuando una se queda atrás.
 
@@ -72,26 +71,10 @@ luego lo más lejano, y ni el aparato ni el panel hacen como que ese tramo está
 | Compra | `listas` | El nombre es de la pantalla, el id es de los datos. Cambiar el id obligaría a migrar el almacén por una palabra. |
 | Ajustes | `estado` | Lo que esa app enseña —batería, sincronización, reloj, último fallo— es lo que se busca al abrir los ajustes de un aparato. |
 
-## Ajustes es la única baldosa con dos destinos
-
-En el **aparato** abre la app de estado y diagnóstico. En el **móvil** abre el
-panel del armazón: identidad de esta copia, caché, versión. No son la misma
-pantalla porque no son la misma cosa — los ajustes del móvil tratan del
-navegador, que en el Xteink no existe.
-
 ## Los iconos
 
-Viven en `firmware/wasm/aparato.html` como símbolos SVG (`#a-<nombre>`), y el
-mapa de nombre a icono es `ICONO_APP`. Todos comparten el trazo: 1,8 px,
-`stroke-linecap: square`, `stroke-linejoin: miter`, sin relleno.
-
-La maqueta redondea las esquinas del periódico de Noticias; aquí va a escuadra,
-porque el propio sistema de diseño prohíbe los radios y ocho baldosas tienen
-que parecer un juego, no siete y una.
-
-En el **aparato** no hay iconos: la misma pantalla es una lista de ocho filas
-con sus nombres. Es el árbol de vista haciendo lo que tiene que hacer — una
-descripción, dos renderizadores.
+Viven en `firmware/nucleo/iconos.c`, como mapas de un bit. Una app nombra el suyo y el
+renderizador lo busca; si no existe, la baldosa sale solo con el nombre.
 
 ## Completados: Compra y Tareas se miran por los dos lados
 

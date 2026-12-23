@@ -9,6 +9,7 @@ extern const n0_fuente_t n0_fuente_lectura_28;
 extern const n0_fuente_t n0_fuente_lectura_32;
 extern const n0_fuente_t n0_fuente_fuerte;
 extern const n0_fuente_t n0_fuente_titulo;
+extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_dato;
 
 static const n0_fuente_t *const LETRAS[N0_LETRAS] = {
     &n0_fuente_lectura_21, &n0_fuente_lectura_24, &n0_fuente_lectura_28, &n0_fuente_lectura_32};
@@ -234,8 +235,38 @@ static bool es_separador(const char *t, uint32_t i) {
     return n > 0;
 }
 
-uint32_t n0_lectura_pagina(n0_lienzo_t *l, int letra, int16_t ancho, int16_t alto,
-                           const char *t) {
+int16_t n0_lectura_cabeza(n0_lienzo_t *l, int16_t ancho, const char *titular, const char *detalle) {
+    const n0_fuente_t *ft = &n0_fuente_cabeza, *fd = &n0_fuente_papel_dato;
+    const int16_t x0 = MARGEN_X, w = (int16_t)(ancho - 2 * MARGEN_X), salto = 37;
+    int16_t y = 20;
+    if (l) {
+        const char *punto = NULL;
+        for (const char *p = detalle; (p = strstr(p, " · ")); p += 4) punto = p;
+        const char *fecha = punto ? punto + 4 : detalle;
+        const int16_t fw = n0_texto_ancho(fd, fecha), base = (int16_t)(y + fd->ascenso);
+        n0_texto_pintar(l, fd, (int16_t)(x0 + w - fw), base, fecha, N0_TINTA);
+        if (punto) n0_texto_pintar_n(l, fd, x0, base, detalle, (int)(punto - detalle), N0_TINTA);
+        n0_rect_lleno(l, (n0_rect_t){x0, (int16_t)(y + fd->alto_linea + 3), w, 2}, N0_TINTA);
+    }
+    y = (int16_t)(y + fd->alto_linea + 14);
+    for (uint32_t i = 0; titular[i];) {
+        renglon_t r = medir_renglon(ft, titular, i, w, false);
+        r.ultima = true;
+        if (l) pintar_renglon(l, ft, titular, i, &r, x0, (int16_t)(y + ft->ascenso), w);
+        y = (int16_t)(y + salto);
+        if (r.sig <= i) break;
+        i = r.sig;
+    }
+    // El margen de arriba de la página ya separa el texto.
+    return (int16_t)(y - 8);
+}
+
+uint32_t n0_lectura_pagina(n0_lienzo_t *l, int letra, int16_t ancho, int16_t alto, const char *t) {
+    return n0_lectura_pagina_en(l, letra, 0, ancho, alto, t);
+}
+
+uint32_t n0_lectura_pagina_en(n0_lienzo_t *l, int letra, int16_t y0, int16_t ancho, int16_t alto,
+                              const char *t) {
     if (!t) return 0;
     if (letra < 0) letra = 0;
     if (letra >= N0_LETRAS) letra = N0_LETRAS - 1;
@@ -247,7 +278,7 @@ uint32_t n0_lectura_pagina(n0_lienzo_t *l, int letra, int16_t ancho, int16_t alt
     // distinguen de lejos sin pedir una negrita más.
     const n0_fuente_t *ft = letra < 2 ? &n0_fuente_fuerte : &n0_fuente_titulo;
 
-    int16_t y = MARGEN_Y;
+    int16_t y = (int16_t)(y0 + MARGEN_Y);
     uint32_t i = 0;
     bool nuevo = false;     // lo que viene empieza párrafo
     bool sangrar = false;   // y ya ha habido otro antes en este capítulo

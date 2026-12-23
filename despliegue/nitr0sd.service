@@ -16,7 +16,7 @@ RestartSec=5
 # Dos oídos, y no es lo mismo quien los abre.
 #
 # 127.0.0.1:8080 lo expone Tailscale Funnel, que le pone el TLS por delante.
-# Eso vale para la consola y para el móvil, desde la tailnet o, si se abre el
+# Eso vale para la consola, desde la tailnet o, si se abre el
 # 443 con Funnel, desde internet.
 #
 # 0.0.0.0:9443 es para el APARATO, que no puede estar en ningún tailnet: ni

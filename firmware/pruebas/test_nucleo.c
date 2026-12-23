@@ -1278,62 +1278,6 @@ static void test_teclas(void) {
                   "la tecla %d no tiene nombre", k);
 }
 
-static void test_modo_sin_barra(void) {
-    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
-    n0_lienzo_t l;
-    n0_vista_t v;
-    for (int mi = 0; mi < n0_n_maquetas; mi++) {
-        const n0_maqueta_t *con = n0_maquetas[mi];
-        n0_maqueta_t sin = *con;
-        sin.sin_barra = true;
-        sin.fondo = 0;  // se cuenta tinta suelta, y el relieve lo es
-
-        COMPRUEBA(!con->sin_barra, "la maqueta %s del aparato no puede venir sin barra",
-                  con->nombre);
-
-        // El hueco liberado va al cuerpo. En filas no siempre se nota —si la
-        // maqueta tiene las filas altas, lo que se libera puede no dar para
-        // una entera—, así que nunca puede haber MENOS, y además se comprueba
-        // donde la cuenta es exacta: en las maquetas con la barra arriba, el
-        // cuerpo tiene que empezar justo alto_barra más arriba.
-        int16_t fpp_con = n0_filas_por_pagina(con, N0_PANEL_ALTO);
-        int16_t fpp_sin = n0_filas_por_pagina(&sin, N0_PANEL_ALTO);
-        COMPRUEBA(fpp_sin >= fpp_con,
-                  "%s: sin barra caben %d filas y con barra %d; se ha perdido sitio",
-                  con->nombre, fpp_sin, fpp_con);
-        if (con->barra_arriba) {
-            COMPRUEBA(n0_cuerpo_y(con) - n0_cuerpo_y(&sin) == con->alto_barra,
-                      "%s: el cuerpo sube %d y la barra medía %d",
-                      con->nombre, n0_cuerpo_y(con) - n0_cuerpo_y(&sin), con->alto_barra);
-        }
-
-        // Y no se pinta ninguna etiqueta donde estaba la barra.
-        for (int si = 0; si < n0_n_muestras; si++) {
-            n0_muestras[si].construir(&v);
-            n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-            COMPRUEBA(n0_render(&l, &v, &sin) == N0_VISTA_OK, "%s/%s sin barra no pinta",
-                      con->nombre, n0_muestras[si].nombre);
-        }
-        // La franja de abajo, con una pantalla que no llena el cuerpo, tiene
-        // que quedar limpia: es el sitio que ocupaba la barra.
-        //
-        // La muestra se busca POR NOMBRE. Antes se cogía la primera de la
-        // tabla, y el día que se añadió una muestra delante la prueba pasó a
-        // medir otra pantalla: el tablero de inicio sí pinta ahí abajo, y con
-        // razón, porque su pie no es una barra de etiquetas de botón.
-        buscar_muestra("vacia")(&v);
-        n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_render(&l, &v, &sin);
-        int tinta = 0;
-        for (int16_t y = (int16_t)(N0_PANEL_ALTO - sin.margen_y - sin.alto_barra);
-             y < N0_PANEL_ALTO; y++)
-            for (int16_t x = 0; x < N0_PANEL_ANCHO; x++)
-                if (n0_leer(&l, x, y)) tinta++;
-        COMPRUEBA(tinta == 0, "%s: sin barra quedan %d píxeles pintados donde iba la barra",
-                  con->nombre, tinta);
-    }
-}
-
 // --- Acabado: ningún texto se sale del panel ---------------------------------
 //
 // Las pantallas de "no hay nada" y de error llevan FRASES, no etiquetas, y en
@@ -1733,6 +1677,8 @@ static void pintar_la_de_arriba(n0_lanzador_t *l) {
 // Busca una fila por su texto principal y devuelve su secundario, o una marca
 // de que no está. Se mira el ÁRBOL y no los píxeles: lo que se afirma es qué
 // datos llegaron a la vista, que es lo que decide la app.
+static const char *en_fila(n0_lanzador_t *l, const char *t);
+static void ir_a(n0_lanzador_t *l, const char *t);
 static const n0_nodo_t *fila_con_texto(const n0_vista_t *v, const char *texto) {
     for (int i = 0; i < v->n; i++) {
         const n0_nodo_t *nd = &v->nodos[i];
@@ -2272,6 +2218,10 @@ static void test_noticias_se_leen_y_se_marcan(void) {
     const n0_nodo_t *f = fila_con_texto(v, "Larga");
     COMPRUEBA(f && f->marca == N0_MARCA_NINGUNA, "la larga tenía que estar sin leer");
 
+    COMPRUEBA(f && f->c && !strncmp(f->c, "Esto es una frase", 17) && strlen(f->c) < 180 &&
+                  f->c[strlen(f->c) - 1] != 'o',
+              "el resumen es «%s»", f && f->c ? f->c : "");
+
     // Abrirla no la marca: tiene más de una página.
     uint32_t ids[8];
     int n = 8;
@@ -2279,6 +2229,19 @@ static void test_noticias_se_leen_y_se_marcan(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     pintar_la_de_arriba(&l);
     COMPRUEBA(sv.noticias_leidas(&c, ids, &n, false) == N0_OK && n == 0, "marcada sin leerla");
+    // El titular y la fecha van en la cabeza de la primera página, y no otra vez en el texto.
+    const n0_nodo_t *t = nodo_de(N0_NODO_LECTURA, 0);
+    COMPRUEBA(t && t->c && !strcmp(t->c, "Larga") && !strcmp(t->d, "hoy") && !strncmp(t->a, "Esto", 4),
+              "la primera página empieza por «%.12s»", t ? t->a : "");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    t = nodo_de(N0_NODO_LECTURA, 0);
+    COMPRUEBA(t && !t->c, "la segunda página repite la cabeza");
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);  // y de la primera no se pasa hacia atrás
+    pintar_la_de_arriba(&l);
+    t = nodo_de(N0_NODO_LECTURA, 0);
+    COMPRUEBA(t && t->c && !strncmp(t->a, "Esto", 4), "no vuelve a la primera");
     // Hasta el final. Al enseñar la última página queda apuntada.
     int pasos = 0;
     while (n == 0 && pasos < 20) {
@@ -2317,6 +2280,23 @@ static void test_noticias_se_leen_y_se_marcan(void) {
     n = 8;
     sv.noticias_leidas(&c, ids, &n, false);
     COMPRUEBA(n == 2 && ids[0] == 2 && ids[1] == 9, "leídas: %d (%u, %u)", n, ids[0], ids[1]);
+
+    // UN TEXTO QUE NO EMPIEZA COMO SE ESPERA se enseña entero y sin cabeza.
+    edicion_empezar();
+    edicion_poner(20, "Rara", "hoy", "Otra cosa.");
+    edicion_poner(21, "Vacía", "hoy", "\x01Vacía\nhoy");
+    edicion_poner(22, "Justa", "hoy", "\x01Justa\nhoy\n");
+    n0_almacen_fijar(&al, e, 50, 1, "eeee3333333333333333333333333333333333333333333333333333333333", 62);
+    n0_evento(&l, &ev);
+    static const char *const RARAS[] = {"Rara", "Vacía", "Justa"};
+    for (int i = 0; i < 3; i++) {
+        ir_a(&l, RARAS[i]);
+        accion_de_prueba(&l, N0_ACT_ELEGIR);
+        pintar_la_de_arriba(&l);
+        t = nodo_de(N0_NODO_LECTURA, 0);
+        COMPRUEBA(t && t->a[0] && !t->c, "«%s» no se enseña entera", RARAS[i]);
+        accion_de_prueba(&l, N0_ACT_ATRAS);
+    }
     n0_almacen_activar(NULL);
 }
 
@@ -2615,7 +2595,7 @@ static void test_test_entra_por_dos_puertas(void) {
     COMPRUEBA(con && con->b && strcmp(con->b, "2 preguntas") == 0,
               "el banco bajado tenia que decir cuantas preguntas trae, dice «%s»",
               con && con->b ? con->b : "(nada)");
-    COMPRUEBA(sin && sin->b && strcmp(sin->b, "sin bajar") == 0,
+    COMPRUEBA(sin && sin->b && strcmp(sin->b, "Sin descargar") == 0,
               "el banco sin contenido tenia que decirlo, dice «%s»",
               sin && sin->b ? sin->b : "(nada)");
     COMPRUEBA(sin && sin->marca == N0_MARCA_SIN_ENTREGAR,
@@ -2642,7 +2622,7 @@ static void test_test_entra_por_dos_puertas(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);  // cuántas y cómo
     pintar_la_de_arriba(&l);
     const n0_nodo_t *cuantas = fila_con_texto(n0_ultima_vista(), "Preguntas");
-    COMPRUEBA(cuantas && !strcmp(cuantas->b, "todas (2)"), "dice «%s»", cuantas ? cuantas->b : "?");
+    COMPRUEBA(cuantas && !strcmp(cuantas->b, "Todas (2)"), "dice «%s»", cuantas ? cuantas->b : "?");
     accion_de_prueba(&l, N0_ACT_ATRAS);  // la corta vuelve a los bancos, no sale
     pintar_la_de_arriba(&l);
     COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Aprendizaje") != NULL, "atrás no vuelve a los bancos");
@@ -2684,10 +2664,10 @@ static void test_test_entra_por_dos_puertas(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);  // a la nota
     pintar_la_de_arriba(&l);
     v = n0_ultima_vista();
-    const n0_nodo_t *nota = fila_con_texto(v, "Nota");
-    COMPRUEBA(fila_con_texto(v, "Aciertos") != NULL, "no salio la pantalla de resultado");
-    COMPRUEBA(nota && nota->b && strcmp(nota->b, "50%") == 0,
-              "una de dos tenia que ser el 50%%, dice «%s»", nota && nota->b ? nota->b : "(nada)");
+    const n0_nodo_t *nota = nodo_de(N0_NODO_NOTA, 0);
+    COMPRUEBA(!strcmp(en_fila(&l, "Aciertos"), "1 de 2"), "no salio la pantalla de resultado");
+    COMPRUEBA(nota && nota->sel == 50 && strcmp(nota->a, "50") == 0,
+              "una de dos tenia que ser el 50%%, dice «%s»", nota ? nota->a : "(nada)");
 
     n0_cerrar(&l);
 }
@@ -2779,6 +2759,7 @@ static void test_pantalla_de_bateria(void) {
     for (size_t i = 0; i < sizeof(NIVELES); i++) {
         g_pc_nivel = NIVELES[i];
         COMPRUEBA(n0_abrir(&l, "estado", true) == N0_OK, "no abre Ajustes");
+        ir_a(&l, "Batería");
         accion_de_prueba(&l, N0_ACT_ELEGIR);
         pintar_la_de_arriba(&l);
         const n0_nodo_t *b = nodo_de(N0_NODO_BATERIA, 0);
@@ -2956,7 +2937,7 @@ static void test_un_banco_grande_sale_entero(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     accion_de_prueba(&l, N0_ACT_IZQUIERDA);  // de «Empezar» a «Preguntas»
     accion_de_prueba(&l, N0_ACT_IZQUIERDA);
-    static const char *const CICLO[] = {"30 de 97", "50 de 97", "todas (97)", "5 de 97", "10 de 97", "20 de 97"};
+    static const char *const CICLO[] = {"30 de 97", "50 de 97", "Todas (97)", "5 de 97", "10 de 97", "20 de 97"};
     for (int i = 0; i < 6; i++) {
         accion_de_prueba(&l, N0_ACT_ELEGIR);
         pintar_la_de_arriba(&l);
@@ -2992,13 +2973,13 @@ static void test_un_banco_grande_sale_entero(void) {
         }
         COMPRUEBA(n == 20, "la sesión %d ha sido de %d preguntas", sesion, n);
         // Se guarda una por pregunta con solución, y si no se puede se dice.
-        const n0_nodo_t *falta = fila_con_texto(n0_ultima_vista(), "Respuestas");
+        const char *falta = en_fila(&l, "Sin guardar");
         if (g_resp_llena) {
             char pone[24];
-            snprintf(pone, sizeof(pone), "%d sin guardar", puntuan);
-            COMPRUEBA(falta && !strcmp(falta->b, pone), "no avisa: %s", falta ? falta->b : "nada");
+            snprintf(pone, sizeof(pone), "%d", puntuan);
+            COMPRUEBA(!strcmp(falta, pone), "no avisa: %s", falta);
         } else {
-            COMPRUEBA(!falta && g_n_resp == puntuan, "guardadas %d de %d", g_n_resp, puntuan);
+            COMPRUEBA(*falta == '?' && g_n_resp == puntuan, "guardadas %d de %d", g_n_resp, puntuan);
         }
         for (int k = 0, j = 0; k < n && j < g_n_resp; k++) {
             if (!(puestas[k] % 10)) continue;
@@ -3008,10 +2989,9 @@ static void test_un_banco_grande_sale_entero(void) {
                       "la respuesta %d no es la que se dio", j);
             j++;
         }
-        char nota[8];
-        snprintf(nota, sizeof(nota), "%d%%", 100 * (puntuan - fallos) / puntuan);
-        const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), "Nota");
-        COMPRUEBA(f && !strcmp(f->b, nota), "nota %s y no %s", f ? f->b : "?", nota);
+        const int nota = 100 * (puntuan - fallos) / puntuan;
+        const n0_nodo_t *f = nodo_de(N0_NODO_NOTA, 0);
+        COMPRUEBA(f && f->sel == nota && atoi(f->a) == nota, "nota %s y no %d", f ? f->a : "?", nota);
         // Los fallos, uno a uno y con la buena señalada.
         int vistos = 0;
         for (int k = 0; k < n; k++) {
@@ -3108,8 +3088,28 @@ static int un_test(n0_lanzador_t *l, int falla, int *salen) {
 
 static const char *en_fila(n0_lanzador_t *l, const char *t) {
     pintar_la_de_arriba(l);
-    const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), t);
+    const n0_vista_t *v = n0_ultima_vista();
+    const n0_nodo_t *f = fila_con_texto(v, t);
+    for (int i = 0; i < v->n && !f; i++)  // o un dato de los de una tarjeta
+        if (v->nodos[i].tipo == N0_NODO_KV && !strcmp(v->nodos[i].a, t)) f = &v->nodos[i];
     return f && f->b ? f->b : "?";
+}
+
+// Baja en una lista hasta la fila que se llama así: por el nombre y no contando, que las
+// filas cambian de sitio.
+static void ir_a(n0_lanzador_t *l, const char *t) {
+    for (int k = 0; k < 20; k++) {
+        pintar_la_de_arriba(l);
+        const n0_vista_t *v = n0_ultima_vista();
+        for (int i = 0; i < v->n; i++) {
+            if (v->nodos[i].tipo != N0_NODO_LISTA) continue;
+            int16_t h = v->nodos[i].hijo;
+            for (int16_t s = v->nodos[i].sel; s > 0 && h >= 0; s--) h = v->nodos[h].hermano;
+            if (h >= 0 && !strcmp(v->nodos[h].a, t)) return;
+        }
+        accion_de_prueba(l, N0_ACT_DERECHA);
+    }
+    COMPRUEBA(false, "no hay ninguna fila «%s»", t);
 }
 
 // El banco de 97 de la prueba anterior, unos días seguidos.
@@ -3140,7 +3140,7 @@ static void test_los_repasos_salen_cuando_tocan(void) {
     // Día 1: todo nuevo, y ninguna de las que no traen solución.
     int uno[97], dos[97], tres[97];
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), "lo que toca"), "dice «%s»", en_fila(&l, "Repasar"));
+    COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), "Pendientes"), "dice «%s»", en_fila(&l, "Repasar"));
     int n = un_test(&l, 3, uno), fallos = 0;
     COMPRUEBA(n == 20, "salen %d", n);
     for (int i = 0; i < n; i++) {
@@ -3149,7 +3149,7 @@ static void test_los_repasos_salen_cuando_tocan(void) {
     }
     COMPRUEBA(fallos > 0 && fallos < 20, "la prueba necesita de las dos: %d", fallos);
     COMPRUEBA(!strcmp(en_fila(&l, "Para mañana"), "20"), "mañana %s", en_fila(&l, "Para mañana"));
-    COMPRUEBA(!strcmp(en_fila(&l, "Grande"), "20 de 97 vistas"), "%s", en_fila(&l, "Grande"));
+    COMPRUEBA(!strcmp(en_fila(&l, "Preguntas vistas"), "20 de 97"), "%s", en_fila(&l, "Preguntas vistas"));
     accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
 
     // Solo fallos: justo esos. Acertados, dejan de estarlo y la opción desaparece.
@@ -3158,7 +3158,7 @@ static void test_los_repasos_salen_cuando_tocan(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     char pone[24];
-    snprintf(pone, sizeof(pone), "solo fallos (%d)", fallos);
+    snprintf(pone, sizeof(pone), "Fallos (%d)", fallos);
     COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), pone), "dice «%s»", en_fila(&l, "Repasar"));
     for (int i = 0; i < 3; i++) accion_de_prueba(&l, N0_ACT_DERECHA);
     n = un_test(&l, 1000, dos);
@@ -3170,7 +3170,7 @@ static void test_los_repasos_salen_cuando_tocan(void) {
     }
     accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), "lo que toca"), "sin fallos sigue «%s»", en_fila(&l, "Repasar"));
+    COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), "Pendientes"), "sin fallos sigue «%s»", en_fila(&l, "Repasar"));
     accion_de_prueba(&l, N0_ACT_ATRAS);
 
     // Día 2: tocan las veinte de ayer, también las falladas. En un test de treinta, van
@@ -3850,7 +3850,7 @@ static void test_la_app_del_clima(void) {
     const n0_nodo_t *n = nodo_de(N0_NODO_CLIMA, 0);
     COMPRUEBA(dice(n, "9°", "Despejado", "cielo-luna"), "hoy tenía que ser lo de ahora, de noche");
     COMPRUEBA(n && !strcmp(n->d, "Hoy · Martes 22 dic"), "el título es \"%s\"", n ? n->d : "");
-    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 0), "AHORA", "19°", NULL), "las horas no empiezan ahora");
+    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 0), "YA", "19°", NULL), "las horas no empiezan ahora");
     COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 2), "00 H", "-2°", "cielo-nieve"), "no siguen en mañana");
     COMPRUEBA(dice(nodo_de(N0_NODO_DIA, 1), "MIÉ 23", "0°", "tiempo-sol") ||
                   dice(nodo_de(N0_NODO_DIA, 1), "Mié 23", "0°", "tiempo-sol"), "el miércoles sale mal");
@@ -3981,7 +3981,7 @@ static void test_horario_app(void) {
     accion_de_prueba(&l, N0_ACT_DERECHA);
     pintar_la_de_arriba(&l);
     const n0_nodo_t *n = nodo_de(N0_NODO_VACIO, 0);
-    COMPRUEBA(n && !strcmp(n->a, "El aparato no sabe qué día es."),
+    COMPRUEBA(n && !strcmp(n->a, "Sin fecha"),
               "sin hora tenía que decirlo");
     g_ahora_s = (int64_t)HORARIO_MIE * 86400 + 600 * 60;  // las 10:00
     pintar_la_de_arriba(&l);
@@ -4451,7 +4451,7 @@ static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
     g_sync_falso = N0_SYNC_FALLANDO;
     n0_pintar(&l, &lz, n0_maquetas[0]);
     t = tablero_de(n0_ultima_vista(), NULL);
-    COMPRUEBA(t && t->d && strstr(t->d, "FALLA") && !strstr(t->d, "HACE"),
+    COMPRUEBA(t && t->d && strstr(t->d, "ERROR") && !strstr(t->d, "HACE"),
               "fallando el pie pone \"%s\"", (t && t->d) ? t->d : "(nada)");
 
     // 4. Las escalas del «hace cuánto». La de días salta a las 48 h para que
@@ -4650,8 +4650,7 @@ static void wf_accion(n0_lanzador_t *l, n0_accion_t a, uint8_t repeat) {
     n0_evento(l, &ev);
 }
 
-// Abre Ajustes y baja hasta la fila de Wifi, que es la séptima: cuatro de
-// información, sincronizar, calibrar y ella.
+// Abre Ajustes y baja hasta la fila de Wifi.
 static void wf_hasta_la_fila(n0_lanzador_t *l, n0_servicios_t *sv, uint8_t *log, size_t log_n,
                              uint8_t *val, size_t val_n, n0_almacen_t *al) {
     n0_almacen_init(al, log, log_n, 0xE1, dueno_prueba, val, val_n);
@@ -4660,7 +4659,7 @@ static void wf_hasta_la_fila(n0_lanzador_t *l, n0_servicios_t *sv, uint8_t *log,
     n0_lanzador_init(l, sv, NULL);
     n0_registrar_apps(l);
     n0_abrir(l, "estado", true);
-    wf_accion(l, N0_ACT_DERECHA, 6);
+    ir_a(l, "Wifi");
 }
 
 static int wf_olvidos;
@@ -4795,7 +4794,7 @@ static void test_sincronizar_sin_red_no_rompe_ajustes(void) {
     static n0_servicios_t sv;
     wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
     sv.sync_forzar = sin_red;
-    wf_accion(&l, N0_ACT_IZQUIERDA, 2);
+    ir_a(&l, "Sincronizar");
     for (int i = 0; i < 3; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(n0_activa(&l) >= 0, "sin red, Ajustes se cierra");
     COMPRUEBA(sin_red_n == 3, "se ha pedido %d veces", sin_red_n);
@@ -4812,6 +4811,61 @@ static n0_err_t fw_poner_p(n0_ctx_t *c, bool ant) {
     return N0_OK;
 }
 
+// --- Ajustes > Temas ---
+static int g_tema_p;
+static int tema_p(n0_ctx_t *c, int poner) {
+    (void)c;
+    if (poner >= 0) g_tema_p = poner;
+    return g_tema_p;
+}
+
+static void test_los_temas(void) {
+    // Las mismas medidas en todos: una app no se entera de en cuál está.
+    const n0_maqueta_t *a = n0_tema(0);
+    for (int i = 0; i < N0_TEMAS; i++) {
+        const n0_maqueta_t *m = n0_tema(i);
+        COMPRUEBA(m->margen_x == a->margen_x && m->margen_y == a->margen_y && m->alto_cabecera == a->alto_cabecera &&
+                      m->alto_fila == a->alto_fila && m->alto_barra == a->alto_barra &&
+                      m->alto_rotulo == a->alto_rotulo && m->sangria_marca == a->sangria_marca,
+                  "%s no mide lo mismo que %s", m->nombre, a->nombre);
+        COMPRUEBA(m->f_titulo && m->f_fuerte && m->f_cuerpo && m->f_barra && m->f_valor && m->f_reloj &&
+                      m->f_contador && m->f_logo, "a %s le falta una letra", m->nombre);
+        for (int k = 0; k < i; k++) COMPRUEBA(strcmp(m->nombre, n0_tema(k)->nombre), "dos temas se llaman igual");
+        n0_lienzo_t lz;
+        static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
+        static n0_vista_t v;
+        for (int s = 0; s < n0_n_muestras; s++) {
+            n0_muestras[s].construir(&v);
+            n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            COMPRUEBA(n0_render(&lz, &v, m) == N0_VISTA_OK, "%s no pinta %s", m->nombre, n0_muestras[s].nombre);
+        }
+    }
+    COMPRUEBA(n0_tema(-1) == a && n0_tema(N0_TEMAS) == a, "un número que no existe es el de fábrica");
+
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+    n0_cerrar(&l);
+    sv.tema = tema_p;
+    n0_abrir(&l, "estado", true);
+    ir_a(&l, "Temas");
+    COMPRUEBA(!strcmp(en_fila(&l, "Temas"), n0_tema(0)->nombre), "no dice cuál está puesto");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    COMPRUEBA(g_tema_p == 0, "moverse ya cambia el tema");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(g_tema_p == 1 && !strcmp(en_fila(&l, n0_tema(1)->nombre), "En uso"), "no lo pone");
+    for (int i = 0; i < 2; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);  // por arriba, al último
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(g_tema_p == N0_TEMAS - 1, "no da la vuelta");
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(!strcmp(en_fila(&l, "Temas"), n0_tema(N0_TEMAS - 1)->nombre), "Atrás no vuelve a Ajustes");
+    n0_cerrar(&l);
+    n0_almacen_activar(NULL);
+}
+
 static void test_pantalla_de_version(void) {
     static uint8_t log[8192], val[4096];
     static n0_almacen_t al;
@@ -4823,7 +4877,7 @@ static void test_pantalla_de_version(void) {
     sv.fw_estado = fw_estado_p;
     sv.fw_poner = fw_poner_p;
     n0_abrir(&l, "estado", true);
-    wf_accion(&l, N0_ACT_IZQUIERDA, 1);  // la última
+    ir_a(&l, "Versión");
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     pintar_la_de_arriba(&l);
     COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Versión actual") != NULL, "no abre la pantalla");
@@ -4843,8 +4897,8 @@ static void test_pantalla_de_version(void) {
     n0_evento_t ev = {N0_EV_DATOS_CAMBIADOS, 0, 0, 0};
     n0_evento(&l, &ev);
     pintar_la_de_arriba(&l);
-    const n0_nodo_t *nf = fila_con_texto(n0_ultima_vista(), "Nueva versión");
-    COMPRUEBA(nf && nf->b && !strcmp(nf->b, "no se ha podido instalar"), "no dice que no se pudo");
+    const n0_nodo_t *nf = fila_con_texto(n0_ultima_vista(), "Actualización");
+    COMPRUEBA(nf && nf->b && !strcmp(nf->b, "Error al instalar"), "no dice que no se pudo");
     wf_accion(&l, N0_ACT_DERECHA, 1);
     for (int i = 0; i < 2; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(fw_anterior == 1 && fw_nueva == 1, "no vuelve a la anterior");
@@ -5086,10 +5140,10 @@ static void test_el_wifi_pide_buscar_y_recoge_el_resultado(void) {
     COMPRUEBA(fila_con_texto(v, "CasaDeAitor") != NULL, "no sale la red que se oyó");
     COMPRUEBA(fila_con_texto(v, "Biblioteca") != NULL, "no sale la segunda red");
     const n0_nodo_t *ap = fila_con_texto(v, "CasaDeAitor");
-    COMPRUEBA(ap && ap->b && strstr(ap->b, "apuntada") != NULL,
+    COMPRUEBA(ap && ap->b && strstr(ap->b, "Guardada") != NULL,
               "la red apuntada no se distingue de las demás");
     const n0_nodo_t *ab = fila_con_texto(v, "Biblioteca");
-    COMPRUEBA(ab && ab->b && strstr(ab->b, "SIN CLAVE") != NULL,
+    COMPRUEBA(ab && ab->b && strstr(ab->b, "Abierta") != NULL,
               "una red abierta tiene que decirlo: lo que se mande por ahí lo lee cualquiera");
 
     n0_almacen_activar(NULL);
@@ -5138,7 +5192,7 @@ static void test_la_clave_tecleada_llega_entera_con_su_red(void) {
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     pintar_la_de_arriba(&l);
     const n0_nodo_t *b = fila_con_texto(n0_ultima_vista(), "Buscar redes");
-    COMPRUEBA(b && b->b && strstr(b->b, "conectada") != NULL,
+    COMPRUEBA(b && b->b && strstr(b->b, "Conectado") != NULL,
               "después de entrar hay que decirlo; dice «%s»", b && b->b ? b->b : "(nada)");
 
     n0_almacen_activar(NULL);
@@ -5157,7 +5211,7 @@ static void test_el_wifi_apagado_no_ensena_redes(void) {
     pintar_la_de_arriba(&l);
     const n0_vista_t *v = n0_ultima_vista();
     const n0_nodo_t *w = fila_con_texto(v, "Wifi");
-    COMPRUEBA(w && w->b && strcmp(w->b, "apagado") == 0,
+    COMPRUEBA(w && w->b && strcmp(w->b, "Desactivado") == 0,
               "la pantalla no dice que el wifi está apagado");
     COMPRUEBA(fila_con_texto(v, "Buscar redes") == NULL,
               "con el wifi apagado no se enseña «buscar redes»: no hay con qué");
@@ -5343,6 +5397,16 @@ static void test_los_tres_recordatorios_mas_proximos(void) {
     COMPRUEBA(n == 3 && strcmp(p[0].texto, "vencido viejo") == 0 && !p[0].vencido,
               "sin reloj el primero es \"%s\"", p[0].texto);
 
+    // LOS QUE QUEDAN LEJOS no salen hasta que faltan siete días, pero se cuentan.
+    n0_entidad_t lejos = recordar(&al, "dentro de mucho", 1001 + N0_PROXIMOS_DIAS * 86400);
+    n = n0_almacen_proximos(1000, p, 3, &pend);
+    COMPRUEBA(n == 3 && pend == 6 && strcmp(p[2].texto, "vencido reciente") == 0, "sale uno de dentro de mucho");
+    n0_proximo_t muchos[8];
+    COMPRUEBA(n0_almacen_proximos(1000, muchos, 8, NULL) == 5, "sobra sitio, y sale el de dentro de mucho");
+    COMPRUEBA(n0_almacen_proximos(1001, muchos, 8, NULL) == 6, "faltan siete días justos y no sale");
+    COMPRUEBA(n0_almacen_proximos(0, muchos, 8, NULL) == 6, "sin hora de fiar tenían que salir todos");
+    n0_almacen_borrar(&al, lejos, 12);
+
     n0_proximo_t todos[8];
     n = n0_almacen_proximos(1000, todos, 8, NULL);
     COMPRUEBA(n == 5 && strcmp(todos[4].texto, "sin hora") == 0 && todos[4].cuando[0] == 0,
@@ -5453,7 +5517,6 @@ int main(void) {
     test_el_registro_grande_se_sube_a_trozos();
     test_etiquetas_caben();
     test_el_texto_no_se_sale();
-    test_modo_sin_barra();
     test_presupuesto_de_memoria();
     test_los_iconos_tienen_un_grosor_solo();
     test_las_ocho_apps_del_diseno();
@@ -5505,6 +5568,7 @@ int main(void) {
     test_novedad();
     test_anuncio_de_firmware();
     test_pantalla_de_version();
+    test_los_temas();
     test_sincronizar_sin_red_no_rompe_ajustes();
     test_lo_tecleado_se_guarda();
     test_lo_marcado_se_va_a_completados_tras_su_margen();

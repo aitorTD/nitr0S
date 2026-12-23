@@ -57,7 +57,6 @@
           <div><dt>Última sincronización</dt><dd>{{fecha .Aparato.Visto}}</dd></div>
           {{if .Aparato.ID}}<div><dt>Identificador</dt><dd class="lit">{{.Aparato.ID}}</dd></div>{{end}}
           {{with .Firmware}}<div><dt>Versión que se le ofrece</dt><dd class="lit">{{.}}</dd></div>{{end}}
-          {{if .Moviles}}<div><dt>{{cuenta .Moviles "móvil" "móviles"}} con la app web</dt><dd>{{hace .MovilVisto}}</dd></div>{{end}}
         </dl>
       </div>
     </section>

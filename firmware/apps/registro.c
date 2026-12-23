@@ -102,7 +102,7 @@ int n0_registrar_apps(n0_lanzador_t *l) {
 }
 
 // Cuántas filas caben se lo dice el shell a la app, y no todas las apps tienen
-// una lista que paginar. Esa pregunta estaba escrita tres veces —en el wasm y
+// una lista que paginar. Esa pregunta estaba escrita tres veces —en el móvil y
 // en los dos simuladores— y las tres nombraban a mano a UNA app: el día que
 // apareció la segunda con listas, las tres se quedaron cortas a la vez. Vive
 // aquí porque este fichero ya es el que conoce las apps.

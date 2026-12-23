@@ -205,8 +205,8 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     printf("\n[2] Estado, y se pulsa Sincronizar\n");
     n0_abrir(&l, "estado", true);
     PINTAR("estado-antes");
-    // «Sincronizar ahora» va detrás de las cuatro filas de información.
-    n0_evento_t baja = {N0_EV_ACCION, N0_ACT_DERECHA, 4, 0};
+    // «Sincronizar» va detrás de «Wifi».
+    n0_evento_t baja = {N0_EV_ACCION, N0_ACT_DERECHA, 1, 0};
     n0_evento(&l, &baja);
     n0_evento_t ev = {N0_EV_ACCION, N0_ACT_ELEGIR, 1, 0};
     if (n0_evento(&l, &ev) != N0_OK) {

@@ -21,7 +21,8 @@
 #include "registro.h"
 
 #define DS_NOTICIAS 1005u
-#define POR_PAGINA 6
+#define POR_PAGINA 4
+#define RESUMEN_MAX 180
 #define TITULAR_MAX 164
 #define DETALLE_MAX 56
 // Una página de texto y un poco más: con la letra pequeña no llega a 1,5 KB.
@@ -41,12 +42,14 @@ typedef struct {
     // la plataforma y guardar los cuarenta titulares serían 9 KB.
     char titulares[POR_PAGINA][TITULAR_MAX];
     char detalles[POR_PAGINA][DETALLE_MAX];
+    char resumenes[POR_PAGINA][RESUMEN_MAX];
     char contador[24];
 
     bool leyendo;
     uint32_t abierta;  // id
     int letra;
-    char titular[TITULAR_MAX];
+    char titular[TITULAR_MAX], detalle[DETALLE_MAX], fuente[DETALLE_MAX];
+    uint32_t inicio;  // dónde empieza el cuerpo: delante van el titular y el detalle
     char trozo[TROZO + 1];
     uint32_t desde, hasta, total;  // la página, en bytes del texto
     uint32_t comienzos[COMIENZOS];
@@ -91,6 +94,36 @@ static const char *documento(n0_ctx_t *c, size_t *n) {
     return doc;
 }
 
+// Dónde empieza el cuerpo. El texto trae delante el titular, con su marca de título, y el
+// detalle, cada uno en su renglón; aquí los pinta la cabeza.
+static uint32_t cuerpo_de(const char *doc, const n0_noticia_t *x) {
+    const char *t = doc + x->texto;
+    const uint32_t a = 1u + x->n_titular + 1u, b = a + x->n_detalle + 1u;
+    if (b >= x->n_texto || t[0] != N0_LEC_TITULO || memcmp(t + 1, doc + x->titular, x->n_titular) != 0 ||
+        memcmp(t + a, doc + x->detalle, x->n_detalle) != 0)
+        return 0;
+    return b;
+}
+
+// Cómo empieza, en un solo renglón de texto.
+static void resumir(char *out, const char *t, uint32_t n) {
+    size_t k = 0;
+    uint32_t i = 0;
+    while (i < n && k + 1 < RESUMEN_MAX) {
+        char x = t[i++];
+        if (x == N0_LEC_TITULO) {  // un ladillo no es una frase: se salta
+            while (i < n && t[i] != '\n') i++;
+            continue;
+        }
+        if ((unsigned char)x < 0x20) x = ' ';
+        if (x == ' ' && (k == 0 || out[k - 1] == ' ')) continue;
+        out[k++] = x;
+    }
+    // Ni media letra ni media palabra al final.
+    if (i < n) while (k > 0 && out[k - 1] != ' ') k--;
+    out[k] = 0;
+}
+
 static void titulares_de_la_pagina(n0_ctx_t *c) {
     estado_t *e = est(c);
     if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
@@ -98,12 +131,14 @@ static void titulares_de_la_pagina(n0_ctx_t *c) {
     size_t n = 0;
     const char *doc = e->n > 0 ? documento(c, &n) : NULL;
     for (int16_t k = 0; k < e->fpp; k++) {
-        e->titulares[k][0] = e->detalles[k][0] = 0;
+        e->titulares[k][0] = e->detalles[k][0] = e->resumenes[k][0] = 0;
         int i = e->pagina * e->fpp + k;
         if (!doc || i >= e->n) continue;
         const n0_noticia_t *x = &e->ns[e->orden[i]];
         copiar(e->titulares[k], TITULAR_MAX, doc + x->titular, x->n_titular);
         copiar(e->detalles[k], DETALLE_MAX, doc + x->detalle, x->n_detalle);
+        const uint32_t ini = cuerpo_de(doc, x);
+        resumir(e->resumenes[k], doc + x->texto + ini, x->n_texto - ini);
     }
 }
 
@@ -125,12 +160,12 @@ static void releer(n0_ctx_t *c) {
     size_t n = 0;
     const char *doc = documento(c, &n);
     if (!doc) {
-        e->por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : "Sincroniza para bajarlas.";
+        e->por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : "Sincroniza para descargarlas.";
         return;
     }
     int k = n0_edicion_leer(doc, n, e->ns, N0_NOTICIAS_MAX);
     if (k < 0) {
-        e->por_que = "Lo que ha llegado no se entiende. ¿Está la Pi al día?";
+        e->por_que = "Actualiza la Pi y sincroniza.";
         return;
     }
     e->n = (int16_t)k;
@@ -161,6 +196,12 @@ static n0_err_t apuntar(n0_ctx_t *c, int i, bool leida) {
     return r;
 }
 
+// Lo que ocupa la cabeza, que solo lleva la primera página.
+static int16_t cabeza(const estado_t *e) {
+    return e->inicio > 0 && e->desde == e->inicio
+               ? n0_lectura_cabeza(NULL, e->lienzo_w, e->titular, e->detalle) : 0;
+}
+
 // Trae la página que empieza en `desde` y averigua dónde acaba. Fuera de `pintar`,
 // que tiene 10 ms.
 static n0_err_t traer(n0_ctx_t *c, uint32_t desde) {
@@ -174,15 +215,17 @@ static n0_err_t traer(n0_ctx_t *c, uint32_t desde) {
         return N0_OK;
     }
     const n0_noticia_t *x = &e->ns[i];
-    if (desde >= x->n_texto) desde = 0;
+    e->inicio = cuerpo_de(doc, x);
+    if (desde < e->inicio || desde >= x->n_texto) desde = e->inicio;
     uint32_t cuanto = x->n_texto - desde;
     if (cuanto > TROZO) cuanto = TROZO;
     memcpy(e->trozo, doc + x->texto + desde, cuanto);
     e->trozo[cuanto] = 0;
     copiar(e->titular, TITULAR_MAX, doc + x->titular, x->n_titular);
+    copiar(e->detalle, DETALLE_MAX, doc + x->detalle, x->n_detalle);
     e->total = x->n_texto;
     e->desde = desde;
-    e->hasta = desde + n0_lectura_pagina(NULL, e->letra, e->lienzo_w, e->lienzo_h, e->trozo);
+    e->hasta = desde + n0_lectura_pagina_en(NULL, e->letra, cabeza(e), e->lienzo_w, e->lienzo_h, e->trozo);
     return e->hasta >= e->total ? apuntar(c, i, true) : N0_OK;
 }
 
@@ -253,7 +296,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 return traer(c, e->hasta);
             case N0_ACT_IZQUIERDA:
             case N0_ACT_ANTERIOR:
-                if (e->desde == 0) return N0_OK;
+                if (e->desde <= e->inicio) return N0_OK;
                 return traer(c, e->n_comienzos > 0 ? e->comienzos[--e->n_comienzos] : 0);
             case N0_ACT_ATRAS: cerrar(c); return N0_OK;
             default: return N0_OK;
@@ -286,9 +329,16 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->leyendo) {
         p = n0_pantalla(v, e->titular);
         const bool ultima = e->hasta >= e->total;
-        n0_lectura(v, p, e->trozo, e->titular,
-                   (int16_t)(ultima ? 100 : (uint64_t)e->desde * 100 / e->total),
-                   (int16_t)e->letra, false);
+        // Al pie, de dónde sale: el titular ya está en la primera página.
+        char *punto = NULL;
+        snprintf(e->fuente, sizeof(e->fuente), "%s", e->detalle);
+        for (char *q = e->fuente; (q = strstr(q, " · ")); q += 4) punto = q;
+        if (punto) *punto = 0;
+        int16_t t = n0_lectura(v, p, e->trozo, punto ? e->fuente : e->titular,
+                               (int16_t)(ultima ? 100 : (uint64_t)(e->desde - e->inicio) * 100 /
+                                                            (e->total - e->inicio)),
+                               (int16_t)e->letra, false);
+        if (cabeza(e) > 0) n0_lectura_noticia(v, t, e->titular, e->detalle);
         b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Anterior");
         n0_accion(v, b, N0_ACT_DERECHA, ultima ? "Terminar" : "Siguiente");
@@ -301,12 +351,12 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     p = n0_pantalla(v, "Noticias");
     if (e->n == 0) {
         if (!c->sv->banco_bytes)
-            n0_vacio(v, p, "Las noticias se leen en el aparato.",
-                     "En el navegador, míralas en la consola de la Pi.");
+            n0_vacio(v, p, "No disponible",
+                     "Las noticias se leen en el aparato.");
         else if (e->por_que)
-            n0_vacio(v, p, "Las noticias no están aquí.", e->por_que);
+            n0_vacio(v, p, "Sin descargar", e->por_que);
         else
-            n0_vacio(v, p, "No hay noticias.", "Llegan de la Pi al sincronizar.");
+            n0_vacio(v, p, "Sin noticias", "Sincroniza para descargarlas.");
         b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -319,8 +369,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     for (int16_t i = 0; i < e->n; i++) {
         int k = i - e->pagina * e->fpp;
         bool se_ve = k >= 0 && k < e->fpp;
-        n0_fila(v, l, se_ve ? e->titulares[k] : "", se_ve ? e->detalles[k] : NULL,
-                e->leida[e->orden[i]] ? N0_MARCA_HECHO : N0_MARCA_NINGUNA);
+        int16_t f = n0_fila(v, l, se_ve ? e->titulares[k] : "", se_ve ? e->detalles[k] : NULL,
+                            e->leida[e->orden[i]] ? N0_MARCA_HECHO : N0_MARCA_NINGUNA);
+        if (se_ve) n0_fila_resumen(v, f, e->resumenes[k]);
     }
     b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");

@@ -273,7 +273,7 @@ static void pintar_ajustes(estado_t *e, n0_vista_t *v, int16_t p) {
         else snprintf(e->valor[i], sizeof(e->valor[i]), "%d sesiones", x);
         n0_fila(v, l, NOMBRE[i], e->valor[i], N0_MARCA_NINGUNA);
     }
-    n0_fila(v, l, "Empezar el ciclo de cero", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Reiniciar ciclo", NULL, N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ATRAS, "Volver");
     if (e->fila == FILA_CICLO) {
@@ -290,8 +290,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     mirar_la_hora(c);
     int16_t p = n0_pantalla(v, "Pomodoro");
     if (e->ahora <= 0 && e->pantalla != P_AJUSTES) {
-        n0_vacio(v, p, "El aparato no sabe qué hora es.",
-                 "Sincroniza con las dos teclas del canto y vuelve a entrar.");
+        n0_vacio(v, p, "Sin hora",
+                 "Sincroniza para poner el reloj en hora.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }

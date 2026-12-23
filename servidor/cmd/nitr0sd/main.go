@@ -75,7 +75,6 @@ func main() {
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
 		deviceID  = flag.Uint64("device-id", 0, "aparato del que habla la consola; 0, el último que se conectó")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
-		webDir    = flag.String("web-dir", "/var/lib/nitr0s/web", "directorio con aparato.html y aparato.wasm")
 		listenTLS = flag.String("listen-tls", "", "dirección adicional donde escuchar con TLS propio, p.ej. 0.0.0.0:9443")
 		tlsCert   = flag.String("tls-cert", "", "certificado para -listen-tls (PEM)")
 		tlsKey    = flag.String("tls-key", "", "clave privada para -listen-tls (PEM)")
@@ -86,7 +85,6 @@ func main() {
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
 		statusOnly: *status, copia: *copia, firmware: *firm, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
-		webDir:    *webDir,
 		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
 	if err := run(o); err != nil {
@@ -96,10 +94,10 @@ func main() {
 }
 
 type opciones struct {
-	dbPath, listen, outDir, serverURL, copia, firmware, addUser, webDir string
-	listenTLS, tlsCert, tlsKey                                          string
-	serverID, datasetID, provisionDev, deviceID                         uint64
-	statusOnly, secureCookie                                            bool
+	dbPath, listen, outDir, serverURL, copia, firmware, addUser string
+	listenTLS, tlsCert, tlsKey                                  string
+	serverID, datasetID, provisionDev, deviceID                 uint64
+	statusOnly, secureCookie                                    bool
 }
 
 func run(o opciones) error {
@@ -158,10 +156,11 @@ func run(o opciones) error {
 		ServerID: o.serverID, DatasetID: o.datasetID, Schema: esquemaV1,
 		Version: version,
 	}).Routes()
+	clima := tiempo.Nuevo()
 	cons, err := consola.New(h, consola.Config{
 		Version: version, DBPath: o.dbPath,
 		ServerID: o.serverID, Schema: esquemaV1, DeviceID: o.deviceID,
-		SecureCookie: o.secureCookie,
+		SecureCookie: o.secureCookie, Tiempo: clima,
 	})
 	if err != nil {
 		return err
@@ -171,10 +170,6 @@ func run(o opciones) error {
 	// protocolo del aparato a propósito —token en vez de HMAC— y no es una
 	// dependencia de nada: si no se monta, todo lo demás sigue igual.
 	agente.New(h, agente.Config{Schema: esquemaV1, ServerID: o.serverID}).Rutas(mux)
-	// El aparato del móvil: la misma página de wasm servida desde la Pi, con
-	// credenciales propias. Va detrás de la sesión de consola.
-	clima := tiempo.Nuevo()
-	cons.RutasAparato(mux, o.webDir, o.datasetID, clima)
 
 	srv := &http.Server{
 		Addr:    o.listen,
@@ -209,8 +204,7 @@ func run(o opciones) error {
 	// EL SEGUNDO OÍDO, EL DE LA RED DE CASA.
 	//
 	// El de arriba escucha en loopback y lo expone Tailscale, que le pone el
-	// TLS por delante. Eso vale para el móvil y para la consola, que hablan
-	// desde dentro del tailnet; no vale para el APARATO, que no puede estar en
+	// TLS por delante. Eso vale para la consola; no vale para el APARATO, que no puede estar en
 	// ningún tailnet: ni resuelve el nombre ni llegaría al puerto. Para él no
 	// había ninguna puerta, y por eso la sincronización daba HTTP 0 desde que
 	// existe.

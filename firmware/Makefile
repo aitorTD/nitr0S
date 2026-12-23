@@ -13,7 +13,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/maquetas.c nucleo/lanzador.c nucleo/opfmt.c nucleo/fusion.c \
            nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/repasos.c nucleo/planificador.c nucleo/autonomia.c nucleo/novedad.c nucleo/arbitro.c nucleo/agenda.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \
-           nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c nucleo/fuente_mes.c nucleo/fuente_mes_titulo.c \
+           nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c nucleo/fuente_mes.c nucleo/fuente_mes_titulo.c nucleo/fuente_temas.c \
            nucleo/fuente_fuerte.c nucleo/fuente_lectura.c nucleo/lectura.c \
            nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c \
            nucleo/banco.c nucleo/edicion.c nucleo/clima.c nucleo/horario.c nucleo/repetir.c nucleo/calendario.c nucleo/pomodoro.c \
@@ -24,7 +24,7 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo sim pruebas cruzado arbitro transponer e2e wasm consola limpiar bm8563 tapa epub
+.PHONY: todo sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub
 todo: sim pruebas arbitro transponer bm8563 tapa epub cruzado
 
 sim: $(NUCLEO) $(APPS) $(SIM)
@@ -68,23 +68,6 @@ cruzado: $(NUCLEO) pruebas/test_cruzado.c
 arbitro: nucleo/arbitro.c nucleo/agenda.c pruebas/test_arbitro.c
 	$(CC) $(CFLAGS) -o nitr0arbitro nucleo/arbitro.c nucleo/agenda.c pruebas/test_arbitro.c
 	./nitr0arbitro
-
-# El MISMO núcleo compilado a WebAssembly: el aparato dentro del navegador.
-# No necesita Emscripten, solo clang, porque el núcleo no toca el sistema
-# operativo y la libc que le falta son 200 líneas en wasm/libc.c.
-WASM_SRC := $(NUCLEO) $(APPS) wasm/libc.c wasm/aparato.c
-#
-# Se compila a un TEMPORAL y solo se mueve encima del bueno si salió bien.
-# Compilar directamente sobre wasm/aparato.wasm lo dejaba destruido cuando el
-# compilador no sabía apuntar a wasm32 —el clang de Apple, por ejemplo—, y
-# como ese fichero está versionado para poder desplegar sin compilador, el
-# resultado era un despliegue roto en una máquina que no tenía culpa de nada.
-wasm:
-	clang --target=wasm32 -nostdlib -O2 -Wall -Wextra -Werror -Iwasm/include \
-	  -Wl,--no-entry -Wl,--export-memory -Wl,--allow-undefined \
-	  -Wl,--initial-memory=4194304 -o wasm/aparato.wasm.nuevo $(WASM_SRC)
-	mv wasm/aparato.wasm.nuevo wasm/aparato.wasm
-	@echo "wasm/aparato.wasm: $$(wc -c < wasm/aparato.wasm) bytes"
 
 # Lo que el APARATO va a sacar por el puerto serie mientras no haya mapa de
 # patas del panel: el mismo volcador, con las pantallas de muestra. Sirve para

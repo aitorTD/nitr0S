@@ -393,6 +393,7 @@ int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendie
 
         int64_t cuando = 0;
         if (!leer_i64(f, e, CAMPO_CUANDO, &cuando) || cuando < 0) cuando = 0;
+        if (ahora_s > 0 && cuando > ahora_s + N0_PROXIMOS_DIAS * 86400) continue;
 
         // Inserción ordenada en un hueco de `max`. A igualdad se queda delante
         // el que ya estaba: el orden del almacén es estable y el panel no

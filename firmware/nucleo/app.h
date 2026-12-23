@@ -365,6 +365,9 @@ typedef struct {
     // El localizador: 1 encendido, 0 apagado, -1 si este aparato no tiene. Con `poner` a
     // 0 o 1 lo cambia; con -1 solo pregunta.
     int (*localizador)(n0_ctx_t *, int poner);
+    // El tema de la pantalla, por su número en n0_temas. Con `poner` a -1 solo pregunta.
+    // La app no pinta distinto por esto: lo mira quien pinta.
+    int (*tema)(n0_ctx_t *, int poner);
     n0_err_t (*bateria_historia)(n0_ctx_t *, n0_bateria_historia_t *out);
     // Qué nitr0S lleva puesto y cuál se puede poner. NULO donde no se cambia así.
     n0_err_t (*fw_estado)(n0_ctx_t *, n0_fw_t *out);

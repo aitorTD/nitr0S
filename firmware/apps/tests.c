@@ -671,13 +671,13 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->vista == VISTA_PUERTAS) {
         int16_t p = n0_pantalla(v, "Test");
         int16_t l = n0_lista(v, p, e->sel_puerta, 0, 1, N0_LISTA_ABRE);
-        n0_lista_rotulo(v, l, "QUÉ SE REPASA");
+        n0_lista_rotulo(v, l, "Materias");
         for (int16_t pu = 0; pu < 2; pu++) {
             // Cuántos bancos hay detrás de cada puerta. Es el dato que decide
             // por cuál entrar, así que va en la fila y no una pantalla más
             // adentro. Cero se dice con palabras: un «0» a la derecha se lee
             // como un contador roto.
-            if (e->n_puerta[pu] == 0) snprintf(sub[pu], sizeof(sub[pu]), "sin bancos");
+            if (e->n_puerta[pu] == 0) snprintf(sub[pu], sizeof(sub[pu]), "Vacío");
             else if (e->n_puerta[pu] == 1) snprintf(sub[pu], sizeof(sub[pu]), "1 banco");
             else snprintf(sub[pu], sizeof(sub[pu]), "%d bancos", e->n_puerta[pu]);
             n0_fila(v, l, rotulo_puerta(pu), sub[pu],
@@ -697,8 +697,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             // HUECO MARCADO, y la causa de ESTE hueco y no una genérica.
             // «No hay bancos» y «hay bancos pero no se han bajado» se arreglan
             // en sitios distintos: uno en la consola, el otro sincronizando.
-            n0_vacio(v, p, "Aquí no hay bancos todavía.",
-                     "Publica preguntas en el panel y sincroniza.");
+            n0_vacio(v, p, "Sin bancos",
+                     "Añade preguntas en el panel y sincroniza.");
             int16_t b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
             n0_accion(v, b0, N0_ACT_ATRAS_LARGO, "Materia");
@@ -708,13 +708,13 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t paginas = (int16_t)((e->n_bancos + fpp - 1) / fpp);
         int16_t pagina = (int16_t)(e->sel_banco / fpp);
         int16_t l = n0_lista(v, p, e->sel_banco, pagina, paginas, N0_LISTA_ABRE);
-        n0_lista_rotulo(v, l, "BANCOS");
+        n0_lista_rotulo(v, l, "Bancos");
         for (int16_t i = 0; i < e->n_bancos; i++) {
             const banco_t *b = &e->bancos[i];
             if (!b->bajado)
-                snprintf(sub[i], sizeof(sub[i]), "sin bajar");
+                snprintf(sub[i], sizeof(sub[i]), "Sin descargar");
             else if (b->preguntas <= 0)
-                snprintf(sub[i], sizeof(sub[i]), "vacío");
+                snprintf(sub[i], sizeof(sub[i]), "Vacío");
             else if (b->hoy > 0)
                 snprintf(sub[i], sizeof(sub[i]), "%d para hoy", b->hoy);
             else
@@ -739,15 +739,15 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         const int16_t n = cuantas_de(bk);
         int16_t p = n0_pantalla(v, bk->nombre);
         int16_t l = n0_lista(v, p, e->sel_aj, 0, 1, N0_LISTA_ABRE);
-        n0_lista_rotulo(v, l, "ANTES DE EMPEZAR");
+        n0_lista_rotulo(v, l, "Opciones");
         const modo_t m = modo_de(bk);
         const int hay = m == SOLO_FALLOS ? bk->falladas : bk->preguntas;
         const int cuenta = m == SOLO_FALLOS ? bk->falladas : m == LO_QUE_TOCA ? bk->hoy : 0;
-        const char *que = m == SOLO_FALLOS ? "solo fallos" : m == AL_AZAR ? "al azar" : "lo que toca";
+        const char *que = m == SOLO_FALLOS ? "Fallos" : m == AL_AZAR ? "Al azar" : "Pendientes";
         if (cuenta > 0) snprintf(sub[1], sizeof(sub[1]), "%s (%d)", que, cuenta);
         else snprintf(sub[1], sizeof(sub[1]), "%s", que);
         n0_fila(v, l, "Repasar", sub[1], N0_MARCA_NINGUNA);
-        if (n == hay) snprintf(sub[0], sizeof(sub[0]), "todas (%d)", n);
+        if (n == hay) snprintf(sub[0], sizeof(sub[0]), "Todas (%d)", n);
         else snprintf(sub[0], sizeof(sub[0]), "%d de %d", n, hay);
         n0_fila(v, l, "Preguntas", sub[0], N0_MARCA_NINGUNA);
         n0_fila(v, l, "Modo examen", g_gusto.examen ? "Sí" : "No", N0_MARCA_NINGUNA);
@@ -764,8 +764,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (!e->hay_p) {
             int16_t p = n0_pantalla(v, rotulo_puerta(e->puerta));
             const char *por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : NULL;
-            n0_error(v, p, "TST-01", "Este banco no se pudo leer.",
-                     por_que && por_que[0] ? por_que : "Sincroniza y vuelve a entrar.");
+            n0_error(v, p, "TST-01", "No se puede abrir",
+                     por_que && por_que[0] ? por_que : "Sincroniza para descargarlo otra vez.");
             int16_t b = n0_barra(v, p);
             n0_accion(v, b, N0_ACT_ELEGIR, "Volver");
             n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -781,7 +781,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             const bool bien = buena == e->respuestas[e->i];
             int16_t q = pregunta_corregida(v, p, e);
             n0_pregunta_veredicto(v, q, buena < 0 ? N0_MARCA_NINGUNA : bien ? N0_MARCA_HECHO : N0_MARCA_MAL,
-                                  buena < 0 ? "Sin solución en el banco" : bien ? "Has acertado" : "Has fallado");
+                                  buena < 0 ? "Sin solución" : bien ? "Correcta" : "Incorrecta");
             int16_t b = n0_barra(v, p);
             n0_accion(v, b, N0_ACT_ELEGIR, e->i + 1 < e->n ? "Siguiente" : "Ver nota");
             n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
@@ -813,30 +813,28 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         return N0_OK;
     }
 
-    snprintf(titulo, sizeof(titulo), "%s · resultado", rotulo_puerta(e->puerta));
-    int16_t p = n0_pantalla(v, titulo);
-    int16_t l = n0_lista(v, p, -1, 0, 1, N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, "CÓMO HA IDO");
-    snprintf(sub[0], sizeof(sub[0]), "%d de %d", e->aciertos, e->puntuan);
-    n0_fila(v, l, "Aciertos", sub[0], N0_MARCA_NINGUNA);
     // Una pregunta sin solución en el banco no es un fallo: no cuenta.
-    if (e->puntuan) snprintf(sub[1], sizeof(sub[1]), "%d%%", (100 * e->aciertos) / e->puntuan);
-    else snprintf(sub[1], sizeof(sub[1]), "sin soluciones");
-    n0_fila(v, l, "Nota", sub[1], N0_MARCA_NINGUNA);
+    const int pct = e->puntuan ? 100 * e->aciertos / e->puntuan : -1;
     const banco_t *bk = &e->bancos[e->sel_banco];
+    int16_t p = n0_pantalla(v, "Resultado");
+    if (pct >= 0) snprintf(sub[0], sizeof(sub[0]), "%d", pct);
+    else snprintf(sub[0], sizeof(sub[0]), "Sin nota");
+    snprintf(sub[1], sizeof(sub[1]), "%d de %d", e->aciertos, e->puntuan);
+    int16_t nota = n0_nota(v, p, sub[0], bk->nombre, (int16_t)pct);
+    n0_kv(v, nota, "Aciertos", sub[1]);
     const int vistas = e->hay_plan ? bk->vistas : e->vistas;
     if (vistas > 0) {
-        snprintf(sub[2], sizeof(sub[2]), "%d de %d vistas", vistas, bk->preguntas);
-        n0_fila(v, l, bk->nombre, sub[2], N0_MARCA_NINGUNA);
+        snprintf(sub[2], sizeof(sub[2]), "%d de %d", vistas, bk->preguntas);
+        n0_kv(v, nota, "Preguntas vistas", sub[2]);
     }
     if (e->hay_plan && e->dia) {
         snprintf(sub[4], sizeof(sub[4]), "%d", bk->manana);
-        n0_fila(v, l, "Para mañana", sub[4], N0_MARCA_NINGUNA);
+        n0_kv(v, nota, "Para mañana", sub[4]);
     }
     // Que se guarden es lo normal y no se dice. Que no, sí.
     if (e->perdidas) {
-        snprintf(sub[3], sizeof(sub[3]), "%d sin guardar", e->perdidas);
-        n0_fila(v, l, "Respuestas", sub[3], N0_MARCA_SIN_ENTREGAR);
+        snprintf(sub[3], sizeof(sub[3]), "%d", e->perdidas);
+        n0_kv(v, nota, "Sin guardar", sub[3]);
     }
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, fallos > 0 ? "Ver fallos" : "Otro banco");

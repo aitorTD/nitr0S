@@ -57,17 +57,18 @@ typedef struct {
     // n0_filas_por_pagina(): si solo lo supiera quien pinta, la última fila de
     // cada página desaparecería sin que la app se enterase.
     int16_t alto_rotulo;
-    // No pintar la barra de acciones, y dar su sitio al cuerpo.
-    //
-    // Es PARA EL MÓVIL, no para el aparato. El Xteink tiene cuatro botones
-    // físicos y la barra es lo que dice cuál hace qué: sin ella el aparato
-    // sería inusable. En un móvil pasa lo contrario, porque las acciones se
-    // hacen con gestos sobre lo que se ve y una fila de etiquetas que no se
-    // pueden pulsar sobra. Las maquetas del aparato lo dejan en falso.
-    bool sin_barra;
     int16_t sangria_marca;  // hueco a la izquierda para la marca de estado
 
-    int fondo;           // relieve topográfico punteado detrás de las tarjetas
+    // --- EL ESTILO: lo que cambia de un tema a otro ---
+    //
+    // Los temas (N0_TEMAS) tienen TODOS las mismas medidas, y hay una prueba que lo
+    // mira: así cambiar de tema no cambia cuántas filas caben, y ninguna app se entera.
+    int fondo;           // detrás de las tarjetas: 0 nada, 1 relieve punteado, 2 trama
+    uint8_t cajas;       // cómo se pinta una caja: N0_CAJA_*
+    uint8_t cabeza;      // cómo se pinta la cabecera: N0_CABEZA_*
+    uint8_t etiqueta;    // el nombre de una sección: 0 en negativo, 1 a secas, 2 en recuadro
+    bool minusculas;     // nombres y títulos tal cual, en vez de en versales
+    bool noche;          // todo del revés
     int sel_invertida;   // 1 = barra invertida; 0 = cuña a la izquierda
     int barra_arriba;    // 1 = barra de acciones arriba; 0 = abajo
 
@@ -115,6 +116,21 @@ typedef struct {
 #define N0_LIBRO_ALTO (N0_PORTADA_ALTO + 28)
 #define N0_LIBROS_POR_PAGINA 3
 
+enum {
+    N0_CAJA_SOMBRA = 0,  // borde de 2 px y sombra dura
+    N0_CAJA_REDONDA,     // un hilo y las esquinas redondas
+    N0_CAJA_RAYA,        // sin caja: las filas se separan con una raya
+    N0_CAJA_VENTANA,     // un hilo y sombra, con los botones redondos
+};
+enum { N0_CABEZA_MARCA = 0, N0_CABEZA_LISA, N0_CABEZA_CENTRADA, N0_CABEZA_RAYAS };
+
+// Los temas que se eligen en Ajustes. El 0 es el de fábrica. EL ORDEN SE GUARDA en el
+// aparato: los nuevos van al final.
+#define N0_TEMAS 5
+extern const n0_maqueta_t *const n0_temas[N0_TEMAS];
+// El que toca, o el de fábrica si el número no existe.
+const n0_maqueta_t *n0_tema(int i);
+
 // El rectángulo donde va el cuerpo de una pantalla con esta maqueta. Lo mismo
 // que calcula n0_render por dentro, expuesto porque la app de libros necesita
 // saber cuántos caben en la estantería.
@@ -145,7 +161,7 @@ void n0_mayusculas(char *dst, int cap, const char *src);
 // Cuántas filas caben con esta maqueta. Es lo que necesita una app para
 // paginar, porque aquí NO se hace scroll: se pagina.
 // Lo mismo en una lista N0_LISTA_TITULARES, que lleva tarjetas más altas.
-#define N0_TITULAR_ALTO 126
+#define N0_TITULAR_ALTO 160
 int16_t n0_titulares_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
 
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);

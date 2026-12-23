@@ -212,6 +212,23 @@ bool ajustes_fijar_faro_encendido(bool si) {
     return ok;
 }
 
+uint8_t ajustes_tema(void) {
+    nvs_handle_t h;
+    uint8_t v = 0;
+    if (!con_nvs(false, &h)) return 0;
+    if (nvs_get_u8(h, "tema", &v) != ESP_OK) v = 0;
+    nvs_close(h);
+    return v;
+}
+
+bool ajustes_fijar_tema(uint8_t tema) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    bool ok = nvs_set_u8(h, "tema", tema) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 bool ajustes_novedad(n0_novedad_t *n) {
     memset(n, 0, sizeof(*n));
     nvs_handle_t h;

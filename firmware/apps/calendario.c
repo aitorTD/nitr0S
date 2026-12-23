@@ -130,7 +130,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     mirar_hora(c);
     int16_t p = n0_pantalla(v, "Calendario");
     if (!e->hoy) {
-        n0_vacio(v, p, "El aparato no sabe qué día es.", "Sincroniza y se pone en hora.");
+        n0_vacio(v, p, "Sin fecha", "Sincroniza para poner el reloj en hora.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }

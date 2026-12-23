@@ -275,12 +275,38 @@ int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *
     return i;
 }
 
+void n0_lectura_noticia(n0_vista_t *v, int16_t lectura, const char *titular, const char *detalle) {
+    if (lectura < 0) return;
+    v->nodos[lectura].c = titular;
+    v->nodos[lectura].d = detalle;
+}
+
 int16_t n0_fila(n0_vista_t *v, int16_t padre, const char *texto, const char *secundario, n0_marca_t m) {
     int16_t i = nuevo(v, padre, N0_NODO_FILA);
     if (i >= 0) {
         v->nodos[i].a = texto;
         v->nodos[i].b = secundario;
         v->nodos[i].marca = (uint8_t)m;
+    }
+    return i;
+}
+
+void n0_fila_resumen(n0_vista_t *v, int16_t fila, const char *resumen) {
+    if (fila >= 0 && resumen && resumen[0]) v->nodos[fila].c = resumen;
+}
+
+int16_t n0_fila_icono(n0_vista_t *v, int16_t padre, const char *icono, const char *texto, const char *secundario) {
+    int16_t i = n0_fila(v, padre, texto, secundario, N0_MARCA_NINGUNA);
+    if (i >= 0) v->nodos[i].d = icono;
+    return i;
+}
+
+int16_t n0_nota(n0_vista_t *v, int16_t padre, const char *cifra, const char *dice, int16_t pct) {
+    int16_t i = nuevo(v, padre, N0_NODO_NOTA);
+    if (i >= 0) {
+        v->nodos[i].a = cifra;
+        v->nodos[i].b = dice;
+        v->nodos[i].sel = pct;
     }
     return i;
 }

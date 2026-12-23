@@ -10,18 +10,15 @@ esta cuestión se acota y se inventaría, no se reparte por el árbol (§14).
 
 ---
 
-## Tipografías del móvil y de la consola
+## Tipografías de la consola
 
-`firmware/wasm/*.woff2`. Se sirven desde la Pi y no desde un CDN, para que la
-aplicación se vea igual sin cobertura.
+`servidor/internal/consola/letra/*.woff2`. Van dentro del binario y las sirve la Pi, no
+un CDN.
 
 | Fichero | Familia | Licencia |
 | --- | --- | --- |
-| `Inter.woff2` | Inter | SIL Open Font License 1.1 |
 | `JetBrainsMono.woff2` | JetBrains Mono | SIL Open Font License 1.1 |
 | `SpaceGrotesk.woff2` | Space Grotesk | SIL Open Font License 1.1 |
-| `SpaceMono.woff2` | Space Mono | SIL Open Font License 1.1 |
-| `Michroma.woff2` | Michroma | SIL Open Font License 1.1 |
 | `Geist.woff2` | Geist | SIL Open Font License 1.1 |
 | `GeistPixel.woff2` | Geist (variante de píxel) | SIL Open Font License 1.1 |
 
@@ -50,6 +47,10 @@ Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 `herramientas/genlectura.py` a partir de **Literata**
 (<https://github.com/googlefonts/literata>), OFL 1.1.
 
+`firmware/nucleo/fuente_temas.c`, las letras de los temas, la genera
+`herramientas/gentemas.py` a partir de **Literata**, **Inter** y **Jersey 10** y
+**Jersey 15** (<https://github.com/scfried/soft-type-jersey>), todas OFL 1.1.
+
 Hasta el 16-12-2026 salían de **DejaVu Sans**, como marcadores de posición.
 Ya no: la familia del aparato está decidida y es la de la maqueta.
 
@@ -58,13 +59,6 @@ Ya no: la familia del aparato está decidida y es la de la maqueta.
 `firmware/esp32/nitr0s/main/terceros/stb_image.h`, versión 2.34, de Sean Barrett
 (<https://github.com/nothings/stb>), dominio público o MIT, a elegir. Está tal cual
 se publicó, con su licencia al final del fichero. Abre las portadas de los libros.
-
-## Fondo
-
-`firmware/wasm/relieve.jpg`, el relieve topográfico al 30 % del fondo. Entró
-con las maquetas del propio autor. **Si resultara venir de un banco de
-imágenes, le falta su línea aquí**: queda anotado para que se compruebe antes
-de publicar nada que lo lleve dentro.
 
 ## Dependencias que no están en el repositorio
 

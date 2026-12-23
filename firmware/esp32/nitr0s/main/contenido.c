@@ -80,7 +80,7 @@ static bool reservar(void) {
     if (!g_buf) g_buf = heap_caps_malloc(CONTENIDO_MAX, MALLOC_CAP_8BIT);
     if (!g_buf) {
         ESP_LOGE(ETQ, "no caben %u bytes para un banco", (unsigned)CONTENIDO_MAX);
-        porque("no hay memoria para el banco");
+        porque("Memoria insuficiente.");
         return false;
     }
     return true;
@@ -90,7 +90,7 @@ bool contenido_init(void) {
     g_hay_cache = false;
     if (!tarjeta_montada()) {
         ESP_LOGW(ETQ, "sin tarjeta: los bancos no se pueden guardar");
-        porque("no hay tarjeta");
+        porque("Falta la tarjeta.");
         return false;
     }
     // Los dos niveles, uno a uno: mkdir no crea padres y FAT no se queja de
@@ -100,7 +100,7 @@ bool contenido_init(void) {
         struct stat st;
         if (stat(CACHE_DIR, &st) != 0) {
             ESP_LOGE(ETQ, "no se pudo crear %s", CACHE_DIR);
-            porque("no se pudo escribir en la tarjeta");
+            porque("Error al escribir en la tarjeta.");
             return false;
         }
     }
@@ -128,7 +128,7 @@ void contenido_cerrar(void) {
 
 const char *contenido_abrir(const char *hash64, size_t *n) {
     if (!hash_valido(hash64)) {
-        porque("ese banco no tiene un hash válido");
+        porque("Sincroniza para descargarlo.");
         return NULL;
     }
     if (g_buf && strcmp(g_cargado, hash64) == 0) {
@@ -136,7 +136,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
         return g_buf;
     }
     if (!g_hay_cache) {
-        porque("no hay tarjeta donde guardar los bancos");
+        porque("Falta la tarjeta.");
         return NULL;
     }
     if (!reservar()) return NULL;
@@ -146,7 +146,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
     FILE *f = fopen(ruta, "rb");
     if (!f) {
         ESP_LOGW(ETQ, "%s no está en la cache", hash64);
-        porque("Aún no se ha bajado. Sincroniza.");
+        porque("Sincroniza para descargarlo.");
         g_cargado[0] = 0;
         return NULL;
     }
@@ -156,7 +156,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
     if (!entero) {
         // No cabe: es un banco más grande que el tope, no un fichero roto.
         ESP_LOGE(ETQ, "el banco %s no cabe en %u bytes", hash64, (unsigned)CONTENIDO_MAX);
-        porque("este banco es demasiado grande para el aparato");
+        porque("Demasiado grande.");
         g_cargado[0] = 0;
         return NULL;
     }
@@ -166,7 +166,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
         // que el banco no se volviera a bajar nunca.
         ESP_LOGE(ETQ, "el fichero %s no cuadra con su hash: se tira", hash64);
         remove(ruta);
-        porque("la copia guardada estaba estropeada: sincroniza");
+        porque("Archivo dañado. Sincroniza otra vez.");
         g_cargado[0] = 0;
         return NULL;
     }
@@ -189,12 +189,12 @@ static bool bajar_uno(const char *h) {
     size_t n = 0;
     int http = 0;
     if (red_bajar(ruta, (uint8_t *)g_buf, CONTENIDO_MAX, &n, &http) != 0) {
-        porque("no se pudo hablar con el servidor");
+        porque("Sin conexión con la Pi.");
         return false;
     }
     if (http != 200) {
         ESP_LOGW(ETQ, "el banco %s dio HTTP %d", h, http);
-        porque("el servidor no tiene ese banco");
+        porque("No está en la Pi.");
         return false;
     }
     if (!resumen_cuadra(g_buf, n, h)) {
@@ -204,7 +204,7 @@ static bool bajar_uno(const char *h) {
         // comprobación es la que hace que el canal pueda ir sin firmar.
         ESP_LOGE(ETQ, "el banco %s llegó con otro resumen (%u bytes): no se guarda", h,
                  (unsigned)n);
-        porque("lo que mandó el servidor no cuadra con su hash");
+        porque("Descarga dañada. Sincroniza otra vez.");
         return false;
     }
 
@@ -212,7 +212,7 @@ static bool bajar_uno(const char *h) {
     snprintf(tmp, sizeof(tmp), "%s/bajando.tmp", CACHE_DIR);
     FILE *f = fopen(tmp, "wb");
     if (!f) {
-        porque("no se pudo escribir en la tarjeta");
+        porque("Error al escribir en la tarjeta.");
         return false;
     }
     size_t puesto = fwrite(g_buf, 1, n, f);
@@ -221,7 +221,7 @@ static bool bajar_uno(const char *h) {
         remove(tmp);
         ESP_LOGE(ETQ, "se escribieron %u de %u bytes del banco %s", (unsigned)puesto,
                  (unsigned)n, h);
-        porque("no cupo en la tarjeta");
+        porque("Tarjeta llena.");
         return false;
     }
     char destino[160];
@@ -229,7 +229,7 @@ static bool bajar_uno(const char *h) {
     remove(destino);  // FAT no renombra encima de lo que ya hay
     if (rename(tmp, destino) != 0) {
         remove(tmp);
-        porque("no se pudo guardar en la tarjeta");
+        porque("Error al escribir en la tarjeta.");
         return false;
     }
     ESP_LOGI(ETQ, "banco %.8s… bajado, %u bytes", h, (unsigned)n);

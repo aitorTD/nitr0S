@@ -17,7 +17,6 @@ provision.json
 *.pbm
 *.o
 /firmware/*.png
-/firmware/wasm/aparato.wasm.nuevo
 
 # Los informes del primer día. El brief pide archivarlos (tres copias: Mac, Pi
 # y nube), pero NO aquí: llevan la MAC y el resumen de eFuses de TU unidad, y

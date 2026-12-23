@@ -95,7 +95,7 @@ tocar nada:
 
 | | Puerto | Qué expone | Quién llega |
 | --- | --- | --- | --- |
-| **Serve** o **Funnel** | 443 | `/` — la consola y `/aparato/` | Con Serve, **solo la tailnet**; con Funnel, **todo internet** |
+| **Serve** o **Funnel** | 443 | `/` — la consola | Con Serve, **solo la tailnet**; con Funnel, **todo internet** |
 | **Funnel** | 8443 | `/v1/agente` | **Todo internet** |
 | **Funnel** | 8443 | `/v1/sync/ops` | **Todo internet** |
 | **Funnel** | 8443 | `/v1/content` | **Todo internet** |
@@ -168,44 +168,15 @@ fuera de casa. Solo sirve `GET /v1/content/<hash>`: no hay forma de pedir una
 lista, y el nombre es un SHA-256 que solo se conoce por el registro firmado. Pero
 quien tenga el hash tiene el banco, así que **ahí no va nada secreto**.
 
-### Consecuencia: el móvil necesita Tailscale encendido
+### Consecuencia: sin Funnel en el 443, el teléfono necesita Tailscale
 
-Es el síntoma que más despista, porque parece un fallo de la app:
+Para abrir la consola desde el navegador del teléfono con el 443 cerrado a internet
+hay que tener Tailscale encendido en él. Si no, sale «Safari no puede establecer una
+conexión segura»: el nombre resuelve, pero en el 443 público no hay nada.
 
-> El ordenador entra y el móvil no, con «Safari no puede establecer una
-> conexión segura».
-
-No es la app ni es el servidor. El ordenador está en la tailnet y le resuelve a
-la IP interna; el móvil, con Tailscale apagado, sale a internet y en el 443
-público no hay nada. **Con Tailscale encendido en el móvil, entra.**
-
-`tailscale status` lo dice de un vistazo: si el móvil sale en la lista, es un
-nodo de la tailnet y solo hay que tenerlo conectado.
-
-### Y además, la Retransmisión privada de iCloud lo rompe
-
-Con Tailscale encendido y aun así el mismo error de TLS: es la **Retransmisión
-privada** (iCloud Private Relay). Manda el tráfico de Safari por los relés de
-Apple **con el resolvedor de Apple**, así que se salta MagicDNS y un nombre
-`.ts.net` que solo existe dentro de la tailnet deja de resolverse. No es un
-fallo de nitr0S ni de Tailscale: son dos cosas que quieren decidir por dónde
-sale el tráfico.
-
-Se apaga **por red**, que es mejor que apagarla del todo:
-
-* **Wi-Fi:** Ajustes › Wi-Fi › la (i) de tu red › **Limitar seguimiento de la
-  dirección IP** › apagar.
-* **Datos móviles:** Ajustes › Datos móviles › Opciones › **Limitar seguimiento
-  de la dirección IP** › apagar.
-
-Hacen falta las dos si quieres que funcione dentro y fuera de casa. Es por red,
-así que en una red nueva hay que repetirlo. En el resto de sitios la
-Retransmisión privada sigue encendida.
-
-La alternativa, si no quieres tocar nada del móvil, es publicar el servidor
-—`tailscale funnel --bg 8080`—, y entonces el nombre es público y la
-Retransmisión privada deja de importar porque ya no hace falta la tailnet. El
-precio está dicho arriba: la consola queda en internet.
+Con Tailscale encendido y el mismo error, es la **Retransmisión privada** de iCloud,
+que se salta MagicDNS. Se apaga por red: Ajustes › Wi-Fi › la (i) de tu red ›
+**Limitar seguimiento de la dirección IP**, y lo mismo en Datos móviles › Opciones.
 
 ### Si lo quieres abierto sin Tailscale
 
@@ -311,64 +282,14 @@ La copia lleva los contadores adelantados, así que el aparato no toma por repet
 que la Pi escriba a partir de ahí. **Lo que el aparato subió entre la copia y la avería
 sigue en el aparato, pero no vuelve a subir solo** hasta que se cambie.
 
-## Entrar desde el móvil
+## La app del móvil ya no está
 
-La aplicación del móvil **no está en la raíz**. La raíz es la consola web, que
-es otra cosa: la de escribir con teclado. La del móvil es:
+Se quitó el 23-12-2026: nitr0S es el aparato y la Pi. La consola se abre desde el
+navegador del teléfono como desde cualquier otro, y `/aparato/` lleva a ella.
 
-```
-https://<tu-nombre>.ts.net/aparato/
-```
-
-La barra final importa. Todo `/aparato/` va **detrás de la sesión de la
-consola**, así que la primera vez hay que entrar en `/login` en ese mismo
-navegador del móvil; luego ya se abre directa.
-
-Para tenerla como una app: abrirla en Safari y **Compartir › Añadir a pantalla
-de inicio**. Desde ahí arranca a pantalla completa y funciona sin cobertura.
-
-### Si el móvil no coge una versión recién desplegada
-
-Casi siempre es la **sesión caducada**. Sin sesión, el servidor contesta a
-`/aparato/` con una redirección al formulario de entrada; el trabajador de
-servicio no guarda ni sirve esa redirección —soltar a alguien en una pantalla
-de contraseña sin contexto es peor que el aviso— así que sirve **la copia
-guardada**. La app se abre, parece normal, y puede ser de hace tres despliegues.
-
-Cuando pasa, la app lo dice con un cartel que **no se borra solo**: «sin sesión
-· toca aquí para entrar en la consola». Se toca, se entra, y al volver a
-`/aparato/` llega la versión nueva.
-
-Para comprobar qué versión tienes delante: **Ajustes**, abajo del todo. Dice
-`nitr0S 0.1.0+<commit>`, y ese commit es el que desplegaste.
-
-### Si el móvil enseña una versión de hace semanas
-
-Distinto del caso de arriba: aquí la app se abre entera, pero es **otra**
-—otras apps, otros nombres, otros avisos— mientras el ordenador ve la buena.
-
-Es el trabajador de servicio del móvil. Si el instalado ahí es anterior a que
-la página pasara a pedirse **a la red primero**, sirve la página de su propia
-caché y desplegar no cambia nada de lo que se ve.
-
-Desde `d769c3a` la página se da cuenta sola: pregunta a `/hello` —la única ruta
-que el trabajador no toca— y si la versión que sirve la Pi no es la suya, tira
-todas las cachés, desregistra el trabajador y se recarga. Al abrirla se arregla
-sin hacer nada.
-
-**Pero una copia anterior a ese commit no puede hacer esa comprobación**,
-porque no la lleva dentro. Esa hay que borrarla a mano **una vez**:
-
-* **iPhone:** Ajustes › Safari › Avanzado › Datos de sitios web › buscar
-  `ts.net` › deslizar y borrar. (O Ajustes › Safari › Borrar historial y datos
-  de sitios web, que borra todo lo de todos los sitios.)
-* Si está en la pantalla de inicio, **borrar también el icono** y volver a
-  añadirlo después: el icono arrastra su propia copia.
-* **Android/Chrome:** Ajustes › Privacidad › Configuración de sitios ›
-  Datos almacenados › el sitio › Borrar.
-
-Después, entrar en `/login` y abrir `/aparato/`. Para confirmar que ha llegado:
-**Ajustes**, abajo del todo, tiene que poner el commit que desplegaste.
+Un teléfono que tuviera la app instalada guarda una copia. Al abrirla con la Pi al
+alcance se borra sola y acaba en la consola. El icono se quita a mano. `instalar.sh`
+borra de la Pi los ficheros que servía.
 
 ### Si Funnel no sirve y hay prisa: servir en la LAN
 

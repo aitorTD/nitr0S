@@ -17,7 +17,8 @@ import (
 
 // --- De qué aparato habla la consola, y qué le falta -----------------------------
 
-// Los móviles con la app web se dan de alta solos con números de este tramo.
+// La app del móvil, que se quitó el 23-12-2026, se daba de alta sola con números de este
+// tramo, y en la base siguen los de entonces: no son el aparato.
 const baseMovil uint64 = 0x01000000
 
 func esMovil(id uint64) bool { return id&^0xFFFFFF == baseMovil }

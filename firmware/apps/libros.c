@@ -411,9 +411,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->preparando) {
         n0_libro_t *b = &e->libros[e->abierto];
         int16_t p = n0_pantalla(v, b->titulo);
-        n0_vacio(v, p, "Preparando el libro...",
-                 "Un .epub se convierte a texto la primera vez que se abre. "
-                 "Tarda unos segundos y solo pasa una vez.");
+        n0_vacio(v, p, "Preparando el libro…",
+                 "Solo la primera vez.");
         int16_t b0 = n0_barra(v, p);
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -457,15 +456,15 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // El servicio no existe: esto no es un aparato con tarjeta. Decirlo es
         // distinto de decir «no tienes libros», y la diferencia importa:
         // copiar libros a una tarjeta que no se va a leer es perder la tarde.
-        n0_vacio(v, p, "Aquí no hay tarjeta.",
-                 "Los libros se leen en el aparato, no en el navegador.");
+        n0_vacio(v, p, "Sin tarjeta",
+                 "Los libros se leen en el aparato.");
         int16_t b0 = n0_barra(v, p);
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
     if (e->n == 0) {
-        n0_vacio(v, p, "No hay libros en la tarjeta.",
-                 "Copia ficheros .epub a la carpeta Pushed Books y vuelve a entrar.");
+        n0_vacio(v, p, "Sin libros",
+                 "Copia archivos .epub en la carpeta Pushed Books de la tarjeta.");
         int16_t b0 = n0_barra(v, p);
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;

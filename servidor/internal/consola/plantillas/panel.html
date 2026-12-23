@@ -78,7 +78,7 @@
     sol: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6 6.4 6.4M17.6 17.6l1.8 1.8M4.6 19.4 6.4 17.6M17.6 6.4l1.8-1.8'
   };
   var pon = function (id, t) { document.getElementById(id).textContent = t; };
-  fetch('/aparato/tiempo', { cache: 'no-store' }).then(function (r) {
+  fetch('/tiempo', { cache: 'no-store' }).then(function (r) {
     return r.ok ? r.json() : Promise.reject();
   }).then(function (c) {
     var h = Math.floor((Date.now() / 1000 - c.medido_en) / 3600), t = document.getElementById('clima');

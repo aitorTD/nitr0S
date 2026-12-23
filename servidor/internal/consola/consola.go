@@ -94,15 +94,13 @@ type Config struct {
 	DeviceID     uint64 // de qué aparato se habla; cero, el último que se conectó
 	Now          func() time.Time
 	SecureCookie bool
+	Tiempo       *tiempo.Servicio // sin él, el panel no enseña el tiempo
 }
 
 type Consola struct {
 	cfg        Config
 	db         *store.DB
 	tmpl       *template.Template
-	webDir     string
-	datasetID  uint64
-	tiempoSrv  *tiempo.Servicio
 	noticias   *noticias.Servicio
 	bancos     *bancos.Servicio
 	horario    *horario.Servicio
@@ -151,6 +149,10 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /login", puerta(c.login))
 	mux.HandleFunc("POST /logout", puerta(c.logout))
 	mux.HandleFunc("GET /{$}", c.proteger(c.panel))
+	mux.HandleFunc("GET /letra/{fichero}", letra)
+	mux.HandleFunc("GET /tiempo", c.proteger(c.verTiempo))
+	mux.HandleFunc("GET /aparato/sw.js", despedirMovil)
+	mux.HandleFunc("GET /aparato/", aLaConsola)
 	c.rutasLista(mux, compra)
 	c.rutasLista(mux, tareas)
 	mux.HandleFunc("POST /bancos/retirar", c.proteger(c.bancosRetirar))

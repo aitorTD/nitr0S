@@ -83,18 +83,10 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		c.fallo(w, err)
 		return
 	}
-	ps, _ := c.db.Pares()
-	moviles, visto := 0, int64(0)
-	for _, p := range ps {
-		if esMovil(p.ID) {
-			moviles++
-			visto = max(visto, p.Visto)
-		}
-	}
 	ev, _ := c.db.CountEvents()
 	datos := map[string]any{
 		"TamanoDB": c.tamanoDB(), "Agentes": agentes, "Operaciones": ops, "Eventos": ev,
-		"Moviles": moviles, "MovilVisto": visto, "Arch": runtime.GOOS + "/" + runtime.GOARCH,
+		"Arch": runtime.GOOS + "/" + runtime.GOARCH,
 	}
 	for _, e := range set.Entities() {
 		if v, ok := e.Field(firmware.CampoVersion); ok && e.Type == firmware.Tipo && !e.Deleted() {

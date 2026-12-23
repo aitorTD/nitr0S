@@ -15,7 +15,7 @@ una maqueta que luego no se parece».
 | `nucleo/vista.c` — árbol de vista, conjunto cerrado de 17 nodos, validación | hecho |
 | `nucleo/fuente.c` — UTF-8, glifos de mapa de bits, recorte con elipsis | hecho |
 | `nucleo/render.c` — árbol de vista → lienzo, con la maqueta como datos | hecho |
-| `nucleo/maquetas.c` — **tres propuestas** para la fase visual | hecho, **ninguna aprobada** |
+| `nucleo/maquetas.c` — los **cinco temas**, como datos | hecho |
 | `nucleo/teclado.c` — la rejilla de escribir y la máquina de entrada | escrito, **sin probar en el aparato** |
 | `sim/` — simulador y salida PBM | hecho |
 | `nucleo/lanzador.c` — pila de pantallas, presupuestos, cuarentena, arena | hecho |
@@ -32,8 +32,7 @@ una maqueta que luego no se parece».
 | **Sincronización de extremo a extremo contra el servidor de verdad** | **en verde** |
 | `nucleo/arbitro.c` — el único autorizado a dormir | hecho |
 | **Pruebas exhaustivas de la máquina de estados del árbitro** | **en verde** |
-| Capa de abstracción de hardware, panel | pendiente, necesita el aparato |
-| Capa de abstracción de hardware, panel, sueño | pendiente, necesita el aparato |
+| `esp32/` — panel, botones, reloj, batería, wifi, tarjeta y sueño | hecho, en el aparato |
 
 ## Usar
 
@@ -69,7 +68,11 @@ consola web, no el aparato.
 | `fuente_reloj.c` | Bold | 62 px | **solo** el reloj del tablero; 13 glifos |
 | `fuente_logo.c` | Bold | 20 px | **solo** la palabra «nitr0S»; 6 glifos |
 
-Los cinco están **generados** por `herramientas/genfuente`, así que cambiar de
+Los temas Limpio, Papel y Clásico traen las suyas, doce tablas juntas en
+`fuente_temas.c`. Esas las genera `herramientas/gentemas.py`; ver
+[la línea de diseño](../diseno/linea-de-diseno.md#temas).
+
+Los cinco de la tabla están **generados** por `herramientas/genfuente`, así que cambiar de
 familia o de tamaño es regenerarlos, sin tocar el renderizador:
 
 ```sh
@@ -202,248 +205,3 @@ sueltas y saltos de reloj:
   suelo baja.
 * **Al quinto fallo seguido de sincronización, espera creciente** acotada a una
   hora, en vez de otro reintento.
-
-## El aparato en el móvil
-
-`make wasm` compila **el mismo núcleo** —árbol de vista, lanzador, árbitro,
-almacén, sincronización y las tres apps— a WebAssembly, y `wasm/aparato.html`
-lo convierte en una aplicación de móvil: mismas pantallas, mismos textos,
-mismos datos, pero pintadas con HTML y manejadas con el dedo.
-
-No es una reimplementación parecida: **son los mismos ficheros `.c`** que se
-compilan para el simulador y que irán en el Xteink. Si una pantalla cambia en
-el aparato, cambia en el móvil, porque es el mismo código. Lo único que no
-comparten es quién pinta.
-
-### El segundo renderizador: HTML, no píxeles
-
-Esto era un **emulador de píxeles**: el móvil pintaba el framebuffer de un bit
-del e-ink en un lienzo. Se veía igual que el aparato y se usaba fatal — no
-sabías en qué pantalla estabas, ni qué habías seleccionado, ni qué respuesta
-habías marcado.
-
-El diseño ya decía qué hacer, y decía justo lo contrario de lo que yo había
-hecho: **un esquema de vista declarativo con dos renderizadores**, C para el
-e-ink y HTML para lo demás, y rechaza expresamente el emulador píxel a píxel.
-Copiar en un móvil las limitaciones de un panel de un bit no da fidelidad: da
-una aplicación peor.
-
-Así que el móvil pinta el **mismo árbol de vista** con HTML. El núcleo, el
-lanzador, el árbitro, el almacén, la sincronización y las tres apps siguen
-siendo los mismos ficheros `.c`; lo único que cambia es quién pinta.
-
-Lo que eso trae, que un lienzo de un bit no podía dar:
-
-* **Cabecera con el título, siempre.** «Compra», «Pregunta 2 de 10», «Estado».
-* **Lo elegido se ve elegido**, y la opción marcada de un test se ve marcada
-  antes de confirmarla.
-* **La acción principal es un botón con el nombre que le da la app** —«Marcar»,
-  «Empezar», «Responder», «Sincronizar»—, que es la que en el aparato lleva un
-  botón físico.
-* **Desplazamiento de verdad**: en el aparato una lista se pagina porque un
-  e-ink no se desplaza; aquí la lista entera está en la pantalla.
-* Tipografía del sistema, modo oscuro, zonas de toque de 50 px, roles de
-  accesibilidad.
-
-El árbol se lee nodo a nodo desde el wasm (`v_tipo`, `v_a`, `v_hijo`…) en vez
-de serializarlo: así no hay un formato nuevo que mantener al día ni un segundo
-sitio donde pueda desincronizarse del tipo.
-
-### El estilo viene del aparato; la técnica, del móvil
-
-Papel, tinta, ángulos rectos, versalitas monoespaciadas, sombra dura sin
-difuminar y acuse de recibo por inversión. El móvil no se parece a un e-ink
-por limitación —aquí hay millones de colores— sino **por familia**: es el
-mismo aparato.
-
-Lo que no se trae es la técnica. Los iconos no son manchas de un bit
-ampliadas: son **trazos de SVG** escritos para esta pantalla, en una retícula
-de 24 con grosor 1,8 y remates cuadrados, y viven dentro de `aparato.html`
-como `<symbol>`. Cuando exista el Xteink habrá que componer los suyos a un
-bit; entonces lo que se comparta será el dibujo, no los píxeles.
-
-**Nada de esta página sale a la red para pintarse.** Ni tipografías de un CDN
-ni imágenes de fondo: la aplicación promete abrirse sin cobertura, y una
-promesa que depende de `fonts.googleapis.com` no es una promesa. Las letras
-son las del sistema y el relieve del fondo son degradados repetidos.
-
-### La portada, y qué pinta el armazón
-
-La portada es lo único que pinta el armazón y no el árbol de vista, y la
-frontera es la que tiene que ser: **solo lo que C no puede saber**. La hora la
-da el móvil, la carga la da el móvil y el clima lo sirve la Pi.
-
-Las aplicaciones de la rejilla **sí** salen del árbol: son la lista del
-lanzador con otra forma. Tocar un icono hace exactamente lo que hacía tocar su
-fila, y si mañana hay una app más aparece sola.
-
-El medidor de carga es el del móvil y **solo se enseña donde el navegador lo
-da** —Chrome en Android sí, Safari no—. Un medidor inventado sería peor que no
-tener medidor.
-
-La línea de «sincronizado a las 12:30» **es** el botón de sincronizar. Un
-elemento con dos trabajos que son el mismo trabajo: ni hay que explicar cuál
-es el botón, ni hay dos sitios que puedan discrepar.
-
-En la portada no se pinta el botón de «Abrir» del pie. En el aparato esa
-acción lleva un botón físico; aquí el botón físico es el propio icono, y
-repetirla sería decir dos veces lo que el dedo acaba de hacer.
-
-### Ajustes y el reinicio simulado
-
-Ajustes es **del armazón, no del árbol de vista**, y la frontera es nítida:
-ahí solo entra lo que trata de esta copia en el navegador —su identidad, su
-conexión, su caché—. Nada que sea un dato del aparato: eso lo decide C y se ve
-en sus pantallas. Si algún día hace falta un ajuste del aparato, su sitio es
-una app, no este panel.
-
-**Reiniciar enseña la pantalla de arranque y después recarga de verdad.** No
-es una animación: el wasm vuelve a arrancar, el árbol se reconstruye y el
-registro se restaura del almacenamiento, que es exactamente lo que pasa cuando
-el Xteink se reinicia. Un botón que solo pintara el logo y volviera estaría
-mintiendo sobre lo que hace.
-
-Lo que **no** hace es borrar nada: ni el registro, ni las credenciales, ni la
-caché. Reiniciar un aparato no es formatearlo. Y lo guardado se escribe antes
-de recargar, así que un reinicio no pierde ni lo que se marcó hace un segundo.
-
-### El clima lo baja la Pi
-
-`GET /aparato/tiempo`, detrás de la misma sesión de consola que el resto. Lo
-baja el servidor y no el navegador porque el Xteink solo sabe hablar con la
-Pi, y de paso el origen ve una petición cada media hora en vez de una por cada
-vez que alguien abre la portada. Está en `servidor/internal/tiempo`.
-
-La portada dice la edad del dato en cuanto pasa de dos horas. El clima
-**siempre** es una copia de hace un rato, y enseñar 13° sin matizar es afirmar
-algo que no se sabe.
-
-### Casilla o flecha, y quién lo decide
-
-Una fila de la lista de la compra se **marca**; una fila de la pantalla de
-inicio **abre** una app. Son cosas distintas y el renderizador no debe
-adivinarlo, así que ahora lo dice la app: `n0_lista` lleva un modo,
-`N0_LISTA_ABRE` o `N0_LISTA_MARCA`. De ahí sale la casilla o la flecha.
-
-Faltaba en el árbol de vista y es información **semántica**, no visual: no es
-«píntalo así», es «esto es lo que pasa al elegirlo».
-
-Una lista con `sel = -1` es **informativa** y sus filas no son botones. La
-pantalla de Estado lo es: sus cuatro filas son información y «elegir»
-sincroniza mires la que mires, así que tener ahí una selección que no
-seleccionaba nada era ruido — en el aparato movía un recuadro que no cambiaba
-qué hacía el botón, y en el móvil convertía en botones unas filas que no lo
-son.
-
-### Gestos
-
-El Xteink tiene cuatro botones y una barra que dice qué hace cada uno. En el
-móvil no hay botones, así que no hay barra:
-
-| Gesto | Acción |
-| --- | --- |
-| Tocar una fila | Marcarla o abrirla, según lo que diga la lista |
-| Tocar una opción | Elegirla (responder es el botón de abajo) |
-| Botón de abajo | La acción principal, con su nombre |
-| Deslizar a la derecha, o «‹» | Atrás |
-| Tirar hacia abajo, o «↻» | Sincronizar |
-
-En todo el proyecto solo existen **cuatro acciones semánticas** —anterior,
-siguiente, elegir, atrás— y son las mismas que el aparato recibirá por sus
-botones. «Arriba» y «abajo» sobran porque se toca directamente, y «dormir» no
-significa nada en un móvil, que se apaga solo.
-
-### Sincroniza, y lo hace sin sacar el formato de C
-
-El ciclo de `nucleo/sinc.c` es síncrono y `fetch` no lo es, así que el ciclo va
-**partido por el transporte**: `n0_sinc_preparar` deja el sobre firmado,
-JavaScript lo manda, y `n0_sinc_respuesta` lo verifica y lo fusiona. El formato
-del sobre y el HMAC siguen estando **solo en C**, y el ciclo síncrono del
-simulador es ahora esas dos mitades con el transporte en medio: no hay dos
-copias que puedan separarse.
-
-El móvil se sirve desde la Pi en `/aparato/`, **detrás de la misma sesión de
-consola**, y pide sus credenciales a `/aparato/credenciales`. Quien puede
-entrar en la consola puede dar de alta un cliente, que en un sistema de un solo
-usuario es exactamente el criterio correcto.
-
-Sincroniza al abrir, cada dos minutos, al volver a la pestaña, y cuando se
-pulsa «Sincronizar» en la app de Estado: la app levanta una bandera, JavaScript
-pone la red. La app no sabe nada de sobres ni de `fetch`.
-
-`pruebas/e2e_movil.sh` lo comprueba entero: levanta un servidor limpio, escribe
-tres ítems desde la consola web, carga el móvil, y verifica **en los píxeles**
-que la lista llegó.
-
-### Se instala en la pantalla de inicio y abre sin red
-
-El aparato de verdad es offline-first: guarda en su tarjeta y sincroniza
-cuando puede. Una versión web que se quedara en blanco sin cobertura no sería
-el mismo aparato, sería una página que lo imita cuando hay wifi. Así que
-`/aparato/` trae **manifiesto, iconos y trabajador de servicio**: se añade a
-la pantalla de inicio, abre a pantalla completa sin barra de navegador, y
-arranca sin red con lo último que tenía.
-
-La regla del trabajador es corta: el armazón —página, `.wasm`, iconos— se
-sirve de la caché y se refresca por detrás; **todo lo que sean datos o
-identidad va siempre a la red y no se guarda nunca**. Servir operaciones
-viejas como si fueran de ahora sería mentir sobre el estado de la
-sincronización, que es justo lo que la app de Estado existe para no hacer.
-
-Servir de la caché tiene una consecuencia que hay que decir: **un despliegue
-nuevo no se usa hasta la siguiente apertura**. Que eso pasara en silencio
-sería estar usando una versión vieja sin saberlo, así que al arrancar la
-página compara los bytes con los que arrancó con los que haya quedado en la
-caché y, si no coinciden, avisa: «hay una versión nueva; ciérrala y vuelve a
-abrirla». No se recarga sola, que podría pasar en mitad de un test a medio
-responder.
-
-El icono es el propio aparato —un panel vertical con sus filas y su barra de
-selección invertida— y no un logotipo: la fase visual está sin hacer, y
-dibujar una marca ahora sería decidirla por la puerta de atrás.
-
-Las pruebas de `servidor/internal/consola/aparato_test.go` comprueban contra
-el directorio de verdad que **el armazón entero se sirve**, con sus tipos de
-contenido, que el trabajador se sirve sin caché de navegador —si se guardara,
-un despliegue no llegaría nunca al móvil—, que todo lo que el manifiesto y el
-trabajador prometen existe, y que nada de ello se sirve sin sesión.
-
-### Por qué un despliegue se ve, y qué hay que subir para que se vea
-
-Tres cosas tenían que estar bien a la vez, y las tres fallaron la primera vez
-que se desplegó el estilo nuevo:
-
-**1. La lista de lo que viaja.** `desplegar.sh` e `instalar.sh` enumeran los
-ficheros del armazón uno a uno, a propósito: un glob silencioso dejaría el
-móvil sin icono y el fallo solo se vería al instalarlo en la pantalla de
-inicio. El precio es que **un fichero nuevo hay que añadirlo a las dos
-listas**. Las tipografías y el relieve no estaban, así que nunca llegaban a
-`/var/lib/nitr0s/web` y el móvil se abría con la letra del sistema: la
-disposición nueva y la tipografía vieja, que es justo lo que parece «el estilo
-no se ha aplicado».
-
-**2. La página va primero a la red.** Antes TODO el armazón iba primero a la
-caché y se refrescaba por detrás. Al abrir después de desplegar se servía la
-página vieja y la nueva se guardaba para la próxima: el estilo no aparecía
-hasta la **segunda** vez que se abría, y nadie tenía forma de saberlo. Ahora
-la página pide la red primero y cae a la copia guardada si no hay; el resto
-del armazón —wasm, tipografías, iconos, relieve— sigue yendo primero a la
-caché, que es lo que de verdad hace que abra sin cobertura.
-
-**3. El vigilante miraba solo el `.wasm`.** Un despliegue que cambia el estilo
-o el JavaScript no mueve un byte del wasm, así que el aviso de «hay una
-versión nueva» no saltaba nunca. Ahora mira también la marca `ARMAZON_VER` de
-la página.
-
-**`ARMAZON_VER` sube en cada despliegue que toca el armazón, y hay que subirlo
-en `aparato.html` y en `sw.js`.** Si no coinciden, la página abre una caché
-que no existe y el vigilante deja de avisar en silencio. Al subirlo,
-`activate` borra la caché anterior entera, que es lo único que garantiza que
-no quede nada viejo sirviéndose por detrás.
-
-### El `.wasm` está en el repositorio a propósito
-
-Es salida de compilación, que normalmente no se versiona. Está porque el
-despliegue a la Pi lo copia tal cual y así **no hace falta un compilador de C
-en la máquina desde la que se despliega** — que en Windows no lo hay. `make
-wasm` lo regenera, y `desplegar.sh` lo recompila solo si encuentra `clang`.

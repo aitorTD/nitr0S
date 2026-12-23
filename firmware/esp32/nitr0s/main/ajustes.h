@@ -83,6 +83,10 @@ bool ajustes_faro(uint8_t clave[28], bool *encendido);
 bool ajustes_fijar_faro_clave(const uint8_t clave[28]);
 bool ajustes_fijar_faro_encendido(bool si);
 
+// El tema de la pantalla, por su número. 0, el de fábrica.
+uint8_t ajustes_tema(void);
+bool ajustes_fijar_tema(uint8_t tema);
+
 // Por dónde va la actualización: ver nucleo/novedad.h. Falso si no hay nada apuntado.
 bool ajustes_novedad(n0_novedad_t *n);
 bool ajustes_fijar_novedad(const n0_novedad_t *n);
