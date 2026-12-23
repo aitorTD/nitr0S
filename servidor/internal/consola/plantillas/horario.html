@@ -1,8 +1,6 @@
 {{template "cabeza" .}}
 {{$d := .}}
 <style>
-.semana { display: flex; align-items: center; gap: 10px; }
-.semana .boton { padding: 6px 12px; min-height: 0; }
 .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 2px solid var(--tinta); }
 .dias a { padding: 8px 2px; text-align: center; text-decoration: none; font-size: 13px; line-height: 1.3;
           border-right: 1px solid var(--raya); }
@@ -21,6 +19,7 @@
 .horas .col { position: relative; border-left: 1px solid var(--raya);
               background: repeating-linear-gradient(to bottom, var(--raya) 0 1px, transparent 1px 44px); }
 .horas .col.es { background-color: var(--pozo); }
+.js .horas .col { cursor: copy; }
 .horas .col a { position: absolute; left: 3px; right: 3px; min-height: 16px; padding: 2px 5px; overflow: hidden; text-decoration: none;
                 font-size: 12.5px; line-height: 1.25; font-weight: 600; background: var(--base); border: 2px solid var(--tinta); }
 .horas .col a:hover { background: var(--pozo); }
@@ -34,10 +33,6 @@ li.ahora > .fila > summary { background: var(--tinta); color: var(--papel); }
 li.ahora summary .meta, li.ahora summary .meta b, li.ahora .hora span { color: inherit; }
 li.ahora details.fila > summary::after { border-color: currentColor; }
 li.pasado summary { color: var(--tenue); }
-.de-a { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-input[type=time] { -webkit-appearance: none; appearance: none; font-family: var(--mono); }
-fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
-legend { padding: 0; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
 .cada { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 420px; border: 2px solid var(--tinta); }
 .cada label { margin: 0; position: relative; text-align: center; cursor: pointer; border-right: 1px solid var(--raya); }
 .cada label:last-child { border-right: 0; }
@@ -47,29 +42,29 @@ legend { padding: 0; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
 .cada input:focus-visible + span { outline: 2px solid var(--tinta); outline-offset: 2px; }
 @media (max-width: 760px) { .horas { display: none !important; } .con-margen { padding-left: 0; } }
 </style>
+<div class="titulo">
+  <div><h1>Horario</h1><p>Semana del {{.Rango}}</p></div>
+  <nav class="pasa" aria-label="Semanas">
+    {{if not .EsHoy}}<a class="boton" href="/horario">Hoy</a>{{end}}
+    <a class="boton" href="/horario?dia={{.Anterior}}" aria-label="Semana anterior">&lsaquo;</a>
+    <a class="boton" href="/horario?dia={{.Siguiente}}" aria-label="Semana siguiente">&rsaquo;</a>
+  </nav>
+</div>
 <div class="marco">
-  <header>
-    <h1>Horario</h1>
-    <nav class="semana" aria-label="Semanas">
-      <a class="boton" href="/horario?dia={{.Anterior}}" aria-label="Semana anterior">&lsaquo;</a>
-      <span class="dato">{{.Rango}}</span>
-      <a class="boton" href="/horario?dia={{.Siguiente}}" aria-label="Semana siguiente">&rsaquo;</a>
-      {{if not .EsHoy}}<a class="boton" href="/horario">Hoy</a>{{end}}
-    </nav>
-  </header>
   <nav class="dias{{if .Horas}} con-margen{{end}}" aria-label="Días">
     {{range .Dias}}<a href="/horario?dia={{.F}}"{{if .Hoy}} class="hoy"{{end}}{{if .Elegido}} aria-current="date"{{end}}>{{.Corto}}<b>{{.Num}}</b><i{{if not .Cosas}} class="no"{{end}}>.</i></a>{{end}}
   </nav>
   {{if .Horas}}
-  <div class="horas" style="height:{{.AltoRejilla}}px">
+  <div class="horas" data-desde="{{index .Horas 0}}" style="height:{{.AltoRejilla}}px">
     <div class="reloj">{{range $i, $h := .Horas}}<span style="top:calc({{$i}} * 44px)">{{$h}}:00</span>{{end}}</div>
-    {{range $x := .Dias}}<div class="col{{if .Elegido}} es{{end}}">
+    {{range $x := .Dias}}<div class="col{{if .Elegido}} es{{end}}" data-dia="{{.F}}">
       {{range .Cosas}}<a class="{{.Cuando}}{{if .DeSemana}} semanal{{end}}{{if .Corto}} corto{{end}}" href="/horario?dia={{$x.F}}#b{{.Inicio}}" title="{{.De}}-{{.A}} {{.Titulo}}{{if .Lugar}} · {{.Lugar}}{{end}}" style="top:{{printf "%.3f" .Arriba}}%;height:calc({{printf "%.3f" .Alto}}% - 2px)">{{.Titulo}}</a>{{end}}
     </div>{{end}}
   </div>
   {{end}}
 </div>
 
+<div class="dos">
 <div class="marco">
   <header>
     <h2 class="frase">{{.Letra}}</h2>
@@ -130,15 +125,15 @@ legend { padding: 0; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
   {{end}}
 </div>
 
-<details class="marco"{{if not .Dia.Cosas}} open{{end}}>
-  <summary><h2>Añadir</h2></summary>
+<section class="marco" id="nuevo">
+  <header><h2>Añadir</h2></header>
   <form class="dentro" method="post" action="/horario/crear">
     <input type="hidden" name="dia" value="{{.Dia.F}}">
     <div class="campo"><label for="titulo">Qué</label>
-      <input id="titulo" name="titulo" required maxlength="{{.MaxTitulo}}" autocomplete="off" placeholder="Psicología del aprendizaje"></div>
+      <input id="titulo" name="titulo" required{{if .Desde}} autofocus{{end}} maxlength="{{.MaxTitulo}}" autocomplete="off" placeholder="Psicología del aprendizaje"></div>
     <div class="campo de-a">
-      <div><label for="inicio">Desde</label><input id="inicio" type="time" name="inicio" required></div>
-      <div><label for="fin">Hasta</label><input id="fin" type="time" name="fin" required></div>
+      <div><label for="inicio">Desde</label><input id="inicio" type="time" name="inicio" required{{with .Desde}} value="{{index . 0}}"{{end}}></div>
+      <div><label for="fin">Hasta</label><input id="fin" type="time" name="fin" required{{with .Desde}} value="{{index . 1}}"{{end}}></div>
     </div>
     <div class="campo"><label for="lugar">Dónde (opcional)</label>
       <input id="lugar" name="lugar" maxlength="{{.MaxLugar}}" autocomplete="off"></div>
@@ -151,20 +146,21 @@ legend { padding: 0; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
     </fieldset>
     <button class="fuerte" type="submit">Añadir</button>
   </form>
-</details>
+</section>
+</div>
 <script>
-// Si se llega a una cosa desde la rejilla, se abre. La hora de fin va una hora detrás.
+// Tocar un hueco de la rejilla es añadir ahí. La hora de fin va una hora detrás.
 (function () {
-  var abre = function () {
-    var e = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
-    if (e && e.querySelector('details')) { e.querySelector('details').open = true; e.scrollIntoView({ block: 'center' }); }
-  };
-  abre(); addEventListener('hashchange', abre);
-  var i = document.getElementById('inicio'), f = document.getElementById('fin');
+  var i = document.getElementById('inicio'), f = document.getElementById('fin'), g = document.querySelector('.horas');
+  var dos = function (n) { return ('0' + n).slice(-2); };
   i.addEventListener('change', function () {
-    if (f.value || !i.value) return;
-    var h = +i.value.slice(0, 2) + 1;
-    f.value = (h > 23 ? '00:00' : ('0' + h).slice(-2) + i.value.slice(2));
+    if (!f.value && i.value) f.value = dos((+i.value.slice(0, 2) + 1) % 24) + i.value.slice(2);
+  });
+  if (g) g.addEventListener('click', function (e) {
+    var c = e.target.closest('.col');
+    if (!c || e.target.closest('a')) return;
+    var m = Math.floor((e.clientY - g.getBoundingClientRect().top) / 22) * 30 + g.dataset.desde * 60;
+    ir('/horario?dia=' + c.dataset.dia + '&desde=' + dos(Math.floor(m / 60)) + ':' + dos(m % 60) + '#nuevo');
   });
 })();
 </script>

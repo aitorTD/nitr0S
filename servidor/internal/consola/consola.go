@@ -24,6 +24,7 @@ package consola
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"encoding/hex"
 	"errors"
@@ -94,7 +95,12 @@ type Config struct {
 	DeviceID     uint64 // de qué aparato se habla; cero, el último que se conectó
 	Now          func() time.Time
 	SecureCookie bool
-	Tiempo       *tiempo.Servicio // sin él, el panel no enseña el tiempo
+	Tiempo       Cielo // sin él, el panel no enseña el tiempo
+}
+
+// Cielo es de dónde sale el tiempo: *tiempo.Servicio, menos en los tests.
+type Cielo interface {
+	Actual(context.Context) (tiempo.Dato, error)
 }
 
 type Consola struct {
@@ -118,9 +124,16 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	t, err := template.New("").Funcs(template.FuncMap{
 		"fecha": fecha,
 		"hace":  func(ts int64) string { return hace(cfg.Now(), time.Unix(ts, 0)) },
-		// Los campos de un evento son una plantilla con tres cosas: el evento, con qué se
-		// distinguen sus identificadores y la página.
-		"evento": func(e eventoVisto, k, d any) map[string]any { return map[string]any{"E": e, "K": k, "D": d} },
+		// Para darle varias cosas a una plantilla: nombre, valor, nombre, valor…
+		"con": func(kv ...any) map[string]any {
+			m := map[string]any{}
+			for i := 0; i+1 < len(kv); i += 2 {
+				m[kv[i].(string)] = kv[i+1]
+			}
+			return m
+		},
+		"cielos": func() []string { return dibujosCielo },
+		"letra":  func(i int) string { return string(rune('A' + i)) },
 		"inicial": func(s string) string {
 			for _, r := range s {
 				return string(r)
@@ -150,13 +163,19 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /logout", puerta(c.logout))
 	mux.HandleFunc("GET /{$}", c.proteger(c.panel))
 	mux.HandleFunc("GET /letra/{fichero}", letra)
+	mux.HandleFunc("GET /estatico/{fichero}", estatico)
+	mux.HandleFunc("GET /clima", c.proteger(c.verClima))
+	mux.HandleFunc("GET /buscar", c.proteger(c.buscarTodo))
+	mux.HandleFunc("GET /bancos/ver", c.proteger(c.verBanco))
+	mux.HandleFunc("POST /bancos/nuevo", c.proteger(c.bancoNuevo))
+	mux.HandleFunc("POST /bancos/pregunta", c.proteger(c.bancoPregunta))
+	mux.HandleFunc("POST /bancos/nombre", c.proteger(c.bancoNombre))
 	mux.HandleFunc("GET /tiempo", c.proteger(c.verTiempo))
 	mux.HandleFunc("GET /aparato/sw.js", despedirMovil)
 	mux.HandleFunc("GET /aparato/", aLaConsola)
 	c.rutasLista(mux, compra)
 	c.rutasLista(mux, tareas)
 	mux.HandleFunc("POST /bancos/retirar", c.proteger(c.bancosRetirar))
-	mux.HandleFunc("POST /bancos/mover", c.proteger(c.bancosMover))
 	mux.HandleFunc("GET /horario", c.proteger(c.verHorario))
 	mux.HandleFunc("POST /horario/crear", c.proteger(c.crearBloque))
 	mux.HandleFunc("POST /horario/cambiar", c.proteger(c.tocarBloque))
@@ -293,19 +312,33 @@ var titulos = map[string]string{
 	"calendario.html": "Calendario",
 	"noticias.html":   "Noticias",
 	"agentes.html":    "Agentes",
+	"clima.html":      "Tiempo",
+	"buscar.html":     "Buscar",
+	"banco.html":      "Bancos",
 }
 
 type enlace struct {
-	Ruta, Rotulo string
-	Activo       bool
-	N            int // cosas por mirar
+	Ruta, Rotulo, Icono string
+	Grupo               string // con él empieza un apartado
+	Abajo               bool   // está en la barra del teléfono
+	Activo              bool
+	N                   int // cosas por mirar
 }
 
 func navegacion(titulo string, choques int) []enlace {
 	n := []enlace{
-		{"/", "Inicio", false, 0}, {"/listas", "Compra", false, 0}, {"/recordatorios", "Recordatorios", false, 0},
-		{"/calendario", "Calendario", false, 0}, {"/horario", "Horario", false, 0}, {"/noticias", "Noticias", false, 0}, {"/bancos", "Bancos", false, 0}, {"/resultados", "Resultados", false, 0},
-		{"/bateria", "Batería", false, 0}, {"/conflictos", "Conflictos", false, choques}, {"/ajustes", "Ajustes", false, 0},
+		{Ruta: "/", Rotulo: "Inicio", Icono: "inicio", Abajo: true},
+		{Ruta: "/listas", Rotulo: "Compra", Icono: "compra", Abajo: true, Grupo: "Cada día"},
+		{Ruta: "/recordatorios", Rotulo: "Recordatorios", Icono: "recordatorios", Abajo: true},
+		{Ruta: "/calendario", Rotulo: "Calendario", Icono: "calendario", Abajo: true},
+		{Ruta: "/horario", Rotulo: "Horario", Icono: "horario"},
+		{Ruta: "/clima", Rotulo: "Tiempo", Icono: "tiempo"},
+		{Ruta: "/noticias", Rotulo: "Noticias", Icono: "noticias"},
+		{Ruta: "/bancos", Rotulo: "Bancos", Icono: "bancos", Grupo: "Tests"},
+		{Ruta: "/resultados", Rotulo: "Resultados", Icono: "resultados"},
+		{Ruta: "/bateria", Rotulo: "Batería", Icono: "bateria", Grupo: "Aparato"},
+		{Ruta: "/conflictos", Rotulo: "Conflictos", Icono: "conflictos", N: choques},
+		{Ruta: "/ajustes", Rotulo: "Ajustes", Icono: "ajustes"},
 	}
 	if titulo == "Agentes" {
 		titulo = "Ajustes" // se llega desde ahí
@@ -330,7 +363,8 @@ type aviso struct {
 // deshacer es el formulario que devuelve las cosas a como estaban.
 type deshacer struct {
 	Ruta, ID, Hecho string
-	Cuando          int64 // la hora que tenía lo que se repite
+	Cuando          int64  // la hora que tenía lo que se repite
+	A               string // a qué página se vuelve, si no es la suya
 }
 
 func sesion(r *http.Request) string {
@@ -376,14 +410,19 @@ func (c *Consola) renderCon(w http.ResponseWriter, r *http.Request, codigo int, 
 		datos = map[string]any{}
 	}
 	datos["Version"] = c.cfg.Version
-	datos["Host"] = r.Host
+	datos["Host"], datos["Estilo"] = r.Host, versionEstatica
 	if datos["Titulo"] == nil {
 		datos["Titulo"] = titulos[nombre]
 	}
 	datos["Entrar"] = nombre == "login.html" // la entrada se centra, no lleva nav
 	if nombre != "login.html" {
 		cs, _ := c.db.Conflicts(topeConflictos)
-		datos["Nav"] = navegacion(datos["Titulo"].(string), len(cs))
+		nav := navegacion(datos["Titulo"].(string), len(cs))
+		enMas := true
+		for _, n := range nav {
+			enMas = enMas && !(n.Abajo && n.Activo)
+		}
+		datos["Nav"], datos["EnMas"], datos["Choques"] = nav, enMas, len(cs)
 		datos["Aparato"] = c.aparato()
 		datos["Aviso"] = c.recoger(r)
 	}

@@ -1,25 +1,77 @@
 {{template "cabeza" .}}
 {{if not .R.Todo.Total}}
-<div class="marco">
-  <header><h1>Resultados</h1></header>
+<div class="titulo"><h1>Resultados</h1></div>
+<div class="marco estrecha">
   <p class="vacio">Aún no ha llegado ninguna respuesta. El aparato las sube al sincronizar.</p>
 </div>
 {{else}}
-<div class="marco">
-  <header><h1>Por banco</h1>
-    <span class="dato">{{.R.Todo.Total}} respuestas · {{.R.Todo.Nota}}% bien{{if .R.Semana.Total}} · últimos 7 días: {{.R.Semana.Total}}, {{.R.Semana.Nota}}%{{end}}</span>
-  </header>
-  <table>
-    <thead><tr><th>Banco</th><th class="num">Respuestas</th><th class="num">Fallos</th><th class="num">Bien</th></tr></thead>
-    <tbody>{{range .R.Bancos}}
-      <tr><td class="titular">{{.Nombre}}</td><td class="num" data-t="Respuestas">{{.Total}}</td><td class="num" data-t="Fallos">{{.Mal}}</td><td class="num" data-t="Bien">{{.Nota}}%</td></tr>{{end}}
-    </tbody>
-  </table>
+<div class="titulo"><div><h1>Resultados</h1><p>{{.R.Todo.Total}} respuestas · {{.R.Todo.Nota}}% bien desde el principio</p></div></div>
+<div class="cifras">
+  <div><b>{{.R.Semana.Total}}</b><span>Preguntas en 7 días</span></div>
+  <div><b>{{if .R.Semana.Total}}{{.R.Semana.Nota}}%{{else}}—{{end}}</b><span>Bien en 7 días</span></div>
+  <div><b>{{len .R.Bancos}}</b><span>{{if eq (len .R.Bancos) 1}}Banco empezado{{else}}Bancos empezados{{end}}</span></div>
+</div>
+{{with .G}}
+<section class="marco">
+  <header><h2>Preguntas de cada día</h2><span class="dato">Últimos {{$.NDias}} días</span></header>
+  <div class="dentro">
+    <div class="graf">
+      <svg viewBox="0 0 900 240" role="img" aria-label="Preguntas contestadas cada día, bien y mal">
+        <defs><pattern id="rayas" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="var(--tinta)" stroke-width="2"/></pattern></defs>
+        {{range .Alturas}}<line x1="62" x2="890" y1="{{.Pos}}" y2="{{.Pos}}" stroke="var(--raya)"/>
+        <text x="54" y="{{.Pos}}" dy="4" text-anchor="end">{{.Texto}}</text>{{end}}
+        {{range .Dias}}<text x="{{printf "%.1f" .Pos}}" y="230" text-anchor="middle">{{.Texto}}</text>{{end}}
+        {{range .Barras}}<g class="barra" tabindex="0" role="img" aria-label="{{.Dice}}" data-dice="{{.Dice}}">
+          <rect x="{{printf "%.1f" .X}}" y="12" width="{{printf "%.1f" .Ancho}}" height="192" fill="transparent"/>
+          {{if gt .AltoMal 0.0}}<rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YMal}}" width="{{printf "%.1f" .Ancho}}" height="{{printf "%.1f" .AltoMal}}" fill="url(#rayas)" stroke="var(--tinta)"/>{{end}}
+          {{if gt .AltoBien 0.0}}<rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YBien}}" width="{{printf "%.1f" .Ancho}}" height="{{printf "%.1f" .AltoBien}}" fill="var(--tinta)"/>{{end}}</g>{{end}}
+      </svg>
+      <output hidden></output>
+      <p class="nota ley"><span><i class="lleno"></i>Bien</span><span><i class="rayado"></i>Mal</span></p>
+    </div>
+  </div>
+</section>
+<script>
+(function () {
+  var g = document.querySelector('.graf'), o = g.querySelector('output');
+  var quita = function () { o.hidden = true; };
+  g.querySelectorAll('.barra').forEach(function (b) {
+    var pon = function () {
+      var c = g.getBoundingClientRect(), r = b.getBoundingClientRect();
+      o.hidden = false; o.textContent = b.dataset.dice;
+      o.style.left = Math.max(0, Math.min(c.width - o.offsetWidth, r.left - c.left + r.width / 2 - o.offsetWidth / 2)) + 'px';
+    };
+    b.addEventListener('pointerenter', pon); b.addEventListener('focus', pon);
+    b.addEventListener('pointerleave', quita); b.addEventListener('blur', quita);
+  });
+})();
+</script>
+{{end}}
+
+<div class="dos igual">
+<div class="pila">
+<section class="marco">
+  <header><h2>Por banco</h2></header>
+  <ul class="filas">{{range .R.Bancos}}
+    <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Nombre}}</span>
+      <span class="meta">{{.Total}} respuestas · {{.Mal}} mal</span><span class="barra-nota"><i style="width:{{.Nota}}%"></i></span></span>
+      <b class="nota-de">{{.Nota}}%</b></div></li>{{end}}
+  </ul>
+</section>
+
+<section class="marco">
+  <header><h2>Últimas sesiones</h2></header>
+  <ul class="filas">{{range .R.Sesiones}}
+    <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Banco}}</span>
+      <span class="meta">{{if .Cuando.IsZero}}sin hora{{else}}{{fecha .Cuando.Unix}}{{end}}{{if .Examen}} · Modo examen{{end}} · {{.Bien}} de {{.Total}}</span></span>
+      <b class="nota-de">{{.Nota}}%</b></div></li>{{end}}
+  </ul>
+</section>
 </div>
 
 {{if .R.Falladas}}
 <div class="marco">
-  <header><h2>Las que más fallas</h2><span class="dato">Toca una para ver la respuesta</span></header>
+  <header><h2>Las que más fallas</h2></header>
   <ul class="filas">{{range .R.Falladas}}
     <li><details class="fila">
       <summary><span class="cuerpo"><span class="nombre">{{.Enunciado}}</span>
@@ -30,16 +82,6 @@
 </div>
 {{end}}
 
-<div class="marco">
-  <header><h2>Últimas sesiones</h2></header>
-  <table>
-    <thead><tr><th>Banco</th><th>Cuándo</th><th>Modo examen</th><th class="num">Aciertos</th><th class="num">Nota</th></tr></thead>
-    <tbody>{{range .R.Sesiones}}
-      <tr><td class="titular">{{.Banco}}</td>
-        <td data-t="Cuándo">{{if .Cuando.IsZero}}sin hora{{else}}{{fecha .Cuando.Unix}}{{end}}</td>
-        <td data-t="Modo examen">{{if .Examen}}Sí{{else}}No{{end}}</td><td class="num" data-t="Aciertos">{{.Bien}} de {{.Total}}</td><td class="num" data-t="Nota">{{.Nota}}%</td></tr>{{end}}
-    </tbody>
-  </table>
 </div>
 {{end}}
 {{template "pie" .}}

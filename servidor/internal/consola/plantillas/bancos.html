@@ -1,52 +1,26 @@
 {{template "cabeza" .}}
 {{$d := .}}
+<div class="titulo"><div><h1>Bancos de preguntas</h1><p>{{if .Publicados}}{{cuenta (len .Publicados) "banco" "bancos"}} en el aparato. Entra en uno para ver y corregir sus preguntas.{{else}}Los que haya aquí salen en la app Test del aparato.{{end}}</p></div></div>
 {{if .Errores}}
-<div class="aviso malo" role="alert">
+<div class="problemas" role="alert">
   No se ha publicado. Hay que corregir:
   <ul>{{range .Errores}}<li>{{.}}</li>{{end}}</ul>
 </div>
 {{end}}
-
+<div class="dos">
+<div class="pila">
 <div class="marco">
-  <header><h1>Bancos de preguntas</h1>{{if .Publicados}}<span class="dato">{{cuenta (len .Publicados) "publicado" "publicados"}}</span>{{end}}</header>
   {{if .Publicados}}
-  <ul class="filas">
-    {{range .Publicados}}{{$b := .}}
-    <li>
-      <details class="fila">
-        <summary><span class="cuerpo">
-          <span class="nombre">{{.Nombre}}</span>
-          <span class="meta">{{if .Clave}}{{.Rotulo}}{{else}}<b>Sin categoría: no sale en el aparato</b>{{end}} · {{.Preguntas}} · {{.CreadoEn.Local.Format "02-01-2006"}}</span>
-        </span></summary>
-        <div class="dentro">
-          <form class="campo" method="post" action="/bancos/mover">
-            <input type="hidden" name="hash" value="{{.Hash}}">
-            <label for="d{{.Hash}}">En qué test sale</label>
-            <div class="botones" style="flex-wrap:nowrap">
-              <select id="d{{.Hash}}" name="categoria" required>
-                {{if not .Clave}}<option value="">Elige</option>{{end}}
-                {{range $d.Categorias}}<option value="{{.Clave}}"{{if eq .Clave $b.Clave}} selected{{end}}>{{.Rotulo}}</option>{{end}}
-              </select>
-              <button type="submit">Mover</button>
-            </div>
-          </form>
-          <div class="botones">
-            <a class="boton" href="/bancos?editar={{.Hash}}#publicar">Editar las preguntas</a>
-            <form class="derecha" method="post" action="/bancos/retirar" onsubmit="return confirm('¿Quitar este banco del aparato? Sus resultados se quedan.')">
-              <input type="hidden" name="hash" value="{{.Hash}}">
-              <button type="submit">Retirar</button>
-            </form>
-          </div>
-        </div>
-      </details>
-    </li>
-    {{end}}
+  <ul class="filas">{{range .Publicados}}
+    <li><a class="fila fija enlazada" href="/bancos/ver?hash={{.Hash}}"><span class="cuerpo">
+      <span class="nombre">{{.Nombre}}</span>
+      <span class="meta">{{if .Clave}}{{.Rotulo}}{{else}}<b>Sin categoría: no sale en el aparato</b>{{end}} · {{.Preguntas}} · {{.CreadoEn.Local.Format "02-01-2006"}}</span></span></a></li>{{end}}
   </ul>
   {{else}}<p class="vacio">Todavía no hay ninguno.</p>{{end}}
 </div>
 
-<details class="marco" id="publicar"{{if or .Editando .Errores (not .Publicados)}} open{{end}}>
-  <summary><h2>{{if .Editando}}Editar el banco{{else}}Publicar un banco{{end}}</h2></summary>
+<details class="marco" id="publicar"{{if or .Editando .Errores}} open{{end}}>
+  <summary><h2>{{if .Editando}}Editar el banco{{else}}Publicar uno en JSON{{end}}</h2></summary>
   <div class="dentro">
     <form method="post" action="/bancos">
       <div class="campo">
@@ -87,6 +61,22 @@
     </details>
   </div>
 </details>
+</div>
+
+<section class="marco" id="nuevo">
+  <header><h2>Crear un banco</h2></header>
+  <form class="dentro" method="post" action="/bancos/nuevo">
+    <div class="campo"><label for="nombre">Nombre</label><input id="nombre" name="nombre" required autocomplete="off" placeholder="Farmacología, tema 3"></div>
+    <div class="campo"><label for="cat">En qué test sale</label>
+      <select id="cat" name="categoria" required><option value="">Elige</option>
+        {{range .Categorias}}<option value="{{.Clave}}">{{.Rotulo}}</option>{{end}}</select></div>
+    <p class="nota">Empieza con una pregunta. Las demás se añaden al entrar en él.</p>
+    {{template "campos-pregunta" (con "K" "n" "D" .)}}
+    <button class="fuerte" type="submit">Crear</button>
+  </form>
+</section>
+</div>
+{{template "guion-pregunta" .}}
 <script>
 (function () {
   var f = document.getElementById('f');

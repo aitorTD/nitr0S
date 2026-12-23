@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/repetir"
@@ -36,7 +37,7 @@ var (
 )
 
 // PorPagina es cuántos artículos trae una página de la lista.
-const PorPagina = 10
+const PorPagina = 30
 
 // maxTexto son los bytes que el aparato enseña de cada cosa: MAX_TEXTO, menos el cero
 // final, en firmware/apps/listas.c y tareas.c.
@@ -64,7 +65,17 @@ type fila struct {
 	Hora            string // para leer
 	CampoHora       string // para el <input type="datetime-local">
 	Repite, Cada    string // «semanal» y «cada semana», o nada
+	Grupo           string // con él empieza un apartado: «Hoy», «Sin fecha»
 	cuando, tocadoA int64
+}
+
+// enSuDia da el minuto y el día en que toca. Sin hora, un día que no existe.
+func (f fila) enSuDia() (minuto int, dia horario.Fecha) {
+	if f.cuando == 0 {
+		return 0, -1
+	}
+	t := time.Unix(f.cuando, 0).Local()
+	return t.Hour()*60 + t.Minute(), horario.FechaDe(t)
 }
 
 func (c *Consola) filas(set *merge.Set, l lista, acked uint64) []fila {
@@ -127,6 +138,29 @@ func vista(fs []fila, ver string) []fila {
 	return out
 }
 
+// agrupar parte los recordatorios por lo cerca que están.
+func agrupar(fs []fila, ahora time.Time) {
+	antes := ""
+	for i := range fs {
+		g := "Más adelante"
+		switch n := dias(ahora, time.Unix(fs[i].cuando, 0)); {
+		case fs[i].cuando == 0:
+			g = "Sin fecha"
+		case fs[i].Vencido:
+			g = "Vencidos"
+		case n == 0:
+			g = "Hoy"
+		case n == 1:
+			g = "Mañana"
+		case n < 7:
+			g = "Los próximos días"
+		}
+		if g != antes {
+			fs[i].Grupo, antes = g, g
+		}
+	}
+}
+
 func (c *Consola) verLista(w http.ResponseWriter, r *http.Request, l lista) {
 	set, _, err := c.estado()
 	if err != nil {
@@ -163,9 +197,13 @@ func (c *Consola) verLista(w http.ResponseWriter, r *http.Request, l lista) {
 	}
 	p = min(max(p, 1), paginas)
 	ini := (p - 1) * PorPagina
+	pag := fs[ini:min(ini+PorPagina, len(fs))]
+	if l.ConHora && ver == verPendientes {
+		agrupar(pag, c.cfg.Now())
+	}
 	c.render(w, r, "listas.html", map[string]any{
 		"Titulo": l.Titulo, "L": l, "Ver": ver, "Mira": mira, "Seguir": q.Get("seguir") == "1",
-		"Filas":       fs[ini:min(ini+PorPagina, len(fs))],
+		"Filas":       pag,
 		"NPend":       len(vista(todas, verPendientes)),
 		"NHechos":     len(vista(todas, verHechos)),
 		"NBorrado":    len(vista(todas, verBorrados)),
@@ -257,10 +295,16 @@ func texto(e *merge.Entity) string {
 	return string(v)
 }
 
+// enInicio es el `a` de los formularios que están en el inicio y vuelven a él.
+const enInicio = "inicio"
+
 // volver a la vista y la página desde las que se mandó el formulario.
 func volver(r *http.Request, l lista, mas url.Values) string {
 	if mas == nil {
 		mas = url.Values{}
+	}
+	if r.FormValue("a") == enInicio {
+		return "/"
 	}
 	if v := r.FormValue("ver"); v == verHechos || v == verBorrados {
 		mas.Set("ver", v)
@@ -322,7 +366,7 @@ func segundos(hora []byte) int64 {
 func (c *Consola) crearEn(w http.ResponseWriter, r *http.Request, l lista) {
 	txt, hora, rep, malo := leer(r, l, "")
 	if malo != "" {
-		c.ir(w, r, l.Ruta, malo)
+		c.ir(w, r, volver(r, l, nil), malo)
 		return
 	}
 	campos := []cambio{{CampoTexto, []byte(txt)}}
@@ -337,7 +381,7 @@ func (c *Consola) crearEn(w http.ResponseWriter, r *http.Request, l lista) {
 		c.fallo(w, err)
 		return
 	}
-	c.ir(w, r, l.Ruta+"?seguir=1&mira="+clave(e), "")
+	c.ir(w, r, volver(r, l, url.Values{"seguir": {"1"}, "mira": {clave(e)}}), "")
 }
 
 func (c *Consola) editarEn(w http.ResponseWriter, r *http.Request, l lista) {
@@ -389,7 +433,7 @@ func (c *Consola) marcarEn(w http.ResponseWriter, r *http.Request, l lista) {
 		return
 	}
 	c.avisar(r, aviso{Texto: "«" + texto(e) + "»: " + dice + ".",
-		Volver: &deshacer{Ruta: l.Ruta + "/hecho", ID: clave(e.ID), Hecho: contrario}})
+		Volver: &deshacer{Ruta: l.Ruta + "/hecho", ID: clave(e.ID), Hecho: contrario, A: r.FormValue("a")}})
 	c.ir(w, r, volver(r, l, nil), "")
 }
 
@@ -409,7 +453,7 @@ func (c *Consola) marcarRepetido(w http.ResponseWriter, r *http.Request, l lista
 	if r.FormValue("hecho") == "1" {
 		t = repetir.Siguiente(modo, dia, era, c.cfg.Now().Unix(), time.Local)
 		dice = "hecho. La próxima vez, " + cuando(c.cfg.Now(), time.Unix(t, 0))
-		atras = &deshacer{Ruta: l.Ruta + "/hecho", ID: clave(e.ID), Hecho: "0", Cuando: era}
+		atras = &deshacer{Ruta: l.Ruta + "/hecho", ID: clave(e.ID), Hecho: "0", Cuando: era, A: r.FormValue("a")}
 	} else {
 		var err error
 		if t, err = strconv.ParseInt(r.FormValue("cuando"), 10, 64); err != nil || t <= 0 {

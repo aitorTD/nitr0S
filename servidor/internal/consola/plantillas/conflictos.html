@@ -1,9 +1,8 @@
 {{template "cabeza" .}}
-<div class="marco">
-  <header><h1>Conflictos</h1>{{if .Conflictos}}<span class="dato">{{len .Conflictos}} sin revisar</span>{{end}}</header>
+<div class="titulo"><div><h1>Conflictos</h1>{{if .Conflictos}}<p>{{len .Conflictos}} sin revisar. Se cambió lo mismo en dos sitios antes de sincronizar: se quedó
+  un valor, y el otro está aquí por si era el bueno.</p>{{end}}</div></div>
+<div class="marco estrecha">
   {{if .Conflictos}}
-  <p class="dentro nota" style="margin:0;border-bottom:1px solid var(--raya)">Lo que se cambió a la vez en dos
-    sitios antes de sincronizar. Se quedó un valor; el otro está aquí por si era el bueno.</p>
   <ul class="filas">
     {{range .Conflictos}}
     <li><div class="fila dentro" style="padding:14px">

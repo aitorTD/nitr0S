@@ -1,0 +1,18 @@
+{{template "cabeza" .}}
+<div class="titulo"><div><h1>Buscar</h1>{{if .Q}}<p>{{if .Total}}{{cuenta .Total "resultado" "resultados"}} para «{{.Q}}»{{else}}Nada para «{{.Q}}»{{end}}</p>{{end}}</div></div>
+<form class="busca estrecha" action="/buscar" style="margin-bottom:22px">
+  {{template "ico" "buscar"}}<input id="q" type="search" name="q" value="{{.Q}}" placeholder="Qué buscas" aria-label="Qué buscas" autocomplete="off" enterkeyhint="search"{{if not .Q}} autofocus{{end}}>
+</form>
+<div class="pila estrecha">
+{{range .Grupos}}
+<section class="marco">
+  <header><h2>{{.Titulo}}</h2></header>
+  <ul class="filas">{{range .Cosas}}
+    <li><a class="fila fija enlazada" href="{{.Ruta}}"><span class="cuerpo"><span class="nombre">{{.Texto}}</span>{{if .Meta}}<span class="meta frase">{{.Meta}}</span>{{end}}</span></a></li>{{end}}
+  </ul>
+  {{if .Mas}}<p class="paginas tenue" style="margin:0">Y {{.Mas}} más. Afina con otra palabra.</p>{{end}}
+</section>
+{{else}}{{if not .Q}}<p class="nota">En la compra, los recordatorios, el calendario, el horario, las noticias y las preguntas de los tests.</p>{{end}}
+{{end}}
+</div>
+{{template "pie" .}}

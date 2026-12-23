@@ -6,8 +6,12 @@ package consola
 import (
 	"embed"
 	"encoding/json"
+	"hash/fnv"
 	"net/http"
 	"path"
+	"strconv"
+
+	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
 )
 
 //go:embed letra/*.woff2
@@ -26,6 +30,39 @@ func letra(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(datos)
 }
 
+// La hoja de estilo y el guion. También van sin sesión: son iguales para todos.
+//
+//go:embed estatico/consola.css estatico/consola.js
+var estaticos embed.FS
+
+// versionEstatica va en su dirección, y así el navegador los guarda para siempre y pide los
+// nuevos en cuanto cambian.
+var versionEstatica = func() string {
+	h := fnv.New64a()
+	for _, n := range []string{"consola.css", "consola.js"} {
+		b, _ := estaticos.ReadFile("estatico/" + n)
+		_, _ = h.Write(b)
+	}
+	return strconv.FormatUint(h.Sum64(), 36)
+}()
+
+func estatico(w http.ResponseWriter, r *http.Request) {
+	n := path.Base(r.PathValue("fichero"))
+	datos, err := estaticos.ReadFile("estatico/" + n)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	tipo := "text/css; charset=utf-8"
+	if path.Ext(n) == ".js" {
+		tipo = "text/javascript; charset=utf-8"
+	}
+	w.Header().Set("Content-Type", tipo)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	_, _ = w.Write(datos)
+}
+
 // verTiempo da el clima que la Pi tiene guardado, el mismo que le llega al aparato. Si no
 // se ha podido bajar nunca lo dice: enseñar 0 °C sería mentir.
 func (c *Consola) verTiempo(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +77,11 @@ func (c *Consola) verTiempo(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(d)
+	_ = json.NewEncoder(w).Encode(struct {
+		tiempo.Dato
+		Cielo  byte   `json:"cielo"`
+		Nombre string `json:"nombre"`
+	}{d, d.Cielo, nombreCielo(d.Cielo)})
 }
 
 // LA APP DEL MÓVIL SE QUITÓ EL 23-12-2026: nitr0S es el aparato y la Pi. Pero un teléfono

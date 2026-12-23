@@ -1,19 +1,29 @@
 {{define "repetir"}}<option value="">No se repite</option><option value="diario"{{if eq . "diario"}} selected{{end}}>Cada día</option><option value="semanal"{{if eq . "semanal"}} selected{{end}}>Cada semana</option><option value="mensual"{{if eq . "mensual"}} selected{{end}}>Cada mes</option>{{end}}
+{{define "marcar"}}<form method="post" action="{{.Ruta}}/hecho">
+  <input type="hidden" name="id" value="{{.Clave}}"><input type="hidden" name="hecho" value="{{if .Hecho}}0{{else}}1{{end}}">
+  {{if .A}}<input type="hidden" name="a" value="{{.A}}">{{else}}<input type="hidden" name="ver" value="{{.Ver}}"><input type="hidden" name="p" value="{{.Pagina}}">{{end}}
+  <button class="casilla" type="submit" title="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}" aria-label="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}: {{.Texto}}"><i>{{if .Hecho}}&#10003;{{end}}</i></button>
+</form>{{end}}
 {{template "cabeza" .}}
 {{$d := .}}
-<div class="marco">
-  <header>
-    <h1>{{.Titulo}}</h1>
-    {{if .SinEntregar}}<span class="dato">{{.SinEntregar}} sin entregar al aparato</span>{{end}}
-  </header>
-
+<div class="titulo">
+  <div><h1>{{.Titulo}}</h1>{{if .SinEntregar}}<p>{{.SinEntregar}} sin entregar al aparato</p>{{end}}</div>
+</div>
+<div class="marco estrecha">
   <form class="anadir{{if .L.ConHora}} con-hora{{end}}" method="post" action="{{.L.Ruta}}/crear">
-    <input name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done"
+    <input id="nuevo" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done"
            placeholder="{{.L.Nuevo}}" aria-label="{{.L.Nuevo}}"{{if .Seguir}} autofocus{{end}}>
     {{if .L.ConHora}}<div class="cuando"><label for="cuando">Cuándo (opcional)</label><input id="cuando" type="datetime-local" name="cuando"></div>
     <div class="cuando repite"><label for="repetir">Se repite</label><select id="repetir" name="repetir" aria-label="Se repite">{{template "repetir" ""}}</select></div>{{end}}
     <button class="fuerte" type="submit">Añadir</button>
   </form>
+
+  {{if .L.ConHora}}<div class="toques" id="toques" hidden>
+    <button type="button" data-pon="cuando" data-en="60">En una hora</button>
+    <button type="button" data-pon="cuando" data-en="20:00+0">Esta noche</button>
+    <button type="button" data-pon="cuando" data-en="09:00+1">Mañana a las 9</button>
+    <button type="button" data-pon="cuando" data-en="09:00+7">En una semana</button>
+  </div><script>document.getElementById('toques').hidden = false;</script>{{end}}
 
   <nav class="pestanas" aria-label="Qué se ve">
     <a href="{{.L.Ruta}}"{{if eq .Ver ""}} aria-current="true"{{end}}>Pendientes<span>{{.NPend}}</span></a>
@@ -23,7 +33,7 @@
 
   {{if .Filas}}
   <ul class="filas">
-    {{range .Filas}}
+    {{range .Filas}}{{if .Grupo}}<li class="grupo">{{.Grupo}}</li>{{end}}
     <li class="{{if .Borrado}}ido{{else if .Hecho}}hecho{{end}}{{if eq .Clave $d.Mira}} mira{{end}}">
       {{if .Borrado}}
       <div class="fila fija">
@@ -34,13 +44,7 @@
         </form>
       </div>
       {{else}}
-      <form method="post" action="{{$d.L.Ruta}}/hecho">
-        <input type="hidden" name="id" value="{{.Clave}}">
-        <input type="hidden" name="hecho" value="{{if .Hecho}}0{{else}}1{{end}}">
-        <input type="hidden" name="ver" value="{{$d.Ver}}"><input type="hidden" name="p" value="{{$d.Pagina}}">
-        <button class="casilla" type="submit" title="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}"
-                aria-label="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}: {{.Texto}}"><i>{{if .Hecho}}&#10003;{{end}}</i></button>
-      </form>
+      {{template "marcar" (con "Ruta" $d.L.Ruta "Clave" .Clave "Texto" .Texto "Hecho" .Hecho "Ver" $d.Ver "Pagina" $d.Pagina)}}
       <details class="fila">
         <summary>
           <span class="cuerpo">

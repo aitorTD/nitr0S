@@ -64,7 +64,11 @@ Las dos últimas no son de relleno. Un **estado vacío** dice qué falta *y* qu�
 
 ### La consola
 
-Donde se escribe. Es la única parte con teclado, así que es la que crea artículos y recordatorios, lleva el calendario y el horario, publica bancos de preguntas y da de alta a los escritores de fuera.
+Donde se escribe. Es la única parte con teclado, así que es la que crea artículos y recordatorios, lleva el calendario y el horario, escribe y corrige las preguntas de los tests y da de alta a los escritores de fuera. En el inicio está lo que queda de hoy, venga del calendario, del horario o de un recordatorio, y desde ahí mismo se marca y se añade.
+
+<p align="center">
+  <img src="capturas/consola-inicio.png" width="95%" alt="El inicio de la consola: qué le falta al aparato, lo que queda de hoy por horas y la compra">
+</p>
 
 <p align="center">
   <img src="capturas/consola-compra.png" width="47%" alt="Lista de la compra en la consola web">
@@ -77,7 +81,7 @@ Donde se escribe. Es la única parte con teclado, así que es la que crea artíc
   <img src="capturas/consola-movil-inicio.png" width="235" alt="La portada de la consola en el teléfono: qué le falta al aparato, la compra y los recordatorios">
 </p>
 
-Se abre también desde el teléfono, con el navegador.
+Se abre también desde el teléfono, con el navegador. Marcar o añadir algo no recarga la página, y si no hay guiones sigue funcionando con formularios de siempre. La hoja de estilo, el guion y las letras los sirve la propia Pi.
 
 Fíjate en el último recordatorio, *«de un agente»*: lo escribió un asistente externo por la API, y se sabe suyo. Y en *«sin entregar»*: lo que se cambia aquí llega al Xteink en la próxima sincronización, no antes. La consola nunca finge que algo ya ha pasado.
 

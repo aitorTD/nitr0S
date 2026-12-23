@@ -89,9 +89,22 @@ type Fallada struct {
 
 type Resumen struct {
 	Todo, Semana Cuenta
+	Dias         [NDias]Cuenta // el último es hoy
 	Bancos       []PorBanco
 	Sesiones     []Sesion  // de la última a la primera
 	Falladas     []Fallada // de la que más se falla a la que menos
+}
+
+// NDias son los días que se cuentan de uno en uno.
+const NDias = 30
+
+// haceDias cuenta por el calendario: lo de anoche es de ayer aunque hayan pasado dos horas.
+func haceDias(ahora, t time.Time) int {
+	d := func(t time.Time) time.Time {
+		t = t.Local()
+		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	}
+	return int(d(ahora).Sub(d(t)).Hours() / 24)
 }
 
 type pregunta struct{ enunciado, correcta string }
@@ -125,6 +138,9 @@ func Resumir(db *store.DB, ahora time.Time, tope int) (Resumen, error) {
 		res.Todo.suma(r.Acierto)
 		if !r.Cuando.IsZero() && ahora.Sub(r.Cuando) < 7*24*time.Hour {
 			res.Semana.suma(r.Acierto)
+		}
+		if n := haceDias(ahora, r.Cuando); !r.Cuando.IsZero() && n >= 0 && n < NDias {
+			res.Dias[NDias-1-n].suma(r.Acierto)
 		}
 		b := bancos[r.Banco]
 		if b == nil {

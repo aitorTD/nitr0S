@@ -16,12 +16,6 @@
 {{$d := .}}
 <style>
 /* Redondo, contra la costumbre de la casa: imita al calendario del iPhone, como en el aparato. */
-.pasa { display: flex; align-items: center; gap: 10px; }
-.pasa .boton { padding: 6px 12px; min-height: 0; }
-.mes header h1 { font-size: 30px; line-height: 1.2; }
-.dos .marco + .marco { margin-top: 20px; }
-.mes h1::first-letter { text-transform: uppercase; }
-.mes h1 span { font-weight: 400; color: var(--tenue); }
 .casillas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 10px 6px; }
 .casillas b { padding: 10px 0 6px; text-align: center; font: 600 13px/1.2 var(--mono); }
 .casillas b.finde, .casillas a.finde { color: var(--tenue); }
@@ -38,20 +32,17 @@
 .redondo { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50% !important;
            background: var(--tinta); color: var(--papel); font-weight: 700; text-transform: uppercase; }
 .a-que-hora { flex: 0 0 auto; font: 500 13.5px/1.35 var(--mono); text-align: right; }
-.de-a { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-input[type=time], input[type=date] { -webkit-appearance: none; appearance: none; font-family: var(--mono); width: 100%; min-width: 0; }
-@media (min-width: 1000px) { .dos { display: grid; grid-template-columns: 3fr 2fr; gap: 0 24px; align-items: start; } }
 </style>
-<div class="dos">
+<div class="titulo">
+  <h1>{{.Mes}} <span>{{.Anyo}}</span></h1>
+  <nav class="pasa" aria-label="Meses">
+    {{if not .EsHoy}}<a class="boton" href="/calendario">Hoy</a>{{end}}
+    <a class="boton" href="/calendario?dia={{.Anterior}}" aria-label="Mes anterior">&lsaquo;</a>
+    <a class="boton" href="/calendario?dia={{.Siguiente}}" aria-label="Mes siguiente">&rsaquo;</a>
+  </nav>
+</div>
+<div class="dos tres">
 <div class="marco mes">
-  <header>
-    <h1>{{.Mes}} <span>{{.Anyo}}</span></h1>
-    <nav class="pasa" aria-label="Meses">
-      {{if not .EsHoy}}<a class="boton" href="/calendario">Hoy</a>{{end}}
-      <a class="boton" href="/calendario?dia={{.Anterior}}" aria-label="Mes anterior">&lsaquo;</a>
-      <a class="boton" href="/calendario?dia={{.Siguiente}}" aria-label="Mes siguiente">&rsaquo;</a>
-    </nav>
-  </header>
   <div class="casillas">
     <b>L</b><b>M</b><b>X</b><b>J</b><b>V</b><b class="finde">S</b><b class="finde">D</b>
     {{range .Dias}}<a href="/calendario?dia={{.F}}" class="{{if .Hoy}}hoy {{end}}{{if .Finde}}finde {{end}}{{if .Fuera}}fuera{{end}}" aria-label="{{.Dice}}"{{if .Elegido}} aria-current="date"{{end}}><u>{{.Num}}</u><i class="n{{.N}}"></i></a>
@@ -59,7 +50,7 @@ input[type=time], input[type=date] { -webkit-appearance: none; appearance: none;
   </div>
 </div>
 
-<div>
+<div class="pila">
 <div class="marco">
   <header><h2 class="frase">{{.Letra}}</h2>{{if .EsHoy}}<span class="dato">Hoy</span>{{end}}</header>
   {{if .Eventos}}
@@ -76,7 +67,7 @@ input[type=time], input[type=date] { -webkit-appearance: none; appearance: none;
         <div class="dentro">
           <form id="e{{.ID}}" method="post" action="/calendario/cambiar">
             <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="vista" value="{{$d.Dia}}">
-            {{template "campos-evento" (evento . .ID $d)}}
+            {{template "campos-evento" (con "E" . "K" .ID "D" $d)}}
           </form>
           <div class="botones">
             <button class="fuerte" type="submit" form="e{{.ID}}">Guardar</button>
@@ -91,15 +82,25 @@ input[type=time], input[type=date] { -webkit-appearance: none; appearance: none;
   {{if .NoLlega}}<p class="paginas tenue">El aparato tiene el calendario hasta el {{.Hasta}}.</p>{{end}}
 </div>
 
-<details class="marco"{{if not .Eventos}} open{{end}}>
-  <summary><h2>Añadir evento</h2></summary>
+<section class="marco" id="nuevo">
+  <header><h2>Añadir evento</h2></header>
   <form class="dentro" method="post" action="/calendario/crear">
-    {{template "campos-evento" (evento .Nuevo "n" .)}}
+    {{template "campos-evento" (con "E" .Nuevo "K" "n" "D" .)}}
     <p class="nota">Sin hora, dura todo el día.</p>
     <button class="fuerte" type="submit">Añadir</button>
   </form>
-</details>
+</section>
 </div>
+{{if .Proximos}}
+<section class="marco">
+  <header><h2>Lo que viene después</h2></header>
+  <ul class="filas">{{range .Proximos}}
+    <li><a class="fila fija enlazada" href="/calendario?dia={{.Dia}}"><span class="redondo" aria-hidden="true">{{inicial .Titulo}}</span>
+      <span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta frase">{{.EnLetra}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span>
+      <span class="a-que-hora">{{.Cuando}}</span></a></li>{{end}}
+  </ul>
+</section>
+{{end}}
 </div>
 <script>
 // Al mover el comienzo, el final va detrás lo mismo que estaba; y la hora de fin, una hora después.

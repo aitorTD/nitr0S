@@ -40,6 +40,9 @@ type Pregunta struct {
 	Correcta   *int     `json:"correcta"`
 }
 
+// Es dice si esa opción es la correcta.
+func (p Pregunta) Es(i int) bool { return p.Correcta != nil && *p.Correcta == i }
+
 type Banco struct {
 	BankID    uint32     `json:"bank_id"`
 	Nombre    string     `json:"nombre"`

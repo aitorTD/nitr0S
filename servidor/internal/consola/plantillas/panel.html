@@ -1,92 +1,81 @@
 {{template "cabeza" .}}
-<h1 class="oculto">Inicio</h1>
-<div class="rejilla">
-  <div class="columna">
-    <section class="marco">
-      <header><h2>El aparato</h2></header>
-      <div class="dentro">
-        {{if .Aparato.Visto}}
-        <p class="grande">{{if .Faltan}}{{cuenta .Faltan "cambio" "cambios"}} por entregar{{else}}Todo entregado{{end}}</p>
-        <p class="nota">Se sincronizó {{hace .Aparato.Visto}}.{{if .Faltan}} Lo recibirá la próxima vez:
-          {{range $i, $c := .Clases}}{{if $i}}, {{end}}{{cuenta $c.N $c.Uno $c.Varios}}{{end}}.{{end}}</p>
-        {{else}}
-        <p class="grande">Aún no se ha conectado</p>
-        <p class="nota">Cuando sincronice por primera vez se verá aquí.{{if .Faltan}} Le esperan {{cuenta .Faltan "cambio" "cambios"}}.{{end}}</p>
-        {{end}}
-        <dl class="pares" style="margin-top:14px">
-          {{with .Bateria}}<div><dt>Batería</dt><dd><a href="/bateria">{{.Pct}}%</a> <span class="nota">{{if .Cable}}con cable, {{end}}{{hace .Cuando.Unix}}</span></dd></div>{{end}}
-          <div><dt>Noticias sin leer</dt><dd><a href="/noticias">{{.SinLeer}} de {{.Noticias}}</a></dd></div>
-          {{with .Tests}}<div><dt>Tests, últimos 7 días</dt><dd><a href="/resultados">{{if .Semana.Total}}{{.Semana.Total}} · {{.Semana.Nota}}% bien{{else}}Ninguno{{end}}</a></dd></div>{{end}}
-        </dl>
-      </div>
-    </section>
+{{$d := .}}
+<div class="titulo">
+  <div>
+    <h1>{{.Letra}}</h1>
+    <p>{{if .Aparato.Visto}}{{if .Faltan}}{{cuenta .Faltan "cambio" "cambios"}} por entregar al aparato:
+      {{range $i, $c := .Clases}}{{if $i}}, {{end}}{{cuenta $c.N $c.Uno $c.Varios}}{{end}}.{{else}}El aparato lo tiene todo.{{end}}{{else}}Cuando el aparato sincronice por primera vez se verá aquí.{{end}}</p>
+  </div>
+  <a class="clima" id="clima" href="/clima" hidden><svg class="ico" aria-hidden="true"><use href="#i-cielo2"/></svg><b></b><span></span></a>
+</div>
+
+<div class="cifras">
+  <a href="/ajustes"{{if .Faltan}} class="llena"{{end}}>{{if .Aparato.Visto}}<b>{{if .Faltan}}{{.Faltan}} por entregar{{else}}Todo entregado{{end}}</b><span>Se sincronizó {{hace .Aparato.Visto}}</span>
+    {{- else}}<b>Aún no se ha conectado</b><span>{{if .Faltan}}{{cuenta .Faltan "cambio" "cambios"}} por entregar{{else}}El aparato{{end}}</span>{{end}}</a>
+  <a href="/bateria">{{with .Bateria}}<b>{{.Pct}}%</b><span>{{if .Cable}}Cargando{{else if $d.Quedan}}Batería, para {{printf "%.0f" $d.Quedan}} días{{else}}Batería, {{hace .Cuando.Unix}}{{end}}</span>{{else}}<b>—</b><span>Batería, sin medidas</span>{{end}}</a>
+  <a href="/noticias"><b>{{.SinLeer}}</b><span>{{if eq .SinLeer 1}}Noticia sin leer{{else}}Noticias sin leer{{end}}</span></a>
+  <a href="/resultados">{{with .Tests}}{{if .Semana.Total}}<b>{{.Semana.Nota}}% bien</b><span>{{cuenta .Semana.Total "pregunta" "preguntas"}} en 7 días</span>{{else}}<b>0</b><span>Preguntas en 7 días</span>{{end}}{{end}}</a>
+</div>
+
+<div class="dos tres">
+  <section class="marco">
+    <header><h2>{{if .EsHoy}}Lo que queda de hoy{{else}}Mañana{{end}}</h2>{{if .Tira}}<span class="dato">{{cuenta (len .Tira) "cosa" "cosas"}}</span>{{end}}</header>
+    {{if .Tira}}
+    <ul class="dia">{{range .Tira}}
+      <li class="{{.Clase}} {{.Estado}}">
+        <div class="cuando-es">{{.De}}{{if .A}}<span>{{.A}}</span>{{end}}</div>
+        <div class="hilo">{{if .Clave}}{{template "marcar" (con "Ruta" "/recordatorios" "Clave" .Clave "Texto" .Titulo "A" $d.Inicio)}}{{end}}</div>
+        {{if .Ruta}}<a class="que" href="{{.Ruta}}">{{else}}<div class="que">{{end}}
+          <span class="nombre">{{.Titulo}}</span>{{if or .Meta .Estado}}<span class="meta">{{if .Estado}}<b>Ahora</b>{{if .Meta}} · {{end}}{{end}}{{.Meta}}</span>{{end}}
+        {{if .Ruta}}</a>{{else}}</div>{{end}}
+      </li>{{end}}
+    </ul>
+    {{else}}<p class="vacio">No hay nada para hoy ni para mañana.</p>{{end}}
+    <div class="paginas"><a class="boton" href="/calendario#nuevo">Añadir evento</a><a class="boton" href="/horario">Ver el horario</a></div>
+  </section>
 
     <section class="marco">
       <header><h2>Compra</h2><span class="dato">{{cuenta .NCompra "pendiente" "pendientes"}}</span></header>
+      <form class="anadir" method="post" action="/listas/crear">
+        <input type="hidden" name="a" value="{{.Inicio}}">
+        <input id="nueva-compra" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done" placeholder="Qué hay que comprar" aria-label="Qué hay que comprar">
+        <button class="fuerte" type="submit">Añadir</button>
+      </form>
       {{if .Compra}}<ul class="filas">{{range .Compra}}
-        <li><div class="fila fija"><span class="nombre">{{.Texto}}</span></div></li>{{end}}
+        <li>{{template "marcar" (con "Ruta" "/listas" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
+          <div class="fila fija"><span class="nombre">{{.Texto}}</span></div></li>{{end}}
       </ul>{{else}}<p class="vacio">No queda nada por comprar.</p>{{end}}
-      <a class="ir" href="/listas">Abrir la lista</a>
-    </section>
-  </div>
-
-  <div class="columna">
-    {{if .Eventos}}
-    <section class="marco">
-      <header><h2>Hoy en el calendario</h2><span class="dato">{{cuenta (len .Eventos) "evento" "eventos"}}</span></header>
-      <ul class="filas">{{range .Eventos}}
-        <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta">{{.Cuando}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span></div></li>{{end}}
-      </ul>
-      <a class="ir" href="/calendario">Abrir el calendario</a>
-    </section>
-    {{end}}
-
-    <section class="marco">
-      <header><h2>Lo que queda de hoy</h2><span class="dato">{{cuenta .NHorario "cosa" "cosas"}}</span></header>
-      {{if .Horario}}<ul class="filas">{{range .Horario}}
-        <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta">{{if eq .Cuando "ahora"}}<b>Ahora</b> · {{end}}{{.De}}-{{.A}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span></div></li>{{end}}
-      </ul>{{else}}<p class="vacio">Nada más por hoy.</p>{{end}}
-      <a class="ir" href="/horario">Abrir el horario</a>
+      <a class="ir" href="/listas">{{if gt .MasCompra 0}}Ver {{cuenta .MasCompra "artículo" "artículos"}} más{{else}}Abrir la lista{{end}}</a>
     </section>
 
     <section class="marco">
       <header><h2>Recordatorios</h2><span class="dato">{{cuenta .NRecordatorios "pendiente" "pendientes"}}</span></header>
+      <form class="anadir en-dos" method="post" action="/recordatorios/crear">
+        <input type="hidden" name="a" value="{{.Inicio}}">
+        <input id="nuevo-recordatorio" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done" placeholder="Qué hay que recordar" aria-label="Qué hay que recordar">
+        <input type="datetime-local" name="cuando" aria-label="Cuándo (opcional)">
+        <button class="fuerte" type="submit">Añadir</button>
+      </form>
       {{if .Recordatorios}}<ul class="filas">{{range .Recordatorios}}
-        <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Texto}}</span>{{if .Hora}}<span class="meta">{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}</span>{{end}}</span></div></li>{{end}}
-      </ul>{{else}}<p class="vacio">No hay nada pendiente.</p>{{end}}
-      <a class="ir" href="/recordatorios">Abrir los recordatorios</a>
+        <li>{{template "marcar" (con "Ruta" "/recordatorios" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
+          <div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Texto}}</span>{{if .Hora}}<span class="meta">{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{if .Cada}} · {{.Cada}}{{end}}</span>{{end}}</span></div></li>{{end}}
+      </ul>{{else}}<p class="vacio">{{if .NRecordatorios}}Todos son de hoy.{{else}}No hay nada pendiente.{{end}}</p>{{end}}
+      <a class="ir" href="/recordatorios">{{if gt .MasRecordatorios 0}}Ver {{cuenta .MasRecordatorios "recordatorio" "recordatorios"}} más{{else}}Abrir los recordatorios{{end}}</a>
     </section>
-
-    <section class="marco" id="clima" hidden>
-      <header><h2>Tiempo en Granada</h2><span class="dato" id="clima-edad"></span></header>
-      <div class="dentro" style="display:flex;align-items:center;gap:14px">
-        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=""/></svg>
-        <span class="grande" style="margin:0" id="clima-grados"></span>
-        <span class="tenue" id="clima-cond"></span>
-      </div>
-    </section>
-  </div>
 </div>
 
 <script>
-// El tiempo sale del mismo sitio que el del aparato. Si no hay, la tarjeta no se enseña.
+// Se pide aparte: si la Pi no lo tiene a mano tiene que bajarlo, y el inicio no espera.
 (function () {
-  var ICONOS = {
-    nube: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z',
-    lluvia: 'M17.5 15H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9ZM8 18l-1 3M12 18l-1 3M16 18l-1 3',
-    sol: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6 6.4 6.4M17.6 17.6l1.8 1.8M4.6 19.4 6.4 17.6M17.6 6.4l1.8-1.8'
-  };
-  var pon = function (id, t) { document.getElementById(id).textContent = t; };
+  var a = document.getElementById('clima');
   fetch('/tiempo', { cache: 'no-store' }).then(function (r) {
     return r.ok ? r.json() : Promise.reject();
   }).then(function (c) {
-    var h = Math.floor((Date.now() / 1000 - c.medido_en) / 3600), t = document.getElementById('clima');
-    t.querySelector('path').setAttribute('d', ICONOS[c.icono] || ICONOS.nube);
-    pon('clima-grados', c.grados + '°C');
-    pon('clima-cond', c.condicion + (typeof c.humedad === 'number' ? ', humedad ' + c.humedad + '%' : ''));
-    pon('clima-edad', h < 2 ? '' : h < 48 ? 'hace ' + h + ' h' : 'hace ' + Math.floor(h / 24) + ' días');
-    t.hidden = false;
+    var h = Math.floor((Date.now() / 1000 - c.medido_en) / 3600);
+    a.querySelector('use').setAttribute('href', '#i-cielo' + Math.min(c.cielo, 8));
+    a.querySelector('b').textContent = c.grados + '°';
+    a.querySelector('span').textContent = c.nombre + (h < 3 ? '' : h < 48 ? ', hace ' + h + ' h' : ', hace ' + Math.floor(h / 24) + ' días');
+    a.hidden = false;
   }).catch(function () {});
 })();
 </script>

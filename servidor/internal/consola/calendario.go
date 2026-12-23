@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"time"
 
@@ -56,6 +57,23 @@ func vistos(es []calendario.Evento, f calendario.Fecha) []eventoVisto {
 	return out
 }
 
+// proximos son los que vienen después de ese día, por orden.
+func proximos(es []calendario.Evento, f calendario.Fecha, tope int) []eventoVisto {
+	var out []eventoVisto
+	for _, e := range es {
+		if e.Dia > f {
+			out = append(out, eventoVisto{e, e.EnDia(e.Dia)})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		return a.Dia < b.Dia || a.Dia == b.Dia && a.Inicio < b.Inicio
+	})
+	return out[:min(len(out), tope)]
+}
+
+func (e eventoVisto) EnLetra() string { return semana[e.Dia.Time().Weekday()] + " " + diaCorto(e.Dia) }
+
 func (c *Consola) verCalendario(w http.ResponseWriter, r *http.Request) {
 	es, err := c.calendario.Leer()
 	if err != nil {
@@ -88,8 +106,8 @@ func (c *Consola) verCalendario(w http.ResponseWriter, r *http.Request) {
 	}
 	c.render(w, r, "calendario.html", map[string]any{
 		"Dias": dias, "Mes": mesesLargos[m-1], "Anyo": a, "Dia": f, "EsHoy": f == hoy, "Letra": enLetra(f),
-		"Nuevo":   eventoVisto{Evento: calendario.Evento{Dia: f, Hasta: f, Inicio: calendario.SinHora, Fin: calendario.SinHora}},
-		"Eventos": vistos(es, f), "Anterior": mover(-1), "Siguiente": mover(1),
+		"Nuevo":    eventoVisto{Evento: calendario.Evento{Dia: f, Hasta: f, Inicio: calendario.SinHora, Fin: calendario.SinHora}},
+		"Proximos": proximos(es, max(f, hoy), 6), "Eventos": vistos(es, f), "Anterior": mover(-1), "Siguiente": mover(1),
 		"NoLlega": f > hasta, "Hasta": diaCorto(hasta) + " de " + strconv.Itoa(hasta.Time().Year()),
 		"MaxTitulo": calendario.MaxTitulo, "MaxLugar": calendario.MaxLugar,
 	})

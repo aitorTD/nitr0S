@@ -11,62 +11,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/aitorTD/nitr0S/servidor/internal/bateria"
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
-	"github.com/aitorTD/nitr0S/servidor/internal/repasos"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 )
-
-// --- Inicio ------------------------------------------------------------------
-
-func primeras(fs []fila, n int) []fila { return fs[:min(n, len(fs))] }
-
-func (c *Consola) panel(w http.ResponseWriter, r *http.Request) {
-	set, _, err := c.estado()
-	if err != nil {
-		c.fallo(w, err)
-		return
-	}
-	ap := c.aparato()
-	faltan, clases := porEntregar(set, ap.Acked)
-	com := vista(c.filas(set, compra, ap.Acked), verPendientes)
-	rec := vista(c.filas(set, tareas, ap.Acked), verPendientes)
-	datos := map[string]any{
-		"Faltan": faltan, "Clases": clases,
-		"Compra": primeras(com, 5), "NCompra": len(com),
-		"Recordatorios": primeras(rec, 5), "NRecordatorios": len(rec),
-	}
-	if ns, err := c.noticias.Lista(); err == nil {
-		sin := 0
-		for _, n := range ns {
-			if !n.Leida {
-				sin++
-			}
-		}
-		datos["Noticias"], datos["SinLeer"] = len(ns), sin
-	}
-	if h, err := c.horario.Leer(); err == nil {
-		// Lo que queda de hoy.
-		quedan := c.cosasDe(h, c.horario.Hoy())
-		for len(quedan) > 0 && quedan[0].Cuando == "pasado" {
-			quedan = quedan[1:]
-		}
-		datos["Horario"], datos["NHorario"] = quedan[:min(len(quedan), 5)], len(quedan)
-	}
-	if es, err := c.calendario.Leer(); err == nil {
-		datos["Eventos"] = vistos(es, c.calendario.Hoy())
-	}
-	if res, err := repasos.Resumir(c.db, c.cfg.Now(), 0); err == nil {
-		datos["Tests"] = res
-	}
-	if b, err := bateria.Resumir(c.db, ap.ID, c.cfg.Now().AddDate(0, 0, -diasGrafica)); err == nil && len(b.Muestras) > 0 {
-		u := b.Ultima()
-		datos["Bateria"] = &u
-	}
-	c.render(w, r, "panel.html", datos)
-}
 
 // --- Ajustes -----------------------------------------------------------------
 

@@ -11,6 +11,17 @@ import (
 func TestLasLetrasSeSirvenSinSesion(t *testing.T) {
 	f := nuevo(t)
 	_, h := f.get("/login")
+	hoja := regexp.MustCompile(`/estatico/consola\.(css|js)\?v=[a-z0-9]+`).FindAllString(h, -1)
+	if len(hoja) != 2 {
+		t.Fatalf("la página pide %v", hoja)
+	}
+	if resp, js := f.get(hoja[1]); !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/javascript") || !strings.Contains(js, "fetch(") {
+		t.Errorf("el guion no llega: %d", resp.StatusCode)
+	}
+	resp, h := f.get(hoja[0])
+	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/css") {
+		t.Errorf("la hoja no llega: %d", resp.StatusCode)
+	}
 	pide := regexp.MustCompile(`/letra/[A-Za-z]+\.woff2`).FindAllString(h, -1)
 	if len(pide) != 4 {
 		t.Fatalf("la página pide %v", pide)
@@ -22,7 +33,7 @@ func TestLasLetrasSeSirvenSinSesion(t *testing.T) {
 			t.Errorf("%s: %d, %q", ruta, resp.StatusCode, resp.Header.Get("Content-Type"))
 		}
 	}
-	for _, ruta := range []string{"/letra/nada.woff2", "/letra/..%2Fletra.go", "/letra/"} {
+	for _, ruta := range []string{"/letra/nada.woff2", "/letra/..%2Fletra.go", "/letra/", "/estatico/", "/estatico/letra.go"} {
 		if resp, _ := f.get(ruta); resp.StatusCode != http.StatusNotFound {
 			t.Errorf("%s da %d", ruta, resp.StatusCode)
 		}

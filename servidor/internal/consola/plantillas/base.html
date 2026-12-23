@@ -1,3 +1,5 @@
+{{define "ico"}}<svg class="ico" aria-hidden="true"><use href="#i-{{.}}"/></svg>{{end}}
+
 {{define "cabeza"}}<!doctype html>
 <html lang="es">
 <head>
@@ -20,315 +22,64 @@
   d.classList.add('js');
 })();
 </script>
-<style>
-/* La consola: papel y tinta, ángulos rectos, bordes de 2 px y sombra dura, el mismo idioma
-   que el aparato. Las letras las sirve la propia Pi en /letra/, sin sesión porque la
-   entrada también las usa, y de ningún CDN. */
-@font-face { font-family: 'Geist Pixel'; src: url(/letra/GeistPixel.woff2) format('woff2');
-             font-display: swap; }
-@font-face { font-family: Geist; src: url(/letra/Geist.woff2) format('woff2');
-             font-weight: 400 700; font-display: swap; }
-@font-face { font-family: 'Space Grotesk'; src: url(/letra/SpaceGrotesk.woff2) format('woff2');
-             font-weight: 500 700; font-display: swap; }
-@font-face { font-family: 'JetBrains Mono'; src: url(/letra/JetBrainsMono.woff2) format('woff2');
-             font-weight: 400 700; font-display: swap; }
-
-/* Dos temas, UNA definición: lo que cambia es de qué lado está la tinta. */
-:root[data-tema=claro] {
-  color-scheme: light;
-  --papel: #f9f9f7; --base: #fff; --pozo: #ededeb; --raya: #dcdcd8;
-  --tinta: #000; --tenue: #5f5e5a; --sombra-col: #000;
-}
-:root[data-tema=oscuro] {
-  color-scheme: dark;
-  --papel: #0b0b0a; --base: #000; --pozo: #1b1c1a; --raya: #32332f;
-  --tinta: #f1f1ef; --tenue: #9a9994; --sombra-col: #f1f1ef;
-}
-:root {
-  --sombra: 3px 3px 0 var(--sombra-col);
-  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --titulo: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --letra: Geist, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --logo: 'Geist Pixel', var(--mono);
-  --margen: 20px;
-}
-* { box-sizing: border-box; border-radius: 0 !important; }
-html { -webkit-text-size-adjust: 100%; }
-/* Una columna del alto de la pantalla: lo de en medio crece y el pie se queda abajo. */
-body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
-       background: var(--papel); color: var(--tinta); font: 400 15px/1.45 var(--letra);
-       -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
-main { flex: 1 0 auto; width: 100%; max-width: 1120px; margin: 0 auto; padding: 24px var(--margen) 32px; }
-a { color: inherit; text-underline-offset: 3px; }
-p { margin: 0 0 12px; }
-form { margin: 0; }
-[hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
-button, summary, a, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-
-/* `.et` es la etiqueta de máquina; `.lit`, lo que no se puede pasar a mayúsculas. */
-.et { font-family: var(--letra); font-size: 11px; font-weight: 600; letter-spacing: .07em;
-      text-transform: uppercase; }
-.lit { text-transform: none; font-family: var(--mono); letter-spacing: 0; }
-.tenue { color: var(--tenue); }
-.nota { color: var(--tenue); font-size: 13px; }
-.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* --- Cabecera ------------------------------------------------------------- */
-.barra { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px;
-         padding: 9px var(--margen); border-bottom: 3px solid var(--tinta); background: var(--base); }
-.logo { white-space: nowrap; flex: none; font-family: var(--logo); font-size: 22px; line-height: 1; text-decoration: none; }
-.logo b { display: inline-block; background: var(--tinta); color: var(--papel); padding: 0 3px;
-          margin-left: 1px; font-weight: inherit; }
-.plegable { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; }
-.barra nav { display: flex; gap: 2px; margin-right: auto; }
-.barra nav a { padding: 7px 9px; text-decoration: none; font-family: var(--titulo); font-size: 14px;
-               font-weight: 600; border: 2px solid transparent; white-space: nowrap; }
-.barra nav a:hover { border-color: var(--tinta); }
-.barra nav a[aria-current=page] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
-.barra nav .n { display: inline-block; min-width: 18px; padding: 0 4px; margin-left: 5px; text-align: center;
-                font: 700 11px/18px var(--mono); background: var(--tinta); color: var(--papel); }
-.barra nav a[aria-current=page] .n { background: var(--papel); color: var(--tinta); }
-.sinc { font-size: 13px; color: var(--tenue); text-decoration: none; white-space: nowrap; }
-.sinc b { color: var(--tinta); font-weight: 600; }
-.mandos { display: flex; gap: 8px; }
-.barra button { padding: 6px 10px; }
-#abrir { display: none; margin-left: auto; }
-
-/* --- Marcos --------------------------------------------------------------- */
-.rejilla { display: grid; gap: 20px; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.rejilla > * { min-width: 0; }
-.columna { display: grid; gap: 20px; min-width: 0; }
-.marco { scroll-margin-top: 80px; border: 2px solid var(--tinta); box-shadow: var(--sombra); background: var(--base); min-width: 0; }
-main > .marco + .marco { margin-top: 20px; }
-.marco > header, details.marco > summary {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap;
-  padding: 9px 14px; }
-.marco > header, details.marco[open] > summary { border-bottom: 2px solid var(--tinta); }
-.marco > header h2, .marco > header h1, details.marco > summary h2 {
-  margin: 0; font-family: var(--titulo); font-size: 16px; font-weight: 700; line-height: 1.3; }
-.marco > header .dato { font-size: 13px; color: var(--tenue); }
-.dentro { padding: 14px; }
-.dentro > :last-child { margin-bottom: 0; }
-.vacio { padding: 26px 14px; text-align: center; color: var(--tenue); margin: 0; }
-.grande { font-family: var(--titulo); font-size: 30px; font-weight: 700; line-height: 1.15;
-          letter-spacing: -.01em; margin: 0 0 4px; }
-
-dl.pares { margin: 0; }
-dl.pares > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
-                 padding: 9px 0; border-bottom: 1px solid var(--raya); }
-dl.pares > div:first-child { padding-top: 0; }
-dl.pares > div:last-child { border-bottom: 0; padding-bottom: 0; }
-dl.pares dt { color: var(--tenue); font-size: 14px; }
-dl.pares dd { margin: 0; font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
-dl.pares dd.lit { font-size: 13px; }
-
-/* --- Campos y botones ----------------------------------------------------- */
-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
-input, select, textarea { width: 100%; min-width: 0; min-height: 42px; padding: 8px 11px; margin: 0;
-  background: var(--base); color: var(--tinta); border: 2px solid var(--tinta);
-  font: 400 15px/1.4 var(--letra); }
-textarea { resize: vertical; display: block; }
-textarea.codigo { font: 400 13px/1.45 var(--mono); }
-::placeholder { color: var(--tenue); opacity: 1; }
-select, input[type=datetime-local] { -webkit-appearance: none; appearance: none; }
-select { padding-right: 34px; text-overflow: ellipsis;
-  background-image: linear-gradient(45deg, transparent 50%, var(--tinta) 50%),
-                    linear-gradient(135deg, var(--tinta) 50%, transparent 50%);
-  background-position: right 17px center, right 11px center; background-size: 6px 6px;
-  background-repeat: no-repeat; }
-input[type=datetime-local] { font-family: var(--mono); font-size: 14px; }
-input[type=file] { padding: 7px; font-size: 13px; border-style: dashed; }
-.campo { margin-bottom: 14px; }
-.campo .nota { margin: 6px 0 0; }
-
-button, .boton { display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  font: 600 14px/1.2 var(--letra); padding: 10px 14px; cursor: pointer; background: var(--base);
-  color: var(--tinta); border: 2px solid var(--tinta); text-decoration: none; white-space: nowrap; }
-button:hover, .boton:hover { background: var(--pozo); }
-button:active, .boton:active { transform: translate(1px, 1px); }
-button.fuerte { background: var(--tinta); color: var(--papel); }
-button.fuerte:hover { opacity: .85; }
-button.ancho { width: 100%; padding: 13px; }
-.botones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.botones .derecha { margin-left: auto; }
-
-/* --- Avisos --------------------------------------------------------------- */
-.aviso { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px;
-         border: 2px solid var(--tinta); padding: 10px 14px; margin: 0 0 20px; background: var(--base); }
-.aviso p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.aviso button { padding: 6px 12px; }
-.aviso.malo { display: block; background: var(--tinta); color: var(--papel); }
-.aviso ul { margin: 7px 0 0; padding-left: 20px; }
-.token { font-family: var(--mono); font-size: 14px; word-break: break-all; user-select: all;
-         -webkit-user-select: all; border: 2px dashed var(--tinta); padding: 10px 12px; margin: 0 0 10px; }
-
-/* --- Listas ---------------------------------------------------------------- */
-/* Cada cosa es una fila que se despliega para corregirla. La casilla y la fila miden lo
-   que un dedo, y borrar queda dentro, donde no se toca sin querer. */
-ul.filas { list-style: none; margin: 0; padding: 0; }
-ul.filas > li { display: flex; align-items: flex-start; border-bottom: 1px solid var(--raya); }
-ul.filas > li:last-child { border-bottom: 0; }
-ul.filas > li.mira { box-shadow: inset 4px 0 0 var(--tinta); }
-.fila { flex: 1 1 auto; min-width: 0; }
-.fila > summary, .fija { display: flex; align-items: center; gap: 4px 12px; min-height: 50px;
-                         padding: 8px 14px; }
-.casilla + .fila > summary, form + .fila > summary { padding-left: 2px; }
-.nombre { display: block; font-weight: 500; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
-.meta { display: block; margin-top: 2px; font-size: 13px; color: var(--tenue); }
-.meta b { color: var(--tinta); font-weight: 600; }
-.cuerpo { flex: 1 1 auto; min-width: 0; }
-.fila .dentro { padding: 4px 14px 16px 2px; }
-ul.filas > li > .fila:first-child .dentro { padding-left: 14px; }
-button.casilla { width: 50px; height: 50px; padding: 0; border: 0; background: none; }
-button.casilla i { width: 22px; height: 22px; border: 2px solid var(--tinta); background: var(--base);
-                   font: 700 15px/18px var(--mono); text-align: center; }
-button.casilla:hover i { background: var(--pozo); }
-.hecho button.casilla i { background: var(--tinta); color: var(--papel); }
-.frase::first-letter { text-transform: uppercase; }
-.hecho .nombre, .ido .nombre { color: var(--tenue); text-decoration: line-through; }
-
-details > summary { cursor: pointer; list-style: none; }
-details > summary::-webkit-details-marker { display: none; }
-details.fila > summary::after, details.marco > summary::after {
-  content: ''; flex: 0 0 auto; width: 8px; height: 8px; margin: 0 4px 3px auto; align-self: center;
-  border: solid var(--tenue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-details[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
-details.fila > summary:hover .nombre, details.marco > summary:hover h2 { text-decoration: underline; text-underline-offset: 3px; }
-.hecho details.fila > summary:hover .nombre { text-decoration: line-through; }
-summary:focus-visible { outline-offset: -2px; }
-
-.anadir { display: flex; gap: 10px; padding: 14px; border-bottom: 2px solid var(--tinta); }
-.anadir input[name=texto], .anadir input[name=nombre] { flex: 1 1 auto; }
-.anadir .cuando { flex: 0 0 auto; min-width: 0; }
-.anadir .cuando label { display: none; }
-.cuando input { width: auto; min-width: 220px; }
-.anadir .repite { flex: 0 0 160px; }
-
-.pestanas { display: flex; border-bottom: 2px solid var(--tinta); overflow-x: auto; }
-.pestanas a { flex: 1 1 0; padding: 11px 8px; text-align: center; text-decoration: none; font-size: 14px;
-              font-weight: 600; white-space: nowrap; border-right: 2px solid var(--tinta); }
-.pestanas a:last-child { border-right: 0; }
-.pestanas a:hover { background: var(--pozo); }
-.pestanas a[aria-current] { background: var(--tinta); color: var(--papel); }
-.pestanas span { font-family: var(--mono); font-weight: 400; margin-left: 4px; }
-
-.paginas { display: flex; align-items: center; justify-content: space-between; gap: 10px;
-           padding: 10px 14px; border-top: 2px solid var(--tinta); font-size: 13px; }
-.paginas .inerte { visibility: hidden; }
-.ir { display: block; padding: 12px 14px; border-top: 2px solid var(--tinta); font-weight: 600; font-size: 14px;
-      text-decoration: none; }
-.ir:hover { background: var(--pozo); }
-.ir::after { content: ' \203a'; }
-
-/* --- Tablas: en el móvil, cada fila es una ficha ---------------------------- */
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th { font-size: 12px; font-weight: 600; text-align: left; padding: 8px 14px; color: var(--tenue);
-     border-bottom: 1px solid var(--tinta); }
-td { padding: 10px 14px; border-bottom: 1px solid var(--raya); vertical-align: top; overflow-wrap: anywhere; }
-tr:last-child td { border-bottom: 0; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-pre { overflow-x: auto; font: 400 12px/1.5 var(--mono); padding: 12px; background: var(--pozo); margin: 0 0 12px; }
-code { font-family: var(--mono); font-size: .92em; }
-
-.pie-pagina { padding: 14px var(--margen); border-top: 3px solid var(--tinta); background: var(--base);
-              display: flex; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap;
-              font-size: 12px; color: var(--tenue); }
-.pie-pagina .logo { font-size: 14px; color: var(--tinta); }
-
-/* --- Entrada --------------------------------------------------------------- */
-body.entrar main { flex: 0 1 auto; max-width: 420px; margin: auto; }
-.portada { text-align: center; margin: 0 0 28px; font-size: 44px; font-weight: 400; }
-.portada .logo { font-size: 44px; }
-.portada .logo b { padding: 0 6px; }
-
-@media (max-width: 1360px) { .barra nav a { padding: 7px 6px; font-size: 13.5px; } }
-
-/* --- Pantallas estrechas ---------------------------------------------------- */
-@media (max-width: 1299px) {
-  .js #abrir { display: inline-flex; }
-  .js .plegable { display: none; }
-  .js .barra.abierta .plegable { display: block; position: absolute; left: 0; right: 0; top: 100%;
-    background: var(--base); border-bottom: 3px solid var(--tinta); padding: 12px var(--margen) 16px;
-    max-height: calc(100dvh - 60px); overflow-y: auto; }
-  .barra { flex-wrap: wrap; }
-  .js .barra { flex-wrap: nowrap; }
-  .barra nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 12px; }
-  .barra nav a { padding: 12px; border-color: var(--tinta); font-size: 15px; }
-  .plegable { flex-wrap: wrap; }
-  .mandos > *, .mandos button { flex: 1 1 0; width: 100%; }
-  .mandos button { padding: 11px; }
-  .barra > .sinc { margin-left: auto; }
-  .js #abrir { margin-left: 0; }
-}
-.plegable .sinc { display: none; }
-@media (max-width: 760px) {
-  :root { --margen: 14px; }
-  main { padding-top: 14px; padding-bottom: 24px; }
-  .rejilla { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .columna { gap: 16px; }
-  main > .marco + .marco { margin-top: 16px; }
-  .aviso { margin-bottom: 14px; }
-  .anadir { flex-wrap: wrap; align-items: flex-end; }
-  .anadir .cuando label { display: block; }
-  .anadir input[name=texto], .anadir input[name=nombre] { flex: 1 1 150px; }
-  .anadir.con-hora input[name=texto] { flex-basis: 100%; }
-  .cuando input { width: 100%; }
-  .anadir .cuando { flex: 1 1 0; }
-  .anadir.con-hora .cuando:not(.repite) { flex-basis: 100%; }
-  .anadir .cuando input { min-width: 0; }
-  thead { display: none; }
-  table, tbody, tr, td { display: block; }
-  tr { padding: 10px 14px; border-bottom: 1px solid var(--raya); }
-  tr:last-child { border-bottom: 0; }
-  td, td.num { display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; border: 0;
-               text-align: right; white-space: normal; }
-  td::before { content: attr(data-t); color: var(--tenue); text-align: left; flex: 0 0 auto; }
-  td.titular { display: block; text-align: left; font-weight: 600; font-size: 15px; }
-  td.titular::before { content: none; }
-}
-/* Con el dedo. Por debajo de 16 px, el iPhone y el iPad amplían la página al tocar un campo. */
-@media (max-width: 760px), (pointer: coarse) {
-  input, select, textarea, textarea.codigo, input[type=datetime-local], input[type=file] { font-size: 16px; }
-  button, .boton { min-height: 44px; }
-  .barra button { min-height: 40px; }
-}
-@supports (padding: max(0px)) {
-  .barra, .pie-pagina, main { padding-left: max(var(--margen), env(safe-area-inset-left));
-                              padding-right: max(var(--margen), env(safe-area-inset-right)); }
-  .pie-pagina { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
-}
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
-</style>
+<link rel="stylesheet" href="/estatico/consola.css?v={{.Estilo}}">
+<script defer src="/estatico/consola.js?v={{.Estilo}}"></script>
 </head>
 <body{{if .Entrar}} class="entrar"{{end}}>
 {{if not .Entrar}}
-<header class="barra">
+<svg hidden>
+  <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
+  <symbol id="i-calendario" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-horario" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2"/></symbol>
+  <symbol id="i-recordatorios" viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l2 1H4zM10 21h4"/></symbol>
+  <symbol id="i-compra" viewBox="0 0 24 24"><path d="M3 9h18l-2 11H5zM8 9l3-6M16 9l-3-6M9 13v3M15 13v3"/></symbol>
+  <symbol id="i-noticias" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 12h8M8 15h5"/></symbol>
+  <symbol id="i-tiempo" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="i-bancos" viewBox="0 0 24 24"><path d="M12 6v14M12 6H4v13h8zM12 6h8v13h-8z"/></symbol>
+  <symbol id="i-resultados" viewBox="0 0 24 24"><path d="M4 20h16M7 17v-5M12 17V5M17 17V9"/></symbol>
+  <symbol id="i-bateria" viewBox="0 0 24 24"><path d="M3 8h15v8H3zM21 11v2M6.5 11v2M10 11v2"/></symbol>
+  <symbol id="i-conflictos" viewBox="0 0 24 24"><path d="M12 4 21 20H3zM12 10v4M12 17v.1"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 5h4v4h-4zM7 15h4v4H7z"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  {{range $i, $d := cielos}}<symbol id="i-cielo{{$i}}" viewBox="0 0 24 24"><path d="{{$d}}"/></symbol>
+  {{end}}
+</svg>
+<header class="arriba">
   <a class="logo" href="/" aria-label="nitr0S, inicio">nitr0<b>S</b></a>
-  <div class="plegable" id="menu">
-    <nav aria-label="Páginas">
-      {{range .Nav}}<a href="{{.Ruta}}"{{if .Activo}} aria-current="page"{{end}}>{{.Rotulo}}{{if .N}}<span class="n">{{.N}}</span>{{end}}</a>
-      {{end}}
-    </nav>
-    <div class="mandos">
-      <button id="tema" type="button">Tema</button>
-      <form method="post" action="/logout"><button type="submit">Salir</button></form>
-    </div>
-  </div>
-  <a class="sinc" href="/" title="Última sincronización del aparato: {{fecha .Aparato.Visto}}">{{if .Aparato.Visto}}Sinc. <b>{{hace .Aparato.Visto}}</b>{{else}}Sin conectar{{end}}</a>
-  <button id="abrir" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+  <span class="sinc">{{if .Aparato.Visto}}Sincronizado {{hace .Aparato.Visto}}{{else}}Sin conectar{{end}}</span>
 </header>
+<aside class="lado" id="menu">
+  <a class="logo" href="/" aria-label="nitr0S, inicio">nitr0<b>S</b></a>
+  <a class="boton cerrar" href="#">Cerrar</a>
+  <form class="busca" action="/buscar" role="search">
+    {{template "ico" "buscar"}}<input type="search" name="q" placeholder="Buscar" aria-label="Buscar en todo" autocomplete="off" enterkeyhint="search">
+  </form>
+  <nav aria-label="Páginas">
+    {{range .Nav}}{{if .Grupo}}<p>{{.Grupo}}</p>{{end}}<a href="{{.Ruta}}"{{if .Activo}} aria-current="page"{{end}}>{{template "ico" .Icono}}{{.Rotulo}}{{if .N}}<span class="n">{{.N}}</span>{{end}}</a>
+    {{end}}
+  </nav>
+  <div class="mandos">
+    <button id="tema" type="button">Tema</button>
+    <form method="post" action="/logout"><button type="submit">Salir</button></form>
+  </div>
+  <p class="version lit">{{.Version}}</p>
+</aside>
+<nav class="abajo" aria-label="Principales">
+  {{range .Nav}}{{if .Abajo}}<a href="{{.Ruta}}"{{if .Activo}} aria-current="page"{{end}}>{{template "ico" .Icono}}{{.Rotulo}}</a>
+  {{end}}{{end}}<a href="#menu"{{if .EnMas}} aria-current="true"{{end}}>{{template "ico" "mas"}}Más{{if .Choques}}<span class="n">{{.Choques}}</span>{{end}}</a>
+</nav>
 {{end}}
-<main>
+<main tabindex="-1">
 {{with .Aviso}}{{if .Texto}}
-<div class="aviso{{if .Malo}} malo{{end}}" role="{{if .Malo}}alert{{else}}status{{end}}">
+<div class="aviso" role="{{if .Malo}}alert{{else}}status{{end}}"{{if .Malo}} data-malo{{end}}>
   <p>{{.Texto}}</p>
   {{with .Volver}}
   <form method="post" action="{{.Ruta}}">
     <input type="hidden" name="id" value="{{.ID}}">
     {{if .Hecho}}<input type="hidden" name="hecho" value="{{.Hecho}}">{{end}}
     {{if .Cuando}}<input type="hidden" name="cuando" value="{{.Cuando}}">{{end}}
+    {{if .A}}<input type="hidden" name="a" value="{{.A}}">{{end}}
     <button type="submit">Deshacer</button>
   </form>
   {{end}}
@@ -338,39 +89,6 @@ body.entrar main { flex: 0 1 auto; max-width: 420px; margin: auto; }
 
 {{define "pie"}}
 </main>
-{{if not .Entrar}}
-<footer class="pie-pagina">
-  <span><span class="logo">nitr0<b>S</b></span> <span class="lit">{{.Version}}</span></span>
-  <span class="lit">{{.Host}}</span>
-</footer>
-<script>
-(function () {
-  var b = document.getElementById('tema'), m = document.getElementById('abrir'), barra = m.parentNode;
-  var di = function (t) { b.textContent = t === 'oscuro' ? 'Tema claro' : 'Tema oscuro'; };
-  di(tema());
-  b.addEventListener('click', function () {
-    di(tema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro'));
-  });
-  var abre = function (si) {
-    barra.classList.toggle('abierta', si);
-    m.setAttribute('aria-expanded', si);
-    m.textContent = si ? 'Cerrar' : 'Menú';
-  };
-  m.addEventListener('click', function () { abre(!barra.classList.contains('abierta')); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') abre(false); });
-  document.addEventListener('click', function (e) { if (!barra.contains(e.target)) abre(false); });
-  // Un envío por formulario: con mala cobertura se pulsa dos veces.
-  document.addEventListener('submit', function (e) {
-    if (e.defaultPrevented) return;
-    if (e.target.dataset.enviado) e.preventDefault();
-    e.target.dataset.enviado = 1;
-  });
-  addEventListener('pageshow', function () {
-    document.querySelectorAll('form[data-enviado]').forEach(function (f) { delete f.dataset.enviado; });
-  });
-})();
-</script>
-{{end}}
 </body>
 </html>
 {{end}}

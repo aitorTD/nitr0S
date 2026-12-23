@@ -1,7 +1,7 @@
 {{template "cabeza" .}}
-<h1 class="oculto">Ajustes</h1>
+<div class="titulo"><h1>Ajustes</h1></div>
 {{with .Aviso}}{{if .Token}}
-<div class="marco" style="margin-bottom:20px" role="status">
+<div class="marco" style="margin-bottom:22px" role="status">
   <header><h2>Token de «{{.Agente}}»</h2><span class="dato">Se enseña una sola vez</span></header>
   <div class="dentro">
     <p class="token" id="token">{{.Token}}</p>
@@ -20,8 +20,8 @@
 })();
 </script>
 {{end}}{{end}}
-<div class="rejilla">
-  <div class="columna">
+<div class="dos igual">
+  <div class="pila">
     <section class="marco">
       <header><h2>Agentes</h2>{{if .Agentes}}<a class="dato" href="/agentes">Ver qué han escrito</a>{{end}}</header>
       <form class="anadir" method="post" action="/agentes/crear">
@@ -49,7 +49,7 @@
     </section>
   </div>
 
-  <div class="columna">
+  <div class="pila">
     <section class="marco">
       <header><h2>Aparato</h2></header>
       <div class="dentro">

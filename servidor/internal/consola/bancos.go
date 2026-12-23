@@ -1,7 +1,6 @@
 package consola
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -22,7 +21,7 @@ func rotuloCategoria(clave string) string {
 }
 
 func (c *Consola) bancosForm(w http.ResponseWriter, r *http.Request) {
-	datos := map[string]any{"Publicados": c.publicados(), "Categorias": bancos.Categorias}
+	datos := map[string]any{"Publicados": c.publicados()}
 	// Corregir uno es volver a publicarlo: se trae su JSON al formulario.
 	if h := r.URL.Query().Get("editar"); h != "" {
 		if crudo, tipo, ok := c.db.Bajar(h); ok && tipo == "banco" {
@@ -30,6 +29,12 @@ func (c *Consola) bancosForm(w http.ResponseWriter, r *http.Request) {
 			datos["JSON"], datos["Categoria"], datos["Editando"] = string(crudo), cats[h], true
 		}
 	}
+	c.pintarBancos(w, r, datos)
+}
+
+func (c *Consola) pintarBancos(w http.ResponseWriter, r *http.Request, datos map[string]any) {
+	datos["Categorias"], datos["Huecos"] = bancos.Categorias, make([]struct{}, huecosNueva)
+	datos["MaxEnunciado"], datos["MaxOpcion"] = banco.MaxEnunciado, banco.MaxOpcion
 	c.render(w, r, "bancos.html", datos)
 }
 
@@ -45,9 +50,8 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 		errs = append(errs, "hay que elegir de qué son estas preguntas: Test TAI o Test Psicología")
 	}
 	if errs != nil {
-		c.render(w, r, "bancos.html", map[string]any{
-			"Errores": errs, "JSON": string(crudo), "Categoria": cat,
-			"Categorias": bancos.Categorias, "Publicados": c.publicados()})
+		c.pintarBancos(w, r, map[string]any{
+			"Errores": errs, "JSON": string(crudo), "Categoria": cat, "Publicados": c.publicados()})
 		return
 	}
 	// Publicar de verdad, no solo validar. Los BYTES van al almacén de
@@ -72,18 +76,6 @@ func preguntas(n int) string {
 
 func (c *Consola) autorBancos() bancos.Autor {
 	return bancos.Autor{ID: c.cfg.ServerID, Tipo: opfmt.AuthorConsole}
-}
-
-// bancosMover cambia un banco de puerta sin volver a pegar su JSON.
-func (c *Consola) bancosMover(w http.ResponseWriter, r *http.Request) {
-	cat := r.FormValue("categoria")
-	if _, ok := bancos.Rotulo(cat); ok {
-		if _, err := c.bancos.Mover(c.autorBancos(), r.FormValue("hash"), cat); err != nil {
-			c.fallo(w, err)
-			return
-		}
-	}
-	http.Redirect(w, r, "/bancos", http.StatusSeeOther)
 }
 
 func (c *Consola) bancosRetirar(w http.ResponseWriter, r *http.Request) {
@@ -130,10 +122,7 @@ func (c *Consola) publicados() []BancoPublicado {
 		if !vigente {
 			continue
 		}
-		var b banco.Banco
-		if crudo, _, ok := c.db.Bajar(k.Hash); ok {
-			_ = json.Unmarshal(crudo, &b)
-		}
+		b, _ := c.leerBanco(k.Hash)
 		out = append(out, BancoPublicado{k, cat, rotuloCategoria(cat), preguntas(len(b.Preguntas))})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Nombre < out[j].Nombre })

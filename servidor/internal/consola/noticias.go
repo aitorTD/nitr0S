@@ -16,6 +16,8 @@ import (
 // Lo normal es que las escriba un agente por la API. Esta página es para ver qué
 // hay y qué se ha leído, y para corregir o quitar a mano lo que haga falta.
 
+func rutaNoticia(id uint64) string { return fmt.Sprintf("/noticias#n%d", id) }
+
 type filaNoticia struct {
 	noticias.Noticia
 	Dia      string

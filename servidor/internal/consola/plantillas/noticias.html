@@ -1,36 +1,37 @@
 {{template "cabeza" .}}
 {{$d := .}}
+<div class="titulo"><div><h1>Noticias</h1><p>{{.SinLeer}} sin leer de {{.Total}}. En el aparato caben {{.Caben}}.</p></div></div>
+<div class="dos">
 <div class="marco">
-  <header>
-    <h1>Noticias</h1>
-    <span class="dato">{{.SinLeer}} sin leer de {{.Total}} · caben {{.Caben}}</span>
-  </header>
   {{if .Filas}}
   <ul class="filas">
     {{range .Filas}}
-    <li>
+    <li id="n{{.ID}}">
       <details class="fila">
         <summary><span class="cuerpo">
           <span class="nombre{{if .Leida}} tenue{{end}}">{{.Titular}}</span>
           <span class="meta">{{if .Leida}}Leída{{else}}<b>Sin leer</b>{{end}}{{if .Fuente}} · {{.Fuente}}{{end}} · {{.Dia}}{{if .DeAgente}} · de un agente{{end}}</span>
         </span></summary>
         <div class="dentro">
-          <form id="n{{.ID}}" method="post" action="/noticias/editar">
+          <div class="lectura">{{.Cuerpo}}</div>
+          <details class="corregir"><summary>Corregir o borrar</summary>
+          <form id="f{{.ID}}" method="post" action="/noticias/editar">
             <input type="hidden" name="id" value="{{.ID}}">
             <div class="campo"><label for="t{{.ID}}">Titular</label>
               <input id="t{{.ID}}" name="titular" value="{{.Titular}}" required maxlength="{{$d.MaxTitular}}"></div>
-            <div class="campo"><label for="f{{.ID}}">Fuente</label>
-              <input id="f{{.ID}}" name="fuente" value="{{.Fuente}}" maxlength="{{$d.MaxFuente}}"></div>
+            <div class="campo"><label for="u{{.ID}}">Fuente</label>
+              <input id="u{{.ID}}" name="fuente" value="{{.Fuente}}" maxlength="{{$d.MaxFuente}}"></div>
             <div class="campo"><label for="c{{.ID}}">Contenido</label>
               <textarea id="c{{.ID}}" name="contenido" rows="10" required maxlength="{{$d.MaxContenido}}">{{.Cuerpo}}</textarea></div>
           </form>
           <div class="botones">
-            <button class="fuerte" type="submit" form="n{{.ID}}">Guardar</button>
+            <button class="fuerte" type="submit" form="f{{.ID}}">Guardar</button>
             <form class="derecha" method="post" action="/noticias/borrar">
               <input type="hidden" name="id" value="{{.ID}}">
               <button type="submit">Borrar</button>
             </form>
           </div>
+          </details>
         </div>
       </details>
     </li>
@@ -49,12 +50,12 @@
     </form>
   </div>
   {{else}}
-  <p class="vacio">No hay ninguna. Las manda un agente, o las escribes tú aquí debajo.</p>
+  <p class="vacio">No hay ninguna. Las manda un agente, o las escribes tú aquí.</p>
   {{end}}
 </div>
 
-<details class="marco">
-  <summary><h2>Añadir una noticia</h2></summary>
+<section class="marco">
+  <header><h2>Añadir una noticia</h2></header>
   <form class="dentro" method="post" action="/noticias/crear">
     <div class="campo"><label for="titular">Titular</label>
       <input id="titular" name="titular" required maxlength="{{.MaxTitular}}"></div>
@@ -64,5 +65,6 @@
       <textarea id="contenido" name="contenido" rows="10" required maxlength="{{.MaxContenido}}"></textarea></div>
     <button class="fuerte" type="submit">Añadir</button>
   </form>
-</details>
+</section>
+</div>
 {{template "pie" .}}

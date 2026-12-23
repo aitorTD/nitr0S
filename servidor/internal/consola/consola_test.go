@@ -32,7 +32,9 @@ type fix struct {
 	cl  *http.Client
 }
 
-func nuevo(t *testing.T) *fix {
+func nuevo(t *testing.T) *fix { return conTiempo(t, nil) }
+
+func conTiempo(t *testing.T, cielo consola.Cielo) *fix {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "c.db"))
 	if err != nil {
@@ -44,7 +46,7 @@ func nuevo(t *testing.T) *fix {
 	c, err := consola.New(db, consola.Config{
 		ServerID: serverID, DeviceID: devID,
 		Schema: merge.MapSchema{consola.TipoItem: merge.OwnerShared},
-		Now:    func() time.Time { return time.Unix(1764300000, 0) },
+		Now:    func() time.Time { return time.Unix(1764300000, 0) }, Tiempo: cielo,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -712,13 +714,16 @@ func TestUnBancoSePublicaConSuCategoria(t *testing.T) {
 }
 
 // Los que publicó el agente antes de que se le exigiera la categoría se colocan desde la
-// lista, sin volver a pegar el JSON.
+// consola, sin volver a pegar el JSON ni que el aparato tenga que bajarlo otra vez.
 func TestLaListaMueveUnBanco(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 	f.post("/bancos", url.Values{"json": {bancoJSON}, "categoria": {"tai"}})
 	p, _ := f.db.Publicados("banco")
-	_, cuerpo := f.post("/bancos/mover", url.Values{"hash": {p[0].Hash}, "categoria": {"psicologia"}})
+	_, cuerpo := f.post("/bancos/nombre", url.Values{"hash": {p[0].Hash}, "nombre": {p[0].Nombre}, "categoria": {"psicologia"}})
+	if q, _ := f.db.Publicados("banco"); len(q) != 1 {
+		t.Errorf("moverlo ha publicado otra versión: hay %d", len(q))
+	}
 	if !strings.Contains(cuerpo, `value="psicologia" selected`) {
 		t.Errorf("no se ha movido: %s", recorta(cuerpo))
 	}

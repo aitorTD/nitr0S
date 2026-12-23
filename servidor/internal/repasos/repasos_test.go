@@ -70,3 +70,15 @@ func TestSeLeeLoQueEscribeElAparatoYSeCuenta(t *testing.T) {
 		t.Errorf("falladas %+v", res.Falladas)
 	}
 }
+
+func TestHaceDiasEsPorElCalendario(t *testing.T) {
+	ahora := time.Date(2026, 12, 23, 1, 0, 0, 0, time.Local)
+	for _, c := range []struct {
+		t time.Time
+		n int
+	}{{ahora, 0}, {ahora.Add(-2 * time.Hour), 1}, {ahora.AddDate(0, 0, -7), 7}, {ahora.AddDate(0, -2, 0), 61}} {
+		if n := haceDias(ahora, c.t); n != c.n {
+			t.Errorf("%s: %d, y son %d", c.t, n, c.n)
+		}
+	}
+}

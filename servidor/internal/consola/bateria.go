@@ -80,6 +80,20 @@ func dibujar(ms []bateria.Muestra, desde, hasta time.Time) grafica {
 	return g
 }
 
+// quedan son los días hasta el 10 % al ritmo de ahora; cero si no hay con qué saberlo. El
+// ritmo es el de lo que va de carga o, recién cargado, el de la anterior.
+func quedan(r bateria.Resumen) float64 {
+	if len(r.Muestras) == 0 || r.Ultima().Cable {
+		return 0
+	}
+	for _, u := range r.Usos {
+		if u.Medible() {
+			return max(0, float64(r.Ultima().Pct-10)/u.PorDia())
+		}
+	}
+	return 0
+}
+
 func (c *Consola) verBateria(w http.ResponseWriter, r *http.Request) {
 	hasta := c.cfg.Now()
 	desde := hasta.AddDate(0, 0, -diasGrafica)
@@ -96,6 +110,13 @@ func (c *Consola) verBateria(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	datos := map[string]any{"Usos": usos, "Dias": diasGrafica}
+	if n := len(usos); n > 0 {
+		var dura, wifi float64
+		for _, u := range usos {
+			dura, wifi = dura+u.Duracion(), wifi+u.RadioDia()
+		}
+		datos["Dura"], datos["Wifi"] = dura/float64(n), wifi/float64(n)
+	}
 	if n := len(res.Muestras); n > 0 {
 		if p := res.Muestras[0].Cuando; hasta.Sub(p) < 13*24*time.Hour {
 			desde = p // con pocos días, que llenen la gráfica
@@ -104,7 +125,7 @@ func (c *Consola) verBateria(w http.ResponseWriter, r *http.Request) {
 			hasta = desde.Add(time.Hour)
 		}
 		datos["G"] = dibujar(res.Muestras, desde, hasta)
-		datos["Ultima"] = res.Ultima()
+		datos["Ultima"], datos["Quedan"] = res.Ultima(), quedan(res)
 	}
 	c.render(w, r, "bateria.html", datos)
 }

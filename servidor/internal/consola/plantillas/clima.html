@@ -1,0 +1,34 @@
+{{define "horas-cielo"}}<div class="horas-cielo">{{range .}}
+  <div{{if .Pasado}} class="pasado"{{end}}><span>{{.De}}</span><svg class="ico" role="img" aria-label="{{.Nombre}}"><use href="#i-cielo{{.Cielo}}"/></svg><b>{{.Grados}}°</b><span>{{.Prob}}</span></div>{{end}}
+</div>{{end}}
+{{template "cabeza" .}}
+{{if .Ahora}}
+<div class="titulo">
+  <div><h1>{{.Ahora.Ciudad}}</h1><p>Medido {{hace .Ahora.MedidoEn}}. Es la misma previsión que se lleva el aparato.</p></div>
+  <div class="clima"><svg class="ico" aria-hidden="true"><use href="#i-cielo{{.Cielo}}"/></svg><b>{{.Ahora.Grados}}°</b><span>{{.Nombre}}, humedad {{.Ahora.Humedad}}%</span></div>
+</div>
+{{range $i, $x := .Dias}}{{if eq $i 0}}
+<section class="marco">
+  <header><h2 class="frase">{{.Rotulo}}, cada tres horas</h2><span class="dato">{{if .Amanece}}Sol de {{.Amanece}} a {{.Oculta}}{{end}}</span></header>
+  {{template "horas-cielo" .Tramos}}
+</section>
+{{end}}{{end}}
+{{if .Dias}}
+<section class="marco">
+  <header><h2>La semana</h2><span class="dato">Probabilidad de lluvia, mínima y máxima</span></header>
+  <ul class="filas semana-cielo">{{range .Dias}}
+    <li><details class="fila">
+      <summary><span class="rotulo">{{.Rotulo}}</span>
+        <svg class="ico" role="img" aria-label="{{.Nombre}}"><use href="#i-cielo{{.Cielo}}"/></svg>
+        <span class="prob">{{.Prob}}</span>
+        <span class="tramo"><span>{{.Min}}°</span><i><b style="left:{{printf "%.1f" .Izq}}%;width:{{printf "%.1f" .Ancho}}%"></b></i><span>{{.Max}}°</span></span></summary>
+      <div class="dentro"><p><b>{{.Nombre}}</b> · {{.Detalles}}{{if .Amanece}} · sol de {{.Amanece}} a {{.Oculta}}{{end}}</p>{{template "horas-cielo" .Tramos}}</div>
+    </details></li>{{end}}
+  </ul>
+</section>
+{{else}}<p class="nota">No ha llegado la previsión de los próximos días.</p>{{end}}
+{{else}}
+<div class="titulo"><h1>Tiempo</h1></div>
+<div class="marco estrecha"><p class="vacio">Todavía no se ha podido bajar. La Pi lo intenta cada vez que se abre esta página.</p></div>
+{{end}}
+{{template "pie" .}}
