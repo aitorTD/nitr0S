@@ -28,7 +28,8 @@ int n0_registrar_apps(n0_lanzador_t *l);
 // Lo que ocupa el estado de las que lo comprueban al compilar.
 #define N0_ARENA_TIENDA 512
 #define N0_ARENA_TARJETAS 6144
-#define N0_ARENA_NOTAS 11264
+#define N0_ARENA_NOTAS 12288
+#define N0_ARENA_APP 4096  // Test, Compra, Tareas y Ajustes
 
 // EL INICIO, para quien lo cambia: la App Store y Ajustes › Pantalla. Van por su número en el
 // registro. Al leer, primero las que se ven, en su orden, y detrás las quitadas; devuelve

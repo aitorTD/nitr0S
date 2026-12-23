@@ -23,7 +23,7 @@
 // pintaban por otro, y hubo filas fantasma: se podían elegir y no se veían.
 typedef enum {
     F_WIFI, F_SINCRONIZAR, F_BATERIA, F_PANTALLA, F_RELOJ, F_TECLAS,
-    F_VERSION, F_FALLO, F__N
+    F_TECLADOS, F_VERSION, F_FALLO, F__N
 } fila_t;
 
 static bool hay_wifi(const n0_ctx_t *c) { return c->sv->wifi_estado != NULL; }
@@ -37,6 +37,7 @@ static int16_t filas(const n0_ctx_t *c, uint8_t out[F__N]) {
     if (sv->gusto) out[n++] = F_PANTALLA;
     out[n++] = F_RELOJ;
     if (sv->teclas_leer) out[n++] = F_TECLAS;
+    if (sv->gusto) out[n++] = F_TECLADOS;
     if (sv->fw_estado) out[n++] = F_VERSION;
     out[n++] = F_FALLO;
     return n;
@@ -108,6 +109,11 @@ typedef struct {
     char fwnota[96];
     char fwder[40];
 
+    // --- los teclados ---
+    bool tec, tecolvidar;  // olvidar se elige dos veces
+    int16_t tecsel;
+    char tecder[24];
+
     bool editando;
     n0_teclas_t borrador;
 
@@ -150,6 +156,7 @@ typedef struct {
     enum { ESCUCHA_NO = 0, ESCUCHA_IDENT, ESCUCHA_COMBO } escuchando;
     int16_t combo_que_escucha;
 } estado_t;
+_Static_assert(sizeof(estado_t) <= N0_ARENA_APP, "no cabe en su arena");
 
 // El wifi se relee al arrancar la app, mucho antes de que esté escrito. Es
 // una línea de declaración para no mover doscientas de sitio.
@@ -937,6 +944,55 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     return N0_OK;
 }
 
+// --- Los teclados ---------------------------------------------------------------
+//
+// Con cuál se escribe en las listas y en las notas. Las contraseñas van siempre letra a letra,
+// que en el diccionario no están. Ver teclado.h.
+enum { T_LETRAS = 0, T_RAPIDO, T_PROPIAS, T__N };
+
+static n0_err_t tec_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    const int16_t paso = (int16_t)((ev->repeat > 0 ? ev->repeat : 1) % T__N);
+    const bool olvidar = e->tecolvidar;
+    e->tecolvidar = false;
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE: e->tecsel = (int16_t)((e->tecsel + paso) % T__N); break;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR: e->tecsel = (int16_t)((e->tecsel - paso + T__N) % T__N); break;
+        case N0_ACT_ATRAS:
+            if (!olvidar) e->tec = false;
+            break;
+        case N0_ACT_ELEGIR:
+            if (e->tecsel == T_PROPIAS) {
+                if (olvidar) n0_pal_propias_poner("");
+                else e->tecolvidar = n0_pal_propias_n() > 0;
+            } else if (e->tecsel == T_LETRAS || n0_teclado_rapido_vale(c)) {
+                c->sv->gusto(c, N0_GUSTO_TECLADO, e->tecsel);
+            }
+            break;
+        default: break;
+    }
+    return N0_OK;
+}
+
+static n0_err_t pintar_teclados(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    const bool vale = n0_teclado_rapido_vale(c);
+    const int puesto = vale ? c->sv->gusto(c, N0_GUSTO_TECLADO, -1) : T_LETRAS;
+    const int16_t p = n0_pantalla(v, "Teclados"), l = n0_lista(v, p, e->tecsel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "Para escribir");
+    n0_fila(v, l, "Letra a letra", puesto == T_LETRAS ? "En uso" : NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Rápido", !vale ? "Faltan teclas" : puesto == T_RAPIDO ? "En uso" : NULL, N0_MARCA_NINGUNA);
+    snprintf(e->tecder, sizeof(e->tecder), "%d", n0_pal_propias_n());
+    n0_fila(v, l, "Palabras aprendidas", e->tecolvidar ? "OK, olvidar" : e->tecder, N0_MARCA_NINGUNA);
+    const int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    if (e->tecsel != T_PROPIAS) n0_accion(v, b, N0_ACT_ELEGIR, "Usar");
+    else if (n0_pal_propias_n() > 0) n0_accion(v, b, N0_ACT_ELEGIR, "Olvidar");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
 // Atrás es de esta app mientras haya algo abierto que la necesite: el teclado
 // de la contraseña, donde atrás borra una letra y mantener atrás conecta, y el
 // editor de teclas, donde atrás GUARDA el borrador. Antes las dos cosas
@@ -946,7 +1002,7 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     const estado_t *e = (const estado_t *)c->estado;
     if (!e) return false;
     // En Wifi, la corta vuelve a Ajustes; la larga sigue saliendo del todo.
-    if ((e->wifi || e->bat || e->fw || e->ver) && a == N0_ACT_ATRAS) return true;
+    if ((e->wifi || e->bat || e->fw || e->ver || e->tec) && a == N0_ACT_ATRAS) return true;
     return e->escribiendo || e->editando;
 }
 
@@ -967,6 +1023,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     if (e->fw) return fw_evento(c, e, ev);
     if (e->ver) return ver_evento(c, e, ev);
+    if (e->tec) return tec_evento(c, e, ev);
     if (e->bat) {
         if (ev->accion == N0_ACT_ATRAS) e->bat = false;
         return N0_OK;
@@ -1079,6 +1136,11 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             e->sel_edit = 0;
             e->aviso[0] = 0;
             return N0_OK;
+        case F_TECLADOS:
+            e->tec = true;
+            e->tecolvidar = false;
+            e->tecsel = c->sv->gusto(c, N0_GUSTO_TECLADO, -1) == T_RAPIDO ? T_RAPIDO : T_LETRAS;
+            return N0_OK;
         case F_VERSION:
             e->fw = true;
             e->fwseguro = -1;
@@ -1127,28 +1189,12 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     return N0_OK;
 }
 
-// La barra del teclado de la contraseña. Es la misma que la de escribir un
-// artículo, y se repite aquí en vez de compartirse porque las dos son lo que
-// ESTA pantalla declara que hacen sus teclas: una barra compartida sería una
-// app diciendo lo que hace otra.
-static void barra_teclado(n0_vista_t *v, int16_t p) {
-    int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
-    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Mayúscula");
-    n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
-    n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Conectar");
-}
-
 static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     (void)c;
     if (e->escribiendo) {
         int16_t p = n0_pantalla(v, e->clave.etiqueta);
         n0_entrada_vista(v, p, &e->clave);
-        barra_teclado(v, p);
+        n0_entrada_barra(v, p, &e->clave, "Conectar");
         return N0_OK;
     }
 
@@ -1263,6 +1309,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->bat) return pintar_bateria(c, v, e);
     if (e->fw) return pintar_version(c, v, e);
     if (e->ver) return pintar_ver(c, v, e);
+    if (e->tec) return pintar_teclados(c, v, e);
 
     int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);
@@ -1282,6 +1329,10 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                 break;
             case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
             case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Teclas", NULL); break;
+            case F_TECLADOS:
+                n0_fila_icono(v, l, "aj-teclado", "Teclados",
+                              c->sv->gusto(c, N0_GUSTO_TECLADO, -1) == T_RAPIDO && n0_teclado_rapido_vale(c) ? "Rápido" : "Letra a letra");
+                break;
             case F_VERSION:
                 n0_fila_icono(v, l, "aj-version", "Versión",
                               e->fws.estado == N0_FW_LISTA ? "Actualización" : e->fws.esta);

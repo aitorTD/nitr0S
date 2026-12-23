@@ -42,6 +42,7 @@
 #include "sueno.h"
 
 #include "../../../apps/registro.h"
+#include "../../../nucleo/palabras.h"
 #include "../../../nucleo/agenda.h"
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
@@ -2130,6 +2131,12 @@ void app_main(void) {
     S.sv.bateria = sv_bateria;
     S.sv.bateria_horas = sv_bateria_horas;
     S.sv.gusto = sv_gusto;
+    {
+        char *mias = malloc(N0_PAL_PROPIAS);
+        if (mias && ajustes_palabras(mias, N0_PAL_PROPIAS)) n0_pal_propias_poner(mias);
+        n0_pal_propias_guardar();  // acaban de salir de ahí
+        free(mias);
+    }
     g_tema = (int)ajustes_gusto(N0_GUSTO_TEMA, 0);
     if (g_tema >= N0_TEMAS) g_tema = 0;
     g_trozos[N0_GUSTO_INICIO] = ajustes_gusto(N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA);
@@ -2410,6 +2417,8 @@ void app_main(void) {
         if (guardado_hay(GUARDADO_SALIDA) && guardado_escrito(GUARDADO_SALIDA) != S.al->n &&
             !guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n))
             ESP_LOGE(ETQ, "no se pudo guardar el registro");
+        if (n0_pal_propias_guardar() && !ajustes_fijar_palabras(n0_pal_propias()))
+            ESP_LOGE(ETQ, "no se pudieron guardar las palabras");
 
         if (repintar) {
             n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));

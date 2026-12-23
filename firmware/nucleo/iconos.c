@@ -314,6 +314,11 @@ static const pieza_t ico_aj_teclas[] = {
     CAJA(4, 14, 17, 20), CAJA(27, 14, 17, 20), L(15, 19, 10, 24), L(10, 24, 15, 29),
     L(33, 19, 38, 24), L(38, 24, 33, 29), FIN,
 };
+// Un teclado, con su barra de espacio.
+static const pieza_t ico_aj_teclado[] = {
+    CAJA(3, 11, 42, 26), L(10, 18, 12, 18), L(19, 18, 21, 18), L(28, 18, 30, 18), L(37, 18, 39, 18),
+    L(10, 24, 12, 24), L(19, 24, 21, 24), L(28, 24, 30, 24), L(37, 24, 39, 24), L(14, 31, 34, 31), FIN,
+};
 static const pieza_t ico_aj_version[] = {
     L(24, 5, 24, 31), L(24, 31, 14, 21), L(24, 31, 34, 21), L(6, 34, 6, 43), L(6, 43, 42, 43), L(42, 43, 42, 34), FIN,
 };
@@ -380,7 +385,7 @@ static const pieza_t *dibujo(const char *id) {
         {"aj-bateria", ico_aj_bateria},           {"aj-tema", ico_aj_tema},
         {"aj-pantalla", ico_aj_pantalla},         {"aj-reloj", ico_aj_reloj},
         {"aj-teclas", ico_aj_teclas},             {"aj-version", ico_aj_version},
-        {"aj-fallo", ico_aj_fallo},
+        {"aj-fallo", ico_aj_fallo},                 {"aj-teclado", ico_aj_teclado},
     };
     for (unsigned i = 0; i < sizeof(DE_CLIMA) / sizeof(DE_CLIMA[0]); i++)
         if (mismo(id, DE_CLIMA[i].id)) return DE_CLIMA[i].p;

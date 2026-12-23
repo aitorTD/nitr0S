@@ -44,6 +44,7 @@ typedef struct {
     int16_t quedan, total;
     char contador[28];
 } estado_t;
+_Static_assert(sizeof(estado_t) <= N0_ARENA_APP, "no cabe en su arena");
 
 // Tope VISIBLE de un artículo. Bajo a propósito: el teclado del aparato es el
 // apaño del súper —añadir una cosa corta que falta, arreglar una palabra mal
@@ -102,14 +103,18 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
 
 // Abrir el teclado. Con `corregir` empieza con el texto de la fila elegida
 // puesto, que es la otra mitad del alcance: arreglar una palabra mal escrita.
-static void abrir_teclado(estado_t *e, bool corregir) {
+static void abrir_teclado(n0_ctx_t *c, bool corregir) {
+    estado_t *e = est(c);
     e->editando = true;
     e->corrigiendo = corregir && e->n > 0;
     if (e->corrigiendo) {
         e->editada = e->ids[e->sel];
-        n0_entrada_init(&e->ed, "Corregir", e->textos[e->sel], TOPE_ARTICULO, true);
+        // Entero, que el de la fila va cortado.
+        char todo[N0_ENTRADA_MAX];
+        const bool leido = c->sv->texto_leer && c->sv->texto_leer(c, DS_ITEMS, e->editada, todo, sizeof(todo)) == N0_OK;
+        n0_entrada_abrir(c, &e->ed, "Corregir", leido ? todo : e->textos[e->sel], TOPE_ARTICULO);
     } else {
-        n0_entrada_init(&e->ed, "Artículo nuevo", NULL, TOPE_ARTICULO, true);
+        n0_entrada_abrir(c, &e->ed, "Artículo nuevo", NULL, TOPE_ARTICULO);
     }
 }
 
@@ -187,7 +192,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     // añadir el primer artículo es justo lo que hace falta cuando no hay
     // ninguno, y antes esa pantalla no dejaba hacer nada.
     if (ev->accion == N0_ACT_ELEGIR_LARGO) {
-        abrir_teclado(e, false);
+        abrir_teclado(c, false);
         return N0_OK;
     }
     // Corregir la fila elegida. Hoy no la produce ninguna tecla de fábrica
@@ -195,7 +200,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     // ponga en una combinación desde Ajustes. Está escrita porque el trabajo
     // era el mismo y dejarla fuera obligaba a volver a entrar aquí.
     if (ev->accion == N0_ACT_1 && e->n > 0) {
-        abrir_teclado(e, true);
+        abrir_teclado(c, true);
         return N0_OK;
     }
     if (e->n == 0) return N0_OK;
@@ -238,25 +243,6 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     return N0_OK;
 }
 
-// La barra del teclado. Cada etiqueta cae encima de su tecla sola, porque el
-// renderizador las coloca por el mapa: izquierda, derecha, escribir, borrar.
-static void barra_teclado(n0_vista_t *v, int16_t p) {
-    int16_t b = n0_barra(v, p);
-    // Izquierda y derecha las hacen las dos LATERALES, así que no salen en la
-    // barra: la barra son los cuatro de abajo. No se pierden por no estar,
-    // son las dos únicas teclas de ese canto.
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
-    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
-    // Mantener escribe la cara larga de la celda, que desde que no hay tildes
-    // es siempre la mayúscula.
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Mayúscula");
-    n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
-    n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Guardar");
-}
-
 // «■ ARTÍCULOS                [PENDIENTES: 6/7]». Lo que está en su margen de
 // cinco segundos ya cuenta como hecho: el número dice lo que hay guardado.
 static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
@@ -286,7 +272,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                 n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
         }
         n0_entrada_vista(v, p, &e->ed);
-        barra_teclado(v, p);
+        n0_entrada_barra(v, p, &e->ed, "Guardar");
         return N0_OK;
     }
 
@@ -359,8 +345,8 @@ static const n0_ficha_t FICHA = {
     .subtitulo = "La lista de la compra",
     .texto = "Apunta lo que falta desde aquí o desde el panel y márcalo en la tienda. Lo comprado se "
              "guarda en Completados.",
-    .novedades = "Lo que marcas aparece en el panel al momento.",
-    .version = "0.9.15",
+    .novedades = "Teclado rápido: se elige en Ajustes, en Teclados.",
+    .version = "0.9.17",
     .datos = "Panel web y aparato",
 };
 

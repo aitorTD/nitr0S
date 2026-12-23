@@ -455,6 +455,13 @@ int16_t n0_entrada_nodo(n0_vista_t *v, int16_t padre, const char *etiqueta,
     return i;
 }
 
+void n0_entrada_rapida(n0_vista_t *v, int16_t i, const char *compone, int16_t elegida) {
+    if (i < 0) return;
+    v->nodos[i].modo = 1;
+    v->nodos[i].c = compone;
+    v->nodos[i].sel = elegida;
+}
+
 static bool vacio_str(const char *s) { return s == NULL || s[0] == '\0'; }
 
 int16_t n0_pomodoro(n0_vista_t *v, int16_t padre, n0_pomo_vista_t estado, int16_t fase,

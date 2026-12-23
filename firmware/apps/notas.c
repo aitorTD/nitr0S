@@ -1,8 +1,8 @@
 // App Notas: leer las del panel y apuntar algo corto desde aquí.
 //
 // Una nota es un texto y su primer renglón, el título. Lo largo se escribe en el panel; aquí
-// se crean y se les añade por el final, renglón a renglón. Lo que ya hay no se corrige: con
-// este teclado sería más fácil estropearlo que arreglarlo.
+// se crean y se les añade por el final, renglón a renglón. Lo que ya hay no se corrige: aquí
+// sería más fácil estropearlo que arreglarlo.
 #include <stdio.h>
 #include <string.h>
 
@@ -13,7 +13,8 @@
 #define DS_NOTAS 1007u
 #define MAX_NOTAS 60
 #define MAX_PAGINAS 24
-#define TOPE_RENGLON 40  // caracteres
+#define TOPE_TITULO 60   // caracteres
+#define TOPE_RENGLON 240
 
 typedef enum { VISTA_LISTA = 0, VISTA_NOTA, VISTA_BORRAR } vista_t;
 
@@ -118,10 +119,11 @@ static n0_err_t cambiaron_datos(n0_ctx_t *c, uint32_t ds) {
     return N0_OK;
 }
 
-static void escribir(estado_t *e, bool nueva) {
+static void escribir(n0_ctx_t *c, bool nueva) {
+    estado_t *e = est(c);
     e->escribiendo = true;
     e->nueva = nueva;
-    n0_entrada_init(&e->ed, nueva ? "Título" : "Añadir", NULL, TOPE_RENGLON, true);
+    n0_entrada_abrir(c, &e->ed, nueva ? "Título" : "Añadir", NULL, nueva ? TOPE_TITULO : TOPE_RENGLON);
 }
 
 static n0_err_t escrito(n0_ctx_t *c) {
@@ -172,7 +174,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     const int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
     switch (e->vista) {
         case VISTA_LISTA:
-            if (ev->accion == N0_ACT_ELEGIR_LARGO) escribir(e, true);
+            if (ev->accion == N0_ACT_ELEGIR_LARGO) escribir(c, true);
             else if (ev->accion == N0_ACT_ELEGIR) {
                 if (e->n > 0 && !abrir(c, e->notas[e->sel].id, 0)) releer(c);
             } else e->sel = n0_mover_sel(e->sel, (int16_t)e->n, e->fpp, ev->accion, paso);
@@ -181,7 +183,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             if (ev->accion == N0_ACT_ATRAS) a_la_lista(c);
             else if (ev->accion == N0_ACT_ELEGIR_LARGO) e->vista = VISTA_BORRAR;
             else if (ev->accion == N0_ACT_ELEGIR) {
-                if (cabe_mas(e)) escribir(e, false);
+                if (cabe_mas(e)) escribir(c, false);
             } else a_la_pagina(e, n0_mover_sel(e->pagina, e->n_paginas, 1, ev->accion, paso));
             break;
         case VISTA_BORRAR:
@@ -194,18 +196,6 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             break;
     }
     return N0_OK;
-}
-
-static void barra_teclado(n0_vista_t *v, int16_t p) {
-    const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
-    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
-    n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
-    n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Mayúscula");
-    n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
-    n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Guardar");
 }
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
@@ -223,7 +213,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (e->pagina == 0) n0_texto_titulo(v, t, e->texto);
         if (e->escribiendo) {
             n0_entrada_vista(v, p, &e->ed);
-            barra_teclado(v, p);
+            n0_entrada_barra(v, p, &e->ed, "Guardar");
             return N0_OK;
         }
         const int16_t b = n0_barra(v, p);
@@ -249,7 +239,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     if (e->escribiendo) {
         n0_entrada_vista(v, p, &e->ed);
-        barra_teclado(v, p);
+        n0_entrada_barra(v, p, &e->ed, "Guardar");
         return N0_OK;
     }
     const int16_t b = n0_barra(v, p);
@@ -271,8 +261,8 @@ static const n0_ficha_t FICHA = {
     .subtitulo = "Tus notas, a mano",
     .texto = "Lee aquí las notas que escribes en el panel, apunta otras y añade renglones a las que ya "
              "tienes. Las últimas que tocas salen las primeras.",
-    .novedades = "Aplicación nueva.",
-    .version = "0.9.16",
+    .novedades = "Renglones más largos y teclado rápido, que se elige en Ajustes.",
+    .version = "0.9.17",
     .datos = "Panel web y aparato",
 };
 

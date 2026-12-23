@@ -51,11 +51,12 @@ typedef struct {
     int16_t quedan, total;
     char contador[28];
 } estado_t;
+_Static_assert(sizeof(estado_t) <= N0_ARENA_APP, "no cabe en su arena");
 
 // Tope VISIBLE de un recordatorio. Más largo que un artículo de la compra
-// —«Repasar Tema 4» no cabe en veinticuatro— y aun así bajo: el teclado del
-// aparato es el apaño, no el sitio donde se escribe de verdad.
-#define TOPE_RECORDATORIO 32
+// —«Repasar Tema 4» no cabe en veinticuatro— y aun así bajo: es un aviso, y
+// lo largo tiene sitio en Notas.
+#define TOPE_RECORDATORIO 60
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 
@@ -113,14 +114,18 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     return releer(c);
 }
 
-static void abrir_teclado(estado_t *e, bool corregir) {
+static void abrir_teclado(n0_ctx_t *c, bool corregir) {
+    estado_t *e = est(c);
     e->editando = true;
     e->corrigiendo = corregir && e->n > 0;
     if (e->corrigiendo) {
         e->editada = e->ids[e->sel];
-        n0_entrada_init(&e->ed, "Corregir", e->textos[e->sel], TOPE_RECORDATORIO, true);
+        // Entero, que el de la fila va cortado.
+        char todo[N0_ENTRADA_MAX];
+        const bool leido = c->sv->texto_leer && c->sv->texto_leer(c, DS_RECORDATORIOS, e->editada, todo, sizeof(todo)) == N0_OK;
+        n0_entrada_abrir(c, &e->ed, "Corregir", leido ? todo : e->textos[e->sel], TOPE_RECORDATORIO);
     } else {
-        n0_entrada_init(&e->ed, "Recordatorio nuevo", NULL, TOPE_RECORDATORIO, true);
+        n0_entrada_abrir(c, &e->ed, "Recordatorio nuevo", NULL, TOPE_RECORDATORIO);
     }
 }
 
@@ -189,11 +194,11 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     // Antes del corte por lista vacía: apuntar el primero es justo lo que
     // hace falta cuando no hay ninguno.
     if (ev->accion == N0_ACT_ELEGIR_LARGO) {
-        abrir_teclado(e, false);
+        abrir_teclado(c, false);
         return N0_OK;
     }
     if (ev->accion == N0_ACT_1 && e->n > 0) {
-        abrir_teclado(e, true);
+        abrir_teclado(c, true);
         return N0_OK;
     }
     if (e->n == 0) return N0_OK;
@@ -265,15 +270,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             }
         }
         n0_entrada_vista(v, p, &e->ed);
-        int16_t bt = n0_barra(v, p);
-        n0_accion(v, bt, N0_ACT_IZQUIERDA, "Izq.");
-        n0_accion(v, bt, N0_ACT_DERECHA, "Der.");
-        n0_accion(v, bt, N0_ACT_ANTERIOR, "Arriba");
-        n0_accion(v, bt, N0_ACT_SIGUIENTE, "Abajo");
-        n0_accion(v, bt, N0_ACT_ELEGIR, "Escribir");
-        n0_accion(v, bt, N0_ACT_ELEGIR_LARGO, "Mayúscula");
-        n0_accion(v, bt, N0_ACT_ATRAS, "Borrar");
-        n0_accion(v, bt, N0_ACT_ATRAS_LARGO, "Guardar");
+        n0_entrada_barra(v, p, &e->ed, "Guardar");
         return N0_OK;
     }
 
@@ -349,8 +346,8 @@ static const n0_ficha_t FICHA = {
     .subtitulo = "Recordatorios con su hora",
     .texto = "Lo que tienes pendiente, ordenado por fecha. Los que se repiten vuelven solos el día que "
              "toca.",
-    .novedades = "Recordatorios diarios, semanales y mensuales.",
-    .version = "0.9.5",
+    .novedades = "Recordatorios más largos y teclado rápido, que se elige en Ajustes.",
+    .version = "0.9.17",
     .datos = "Panel web y aparato",
 };
 

@@ -1,13 +1,11 @@
 # Teclado en el aparato
 
-**CONSTRUIDO el 16-12-2026, sin probar en el aparato.** La primera mitad
+**CONSTRUIDO el 16-12-2026; el rápido, a elegir en Ajustes, el 23-12-2026.** La primera mitad
 de esta página —alcance, qué mueve en el modelo— se escribió antes de que el
 aparato pintara un píxel, para que el renderizador y el árbol de vista no se
 diseñaran de una forma que lo impidiera después. La segunda mitad es del
 16-12-2026, y lo que describe ya está escrito y compila: el nodo, la máquina
-de escribir, la rejilla, el renderizador y las dos apps que la usan.
-
-Lo que falta es pulsar las teclas de verdad.
+de escribir, la rejilla, el renderizador y las apps que la usan.
 
 ---
 
@@ -277,13 +275,50 @@ Hoy no la produce ninguna tecla de fábrica —no queda ninguna libre—, así q
 es `N0_ACT_1`, para quien se la ponga en una combinación desde Ajustes. Está
 escrita porque el trabajo era el mismo.
 
-Topes: 24 caracteres un artículo, 32 un recordatorio. Se enseñan en la
+Topes: 24 caracteres un artículo, 60 un recordatorio, 240 un renglón de una nota. Se enseñan en la
 esquina de la línea de texto, porque un tope invisible es una pared en la
 oscuridad.
 
 Un recordatorio escrito en el aparato **va sin hora**. Ponerle una inventada
 sería peor que no ponerle ninguna; la hora se pone desde la consola, que es
 donde hay con qué elegirla.
+
+### El teclado rápido (23-12-2026)
+
+La rejilla cuesta unas cuatro pulsaciones por letra, y una frase de setenta son casi
+trescientas. Con Notas ya se escriben frases, así que hay otro teclado, **a elegir en
+Ajustes › Teclados**. De fábrica sigue puesta la rejilla.
+
+**Una pulsación por letra.** Las cuatro teclas de abajo son cuatro trozos del abecedario y
+qué palabra es lo decide un diccionario de 32 944 que va en el firmware:
+
+| Tecla | Pulsada | Mantenida |
+|---|---|---|
+| Inferior 1 | `abcdef` | guarda |
+| Inferior 2 | `ghijkl` | signos: punto, coma, `?` o la rejilla |
+| Inferior 3 | `mnñopqr` | |
+| Inferior 4 | `stuvwxyz` | |
+| Canto, abajo | pone la palabra; otra vez, la siguiente opción | |
+| Canto, arriba | borra una letra, o la palabra entera si ya está puesta | |
+
+* **El reparto está medido.** De todos los cortes del abecedario en cuatro, este es el que más
+  veces acierta a la primera: el 86 % de las palabras, contadas por lo que se usan
+  (`herramientas/palabras.py --medir`). Y va en orden, que es lo que se encuentra sin buscar.
+* **Las seis opciones están siempre a la vista**: primero las que tienen esas letras justas,
+  de más a menos corriente, y luego las que empiezan así. La opción N son N pulsaciones del canto.
+* **Las tildes las pone el diccionario**, y la mayúscula de los nombres propios también. El
+  espacio entre palabras sale solo.
+* **Lo que no conoce lo dice**, con un `?` por letra, y no lo guarda a medias. Se escribe con la
+  rejilla —segunda tecla mantenida, «Letras»— y **se aprende**: la próxima vez sale. Caben 1 KB
+  de palabras aprendidas; cuando no caben se van las primeras. Se guardan en el aparato, no se
+  sincronizan, y en Ajustes › Teclados se pueden olvidar.
+* **Las contraseñas van siempre con la rejilla.** No están en ningún diccionario, y no tienen
+  que acabar en la lista de aprendidas.
+* **Necesita las seis teclas.** Si en el mapa de alguien falta una de las seis acciones, Ajustes
+  dice «Faltan teclas» y se usa la rejilla: nadie se queda sin poder escribir.
+
+En las seis frases de la prueba salen menos de 1,25 pulsaciones por letra, contando el espacio
+y elegir. Lo prueba `test_teclado_rapido_escribe`; en la mano está por ver.
 
 ### Lo que queda
 

@@ -13,10 +13,11 @@
 
 static const char *ETQ = "botones";
 
-// Cuántos eventos caben sin que nadie los recoja. Ocho es más de lo que una
-// persona puede pulsar mientras la tinta refresca; si se llenara, se pierde lo
-// MÁS VIEJO y no lo más nuevo, porque lo último que pulsó es lo que espera ver.
-#define COLA 8
+// Cuántos eventos caben sin que nadie los recoja. Con el teclado rápido se pulsa
+// una letra tras otra sin mirar, así que caben las de varios refrescos; si se
+// llenara, se pierde lo MÁS VIEJO y no lo más nuevo, porque lo último que pulsó es
+// lo que espera ver.
+#define COLA 32
 
 static bool g_abierto;
 
@@ -63,6 +64,7 @@ static struct {
     bool larga_emitida;
     bool repitiendo;  // ya está repitiendo: a partir de aquí va más rápido
     bool tragado;         // una combinación ya respondió: nadie más responde
+    uint8_t atendidas;    // de las que siguen pulsadas, las que ya respondieron
 
     n0_evento_t cola[COLA];
     int cabeza, n;
@@ -404,6 +406,7 @@ static void paso(uint64_t ahora_us) {
                 encolar_tecla(E.pico);
                 g_escucha = false;
                 E.pico = 0;
+                E.atendidas = 0;
                 E.tragado = false;
                 E.larga_emitida = false;
                 E.repitiendo = false;
@@ -411,13 +414,16 @@ static void paso(uint64_t ahora_us) {
             return;
         }
 
-        if (E.teclas == 0) {
-            // Se soltó todo. Si nadie ha respondido todavía y lo que hubo fue
-            // UNA sola tecla, es ahora cuando se responde: una tecla que no
-            // responde al pulsar está esperando justo a esto.
-            int t = sola(E.pico);
-            if (!E.tragado && !E.larga_emitida && t >= 0 && !responde_al_pulsar(t))
+        // LAS QUE SE HAN SOLTADO sin haber respondido, responden ahora: una
+        // tecla que no responde al pulsar está esperando justo a esto. Una a
+        // una, y no solo cuando se suelta todo: ver «rodar» más abajo.
+        const uint8_t sueltas = (uint8_t)(antes & ~E.teclas);
+        for (int t = 0; t < N0_TECLA__MAX; t++)
+            if ((sueltas & (1u << t)) && !(E.atendidas & (1u << t)) && !E.tragado)
                 encolar(g_mapa.corta[t], ahora_us);
+        E.atendidas &= E.teclas;
+
+        if (E.teclas == 0) {
             E.pico = 0;
             E.tragado = false;
             E.larga_emitida = false;
@@ -428,19 +434,35 @@ static void paso(uint64_t ahora_us) {
         // ¿Es una combinación? Se mira ANTES que la tecla suelta, y responde
         // una sola vez: a partir de ahí las teclas que la forman no responden
         // por su cuenta hasta que se sueltan todas.
-        if (cuantas(E.teclas) >= 2 && !E.tragado) {
+        if (E.tragado) return;
+        if (cuantas(E.teclas) >= 2) {
             uint8_t acc = combo_de(E.teclas);
             if (acc < N0_ACT__MAX) {
                 encolar(acc, ahora_us);
                 E.tragado = true;
+                return;
             }
-            return;
         }
 
-        if (antes == 0 && !E.tragado) {
-            int t = sola(E.teclas);
-            if (t >= 0 && responde_al_pulsar(t)) encolar(g_mapa.corta[t], ahora_us);
-        }
+        // RODAR DE UNA TECLA A OTRA. Escribiendo deprisa, la segunda baja antes
+        // de que suba la primera. Si las dos no son ninguna combinación son dos
+        // pulsaciones, en su orden: antes no era ninguna, y se perdían las dos.
+        const uint8_t nuevas = (uint8_t)(E.teclas & ~antes);
+        if (!nuevas) return;
+        for (int t = 0; t < N0_TECLA__MAX; t++)
+            if ((antes & E.teclas & (1u << t)) && !(E.atendidas & (1u << t))) {
+                encolar(g_mapa.corta[t], ahora_us);
+                E.atendidas |= (uint8_t)(1u << t);
+            }
+        for (int t = 0; t < N0_TECLA__MAX; t++)
+            if ((nuevas & (1u << t)) && responde_al_pulsar(t)) {
+                encolar(g_mapa.corta[t], ahora_us);
+                E.atendidas |= (uint8_t)(1u << t);
+            }
+        // Lo de mantener cuenta desde la última.
+        E.pulsado_us = ahora_us;
+        E.larga_emitida = false;
+        E.repitiendo = false;
         return;
     }
 
@@ -473,6 +495,7 @@ static void paso(uint64_t ahora_us) {
     } else {
         encolar(g_mapa.larga[t], ahora_us);
         E.larga_emitida = true;
+        E.atendidas |= (uint8_t)(1u << t);
     }
 }
 

@@ -72,6 +72,8 @@ idf_component_register(
          "${NUCLEO}/teclas.c"
          "${NUCLEO}/portada.c"
          "${NUCLEO}/teclado.c"
+         "${NUCLEO}/palabras.c"
+         "${NUCLEO}/palabras_datos.c"
          "${NUCLEO}/render.c"
          "${NUCLEO}/maquetas.c"
          "${NUCLEO}/lanzador.c"

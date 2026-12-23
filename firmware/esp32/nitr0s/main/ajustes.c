@@ -183,7 +183,7 @@ bool ajustes_fijar_tests(uint32_t v) {
     return ok;
 }
 
-static const char *const GUSTOS[N0_GUSTO__N] = {"aspecto", "inicio", "apagado", "orden", "ocultas", "orden2"};
+static const char *const GUSTOS[N0_GUSTO__N] = {"aspecto", "inicio", "apagado", "orden", "ocultas", "orden2", "teclado"};
 
 uint32_t ajustes_gusto(n0_gusto_t cual, uint32_t si_no) {
     nvs_handle_t h;
@@ -207,6 +207,9 @@ bool ajustes_fijar_gusto(n0_gusto_t cual, uint32_t v) {
     nvs_close(h);
     return ok;
 }
+
+bool ajustes_palabras(char *dst, size_t cap) { return leer_cadena("palabras", dst, cap); }
+bool ajustes_fijar_palabras(const char *texto) { return fijar_cadena("palabras", texto); }
 
 bool ajustes_novedad(n0_novedad_t *n) {
     memset(n, 0, sizeof(*n));

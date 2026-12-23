@@ -82,6 +82,10 @@ bool ajustes_fijar_tests(uint32_t v);
 uint32_t ajustes_gusto(n0_gusto_t cual, uint32_t si_no);
 bool ajustes_fijar_gusto(n0_gusto_t cual, uint32_t v);
 
+// Las palabras que ha aprendido el teclado: ver palabras.h.
+bool ajustes_palabras(char *dst, size_t cap);
+bool ajustes_fijar_palabras(const char *texto);
+
 // Por dónde va la actualización: ver nucleo/novedad.h. Falso si no hay nada apuntado.
 bool ajustes_novedad(n0_novedad_t *n);
 bool ajustes_fijar_novedad(const n0_novedad_t *n);

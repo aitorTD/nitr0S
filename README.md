@@ -52,9 +52,10 @@ Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se *
   <img src="capturas/aparato-notas.png" width="235" alt="Una nota abierta">
 </p>
 <p align="center">
-  <img src="capturas/aparato-ajustes.png" width="235" alt="Los ajustes: cada fila con su icono y cómo está">
-  <img src="capturas/aparato-vacia.png" width="235" alt="Estado vacío: dice qué falta y qué hacer">
-  <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
+  <img src="capturas/aparato-ajustes.png" width="200" alt="Los ajustes: cada fila con su icono y cómo está">
+  <img src="capturas/aparato-teclado.png" width="200" alt="El teclado rápido: las opciones del diccionario y, en la barra, las letras de cada tecla">
+  <img src="capturas/aparato-vacia.png" width="200" alt="Estado vacío: dice qué falta y qué hacer">
+  <img src="capturas/aparato-error.png" width="200" alt="Pantalla de error con código, frase humana y qué hacer">
 </p>
 
 Las apps se ponen y se quitan en su **App Store**. Vienen todas dentro del firmware, así que obtener una es al momento y sin wifi, y quitarla no borra sus datos.
@@ -189,9 +190,9 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 ### Qué se comprueba
 
 ```
-71292  comprobaciones del núcleo (vista, fusión, almacén, sobres, tipografía, apps)
+71347  comprobaciones del núcleo (vista, fusión, almacén, sobres, tipografía, apps)
 19408  comprobaciones del árbitro de sueño
-7835   comprobaciones de panel, reloj, portadas y EPUB
+7901   comprobaciones de panel, reloj, botones, portadas y EPUB
        prueba cruzada C ↔ Go: convergen al mismo estado, y es idempotente
        make e2e: consola → servidor → aparato → servidor → consola
        go test: los paquetes del servidor

@@ -19,6 +19,7 @@
 #define NITR0S_TECLADO_H
 
 #include "app.h"
+#include "palabras.h"
 #include "vista.h"
 
 #define N0_TECLADO_COLS 10
@@ -65,7 +66,7 @@ int16_t n0_teclado_mover(int16_t celda, uint8_t accion, int16_t paso);
 
 // Tope duro, en bytes y con el cero. El tope VISIBLE de cada campo es otro y
 // lo pone quien abre la entrada; este solo acota la memoria.
-#define N0_ENTRADA_MAX 64
+#define N0_ENTRADA_MAX 256
 
 typedef enum {
     N0_ENTRADA_ESCRIBIENDO = 0,
@@ -84,7 +85,36 @@ typedef struct {
     // NO, porque ahí una mayúscula de más es una contraseña mala.
     uint8_t mayus_inicial;
     const char *etiqueta;
+
+    // --- El teclado rápido ---
+    bool rapido;          // cuatro teclas y diccionario en vez de la rejilla
+    bool signos;          // las cuatro teclas son signos, por una vez
+    bool letras;          // la rejilla, prestada: al acabar se vuelve
+    int16_t ini;          // dónde empieza la palabra de ahora, o lo prestado
+    char cifras[N0_PAL_LETRAS + 1];
+    int16_t nc;           // letras pulsadas de la que se compone; 0, ninguna
+    char op[N0_PAL_OPCIONES][N0_PAL_MAX];
+    int8_t nop, enteras;
+    int8_t elegida;       // la opción puesta, o -1 si se está componiendo
 } n0_entrada_t;
+
+// EL TECLADO RÁPIDO: cuatro teclas, una pulsación por letra, y la palabra la pone el
+// diccionario (palabras.h). En qué se convierte cada acción:
+//
+//   atrás, elegir, anterior, siguiente   los cuatro grupos de letras
+//   derecha                              pone la palabra; otra vez, la siguiente opción
+//   izquierda                            borra: una letra, o la palabra si ya está puesta
+//   elegir largo                         punto, coma, interrogación, o la rejilla
+//   atrás largo                          guarda; con el campo vacío, cierra
+//
+// Lo que se compone ya está en `texto`, desde `ini`, para que quien lo pinte no sepa nada.
+//
+// Es una opción de Ajustes, y necesita que las seis teclas tengan esas acciones. Falso si no.
+bool n0_teclado_rapido_vale(n0_ctx_t *c);
+
+// Abrir un campo con el teclado que haya elegido quien lo usa. Una contraseña va siempre con
+// n0_entrada_init, que es la rejilla.
+void n0_entrada_abrir(n0_ctx_t *c, n0_entrada_t *e, const char *etiqueta, const char *inicial, int16_t tope);
 
 void n0_entrada_init(n0_entrada_t *e, const char *etiqueta, const char *inicial,
                      int16_t tope, bool mayus_inicial);
@@ -98,7 +128,9 @@ bool n0_entrada_evento(n0_entrada_t *e, const n0_evento_t *ev);
 // tilde de por medio.
 int16_t n0_entrada_caracteres(const n0_entrada_t *e);
 
-// El nodo de vista. La app lo cuelga de su pantalla y pinta su barra aparte.
+// El nodo de vista. La app lo cuelga de su pantalla.
 int16_t n0_entrada_vista(n0_vista_t *v, int16_t padre, const n0_entrada_t *e);
+// Y su barra. `hecho` es lo que hace mantener atrás: «Guardar», «Conectar».
+void n0_entrada_barra(n0_vista_t *v, int16_t padre, const n0_entrada_t *e, const char *hecho);
 
 #endif

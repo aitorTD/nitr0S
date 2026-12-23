@@ -751,6 +751,9 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
     const n0_teclas_t *t = mapa(m);
     int16_t hueco_ant = -1, hueco_sig = -1;
     bool larga_en_paginas = false;
+    bool letras = false;  // el teclado rápido
+    for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano)
+        letras = letras || (v->nodos[i].tipo == N0_NODO_ENTRADA && v->nodos[i].modo == 1);
     for (int16_t k = 0; k < N0_BARRA_HUECOS; k++) {
         int16_t tecla = (int16_t)(N0_TECLA_INF_1 + k);
         const char *corta = etiqueta_de(v, barra, t->corta[tecla]);
@@ -803,8 +806,8 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
             }
             if (apagado)
                 agrisar(l, (n0_rect_t){(int16_t)(boton.x + 4), (int16_t)(boton.y + 4), (int16_t)(boton.w - 8), (int16_t)(boton.h - 8)});
-            // El de elegir, lleno: es el que se pulsa casi siempre.
-            if (m->cajas == N0_CAJA_GRUPO && t->corta[tecla] == N0_ACT_ELEGIR) invertir_redonda(l, boton, 14);
+            // El de elegir, lleno: es el que se pulsa casi siempre. Si es una letra más, no.
+            if (m->cajas == N0_CAJA_GRUPO && !letras && t->corta[tecla] == N0_ACT_ELEGIR) invertir_redonda(l, boton, 14);
         }
         if (larga) {
             // El punto delante distingue «mantener» de «pulsar» sin gastar una
@@ -1618,7 +1621,79 @@ static void canalon(n0_lienzo_t *l, n0_rect_t c, uint8_t tinta) {
     }
 }
 
-static void entrada(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0) {
+// EL TECLADO RÁPIDO ocupa lo mismo que la rejilla: arriba lo escrito, en varios renglones, y
+// debajo las seis opciones. Las letras las lleva la barra, cada grupo encima de su tecla.
+static void entrada_rapida(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0) {
+    enum { ALTO = 38, HUECO = 9, RENGLONES = 40 };
+    const n0_fuente_t *f = m->f_cuerpo, *fa = f_alt(m);
+    const int16_t alto = alto_entrada(m, l->ancho), x0 = m->margen_x, ancho = (int16_t)(l->ancho - 2 * x0);
+    const int16_t y_op = (int16_t)(y0 + alto - 3 * ALTO - 2 * HUECO - 12), salto = (int16_t)(f->alto_linea + 4);
+    n0_rect_lleno(l, (n0_rect_t){0, y0, l->ancho, alto}, N0_PAPEL);
+    regla(l, 0, y0, l->ancho);
+
+    // --- Lo escrito: los últimos renglones que quepan, partidos por palabras ---
+    const char *txt = n->b ? n->b : "";
+    const int16_t caret = (int16_t)(f->ascenso / 2);
+    int ini[RENGLONES + 1] = {0}, k = 1;
+    for (int i = 0, corte = 0; txt[i];) {
+        uint32_t cp = 0;
+        const int va = n0_utf8(txt + i, &cp), sig = i + (va > 0 ? va : 1), de = ini[k - 1];
+        if (txt[i] != ' ' && n0_texto_ancho_n(f, txt + de, sig - de) > ancho - caret - 4 && k < RENGLONES) {
+            ini[k++] = corte > de ? corte : i;
+            if (corte <= de) corte = i;
+            continue;
+        }
+        if (txt[i] == ' ') corte = sig;
+        i = sig;
+    }
+    ini[k] = (int)strlen(txt);
+    int caben = (y_op - y0 - 22) / salto;
+    if (caben < 1) caben = 1;
+    const int de = k > caben ? k - caben : 0;
+    int16_t base = (int16_t)(y0 + 10 + f->ascenso);
+    for (int r = de; r < k; r++, base = (int16_t)(base + salto)) {
+        const int a = ini[r], b = ini[r + 1];
+        n0_texto_pintar_n(l, f, x0, base, txt + a, b - a, N0_TINTA);
+        // Subrayado, lo que todavía puede cambiar.
+        const int c = n->c ? (int)(n->c - txt) : b;
+        if (c < b) {
+            const int d = c > a ? c : a;
+            const int16_t xa = (int16_t)(x0 + n0_texto_ancho_n(f, txt + a, d - a)), xb = (int16_t)(x0 + n0_texto_ancho_n(f, txt + a, b - a));
+            n0_rect_lleno(l, (n0_rect_t){xa, (int16_t)(base + 5), (int16_t)(xb - xa), 2}, N0_TINTA);
+        }
+        if (r == k - 1)
+            n0_rect_lleno(l, (n0_rect_t){(int16_t)(x0 + n0_texto_ancho_n(f, txt + a, b - a) + 2), (int16_t)(base - f->ascenso + 2), caret, (int16_t)f->ascenso}, N0_TINTA);
+    }
+    // El contador solo cuando se acaba el sitio.
+    if (n->paginas - n->pagina < 20) {
+        char cuenta[16];
+        snprintf(cuenta, sizeof(cuenta), "%d/%d", n->pagina, n->paginas);
+        n0_texto_pintar(l, fa, (int16_t)(l->ancho - x0 - n0_texto_ancho(fa, cuenta)), (int16_t)(y_op - 7), cuenta, N0_TINTA);
+    }
+
+    // --- Las opciones ---
+    const int16_t w = (int16_t)((ancho - HUECO) / 2);
+    int i = 0;
+    for (int16_t h = n->hijo; h >= 0; h = v->nodos[h].hermano, i++) {
+        const n0_nodo_t *o = &v->nodos[h];
+        if (!o->a) {
+            n0_texto_pintar_ancho(l, f, x0, (int16_t)(y_op + i * (ALTO + HUECO) + (ALTO + n0_texto_subida(f, "X")) / 2), o->b, ancho, N0_TINTA);
+            continue;
+        }
+        const n0_rect_t r = {(int16_t)(x0 + (i % 2) * (w + HUECO)), (int16_t)(y_op + i / 2 * (ALTO + HUECO)), (int16_t)(w - SOMBRA), ALTO};
+        // En negro, la puesta; componiendo, la que se pondría.
+        const bool esta = i == (n->sel < 0 ? 0 : n->sel);
+        tarjeta(l, r, false);
+        n0_texto_pintar_ancho(l, f, (int16_t)(r.x + 12), (int16_t)(r.y + (ALTO + n0_texto_subida(f, "X")) / 2), o->a, (int16_t)(r.w - 24), N0_TINTA);
+        if (esta) invertir_tarjeta(l, r, ALTO);
+    }
+}
+
+static void entrada(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0) {
+    if (n->modo) {
+        entrada_rapida(l, v, m, n, y0);
+        return;
+    }
     const n0_fuente_t *ft = f_tecla(m);
     const n0_fuente_t *fa = f_alt(m);
     int16_t cel = celda_teclado(m, l->ancho);
@@ -4043,7 +4118,7 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
                 tarjeta_estudio(l, m, n, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_ENTRADA:
-                entrada(l, m, n, y_entrada);
+                entrada(l, v, m, n, y_entrada);
                 break;
             case N0_NODO_BARRA:
                 barra = i;

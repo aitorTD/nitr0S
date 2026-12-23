@@ -110,9 +110,14 @@ tecla de bajar, esa tecla pasa sola a emitir al soltar.
 
 **Si las dos teclas forman una combinación configurada, se dispara la
 combinación** —una sola vez, mientras sigan apretadas— y al soltar no se emite
-ninguna de las dos por separado. Si no forman ninguna, no pasa nada hasta que
-sueltes, y entonces no se emite nada: dos dedos a la vez sin combinación
-asignada sigue siendo un accidente, no una intención.
+ninguna de las dos por separado.
+
+**Si no forman ninguna, son dos pulsaciones, en su orden.** Hasta el 23-12-2026 no
+eran ninguna, y se perdían las dos. Con el teclado rápido eso son letras que
+faltan: quien escribe deprisa baja un dedo antes de levantar el otro. Ahora la
+primera responde en cuanto baja la segunda, y la segunda es una pulsación nueva,
+con su mantener contado desde que baja. Lo prueba `make botones`, con todos los
+pares.
 
 El antirrebote se aplica a la **máscara entera**, no a cada tecla por su lado,
 que es lo que permite que dos teclas pulsadas con unos milisegundos de

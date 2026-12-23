@@ -66,6 +66,19 @@ Ya no: la familia del aparato está decidida y es la de la maqueta.
 (<https://github.com/nothings/stb>), dominio público o MIT, a elegir. Está tal cual
 se publicó, con su licencia al final del fichero. Abre las portadas de los libros.
 
+## Las palabras del teclado rápido
+
+`firmware/nucleo/palabras_datos.c` lo escribe `herramientas/palabras.py` a partir de
+**wordfreq**, de Robyn Speer (<https://github.com/rspeer/wordfreq>): qué palabras hay en
+español y cuánto se usa cada una. Los datos de wordfreq son
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es), así que **ese
+fichero también lo es, y no lo cubre el MIT del proyecto**. Los cambios: se quedan las
+32 944 más corrientes, se quitan las que no son español y se añaden a mano unos cuantos
+nombres propios.
+
+Para quitarlas se usa el diccionario `es_ES` de hunspell, que solo criba: nada de él queda
+en el repositorio.
+
 ## Dependencias que no están en el repositorio
 
 No se vendorizan: las baja `go mod`. Mantienen sus propios términos y no las

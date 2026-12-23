@@ -15,7 +15,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \
            nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c nucleo/fuente_mes.c nucleo/fuente_mes_titulo.c nucleo/fuente_temas.c nucleo/cielo.c \
            nucleo/fuente_fuerte.c nucleo/fuente_lectura.c nucleo/lectura.c \
-           nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c \
+           nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c nucleo/palabras.c nucleo/palabras_datos.c \
            nucleo/banco.c nucleo/edicion.c nucleo/clima.c nucleo/horario.c nucleo/repetir.c nucleo/calendario.c nucleo/trozos.c nucleo/pomodoro.c \
            nucleo/fuente_contador.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/noticias.c apps/clima.c apps/pomodoro.c apps/estado.c \
@@ -24,8 +24,8 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub
-todo: sim pruebas arbitro transponer bm8563 tapa epub cruzado
+.PHONY: todo botones sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub
+todo: sim pruebas botones arbitro transponer bm8563 tapa epub cruzado
 
 sim: $(NUCLEO) $(APPS) $(SIM)
 	$(CC) $(CFLAGS) -o nitr0sim $(NUCLEO) $(APPS) $(SIM)
@@ -51,6 +51,12 @@ bm8563: esp32/nitr0s/main/bm8563.c pruebas/test_bm8563.c
 tapa: esp32/nitr0s/main/tapa.c pruebas/test_tapa.c
 	$(CC) $(CFLAGS) -o nitr0tapa esp32/nitr0s/main/tapa.c pruebas/test_tapa.c -lm
 	./nitr0tapa
+
+# De la pata a la acción: antirrebote, largas, combinaciones y teclear deprisa.
+botones: esp32/nitr0s/main/botones.c pruebas/test_botones.c nucleo/teclas.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -g -Iesp32/cabeceras-de-mentira -Iesp32/nitr0s/main -o nitr0botones \
+		pruebas/test_botones.c nucleo/teclas.c
+	./nitr0botones
 
 # De .epub a texto, a ficha y a portada.
 epub: esp32/nitr0s/main/epub.c esp32/nitr0s/main/tapa.c pruebas/test_epub.c
@@ -85,4 +91,4 @@ e2e: sim
 	./pruebas/e2e.sh
 
 limpiar:
-	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0tapa nitr0epub nitr0mirar *.pbm
+	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0tapa nitr0epub nitr0botones nitr0mirar *.pbm

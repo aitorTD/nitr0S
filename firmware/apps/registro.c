@@ -29,13 +29,12 @@ extern const n0_app_t n0_app_notas;
 
 // Las arenas. El tamaño va junto a la app a propósito: así se ve de un vistazo qué cuesta
 // cada una.
-#define ARENA_APP 4096
 #define ARENA_CALENDARIO 2048
 
-static char arena_tests[ARENA_APP];
-static char arena_listas[ARENA_APP];
-static char arena_tareas[ARENA_APP];
-static char arena_estado[ARENA_APP];
+static char arena_tests[N0_ARENA_APP];
+static char arena_listas[N0_ARENA_APP];
+static char arena_tareas[N0_ARENA_APP];
+static char arena_estado[N0_ARENA_APP];
 static char arena_calendario[ARENA_CALENDARIO];
 static char arena_tienda[N0_ARENA_TIENDA];
 // Libros necesita más que las demás: tres portadas de 128×176 son 8,3 KB, las
@@ -79,15 +78,15 @@ typedef struct {
 
 static entrada_t tabla(int i) {
     switch (i) {
-        case 0: return (entrada_t){&n0_app_tests, arena_tests, ARENA_APP};
-        case 1: return (entrada_t){&n0_app_listas, arena_listas, ARENA_APP};
-        case 2: return (entrada_t){&n0_app_tareas, arena_tareas, ARENA_APP};
+        case 0: return (entrada_t){&n0_app_tests, arena_tests, N0_ARENA_APP};
+        case 1: return (entrada_t){&n0_app_listas, arena_listas, N0_ARENA_APP};
+        case 2: return (entrada_t){&n0_app_tareas, arena_tareas, N0_ARENA_APP};
         case 3: return (entrada_t){&n0_app_noticias, arena_noticias, ARENA_NOTICIAS};
         case 4: return (entrada_t){&n0_app_horario, arena_horario, ARENA_HORARIO};
         case 5: return (entrada_t){&n0_app_clima, arena_clima, ARENA_CLIMA};
         // Ajustes es la app de estado y diagnóstico, que enseña justo lo que se
         // busca en unos ajustes.
-        case 6: return (entrada_t){&n0_app_estado, arena_estado, ARENA_APP};
+        case 6: return (entrada_t){&n0_app_estado, arena_estado, N0_ARENA_APP};
         case 7: return (entrada_t){&n0_app_pomodoro, arena_pomodoro, ARENA_POMODORO};
         // La tercera fila de la rejilla. Lo nuevo va al
         // final y no en medio porque el orden de esta tabla es el orden de la
