@@ -171,7 +171,7 @@ int16_t n0_libro(n0_vista_t *v, int16_t padre, const char *titulo, const char *a
     return i;
 }
 
-// Los cuatro nodos del clima son cuatro cadenas y un número.
+// Los nodos del clima y los del horario son cuatro cadenas y un número.
 static int16_t de_clima(n0_vista_t *v, int16_t padre, n0_nodo_tipo_t t, const char *a,
                         const char *b, const char *c, const char *d, int16_t num) {
     int16_t i = nuevo(v, padre, t);
@@ -204,6 +204,47 @@ int16_t n0_tramo(n0_vista_t *v, int16_t clima, const char *hora, const char *tem
 int16_t n0_dia(n0_vista_t *v, int16_t clima, const char *nombre, const char *max,
                const char *min, const char *icono, int16_t prob) {
     return de_clima(v, clima, N0_NODO_DIA, nombre, max, icono, min, prob);
+}
+
+int16_t n0_horario(n0_vista_t *v, int16_t padre, const char *dia, const char *cuanto,
+                   int16_t minuto, int16_t semana, int16_t semanas) {
+    int16_t i = de_clima(v, padre, N0_NODO_HORARIO, dia, cuanto, NULL, NULL, semana);
+    if (i < 0) return i;
+    v->nodos[i].sel = minuto;
+    v->nodos[i].paginas = semanas;
+    return i;
+}
+
+void n0_horario_ahora_vista(n0_vista_t *v, int16_t horario, const char *que, const char *detalle,
+                            const char *queda, int16_t va_mil, const char *luego_cuando,
+                            const char *luego) {
+    int16_t i = de_clima(v, horario, N0_NODO_AHORA, que, detalle, queda, NULL, va_mil);
+    if (i >= 0 && luego) de_clima(v, i, N0_NODO_KV, luego_cuando, luego, NULL, NULL, 0);
+}
+
+int16_t n0_bloque(n0_vista_t *v, int16_t padre, const char *que, const char *horas,
+                  const char *donde, int16_t ini, int16_t fin, n0_bloque_cuando_t cuando) {
+    int16_t i = de_clima(v, padre, N0_NODO_BLOQUE, que, horas, donde, NULL, ini);
+    if (i < 0) return i;
+    v->nodos[i].paginas = fin;
+    v->nodos[i].modo = (uint8_t)cuando;
+    return i;
+}
+
+int16_t n0_semana(n0_vista_t *v, int16_t padre, const char *titulo, int16_t sel, int16_t semana,
+                  int16_t semanas) {
+    int16_t i = de_clima(v, padre, N0_NODO_SEMANA, titulo, NULL, NULL, NULL, semana);
+    if (i < 0) return i;
+    v->nodos[i].sel = sel;
+    v->nodos[i].paginas = semanas;
+    return i;
+}
+
+int16_t n0_semana_dia(n0_vista_t *v, int16_t semana, const char *corto, const char *largo,
+                      const char *cuanto, bool hoy) {
+    int16_t i = de_clima(v, semana, N0_NODO_DIA, corto, largo, cuanto, NULL, 0);
+    if (i >= 0) v->nodos[i].modo = hoy ? 1 : 0;
+    return i;
 }
 
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,

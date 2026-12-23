@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
+	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
@@ -103,6 +104,7 @@ type Consola struct {
 	tiempoSrv *tiempo.Servicio
 	noticias  *noticias.Servicio
 	bancos    *bancos.Servicio
+	horario   *horario.Servicio
 
 	mu     sync.Mutex
 	freno  *freno
@@ -128,7 +130,8 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	}
 	return &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
 		noticias: noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		bancos:   bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
+		bancos:   bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		horario:  horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
 }
 
 func (c *Consola) Rutas(mux *http.ServeMux) {
@@ -140,6 +143,10 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	c.rutasLista(mux, tareas)
 	mux.HandleFunc("POST /bancos/retirar", c.proteger(c.bancosRetirar))
 	mux.HandleFunc("POST /bancos/mover", c.proteger(c.bancosMover))
+	mux.HandleFunc("GET /horario", c.proteger(c.verHorario))
+	mux.HandleFunc("POST /horario/crear", c.proteger(c.crearBloque))
+	mux.HandleFunc("POST /horario/cambiar", c.proteger(c.tocarBloque))
+	mux.HandleFunc("POST /horario/dia", c.proteger(c.diaHorarioA))
 	mux.HandleFunc("GET /noticias", c.proteger(c.verNoticias))
 	mux.HandleFunc("POST /noticias/crear", c.proteger(c.crearNoticia))
 	mux.HandleFunc("POST /noticias/editar", c.proteger(c.editarNoticia))
@@ -265,6 +272,7 @@ var titulos = map[string]string{
 	"resultados.html": "Resultados",
 	"bateria.html":    "Batería",
 	"ajustes.html":    "Ajustes",
+	"horario.html":    "Horario",
 	"noticias.html":   "Noticias",
 	"agentes.html":    "Agentes",
 }
@@ -278,7 +286,7 @@ type enlace struct {
 func navegacion(titulo string, choques int) []enlace {
 	n := []enlace{
 		{"/", "Inicio", false, 0}, {"/listas", "Compra", false, 0}, {"/recordatorios", "Recordatorios", false, 0},
-		{"/noticias", "Noticias", false, 0}, {"/bancos", "Bancos", false, 0}, {"/resultados", "Resultados", false, 0},
+		{"/horario", "Horario", false, 0}, {"/noticias", "Noticias", false, 0}, {"/bancos", "Bancos", false, 0}, {"/resultados", "Resultados", false, 0},
 		{"/bateria", "Batería", false, 0}, {"/conflictos", "Conflictos", false, choques}, {"/ajustes", "Ajustes", false, 0},
 	}
 	if titulo == "Agentes" {

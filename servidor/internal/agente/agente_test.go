@@ -28,6 +28,7 @@ var esquema = merge.MapSchema{
 	agente.TipoRecordatorio: merge.OwnerShared,
 	agente.TipoBanco:        merge.OwnerServer,
 	50:                      merge.OwnerShared, // noticias.Tipo
+	70:                      merge.OwnerServer, // horario.Tipo
 }
 
 const bancoBueno = `{
@@ -725,7 +726,7 @@ func TestTodoLoQueSaludPrometeExiste(t *testing.T) {
 		// Se le pone un valor a la clave para que el enrutador la encaje. No
 		// importa que la entidad no exista: lo que se comprueba es que la ruta
 		// ESTÁ, no que haya datos detrás.
-		ruta = strings.ReplaceAll(ruta, "{clave}", "1-1")
+		ruta = strings.NewReplacer("{clave}", "1-1", "{fecha}", "hoy").Replace(ruta)
 
 		cod, cuerpo := f.pide(metodo, ruta, "{}", f.token)
 		switch cod {

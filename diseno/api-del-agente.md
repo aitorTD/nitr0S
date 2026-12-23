@@ -252,6 +252,53 @@ diarias lo llenarían en una semana. Van todas en un documento por el canal de
 contenido, como un banco, con una sola entidad que dice cuál es el vigente y
 cuáles se han leído.
 
+### `/horario`
+
+Lo que toca a cada hora. Hay una **semana** que se repite y, encima, lo que tenga
+cada **fecha**: donde se pisan gana la fecha, y la clase se recorta. Así que para
+rellenar un día basta con mandar lo de ese día.
+
+| Campo | |
+| --- | --- |
+| `titulo` | Obligatorio, hasta 60 bytes. |
+| `inicio`, `fin` | Obligatorios: `09:30`. Para acabar a medianoche, `00:00` o `24:00`. Lo que la cruza se parte en dos días. |
+| `lugar` | Opcional, hasta 40 bytes. |
+
+**Para rellenarlo todos los días, una sola petición.** Repetirla deja lo mismo:
+
+```
+PUT /v1/agente/horario/mañana
+[
+  {"inicio": "09:00", "fin": "10:30", "titulo": "Repaso: tema 4", "lugar": "Biblioteca"},
+  {"inicio": "17:00", "fin": "17:30", "titulo": "Llamar al dentista"}
+]
+```
+
+Y la semana, una vez, cuando cambie:
+
+```
+PUT /v1/agente/horario/semana
+{"lunes":  [{"inicio": "09:00", "fin": "11:00", "titulo": "Estadística", "lugar": "Aula 12"}],
+ "martes": []}
+```
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /horario` | Los próximos siete días, ya mezclados. `?desde=2026-12-24&dias=14`, otros (hasta 31). Cada cosa dice si es `de` la `semana` o del `dia`. |
+| `GET /horario/{fecha}` | Un día. La fecha es `2026-12-24`, `hoy` o `mañana`. |
+| `PUT /horario/{fecha}` | Deja lo propio de ese día exactamente así. Pide el ámbito `borrar`. |
+| `POST /horario/{fecha}` | Añade una cosa, o una lista, a lo que ya tuviera. |
+| `DELETE /horario/{fecha}` | Quita lo propio: vuelve a ser el de la semana. |
+| `GET /horario/semana` | Lo que se repite. |
+| `PUT /horario/semana` | Cambia **solo los días que vengan**. Con la lista vacía, ese día se queda libre. Pide el ámbito `borrar`. |
+
+- **Un festivo** es `PUT` con `{"bloques": [], "sin_semana": true}`. Una lista vacía
+  a secas se rechaza con `LISTA-VACIA`, como en noticias.
+- **Dos cosas a la vez** en la misma lista dan `409` con `SE-PISAN` y dicen cuáles.
+  Caben 16 por día. Si algo no vale, no se cambia nada.
+- «Hoy» y «mañana» son los de la Pi, con su hora local.
+- El aparato ve esta semana y las tres siguientes; se puede escribir hasta a un año.
+
 ### `POST /bancos` y `GET /bancos`
 
 Los bancos de preguntas **no van por las rutas de arriba**, y no es un

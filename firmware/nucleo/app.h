@@ -14,6 +14,7 @@
 
 #include "autonomia.h"
 #include "clima.h"
+#include "horario.h"
 #include "planificador.h"
 #include "pomodoro.h"
 #include "vista.h"
@@ -487,6 +488,9 @@ typedef struct {
     // El tiempo que hace y la semana. N0_ERR_NO_ENCONTRADO si no ha llegado ninguno; con
     // una Pi sin actualizar hay medida y `prev` sale con cero días.
     n0_err_t (*clima)(n0_ctx_t *, n0_tiempo_dato_t *ahora, n0_prevision_t *prev);
+    // Lo que toca el día `dia` (desde 1970), y hasta qué día llega lo que se sabe. Un día
+    // sin nada es N0_OK con cero bloques; N0_ERR_NO_ENCONTRADO, que no ha llegado ninguno.
+    n0_err_t (*horario)(n0_ctx_t *, int32_t dia, n0_horario_dia_t *out, int32_t *hasta);
     // El temporizador. Se da el de verdad y no una copia: sigue contando con la app
     // cerrada, y quien lo guarda y lo despierta es la plataforma, que mira `sucio`.
     n0_err_t (*pomodoro)(n0_ctx_t *, n0_pomo_t **out);

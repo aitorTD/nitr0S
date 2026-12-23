@@ -36,13 +36,16 @@ No es una maqueta: el de la izquierda lo pinta el mismo C que corre en el aparat
 Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se **describe**. Cada pantalla es un árbol de nodos —pantalla, lista, fila, barra, acción, estado vacío…— y hay **dos renderizadores** que lo convierten en píxeles: uno en C para la tinta electrónica y otro en HTML para el móvil y la consola.
 
 <p align="center">
+  <img src="capturas/aparato-horario.png" width="235" alt="El horario de hoy: qué toca ahora, qué viene después y el día hora a hora">
   <img src="capturas/aparato-compra.png" width="235" alt="Lista de la compra en el aparato">
   <img src="capturas/aparato-tests.png" width="235" alt="Una pregunta de test, corregida al contestarla">
-  <img src="capturas/aparato-libros.png" width="235" alt="Leyendo un libro EPUB">
-  <img src="capturas/aparato-clima.png" width="235" alt="El tiempo: hoy, por horas y la semana">
 </p>
 <p align="center">
+  <img src="capturas/aparato-libros.png" width="235" alt="Leyendo un libro EPUB">
+  <img src="capturas/aparato-clima.png" width="235" alt="El tiempo: hoy, por horas y la semana">
   <img src="capturas/aparato-pomodoro.png" width="235" alt="Pomodoro contando">
+</p>
+<p align="center">
   <img src="capturas/aparato-bateria.png" width="235" alt="La batería de los últimos días y lo que queda">
   <img src="capturas/aparato-vacia.png" width="235" alt="Estado vacío: dice qué falta y qué hacer">
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
@@ -59,17 +62,15 @@ El mismo núcleo en C, compilado a **WebAssembly** y pintado como HTML. No es un
 <p align="center">
   <img src="capturas/movil-compra.png" width="235" alt="Lista de la compra en el móvil">
   <img src="capturas/movil-tests.png" width="235" alt="Bancos de preguntas con su estado de repaso">
-  <img src="capturas/movil-prevista.png" width="235" alt="Una app prevista: dice qué va a ser y que todavía no está">
 </p>
-
-La tercera es una **app prevista**. La pantalla principal enseña todas las apps del diseño; existen todas menos Horario. En vez de poner un icono que no hace nada —una maqueta metida dentro de un sistema que funciona—, es una app de verdad que al abrirse dice **qué va a ser** y que **todavía no está**.
 
 ### La consola
 
-Donde se escribe. Es la única parte con teclado, así que es la que crea artículos y recordatorios, publica bancos de preguntas y da de alta a los escritores de fuera.
+Donde se escribe. Es la única parte con teclado, así que es la que crea artículos y recordatorios, lleva el horario, publica bancos de preguntas y da de alta a los escritores de fuera.
 
 <p align="center">
   <img src="capturas/consola-compra.png" width="47%" alt="Lista de la compra en la consola web">
+  <img src="capturas/consola-horario.png" width="47%" alt="La semana en la consola, con lo que se repite y lo de cada día">
   <img src="capturas/consola-recordatorios.png" width="47%" alt="Recordatorios en la consola, uno de ellos escrito por un agente">
 </p>
 
@@ -195,7 +196,6 @@ Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 
 - **Unos días de uso seguido.** La estimación de batería, la sincronización de las siete y las respuestas de los tests están probadas con pruebas automáticas, todavía no en la vida diaria.
 - **La repetición espaciada es una primera versión.** El aparato decide qué pregunta toca cada día (SM-2), probado con días simulados. Falta ver si acierta con semanas de estudio de verdad, y que editar una pregunta reinicie su progreso.
-- **Una de las nueve apps**: Horario. Se abre y lo dice.
 - **Más actualizaciones sin cable.** La primera de verdad se hizo el 23-12-2026: veinte segundos de descarga y seis de copia. La vuelta atrás automática solo está probada con pruebas, no en el aparato. Si se va la luz durante la copia, arranca el firmware de fábrica y hace falta el cable.
 - **El localizador es un prototipo.** Emite un aviso Bluetooth estando apagado, pero todavía no hay nada que recoja las posiciones.
 - **Parte de las capturas del móvil y de la consola son antiguas**, de antes del diseño actual.

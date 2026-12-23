@@ -100,7 +100,7 @@ verdad, con su código, junto con la fila «Tiempo» de la tabla de abajo.
 - **Lo que no hay se marca.** Un 100 % de batería inventado es exactamente lo
   que impide notar que la batería se está yendo.
 - **El icono se elige por el ID de la app**, no por su posición en la rejilla:
-  una app prevista conserva su dibujo el día que se escriba de verdad.
+  cambiarla de sitio o de rótulo no le cambia el dibujo.
 - **El pie sustituye a la barra de acciones.** El tablero no dibuja las
   etiquetas de los botones; las acciones siguen declaradas en el árbol, para la
   consola web y para el validador, pero en el aparato ya no se ven. Es una

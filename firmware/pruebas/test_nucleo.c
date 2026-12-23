@@ -1710,36 +1710,6 @@ static void test_pomodoro_app(void) {
     n0_pomo_init(n0_pomo());
 }
 
-// Una app prevista se abre, dice qué va a ser y dice que no está. Lo que NO
-// hace es fallar: un icono que al pulsarlo da una pantalla de error enseña un
-// fallo donde lo que hay es una cosa por hacer.
-static void test_una_app_prevista_se_abre_y_lo_dice(void) {
-    n0_lanzador_t l;
-    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
-    n0_registrar_apps(&l);
-
-    n0_err_t e = n0_abrir(&l, "horario", true);
-    COMPRUEBA(e == N0_OK, "abrir una app prevista dio %s", n0_err_codigo(e));
-
-    n0_lienzo_t lz;
-    static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
-    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_pintar(&l, &lz, n0_maquetas[0]);
-    const n0_vista_t *v = n0_ultima_vista();
-    COMPRUEBA(!v->desbordado, "la vista de una app prevista se desbordó");
-
-    bool dice_el_nombre = false, dice_que_no_esta = false, tiene_atras = false;
-    for (int i = 0; i < v->n; i++) {
-        const n0_nodo_t *nd = &v->nodos[i];
-        if (nd->a && strcmp(nd->a, "Horario") == 0) dice_el_nombre = true;
-        if (nd->c && strcmp(nd->c, "Todavía no está hecha.") == 0) dice_que_no_esta = true;
-        if (nd->tipo == N0_NODO_ACCION && nd->accion == N0_ACT_ATRAS) tiene_atras = true;
-    }
-    COMPRUEBA(dice_el_nombre, "la pantalla no dice de qué app es");
-    COMPRUEBA(dice_que_no_esta, "la pantalla no dice que la app todavía no está");
-    COMPRUEBA(tiene_atras, "no se puede volver atrás desde una app prevista");
-}
-
 // --- Tareas: los recordatorios, y SOLO los recordatorios --------------------
 //
 // Esta es la prueba del fallo que había debajo de la app que faltaba. El
@@ -3809,7 +3779,7 @@ static const n0_nodo_t *nodo_de(n0_nodo_tipo_t t, int cual) {
 }
 
 static bool dice(const n0_nodo_t *n, const char *a, const char *b, const char *c) {
-    return n && !strcmp(n->a, a) && !strcmp(n->b, b) && (!c || !strcmp(n->c, c));
+    return n && n->a && n->b && !strcmp(n->a, a) && !strcmp(n->b, b) && (!c || (n->c && !strcmp(n->c, c)));
 }
 
 static void test_la_prevision(void) {
@@ -3914,6 +3884,150 @@ static void test_la_app_del_clima(void) {
     pintar_la_de_arriba(&l);
     n = nodo_de(N0_NODO_TIEMPO, 0);
     COMPRUEBA(dice(n, "9°", "DESPEJADO", "cielo-luna"), "la portada no pone la luna");
+    n0_almacen_activar(NULL);
+}
+
+// --- Horario ----------------------------------------------------------------
+//
+// EL MISMO VECTOR está en servidor/internal/horario/horario_test.go (TestVectorDelAparato):
+// si un lado cambia el formato, falla el otro. Miércoles: clase; jueves: física. El
+// miércoles 30 de diciembre de 2026, además, médico y leer; y el viernes 1, libre.
+static const uint8_t HORARIO_SEMANA[] = {
+    0x01, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x02, 0x01, 0x02, 0x1c, 0x02,
+    0x94, 0x05, 0x06, 0x43, 0x6c, 0x61, 0x73, 0x65, 0x41, 0x75, 0x6c, 0x61, 0x20, 0x33, 0x00, 0x03,
+    0x01, 0x02, 0x58, 0x02, 0xd0, 0x07, 0x00, 0x46, 0xc3, 0xad, 0x73, 0x69, 0x63, 0x61, 0x00, 0x04,
+    0x00, 0x00, 0x05, 0x00, 0x00, 0x06, 0x00};
+static const uint8_t HORARIO_DIAS[] = {
+    0x01, 0x51, 0x6a, 0x02, 0x51, 0x51, 0x03, 0x02, 0x1c, 0x02, 0x76, 0x05, 0x06, 0x43, 0x6c, 0x61,
+    0x73, 0x65, 0x41, 0x75, 0x6c, 0x61, 0x20, 0x33, 0x02, 0x76, 0x02, 0xbc, 0x07, 0x00, 0x4d, 0xc3,
+    0xa9, 0x64, 0x69, 0x63, 0x6f, 0x05, 0x82, 0x05, 0xa0, 0x04, 0x00, 0x4c, 0x65, 0x65, 0x72, 0x51,
+    0x53, 0x00};
+#define HORARIO_MIE 0x5151
+
+static void test_horario_formato(void) {
+    static n0_horario_dia_t d;
+    COMPRUEBA(n0_horario_leer(HORARIO_SEMANA, sizeof(HORARIO_SEMANA), 2, &d) && d.n == 1, "falta el miércoles");
+    COMPRUEBA(d.b[0].ini == 540 && d.b[0].fin == 660 && !strcmp(d.b[0].titulo, "Clase") &&
+                  !strcmp(d.b[0].lugar, "Aula 3"), "la clase sale mal");
+    COMPRUEBA(n0_horario_leer(HORARIO_SEMANA, sizeof(HORARIO_SEMANA), 6, &d) && d.n == 0, "el domingo está, vacío");
+    COMPRUEBA(!n0_horario_leer(HORARIO_SEMANA, sizeof(HORARIO_SEMANA), 7, &d), "hay un octavo día");
+    COMPRUEBA(n0_horario_leer(HORARIO_DIAS, sizeof(HORARIO_DIAS), HORARIO_MIE, &d) && d.n == 3, "faltan cosas hoy");
+    COMPRUEBA(d.b[2].fin == 1440 && !strcmp(d.b[1].titulo, "Médico") && !d.b[1].lugar[0], "hoy sale mal");
+    COMPRUEBA(n0_horario_leer(HORARIO_DIAS, sizeof(HORARIO_DIAS), HORARIO_MIE + 2, &d) && d.n == 0, "el 1 es libre");
+    COMPRUEBA(!n0_horario_leer(HORARIO_DIAS, sizeof(HORARIO_DIAS), HORARIO_MIE + 1, &d), "el 31 es de la semana");
+    COMPRUEBA(n0_horario_hasta(HORARIO_DIAS, sizeof(HORARIO_DIAS)) == HORARIO_MIE + 25, "hasta sale mal");
+
+    n0_horario_leer(HORARIO_DIAS, sizeof(HORARIO_DIAS), HORARIO_MIE, &d);
+    COMPRUEBA(n0_horario_ahora(&d, 539) == -1 && n0_horario_ahora(&d, 540) == 0 && n0_horario_ahora(&d, 629) == 0 &&
+                  n0_horario_ahora(&d, 630) == 1 && n0_horario_ahora(&d, 700) == -1 && n0_horario_ahora(&d, 1439) == 2,
+              "ahora falla en los bordes");
+    COMPRUEBA(n0_horario_luego(&d, 540) == 1 && n0_horario_luego(&d, 630) == 2 && n0_horario_luego(&d, 1410) == -1,
+              "luego falla en los bordes");
+
+    // Cortado por cualquier sitio, o con un byte cambiado, no se lee fuera ni a medias.
+    for (size_t n = 0; n < sizeof(HORARIO_DIAS); n++) {
+        uint8_t *corto = malloc(n ? n : 1);
+        memcpy(corto, HORARIO_DIAS, n);
+        COMPRUEBA(!n0_horario_leer(corto, n, HORARIO_MIE, &d) && d.n == 0, "cortado a %d ha valido", (int)n);
+        free(corto);
+    }
+    for (size_t i = 0; i < sizeof(HORARIO_DIAS); i++) {
+        uint8_t *roto = malloc(sizeof(HORARIO_DIAS));
+        for (int x = 0; x < 256; x++) {
+            memcpy(roto, HORARIO_DIAS, sizeof(HORARIO_DIAS));
+            roto[i] = (uint8_t)x;
+            if (n0_horario_leer(roto, sizeof(HORARIO_DIAS), HORARIO_MIE, &d))
+                for (int k = 0; k < d.n; k++)
+                    COMPRUEBA(d.b[k].ini < d.b[k].fin && d.b[k].fin <= 1440, "horas imposibles con el byte %d", (int)i);
+        }
+        free(roto);
+    }
+}
+
+static void mete_campo_horario(n0_almacen_t *a, uint64_t lam, uint16_t campo, const uint8_t *val, uint16_t n) {
+    static uint8_t buf[8192];
+    static n0_op_t op;
+    memset(&op, 0, sizeof(op));
+    op.schema = N0_OP_SCHEMA;
+    op.kind = N0_OP_FIJAR;
+    op.autor = 1;
+    op.autor_tipo = N0_AUTOR_CONSOLA;
+    op.lamport = lam;
+    op.tipo_entidad = 70;
+    op.entidad = (n0_entidad_t){1, 1};
+    op.campo = campo;
+    op.version_campo = lam;
+    op.n_valor = n;
+    memcpy(op.valor, val, n);
+    n0_almacen_recibir(a, buf, n0_op_codificar(buf, sizeof(buf), &op));
+}
+
+static void test_horario_app(void) {
+    static n0_almacen_t a;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    static uint8_t log[8192], valores[4096];
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&a);
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.tablero_hora = hora_de_prueba;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+
+    // Sin hora y sin horario se dice qué falta, y no se cae.
+    g_ahora_s = 0;
+    COMPRUEBA(n0_abrir(&l, "horario", true) == N0_OK, "no se abre sin hora");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *n = nodo_de(N0_NODO_VACIO, 0);
+    COMPRUEBA(n && !strcmp(n->a, "El aparato no sabe qué día es."),
+              "sin hora tenía que decirlo");
+    g_ahora_s = (int64_t)HORARIO_MIE * 86400 + 600 * 60;  // las 10:00
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_VACIO, 0) && !nodo_de(N0_NODO_HORARIO, 0), "sin horario tenía que decirlo");
+    n0_cerrar(&l);
+
+    mete_campo_horario(&a, 1, 1, HORARIO_SEMANA, sizeof(HORARIO_SEMANA));
+    mete_campo_horario(&a, 2, 2, HORARIO_DIAS, sizeof(HORARIO_DIAS));
+    COMPRUEBA(n0_abrir(&l, "horario", true) == N0_OK, "no se abre");
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(dice(nodo_de(N0_NODO_AHORA, 0), "Clase", "09:00-10:30 · Aula 3", "QUEDAN 30 MIN"), "ahora sale mal");
+    COMPRUEBA(nodo_de(N0_NODO_BLOQUE, 2) && !nodo_de(N0_NODO_BLOQUE, 3), "hoy son tres cosas");
+
+    // Avanza sola, sin pulsar nada.
+    g_ahora_s += 100 * 60;
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(dice(nodo_de(N0_NODO_AHORA, 0), "Libre", "Hasta las 23:30", "11 H 50"), "el hueco sale mal");
+
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!nodo_de(N0_NODO_AHORA, 0) && dice(nodo_de(N0_NODO_BLOQUE, 0), "Física", "10:00-12:00", ""),
+              "mañana es el jueves de la semana tipo");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_VACIO, 0), "el viernes es libre");
+
+    // Los topes: el lunes de esta semana y el último día que cuenta la Pi.
+    for (int i = 0; i < 9; i++) accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_HORARIO, 0);
+    COMPRUEBA(n && !strcmp(n->a, "Domingo 24 ene"), "el último día es \"%s\"", n ? n->a : "");
+    for (int i = 0; i < 9; i++) accion_de_prueba(&l, N0_ACT_ANTERIOR);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_SEMANA, 0), "OK tenía que enseñar la semana");
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_HORARIO, 0);
+    COMPRUEBA(n && !strcmp(n->a, "Hoy · Miércoles 30 dic"), "de la semana se vuelve a hoy, y es \"%s\"", n ? n->a : "");
+
+    // Pasa la medianoche con la app abierta.
+    g_ahora_s = (int64_t)(HORARIO_MIE + 1) * 86400 + 60;
+    pintar_la_de_arriba(&l);
+    n = nodo_de(N0_NODO_HORARIO, 0);
+    COMPRUEBA(n && !strcmp(n->a, "Hoy · Jueves 31 dic"), "tras las doce el título es \"%s\"", n ? n->a : "");
+    n0_cerrar(&l);
+    g_ahora_s = 0;
     n0_almacen_activar(NULL);
 }
 
@@ -5085,7 +5199,8 @@ int main(void) {
     test_presupuesto_de_memoria();
     test_los_iconos_tienen_un_grosor_solo();
     test_las_ocho_apps_del_diseno();
-    test_una_app_prevista_se_abre_y_lo_dice();
+    test_horario_formato();
+    test_horario_app();
     test_pomodoro_un_ciclo();
     test_pomodoro_saltar_y_olvidar();
     test_pomodoro_guardar();

@@ -165,6 +165,55 @@ static const n0_plan_tabla_t *plan_del_guion(n0_ctx_t *c) {
 }
 
 // Mes y medio de pomodoros, para que las gráficas tengan algo que enseñar.
+// Un horario de estudiante, con el formato de servidor/internal/horario. Los días pares de
+// la semana son iguales y el miércoles viene además con su fecha.
+typedef struct { int ini, fin; const char *que, *donde; } cosa_t;
+static uint16_t dia_a_bytes(uint8_t *b, uint16_t w, uint16_t clave, const cosa_t *c, int n) {
+    b[w++] = (uint8_t)(clave >> 8);
+    b[w++] = (uint8_t)clave;
+    b[w++] = (uint8_t)n;
+    for (int i = 0; i < n; i++) {
+        const size_t nt = strlen(c[i].que), nl = strlen(c[i].donde);
+        const uint8_t k[6] = {(uint8_t)(c[i].ini >> 8), (uint8_t)c[i].ini, (uint8_t)(c[i].fin >> 8),
+                              (uint8_t)c[i].fin, (uint8_t)nt, (uint8_t)nl};
+        memcpy(b + w, k, 6);
+        memcpy(b + w + 6, c[i].que, nt);
+        memcpy(b + w + 6 + nt, c[i].donde, nl);
+        w = (uint16_t)(w + 6 + nt + nl);
+    }
+    return w;
+}
+
+static void sembrar_horario(int64_t miercoles) {
+    static const cosa_t PAR[] = {{540, 630, "Psicología del aprendizaje", "Aula 3"},
+                                 {660, 780, "Test TAI", ""},
+                                 {1020, 1110, "Inglés", "Escuela de idiomas"}};
+    static const cosa_t IMPAR[] = {{600, 720, "Estadística", "Aula 12"},
+                                   {960, 1080, "Repaso", "Biblioteca"},
+                                   {1140, 1200, "Gimnasio", ""}};
+    static const cosa_t HOY[] = {{480, 495, "Desayuno", ""},
+                                 {540, 630, "Psicología del aprendizaje", "Aula 3"},
+                                 {645, 780, "Test TAI: redes", "Biblioteca de la UNED"},
+                                 {840, 870, "Comida", ""},
+                                 {960, 1050, "Fundamentos de investigación en psicología", "Casa"},
+                                 {1050, 1080, "Llamar al dentista", ""},
+                                 {1140, 1230, "Gimnasio", "Con Marta"},
+                                 {1290, 1350, "Leer", ""}};
+    static uint8_t s[2048] = {1, 0, 0, 7}, d[2048];
+    uint16_t w = 4;
+    for (uint16_t i = 0; i < 6; i++) w = dia_a_bytes(s, w, i, i % 2 ? IMPAR : PAR, 3);
+    w = dia_a_bytes(s, w, 6, NULL, 0);
+    n0_entidad_t e = n0_almacen_crear(&g_almacen, 70);
+    n0_almacen_fijar(&g_almacen, e, 70, 1, s, w);
+    const int64_t hasta = miercoles + 25;
+    d[0] = 1;
+    d[1] = (uint8_t)(hasta >> 8);
+    d[2] = (uint8_t)hasta;
+    d[3] = 1;
+    w = dia_a_bytes(d, 4, (uint16_t)miercoles, HOY, 8);
+    n0_almacen_fijar(&g_almacen, e, 70, 2, d, w);
+}
+
 static void sembrar_pomodoros(void) {
     n0_pomo_t *p = n0_pomo();
     static const uint8_t HECHOS[7] = {6, 8, 5, 7, 3, 0, 2};
@@ -311,6 +360,10 @@ int guion_ejecutar(const char *dir) {
         n0_almacen_fijar(&g_almacen, e, 40, 5, b, w);
         n0_almacen_fijar(&g_almacen, e, 40, 1, "\x01", 1);
     }
+    // El horario se mira en miércoles: a las 11:20, a las 14:40 y ya de noche.
+    int64_t miercoles = (int64_t)time(NULL) / 86400 + 1;
+    while (n0_dia_semana((int32_t)miercoles) != 3) miercoles++;
+    sembrar_horario(miercoles);
     // El simulador corre en un ordenador con reloj y con husos, así que SÍ
     // puede escribir la hora. El aparato todavía no, y por eso esto se instala
     // desde la plataforma y no vive dentro del almacén.
@@ -336,6 +389,8 @@ int guion_ejecutar(const char *dir) {
         return 1;
     }
 
+    const int hasta_las_11_20 =
+        (int)(miercoles * 86400 + 680 * 60 - (int64_t)time(NULL)) - (17 + 11 + 6 + 1) * 60;
     const paso_t GUION[] = {
         {"listas", 0, 0, 0, 0, "01-listas-abre"},
         // DERECHA y no SIGUIENTE: en una lista, siguiente es la PÁGINA
@@ -449,6 +504,16 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "70-pomodoro-corre"},
         {NULL, 0, 0, 0, 60, "71-pomodoro-un-minuto"},
         {NULL, 0, 0, 1, 0, "72-inicio-contando"},
+        {NULL, 0, 0, 0, hasta_las_11_20, "73-inicio-otro-dia"},
+        {"horario", 0, 0, 0, 0, "74-horario-ahora"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "75-horario-semana"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "76-horario-semana-jueves"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "77-horario-manana"},
+        {NULL, N0_ACT_DERECHA, 3, 0, 0, "78-horario-domingo"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "79-horario-semana-domingo"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "80-horario-vuelve"},
+        {NULL, 0, 0, 0, 200 * 60, "81-horario-libre"},
+        {NULL, 0, 0, 0, 480 * 60, "82-horario-acabado"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 

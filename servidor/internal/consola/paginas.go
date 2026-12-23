@@ -47,6 +47,14 @@ func (c *Consola) panel(w http.ResponseWriter, r *http.Request) {
 		}
 		datos["Noticias"], datos["SinLeer"] = len(ns), sin
 	}
+	if h, err := c.horario.Leer(); err == nil {
+		// Lo que queda de hoy.
+		quedan := c.cosasDe(h, c.horario.Hoy())
+		for len(quedan) > 0 && quedan[0].Cuando == "pasado" {
+			quedan = quedan[1:]
+		}
+		datos["Horario"], datos["NHorario"] = quedan[:min(len(quedan), 5)], len(quedan)
+	}
 	if res, err := repasos.Resumir(c.db, c.cfg.Now(), 0); err == nil {
 		datos["Tests"] = res
 	}

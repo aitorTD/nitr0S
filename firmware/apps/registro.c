@@ -7,11 +7,8 @@
 //   Test         Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
 //
-// Existen todas menos Horario, que es una app PREVISTA: se abre, dice
-// qué va a ser y dice que todavía no está. Cuando una se escriba, lo único
-// que hay que tocar es su línea de aquí: ni la pantalla de inicio, ni el
-// icono, ni el orden. Tareas acaba de hacer ese camino y fue exactamente eso,
-// una línea.
+// Una app nueva es su fichero y su línea de aquí: ni la pantalla de inicio, ni el icono, ni
+// el orden se tocan.
 extern const n0_app_t n0_app_tests;
 extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tareas;
@@ -22,12 +19,9 @@ extern const n0_app_t n0_app_estado;
 extern const n0_app_t n0_app_pomodoro;
 extern const n0_app_t n0_app_libros;
 
-// Las arenas. Las de verdad necesitan sitio; las previstas no reservan nada,
-// así que darles 4 KiB cada una serían 24 KiB de una Pi… de un ESP32-S3
-// gastados en pantallas que solo tienen un párrafo. El tamaño va junto a la
-// app a propósito: así se ve de un vistazo qué cuesta cada una.
+// Las arenas. El tamaño va junto a la app a propósito: así se ve de un vistazo qué cuesta
+// cada una.
 #define ARENA_APP 4096
-#define ARENA_PREVISTA 64
 
 static char arena_tests[ARENA_APP];
 static char arena_listas[ARENA_APP];
@@ -42,23 +36,25 @@ static char arena_estado[ARENA_APP];
 // La semana entera y los textos de una pantalla.
 #define ARENA_CLIMA 2048
 #define ARENA_POMODORO 1024
+// Ocho días de veinticuatro bloques, con sus nombres enteros.
+#define ARENA_HORARIO 26624
 
-// Estas juntas son 27 KB. En el aparato las pone la plataforma en la PSRAM: en la
+// Estas juntas son 53 KB. En el aparato las pone la plataforma en la PSRAM: en la
 // RAM interna le quitan sitio a la radio y al TLS, y con la segunda ya ni enlazaba.
 #ifdef N0_ARENAS_DE_FUERA
-static char *arena_libros, *arena_noticias, *arena_clima, *arena_pomodoro;
+static char *arena_libros, *arena_noticias, *arena_clima, *arena_pomodoro, *arena_horario;
 void n0_apps_arenas(void *(*pedir)(size_t)) {
     // Si no hay sitio la app no se carga, y el lanzador lo dice.
     arena_libros = pedir(ARENA_LIBROS);
     arena_noticias = pedir(ARENA_NOTICIAS);
     arena_clima = pedir(ARENA_CLIMA);
     arena_pomodoro = pedir(ARENA_POMODORO);
+    arena_horario = pedir(ARENA_HORARIO);
 }
 #else
 static char arena_libros[ARENA_LIBROS], arena_noticias[ARENA_NOTICIAS], arena_clima[ARENA_CLIMA],
-    arena_pomodoro[ARENA_POMODORO];
+    arena_pomodoro[ARENA_POMODORO], arena_horario[ARENA_HORARIO];
 #endif
-static char arena_prevista[ARENA_PREVISTA];
 
 typedef struct {
     const n0_app_t *app;
@@ -72,10 +68,10 @@ static entrada_t tabla(int i) {
         case 1: return (entrada_t){&n0_app_listas, arena_listas, ARENA_APP};
         case 2: return (entrada_t){&n0_app_tareas, arena_tareas, ARENA_APP};
         case 3: return (entrada_t){&n0_app_noticias, arena_noticias, ARENA_NOTICIAS};
-        case 4: return (entrada_t){&n0_app_horario, arena_prevista, ARENA_PREVISTA};
+        case 4: return (entrada_t){&n0_app_horario, arena_horario, ARENA_HORARIO};
         case 5: return (entrada_t){&n0_app_clima, arena_clima, ARENA_CLIMA};
-        // Ajustes NO es una prevista: es la app de estado y diagnóstico, que
-        // ya existía y que enseña justo lo que se busca en unos ajustes.
+        // Ajustes es la app de estado y diagnóstico, que enseña justo lo que se
+        // busca en unos ajustes.
         case 6: return (entrada_t){&n0_app_estado, arena_estado, ARENA_APP};
         case 7: return (entrada_t){&n0_app_pomodoro, arena_pomodoro, ARENA_POMODORO};
         // La novena, y la que estrena la tercera fila de la rejilla. Va al

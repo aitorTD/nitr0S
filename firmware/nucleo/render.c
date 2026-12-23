@@ -85,6 +85,7 @@ int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo) {
 extern const n0_fuente_t n0_fuente_pila;
 
 static void visto(n0_lienzo_t *l, n0_rect_t c, uint8_t tinta);
+static int16_t base_en(const n0_fuente_t *f, int16_t cy);
 
 static const n0_fuente_t *f_fuerte(const n0_maqueta_t *m) {
     return m->f_fuerte ? m->f_fuerte : m->f_cuerpo;
@@ -501,8 +502,11 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
         if (leyendo) snprintf(buf, sizeof(buf), "LEÍDO %d%%", pagina);
         else {
             const char *que = "PÁGINA";
-            for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano)
+            for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano) {
                 if (v->nodos[i].tipo == N0_NODO_CLIMA) que = "DÍA";
+                if (v->nodos[i].tipo == N0_NODO_HORARIO || v->nodos[i].tipo == N0_NODO_SEMANA)
+                    que = "SEMANA";
+            }
             snprintf(buf, sizeof(buf), "%s %d / %d", que, pagina + 1, paginas);
         }
         etiqueta_en(l, fb, (int16_t)(m->margen_x + hueco_ant * ancho), (int16_t)(2 * ancho),
@@ -1520,6 +1524,318 @@ static void clima(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, co
     }
 }
 
+// --- El horario ------------------------------------------------------------------
+//
+// Lo de arriba contesta «¿qué me toca?» sin leer nada más: una tarjeta negra con lo de
+// ahora y cuánto queda, y debajo lo siguiente. El resto es el día hora a hora, a escala,
+// siempre entero en una pantalla: las horas libres se encogen y lo corto se estira lo
+// justo para que se lea.
+
+#define N0_BLOQUES_DIA 24
+
+static const n0_nodo_t *hijo_de(const n0_vista_t *v, const n0_nodo_t *n, uint8_t tipo) {
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == tipo) return &v->nodos[i];
+    return NULL;
+}
+
+static int los_bloques(const n0_vista_t *v, const n0_nodo_t *n, const n0_nodo_t **out) {
+    int k = 0;
+    for (int16_t i = n->hijo; i >= 0 && k < N0_BLOQUES_DIA; i = v->nodos[i].hermano)
+        if (v->nodos[i].tipo == N0_NODO_BLOQUE) out[k++] = &v->nodos[i];
+    return k;
+}
+
+// «AHORA», y debajo lo siguiente. Devuelve la y donde acaba.
+static int16_t lo_de_ahora(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
+                           const n0_nodo_t *n, int16_t y) {
+    const n0_fuente_t *fp = f_valor(m), *fg = f_fuerte(m);
+    const n0_fuente_t *ft = m->f_titulo ? m->f_titulo : m->f_cuerpo;
+    const n0_nodo_t *luego = hijo_de(v, n, N0_NODO_KV);
+    const int16_t FILA = 38, x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x - SOMBRA);
+    const int16_t xi = (int16_t)(x0 + 12), wi = (int16_t)(w - 24);
+    const int16_t va = n->pagina;
+    const int16_t alto = (int16_t)(12 + fp->alto_linea + 10 + ft->alto_linea + fp->alto_linea +
+                                   (va >= 0 ? 20 : 0) + 10);
+    tarjeta(l, (n0_rect_t){x0, y, w, (int16_t)(alto + (luego ? FILA : 0))}, false);
+    int16_t yy = (int16_t)(rotulo(l, fp, xi, (int16_t)(y + 10), wi, "Ahora", n->c) + 4);
+    // El nombre, tan grande como quepa.
+    const n0_fuente_t *fn = n0_texto_ancho(ft, n->a) <= wi ? ft : fg;
+    n0_texto_pintar_ancho(l, fn, xi, base_en(fn, (int16_t)(yy + ft->alto_linea / 2)), n->a, wi,
+                          N0_TINTA);
+    yy = (int16_t)(yy + ft->alto_linea);
+    n0_texto_pintar_ancho(l, fp, xi, (int16_t)(yy + fp->ascenso), n->b ? n->b : "", wi, N0_TINTA);
+    if (va >= 0) {
+        const n0_rect_t b = {xi, (int16_t)(yy + fp->alto_linea + 6), wi, 12};
+        marco(l, b, N0_TINTA);
+        n0_rect_lleno(l, (n0_rect_t){b.x, b.y, (int16_t)((int32_t)b.w * va / 1000), b.h}, N0_TINTA);
+        // Negra solo si toca algo: de lejos, negro es «estás en ello».
+        n0_invertir(l, (n0_rect_t){(int16_t)(x0 + GRUESO), (int16_t)(y + GRUESO),
+                                   (int16_t)(w - 2 * GRUESO), (int16_t)(alto - 2 * GRUESO)});
+    }
+    if (luego) {
+        const int16_t base = base_en(fp, (int16_t)(y + alto + FILA / 2 - 1));
+        regla(l, x0, (int16_t)(y + alto - GRUESO), w);
+        int16_t x = (int16_t)(xi + n0_texto_pintar(l, fp, xi, base, luego->a, N0_TINTA) + 12);
+        char txt[96];
+        n0_mayusculas(txt, (int)sizeof(txt), luego->b);
+        n0_texto_pintar_ancho(l, fg, x, base_en(fg, (int16_t)(y + alto + FILA / 2 - 1)), txt,
+                              (int16_t)(xi + wi - x), N0_TINTA);
+    }
+    return (int16_t)(y + alto + (luego ? FILA : 0) + SOMBRA);
+}
+
+// A qué altura cae cada hora. Los puntos son las horas en punto y los límites de los
+// bloques; entre dos puntos la escala es la misma.
+typedef struct {
+    int n;
+    int16_t min[25 + 2 * N0_BLOQUES_DIA];
+    int16_t y[25 + 2 * N0_BLOQUES_DIA];
+} escala_t;
+
+static void punto_de(escala_t *e, int16_t minuto) {
+    int i = e->n;
+    while (i > 0 && e->min[i - 1] >= minuto) i--;
+    if (i < e->n && e->min[i] == minuto) return;
+    for (int k = e->n++; k > i; k--) e->min[k] = e->min[k - 1];
+    e->min[i] = minuto;
+}
+
+static int16_t cae(const escala_t *e, int16_t minuto) {
+    int i = 0;
+    while (i + 2 < e->n && e->min[i + 1] <= minuto) i++;
+    const int32_t d = e->min[i + 1] - e->min[i];
+    return (int16_t)(e->y[i] + (int32_t)(minuto - e->min[i]) * (e->y[i + 1] - e->y[i]) / d);
+}
+
+// Reparte `alto` con `hora` píxeles por hora y ningún bloque más bajo que `minimo`.
+// Devuelve lo que ocupa.
+static int16_t repartir(escala_t *e, const n0_nodo_t *const *b, int nb, int16_t hora,
+                        int16_t minimo) {
+    int k = 0;
+    e->y[0] = 0;
+    for (int i = 0; i + 1 < e->n;) {
+        while (k < nb && b[k]->paginas <= e->min[i]) k++;
+        const bool ocupado = k < nb && b[k]->pagina <= e->min[i];
+        int fin = i + 1;
+        if (ocupado)
+            while (e->min[fin] < b[k]->paginas) fin++;
+        const int32_t dur = e->min[fin] - e->min[i];
+        // Libre, o ya pasado: la mitad.
+        const bool encoge = !ocupado || b[k]->modo == N0_BLOQUE_PASADO;
+        int32_t h = dur * hora / (encoge ? 120 : 60);
+        if (ocupado && h < minimo) h = minimo;
+        for (int j = i + 1; j <= fin; j++)
+            e->y[j] = (int16_t)(e->y[i] + h * (e->min[j] - e->min[i]) / dur);
+        i = fin;
+    }
+    return e->y[e->n - 1];
+}
+
+static void bloque(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *b, n0_rect_t r) {
+    const n0_fuente_t *fp = f_valor(m);
+    const bool ya = b->modo == N0_BLOQUE_PASADO, es = b->modo == N0_BLOQUE_AHORA;
+    const n0_fuente_t *fg = ya ? fp : f_fuerte(m);
+    const uint8_t tinta = es ? N0_PAPEL : N0_TINTA;
+    if (ya) {
+        n0_rect_lleno(l, r, N0_PAPEL);
+        caja_punteada(l, r);
+    } else {
+        tarjeta(l, r, es);
+    }
+
+    char txt[96];
+    n0_mayusculas(txt, (int)sizeof(txt), b->a);
+    const int16_t xi = (int16_t)(r.x + 10), hw = n0_texto_ancho(fp, b->b);
+    const int16_t libre = (int16_t)(r.w - 20 - hw - 12), tw = n0_texto_ancho(fg, txt);
+    // Con sitio, dónde es va en su renglón; si no, detrás del nombre.
+    const bool dos = b->c && b->c[0] && r.h >= 52;
+    const int16_t cy = (int16_t)(r.y + r.h / 2 - (dos ? 11 : 0));
+    n0_texto_pintar_ancho(l, fg, xi, base_en(fg, cy), txt, libre, tinta);
+    n0_texto_pintar(l, fp, (int16_t)(r.x + r.w - 10 - hw), base_en(fp, cy), b->b, tinta);
+    if (dos)
+        n0_texto_pintar_ancho(l, fp, xi, base_en(fp, (int16_t)(cy + 24)), b->c,
+                              (int16_t)(r.w - 20), tinta);
+    else if (b->c && b->c[0] && tw + 12 + n0_texto_ancho(fp, b->c) <= libre)
+        n0_texto_pintar(l, fp, (int16_t)(xi + tw + 12), base_en(fp, cy), b->c, tinta);
+}
+
+static void horario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
+                    int16_t y0, int16_t alto) {
+    const n0_fuente_t *fp = f_valor(m);
+    const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x), CANAL = 34;
+    int16_t y = y0;
+    const n0_nodo_t *ahora = hijo_de(v, n, N0_NODO_AHORA);
+    if (ahora) y = (int16_t)(lo_de_ahora(l, v, m, ahora, y) + 14);
+    y = (int16_t)(rotulo(l, fp, x0, y, w, n->a, n->b) + 14);
+
+    const n0_nodo_t *b[N0_BLOQUES_DIA];
+    const int nb = los_bloques(v, n, b);
+    if (nb == 0) return;
+    const int16_t hasta = (int16_t)(y0 + alto - 14);
+    const int16_t h0 = (int16_t)(b[0]->pagina / 60), h1 = (int16_t)((b[nb - 1]->paginas + 59) / 60);
+    static escala_t e;
+    e.n = 0;
+    for (int16_t h = h0; h <= h1; h++) punto_de(&e, (int16_t)(h * 60));
+    for (int k = 0; k < nb; k++) {
+        punto_de(&e, b[k]->pagina);
+        punto_de(&e, b[k]->paginas);
+    }
+    for (int16_t minimo = 30; minimo >= 18; minimo = (int16_t)(minimo - 4)) {
+        int16_t hora = 84;
+        while (hora > 12 && repartir(&e, b, nb, hora, minimo) > hasta - y) hora = (int16_t)(hora - 2);
+        if (repartir(&e, b, nb, hora, minimo) <= hasta - y) break;
+    }
+
+    // Las horas, cada una con su raya. Donde se juntan demasiado, el número se salta.
+    const int16_t JUNTAS = 17;
+    const bool en_hoy = n->sel >= h0 * 60 && n->sel <= h1 * 60;
+    const int16_t yn = en_hoy ? (int16_t)(y + cae(&e, n->sel)) : -100;
+    int16_t ultima = -100;
+    for (int16_t h = h0; h <= h1; h++) {
+        const int16_t yh = (int16_t)(y + cae(&e, (int16_t)(h * 60)));
+        linea_punteada(l, (int16_t)(x0 + CANAL), yh, (int16_t)(w - CANAL), 4);
+        // Ni debajo de la flecha de ahora.
+        if (yh - ultima < JUNTAS || (yh - yn < JUNTAS && yn - yh < JUNTAS)) continue;
+        char t[8];
+        snprintf(t, sizeof(t), "%02d", h);
+        n0_rect_lleno(l, (n0_rect_t){x0, (int16_t)(yh - 8), 24, 16}, N0_PAPEL);
+        n0_texto_pintar(l, fp, (int16_t)(x0 + 2), base_en(fp, yh), t, N0_TINTA);
+        ultima = yh;
+    }
+    for (int k = 0; k < nb; k++) {
+        const int16_t ya = (int16_t)(y + cae(&e, b[k]->pagina)), yb = (int16_t)(y + cae(&e, b[k]->paginas));
+        bloque(l, m, b[k], (n0_rect_t){(int16_t)(x0 + CANAL), (int16_t)(ya + 1),
+                                       (int16_t)(w - CANAL - SOMBRA), (int16_t)(yb - ya - 4)});
+    }
+    // Por dónde va el día: una flecha en el margen.
+    if (en_hoy) {
+        n0_rect_lleno(l, (n0_rect_t){x0, (int16_t)(yn - 8), (int16_t)(CANAL - 3), 16}, N0_PAPEL);
+        n0_rect_lleno(l, (n0_rect_t){(int16_t)(x0 + 2), (int16_t)(yn - 1), 20, 3}, N0_TINTA);
+        triangulo(l, (int16_t)(x0 + CANAL - 4 - TRIANGULO_ANCHO), yn, 1);
+    }
+}
+
+// Un texto en una columna estrecha, partido por letras: «PSICO» y «LOGÍA».
+static void en_columna(n0_lienzo_t *l, const n0_fuente_t *f, const char *s, n0_rect_t r, uint8_t tinta) {
+    char txt[96];
+    n0_mayusculas(txt, (int)sizeof(txt), s);
+    const char *p = txt;
+    for (int16_t y = r.y; *p && y + f->alto_linea - 4 <= r.y + r.h; y = (int16_t)(y + f->alto_linea - 3)) {
+        while (*p == ' ') p++;
+        int n = 0, palabra = 0;
+        while (p[n]) {
+            uint32_t cp;
+            const int k = n0_utf8(p + n, &cp);
+            if (k <= 0 || n0_texto_ancho_n(f, p, n + k) > r.w) break;
+            if (cp == ' ') palabra = n;
+            n += k;
+        }
+        if (p[n] && p[n] != ' ' && palabra) n = palabra;
+        if (n == 0) break;
+        n0_texto_pintar_n(l, f, r.x, (int16_t)(y + f->ascenso - 2), p, n, tinta);
+        p += n;
+    }
+}
+
+static void semana(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
+                   int16_t y0, int16_t alto) {
+    const n0_fuente_t *fp = f_valor(m), *fg = f_fuerte(m);
+    const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x);
+    enum { CANAL = 28, HUECO = 4, FILAS = 6, FILA = 28 };
+    const int16_t cw = (int16_t)((w - CANAL - 6 * HUECO) / 7);
+    const int16_t hd = (int16_t)(10 + fp->alto_linea + 10 + FILAS * FILA + 8);
+    const n0_nodo_t *b[N0_BLOQUES_DIA], *elegido = NULL;
+
+    int16_t y = (int16_t)(rotulo(l, fp, x0, y0, w, n->a, NULL) + 8);
+    int16_t h0 = 24, h1 = 0;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const int nb = los_bloques(v, &v->nodos[i], b);
+        if (nb && b[0]->pagina / 60 < h0) h0 = (int16_t)(b[0]->pagina / 60);
+        if (nb && (b[nb - 1]->paginas + 59) / 60 > h1) h1 = (int16_t)((b[nb - 1]->paginas + 59) / 60);
+    }
+    if (h1 <= h0) { h0 = 8; h1 = 20; }
+
+    // Los nombres de los días; el elegido, en negativo, como en el inicio.
+    const int16_t CAB = 48, yg = (int16_t)(y + CAB + 10);
+    const int16_t hg = (int16_t)(y0 + alto - 12 - hd - 14 - yg);
+    int16_t k = 0;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano, k++) {
+        const n0_nodo_t *d = &v->nodos[i];
+        const n0_rect_t r = {(int16_t)(x0 + CANAL + k * (cw + HUECO)), y, (int16_t)(cw - SOMBRA), CAB};
+        tarjeta(l, r, false);
+        char nom[16];
+        snprintf(nom, sizeof(nom), "%s", d->a);
+        char *num = strchr(nom, ' ');
+        if (num) *num++ = 0;
+        centrado(l, fp, r.x, r.w, (int16_t)(y + 2 + fp->ascenso), nom);
+        centrado(l, fp, r.x, r.w, (int16_t)(y + 23 + fp->ascenso), num ? num : "");
+        if (k != n->sel) continue;
+        elegido = d;
+        n0_invertir(l, (n0_rect_t){(int16_t)(r.x + GRUESO), (int16_t)(r.y + GRUESO),
+                                   (int16_t)(r.w - 2 * GRUESO), (int16_t)(r.h - 2 * GRUESO)});
+    }
+
+    // La rejilla: aquí todas las horas miden lo mismo, que es lo que deja comparar días.
+    const int16_t cada = hg / (h1 - h0) >= fp->alto_linea ? 1 : 2;
+    for (int16_t h = h0; h <= h1; h++) {
+        const int16_t yh = (int16_t)(yg + (int32_t)hg * (h - h0) / (h1 - h0));
+        linea_punteada(l, (int16_t)(x0 + CANAL), yh, (int16_t)(w - CANAL), 4);
+        if ((h - h0) % cada) continue;
+        char t[8];
+        snprintf(t, sizeof(t), "%02d", h);
+        n0_rect_lleno(l, (n0_rect_t){x0, (int16_t)(yh - 10), 24, 20}, N0_PAPEL);
+        n0_texto_pintar(l, fp, (int16_t)(x0 + 2), base_en(fp, yh), t, N0_TINTA);
+    }
+    k = 0;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano, k++) {
+        const int nb = los_bloques(v, &v->nodos[i], b);
+        for (int j = 0; j < nb; j++) {
+            const int32_t t = 60 * (h1 - h0);
+            const int16_t ya = (int16_t)(yg + (int32_t)hg * (b[j]->pagina - h0 * 60) / t);
+            const int16_t yb = (int16_t)(yg + (int32_t)hg * (b[j]->paginas - h0 * 60) / t);
+            const n0_rect_t r = {(int16_t)(x0 + CANAL + k * (cw + HUECO)), ya, cw,
+                                 (int16_t)(yb - ya - 1 < 5 ? 5 : yb - ya - 1)};
+            const bool es = b[j]->modo == N0_BLOQUE_AHORA;
+            n0_rect_lleno(l, r, es ? N0_TINTA : N0_PAPEL);
+            marco(l, r, N0_TINTA);
+            en_columna(l, fp, b[j]->a, (n0_rect_t){(int16_t)(r.x + 4), (int16_t)(r.y + 2),
+                                                   (int16_t)(r.w - 7), (int16_t)(r.h - 3)},
+                       es ? N0_PAPEL : N0_TINTA);
+        }
+    }
+
+    // El día elegido, que en la rejilla no se lee entero.
+    if (!elegido) return;
+    const n0_rect_t c = {x0, (int16_t)(y0 + alto - 12 - hd), (int16_t)(w - SOMBRA), hd};
+    tarjeta(l, c, false);
+    const int16_t xi = (int16_t)(c.x + 10), wi = (int16_t)(c.w - 20);
+    y = (int16_t)(rotulo(l, fp, xi, (int16_t)(c.y + 10), wi, elegido->b, elegido->c) + 6);
+    const int nb = los_bloques(v, elegido, b);
+    if (nb == 0)
+        n0_texto_pintar(l, m->f_cuerpo, xi, base_en(m->f_cuerpo, (int16_t)(y + FILA / 2)),
+                        "Nada apuntado.", N0_TINTA);
+    // Si no caben, se empieza por lo que toca ahora: lo pasado sobra.
+    int desde = 0;
+    while (nb - desde > FILAS && b[desde]->modo == N0_BLOQUE_PASADO) desde++;
+    for (int j = desde; j < nb && j < desde + FILAS; j++, y = (int16_t)(y + FILA)) {
+        const int16_t cy = (int16_t)(y + FILA / 2);
+        if (j == desde + FILAS - 1 && nb > desde + FILAS) {
+            char t[24];
+            snprintf(t, sizeof(t), "Y %d MÁS", nb - j);
+            n0_texto_pintar(l, fp, xi, base_en(fp, cy), t, N0_TINTA);
+            break;
+        }
+        const bool es = b[j]->modo == N0_BLOQUE_AHORA;
+        const uint8_t tinta = es ? N0_PAPEL : N0_TINTA;
+        if (es) n0_rect_lleno(l, (n0_rect_t){(int16_t)(xi - 4), (int16_t)(y + 1), (int16_t)(wi + 8), FILA - 2}, N0_TINTA);
+        const int16_t x = (int16_t)(xi + n0_texto_pintar(l, fp, xi, base_en(fp, cy), b[j]->b, tinta) + 12);
+        char txt[96];
+        n0_mayusculas(txt, (int)sizeof(txt), b[j]->a);
+        n0_texto_pintar_ancho(l, fg, x, base_en(fg, cy), txt, (int16_t)(xi + wi - x), tinta);
+    }
+}
+
 // --- La batería ------------------------------------------------------------------
 
 static int hexa(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
@@ -2170,6 +2486,10 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
             leyendo = v->nodos[i].tipo == N0_NODO_TEXTO;
             break;
         }
+        if (v->nodos[i].tipo == N0_NODO_HORARIO || v->nodos[i].tipo == N0_NODO_SEMANA) {
+            pagina = v->nodos[i].pagina;
+            paginas = v->nodos[i].paginas;
+        }
         if (v->nodos[i].tipo == N0_NODO_CLIMA) {
             // Las teclas de página pasan de día.
             pagina = v->nodos[i].sel;
@@ -2235,6 +2555,12 @@ n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t
             }
             case N0_NODO_CLIMA:
                 clima(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            case N0_NODO_HORARIO:
+                horario(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            case N0_NODO_SEMANA:
+                semana(l, v, m, n, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_BATERIA:
                 bateria(l, v, m, n, y_cuerpo, alto_cuerpo);

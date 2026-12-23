@@ -65,6 +65,13 @@ typedef enum {
     // hexadecimales por punto, los bytes de autonomia.h). Dentro, los datos (KV) y las
     // medianoches (DIA: `a` el rótulo, `pagina` dónde cae, en milésimas).
     N0_NODO_BATERIA,
+    // El horario de un día: `a` cuál es, `b` cuánto hay, `sel` el minuto de ahora (-1 si
+    // no es hoy) y `pagina` de `paginas` la semana. Dentro, AHORA y los bloques.
+    N0_NODO_HORARIO,
+    N0_NODO_AHORA,   // `a` qué toca, `b` detalle, `c` cuánto queda; `pagina`, por dónde va
+    N0_NODO_BLOQUE,  // `a` qué, `b` de qué hora a cuál, `c` dónde; de `pagina` a `paginas`
+    // La semana en una rejilla. Dentro, siete DIA (`modo` a 1, el de hoy) con sus bloques.
+    N0_NODO_SEMANA,
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -293,8 +300,7 @@ void n0_panel_vacio(n0_vista_t *v, int16_t panel, const char *texto);
 int16_t n0_rejilla(n0_vista_t *v, int16_t padre, const char *titulo,
                    const char *contador, int16_t sel);
 // Una celda de la rejilla. Lleva el ID DE LA APP además de su nombre porque el
-// icono se elige por el id: así una app prevista conserva su dibujo el día que
-// se escriba de verdad, y cambiarle el rótulo no le cambia el icono.
+// icono se elige por el id: cambiarle el rótulo o el sitio no le cambia el dibujo.
 int16_t n0_celda(n0_vista_t *v, int16_t rejilla, const char *nombre,
                  const char *id, const char *nota, n0_marca_t m);
 
@@ -325,6 +331,24 @@ int16_t n0_tramo(n0_vista_t *v, int16_t clima, const char *hora, const char *tem
                  const char *icono, int16_t prob);
 int16_t n0_dia(n0_vista_t *v, int16_t clima, const char *nombre, const char *max,
                const char *min, const char *icono, int16_t prob);
+
+// EL HORARIO. Las horas van en minutos desde medianoche. `minuto` a -1 si el día no es hoy.
+typedef enum { N0_BLOQUE_LUEGO = 0, N0_BLOQUE_AHORA, N0_BLOQUE_PASADO } n0_bloque_cuando_t;
+int16_t n0_horario(n0_vista_t *v, int16_t padre, const char *dia, const char *cuanto,
+                   int16_t minuto, int16_t semana, int16_t semanas);
+// La tarjeta de arriba. `va_mil` es lo que lleva, de 0 a 1000, o -1 si ahora no toca nada.
+// `luego` puede ser nulo; `luego_cuando` es «DESPUÉS 11:00».
+void n0_horario_ahora_vista(n0_vista_t *v, int16_t horario, const char *que, const char *detalle,
+                            const char *queda, int16_t va_mil, const char *luego_cuando,
+                            const char *luego);
+// Cuelga de un HORARIO o de un DIA de la semana.
+int16_t n0_bloque(n0_vista_t *v, int16_t padre, const char *que, const char *horas,
+                  const char *donde, int16_t ini, int16_t fin, n0_bloque_cuando_t cuando);
+int16_t n0_semana(n0_vista_t *v, int16_t padre, const char *titulo, int16_t sel, int16_t semana,
+                  int16_t semanas);
+// `corto` es «LUN 21»; `largo`, el nombre entero para cuando está elegido.
+int16_t n0_semana_dia(n0_vista_t *v, int16_t semana, const char *corto, const char *largo,
+                      const char *cuanto, bool hoy);
 
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu);

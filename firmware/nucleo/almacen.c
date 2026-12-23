@@ -31,6 +31,10 @@
 // el servidor) y cuáles se han leído (solo el aparato). Ver servidor/internal/noticias.
 #define TIPO_NOTICIAS 50
 #define CAMPO_LEIDAS 2
+// El horario: la semana que se repite y los días con lo suyo (servidor/internal/horario).
+#define TIPO_HORARIO 70
+#define CAMPO_SEMANA 1
+#define CAMPO_DIAS 2
 // Qué nitr0S hay publicado. Una entidad que se reutiliza; ver servidor/internal/firmware.
 #define TIPO_FIRMWARE 60
 #define CAMPO_FW_VERSION 2
@@ -746,6 +750,26 @@ static n0_err_t sv_clima(n0_ctx_t *c, n0_tiempo_dato_t *ahora, n0_prevision_t *p
     return n0_almacen_tiempo(ahora) ? N0_OK : N0_ERR_NO_ENCONTRADO;
 }
 
+static n0_err_t sv_horario(n0_ctx_t *c, int32_t dia, n0_horario_dia_t *out, int32_t *hasta) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al || !out || !hasta || dia < 0 || dia > 0xFFFF) return N0_ERR_ARG;
+    const n0_fusion_t *f = &g_al->fus;
+    for (int i = 0; i < f->n; i++) {
+        const n0_ent_t *e = &f->ents[i];
+        if (e->tipo != TIPO_HORARIO || n0_ent_borrada(f, e)) continue;
+        uint16_t ns = 0, nd = 0;
+        const uint8_t *s = n0_ent_valor(f, e, CAMPO_SEMANA, &ns);
+        const uint8_t *d = n0_ent_valor(f, e, CAMPO_DIAS, &nd);
+        if (!s && !d) continue;
+        *hasta = n0_horario_hasta(d, nd);
+        out->propio = false;
+        if (n0_horario_leer(d, nd, (uint16_t)dia, out)) out->propio = true;
+        else n0_horario_leer(s, ns, (uint16_t)((n0_dia_semana(dia) + 6) % 7), out);
+        return N0_OK;
+    }
+    return N0_ERR_NO_ENCONTRADO;
+}
+
 static n0_err_t sv_pomodoro(n0_ctx_t *c, n0_pomo_t **out) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!out) return N0_ERR_ARG;
@@ -799,6 +823,7 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .texto_fijar = sv_texto_fijar,
     .noticias_leidas = sv_noticias_leidas,
     .clima = sv_clima,
+    .horario = sv_horario,
     .pomodoro = sv_pomodoro,
     .sync_estado = sv_sync_estado,
     .sync_forzar = NULL,

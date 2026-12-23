@@ -32,6 +32,14 @@
 
   <div class="columna">
     <section class="marco">
+      <header><h2>Lo que queda de hoy</h2><span class="dato">{{cuenta .NHorario "cosa" "cosas"}}</span></header>
+      {{if .Horario}}<ul class="filas">{{range .Horario}}
+        <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta">{{if eq .Cuando "ahora"}}<b>Ahora</b> · {{end}}{{.De}}-{{.A}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span></div></li>{{end}}
+      </ul>{{else}}<p class="vacio">Nada más por hoy.</p>{{end}}
+      <a class="ir" href="/horario">Abrir el horario</a>
+    </section>
+
+    <section class="marco">
       <header><h2>Recordatorios</h2><span class="dato">{{cuenta .NRecordatorios "pendiente" "pendientes"}}</span></header>
       {{if .Recordatorios}}<ul class="filas">{{range .Recordatorios}}
         <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Texto}}</span>{{if .Hora}}<span class="meta">{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}</span>{{end}}</span></div></li>{{end}}

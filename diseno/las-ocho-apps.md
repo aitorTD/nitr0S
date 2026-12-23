@@ -9,7 +9,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 2 | **Compra** | carrito | Existe (`apps/listas.c`, id `listas`) |
 | 3 | **Tareas** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
 | 4 | **Noticias** | periódico | Existe (`apps/noticias.c`, id `noticias`) |
-| 5 | **Horario** | calendario | Prevista |
+| 5 | **Horario** | calendario | Existe (`apps/horario.c`, id `horario`): el día hora a hora y la semana |
 | 6 | **Clima** | sol tras nube | Existe (`apps/clima.c`, id `clima`): la semana que baja la Pi |
 | 7 | **Ajustes** | controles | Existe (`apps/estado.c`, id `estado`) |
 | 8 | **Pomodoro** | cronómetro | Existe (`apps/pomodoro.c`, id `pomodoro`); ver [Pomodoro](pomodoro.md) |
@@ -20,28 +20,29 @@ Antes estaba escrita tres veces —en el wasm, en el simulador y en el guion— 
 esa clase de duplicado no falla el día que se escribe: falla meses después,
 cuando una se queda atrás.
 
-## Qué es una «app prevista»
-
-Una app de verdad, registrada como las demás, que al abrirse dice **qué va a
-ser** y que **todavía no está**. Viven en `firmware/apps/prevista.c`.
-
-No es un icono muerto. Las tres maneras de hacer esto eran:
-
-1. Ocho iconos y que cinco no hagan nada al pulsarlos. Es una maqueta metida
-   dentro de un sistema que funciona, y el aparato pasa a mentir sobre lo que
-   sabe hacer.
-2. Enseñar solo las que existen. Honesto, pero entonces el diseño de la
-   pantalla principal no se puede ver hasta que estén las ocho, que es justo
-   cuando ya no hace falta verlo.
-3. Que cada una sea una app de verdad que dice lo que es. **Esta.**
-
-No hay concepto nuevo en el lanzador: una prevista tiene los mismos ganchos, el
-mismo presupuesto de reloj y el mismo sitio en la pila. Pide **cero
-capacidades**, porque una app que no hace nada no necesita nada y los permisos
-«para luego» son como se acaba con permisos que nadie recuerda por qué están.
-
-**Para escribir una de verdad:** se crea su fichero y se cambia **su línea** en
+**Para escribir una nueva:** se crea su fichero y se añade **su línea** en
 `registro.c`. Ni la pantalla de inicio, ni el icono, ni el orden.
+
+## Horario: una semana que se repite, y días encima
+
+Se abre por hoy. Arriba, qué toca **ahora**, cuánto le queda y qué viene después;
+debajo, el día en una línea de horas donde cada cosa ocupa lo que dura. Lo pasado
+sale a puntos y lo de ahora en negro. **OK** cambia a la semana entera en una
+rejilla. En las dos vistas, el canto pasa de día y el pulgar de semana.
+
+Se escribe en el panel web o lo rellena el agente (ver
+[la API](api-del-agente.md)), en dos sitios:
+
+- **La semana**: lo que se repite cada lunes, cada martes…
+- **Una fecha**: lo de ese día. Va **encima** de la semana, y donde se pisan gana la
+  fecha: con clase de 9 a 11 y médico a las 10, quedan clase, médico y clase. Un
+  día puede además no seguir la semana (un festivo).
+
+La mezcla la hace la Pi (`servidor/internal/horario`) y el aparato recibe días ya
+resueltos: la semana tipo y, de aquí a cuatro semanas, los que se salen de ella.
+Son dos campos de **una sola** entidad del registro, como mucho 4 096 bytes cada
+uno. Va por el registro y no por el canal de contenido, como las noticias, porque
+el contenido se baja sin firmar y esto dice dónde va a estar alguien a cada hora.
 
 ## Dos nombres que no son el id
 

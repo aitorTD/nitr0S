@@ -12,8 +12,8 @@
 // trazo los dibujos se veían de peor calidad que los de la maqueta, y hay una
 // prueba que lo fija.
 //
-// El icono se elige por el ID DE LA APP, no por su posición: así, cuando una
-// app prevista se escriba de verdad, conserva su dibujo sin tocar nada.
+// El icono se elige por el ID DE LA APP, no por su posición: así, al cambiar
+// el orden de la rejilla, cada una conserva su dibujo sin tocar nada.
 #ifndef NITR0S_ICONOS_H
 #define NITR0S_ICONOS_H
 #include "gfx.h"
