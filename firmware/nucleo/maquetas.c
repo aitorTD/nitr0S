@@ -20,6 +20,7 @@ extern const n0_fuente_t n0_fuente_pequena;
 extern const n0_fuente_t n0_fuente_reloj;
 extern const n0_fuente_t n0_fuente_contador;
 extern const n0_fuente_t n0_fuente_logo;
+extern const n0_fuente_t n0_fuente_papel_reloj, n0_fuente_limpia_reloj, n0_fuente_clasica_reloj;
 extern const n0_fuente_t n0_fuente_papel, n0_fuente_papel_dato;
 extern const n0_fuente_t n0_fuente_limpia, n0_fuente_limpia_dato, n0_fuente_limpia_texto;
 extern const n0_fuente_t n0_fuente_clasica, n0_fuente_clasica_dato;
@@ -155,14 +156,14 @@ static const n0_maqueta_t limpio = {
     .sangria_marca = 44,
     .cajas = N0_CAJA_REDONDA,
     .cabeza = N0_CABEZA_LISA,
-    .etiqueta = N0_ETIQUETA_LISA,
+    .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
     .f_titulo = &n0_fuente_limpia_titulo,
     .f_fuerte = &n0_fuente_limpia,
     .f_cuerpo = &n0_fuente_limpia_texto,
     .f_barra = &n0_fuente_limpia_dato,
     .f_valor = &n0_fuente_limpia_dato,
-    .f_reloj = &n0_fuente_reloj,
+    .f_reloj = &n0_fuente_limpia_reloj,
     .f_contador = &n0_fuente_limpia_contador,
     .f_logo = &n0_fuente_logo,
     .f_marca = &n0_fuente_limpia_marca,
@@ -190,7 +191,7 @@ static const n0_maqueta_t papel = {
     .f_cuerpo = &n0_fuente_papel_texto,
     .f_barra = &n0_fuente_papel_dato,
     .f_valor = &n0_fuente_papel_dato,
-    .f_reloj = &n0_fuente_reloj,
+    .f_reloj = &n0_fuente_papel_reloj,
     .f_contador = &n0_fuente_papel_contador,
     .f_logo = &n0_fuente_logo,
     .f_marca = &n0_fuente_papel_marca,
@@ -217,7 +218,7 @@ static const n0_maqueta_t clasico = {
     .f_cuerpo = &n0_fuente_clasica,
     .f_barra = &n0_fuente_clasica_dato,
     .f_valor = &n0_fuente_clasica_dato,
-    .f_reloj = &n0_fuente_reloj,
+    .f_reloj = &n0_fuente_clasica_reloj,
     .f_contador = &n0_fuente_clasica_contador,
     .f_logo = &n0_fuente_logo,
     .f_marca = &n0_fuente_clasica_marca,
@@ -302,7 +303,6 @@ static const n0_maqueta_t outer_wilds = {
     .cabeza = N0_CABEZA_PLANETA,
     .etiqueta = N0_ETIQUETA_ORBITA,
     .minusculas = true,
-    .noche = true,
     .f_titulo = &n0_fuente_hoguera_titulo,
     .f_fuerte = &n0_fuente_hoguera,
     .f_cuerpo = &n0_fuente_hoguera_texto,
@@ -317,7 +317,39 @@ static const n0_maqueta_t outer_wilds = {
     .f_resumen = &n0_fuente_hoguera_texto,
 };
 
+// La pantalla es una columna de agua: arriba el cielo —con estrellas, o con lluvia si
+// llueve— y debajo el mar, casi vacío. Un animal grande y un buceador pequeño.
+extern const n0_fuente_t n0_fuente_mar, n0_fuente_mar_texto, n0_fuente_mar_dato, n0_fuente_mar_titulo, n0_fuente_mar_reloj,
+    n0_fuente_mar_contador, n0_fuente_mar_titular, n0_fuente_mar_leida;
+static const n0_maqueta_t inmersion = {
+    .nombre = "Inmersión",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .fondo = N0_FONDO_MAR,
+    .cajas = N0_CAJA_MAR,
+    .cabeza = N0_CABEZA_MAR,
+    .etiqueta = N0_ETIQUETA_FRASE,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_mar_titulo,
+    .f_fuerte = &n0_fuente_mar,
+    .f_cuerpo = &n0_fuente_mar_texto,
+    .f_barra = &n0_fuente_mar_dato,
+    .f_valor = &n0_fuente_mar_dato,
+    .f_reloj = &n0_fuente_mar_reloj,
+    .f_contador = &n0_fuente_mar_contador,
+    .f_logo = &n0_fuente_logo,
+    .f_marca = &n0_fuente_limpia_marca,
+    .f_titular = &n0_fuente_mar_titular,
+    .f_leida = &n0_fuente_mar_leida,
+    .f_resumen = &n0_fuente_mar_texto,
+};
+
 const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico,
-                                                &cupertino, &ventanas, &outer_wilds};
+                                                &cupertino, &ventanas, &outer_wilds, &inmersion};
 
 const n0_maqueta_t *n0_tema(int i) { return n0_temas[i >= 0 && i < N0_TEMAS ? i : 0]; }

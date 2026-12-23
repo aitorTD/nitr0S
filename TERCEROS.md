@@ -62,6 +62,10 @@ Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 (<https://github.com/matsuba723/Aoboshi>) y **Space Mono**
 (<https://github.com/googlefonts/spacemono>), todas OFL 1.1.
 
+`firmware/nucleo/fuente_propuesta.c`, el logotipo y las letras del rediseño de los temas, sale
+de **Geist Pixel**, **Literata**, **Inter** y **Jersey 15**; y `fuente_mar.c`, las de Inmersión,
+de **Geist** (<https://github.com/vercel/geist-font>). También OFL 1.1.
+
 Los temas Cupertino, Windows 95 y Outer Wilds imitan un estilo. No llevan gráficos,
 logotipos ni letras de Apple, Microsoft o Mobius Digital; las marcas son de sus dueños.
 

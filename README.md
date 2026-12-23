@@ -60,20 +60,20 @@ Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se *
 
 Las apps se ponen y se quitan en su **App Store**. Vienen todas dentro del firmware, así que obtener una es al momento y sin wifi, y quitarla no borra sus datos.
 
-En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto al apagarlo —la compra, el horario, los recordatorios, el calendario o el tiempo—, que llenan el sitio que haya, en qué orden van las aplicaciones, y uno de sus **siete temas**: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds.
+En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto al apagarlo —la compra, el horario, los recordatorios, el calendario o el tiempo—, que llenan el sitio que haya, en qué orden van las aplicaciones, y uno de sus **ocho temas**: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95, Outer Wilds e Inmersión.
 
 <p align="center">
-  <img src="capturas/aparato-widgets.png" width="100%" alt="El inicio con el horario solo y con el horario y la compra, y la pantalla de apagado con el tiempo solo y con tres cosas">
+  <img src="capturas/aparato-widgets.png" width="100%" alt="El inicio con el horario solo y con los recordatorios y el horario, y la pantalla de apagado con el tiempo solo y con tres cosas">
 </p>
 
 <p align="center">
-  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los siete temas: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds">
+  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los ocho temas: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95, Outer Wilds e Inmersión">
 </p>
 
 El tema viste también las apps y la pantalla de apagado. Lo que no cambia es dónde está cada cosa.
 
 <p align="center">
-  <img src="capturas/aparato-temas-apps.png" width="100%" alt="El calendario, el Pomodoro y la pantalla de apagado en los siete temas">
+  <img src="capturas/aparato-temas-apps.png" width="100%" alt="El calendario, el Pomodoro y la pantalla de apagado en los ocho temas">
 </p>
 
 Se conecta solo a las redes que conoce: al llegar a casa se pone al día en menos de media hora sin tocar nada, y apaga la radio al acabar. También al enchufarlo, cada mañana a las siete y cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.
@@ -101,10 +101,10 @@ Donde se escribe. Es la única parte con teclado, así que es la que crea artíc
 
 Se abre también desde el teléfono, con el navegador. Marcar o añadir algo no recarga la página. Si está abierta se pone al día sola en cuanto el aparato sincroniza, un agente escribe o se cambia algo desde otro sitio, salvo que haya algo a medio escribir: entonces espera. Si no hay guiones sigue funcionando con formularios de siempre. La hoja de estilo, el guion y las letras los sirve la propia Pi.
 
-Lleva puesto el tema del aparato, y se cambia en cualquiera de los dos: Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds, además de Nitro, que es el de arriba.
+Lleva puesto el tema del aparato, y se cambia en cualquiera de los dos.
 
 <p align="center">
-  <img src="capturas/consola-temas.png" width="95%" alt="El inicio de la consola en los otros seis temas: Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds">
+  <img src="capturas/consola-temas.png" width="95%" alt="El inicio de la consola en los ocho temas: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95, Outer Wilds e Inmersión">
 </p>
 
 Y tiene la misma App Store que el aparato: lo que se obtiene o se quita aquí cambia allí al sincronizar.

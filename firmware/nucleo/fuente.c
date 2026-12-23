@@ -101,12 +101,15 @@ static void glifo_pintar(n0_lienzo_t *l, const n0_fuente_t *f, const n0_glifo_t 
                          int16_t x, int16_t y, uint8_t color) {
     if (g->w <= 0 || g->h <= 0) return;
     int paso = (g->w + 7) / 8;
+    const int16_t x0 = (int16_t)(x + g->xoff), y0 = (int16_t)(y + g->yo);
+    // De ocho en ocho puntos: una letra es sobre todo hueco, y en cada pulsación se pintan cientos.
     for (int gy = 0; gy < g->h; gy++) {
-        for (int gx = 0; gx < g->w; gx++) {
-            uint8_t by = f->bits[g->off + (size_t)gy * paso + (size_t)(gx / 8)];
-            if (by & (0x80u >> (gx % 8))) {
-                n0_punto(l, (int16_t)(x + g->xoff + gx), (int16_t)(y + g->yo + gy), color);
-            }
+        const uint8_t *fila = &f->bits[g->off + (size_t)gy * (size_t)paso];
+        for (int gx = 0; gx < g->w; gx += 8) {
+            uint8_t b = fila[gx / 8];
+            if (gx + 8 > g->w) b &= (uint8_t)(0xFFu << (gx + 8 - g->w));
+            for (int k = gx; b; b = (uint8_t)(b << 1), k++)
+                if (b & 0x80u) n0_punto(l, (int16_t)(x0 + k), (int16_t)(y0 + gy), color);
         }
     }
 }

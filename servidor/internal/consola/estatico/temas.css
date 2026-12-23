@@ -31,7 +31,7 @@
 /* Los de columna ancha, en una ventana estrecha: cuatro cifras van de dos en dos, que de tres en
    tres dejan un hueco. */
 @media (min-width: 901px) and (max-width: 1060px) {
-  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
 }
 
 /* === Nitro: un cartel ============================================================= */

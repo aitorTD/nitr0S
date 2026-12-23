@@ -22,5 +22,6 @@
 // se pinta el genérico, que es un cuadrado con una esquina doblada: dice
 // «aplicación» sin mentir sobre cuál.
 void n0_icono(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta);
+void n0_icono_gordo(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta);
 
 #endif

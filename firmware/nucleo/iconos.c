@@ -446,13 +446,13 @@ static void arco(n0_lienzo_t *l, int16_t cx, int16_t cy, int16_t r, uint8_t oct,
     }
 }
 
-void n0_icono(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta) {
+static void icono_de(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta, int16_t grueso) {
     if (caja.w <= 0 || caja.h <= 0) return;
     // El pincel es de 2 px y pinta hacia abajo y a la derecha, así que el
     // dibujo ocupa un píxel más de lo que dice la rejilla. Restarlo aquí es
     // lo que mantiene el icono centrado en su celda.
     int16_t lado = (int16_t)(caja.w < caja.h ? caja.w : caja.h);
-    g_grosor = (int16_t)(lado >= 90 ? 4 : lado >= 64 ? 3 : 2);
+    g_grosor = grueso ? grueso : (int16_t)(lado >= 90 ? 4 : lado >= 64 ? 3 : 2);
     lado = (int16_t)(lado - g_grosor + 1);
     if (lado <= 0) return;
     int16_t ox = (int16_t)(caja.x + (caja.w - lado) / 2);
@@ -467,4 +467,20 @@ void n0_icono(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta) {
             arco(l, en(ox, p->a, lado), en(oy, p->b, lado), r, p->d, tinta);
         }
     }
+}
+
+void n0_icono(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta) { icono_de(l, id, caja, tinta, 0); }
+
+// A PÍXELES GORDOS: dibujado a la mitad y cada punto doble, como en un ordenador antiguo.
+void n0_icono_gordo(n0_lienzo_t *l, const char *id, n0_rect_t caja, uint8_t tinta) {
+    static uint8_t bits[8 * 64];
+    n0_lienzo_t m;
+    const int16_t lado = (int16_t)((caja.w < caja.h ? caja.w : caja.h) / 2);
+    if (lado <= 0 || lado > 64) return;
+    n0_lienzo_init(&m, bits, 64, 64);
+    icono_de(&m, id, (n0_rect_t){0, 0, lado, lado}, N0_TINTA, lado >= 40 ? 2 : 1);
+    const int16_t x0 = (int16_t)(caja.x + (caja.w - 2 * lado) / 2), y0 = (int16_t)(caja.y + (caja.h - 2 * lado) / 2);
+    for (int16_t y = 0; y < lado; y++)
+        for (int16_t x = 0; x < lado; x++)
+            if (n0_leer(&m, x, y)) n0_rect_lleno(l, (n0_rect_t){(int16_t)(x0 + 2 * x), (int16_t)(y0 + 2 * y), 2, 2}, tinta);
 }

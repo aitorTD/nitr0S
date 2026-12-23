@@ -1,8 +1,9 @@
 # Un estilo nuevo para cada tema del aparato
 
 Propuesta de diseño para los siete temas de la pantalla de tinta (480 × 800, un bit), y un octavo
-nuevo: Inmersión. **No está aplicada**: `firmware/` sigue igual. Las láminas son capturas del
-simulador, hechas con una copia del firmware a la que solo se le ha cambiado la forma de pintar.
+nuevo: Inmersión. **Está aplicada desde la 0.9.20.** Lo que manda ahora es `firmware/`; esto queda
+como se propuso. Las láminas son capturas del simulador, hechas con una copia del firmware a la que
+solo se le había cambiado la forma de pintar.
 
 ## Qué hay aquí
 
@@ -11,7 +12,7 @@ simulador, hechas con una copia del firmware a la que solo se le ha cambiado la 
   `_antes-y-despues.png` con el diseño de hoy arriba y la propuesta debajo.
 - `8-inmersion/`: el tema nuevo, 29 pantallas y `_lamina.png` con las principales juntas. No tiene
   «antes», porque no existía.
-- `propuesta.patch`: el cambio completo de los ocho temas, por si quieres aplicarlo.
+- `propuesta.patch`: el cambio completo de los ocho temas, ya aplicado.
 - `primer-intento/`: el borrador anterior, que movía cosas de sitio. Se puede borrar.
 
 ## Qué le pasa al diseño de hoy

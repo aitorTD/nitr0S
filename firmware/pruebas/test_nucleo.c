@@ -1298,9 +1298,15 @@ static void test_el_texto_no_se_sale(void) {
                 int16_t corrida = 0;
                 while (corrida < N0_PANEL_ANCHO && n0_leer(&l, corrida, y)) corrida++;
                 if (corrida == N0_PANEL_ANCHO) continue;
+                // La cabecera de Nitro es una banda negra a sangre: ahí lo que se sale es blanco.
+                // Y la sombra de sus cajas grandes asoma 2 px por la derecha, que no es texto.
+                const int16_t cab = (int16_t)(m->margen_y + (m->barra_arriba ? m->alto_barra : 0));
+                const bool nitro = m->cabeza == N0_CABEZA_MARCA;
+                const int fondo = nitro && y >= cab && y < cab + m->alto_cabecera - 8;
                 for (int16_t x = 0; x < m->margen_x; x++) {
-                    if (n0_leer(&l, x, y)) fuera++;
-                    if (n0_leer(&l, (int16_t)(N0_PANEL_ANCHO - 1 - x), y)) fuera++;
+                    if (n0_leer(&l, x, y) != fondo) fuera++;
+                    if (nitro && !fondo && x >= m->margen_x - 2) continue;
+                    if (n0_leer(&l, (int16_t)(N0_PANEL_ANCHO - 1 - x), y) != fondo) fuera++;
                 }
             }
             COMPRUEBA(fuera == 0, "%s/%s pinta %d píxeles en el margen: algo se sale",
@@ -4616,11 +4622,13 @@ static int tinta_de_la_pila(int16_t nivel) {
     n0_lienzo_t l;
     n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     if (n0_render(&l, &v, n0_maquetas[0]) != N0_VISTA_OK) return -1;
-    // La esquina de arriba a la derecha, donde va la caja de la pila.
+    // La esquina de arriba a la derecha, donde va la caja de la pila. En Nitro va en blanco
+    // sobre la banda negra, así que lo dibujado es lo que no es del color del fondo.
+    const int fondo = n0_leer(&l, (int16_t)(l.ancho - 1), 0);
     int tinta = 0;
     for (int16_t y = 0; y < 60; y++)
         for (int16_t x = (int16_t)(l.ancho - 50); x < l.ancho; x++)
-            if (n0_leer(&l, x, y)) tinta++;
+            if (n0_leer(&l, x, y) != fondo) tinta++;
     return tinta;
 }
 
@@ -5005,7 +5013,7 @@ static void test_los_temas(void) {
         COMPRUEBA(memcmp(p1, otra, sizeof(otra)), "en %s no se sabe si está apagado", n0_tema(i)->nombre);
         n0_portada(&lz, a->f_logo, a->f_valor, NULL, NULL, n0_tema(i));  // sin nada que decir, no se cae
     }
-    // Y las apps también cambian: el mismo árbol, siete dibujos.
+    // Y las apps también cambian: el mismo árbol, un dibujo por tema.
     static n0_vista_t v7;
     for (int cual = 0; cual < 3; cual++) {
         n0_vista_init(&v7);
@@ -6504,6 +6512,13 @@ static void test_los_paneles_llenan_el_sitio(void) {
                         COMPRUEBA(n0_render_hoja(&lz, &v, n0_tema(tema)) == N0_VISTA_OK, "%d paneles de %d no se pintan", cuantos, filas);
                         if (cambia >= 0) salen += memcmp(a, b, sizeof(a)) != 0;
                     }
+                    // Dónde acaba la última caja. Los temas que no las dibujan se miden con una
+                    // prestada: el reparto del sitio es el suyo, que depende de sus letras.
+                    n0_maqueta_t con_caja = *n0_tema(tema);
+                    if (con_caja.cajas == N0_CAJA_REDONDA || con_caja.cajas == N0_CAJA_MAR) con_caja.cajas = N0_CAJA_GRUPO;
+                    n0_lienzo_init(&lz, a, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+                    // `v` se quedó con la última fila cambiada, que aquí da igual.
+                    n0_render_hoja(&lz, &v, &con_caja);
                     const int byte_ancho = N0_PANEL_ANCHO / 8, fondo = a[(N0_PANEL_ALTO - 1) * byte_ancho + 20];
                     int ultima = N0_PANEL_ALTO - 1;
                     while (ultima > 0 && a[ultima * byte_ancho + 20] == fondo) ultima--;

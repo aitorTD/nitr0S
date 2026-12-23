@@ -129,12 +129,14 @@ enum {
     N0_CAJA_GRUPO,       // las filas seguidas, en una sola caja muy redonda
     N0_CAJA_BISEL,       // un hilo y, por dentro, la sombra a cuadros
     N0_CAJA_CHAPA,       // esquinas romas y cuatro remaches
+    N0_CAJA_MAR,         // sin caja: la separan el sitio y una línea que se apaga al bajar
 };
 enum {
     N0_CABEZA_MARCA = 0, N0_CABEZA_LISA, N0_CABEZA_CENTRADA, N0_CABEZA_RAYAS,
     N0_CABEZA_GRANDE,    // el título en grande y sin raya
     N0_CABEZA_BARRA,     // en negativo, con los botones de una ventana
     N0_CABEZA_PLANETA,
+    N0_CABEZA_MAR,       // el título en grande, y debajo la línea del agua
 };
 enum {
     N0_ETIQUETA_NEGATIVO = 0, N0_ETIQUETA_LISA, N0_ETIQUETA_RECUADRO,
@@ -146,12 +148,13 @@ enum {
     N0_FONDO_NADA = 0, N0_FONDO_RELIEVE,
     N0_FONDO_ESCRITORIO, // uno de cada ocho
     N0_FONDO_CIELO,      // ver cielo.h
+    N0_FONDO_MAR,        // ver mar.h
 };
 
 // Los temas que se eligen en Ajustes. El 0 es el de fábrica. EL ORDEN SE GUARDA en el
 // aparato: los nuevos van al final, y si se quita uno hay que traducir lo guardado, que es
 // lo que hace ajustes_gusto().
-#define N0_TEMAS 7
+#define N0_TEMAS 8
 extern const n0_maqueta_t *const n0_temas[N0_TEMAS];
 // El que toca, o el de fábrica si el número no existe.
 const n0_maqueta_t *n0_tema(int i);

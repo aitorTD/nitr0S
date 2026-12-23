@@ -32,6 +32,13 @@
 .redondo { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
            background: var(--sel); color: var(--sel-tinta); font-weight: 700; text-transform: uppercase; }
 .a-que-hora { flex: 0 0 auto; font: 500 13.5px/1.35 var(--mono); text-align: right; }
+/* En una columna estrecha la hora va debajo: al lado, el nombre se partía por la mitad. */
+.del-mes .filas { container-type: inline-size; --sangra: 46px; }
+@container (max-width: 350px) {
+  .del-mes .fija, .del-mes .fila > summary { flex-wrap: wrap; row-gap: 1px; }
+  .del-mes .fija > .cuerpo, .del-mes summary > .cuerpo { flex: 1 1 0; }
+  .del-mes .a-que-hora { order: 1; flex: 1 0 100%; padding-left: var(--sangra); text-align: left; }
+}
 @media (min-width: 901px) and (pointer: fine) {
   .casillas { padding: 0 8px 4px; }
   .casillas b { padding: 7px 0 4px; font-size: 12px; }
@@ -39,6 +46,7 @@
   .casillas a u { width: 32px; height: 32px; }
   .casillas i { height: 5px; }
   .redondo { width: 28px; height: 28px; font-size: 13px; }
+  .del-mes .filas { --sangra: 40px; }
   .a-que-hora { font-size: 12.5px; }
 }
 </style>

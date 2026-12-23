@@ -1,6 +1,8 @@
 // portada — ver portada.h para el porqué.
 #include "portada.h"
 #include "cielo.h"
+#include "mar.h"
+#include "logo.h"
 
 #include <string.h>
 
@@ -12,6 +14,11 @@
 // El cuadradito de tinta que abre la línea, igual que el de los rótulos de
 // sección del tablero. Aquí va en papel, porque el fondo es tinta.
 #define CUADRO 10
+
+// El logotipo, centrado en `cx` y apoyado en `base`.
+static void logo_en(n0_lienzo_t *l, int16_t cx, int16_t base, int k, int forma, uint8_t v) {
+    n0_logo(l, (int16_t)(cx - n0_logo_ancho(k, forma) / 2), base, k, forma, v);
+}
 
 static void en_medio(n0_lienzo_t *l, const n0_fuente_t *f, int16_t base, const char *s, uint8_t v) {
     n0_texto_pintar(l, f, (int16_t)((l->ancho - n0_texto_ancho(f, s)) / 2), base, s, v);
@@ -55,18 +62,17 @@ static void carita(n0_lienzo_t *l, int16_t x, int16_t y, bool dormido) {
 // comparan: ver pintar_portada() del aparato. Y todas dicen el estado con letras, que en las
 // blancas es lo único que las distingue de una pantalla que espera algo.
 static void vestida(n0_lienzo_t *l, const char *version, const char *estado, const n0_maqueta_t *t) {
-    static const char MARCA[] = "nitr0S";
-    const n0_fuente_t *fm = t->f_marca, *fp = t->f_valor;
+    const n0_fuente_t *fp = t->f_valor;
     const bool apagado = !strcmp(estado, "APAGADO");
     char dice[48];
     n0_frase(dice, (int)sizeof(dice), estado);
-    const int16_t w = l->ancho, h = l->alto, cx = (int16_t)(w / 2), subida = n0_texto_subida(fm, MARCA);
+    const int16_t w = l->ancho, h = l->alto, cx = (int16_t)(w / 2);
     const int16_t pie = (int16_t)(h - MARGEN - fp->alto_linea + fp->ascenso);
     uint8_t tinta = N0_TINTA;
 
     switch (t->cajas) {
         case N0_CAJA_REDONDA: {  // la palabra, y nada
-            en_medio(l, fm, (int16_t)((h + subida) / 2 - 30), MARCA, N0_TINTA);
+            logo_en(l, cx, (int16_t)(h / 2), 3, N0_LOGO_CUADRO, N0_TINTA);
             en_medio(l, t->f_cuerpo, (int16_t)(h / 2 + 60), dice, N0_TINTA);
             break;
         }
@@ -75,7 +81,7 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
                 n0_rect_borde(l, (n0_rect_t){(int16_t)(24 + g), (int16_t)(24 + g), (int16_t)(w - 48 - 2 * g), (int16_t)(h - 48 - 2 * g)}, N0_TINTA);
             n0_rect_borde(l, (n0_rect_t){32, 32, (int16_t)(w - 64), (int16_t)(h - 64)}, N0_TINTA);
             const int16_t base = 330;
-            en_medio(l, fm, base, MARCA, N0_TINTA);
+            logo_en(l, cx, base, 4, N0_LOGO_DISCO, N0_TINTA);
             n0_hlinea(l, (int16_t)(cx - 110), (int16_t)(base + 58), 90, N0_TINTA);
             n0_hlinea(l, (int16_t)(cx + 20), (int16_t)(base + 58), 90, N0_TINTA);
             for (int16_t k = -8; k <= 8; k++) {
@@ -97,7 +103,7 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
             n0_hlinea(l, v.x, (int16_t)(v.y + 34), v.w, N0_TINTA);
             carita(l, (int16_t)(v.x + 28), (int16_t)(v.y + 68), apagado);
             const int16_t x = (int16_t)(v.x + 146);
-            n0_texto_pintar(l, fm, x, (int16_t)(v.y + 92 + subida), MARCA, N0_TINTA);
+            n0_logo(l, x, (int16_t)(v.y + 144), 3, N0_LOGO_CUADRO, N0_TINTA);
             n0_texto_pintar(l, t->f_cuerpo, x, (int16_t)(v.y + 184), dice, N0_TINTA);
             break;
         }
@@ -106,7 +112,7 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
             tinta = N0_PAPEL;
             const n0_rect_t c = {(int16_t)(cx - 80), 270, 160, 160};
             n0_rect_redondo(l, c, 38, N0_PAPEL);
-            en_medio(l, fm, (int16_t)(c.y + (c.h + n0_texto_subida(fm, "0")) / 2), "n0", N0_TINTA);
+            n0_logo_s(l, (int16_t)(cx - 32), (int16_t)(c.y + c.h / 2 + 47), 5, N0_TINTA);  // la S, que es el icono
             if (apagado) en_medio(l, t->f_cuerpo, (int16_t)(c.y + c.h + 56), dice, N0_PAPEL);
             else {
                 a_medias(l, (n0_rect_t){(int16_t)(cx - 90), (int16_t)(c.y + c.h + 48), 180, 8}, false, N0_PAPEL);
@@ -114,14 +120,21 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
             }
             break;
         }
+        case N0_CAJA_MAR:  // de noche: arriba la Vía Láctea y abajo algo muy grande que pasa
+            n0_mar_noche(l);
+            tinta = N0_PAPEL;
+            logo_en(l, cx, 704, 2, N0_LOGO_DISCO, N0_PAPEL);
+            en_medio(l, t->f_cuerpo, 738, dice, N0_PAPEL);
+            break;
         case N0_CAJA_BISEL: {
             n0_rect_lleno(l, (n0_rect_t){0, 0, w, h}, N0_TINTA);
             tinta = N0_PAPEL;
             if (apagado) {  // la frase con la que se despedía, dicha de este
+                logo_en(l, cx, (int16_t)(h / 2 - 84), 3, N0_LOGO_CUADRO, N0_PAPEL);
                 en_medio(l, t->f_titulo, (int16_t)(h / 2 - 12), "El aparato", N0_PAPEL);
                 en_medio(l, t->f_titulo, (int16_t)(h / 2 + 28), "está apagado.", N0_PAPEL);
             } else {
-                en_medio(l, fm, (int16_t)(h / 2), MARCA, N0_PAPEL);
+                logo_en(l, cx, (int16_t)(h / 2), 4, N0_LOGO_CUADRO, N0_PAPEL);
                 a_medias(l, (n0_rect_t){(int16_t)(cx - 110), (int16_t)(h / 2 + 44), 220, 24}, true, N0_PAPEL);
                 en_medio(l, fp, (int16_t)(h / 2 + 104), dice, N0_PAPEL);
             }
@@ -142,46 +155,40 @@ void n0_portada(n0_lienzo_t *l, const n0_fuente_t *marca, const n0_fuente_t *pie
             vestida(l, version ? version : "", estado ? estado : "", tema);
             return;
         }
-        marca = tema->f_marca;
         pie = tema->f_valor;
     }
 
-    // Todo el lienzo en tinta. n0_limpiar deja papel, así que se rellena
-    // entero y a partir de aquí se pinta con N0_PAPEL, al revés que siempre.
-    n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
+    // Nitro va en negro y Outer Wilds en claro, como una carta del cielo.
+    const bool cielo = tema && tema->fondo == N0_FONDO_CIELO;
+    const uint8_t luz = cielo ? N0_TINTA : N0_PAPEL;
+    if (!cielo) n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
 
     // El logotipo, centrado en los dos ejes.
-    //
-    // En vertical se centra por la SUBIDA REAL de la palabra, no por el alto
-    // de línea: el alto de línea reserva sitio para trazos descendentes que
-    // «nitr0S» no tiene, y centrar por él deja la palabra visiblemente alta.
-    const char *MARCA = "nitr0S";
-    int16_t w = n0_texto_ancho(marca, MARCA);
-    int16_t subida = n0_texto_subida(marca, MARCA);
-    int16_t base = (int16_t)((l->alto + subida) / 2);
-    if (tema && tema->fondo == N0_FONDO_CIELO) {
-        const n0_rect_t tapa[] = {{(int16_t)((l->ancho - w) / 2 - 14), (int16_t)(base - subida - 16), (int16_t)(w + 28), (int16_t)(subida + 32)},
+    const int k = cielo ? 4 : 5, forma = cielo ? N0_LOGO_DISCO : N0_LOGO_MUESCA;
+    const int16_t w = n0_logo_ancho(k, forma), subida = (int16_t)(19 * k), base = (int16_t)((l->alto + subida) / 2);
+    if (cielo) {
+        const n0_rect_t tapa[] = {{(int16_t)((l->ancho - w) / 2 - 14), (int16_t)(base - subida - 26), (int16_t)(w + 28), (int16_t)(subida + 52)},
                                   {0, (int16_t)(l->alto - 172), l->ancho, 172}};
-        n0_cielo_campamento(l, 0, (int16_t)(l->alto - 56), 0, N0_PAPEL);
-        n0_cielo_sistema(l, l->ancho / 2, base - subida / 2, 1150, 4, tapa, 2, N0_PAPEL);
-        n0_rect_lleno(l, tapa[0], N0_TINTA);
+        n0_cielo_campamento(l, 0, (int16_t)(l->alto - 56), 0, luz);
+        n0_cielo_sistema(l, l->ancho / 2, base - subida / 2, 1150, 4, tapa, 2, luz);
+        n0_rect_lleno(l, tapa[0], !luz);
     }
-    n0_texto_pintar(l, marca, (int16_t)((l->ancho - w) / 2), base, MARCA, N0_PAPEL);
+    logo_en(l, (int16_t)(l->ancho / 2), base, k, forma, luz);
 
     // La línea de abajo: cuadradito, versión, punto medio, estado.
     int16_t base_pie = (int16_t)(l->alto - MARGEN - pie->alto_linea + pie->ascenso);
     int16_t x = MARGEN;
-    n0_rect_lleno(l, (n0_rect_t){x, (int16_t)(base_pie - CUADRO), CUADRO, CUADRO}, N0_PAPEL);
+    n0_rect_lleno(l, (n0_rect_t){x, (int16_t)(base_pie - CUADRO), CUADRO, CUADRO}, luz);
     x = (int16_t)(x + CUADRO + 8);
     if (version && version[0]) {
-        x = (int16_t)(x + n0_texto_pintar(l, pie, x, base_pie, version, N0_PAPEL));
+        x = (int16_t)(x + n0_texto_pintar(l, pie, x, base_pie, version, luz));
         if (estado && estado[0])
-            x = (int16_t)(x + n0_texto_pintar(l, pie, x, base_pie, " \xc2\xb7 ", N0_PAPEL));
+            x = (int16_t)(x + n0_texto_pintar(l, pie, x, base_pie, " \xc2\xb7 ", luz));
     }
     if (estado && estado[0]) {
         // Recortado al ancho que queda: una versión larga no puede empujar el
         // estado fuera de la pantalla sin que se note.
         n0_texto_pintar_ancho(l, pie, x, base_pie, estado,
-                              (int16_t)(l->ancho - MARGEN - x), N0_PAPEL);
+                              (int16_t)(l->ancho - MARGEN - x), luz);
     }
 }

@@ -71,21 +71,26 @@ inicio dice qué toca, no todo lo apuntado. En Tareas están todos.
 
 ## Temas
 
-Hay siete, en Ajustes › Pantalla › Temas del aparato y en **Temas** del panel web. Es una
+Hay ocho, en Ajustes › Pantalla › Temas del aparato y en **Temas** del panel web. Es una
 sola elección para los dos: ver «El tema en el panel web».
 
 | Tema | Cómo es | Letra |
 | --- | --- | --- |
-| **Nitro** | El de fábrica: cajas con sombra y relieve de fondo | JetBrains Mono y Space Grotesk |
-| **Limpio** | Líneas finas, sin sombra ni fondo | Inter |
-| **Papel** | Un periódico: filetes dobles y texto con remates | Literata |
-| **Clásico** | Los ordenadores de 1984: rayas en el título y ventanas. Sin trama de fondo, que dejaba fantasma | Jersey 10 y 15 |
-| **Cupertino** | El teléfono: listas en una caja redonda, iconos en su cuadradito y la hora centrada | Inter |
-| **Windows 95** | El ordenador de 1995: escritorio punteado, ventanas con bisel y barra de tareas | Liberation Sans, a puntos dobles |
-| **Outer Wilds** | Una acampada en el espacio, en negro | Aoboshi One y Space Mono |
+| **Nitro** | El de fábrica: el píxel del logotipo en todo. Banda negra arriba, esquinas mordidas, sombra dura y relieve de fondo | JetBrains Mono y Space Grotesk |
+| **Limpio** | Sin cajas ni rayas. Títulos grandes, y una marca corta encima de cada tecla | Inter |
+| **Papel** | Un periódico: filetes dobles, y columnas con una raya fina en vez de cajas | Literata |
+| **Clásico** | Los ordenadores de 1984: esquinas redondeadas, ventanas con rayas en el título e iconos a píxel gordo. Sin trama de fondo, que dejaba fantasma | Jersey 10 y 15 |
+| **Cupertino** | El teléfono: listas en una caja redonda, iconos huecos y lleno el elegido, y las teclas en una cápsula negra | Inter |
+| **Windows 95** | El ordenador de 1995: ventanas con el bisel a líneas, escritorio de puntos ralos y barra de tareas | Liberation Sans, a puntos dobles |
+| **Outer Wilds** | Una carta estelar impresa: tinta negra sobre blanco, órbitas de puntos en vez de cajas | Aoboshi One y Space Mono |
+| **Inmersión** | Una columna de agua: arriba el cielo de fuera, debajo el mar. Las filas se separan con puntos que se abren al bajar | Inter y Geist |
 
-Los tres últimos son **a la manera de**: aquí no hay ni un dibujo, ni un logotipo ni una
+Cupertino, Windows 95 y Outer Wilds son **a la manera de**: aquí no hay ni un dibujo, ni un logotipo ni una
 letra de Apple, de Microsoft o de Mobius Digital.
+
+**El logotipo es el mismo en todos**, también en el panel: «nitr0S» en Geist Pixel con la S en
+su cuadro (`logo.c`). Se dibuja a escala entera, para que cada píxel salga cuadrado. Lo único
+que cambia un tema es la forma del cuadro.
 
 **Outer Wilds** tiene paisaje, y está en `cielo.c`. Tres guiños que no cuestan ni un
 refresco de más, porque solo cambian cuando la pantalla ya iba a cambiar:
@@ -94,6 +99,10 @@ refresco de más, porque solo cambian cuando la pantalla ya iba a cambiar:
   el sistema solar sale entero; si no, en miniatura al lado de la hora;
 * la luna que se ve detrás de las listas está en un sitio distinto en cada pantalla;
 * al apagar, el logotipo ocupa el lugar del sol. Cada tema tiene su pantalla de apagado.
+
+**Inmersión** tiene el suyo en `mar.c`. En el cielo llueve si llueve fuera. El inicio y el
+apagado son de noche, con la Vía Láctea; en las demás hay un animal grande y un buceador
+diminuto, que da la escala. Van los últimos: si hay dos widgets o una lista larga, no salen.
 
 **Las apps también cambian**, desde el 23-12-2026. El Calendario y el Pomodoro de Nitro son
 los que eligió el autor; en los demás, cada uno los dibuja a su manera:
@@ -104,9 +113,10 @@ los que eligió el autor; en los demás, cada uno los dibuja a su manera:
 | **Limpio** | Un aro fino con su bolita | Sin rayas, fichas redondeadas | El logotipo en blanco |
 | **Papel** | Un reloj de bolsillo, con su aguja | Filetes, como un almanaque | La primera página de un libro |
 | **Clásico** | Visor y barra, en una ventana | Una cuadrícula | Un aviso, con el aparato dormido |
-| **Cupertino** | Un aro grueso de puntas redondas | Como el del iPhone | Un icono en una pantalla negra |
+| **Cupertino** | Un sol que se pone dentro del aro | Como el del iPhone | La S, como un icono, en una pantalla negra |
 | **Windows 95** | Pestañas, visor y barra a bloques | Una ventana con su título | «El aparato está apagado.» |
 | **Outer Wilds** | La esfera, entre estrellas | Órbitas: el día elegido tiene su luna | El sistema solar |
+| **Inmersión** | El aro se llena de agua, con el buceador dentro | Sin rayas, bajo la línea del agua | La Vía Láctea y una ballena |
 
 Cambian también los titulares, la barra de lo leído, la tapa de un libro que no trae, la
 nota de un test y los bloques de la semana. Lo que **no** cambia, para que se use igual en
@@ -166,9 +176,9 @@ cajas (`--entra`, `--dura`, `--ritmo`), y lo elegido viaja desde donde estaba. S
 Inmersión tienen algo que no para, muy despacio. Todo va dentro de `prefers-reduced-motion:
 no-preference`.
 
-**Inmersión, de momento, solo está en el panel.** El firmware no conoce su número: si se elige,
-el aparato sigue con el tema que lleva, y la página de Temas lo dice. Está en `nuevos`
-(`ajustes.go`), y el diseño para el aparato, en `disenos/8-inmersion/`.
+**Un tema puede estar antes en el panel que en el aparato**, apuntado en `nuevos` (`ajustes.go`).
+Un aparato que no conoce su número sigue con el que lleva. En cuanto el firmware lo trae, el
+catálogo lo da por bueno solo. Los diseños de los ocho están en `disenos/`.
 
 Para añadir uno: su bloque en `estatico/temas.css`, su línea en `pieles` (`aparato_ajustes.go`)
 y `python3 herramientas/catalogo.py`, que saca del firmware los nombres, las fichas de las

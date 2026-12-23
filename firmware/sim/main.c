@@ -79,6 +79,7 @@ int main(int argc, char **argv) {
             {"apagado-ventanas", "APAGADO", 5},
             {"encendiendo-ventanas", "ENCENDIENDO", 5},
             {"apagado-outer-wilds", "APAGADO", 6},
+            {"apagado-inmersion", "APAGADO", 7},
         };
         for (size_t i = 0; i < sizeof(PORTADAS) / sizeof(PORTADAS[0]); i++) {
             n0_lienzo_init(&l, g_bits, ANCHO, ALTO);
@@ -93,6 +94,6 @@ int main(int argc, char **argv) {
     }
 
     printf("%d pantallas escritas en %s\n",
-           n0_n_maquetas * n0_n_muestras + 9 - fallos, dir);
+           n0_n_maquetas * n0_n_muestras + 10 - fallos, dir);
     return fallos == 0 ? 0 : 1;
 }
