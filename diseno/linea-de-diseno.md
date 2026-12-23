@@ -141,6 +141,7 @@ las páginas, qué es una caja, un título, un botón y lo elegido. Con color, q
 | **Cupertino** | Un amanecer a franjas y tarjetas de cristal | En el Dock | La S es un icono, y el nombre está en el fondo |
 | **Windows 95** | Escritorio verde, biseles y campos hundidos | Iconos en el escritorio | Con canto, y en el botón de la barra de tareas |
 | **Outer Wilds** | Noche; las cifras son planetas | En órbita alrededor de una hoguera | El cero es el fuego |
+| **Inmersión** | Una columna de agua: arriba el cielo de fuera, con su lluvia o sus estrellas; abajo, el mar y una ballena | Colgadas del cabo de una boya; el buceador está en la que se mira | A flote, en la línea del agua |
 
 **El logotipo es siempre el mismo dibujo:** Geist Pixel y la S en su cuadro (`.logo`, en
 `consola.css`). Un tema le cambia el tamaño, el sitio y el material. La letra, nunca.
@@ -153,6 +154,21 @@ página se escribe una vez y no sabe qué tema hay; si algo solo se ve bien en u
 páginas va dentro de `@media (min-width: 901px)`.
 
 Clásico, Windows 95 y Outer Wilds no tienen modo oscuro: son como son, y el botón se quita.
+
+**Que quepa de una vez.** Con ratón y ventana ancha, cada página se ve entera sin bajar en un
+portátil de 13 pulgadas (1470 × 750 útiles), salvo las listas largas. Por eso el Inicio, el
+Calendario y los Bancos van a tres columnas. Las medidas apretadas están al final de cada hoja,
+en `@media (min-width: 901px) and (pointer: fine)`: con el dedo no se aplican.
+
+**El movimiento** es corto y solo cuando pasa algo: se llega a una página, se elige otra o se
+marca una cosa. Al ponerse al día sola, la página no se mueve. Cada tema dice cómo entran sus
+cajas (`--entra`, `--dura`, `--ritmo`), y lo elegido viaja desde donde estaba. Solo Outer Wilds e
+Inmersión tienen algo que no para, muy despacio. Todo va dentro de `prefers-reduced-motion:
+no-preference`.
+
+**Inmersión, de momento, solo está en el panel.** El firmware no conoce su número: si se elige,
+el aparato sigue con el tema que lleva, y la página de Temas lo dice. Está en `nuevos`
+(`ajustes.go`), y el diseño para el aparato, en `disenos/8-inmersion/`.
 
 Para añadir uno: su bloque en `estatico/temas.css`, su línea en `pieles` (`aparato_ajustes.go`)
 y `python3 herramientas/catalogo.py`, que saca del firmware los nombres, las fichas de las

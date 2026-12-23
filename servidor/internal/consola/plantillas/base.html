@@ -78,7 +78,7 @@
   {{end}}{{end}}<a href="#menu"{{if .EnMas}} aria-current="true"{{end}}>{{template "ico" "mas"}}Más{{if .Choques}}<span class="n">{{.Choques}}</span>{{end}}</a>
 </nav>
 {{end}}
-<main tabindex="-1"{{with .Marca}} data-marca="{{.}}"{{end}}>
+<main class="entra" tabindex="-1"{{with .Marca}} data-marca="{{.}}"{{end}}>
 {{with .Aviso}}{{if .Texto}}
 <div class="aviso" role="{{if .Malo}}alert{{else}}status{{end}}"{{if .Malo}} data-malo{{end}}>
   <p>{{.Texto}}</p>

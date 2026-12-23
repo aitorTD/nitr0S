@@ -7,6 +7,7 @@ El catálogo lo dice el propio firmware (firmware/sim/catalogo.c) y las capturas
 guion del simulador, una por app y por tema. Hay que volver a hacerlo cuando cambie una ficha
 o una de esas pantallas. Con --mirar solo comprueba que el catálogo está al día.
 """
+import json
 import pathlib
 import subprocess
 import struct
@@ -62,7 +63,7 @@ def main():
     fichero.write_bytes(dicho)
     total = 0
     with ThreadPoolExecutor() as p:
-        for hechas in p.map(del_tema, range(7)):
+        for hechas in p.map(del_tema, range(len(json.loads(dicho)["temas"]))):
             for nombre, b in hechas.items():
                 (capturas / nombre).write_bytes(b)
                 total += len(b)

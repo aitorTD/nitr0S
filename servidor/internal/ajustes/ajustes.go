@@ -15,6 +15,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -54,8 +55,14 @@ var catalogo []byte
 //go:embed capturas/*.png
 var Capturas embed.FS
 
-// Temas, por su número, y Apps, en el orden del firmware.
-var Temas, Apps = func() ([]string, []App) {
+// nuevos son los temas que el panel ya sabe vestir y el firmware todavía no. Van detrás de los
+// suyos, con el número que tendrán. Si se elige uno, el aparato no conoce ese número y sigue con
+// el que lleva. El día que catalogo.json lo traiga, de aquí no hay que quitar nada.
+var nuevos = []string{"Inmersión"}
+
+// Temas, por su número, y Apps, en el orden del firmware. EnElAparato son cuántos de esos temas
+// tiene ya el firmware.
+var Temas, EnElAparato, Apps = func() ([]string, int, []App) {
 	var c struct {
 		Temas []string
 		Apps  []App
@@ -63,7 +70,13 @@ var Temas, Apps = func() ([]string, []App) {
 	if err := json.Unmarshal(catalogo, &c); err != nil {
 		panic("catalogo.json: " + err.Error())
 	}
-	return c.Temas, c.Apps
+	n := len(c.Temas)
+	for _, t := range nuevos {
+		if !slices.Contains(c.Temas, t) {
+			c.Temas = append(c.Temas, t)
+		}
+	}
+	return c.Temas, n, c.Apps
 }()
 
 // Buscar la app que se llama así.

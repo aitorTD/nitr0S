@@ -1,9 +1,9 @@
 {{template "cabeza" .}}
 <div class="titulo"><div><h1>Buscar</h1>{{if .Q}}<p>{{if .Total}}{{cuenta .Total "resultado" "resultados"}} para «{{.Q}}»{{else}}Nada para «{{.Q}}»{{end}}</p>{{end}}</div></div>
-<form class="busca estrecha" action="/buscar" style="margin-bottom:22px">
+<form class="busca estrecha" action="/buscar" style="margin-bottom:16px">
   {{template "ico" "buscar"}}<input id="q" type="search" name="q" value="{{.Q}}" placeholder="Qué buscas" aria-label="Qué buscas" autocomplete="off" enterkeyhint="search"{{if not .Q}} autofocus{{end}}>
 </form>
-<div class="pila estrecha">
+<div class="pila estrecha grupos">
 {{range .Grupos}}
 <section class="marco">
   <header><h2>{{.Titulo}}</h2></header>

@@ -13,11 +13,12 @@
 .dias i::before { content: ''; display: inline-block; width: 6px; height: 6px; background: currentColor; }
 .dias i.no::before { background: none; }
 .con-margen { padding-left: 54px; }
-.horas { position: relative; display: grid; grid-template-columns: 54px repeat(7, minmax(0, 1fr)); margin: 10px 0; }
+.horas { --hora: 44px; position: relative; display: grid; grid-template-columns: 54px repeat(7, minmax(0, 1fr)); margin: 10px 0;
+         height: calc(var(--n) * var(--hora)); }
 .horas .reloj { position: relative; }
 .horas .reloj span { position: absolute; right: 8px; transform: translateY(-50%); font: 400 12px/1 var(--mono); color: var(--tenue); }
 .horas .col { position: relative; border-left: 1px solid var(--raya);
-              background: repeating-linear-gradient(to bottom, var(--raya) 0 1px, transparent 1px 44px); }
+              background: repeating-linear-gradient(to bottom, var(--raya) 0 1px, transparent 1px var(--hora)); }
 .horas .col.es { background-color: var(--pozo); }
 .js .horas .col { cursor: copy; }
 .horas .col a { position: absolute; left: 3px; right: 3px; min-height: 16px; padding: 2px 5px; overflow: hidden; text-decoration: none;
@@ -40,6 +41,15 @@ li.pasado summary { color: var(--tenue); }
 .cada span { display: block; padding: 11px 0; font: 600 14px/1.2 var(--mono); }
 .cada input:checked + span { background: var(--sel); color: var(--sel-tinta); }
 .cada input:focus-visible + span { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.js .horas .col a { transition: background-color .14s; }
+/* Con ratón, el día entero a la vista: cada hora mide lo que toque para que quepan todas. */
+@media (min-width: 901px) and (pointer: fine) {
+  .horas { --hora: clamp(24px, calc((100dvh - var(--resto, 230px)) / var(--n)), 44px); }
+  .dias a { padding: 5px 2px; font-size: 12px; } .dias a b { font-size: 15px; }
+  .horas .col a { font-size: 12px; }
+  .hora { font-size: 12.5px; width: 46px; }
+  .cada span { padding: 7px 0; font-size: 13px; }
+}
 @media (max-width: 760px) { .horas { display: none !important; } .con-margen { padding-left: 0; } }
 </style>
 <div class="titulo">
@@ -50,13 +60,14 @@ li.pasado summary { color: var(--tenue); }
     <a class="boton" href="/horario?dia={{.Siguiente}}" aria-label="Semana siguiente">&rsaquo;</a>
   </nav>
 </div>
+<div class="semana">
 <div class="marco">
   <nav class="dias{{if .Horas}} con-margen{{end}}" aria-label="Días">
     {{range .Dias}}<a href="/horario?dia={{.F}}"{{if .Hoy}} class="hoy"{{end}}{{if .Elegido}} aria-current="date"{{end}}>{{.Corto}}<b>{{.Num}}</b><i{{if not .Cosas}} class="no"{{end}}>.</i></a>{{end}}
   </nav>
   {{if .Horas}}
-  <div class="horas" data-desde="{{index .Horas 0}}" style="height:{{.AltoRejilla}}px">
-    <div class="reloj">{{range $i, $h := .Horas}}<span style="top:calc({{$i}} * 44px)">{{$h}}:00</span>{{end}}</div>
+  <div class="horas" data-desde="{{index .Horas 0}}" data-horas="{{len .Horas}}" style="--n:{{len .Horas}}">
+    <div class="reloj">{{range $i, $h := .Horas}}<span style="top:calc({{$i}} * var(--hora))">{{$h}}:00</span>{{end}}</div>
     {{range $x := .Dias}}<div class="col{{if .Elegido}} es{{end}}" data-dia="{{.F}}">
       {{range .Cosas}}<a class="{{.Cuando}}{{if .DeSemana}} semanal{{end}}{{if .Corto}} corto{{end}}" href="/horario?dia={{$x.F}}#b{{.Inicio}}" title="{{.De}}-{{.A}} {{.Titulo}}{{if .Lugar}} · {{.Lugar}}{{end}}" style="top:{{printf "%.3f" .Arriba}}%;height:calc({{printf "%.3f" .Alto}}% - 2px)">{{.Titulo}}</a>{{end}}
     </div>{{end}}
@@ -148,6 +159,7 @@ li.pasado summary { color: var(--tenue); }
   </form>
 </section>
 </div>
+</div>
 <script>
 // Tocar un hueco de la rejilla es añadir ahí. La hora de fin va una hora detrás.
 (function () {
@@ -159,7 +171,7 @@ li.pasado summary { color: var(--tenue); }
   if (g) g.addEventListener('click', function (e) {
     var c = e.target.closest('.col');
     if (!c || e.target.closest('a')) return;
-    var m = Math.floor((e.clientY - g.getBoundingClientRect().top) / 22) * 30 + g.dataset.desde * 60;
+    var m = Math.floor((e.clientY - g.getBoundingClientRect().top) / (g.clientHeight / g.dataset.horas / 2)) * 30 + g.dataset.desde * 60;
     ir('/horario?dia=' + c.dataset.dia + '&desde=' + dos(Math.floor(m / 60)) + ':' + dos(m % 60) + '#nuevo');
   });
 })();

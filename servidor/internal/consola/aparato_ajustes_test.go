@@ -33,6 +33,10 @@ func TestElTemaSeCambiaYSeVeEnTodasPartes(t *testing.T) {
 		if n := strings.Count(html, `aria-pressed="true"`); n != 1 {
 			t.Errorf("%s: %d puestos", nombre, n)
 		}
+		// Del que el firmware aún no trae hay que decirlo, y del que trae, no.
+		if solo := i >= ajustes.EnElAparato; strings.Contains(html, "En uso, solo en el panel") != solo || strings.Contains(html, "todavía no tiene este tema") != solo {
+			t.Errorf("%s: no dice bien dónde se ve", nombre)
+		}
 	}
 	// Y la entrada, sin sesión, también lo lleva.
 	r, err := http.Get(f.srv.URL + "/login")
@@ -42,10 +46,10 @@ func TestElTemaSeCambiaYSeVeEnTodasPartes(t *testing.T) {
 	defer r.Body.Close()
 	b := make([]byte, 400)
 	n, _ := r.Body.Read(b)
-	if !strings.Contains(string(b[:n]), `data-piel="hoguera"`) {
+	if !strings.Contains(string(b[:n]), `data-piel="inmersion"`) {
 		t.Errorf("la entrada: %s", b[:n])
 	}
-	for _, malo := range []string{"7", "-1", "", "x"} {
+	for _, malo := range []string{"8", "-1", "", "x"} {
 		if _, html := f.post("/temas", url.Values{"tema": {malo}}); !strings.Contains(html, "Ese tema no existe") {
 			t.Errorf("tema %q: no lo rechaza", malo)
 		}

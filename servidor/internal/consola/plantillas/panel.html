@@ -17,7 +17,7 @@
   <a href="/resultados">{{with .Tests}}{{if .Semana.Total}}<b>{{.Semana.Nota}}% bien</b><span>{{cuenta .Semana.Total "pregunta" "preguntas"}} en 7 días</span>{{else}}<b>0</b><span>Preguntas en 7 días</span>{{end}}{{end}}</a>
 </div>
 
-<div class="dos tres">
+<div class="dos tres columnas">
   <section class="marco">
     <header><h2>{{if .EsHoy}}Lo que queda de hoy{{else}}Mañana{{end}}</h2>{{if .Tira}}<span class="dato">{{cuenta (len .Tira) "cosa" "cosas"}}</span>{{end}}</header>
     {{if .Tira}}

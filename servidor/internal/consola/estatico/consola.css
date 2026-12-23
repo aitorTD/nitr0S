@@ -1,4 +1,4 @@
-/* La consola: lo que tienen en común los siete temas. Qué hace cada cosa y cuánto mide lo que
+/* La consola: lo que tienen en común los ocho temas. Qué hace cada cosa y cuánto mide lo que
    se toca está aquí; cómo es cada tema, en temas.css. Las letras las sirve la propia Pi, y de
    ningún CDN. */
 @font-face { font-family: 'Geist Pixel'; src: url(/letra/GeistPixel.woff2) format('woff2');
@@ -110,7 +110,7 @@ body:not(.entrar) { padding-left: var(--lado); }
 .dos > * { min-width: 0; }
 .dos.igual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pila { display: grid; gap: 22px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
-main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos { margin-top: 22px; }
+main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos, .semana > .dos { margin-top: 22px; }
 /* --- Marcos --------------------------------------------------------------- */
 .marco { scroll-margin-top: 20px; border: var(--borde); box-shadow: var(--sombra); background: var(--base); min-width: 0; }
 .marco > header, details.marco > summary {
@@ -419,10 +419,6 @@ body.entrar main { flex: 0 1 auto; max-width: 760px; margin: auto; padding: 24px
   input, select, textarea, textarea.codigo, input[type=datetime-local], input[type=file] { font-size: 16px; }
   button, .boton { min-height: 44px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .js .aviso { animation: sube .16s ease-out; }
-  @keyframes sube { from { transform: translateY(12px); opacity: 0; } }
-}
 
 /* --- El tiempo --------------------------------------------------------------- */
 .horas-cielo { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); text-align: center; }
@@ -488,4 +484,172 @@ html:not([data-modo]) .mandos { grid-template-columns: 1fr; }
   .presenta .app-ico { width: 60px; height: 60px; }
   .presenta h1 { font-size: 24px; }
   .presenta .cuerpo { flex: 1 1 150px; }
+}
+
+/* --- Que quepa de una vez -------------------------------------------------------
+   Con ratón y ventana ancha, todo va más junto para que cada página se vea entera sin bajar en
+   un portátil de 13 pulgadas (1470 × 750 útiles). Con el dedo se queda como estaba. Una lista
+   larga sigue siendo larga: ahí se baja. */
+@media (min-width: 901px) and (pointer: fine) {
+  body { font-size: 14px; line-height: 1.4; }
+  p { margin-bottom: 9px; }
+  .nota { font-size: 12.5px; }
+  .lado .logo { padding-bottom: 14px; }
+  .lado nav p { margin: 9px 10px 2px; }
+  .lado nav a { padding: 5px 10px; font-size: 14px; }
+  .lado .busca .ico { width: 16px; height: 16px; margin-top: -8px; }
+  .busca input { padding-left: 34px; }
+  .mandos { margin-top: 10px; gap: 6px; }
+  .mandos button { padding: 6px; font-size: 12.5px; }
+  .lado .version { margin-top: 8px; }
+  .ico { width: 18px; height: 18px; }
+  main { padding: 20px 28px 24px; }
+  .titulo { gap: 6px 18px; margin-bottom: 14px; }
+  .titulo h1 { font-size: 27px; }
+  .titulo p { margin-top: 3px; font-size: 13px; }
+  .cifras { margin-bottom: 16px; }
+  .cifras > * { padding: 9px 12px; }
+  .cifras b { font-size: 19px; }
+  .cifras span { font-size: 12.5px; }
+  .dos, .pila { gap: 16px; }
+  main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos, .semana > .dos { margin-top: 16px; }
+  .marco > header, details.marco > summary { padding: 7px 12px; }
+  .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 14.5px; }
+  .marco > header .dato { font-size: 12.5px; }
+  .dentro { padding: 11px 12px; }
+  .vacio { padding: 18px 12px; }
+  dl.pares > div { padding: 6px 0; }
+  dl.pares dt { font-size: 13px; }
+  dl.pares dd.lit { font-size: 12.5px; }
+  label, legend { margin-bottom: 3px; font-size: 12.5px; }
+  input, select, textarea { min-height: 34px; padding: 5px 10px; font-size: 14px; }
+  textarea.codigo { font-size: 12.5px; }
+  input[type=datetime-local] { font-size: 13px; }
+  input[type=file] { padding: 5px; font-size: 12.5px; }
+  .campo { margin-bottom: 9px; }
+  .campo .nota { margin-top: 4px; }
+  fieldset { margin-bottom: 10px; }
+  button, .boton { padding: 7px 12px; font-size: 13px; }
+  button.ancho { padding: 10px; }
+  .botones { gap: 8px; }
+  .aviso { padding: 9px 12px; }
+  .problemas { padding: 9px 14px; margin-bottom: 14px; }
+  .fila > summary, .fija { min-height: 38px; padding: 4px 12px; }
+  .nombre { font-size: 14px; }
+  .meta { margin-top: 0; font-size: 12.5px; }
+  .fila .dentro { padding: 3px 12px 12px 2px; }
+  ul.filas > li > .fila:first-child .dentro { padding-left: 12px; }
+  ul.filas > li.grupo { padding: 8px 12px 4px; font-size: 12.5px; }
+  ul.filas > li.grupo:not(:first-child) { padding-top: 13px; }
+  button.casilla { width: 40px; height: 38px; }
+  button.casilla i { width: 18px; height: 18px; font-size: 13px; line-height: 14px; }
+  .anadir { gap: 8px; padding: 9px 12px; }
+  .cuando input { min-width: 190px; }
+  .pestanas a { padding: 8px; font-size: 13px; }
+  .paginas { padding: 7px 12px; font-size: 12.5px; }
+  .ir { padding: 8px 12px; font-size: 13px; }
+  table { font-size: 13px; }
+  th { padding: 6px 12px; } td { padding: 7px 12px; }
+  .clima { gap: 9px; }
+  .clima .ico { width: 30px; height: 30px; }
+  .clima b { font-size: 24px; }
+  .clima span { font-size: 13px; }
+  .dia { padding: 4px 0; }
+  .dia .cuando-es { flex-basis: 62px; padding: 6px 0 5px 12px; font-size: 12.5px; }
+  .dia .que { padding: 5px 12px 5px 6px; }
+  .dia .hilo::after { left: 7px; top: 10px; width: 10px; height: 10px; }
+  .dia > li:first-child .hilo::before { top: 12px; }
+  .dia > li:last-child .hilo::before { height: 12px; }
+  .dia .hilo button.casilla { left: -8px; top: -4px; width: 40px; height: 38px; }
+  .dia .ahora .que { margin-right: 10px; padding: 4px 10px; }
+  .de-a { gap: 8px; }
+  .toques { gap: 6px; }
+  .toques button, .toques a { padding: 5px 9px; font-size: 12.5px; }
+  .marco > .toques { padding: 0 12px 10px; }
+  .lectura { font-size: 14.5px; line-height: 1.5; margin-bottom: 12px; }
+  textarea.nota-texto { font-size: 14.5px; }
+  .opcion { gap: 6px; margin-bottom: 6px; }
+  .opcion label { width: 36px; } .opcion label span { min-height: 34px; font-size: 13px; }
+  .horas-cielo > div { padding: 8px 2px; }
+  .horas-cielo .ico { width: 26px; height: 26px; margin: 5px auto; }
+  .horas-cielo b { font-size: 16px; }
+  .horas-cielo span { font-size: 12.5px; }
+  .semana-cielo .ico { width: 24px; height: 24px; }
+  .tramo { font-size: 13px; }
+  .tienda { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 0 22px; padding: 0 12px; }
+  .tienda li { gap: 10px; padding: 8px 0; }
+  .ficha { gap: 11px; }
+  .app-ico { width: 40px; height: 40px; } .app-ico .ico { width: 23px; height: 23px; }
+  .tienda button { min-width: 80px; }
+  .migas { margin-bottom: 9px; font-size: 13px; }
+  .una-app { grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); gap: 24px; }
+  .presenta .app-ico { width: 58px; height: 58px; } .presenta .app-ico .ico { width: 32px; height: 32px; }
+  .presenta h1 { font-size: 23px; }
+  .corregir > summary { font-size: 13px; padding: 4px 0; }
+  /* El aparato mide lo mismo de ancho en todas las fichas, y el nombre va a su lado. */
+  .temas { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .temas button { display: grid; grid-template-columns: min(135px, 18.4vh) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 13px; padding: 10px; }
+  .temas img { grid-row: 1 / 5; }
+  .temas .nombre { grid-area: 2 / 2; margin: 0; } .temas .meta { grid-area: 3 / 2; }
+}
+/* Ya con sitio, en tres columnas lo que en dos obligaba a bajar. */
+@media (min-width: 1200px) {
+  .temas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dos.columnas { grid-template-columns: minmax(0, 1.08fr) minmax(0, .9fr) minmax(0, 1.08fr); grid-template-rows: none; }
+  .columnas > :nth-child(2) { grid-area: auto; }
+  .del-mes { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .del-mes > .pila { display: contents; }
+  .del-mes > .mes { grid-area: 1 / 1 / 3 / 2; }
+  .del-mes > .pila > :first-child { grid-area: 1 / 2; }
+  .del-mes > .pila > #nuevo { grid-area: 1 / 3 / 3 / 4; }
+  .del-mes > .marco:last-child:not(.mes) { grid-area: 2 / 2; }
+  .semana { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .semana > .dos { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
+  /* El botón, al lado de la nota y no debajo: es una fila menos. */
+  .semana #nuevo fieldset { margin-bottom: 0; } .semana #nuevo fieldset .nota { min-height: 32px; padding-right: 104px; }
+  .semana #nuevo form > button { display: flex; margin: -32px 0 0 auto; }
+  .dos:has(> .a-la-vez) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .a-la-vez { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .a-la-vez > #nuevo > form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+  .a-la-vez > #nuevo > form > :nth-child(n+3) { grid-column: 1 / -1; justify-self: start; } .a-la-vez > #nuevo > form > :is(.campo, fieldset) { justify-self: stretch; }
+  .a-la-vez .opcion { margin-bottom: 5px; }
+  .grupos { display: block; max-width: none; columns: 3; column-gap: 16px; }
+  .grupos > * { break-inside: avoid; margin-bottom: 16px; }
+}
+
+/* --- El movimiento ----------------------------------------------------------------
+   Corto, y solo cuando pasa algo: se llega a una página, se elige otra, se marca una cosa. Cada
+   tema dice con --entra, --dura y --ritmo cómo entran sus cajas. Solo se mueven la posición, el
+   tamaño, el recorte y la opacidad, que no recolocan nada. Quien ha pedido menos movimiento al
+   sistema no ve ninguno. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .aviso { animation: sube .2s ease-out; }
+  @keyframes sube { from { transform: translateY(12px); opacity: 0; } }
+
+  main.entra :is(.titulo, .migas, .cifras, .marco, .presenta, .una-app > .pantalla, .temas > button) {
+    animation: var(--entra, entra) var(--dura, .28s) var(--ritmo, cubic-bezier(.2, .7, .3, 1)) var(--d, 0s) backwards; }
+  @keyframes entra { from { transform: translateY(8px); opacity: 0; } }
+  main.entra { .cifras { --d: 40ms; } .marco, .dos { --d: 80ms; }
+    :is(.dos, .pila) > :nth-child(2), main.entra > .marco ~ .marco { --d: 120ms; } :is(.dos, .pila) > :nth-child(n+3) { --d: 160ms; }
+    .temas > :nth-child(2) { --d: 30ms; } .temas > :nth-child(3) { --d: 60ms; } .temas > :nth-child(4) { --d: 90ms; } .temas > :nth-child(5) { --d: 120ms; }
+    .temas > :nth-child(6) { --d: 150ms; } .temas > :nth-child(7) { --d: 180ms; } .temas > :nth-child(n+8) { --d: 210ms; }
+    .barra-nota i, .tramo i b { animation: crece .55s cubic-bezier(.2, .7, .3, 1) .16s backwards; transform-origin: 0 50%; }
+    .graf .barra rect:not([fill=transparent]) { animation: levanta .5s cubic-bezier(.2, .7, .3, 1) .16s backwards; transform-box: fill-box; transform-origin: 50% 100%; } }
+  @keyframes crece { from { transform: scaleX(0); } }
+  @keyframes levanta { from { transform: scaleY(0); } }
+
+  /* Lo elegido viaja desde donde estaba. --dx y --dy los pone consola.js. */
+  @keyframes viaja { from { translate: var(--dx) var(--dy); } }
+
+  details[open] > summary ~ * { animation: abre .2s ease-out; }
+  @keyframes abre { from { transform: translateY(-5px); opacity: 0; } }
+  details > summary::after { transition: transform .18s ease-out; }
+  /* Al marcar, y solo entonces: el botón está desactivado hasta que la Pi contesta. */
+  button.casilla:disabled i { animation: marca .24s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes marca { from { transform: scale(.6); } }
+  li .nombre { transition: opacity .2s; } li:has(button.casilla:disabled) .nombre { opacity: .55; }
+  button, .boton, .toques a, .lado nav a, .cifras > a, .pestanas a, .ir, .casillas u, .dias a, input, select, textarea {
+    transition: background-color .14s, color .14s, border-color .14s, box-shadow .14s, opacity .14s; }
+  button:not(.casilla), .boton { transition: background-color .14s, color .14s, border-color .14s, box-shadow .1s, transform .1s; }
+  .enlazada::after { transition: translate .16s ease-out; } .enlazada:hover::after { translate: 3px 0; }
 }

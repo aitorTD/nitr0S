@@ -41,6 +41,23 @@
     return true;
   }
 
+  // Quién manda en el movimiento es la hoja de estilo; esto solo le dice de dónde viene lo elegido.
+  function viaja(de) {
+    var a = d.querySelector('.lado nav [aria-current]');
+    if (!de || !a) return;
+    var b = a.getBoundingClientRect(), x = de.left - b.left, y = de.top - b.top;
+    if (!x && !y) return;
+    a.style.setProperty('--dx', x + 'px');
+    a.style.setProperty('--dy', y + 'px');
+    a.classList.add('viaja');
+  }
+  // En Inmersión llueve cuando llueve fuera, y de noche las nubes tapan las estrellas.
+  function cielo() {
+    if (d.documentElement.dataset.piel !== 'inmersion') return;
+    fetch('/tiempo', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (c) { d.documentElement.dataset.cielo = c.cielo; }).catch(function () {});
+  }
+
   function pintar(html, url, como) {
     var n = new DOMParser().parseFromString(html, 'text/html'), nuevo = n.querySelector('main'), u = new URL(url, location.href);
     if (!nuevo || n.body.classList.contains('entrar')) { location.href = url; return; }
@@ -55,16 +72,20 @@
     } else if (como.envio) history.replaceState(null, '', u);
     aqui = u.pathname + u.search;
     d.title = n.title;
-    var suyo = n.documentElement;
+    var suyo = n.documentElement, otraPiel = suyo.dataset.piel !== d.documentElement.dataset.piel, antes = d.querySelector('.lado nav [aria-current]');
+    antes = antes && antes.getBoundingClientRect();
+    // La página entra al llegar a ella, no cada vez que se marca algo o se pone al día.
+    nuevo.classList.toggle('entra', otraPiel || !como.callado && !como.envio && !misma);
     d.documentElement.dataset.piel = suyo.dataset.piel;
     d.documentElement.toggleAttribute('data-modo', suyo.hasAttribute('data-modo'));
     var malo = como.callado && main().querySelector('.aviso[data-malo]');
     if (malo) nuevo.insertBefore(malo, nuevo.firstChild);
     // El tiempo llega aparte: que no se vaya y vuelva.
-    var cielo = como.callado && d.getElementById('clima'), otro = nuevo.querySelector('#clima');
-    if (cielo && otro) otro.replaceWith(cielo);
+    var clima = como.callado && d.getElementById('clima'), otro = nuevo.querySelector('#clima');
+    if (clima && otro) otro.replaceWith(clima);
     main().replaceWith(nuevo);
     ['.lado nav', '.abajo', '.arriba'].forEach(function (s) { d.querySelector(s).replaceWith(n.querySelector(s)); });
+    if (otraPiel) cielo(); else viaja(antes);
     // Los guiones que llegan así no se ejecutan solos.
     nuevo.querySelectorAll('script').forEach(function (s) {
       var x = d.createElement('script'); x.textContent = s.textContent; s.replaceWith(x);
@@ -222,6 +243,7 @@
   });
 
   tinta(d.documentElement.dataset.tema);
+  cielo();
   avisos();
   senalar();
 })();

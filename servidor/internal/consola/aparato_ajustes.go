@@ -20,7 +20,7 @@ type piel struct {
 
 var pieles = [...]piel{
 	{"nitro", true}, {"limpio", true}, {"papel", true}, {"clasico", false},
-	{"cupertino", true}, {"win95", false}, {"hoguera", false},
+	{"cupertino", true}, {"win95", false}, {"hoguera", false}, {"inmersion", true},
 }
 
 func (c *Consola) piel() piel {
@@ -34,6 +34,7 @@ type temaVisto struct {
 	N      int
 	Nombre string
 	Puesto bool
+	Solo   bool // el firmware aún no lo trae: solo se ve en el panel
 }
 
 func (c *Consola) verTemas(w http.ResponseWriter, r *http.Request) {
@@ -45,11 +46,11 @@ func (c *Consola) verTemas(w http.ResponseWriter, r *http.Request) {
 	puesto := ajustes.Tema(set)
 	var ts []temaVisto
 	for i, n := range ajustes.Temas {
-		ts = append(ts, temaVisto{N: i, Nombre: n, Puesto: i == puesto})
+		ts = append(ts, temaVisto{N: i, Nombre: n, Puesto: i == puesto, Solo: i >= ajustes.EnElAparato})
 	}
 	e, hay := ajustes.EntidadTema(set)
 	c.render(w, r, "temas.html", map[string]any{
-		"Temas": ts, "Espera": hay && pendiente(e, c.aparato().Acked), "Capturas": versionCapturas,
+		"Temas": ts, "Solo": puesto >= ajustes.EnElAparato, "Espera": hay && pendiente(e, c.aparato().Acked), "Capturas": versionCapturas,
 	})
 }
 

@@ -110,7 +110,7 @@ func (c *Consola) verHorario(w http.ResponseWriter, r *http.Request) {
 	dom := lunes + 6
 	c.render(w, r, "horario.html", map[string]any{
 		"Dias": dias, "Dia": dias[f.Semana()], "Letra": enLetra(f), "Hoy": hoy, "EsHoy": f == hoy, "Pasado": f < hoy,
-		"Horas": horas, "AltoRejilla": 44 * len(horas), "Nombre": horario.NombresDias[f.Semana()],
+		"Horas": horas, "Nombre": horario.NombresDias[f.Semana()],
 		"Rango":    fmt.Sprintf("%d %s – %d %s", lunes.Time().Day(), mesCorto(lunes), dom.Time().Day(), mesCorto(dom)),
 		"Anterior": f - 7, "Siguiente": f + 7, "Actual": lunes == hoy.Lunes(), "NombresDias": horario.NombresDias, "Plural": plural(horario.NombresDias[f.Semana()]),
 		"MaxTitulo": horario.MaxTitulo, "MaxLugar": horario.MaxLugar, "Desde": horaDeRejilla(r.URL.Query().Get("desde")),

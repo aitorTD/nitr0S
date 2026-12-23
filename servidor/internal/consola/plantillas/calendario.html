@@ -32,6 +32,15 @@
 .redondo { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
            background: var(--sel); color: var(--sel-tinta); font-weight: 700; text-transform: uppercase; }
 .a-que-hora { flex: 0 0 auto; font: 500 13.5px/1.35 var(--mono); text-align: right; }
+@media (min-width: 901px) and (pointer: fine) {
+  .casillas { padding: 0 8px 4px; }
+  .casillas b { padding: 7px 0 4px; font-size: 12px; }
+  .casillas a { padding: 4px 0 6px; gap: 2px; font-size: 16px; }
+  .casillas a u { width: 32px; height: 32px; }
+  .casillas i { height: 5px; }
+  .redondo { width: 28px; height: 28px; font-size: 13px; }
+  .a-que-hora { font-size: 12.5px; }
+}
 </style>
 <div class="titulo">
   <h1>{{.Mes}} <span>{{.Anyo}}</span></h1>
@@ -41,7 +50,7 @@
     <a class="boton" href="/calendario?dia={{.Siguiente}}" aria-label="Mes siguiente">&rsaquo;</a>
   </nav>
 </div>
-<div class="dos tres">
+<div class="dos tres del-mes">
 <div class="marco mes">
   <div class="casillas">
     <b>L</b><b>M</b><b>X</b><b>J</b><b>V</b><b class="finde">S</b><b class="finde">D</b>
