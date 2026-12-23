@@ -5,7 +5,7 @@
 El objetivo es concreto y poco ambicioso: **dejar el móvil en el coche** y seguir llevando encima la lista de la compra, los recordatorios y los tests de la carrera. Un aparato que se enciende, dice lo que tiene que decir y se vuelve a dormir.
 
 <p align="center">
-  <img src="capturas/aparato-inicio.png" width="300" alt="Pantalla de inicio en el panel de tinta electrónica: la hora, los recordatorios pendientes y las diez apps en una rejilla">
+  <img src="capturas/aparato-inicio.png" width="300" alt="Pantalla de inicio en el panel de tinta electrónica: la hora, los recordatorios pendientes y las apps en una rejilla">
 </p>
 
 <p align="center"><em>El panel, de 480×800 a 1 bit. No es una maqueta: lo pinta el mismo C que corre en el aparato.</em></p>
@@ -47,12 +47,19 @@ Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se *
   <img src="capturas/aparato-bateria.png" width="235" alt="La batería de los últimos días y lo que queda">
 </p>
 <p align="center">
+  <img src="capturas/aparato-tienda.png" width="235" alt="La App Store: las apps por categorías, cada una con su botón de obtener o abrir">
+  <img src="capturas/aparato-tarjetas.png" width="235" alt="Una tarjeta de estudio dada la vuelta: la pregunta arriba y la respuesta debajo">
+  <img src="capturas/aparato-notas.png" width="235" alt="Una nota abierta">
+</p>
+<p align="center">
   <img src="capturas/aparato-ajustes.png" width="235" alt="Los ajustes: cada fila con su icono y cómo está">
   <img src="capturas/aparato-vacia.png" width="235" alt="Estado vacío: dice qué falta y qué hacer">
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
 </p>
 
-En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto al apagarlo —la compra, el horario, los recordatorios, el calendario o el tiempo—, que llenan el sitio que haya, en qué orden van las aplicaciones y cuáles no salen, y uno de sus **siete temas**: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds.
+Las apps se ponen y se quitan en su **App Store**. Vienen todas dentro del firmware, así que obtener una es al momento y sin wifi, y quitarla no borra sus datos.
+
+En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto al apagarlo —la compra, el horario, los recordatorios, el calendario o el tiempo—, que llenan el sitio que haya, en qué orden van las aplicaciones, y uno de sus **siete temas**: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds.
 
 <p align="center">
   <img src="capturas/aparato-widgets.png" width="100%" alt="El inicio con el horario solo y con el horario y la compra, y la pantalla de apagado con el tiempo solo y con tres cosas">
@@ -182,7 +189,7 @@ Para desplegarlo en una Raspberry Pi hay un guion que detecta su arquitectura, c
 ### Qué se comprueba
 
 ```
-52309  comprobaciones del núcleo (vista, fusión, almacén, sobres, tipografía, apps)
+71292  comprobaciones del núcleo (vista, fusión, almacén, sobres, tipografía, apps)
 19408  comprobaciones del árbitro de sueño
 7835   comprobaciones de panel, reloj, portadas y EPUB
        prueba cruzada C ↔ Go: convergen al mismo estado, y es idempotente

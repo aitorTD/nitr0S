@@ -96,7 +96,7 @@ typedef struct {
     int16_t vsel, tsel;  // la fila del menú y la de dentro
     char vder[3][32];
     // El orden de las apps, mientras se cambia: no se guarda hasta que se suelta la que se mueve.
-    uint8_t orden[N0_MAX_APPS];
+    uint8_t orden[N0_MAX_APPS], puestas;
     bool cogida;
     char orotulo[40];
 
@@ -765,7 +765,8 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
 // quita, y salen en el orden en que se ponen.
 //
 // Las apps se ordenan en la misma rejilla del inicio. OK coge una, las direcciones se la
-// llevan y OK la suelta; con Atrás se queda donde estaba. Mantener OK la esconde o la enseña.
+// llevan y OK la suelta; con Atrás se queda donde estaba. Mantener OK la quita, y se vuelve a
+// poner en la App Store.
 
 enum { V_TEMA = 0, V_INICIO, V_APPS, V_APAGADO, V_CALIBRAR, V__N };
 
@@ -779,26 +780,27 @@ static int16_t ver_filas(const n0_ctx_t *c, const estado_t *e) {
 }
 
 static n0_err_t orden_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
-    const int16_t n = (int16_t)n0_apps_n();
     const uint8_t app = e->orden[e->tsel];
     switch (ev->accion) {
         case N0_ACT_ELEGIR:
-            if (e->cogida) c->sv->gusto(c, N0_GUSTO_ORDEN, (int)n0_orden_escribir(e->orden, n));
+            if (e->cogida) n0_inicio_escribir(c, e->orden);
             e->cogida = !e->cogida;
             return N0_OK;
         case N0_ACT_ELEGIR_LARGO:
-            if (!e->cogida && n0_app_ocultable(n0_apps_app(app)))
-                c->sv->gusto(c, N0_GUSTO_OCULTAS, c->sv->gusto(c, N0_GUSTO_OCULTAS, -1) ^ 1 << app);
+            if (e->cogida) return N0_OK;
+            n0_inicio_poner(c, app, false);
+            e->puestas = (uint8_t)n0_inicio_leer(c, e->orden);
+            if (e->tsel >= e->puestas) e->tsel = (int16_t)(e->puestas - 1);
             return N0_OK;
         case N0_ACT_ATRAS:
             if (!e->cogida) e->ver = VER_MENU;
             e->cogida = false;
-            n0_orden_leer((uint32_t)c->sv->gusto(c, N0_GUSTO_ORDEN, -1), n, e->orden);
-            for (int16_t k = 0; k < n; k++)
+            n0_inicio_leer(c, e->orden);
+            for (int16_t k = 0; k < e->puestas; k++)
                 if (e->orden[k] == app) e->tsel = k;
             return N0_OK;
         default: {
-            const int16_t a = n0_rejilla_mover(e->tsel, n, (uint8_t)ev->accion, (int16_t)(ev->repeat > 0 ? ev->repeat : 1));
+            const int16_t a = n0_rejilla_mover(e->tsel, e->puestas, (uint8_t)ev->accion, (int16_t)(ev->repeat > 0 ? ev->repeat : 1));
             if (e->cogida) {
                 // Las de en medio se corren un sitio.
                 for (int16_t k = e->tsel; k != a; k = (int16_t)(k + (a > k ? 1 : -1))) e->orden[k] = e->orden[k + (a > k ? 1 : -1)];
@@ -810,18 +812,15 @@ static n0_err_t orden_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     }
 }
 
-static void pintar_orden(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
-    const uint32_t ocultas = (uint32_t)c->sv->gusto(c, N0_GUSTO_OCULTAS, -1);
+static void pintar_orden(n0_vista_t *v, estado_t *e) {
     const n0_app_t *esta = n0_apps_app(e->orden[e->tsel]);
-    const bool fuera = ocultas >> e->orden[e->tsel] & 1u && n0_app_ocultable(esta);
     snprintf(e->orotulo, sizeof(e->orotulo), "%s%s", e->cogida ? "Mover " : "", esta->nombre);
     const int16_t p = n0_pantalla(v, "Aplicaciones");
-    const int16_t r = n0_rejilla(v, p, e->orotulo, fuera ? "OCULTA" : NULL, e->tsel);
+    const int16_t r = n0_rejilla(v, p, e->orotulo, NULL, e->tsel);
     n0_rejilla_mueve(v, r, e->cogida);
-    for (int k = 0; k < n0_apps_n(); k++) {
+    for (int k = 0; k < e->puestas; k++) {
         const n0_app_t *a = n0_apps_app(e->orden[k]);
-        n0_celda(v, r, a->nombre, a->id, NULL,
-                 ocultas >> e->orden[k] & 1u && n0_app_ocultable(a) ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA);
+        n0_celda(v, r, a->nombre, a->id, NULL, N0_MARCA_NINGUNA);
     }
     const int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
@@ -829,7 +828,7 @@ static void pintar_orden(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, e->cogida ? "Soltar" : "Mover");
-    if (!e->cogida && n0_app_ocultable(esta)) n0_accion(v, b, N0_ACT_ELEGIR_LARGO, fuera ? "Mostrar" : "Ocultar");
+    if (!e->cogida && n0_app_quitable(esta)) n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Quitar");
     n0_accion(v, b, N0_ACT_ATRAS, e->cogida ? "Cancelar" : "Atrás");
 }
 
@@ -860,7 +859,7 @@ static n0_err_t ver_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
         e->ver = A[*sel];
         e->tsel = 0;
         e->cogida = false;
-        if (e->ver == VER_ORDEN) n0_orden_leer((uint32_t)c->sv->gusto(c, N0_GUSTO_ORDEN, -1), n0_apps_n(), e->orden);
+        if (e->ver == VER_ORDEN) e->puestas = (uint8_t)n0_inicio_leer(c, e->orden);
         if (e->ver == VER_TEMA) e->tsel = (int16_t)c->sv->gusto(c, N0_GUSTO_TEMA, -1);
         return N0_OK;
     }
@@ -885,17 +884,9 @@ static const char *cuales(char *out, size_t cap, n0_gusto_t g, uint32_t v) {
     return out;
 }
 
-static const char *como_van(char *out, size_t cap, uint32_t orden, uint32_t ocultas) {
-    int n = 0;
-    for (int i = 0; i < n0_apps_n(); i++) n += ocultas >> i & 1u && n0_app_ocultable(n0_apps_app(i));
-    if (n) snprintf(out, cap, "%d oculta%s", n, n == 1 ? "" : "s");
-    else snprintf(out, cap, "%s", orden ? "A tu gusto" : "De fábrica");
-    return out;
-}
-
 static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     if (e->ver == VER_ORDEN) {
-        pintar_orden(c, v, e);
+        pintar_orden(v, e);
         return N0_OK;
     }
     static const char *const SITIO[4][N0_TROZOS_APAGADO] = {
@@ -907,6 +898,8 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     n0_lista_rotulo(v, l, ROTULO[e->ver]);
     const char *ok = "Elegir";
     if (e->ver == VER_MENU) {
+        uint8_t o[N0_MAX_APPS];
+        snprintf(e->vder[2], sizeof(e->vder[2]), "%d", n0_inicio_leer(c, o));
         n0_fila(v, l, "Temas", n0_tema(c->sv->gusto(c, N0_GUSTO_TEMA, -1))->nombre, N0_MARCA_NINGUNA);
         for (int i = 0; i < 2; i++) {
             const n0_gusto_t g = i ? N0_GUSTO_APAGADO : N0_GUSTO_INICIO;
@@ -914,8 +907,7 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
                     cuales(e->vder[i], sizeof(e->vder[i]), g, (uint32_t)c->sv->gusto(c, g, -1)), N0_MARCA_NINGUNA);
             if (!i)
                 n0_fila(v, l, "Aplicaciones del inicio",
-                        como_van(e->vder[2], sizeof(e->vder[2]), (uint32_t)c->sv->gusto(c, N0_GUSTO_ORDEN, -1),
-                                 (uint32_t)c->sv->gusto(c, N0_GUSTO_OCULTAS, -1)), N0_MARCA_NINGUNA);
+                        e->vder[2], N0_MARCA_NINGUNA);
         }
         if (c->sv->pantalla_calibrar) n0_fila(v, l, "Calibrar pantalla", NULL, N0_MARCA_NINGUNA);
     } else if (e->ver == VER_TEMA) {

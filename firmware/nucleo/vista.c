@@ -309,6 +309,43 @@ int16_t n0_fila_icono(n0_vista_t *v, int16_t padre, const char *icono, const cha
     return i;
 }
 
+int16_t n0_fila_app(n0_vista_t *v, int16_t lista, const char *seccion, const char *icono, const char *nombre,
+                    const char *subtitulo, bool puesta) {
+    int16_t i = n0_fila(v, lista, nombre, subtitulo, puesta ? N0_MARCA_HECHO : N0_MARCA_NINGUNA);
+    if (i >= 0) {
+        v->nodos[i].c = seccion;
+        v->nodos[i].d = icono;
+    }
+    return i;
+}
+
+int16_t n0_ficha(n0_vista_t *v, int16_t padre, const char *icono, const char *nombre, const char *subtitulo,
+                 const char *texto, bool puesta, const uint8_t *captura) {
+    int16_t i = nuevo(v, padre, N0_NODO_FICHA);
+    if (i < 0) return i;
+    n0_nodo_t *n = &v->nodos[i];
+    n->a = nombre;
+    n->b = subtitulo;
+    n->c = texto;
+    n->d = icono;
+    n->marca = puesta ? N0_MARCA_HECHO : N0_MARCA_NINGUNA;
+    if (captura && v->n_imagenes < N0_VISTA_IMAGENES) {
+        n->sel = v->n_imagenes;
+        v->imagenes[v->n_imagenes++] = captura;
+    }
+    return i;
+}
+
+int16_t n0_tarjeta(n0_vista_t *v, int16_t padre, const char *anverso, const char *reverso, const char *pie) {
+    int16_t i = nuevo(v, padre, N0_NODO_TARJETA);
+    if (i >= 0) {
+        v->nodos[i].a = anverso;
+        v->nodos[i].b = reverso;
+        v->nodos[i].c = pie;
+    }
+    return i;
+}
+
 int16_t n0_nota(n0_vista_t *v, int16_t padre, const char *cifra, const char *dice, int16_t pct) {
     int16_t i = nuevo(v, padre, N0_NODO_NOTA);
     if (i >= 0) {
@@ -336,6 +373,10 @@ int16_t n0_texto(n0_vista_t *v, int16_t padre, const char *contenido, int16_t pa
         v->nodos[i].paginas = paginas;
     }
     return i;
+}
+
+void n0_texto_titulo(n0_vista_t *v, int16_t texto, const char *titulo) {
+    if (texto >= 0) v->nodos[texto].b = titulo;
 }
 
 int16_t n0_pregunta(n0_vista_t *v, int16_t padre, const char *enunciado, int16_t sel) {

@@ -37,6 +37,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
+	"github.com/aitorTD/nitr0S/servidor/internal/notas"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/repetir"
@@ -337,13 +338,16 @@ func (s *Servidor) crear(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 	texto, _ := in["texto"].(string)
 	if strings.TrimSpace(texto) == "" {
 		s.fallo(w, http.StatusBadRequest, "SIN-TEXTO",
-			"un "+rec.uno+" sin texto no es un "+rec.uno)
+			rec.un()+" sin texto no es "+rec.un())
 		return
 	}
 
 	// La entidad la crea el AGENTE, así que lleva su creator_id. Eso es lo que
 	// hace que «lo escribió Instinct» siga siendo cierto dentro de un año.
 	valores, err := s.preparar(rec, nil, in)
+	if err == nil && rec.tipo == notas.Tipo {
+		err = s.cabeNota(opfmt.EntityID{}, valores)
+	}
 	if err != nil {
 		s.fallo(w, http.StatusBadRequest, "CUERPO", err.Error(), s.formaDe(rec))
 		return
@@ -385,7 +389,7 @@ func (s *Servidor) editar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 	if t, hay := in["texto"]; hay {
 		if ts, _ := t.(string); strings.TrimSpace(ts) == "" {
 			s.fallo(w, http.StatusBadRequest, "SIN-TEXTO",
-				"un "+rec.uno+" sin texto no es un "+rec.uno)
+				rec.un()+" sin texto no es "+rec.un())
 			return
 		}
 	}
@@ -398,6 +402,9 @@ func (s *Servidor) editar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 		return
 	}
 	valores, err := s.preparar(rec, &actual, in)
+	if err == nil && rec.tipo == notas.Tipo {
+		err = s.cabeNota(e, valores)
+	}
 	if err != nil {
 		s.fallo(w, http.StatusBadRequest, "CUERPO", err.Error(), s.formaDe(rec))
 		return
@@ -424,7 +431,7 @@ func (s *Servidor) borrar(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 		return
 	}
 	if !existe {
-		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún "+rec.uno+" con esa clave")
+		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay "+rec.ningun()+" con esa clave")
 		return
 	}
 	if borrado {
@@ -478,12 +485,12 @@ func (s *Servidor) vive(w http.ResponseWriter, rec recurso, e opfmt.EntityID) bo
 		return false
 	}
 	if !existe {
-		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún "+rec.uno+" con esa clave")
+		s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay "+rec.ningun()+" con esa clave")
 		return false
 	}
 	if borrado {
 		s.fallo(w, http.StatusConflict, "BORRADO",
-			"ese "+rec.uno+" está borrado; crea otro en vez de resucitarlo")
+			rec.borrado())
 		return false
 	}
 	return true
@@ -502,7 +509,7 @@ func (s *Servidor) leerCampos(r *http.Request, rec recurso) (map[string]any, err
 	for k, v := range crudo {
 		c, ok := rec.campo(k)
 		if !ok {
-			return nil, errCampo("«" + k + "» no es un campo de un " + rec.uno)
+			return nil, errCampo("«" + k + "» no es un campo de " + rec.un())
 		}
 		if _, err := c.meter(v); err != nil {
 			return nil, errCampo("«" + k + "»: " + err.Error())
@@ -517,7 +524,7 @@ func (s *Servidor) formaDe(rec recurso) string {
 	for _, c := range rec.campos {
 		nombres = append(nombres, "«"+c.nombre+"»")
 	}
-	return "un " + rec.uno + " tiene " + strings.Join(nombres, ", ")
+	return rec.un() + " tiene " + strings.Join(nombres, ", ")
 }
 
 // preparar pasa lo pedido a los bytes de cada campo. `actual` es lo que hay, o nil si es
@@ -532,6 +539,14 @@ func (s *Servidor) preparar(rec recurso, actual *merge.Entity, in map[string]any
 			}
 			out[c.id] = b
 		}
+	}
+	if rec.tipo == notas.Tipo {
+		if t := out[notas.CampoTexto]; t != nil {
+			limpia := notas.Limpiar(string(t))
+			in["texto"] = limpia
+			out[notas.CampoTexto], out[notas.CampoTocada] = []byte(limpia), notas.Ahora(s.cfg.Now())
+		}
+		return out, nil
 	}
 	if rec.tipo != TipoRecordatorio {
 		return out, nil
@@ -577,6 +592,18 @@ func (s *Servidor) preparar(rec recurso, actual *merge.Entity, in map[string]any
 		in["hecho"], in["cuando"] = false, time.Unix(t, 0).UTC().Format(time.RFC3339)
 	}
 	return out, nil
+}
+
+// cabeNota dice si la nota cabe en el aparato, que las guarda todas.
+func (s *Servidor) cabeNota(id opfmt.EntityID, valores map[uint16][]byte) error {
+	set, err := s.estado()
+	if err != nil {
+		return err
+	}
+	if err := notas.Revisar(set, id, string(valores[notas.CampoTexto])); err != nil {
+		return errCampo(err.Error())
+	}
+	return nil
 }
 
 // aplicar escribe los campos pedidos, en el orden del recurso para que el

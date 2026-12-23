@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/notas"
 	"github.com/aitorTD/nitr0S/servidor/internal/repetir"
 )
 
@@ -29,7 +30,30 @@ type recurso struct {
 	tipo   uint16
 	ruta   string // el trozo de URL: «items», «recordatorios»
 	uno    string // cómo se llama uno, para los mensajes
+	ella   bool   // «una nota», y no «un nota»
 	campos []campo
+}
+
+// un, ningun y borrado ponen el artículo que le toca.
+func (r recurso) un() string {
+	if r.ella {
+		return "una " + r.uno
+	}
+	return "un " + r.uno
+}
+
+func (r recurso) ningun() string {
+	if r.ella {
+		return "ninguna " + r.uno
+	}
+	return "ningún " + r.uno
+}
+
+func (r recurso) borrado() string {
+	if r.ella {
+		return "esa " + r.uno + " está borrada; crea otra en vez de resucitarla"
+	}
+	return "ese " + r.uno + " está borrado; crea otro en vez de resucitarlo"
 }
 
 // texto es el campo que casi todo tiene: lo que la cosa dice que es.
@@ -38,7 +62,9 @@ type recurso struct {
 // la recibe en un buffer de tamaño fijo. Vive aquí, en la definición del
 // campo, y no en el manejador de una app: así vale para todas, que es justo lo
 // que se perdió la primera vez que esto se escribió app por app.
-func campoTexto(id uint16) campo {
+func campoTexto(id uint16) campo { return campoTextoDe(id, MaxTexto) }
+
+func campoTextoDe(id uint16, tope int) campo {
 	return campo{id: id, nombre: "texto",
 		leer: func(b []byte) any { return string(b) },
 		meter: func(v any) ([]byte, error) {
@@ -46,9 +72,9 @@ func campoTexto(id uint16) campo {
 			if err != nil {
 				return nil, err
 			}
-			if len(s) > MaxTexto {
+			if len(s) > tope {
 				return nil, errCampo(strconv.Itoa(len(s)) + " bytes, y el tope son " +
-					strconv.Itoa(MaxTexto))
+					strconv.Itoa(tope))
 			}
 			return []byte(s), nil
 		}}
@@ -133,6 +159,15 @@ func campoLista(id uint16) campo {
 		}}
 }
 
+// tocada es cuándo se escribió una nota por última vez. Se lee, pero no se manda: la pone el
+// servidor al guardar.
+func campoTocada(id uint16) campo {
+	c := campoCuando(id)
+	c.nombre = "tocada"
+	c.meter = func(any) ([]byte, error) { return nil, errCampo("la pone el servidor al guardar") }
+	return c
+}
+
 // Los recursos de v1. Los números de tipo salen de la tabla de propiedad del
 // estado del brief y no se eligen aquí.
 var recursos = []recurso{
@@ -146,6 +181,12 @@ var recursos = []recurso{
 		// la portada del móvil decía literalmente que no existían.
 		tipo: TipoRecordatorio, ruta: "recordatorios", uno: "recordatorio",
 		campos: []campo{campoTexto(1), campoHecho(2), campoCuando(4), campoRepetir(repetir.Campo)},
+	},
+	{
+		// Notas: el primer renglón es el título. Compartidas y gana el aparato, igual que
+		// la compra.
+		tipo: notas.Tipo, ruta: "notas", uno: "nota", ella: true,
+		campos: []campo{campoTextoDe(notas.CampoTexto, notas.Max), campoTocada(notas.CampoTocada)},
 	},
 }
 

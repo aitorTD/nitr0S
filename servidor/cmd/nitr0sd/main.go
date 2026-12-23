@@ -47,6 +47,7 @@ var esquemaV1 = merge.MapSchema{
 	10: merge.OwnerShared, // ítem de lista: "hecho" quiere autoridad del aparato
 	11: merge.OwnerShared, // lista: "se llama así" quiere autoridad de la consola
 	12: merge.OwnerShared, // recordatorio: igual que la compra, gana el aparato
+	13: merge.OwnerShared, // nota: igual que la compra, gana el aparato
 	20: merge.OwnerServer, // banco de preguntas
 	30: merge.OwnerDevice, // ajustes del aparato
 	40: merge.OwnerServer, // parte del tiempo: lo baja la Pi, el aparato no opina

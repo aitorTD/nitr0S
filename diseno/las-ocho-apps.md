@@ -15,6 +15,9 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 8 | **Pomodoro** | cronómetro | Existe (`apps/pomodoro.c`, id `pomodoro`); ver [Pomodoro](pomodoro.md) |
 | 9 | **Libros** | libro abierto | Existe (`apps/libros.c`, id `libros`) |
 | 10 | **Calendario** | calendario | Existe (`apps/calendario.c`, id `calendario`): el mes y lo de cada día |
+| 11 | **App Store** | bolsa | Existe (`apps/tienda.c`, id `tienda`): poner y quitar las demás |
+| 12 | **Tarjetas** | dos tarjetas | Existe (`apps/tarjetas.c`, id `tarjetas`). No sale hasta que se obtiene |
+| 13 | **Notas** | hoja y lápiz | Existe (`apps/notas.c`, id `notas`). No sale hasta que se obtiene |
 
 La lista vive en **un solo sitio**: `firmware/apps/registro.c`. De ahí salen la
 pantalla de inicio, el orden de los iconos y el simulador. Antes estaba repetida y
@@ -23,7 +26,47 @@ cuando una se queda atrás.
 
 **Para escribir una nueva:** se crea su fichero y se añade **su línea** en
 `registro.c`, **al final**: el orden que se elige en Ajustes se guarda por ese número (ver
-[la pantalla de inicio](pantalla-de-inicio.md)). Ni la pantalla de inicio ni el icono.
+[la pantalla de inicio](pantalla-de-inicio.md)). Caben 16. Y su **ficha** (`n0_ficha_t`),
+que es lo que enseña la App Store: categoría, frase, texto, novedades y de dónde salen sus
+datos. La captura la hace `herramientas/capturas.py` desde el simulador.
+
+## App Store: ponerlas y quitarlas
+
+Las apps vienen **dentro del firmware**. La tienda no baja nada: obtener una es enseñarla en
+el inicio y quitarla es dejar de enseñarla. Por eso va al momento y sin wifi, y por eso
+quitar no pregunta: sus datos siguen donde estaban y al volver a obtenerla se continúa.
+
+Se pensó en que cada app se bajara suelta de la Pi y se dejó. Todas juntas ocupan menos de
+2 MB en una partición de 8, y un código que se carga aparte habría que firmarlo, comprobarlo
+y mantenerlo acorde con el sistema, para ahorrar un sitio que sobra.
+
+No se pueden quitar **Ajustes** ni la propia **App Store**. Una app nueva puede nacer fuera
+del inicio (`a_demanda` en su ficha): se anuncia en la tienda y no le mueve los iconos a nadie.
+
+## Tarjetas: un banco de una sola opción
+
+Un mazo es un banco de preguntas con **una sola opción** por pregunta: el enunciado es el
+anverso y la opción, el reverso. Así lo que ya había sirve entero —publicarlo, bajarlo por
+su hash, el planificador de repasos, los resultados del panel—. Lleva la categoría
+`tarjetas`, y el servidor no deja pasar un banco de test a mazo ni al revés.
+
+Una sesión son las que tocan hoy y las nuevas, veinte como mucho. La que no se sabe vuelve
+al final hasta que se sabe, y esa segunda vuelta **no se apunta**: para el planificador
+cuenta lo que se sabía al empezar, no lo que se acaba de leer.
+
+En el panel se crean pegando una por renglón, `anverso | reverso`; también vale lo que sale
+de una hoja de cálculo.
+
+## Notas: se escriben en los dos sitios
+
+Un texto cuyo primer renglón es el título. Lo largo se escribe en el panel; en el aparato se
+leen, se crean y se les añade por el final, renglón a renglón. Lo que ya hay no se corrige
+ahí: con cuatro teclas es más fácil estropearlo que arreglarlo.
+
+Es la entidad de tipo **13**, compartida, y si los dos la cambian sin verse gana el aparato y
+lo otro queda en Conflictos. Campo 1, el texto; campo 2, cuándo se tocó, en segundos y ocho
+bytes. Una llega a 1 999 bytes, y entre todas 60 notas y 24 KB: en el aparato comparten
+sitio con el resto del registro, y el panel y la API avisan en vez de mandar lo que no cabe.
 
 ## Horario: una semana que se repite, y días encima
 

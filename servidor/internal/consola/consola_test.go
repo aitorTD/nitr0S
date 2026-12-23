@@ -649,7 +649,7 @@ func TestUnBancoSinCategoriaNoSePublica(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 	_, cuerpo := f.post("/bancos", url.Values{"json": {bancoJSON}})
-	if !strings.Contains(cuerpo, "Test TAI o Test Psicología") {
+	if !strings.Contains(cuerpo, "Test TAI, Test Psicología o Tarjetas") {
 		t.Fatal("debería pedir la categoría")
 	}
 	// Y no debería haber publicado nada: un banco sin categoría no saldría por
@@ -665,7 +665,7 @@ func TestUnaCategoriaInventadaNoSePublica(t *testing.T) {
 	f.entrar()
 	_, cuerpo := f.post("/bancos", url.Values{
 		"json": {bancoJSON}, "categoria": {"oposiciones"}})
-	if !strings.Contains(cuerpo, "Test TAI o Test Psicología") {
+	if !strings.Contains(cuerpo, "Test TAI, Test Psicología o Tarjetas") {
 		t.Fatal("debería rechazar una categoría que no existe")
 	}
 	if p, _ := f.db.Publicados("banco"); len(p) != 0 {

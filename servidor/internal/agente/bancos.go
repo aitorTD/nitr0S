@@ -1,10 +1,10 @@
 package agente
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 
-	"github.com/aitorTD/nitr0S/servidor/internal/banco"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
@@ -34,6 +34,8 @@ const (
 	TipoBanco = bancos.Tipo
 	CampoHash = bancos.CampoHash
 )
+
+const ayudaCategoria = "POST /v1/agente/bancos?categoria=tai, ?categoria=psicologia o ?categoria=tarjetas"
 
 func (s *Servidor) rutasBancos(mux Enrutador) {
 	mux.HandleFunc("GET /v1/agente/bancos", s.con(store.AmbitoLeer, s.listarBancos))
@@ -76,8 +78,27 @@ func (s *Servidor) publicarBanco(w http.ResponseWriter, r *http.Request, a ctxAg
 		s.fallo(w, http.StatusBadRequest, "CUERPO", "no se pudo leer el banco: "+err.Error())
 		return
 	}
-	b, errs := banco.Validar(crudo, nil)
+	// La categoría va en la dirección y no en el JSON, que es el del banco y nada más.
+	// Un banco que ya la tiene la conserva; a uno nuevo se le exige, porque sin ella no
+	// sale en el aparato y nadie se entera. Se mira antes de validar: un mazo de tarjetas
+	// no lleva lo mismo que un test.
+	cat := r.URL.Query().Get("categoria")
+	if cat == "" {
+		var quien struct {
+			BankID uint32 `json:"bank_id"`
+		}
+		_ = json.Unmarshal(crudo, &quien) // si no se entiende, ya lo dirá el validador
+		if cat, err = s.bancos.Categoria(quien.BankID); err != nil {
+			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
+			return
+		}
+	}
+	b, errs := bancos.Validar(crudo, cat)
+	rotulo, conCategoria := bancos.Rotulo(cat)
 	if errs != nil {
+		if !conCategoria {
+			errs = append(errs, "además falta la categoría: "+ayudaCategoria)
+		}
 		// Se devuelven TODOS los errores, no el primero: quien tiene que
 		// arreglar un banco de doscientas preguntas no puede hacerlo de uno
 		// en uno.
@@ -90,21 +111,10 @@ func (s *Servidor) publicarBanco(w http.ResponseWriter, r *http.Request, a ctxAg
 		return
 	}
 
-	// La categoría va en la dirección y no en el JSON, que es el del banco y nada más.
-	// Un banco que ya la tiene la conserva; a uno nuevo se le exige, porque sin ella no
-	// sale en el aparato y nadie se entera.
-	cat := r.URL.Query().Get("categoria")
-	if cat == "" {
-		if cat, err = s.bancos.Categoria(b.BankID); err != nil {
-			s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
-			return
-		}
-	}
-	rotulo, ok := bancos.Rotulo(cat)
-	if !ok {
+	if !conCategoria {
 		escribirJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": errorJSON{
 			Codigo: "CATEGORIA", Mensaje: "falta decir de qué son estas preguntas",
-			Ayuda: "POST /v1/agente/bancos?categoria=tai o ?categoria=psicologia"}})
+			Ayuda: ayudaCategoria}})
 		return
 	}
 	hash, err := s.bancos.Publicar(bancos.Autor{ID: a.AuthorID, Tipo: opfmt.AuthorAgent}, b, crudo, cat)

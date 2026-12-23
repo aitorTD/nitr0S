@@ -33,21 +33,22 @@ func (c *Consola) bancosForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Consola) pintarBancos(w http.ResponseWriter, r *http.Request, datos map[string]any) {
-	datos["Categorias"], datos["Huecos"] = bancos.Categorias, make([]struct{}, huecosNueva)
+	datos["Categorias"], datos["DeTest"], datos["Huecos"] = bancos.Categorias, bancos.DeTest(), make([]struct{}, huecosNueva)
 	datos["MaxEnunciado"], datos["MaxOpcion"] = banco.MaxEnunciado, banco.MaxOpcion
+	datos["Varias"], datos["Nombre"] = c.borrador(r)
 	c.render(w, r, "bancos.html", datos)
 }
 
 func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	crudo := []byte(r.FormValue("json"))
 	cat := r.FormValue("categoria")
-	b, errs := banco.Validar(crudo, nil)
+	b, errs := bancos.Validar(crudo, cat)
 	// La categoría se comprueba JUNTO a lo demás y no antes, para que quien
 	// pega un JSON malo y además se deja la categoría vea los dos problemas de
 	// una vez. Es la misma razón por la que Validar devuelve todos los errores
 	// y no el primero.
 	if _, ok := bancos.Rotulo(cat); !ok {
-		errs = append(errs, "hay que elegir de qué son estas preguntas: Test TAI o Test Psicología")
+		errs = append(errs, "hay que elegir dónde salen: Test TAI, Test Psicología o Tarjetas")
 	}
 	if errs != nil {
 		c.pintarBancos(w, r, map[string]any{
@@ -63,15 +64,19 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	}
 	// Se redirige, y así recargar la página no lo publica otra vez.
 	c.avisar(r, aviso{Texto: fmt.Sprintf("«%s» publicado en %s, con %s. El aparato se lo baja al sincronizar.",
-		b.Nombre, rotuloCategoria(cat), preguntas(len(b.Preguntas)))})
+		b.Nombre, rotuloCategoria(cat), cuantas(len(b.Preguntas), cat == bancos.Tarjetas))})
 	http.Redirect(w, r, "/bancos", http.StatusSeeOther)
 }
 
-func preguntas(n int) string {
-	if n == 1 {
-		return "1 pregunta"
+func cuantas(n int, mazo bool) string {
+	que := "pregunta"
+	if mazo {
+		que = "tarjeta"
 	}
-	return fmt.Sprintf("%d preguntas", n)
+	if n != 1 {
+		que += "s"
+	}
+	return fmt.Sprintf("%d %s", n, que)
 }
 
 func (c *Consola) autorBancos() bancos.Autor {
@@ -103,6 +108,7 @@ type BancoPublicado struct {
 	store.Contenido
 	Clave, Rotulo string
 	Preguntas     string
+	Mazo          bool // de tarjetas
 }
 
 // publicados son los que hay ahora. Las versiones viejas siguen guardadas, porque las
@@ -123,7 +129,7 @@ func (c *Consola) publicados() []BancoPublicado {
 			continue
 		}
 		b, _ := c.leerBanco(k.Hash)
-		out = append(out, BancoPublicado{k, cat, rotuloCategoria(cat), preguntas(len(b.Preguntas))})
+		out = append(out, BancoPublicado{k, cat, rotuloCategoria(cat), cuantas(len(b.Preguntas), cat == bancos.Tarjetas), cat == bancos.Tarjetas})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Nombre < out[j].Nombre })
 	return out

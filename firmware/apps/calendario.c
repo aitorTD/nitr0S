@@ -161,7 +161,17 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_DIA,
+    .subtitulo = "El mes y sus eventos",
+    .texto = "Un mes entero con los días que tienen algo, y debajo lo del día que elijas.",
+    .novedades = "El agente también puede apuntar eventos.",
+    .version = "0.9.5",
+    .datos = "Panel web",
+};
+
 const n0_app_t n0_app_calendario = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "calendario",
     .nombre = "Calendario",

@@ -159,13 +159,18 @@ Lo primero que debería llamar un asistente. Dice quién es, qué puede hacer y
 }
 ```
 
-Las aplicaciones que se escriben igual —compra y recordatorios— comparten
+Las aplicaciones que se escriben igual —compra, recordatorios y notas— comparten
 rutas y forma. Lo que cambia es la ruta y los campos:
 
 | Aplicación | Ruta | Campos |
 | --- | --- | --- |
 | Lista de la compra | `/items` | `texto`, `hecho`, `lista` |
 | Recordatorios | `/recordatorios` | `texto`, `hecho`, `cuando`, `repetir` |
+| Notas | `/notas` | `texto`; `tocada` se lee pero no se manda |
+
+El primer renglón de una nota es su título. Una llega a 1 999 bytes, y entre todas caben 60 y
+24 KB; si no cabe, se dice y no se guarda. Al cambiar una se manda el texto entero, así que
+antes hay que leerla.
 
 `repetir` es `diario`, `semanal`, `mensual` o vacío, y necesita `cuando`: la hora de la
 primera vez. Uno que se repite no se queda hecho: con `{"hecho": true}` su `cuando` pasa
@@ -361,11 +366,15 @@ servidor, así que un dato que aquí pasara y allí no se quedaría publicado y
 roto, que es peor que no publicarlo.
 
 Un banco **nuevo necesita su categoría en la dirección**:
-`POST /bancos?categoria=tai` o `?categoria=psicologia`. Es la puerta por la que
+`POST /bancos?categoria=tai`, `?categoria=psicologia` o `?categoria=tarjetas`. Es la puerta por la que
 sale en el aparato, y sin ella no sale por ninguna; por eso falta y se devuelve
 `422 CATEGORIA` en vez de publicarlo. Al subir otra versión se puede omitir y
 conserva la que tenía. `GET /bancos` la devuelve, junto con `vigente`: `false`
 es una versión vieja que ya nadie usa.
+
+Un **mazo de tarjetas** (`tarjetas`) es el mismo JSON con una sola opción por pregunta: el
+`enunciado` es el anverso, hasta 319 bytes, y la opción el reverso, hasta 767. `correcta`
+sobra.
 
 El JSON no puede pasar de **96 KB**, que es lo que le cabe al aparato de una
 vez. Uno más grande se parte en varios, cada uno con su `bank_id`. Ese número

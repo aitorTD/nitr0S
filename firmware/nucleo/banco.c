@@ -199,6 +199,17 @@ static bool hasta_preguntas(lec_t *l) {
     }
 }
 
+// La primera opción, cuando no era la única: a su sitio, y por un carácter entero.
+static void recortar(n0_banco_pregunta_t *out) {
+    char *o = out->opciones[0];
+    if (!memchr(o, 0, N0_BANCO_MAX_OPCION)) {
+        int k = N0_BANCO_MAX_OPCION - 1;
+        while (k > 0 && ((unsigned char)o[k] & 0xC0) == 0x80) k--;
+        o[k] = 0;
+        out->recortado = true;
+    }
+}
+
 // Una pregunta. `out` NULL la recorre sin copiarla.
 static bool una_pregunta(lec_t *l, n0_banco_pregunta_t *out) {
     if (!come(l, '{')) return false;
@@ -235,12 +246,15 @@ static bool una_pregunta(lec_t *l, n0_banco_pregunta_t *out) {
             if (!mira(l, ']')) {
                 for (;;) {
                     bool cabe = out && k < N0_BANCO_MAX_OPCIONES;
-                    if (!cadena(l, cabe ? out->opciones[k] : NULL,
-                                cabe ? sizeof(out->opciones[k]) : 0,
+                    // Si es la única —el reverso de una tarjeta— se queda con el sitio de
+                    // todas. Que lo era se sabe al ver que no viene otra.
+                    const size_t sitio = k == 0 ? N0_BANCO_MAX_REVERSO : N0_BANCO_MAX_OPCION;
+                    if (!cadena(l, cabe ? (char *)out->opciones + k * N0_BANCO_MAX_OPCION : NULL, cabe ? sitio : 0,
                                 cabe ? &out->recortado : NULL))
                         return false;
                     k++;
                     if (!come(l, ',')) break;
+                    if (out && k == 1) recortar(out);
                 }
             }
             if (!come(l, ']')) return false;

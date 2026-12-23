@@ -87,3 +87,27 @@ func TestSeListanTodosLosProblemas(t *testing.T) {
 		t.Fatalf("se esperaban al menos 5 problemas listados, salieron %d: %v", len(errs), errs)
 	}
 }
+
+func TestUnMazoLlevaUnaCaraPorOpcion(t *testing.T) {
+	carta := func(enunciado, resto string) []byte {
+		return []byte(`{"bank_id":1,"nombre":"x","preguntas":[{"question_id":7,"bank_id":1,"enunciado":"` + enunciado + `",` + resto + `}]}`)
+	}
+	for _, bien := range []string{`"opciones":["París"],"correcta":0`, `"opciones":["París"]`} {
+		if _, errs := banco.ValidarMazo(carta("Francia", bien), nil); errs != nil {
+			t.Errorf("%s: %v", bien, errs)
+		}
+	}
+	for espera, c := range map[string][]byte{
+		"una sola opción":       carta("a", `"opciones":["a","b"],"correcta":0`),
+		"está vacío":            carta("a", `"opciones":[""]`),
+		"correcta es 0":         carta("a", `"opciones":["a"],"correcta":1`),
+		"el reverso ocupa 768":  carta("a", `"opciones":["`+strings.Repeat("ñ", 384)+`"]`),
+		"el anverso ocupa 320":  carta(strings.Repeat("x", 320), `"opciones":["a"]`),
+		"enunciado vacío":       carta("", `"opciones":["a"]`),
+		"no tiene ninguna tarj": []byte(`{"bank_id":1,"nombre":"x","preguntas":[]}`),
+	} {
+		if _, errs := banco.ValidarMazo(c, nil); !strings.Contains(strings.Join(errs, "\n"), espera) {
+			t.Errorf("debería decir %q, dice %v", espera, errs)
+		}
+	}
+}

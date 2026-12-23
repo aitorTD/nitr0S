@@ -277,7 +277,18 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_ESTUDIO,
+    .subtitulo = "Tu día, hora a hora",
+    .texto = "Mira de un vistazo qué toca ahora, cuánto le queda y qué viene después. También se ve la "
+             "semana entera.",
+    .novedades = "Vista de la semana, y días con un horario propio.",
+    .version = "0.9.4",
+    .datos = "Panel web",
+};
+
 const n0_app_t n0_app_horario = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "horario",
     .nombre = "Horario",

@@ -3,6 +3,7 @@ package store
 import (
 	"time"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/notas"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 )
 
@@ -35,10 +36,11 @@ type Apunte struct {
 	Borrado  bool   // el agente que lo escribió ya no está dado de alta
 }
 
-// Los de noticias, bancos y recordatorios: esos paquetes usan este, así que no se pueden
-// importar.
+// Los de noticias, bancos y recordatorios se repiten aquí: esos paquetes usan este, así que
+// no se pueden importar.
 const (
 	tipoRecordatorio = 12
+	tipoNota         = notas.Tipo
 	tipoBanco        = 20
 	tipoNoticias     = 50
 	tipoHorario      = 70
@@ -107,7 +109,13 @@ func (d *DB) Auditoria(authorID uint64, limite int) ([]Apunte, error) {
 			(tipo == tipoBanco && field == 2 || tipo != tipoBanco && tipo != tipoNoticias && tipo != tipoHorario && tipo != tipoCalendario && field == 1) {
 			ap.Valor = string(valor)
 		}
+		if uint16(tipo) == tipoNota && field == 2 {
+			ap.Valor = "" // cuándo se tocó: va en binario y no dice nada
+		}
 		ap.Perdio, ap.GanoOtro = d.perdio(creador, seq, uint16(field), autor, valor)
+		if uint16(tipo) == tipoNota { // con el título basta
+			ap.Valor, ap.GanoOtro = notas.Titulo(ap.Valor), notas.Titulo(ap.GanoOtro)
+		}
 		out = append(out, ap)
 	}
 	return out, rows.Err()
@@ -164,6 +172,8 @@ func accionDe(kind opfmt.OpKind, tipo, field uint16, valor []byte) string {
 		return "cambió el calendario"
 	case tipoRecordatorio:
 		cosa = "el recordatorio"
+	case tipoNota:
+		cosa = "la nota"
 	case tipoBanco:
 		cosa = "el banco"
 	}
@@ -174,6 +184,8 @@ func accionDe(kind opfmt.OpKind, tipo, field uint16, valor []byte) string {
 		return "borró " + cosa
 	case tipo == tipoBanco:
 		return "publicó el banco"
+	case tipo == tipoNota:
+		return "cambió la nota"
 	case field == 1:
 		return "cambió el texto"
 	case field == 2 && len(valor) > 0 && valor[0] == 1:

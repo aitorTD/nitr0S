@@ -306,7 +306,18 @@ void n0_pomodoro_al_reloj(n0_ctx_t *c) {
     if (est(c)) est(c)->pantalla = P_RELOJ;
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_ESTUDIO,
+    .subtitulo = "Concentración por tramos",
+    .texto = "Un temporizador de estudio y descanso, con tus objetivos del día y las cuentas de la "
+             "semana y del mes. Sigue contando con la app cerrada.",
+    .novedades = "Cambia de aspecto con el tema que elijas.",
+    .version = "0.9.12",
+    .datos = "Este aparato",
+};
+
 const n0_app_t n0_app_pomodoro = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "pomodoro",
     .nombre = "Pomodoro",

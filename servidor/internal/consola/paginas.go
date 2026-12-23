@@ -13,6 +13,7 @@ import (
 
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
+	"github.com/aitorTD/nitr0S/servidor/internal/notas"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 )
@@ -168,6 +169,8 @@ func nombreDe(e *merge.Entity) string {
 	switch e.Type {
 	case TipoBanco:
 		campo = CampoNombre
+	case notas.Tipo:
+		return notas.Titulo(notas.Texto(e))
 	case TipoItem, TipoRecordatorio:
 	default:
 		return ""
@@ -216,18 +219,26 @@ func (c *Consola) conflictos(w http.ResponseWriter, r *http.Request) {
 			}
 			x.Campo = nombreCampo(e.Type, k.FieldID)
 			x.Perdio, x.Quedo = legible(e.Type, k.FieldID, k.LoserValue), legible(e.Type, k.FieldID, k.WinnerVal)
-			x.SePuedeVolver = !e.Deleted() && k.FieldID != campoBorrado && (e.Type == TipoItem || e.Type == TipoRecordatorio)
+			x.SePuedeVolver = !e.Deleted() && k.FieldID != campoBorrado && deLista(e.Type)
 		}
 		out = append(out, x)
 	}
 	c.render(w, r, "conflictos.html", map[string]any{"Conflictos": out})
 }
 
+// deLista dice si es de lo que se escribe en los dos sitios, y gana el aparato.
+func deLista(tipo uint16) bool {
+	return tipo == TipoItem || tipo == TipoRecordatorio || tipo == notas.Tipo
+}
+
 func nombreCampo(tipo, campo uint16) string {
 	if campo == campoBorrado {
 		return "Si está borrado"
 	}
-	if tipo == TipoItem || tipo == TipoRecordatorio {
+	if tipo == notas.Tipo {
+		return "La nota"
+	}
+	if deLista(tipo) {
 		switch campo {
 		case CampoTexto:
 			return "El texto"
@@ -241,9 +252,11 @@ func nombreCampo(tipo, campo uint16) string {
 }
 
 func legible(tipo, campo uint16, v []byte) string {
-	lista := tipo == TipoItem || tipo == TipoRecordatorio
+	lista := deLista(tipo)
 	si := len(v) > 0 && v[0] == 1
 	switch {
+	case tipo == notas.Tipo && campo == notas.CampoTexto:
+		return string(v)
 	case lista && campo == campoBorrado && si:
 		return "Borrado"
 	case lista && campo == campoBorrado:
@@ -303,12 +316,18 @@ func (c *Consola) conflictoRecuperar(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, k := range cs {
 		e, ok := set.Entity(k.Entity)
-		if k.ID != id || !ok || k.FieldID == campoBorrado || e.Type != TipoItem && e.Type != TipoRecordatorio {
+		if k.ID != id || !ok || k.FieldID == campoBorrado || !deLista(e.Type) {
 			continue
 		}
 		if err := c.emitir(opfmt.OpSetField, e.ID, e.Type, k.FieldID, k.LoserValue); err != nil {
 			c.fallo(w, err)
 			return
+		}
+		if e.Type == notas.Tipo {
+			if err := c.emitir(opfmt.OpSetField, e.ID, e.Type, notas.CampoTocada, notas.Ahora(c.cfg.Now())); err != nil {
+				c.fallo(w, err)
+				return
+			}
 		}
 		if err := c.db.AckConflict(id); err != nil {
 			c.fallo(w, err)

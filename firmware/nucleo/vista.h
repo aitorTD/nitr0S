@@ -79,6 +79,8 @@ typedef enum {
     N0_NODO_CALENDARIO,
     N0_NODO_NOTA,  // `a` la cifra, `b` qué dice y `sel` el tanto por ciento. Dentro, KV
     N0_NODO_CITA,  // `a` qué, `b` cuándo, `c` dónde y `d` hasta cuándo
+    N0_NODO_FICHA,    // una app de la App Store: ver n0_ficha
+    N0_NODO_TARJETA,  // una tarjeta de estudio: `a` el anverso, `b` el reverso y `c` el pie
 } n0_nodo_tipo_t;
 
 // Estado de una fila. Semántico, no visual: "qué significa", no "cómo se pinta".
@@ -102,6 +104,7 @@ typedef enum {
     N0_LISTA_MARCA,      // elegir una fila cambia su estado sin ir a ningún sitio
     N0_LISTA_TITULARES,  // tarjetas altas: el texto entero y su detalle debajo
     N0_LISTA_NOCHE,      // en negro y a pantalla entera, con el estilo del Pomodoro
+    N0_LISTA_APPS,       // las de la App Store. Solo se cuelgan las de esta página
 } n0_lista_modo_t;
 
 // Acciones semánticas. Una app nunca ve un código de botón: el número y la
@@ -209,6 +212,10 @@ typedef struct {
 // uno de los 256 nodos son 2 KB para que lo usen cuatro.
 #define N0_VISTA_IMAGENES 8
 
+// Lo que mide la captura de una ficha: media pantalla.
+#define N0_CAPTURA_ANCHO 240
+#define N0_CAPTURA_ALTO 400
+
 typedef struct {
     n0_nodo_t nodos[N0_MAX_NODOS];
     int16_t n;
@@ -250,8 +257,20 @@ int16_t n0_fila_icono(n0_vista_t *v, int16_t padre, const char *icono, const cha
 void n0_fila_resumen(n0_vista_t *v, int16_t fila, const char *resumen);
 // Cómo ha ido un test: el tanto por ciento (-1, no se sabe) y qué dice de él. Dentro, KV.
 int16_t n0_nota(n0_vista_t *v, int16_t padre, const char *cifra, const char *dice, int16_t pct);
+// Una app en la lista de la tienda. Con `seccion` empieza una categoría. `puesta`: está en el
+// inicio, y su botón dice «Abrir» en vez de «Obtener».
+int16_t n0_fila_app(n0_vista_t *v, int16_t lista, const char *seccion, const char *icono, const char *nombre,
+                    const char *subtitulo, bool puesta);
+// Su ficha. `captura` es una pantalla suya a la mitad, de las de apps/capturas.c, o NULL. De
+// lo que cuelga dentro (KV), lo primero son las novedades y lo demás, sus datos.
+int16_t n0_ficha(n0_vista_t *v, int16_t padre, const char *icono, const char *nombre, const char *subtitulo,
+                 const char *texto, bool puesta, const uint8_t *captura);
+// Una tarjeta de estudio. Con `reverso` a NULL aún no se le ha dado la vuelta.
+int16_t n0_tarjeta(n0_vista_t *v, int16_t padre, const char *anverso, const char *reverso, const char *pie);
 int16_t n0_kv(n0_vista_t *v, int16_t padre, const char *etiqueta, const char *valor);
 int16_t n0_texto(n0_vista_t *v, int16_t padre, const char *contenido, int16_t pagina, int16_t paginas);
+// Con un título encima, que va en la primera página: ver n0_texto_pagina en render.h.
+void n0_texto_titulo(n0_vista_t *v, int16_t texto, const char *titulo);
 int16_t n0_pregunta(n0_vista_t *v, int16_t padre, const char *enunciado, int16_t sel);
 // Ya corregida: una banda con el visto (HECHO) o la cruz (MAL) y lo que ha pasado. Con el
 // texto vacío se guarda su sitio sin pintarla: así la pregunta no se mueve al contestar.

@@ -14,6 +14,7 @@
 #include "../nucleo/sinc.h"
 #include "../nucleo/novedad.h"
 #include "../nucleo/lanzador.h"
+#include "../apps/capturas.h"
 #include "../apps/registro.h"
 #include "../apps/completar.h"
 #include "../nucleo/render.h"
@@ -42,6 +43,7 @@ static int hechas = 0;
 
 extern const n0_fuente_t n0_fuente_cuerpo;
 extern const n0_maqueta_t *const n0_maquetas[];
+extern const n0_maqueta_t n0_maqueta_densa;
 extern const int n0_n_maquetas;
 
 // --- El árbol de vista exige lo que la sección 13 del brief pide -------------
@@ -283,13 +285,13 @@ static n0_err_t ok_pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 static const n0_app_t APP_BUENA = {1, "buena", "Buena", N0_CAP_STORE,
-                                   ok_arrancar, NULL, NULL, NULL, NULL, ok_pintar, NULL};
+                                   ok_arrancar, NULL, NULL, NULL, NULL, ok_pintar, NULL, NULL};
 
 static n0_err_t falla_evento(n0_ctx_t *c, const n0_evento_t *e) {
     (void)c; (void)e; return N0_ERR_ESTADO;
 }
 static const n0_app_t APP_FALLONA = {1, "fallona", "Fallona", 0,
-                                     ok_arrancar, falla_evento, NULL, NULL, NULL, ok_pintar, NULL};
+                                     ok_arrancar, falla_evento, NULL, NULL, NULL, ok_pintar, NULL, NULL};
 
 // Esta se pasa del presupuesto sin devolver error: el lanzador tiene que
 // tratarla igual que a una que falla.
@@ -299,7 +301,7 @@ static n0_err_t lenta_evento(n0_ctx_t *c, const n0_evento_t *e) {
     return N0_OK;
 }
 static const n0_app_t APP_LENTA = {1, "lenta", "Lenta", 0,
-                                   ok_arrancar, lenta_evento, NULL, NULL, NULL, ok_pintar, NULL};
+                                   ok_arrancar, lenta_evento, NULL, NULL, NULL, ok_pintar, NULL, NULL};
 
 // Y esta devuelve un árbol inválido: un vacío sin "qué hacer".
 static n0_err_t mal_pintar(n0_ctx_t *c, n0_vista_t *v) {
@@ -311,7 +313,7 @@ static n0_err_t mal_pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 static const n0_app_t APP_MAL_ARBOL = {1, "malarbol", "Mal árbol", 0,
-                                       ok_arrancar, NULL, NULL, NULL, NULL, mal_pintar, NULL};
+                                       ok_arrancar, NULL, NULL, NULL, NULL, mal_pintar, NULL, NULL};
 
 static char g_arena_t[4096];
 
@@ -766,7 +768,7 @@ static n0_err_t apunta_evento(n0_ctx_t *c, const n0_evento_t *ev) {
 }
 static const n0_app_t APP_ESCUCHA = {1, "escucha", "Escucha", 0,
                                      ok_arrancar, apunta_evento, NULL, NULL, NULL,
-                                     ok_pintar, NULL};
+                                     ok_pintar, NULL, NULL};
 
 static void test_sincronizar_es_del_shell(void) {
     static n0_servicios_t sv;
@@ -1401,9 +1403,10 @@ static void test_las_ocho_apps_del_diseno(void) {
     // tercera fila de la rejilla. El orden de esta lista es el orden de la
     // pantalla de inicio, y por eso se comprueba: mover una app de sitio le
     // cambia el botón a quien ya se lo sabe.
-    static const char *ESPERADAS[10] = {
+    static const char *ESPERADAS[13] = {
         "tests", "listas", "tareas", "noticias", "horario",
         "clima", "estado", "pomodoro", "libros", "calendario",
+        "tienda", "tarjetas", "notas",
     };
     const int N = (int)(sizeof(ESPERADAS) / sizeof(ESPERADAS[0]));
     n0_lanzador_t l;
@@ -1741,7 +1744,7 @@ static void test_los_bancos_salen_por_su_puerta(void) {
                      "3333333333333333333333333333333333333333333333333333333333333333", 64);
     n0_almacen_fijar(&al, b3, 20, 2, "Banco viejo sin categoria", 25);
 
-    n0_ctx_t ctx = {"prueba", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0};
+    n0_ctx_t ctx = {"prueba", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0, NULL};
 
     // --- 1003: sólo los de TAI ---
     void *it = NULL;
@@ -2024,7 +2027,7 @@ static void test_tareas_no_ensena_la_compra(void) {
     n0_cerrar(&l);
 
     // --- Un conjunto que nadie ha declarado no devuelve «lo de siempre» ---
-    n0_ctx_t falso = {"prueba", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0};
+    n0_ctx_t falso = {"prueba", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0, NULL};
     void *it = NULL;
     e = N0_SERVICIOS_ALMACEN.lista_abrir(&falso, 9999u, &it);
     COMPRUEBA(e == N0_ERR_NO_ENCONTRADO,
@@ -2206,7 +2209,7 @@ static void test_noticias_se_leen_y_se_marcan(void) {
     // Abrirla no la marca: tiene más de una página.
     uint32_t ids[8];
     int n = 8;
-    n0_ctx_t c = {"noticias", N0_CAP_STORE, &sv, NULL, NULL, 0, 0};
+    n0_ctx_t c = {"noticias", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     pintar_la_de_arriba(&l);
     COMPRUEBA(sv.noticias_leidas(&c, ids, &n, false) == N0_OK && n == 0, "marcada sin leerla");
@@ -4862,7 +4865,7 @@ static void test_anuncio_de_firmware(void) {
     static uint8_t log[8192], val[4096];
     static n0_almacen_t a;
     n0_firmware_t f;
-    char h[65];
+    char h[65] = "";
     n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
     n0_almacen_activar(&a);
     COMPRUEBA(!n0_almacen_firmware(&f), "hay firmware sin anuncio");
@@ -5054,14 +5057,24 @@ static void test_el_orden_de_las_apps(void) {
         n0_orden_leer(v, 9, p);
         COMPRUEBA(!memcmp(o, p, 7) && p[7] == 7 && p[8] == 8, "una app nueva descoloca el orden %u", (unsigned)v);
     }
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.gusto = ver_p;
+    memset(g_ver_p, 0, sizeof(g_ver_p));
+    // El peor, con las dieciséis del revés: va en dos gustos y ninguno se sale de 31 bits.
+    n0_ctx_t suelto = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
     for (int k = 0; k < N0_MAX_APPS; k++) o[k] = (uint8_t)(N0_MAX_APPS - 1 - k);
-    const uint32_t peor = n0_orden_escribir(o, N0_MAX_APPS);
-    n0_orden_leer(peor, N0_MAX_APPS, p);
-    COMPRUEBA(peor < 0x80000000u && !memcmp(o, p, sizeof(o)), "el orden del revés no cabe: %u", (unsigned)peor);
+    n0_orden_gusto_poner(&suelto, n0_orden_escribir(o, N0_MAX_APPS));
+    COMPRUEBA(g_ver_p[N0_GUSTO_ORDEN] > 0 && g_ver_p[N0_GUSTO_ORDEN2] > 0, "el orden del revés no cabe");
+    n0_orden_leer(n0_orden_gusto(&suelto), N0_MAX_APPS, p);
+    COMPRUEBA(!memcmp(o, p, sizeof(o)), "el orden del revés no vuelve");
     // Un número cualquiera, como el de una memoria estropeada, sigue siendo un orden.
     for (uint32_t v = 1; v; v = v * 5 + 3 > v ? v * 5 + 3 : 0) {
         unsigned vistas = 0;
-        n0_orden_leer(v, N0_MAX_APPS, o);
+        g_ver_p[N0_GUSTO_ORDEN] = (int)(v & 0x7FFFFFFF);
+        g_ver_p[N0_GUSTO_ORDEN2] = (int)(v * 7 & 0x7FFFFFFF);
+        n0_orden_leer(n0_orden_gusto(&suelto), N0_MAX_APPS, o);
         for (int k = 0; k < N0_MAX_APPS; k++) vistas |= 1u << o[k];
         COMPRUEBA(vistas == (1u << N0_MAX_APPS) - 1, "con %u falta alguna", (unsigned)v);
     }
@@ -5070,24 +5083,20 @@ static void test_el_orden_de_las_apps(void) {
     static n0_almacen_t al;
     n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
     n0_almacen_activar(&al);
-    static n0_lanzador_t l;
-    static n0_servicios_t sv;
-    sv = N0_SERVICIOS_ALMACEN;
-    sv.gusto = ver_p;
     memset(g_ver_p, 0, sizeof(g_ver_p));
     n0_lanzador_init(&l, &sv, reloj_falso);
     const int n = n0_registrar_apps(&l);
     int ajustes = 0;
     for (int i = 0; i < n; i++) {
         COMPRUEBA(l.apps[i].app == n0_apps_app(i), "la app %d no es la misma en el registro", i);
-        if (!n0_app_ocultable(l.apps[i].app)) ajustes = i;
+        if (!strcmp(l.apps[i].app->id, "estado")) ajustes = i;
     }
     // Se entra por donde se entra: el inicio, Ajustes, Pantalla, Aplicaciones.
     for (int i = 0; i < ajustes; i++) accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     ir_a(&l, "Pantalla");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "De fábrica"), "no dice que está como vino");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "11"), "no dice cuántas hay");
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
@@ -5097,7 +5106,7 @@ static void test_el_orden_de_las_apps(void) {
     accion_de_prueba(&l, N0_ACT_DERECHA);
     COMPRUEBA(g_ver_p[N0_GUSTO_ORDEN] == 0, "se guarda a medias");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    n0_orden_leer((uint32_t)g_ver_p[N0_GUSTO_ORDEN], n, o);
+    n0_orden_leer(n0_orden_gusto(&suelto), n, o);
     COMPRUEBA(o[0] == 1 && o[1] == 2 && o[2] == 0 && o[3] == 3, "sale %d %d %d %d", o[0], o[1], o[2], o[3]);
     // Una fila abajo y Atrás: se queda donde estaba, y sigue en la pantalla.
     const int antes = g_ver_p[N0_GUSTO_ORDEN];
@@ -5105,22 +5114,21 @@ static void test_el_orden_de_las_apps(void) {
     accion_de_prueba(&l, N0_ACT_SIGUIENTE);
     accion_de_prueba(&l, N0_ACT_ATRAS);
     COMPRUEBA(g_ver_p[N0_GUSTO_ORDEN] == antes, "cancelar guarda");
-    // Mantener OK la esconde, y otra vez la enseña.
+    // Mantener OK la quita: el sitio lo coge la siguiente.
     accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
-    COMPRUEBA(g_ver_p[N0_GUSTO_OCULTAS] == 1, "tras cancelar, el cursor no está en la de antes: %x", (unsigned)g_ver_p[N0_GUSTO_OCULTAS]);
-    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
-    COMPRUEBA(g_ver_p[N0_GUSTO_OCULTAS] == 0, "no vuelve a salir");
-    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
-    // Ajustes no se esconde, y se lleva la primera.
+    COMPRUEBA(g_ver_p[N0_GUSTO_APPS] == 1, "tras cancelar, el cursor no está en la de antes: %x", (unsigned)g_ver_p[N0_GUSTO_APPS]);
+    // Ajustes no se quita, y se lleva la primera.
     accion_de_prueba(&l, N0_ACT_SIGUIENTE);
-    COMPRUEBA(o[2 + N0_REJILLA_COLS] == ajustes, "la prueba no está en Ajustes");
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!accion_con_etiqueta(n0_ultima_vista(), "Quitar"), "la prueba no está en Ajustes");
     accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
-    COMPRUEBA(g_ver_p[N0_GUSTO_OCULTAS] == 1, "Ajustes se puede esconder");
+    COMPRUEBA(g_ver_p[N0_GUSTO_APPS] == 1, "Ajustes se puede quitar");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    for (int i = 0; i < 6; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    for (int i = 0; i < 5; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     accion_de_prueba(&l, N0_ACT_ATRAS);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "1 oculta"), "no dice cuántas faltan");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "10"), "no dice cuántas quedan");
     accion_de_prueba(&l, N0_ACT_ATRAS);
     accion_de_prueba(&l, N0_ACT_ATRAS);
     // En el inicio: el cursor va con Ajustes a su sitio nuevo, y lo que se abre es lo que se ve.
@@ -5133,19 +5141,304 @@ static void test_el_orden_de_las_apps(void) {
         n0_cerrar(&l);
         COMPRUEBA(l.sel_inicio == i, "al cerrar, el cursor salta a %d", l.sel_inicio);
     }
-    // Con todas escondidas queda Ajustes, y se puede abrir.
+    // Con todas quitadas quedan Ajustes y la App Store, y se pueden abrir.
     static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
     n0_lienzo_t lz;
-    g_ver_p[N0_GUSTO_OCULTAS] = 0x7FFFFFFF;
+    g_ver_p[N0_GUSTO_APPS] = 0x7FFFFFFF & ~(3 << 11);
     for (int t = 0; t < N0_TEMAS; t++) {
         n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         n0_pintar(&l, &lz, n0_tema(t));
     }
+    l.sel_inicio = 0;
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(n0_activa(&l) == ajustes, "escondiéndolo todo no se llega a Ajustes");
+    COMPRUEBA(n0_activa(&l) == ajustes, "quitándolo todo no se llega a Ajustes");
     n0_cerrar(&l);
     memset(g_ver_p, 0, sizeof(g_ver_p));
     g_ver_p[N0_GUSTO_INICIO] = N0_TROZOS_DE_FABRICA;
+    n0_almacen_activar(NULL);
+}
+
+// --- La App Store y las que vienen con ella ---------------------------------------
+
+static const n0_nodo_t *hay_nodo(n0_nodo_tipo_t t) {
+    const n0_vista_t *v = n0_ultima_vista();
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == t) return &v->nodos[i];
+    return NULL;
+}
+
+// Cuántas veces se repite una captura no puede pasarse de su tamaño ni quedarse corta.
+static int32_t desplegada(const uint8_t *d) {
+    int32_t k = 0;
+    while (k < N0_CAPTURA_ANCHO / 8 * N0_CAPTURA_ALTO) {
+        const int n = (*d & 0x7F) + 1;
+        d += *d & 0x80 ? 2 : n + 1;
+        k += n;
+    }
+    return k;
+}
+
+static void test_la_app_store(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.gusto = ver_p;
+    memset(g_ver_p, 0, sizeof(g_ver_p));
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    const int n = n0_registrar_apps(&l);
+    // Toda la que se puede quitar se explica entera.
+    int con_ficha = 0;
+    for (int i = 0; i < n; i++) {
+        const n0_app_t *a = n0_apps_app(i);
+        const n0_ficha_t *f = a->ficha;
+        if (!f) {
+            COMPRUEBA(!strcmp(a->id, "estado") || !strcmp(a->id, "tienda"), "«%s» no tiene ficha", a->id);
+            continue;
+        }
+        con_ficha++;
+        COMPRUEBA(f->categoria < N0_CAT__N && f->subtitulo[0] && f->texto[0] && f->novedades[0] && f->version[0] && f->datos[0],
+                  "la ficha de «%s» está a medias", a->id);
+        COMPRUEBA(n0_captura(a->id) && desplegada(n0_captura(a->id)) == N0_CAPTURA_ANCHO / 8 * N0_CAPTURA_ALTO,
+                  "la captura de «%s» falta o no mide lo suyo", a->id);
+    }
+
+    COMPRUEBA(n0_abrir(&l, "tienda", true) == N0_OK, "no se abre");
+    pintar_la_de_arriba(&l);
+    // Salen todas una vez, por páginas, y cada una en su categoría.
+    static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
+    n0_lienzo_t lz;
+    int salen = 0, obtener = 0;
+    for (int k = 0; k < con_ficha; k++) {
+        pintar_la_de_arriba(&l);
+        const n0_nodo_t *li = hay_nodo(N0_NODO_LISTA);
+        int16_t f = li->hijo;
+        for (int i = 0; i < li->sel; i++) f = n0_ultima_vista()->nodos[f].hermano;
+        const char *id = n0_ultima_vista()->nodos[f].d;
+        for (int i = 0; i < n; i++)
+            if (n0_apps_app(i)->id == id) salen |= 1 << i;
+        if (n0_ultima_vista()->nodos[f].marca != N0_MARCA_HECHO) obtener++;
+        accion_de_prueba(&l, N0_ACT_ELEGIR);
+        for (int t = 0; t < N0_TEMAS; t++) {
+            n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            n0_pintar(&l, &lz, n0_tema(t));
+        }
+        const n0_nodo_t *fi = hay_nodo(N0_NODO_FICHA);
+        COMPRUEBA(fi && fi->d == id, "la ficha no es la de «%s»", id);
+        accion_de_prueba(&l, N0_ACT_ATRAS);
+        accion_de_prueba(&l, N0_ACT_DERECHA);
+    }
+    COMPRUEBA(__builtin_popcount((unsigned)salen) == con_ficha && obtener == 2, "salen %x y se obtienen %d", (unsigned)salen, obtener);
+
+    // Tarjetas es la cuarta: obtenerla la pone la última del inicio, y luego se abre encima.
+    for (int k = 0; k < n; k++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    for (int k = 0; k < 3; k++) accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!strcmp(hay_nodo(N0_NODO_FICHA)->d, "tarjetas"), "la cuarta es «%s»", hay_nodo(N0_NODO_FICHA)->d);
+    COMPRUEBA(!accion_con_etiqueta(n0_ultima_vista(), "Quitar"), "se quita lo que no está");
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    COMPRUEBA(g_ver_p[N0_GUSTO_APPS] == 0, "se quita lo que no está");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    n0_ctx_t suelto = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
+    uint8_t o[N0_MAX_APPS];
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 12 && !strcmp(n0_apps_app(o[11])->id, "tarjetas"), "al obtenerla no sale la última");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(!strcmp(l.apps[n0_activa(&l)].app->id, "tarjetas"), "Abrir no abre");
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(!strcmp(l.apps[n0_activa(&l)].app->id, "tienda"), "al salir no se vuelve a la tienda");
+    // Test se quita y vuelve: entonces es la última, y las demás no se han movido.
+    for (int k = 0; k < 3; k++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 11 && o[0] == 1, "Test no se quita");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 12 && o[11] == 0 && o[0] == 1 && o[1] == 2 && o[10] == 11, "Test no vuelve al final");
+
+    // Si la que se abre encima falla, se dice, y al pulsar se sigue en la tienda.
+    l.apps[0].fallos_seguidos = 0;
+    static char poca[8];
+    void *suya = l.ctx[0].arena;
+    const size_t cuanta = l.ctx[0].arena_n;
+    l.ctx[0].arena = poca;
+    l.ctx[0].arena_n = sizeof(poca);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(l.error_pendiente && !strcmp(l.apps[n0_activa(&l)].app->id, "tienda"), "el fallo se lleva la tienda por delante");
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(hay_nodo(N0_NODO_ERROR), "no se enseña el fallo");
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(hay_nodo(N0_NODO_FICHA), "al pulsar no se vuelve a la ficha");
+    l.ctx[0].arena = suya;
+    l.ctx[0].arena_n = cuanta;
+    n0_desenrollar(&l);
+
+    // Con las trece, todo lo que lleva el inicio sigue cabiendo encima del pie.
+    g_ver_p[N0_GUSTO_APPS] = 3 << 11;
+    for (int t = 0; t < N0_TEMAS; t++)
+        for (int w = 0; w < 0x60; w++) {
+            g_ver_p[N0_GUSTO_INICIO] = w;
+            n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            n0_pintar(&l, &lz, n0_tema(t));
+            COMPRUEBA(!n0_ultima_vista()->desbordado, "el inicio %x no cabe en la vista", (unsigned)w);
+        }
+    memset(g_ver_p, 0, sizeof(g_ver_p));
+    g_ver_p[N0_GUSTO_INICIO] = N0_TROZOS_DE_FABRICA;
+    n0_almacen_activar(NULL);
+}
+
+static char g_mazo[4096];
+static n0_err_t mazo_bytes(n0_ctx_t *c, const char *h, const char **d, size_t *n) {
+    (void)c;
+    (void)h;
+    *d = g_mazo;
+    *n = strlen(g_mazo);
+    return N0_OK;
+}
+
+static void test_tarjetas(void) {
+    // Con una sola opción cabe el sitio de las seis; con más, cada una lo suyo.
+    char largo[701];
+    memset(largo, 'x', 700);
+    largo[700] = 0;
+    n0_banco_pregunta_t q;
+    snprintf(g_mazo, sizeof(g_mazo), "{\"bank_id\":7,\"nombre\":\"M\",\"preguntas\":[{\"question_id\":1,\"enunciado\":\"a\",\"opciones\":[\"%s\"],\"correcta\":0}]}", largo);
+    COMPRUEBA(n0_banco_pregunta(g_mazo, strlen(g_mazo), 0, &q) && !q.recortado && !strcmp(q.opciones[0], largo), "el reverso se corta en %d",
+              (int)strlen(q.opciones[0]));
+    snprintf(g_mazo, sizeof(g_mazo), "{\"bank_id\":7,\"nombre\":\"M\",\"preguntas\":[{\"question_id\":1,\"enunciado\":\"a\",\"opciones\":[\"%s\",\"b\"],\"correcta\":0}]}", largo);
+    COMPRUEBA(n0_banco_pregunta(g_mazo, strlen(g_mazo), 0, &q) && q.recortado && strlen(q.opciones[0]) == N0_BANCO_MAX_OPCION - 1 && !strcmp(q.opciones[1], "b"),
+              "con dos, la primera se queda en %d y la segunda dice «%s»", (int)strlen(q.opciones[0]), q.opciones[1]);
+
+    snprintf(g_mazo, sizeof(g_mazo), "{\"bank_id\":7,\"nombre\":\"M\",\"preguntas\":["
+             "{\"question_id\":1,\"enunciado\":\"uno\",\"opciones\":[\"one\"],\"correcta\":0},"
+             "{\"question_id\":2,\"enunciado\":\"dos\",\"opciones\":[\"two\"],\"correcta\":0},"
+             "{\"question_id\":3,\"enunciado\":\"tres\",\"opciones\":[\"three\"],\"correcta\":0}]}");
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+    poner_banco(&al, "De Test", "tai", "1111111111111111111111111111111111111111111111111111111111111111");
+    poner_banco(&al, "Inglés", "tarjetas", "2222222222222222222222222222222222222222222222222222222222222222");
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.banco_bytes = mazo_bytes;
+    sv.test_respuesta = respuesta_p;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    g_n_resp = 0;
+    g_resp_llena = false;
+    COMPRUEBA(n0_abrir(&l, "tarjetas", true) == N0_OK, "no se abre");
+    COMPRUEBA(!strcmp(en_fila(&l, "Inglés"), "3 nuevas"), "el mazo dice «%s»", en_fila(&l, "Inglés"));
+    COMPRUEBA(!fila_con_texto(n0_ultima_vista(), "De Test"), "salen los bancos de Test");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    // La primera no se sabe: vuelve al final, y vuelve hasta que se sabe.
+    char primera[32] = "";
+    static const int SABE[] = {0, 1, 1, 0, 1};
+    for (int k = 0; k < 5; k++) {
+        pintar_la_de_arriba(&l);
+        const n0_nodo_t *t = hay_nodo(N0_NODO_TARJETA);
+        COMPRUEBA(t && !t->b, "en la vuelta %d no está el anverso", k);
+        if (!t) break;
+        if (!k) snprintf(primera, sizeof(primera), "%s", t->a);
+        COMPRUEBA((k == 0 || k > 2) == !strcmp(t->a, primera), "en la vuelta %d sale «%s»", k, t->a);
+        accion_de_prueba(&l, SABE[k] ? N0_ACT_SIGUIENTE : N0_ACT_ANTERIOR);  // sin girar no cuenta
+        accion_de_prueba(&l, N0_ACT_ELEGIR);
+        pintar_la_de_arriba(&l);
+        t = hay_nodo(N0_NODO_TARJETA);
+        COMPRUEBA(t && t->b && !strcmp(t->b, !strcmp(t->a, "uno") ? "one" : !strcmp(t->a, "dos") ? "two" : "three"), "el reverso no es el suyo");
+        accion_de_prueba(&l, SABE[k] ? N0_ACT_SIGUIENTE : N0_ACT_ANTERIOR);
+    }
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(hay_nodo(N0_NODO_NOTA) && !strcmp(hay_nodo(N0_NODO_NOTA)->a, "66"), "la sesión no acaba en 66");
+    COMPRUEBA(g_n_resp == 3, "se apuntan %d y son 3: la segunda vuelta no cuenta", g_n_resp);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(n0_activa(&l) < 0, "no se sale");
+    n0_almacen_activar(NULL);
+}
+
+static void test_notas(void) {
+    static uint8_t log[32768], val[16384];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&al);
+    n0_almacen_formato_instante(formato_de_prueba);
+    sv = N0_SERVICIOS_ALMACEN;
+    n0_ctx_t suelto = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
+    // Tres, tocadas en otro orden del que se crearon, y una sin hora. La larga, de varias páginas.
+    static char larga[1900];
+    snprintf(larga, sizeof(larga), "La larga");
+    for (int i = 0; strlen(larga) < 1700; i++) snprintf(larga + strlen(larga), sizeof(larga) - strlen(larga), "\nrenglón número %d", i);
+    const struct { const char *t; int64_t tocada; } N[] = {{"La vieja\nalgo", 100}, {larga, 300}, {"Sin hora", 0}, {"La de en medio", 200}};
+    for (int i = 0; i < 4; i++) {
+        n0_entidad_t e = n0_almacen_crear(&al, 13);
+        n0_almacen_fijar(&al, e, 13, 1, N[i].t, (uint16_t)strlen(N[i].t));
+        uint8_t b[8];
+        for (int k = 0; k < 8; k++) b[k] = (uint8_t)((uint64_t)N[i].tocada >> (56 - 8 * k));
+        if (N[i].tocada) n0_almacen_fijar(&al, e, 13, 2, b, 8);
+    }
+    n0_nota_titulo_t ts[8];
+    int n = 8;
+    COMPRUEBA(sv.notas(&suelto, ts, &n) == N0_OK && n == 4 && !strcmp(ts[0].titulo, "La larga") && !strcmp(ts[1].titulo, "La de en medio") &&
+                  !strcmp(ts[2].titulo, "La vieja") && !strcmp(ts[3].titulo, "Sin hora"), "no salen por orden de tocadas");
+    COMPRUEBA(ts[0].cuando[0] && !ts[3].cuando[0], "la hora de las notas");
+    n = 2;
+    COMPRUEBA(sv.notas(&suelto, ts, &n) == N0_OK && n == 2 && !strcmp(ts[1].titulo, "La de en medio"), "con dos sitios no son las dos últimas");
+    char corto[8];
+    COMPRUEBA(sv.texto_leer(&suelto, 1007u, ts[0].id, corto, sizeof(corto)) != N0_OK || strlen(corto) < sizeof(corto), "texto_leer se sale");
+
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    COMPRUEBA(n0_abrir(&l, "notas", true) == N0_OK, "no se abre");
+    n0_apps_fijar_fpp(&l, 8);
+    n0_apps_fijar_caja(&l, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    // Se lee entera: las páginas juntas son el texto sin el título.
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    static char junto[2000];
+    junto[0] = 0;
+    int paginas = 1;
+    for (int k = 0; k < paginas; k++) {
+        pintar_la_de_arriba(&l);
+        const n0_nodo_t *t = hay_nodo(N0_NODO_TEXTO);
+        paginas = t->paginas;
+        COMPRUEBA(t->pagina == k && (k == 0) == (t->b != NULL), "la página %d dice ser la %d", k, t->pagina);
+        snprintf(junto + strlen(junto), sizeof(junto) - strlen(junto), "%s", t->a);
+        accion_de_prueba(&l, N0_ACT_SIGUIENTE);
+    }
+    COMPRUEBA(paginas > 2 && !strcmp(junto, larga + strlen("La larga\n")), "la nota no sale entera en %d páginas", paginas);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    // Una nueva desde el teclado, y se le añade otro renglón.
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(hay_nodo(N0_NODO_TEXTO) && !strcmp(hay_nodo(N0_NODO_TEXTO)->b, "A"), "la nueva no se abre con su título");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!strcmp(hay_nodo(N0_NODO_TEXTO)->a, "A"), "lo añadido es «%s»", hay_nodo(N0_NODO_TEXTO)->a);
+    n = 8;
+    sv.notas(&suelto, ts, &n);
+    COMPRUEBA(n == 5, "hay %d", n);
+    // Borrar pide confirmación, y Atrás es que no.
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(hay_nodo(N0_NODO_TEXTO), "«No» no vuelve a la nota");
+    accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    n = 8;
+    sv.notas(&suelto, ts, &n);
+    COMPRUEBA(n == 4 && !fila_con_texto(n0_ultima_vista(), "A"), "no se borra: hay %d", n);
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(n0_activa(&l) < 0, "no se sale");
+    n0_almacen_formato_instante(NULL);
     n0_almacen_activar(NULL);
 }
 
@@ -5295,7 +5588,7 @@ static void test_lo_marcado_se_va_a_completados_tras_su_margen(void) {
     n0_almacen_init(&al, log, sizeof(log), 0xC1, dueno_prueba, val, sizeof(val));
     n0_almacen_activar(&al);
 
-    n0_ctx_t sembrador = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0};
+    n0_ctx_t sembrador = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
     COMPRUEBA(sv.crear(&sembrador, 1001u, "Leche", NULL) == N0_OK, "no se pudo sembrar");
     COMPRUEBA(sv.crear(&sembrador, 1001u, "Pan", NULL) == N0_OK, "no se pudo sembrar");
 
@@ -5367,7 +5660,7 @@ static void test_sin_plazo_lo_marcado_se_va_en_el_acto(void) {
 
     n0_almacen_init(&al, log, sizeof(log), 0xC2, dueno_prueba, val, sizeof(val));
     n0_almacen_activar(&al);
-    n0_ctx_t sembrador = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0};
+    n0_ctx_t sembrador = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
     sv.crear(&sembrador, 1001u, "Leche", NULL);
 
     n0_lanzador_init(&l, &sv, NULL);
@@ -5998,6 +6291,9 @@ int main(void) {
     test_novedad();
     test_anuncio_de_firmware();
     test_el_orden_de_las_apps();
+    test_la_app_store();
+    test_tarjetas();
+    test_notas();
     test_pantalla_de_version();
     test_los_temas();
     test_los_paneles_llenan_el_sitio();

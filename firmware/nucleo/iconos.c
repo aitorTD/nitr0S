@@ -321,6 +321,27 @@ static const pieza_t ico_aj_fallo[] = {
     L(24, 5, 45, 42), L(45, 42, 3, 42), L(3, 42, 24, 5), L(24, 18, 24, 30), L(24, 35, 24, 36), FIN,
 };
 
+// Una bolsa con su asa y una A dentro.
+static const pieza_t ico_tienda[] = {
+    L(7, 14, 41, 14), L(41, 14, 44, 43), L(44, 43, 4, 43), L(4, 43, 7, 14),
+    A(24, 14, 9, O6 | O7 | O0 | O1),
+    L(24, 20, 16, 37), L(24, 20, 32, 37), L(19, 32, 29, 32),
+    FIN,
+};
+// Dos tarjetas, una detrás de otra.
+static const pieza_t ico_tarjetas[] = {
+    CAJA(4, 16, 32, 26), L(12, 16, 12, 7), L(12, 7, 44, 7), L(44, 7, 44, 33), L(44, 33, 36, 33),
+    L(11, 25, 29, 25), L(11, 33, 23, 33),
+    FIN,
+};
+// Una hoja con la esquina doblada y un lápiz encima.
+static const pieza_t ico_notas[] = {
+    L(32, 43, 7, 43), L(7, 43, 7, 5), L(7, 5, 26, 5), L(26, 5, 34, 13), L(34, 13, 34, 18),
+    L(26, 5, 26, 13), L(26, 13, 34, 13), L(14, 20, 25, 20), L(14, 28, 20, 28),
+    L(41, 17, 46, 22), L(46, 22, 30, 38), L(30, 38, 23, 40), L(23, 40, 25, 33), L(25, 33, 41, 17),
+    FIN,
+};
+
 static int mismo(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
     return *a == 0 && *b == 0;
@@ -338,6 +359,9 @@ static const pieza_t *dibujo(const char *id) {
     if (mismo(id, "estado")) return ico_estado;
     if (mismo(id, "pomodoro")) return ico_pomodoro;
     if (mismo(id, "libros")) return ico_libros;
+    if (mismo(id, "tienda")) return ico_tienda;
+    if (mismo(id, "tarjetas")) return ico_tarjetas;
+    if (mismo(id, "notas")) return ico_notas;
     // Los del parte del tiempo. Llevan prefijo para que nunca se crucen con el
     // identificador de una app: una app que se llamara «sol» se quedaría con
     // el dibujo del parte y nadie entendería por qué.

@@ -174,13 +174,19 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /buscar", c.proteger(c.buscarTodo))
 	mux.HandleFunc("GET /bancos/ver", c.proteger(c.verBanco))
 	mux.HandleFunc("POST /bancos/nuevo", c.proteger(c.bancoNuevo))
+	mux.HandleFunc("POST /bancos/mazo", c.proteger(c.mazoNuevo))
 	mux.HandleFunc("POST /bancos/pregunta", c.proteger(c.bancoPregunta))
+	mux.HandleFunc("POST /bancos/varias", c.proteger(c.mazoVarias))
 	mux.HandleFunc("POST /bancos/nombre", c.proteger(c.bancoNombre))
 	mux.HandleFunc("GET /tiempo", c.proteger(c.verTiempo))
 	mux.HandleFunc("GET /aparato/sw.js", despedirMovil)
 	mux.HandleFunc("GET /aparato/", aLaConsola)
 	c.rutasLista(mux, compra)
 	c.rutasLista(mux, tareas)
+	mux.HandleFunc("GET /notas", c.proteger(c.verNotas))
+	mux.HandleFunc("POST /notas/guardar", c.proteger(c.guardarNota))
+	mux.HandleFunc("POST /notas/borrar", c.proteger(c.borrarNota))
+	mux.HandleFunc("POST /notas/recuperar", c.proteger(c.recuperarNota))
 	mux.HandleFunc("POST /bancos/retirar", c.proteger(c.bancosRetirar))
 	mux.HandleFunc("GET /horario", c.proteger(c.verHorario))
 	mux.HandleFunc("POST /horario/crear", c.proteger(c.crearBloque))
@@ -325,6 +331,7 @@ var titulos = map[string]string{
 	"horario.html":    "Horario",
 	"calendario.html": "Calendario",
 	"noticias.html":   "Noticias",
+	"notas.html":      "Notas",
 	"agentes.html":    "Agentes",
 	"clima.html":      "Tiempo",
 	"buscar.html":     "Buscar",
@@ -346,9 +353,10 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/recordatorios", Rotulo: "Recordatorios", Icono: "recordatorios", Abajo: true},
 		{Ruta: "/calendario", Rotulo: "Calendario", Icono: "calendario", Abajo: true},
 		{Ruta: "/horario", Rotulo: "Horario", Icono: "horario"},
+		{Ruta: "/notas", Rotulo: "Notas", Icono: "notas"},
 		{Ruta: "/clima", Rotulo: "Tiempo", Icono: "tiempo"},
 		{Ruta: "/noticias", Rotulo: "Noticias", Icono: "noticias"},
-		{Ruta: "/bancos", Rotulo: "Bancos", Icono: "bancos", Grupo: "Tests"},
+		{Ruta: "/bancos", Rotulo: "Bancos", Icono: "bancos", Grupo: "Estudio"},
 		{Ruta: "/resultados", Rotulo: "Resultados", Icono: "resultados"},
 		{Ruta: "/bateria", Rotulo: "Batería", Icono: "bateria", Grupo: "Aparato"},
 		{Ruta: "/conflictos", Rotulo: "Conflictos", Icono: "conflictos", N: choques},
@@ -372,6 +380,9 @@ type aviso struct {
 	Volver *deshacer
 	Agente string
 	Token  string
+	// Lo que se había escrito y no se ha guardado, para que siga en su formulario: el de la
+	// cosa que dice De o, sin ella, el de añadir.
+	Borrador, De string
 }
 
 // deshacer es el formulario que devuelve las cosas a como estaban.

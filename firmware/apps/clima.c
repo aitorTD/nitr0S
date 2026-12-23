@@ -216,7 +216,17 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_DIA,
+    .subtitulo = "El tiempo de la semana",
+    .texto = "Temperatura, lluvia, viento y humedad de hoy y de los próximos siete días, hora a hora.",
+    .novedades = "Cambia de aspecto con el tema que elijas.",
+    .version = "0.9.12",
+    .datos = "Panel web",
+};
+
 const n0_app_t n0_app_clima = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "clima",
     .nombre = "Clima",

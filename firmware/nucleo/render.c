@@ -821,18 +821,14 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
     // hay sitio sin despegar la etiqueta de su tecla.
     if (paginas > 0 && hueco_ant >= 0 && hueco_sig == hueco_ant + 1 && !larga_en_paginas) {
         char buf[32];
-        // De un libro no se sabe en qué página se va —depende de la letra— sino
-        // qué parte se lleva leída, y eso es lo que trae el nodo.
-        if (leyendo) snprintf(buf, sizeof(buf), "LEÍDO %d%%", pagina);
-        else {
-            const char *que = m->minusculas ? "Página" : "PÁGINA";
-            for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano) {
-                if (v->nodos[i].tipo == N0_NODO_CLIMA) que = m->minusculas ? "Día" : "DÍA";
-                if (v->nodos[i].tipo == N0_NODO_HORARIO || v->nodos[i].tipo == N0_NODO_SEMANA)
-                    que = m->minusculas ? "Semana" : "SEMANA";
-            }
-            snprintf(buf, sizeof(buf), "%s %d / %d", que, pagina + 1, paginas);
+        const char *que = m->minusculas ? "Página" : "PÁGINA";
+        for (int16_t i = v->nodos[0].hijo; i >= 0; i = v->nodos[i].hermano) {
+            if (v->nodos[i].tipo == N0_NODO_FICHA) que = "App";
+            if (v->nodos[i].tipo == N0_NODO_CLIMA) que = m->minusculas ? "Día" : "DÍA";
+            if (v->nodos[i].tipo == N0_NODO_HORARIO || v->nodos[i].tipo == N0_NODO_SEMANA)
+                que = m->minusculas ? "Semana" : "SEMANA";
         }
+        snprintf(buf, sizeof(buf), "%s %d / %d", que, pagina + 1, paginas);
         etiqueta_en(l, fb, (int16_t)(m->margen_x + hueco_ant * ancho), (int16_t)(2 * ancho),
                     base_2, buf);
     }
@@ -1071,6 +1067,7 @@ static void renglones(n0_lienzo_t *l, const n0_fuente_t *f, const char *s, int16
 // LOS TITULARES, COMO UN PERIÓDICO: sin cajas, con rayas entre uno y otro. Arriba de dónde
 // sale y cuándo, el titular en letra de libro y cómo empieza. La que está sin leer lleva
 // un cuadrado delante; la leída pierde la negrita.
+static void lista_apps(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *ln, int16_t y, int16_t fin);
 static void titulares(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                       const n0_nodo_t *ln, int16_t y, int16_t fin) {
     const int c = m->cajas;
@@ -1145,6 +1142,10 @@ static void lista(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     int16_t y = (int16_t)(y0 + m->alto_rotulo);
     if (ln->modo == N0_LISTA_TITULARES) {
         titulares(l, v, m, ln, y, fin);
+        return;
+    }
+    if (ln->modo == N0_LISTA_APPS) {
+        lista_apps(l, v, m, ln, y0, fin);
         return;
     }
 
@@ -1954,12 +1955,19 @@ static void celda_suelta(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t c, cons
     rotulo_celda(l, f, c, nom);
 }
 
-// Lo que mide la rejilla con su rótulo.
-static int16_t rejilla_alto(const n0_vista_t *v, const n0_nodo_t *n, const n0_fuente_t *f) {
+// De una fila a la siguiente. Con cuatro se juntan, que si no se comen los widgets.
+static int16_t fila_celdas(const n0_vista_t *v, const n0_nodo_t *n, int *filas) {
     int celdas = 0;
     for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
-    const int filas = (celdas + N0_REJILLA_COLS - 1) / N0_REJILLA_COLS;
-    return (int16_t)(f->alto_linea + 2 + GRUESO + 8 + filas * TAB_CELDA_ALTO + (filas > 0 ? filas - 1 : 0) * TAB_CELDA_HUECO);
+    *filas = (celdas + N0_REJILLA_COLS - 1) / N0_REJILLA_COLS;
+    return (int16_t)(TAB_CELDA_ALTO + (*filas > 3 ? 4 : TAB_CELDA_HUECO));
+}
+
+// Lo que mide la rejilla con su rótulo.
+static int16_t rejilla_alto(const n0_vista_t *v, const n0_nodo_t *n, const n0_fuente_t *f) {
+    int filas;
+    const int16_t salto = fila_celdas(v, n, &filas);
+    return (int16_t)(f->alto_linea + 2 + GRUESO + 8 + (filas > 0 ? (filas - 1) * salto + TAB_CELDA_ALTO : 0));
 }
 
 // La rejilla de apps, de `y` a `fin`. Cuatro columnas; la enfocada invierte. La pintan el
@@ -1969,16 +1977,16 @@ static void rejilla(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
     const int16_t x0 = TAB_MARGEN, w = (int16_t)(l->ancho - 2 * TAB_MARGEN);
     const int16_t cols = N0_REJILLA_COLS, hueco = TAB_CELDA_HUECO;
     const int16_t lado = (int16_t)((w - (cols - 1) * hueco) / cols);
+    int filas;
+    const int16_t salto = fila_celdas(v, n, &filas);
     const bool sueltas = suave() || m->cajas == N0_CAJA_BISEL, ventana = m->cabeza == N0_CABEZA_BARRA;
     if (ventana)
         tarjeta(l, (n0_rect_t){(int16_t)(x0 - 6), (int16_t)(y - 7), (int16_t)(w + 12), (int16_t)(fin - y + 3)}, false);
     y = ventana ? rotulo(l, fp, (int16_t)(x0 - 2), y, (int16_t)(w + 3), n->a, n->b) : rotulo(l, fp, x0, y, w, n->a, n->b);
     if (m->cajas == N0_CAJA_CHAPA) {
         // Las apps de una fila comparten órbita.
-        int celdas = 0;
-        for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano) celdas++;
-        for (int f = 0; f * cols < celdas; f++) {
-            const int16_t yo = (int16_t)(y + 8 + f * (TAB_CELDA_ALTO + hueco));
+        for (int f = 0; f < filas; f++) {
+            const int16_t yo = (int16_t)(y + 8 + f * salto);
             n0_rect_lleno(l, (n0_rect_t){0, (int16_t)(yo - 2), l->ancho, TAB_CELDA_ALTO}, N0_PAPEL);
             for (int32_t x = 0; x < l->ancho; x += 6)
                 n0_punto(l, (int16_t)x, (int16_t)(yo + 25 + (x - l->ancho / 2) * (x - l->ancho / 2) / 5200), N0_TINTA);
@@ -1989,7 +1997,7 @@ static void rejilla(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
     for (int16_t c = n->hijo; c >= 0; c = v->nodos[c].hermano, k++) {
         const n0_nodo_t *cel = &v->nodos[c];
         const int16_t col = (int16_t)(k % cols), fil = (int16_t)(k / cols);
-        const n0_rect_t celda = {(int16_t)(x0 + col * (lado + hueco)), (int16_t)(y + fil * (TAB_CELDA_ALTO + hueco)),
+        const n0_rect_t celda = {(int16_t)(x0 + col * (lado + hueco)), (int16_t)(y + fil * salto),
                                  (int16_t)(lado - SOMBRA), (int16_t)(TAB_CELDA_ALTO - SOMBRA)};
         if (sueltas) {
             celda_suelta(l, fp, celda, cel, k == n->sel);
@@ -2007,10 +2015,6 @@ static void rejilla(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
             // blanco suelto entre la celda y su sombra.
             if (k == n->sel) invertir_tarjeta(l, celda, celda.h);
         }
-        if (cel->marca == N0_MARCA_PENDIENTE)
-            for (int16_t yy = (int16_t)(celda.y + 3); yy < celda.y + celda.h - 25; yy++)
-                for (int16_t xx = (int16_t)(celda.x + 3); xx < celda.x + celda.w - 3; xx++)
-                    if ((xx + yy) & 1) n0_punto(l, xx, yy, N0_PAPEL);
         if (n->modo && k == n->sel) {
             // Cogida: se puede llevar a los lados.
             const int16_t cy = (int16_t)(celda.y + 31);
@@ -3624,6 +3628,232 @@ static void pregunta(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     }
 }
 
+// --- La App Store, las tarjetas de estudio y las notas -----------------------------
+
+// El dibujo de una app en su cuadro, con la forma del tema.
+static void insignia(n0_lienzo_t *l, int16_t x, int16_t y, int16_t lado, const char *icono) {
+    const n0_rect_t r = {x, y, lado, lado};
+    const int16_t aire = (int16_t)(lado / 6), d = (int16_t)(lado - 2 * aire);
+    const n0_rect_t dentro = {(int16_t)(x + aire), (int16_t)(y + aire), d, d};
+    uint8_t tinta = N0_TINTA;
+    switch (g_tema->cajas) {
+        case N0_CAJA_GRUPO:
+            n0_rect_redondo(l, r, (int16_t)(lado / 4), N0_TINTA);
+            tinta = N0_PAPEL;
+            break;
+        case N0_CAJA_CHAPA:
+            disco(l, x + lado / 2, y + lado / 2, lado / 2, N0_TINTA);
+            disco(l, x + lado / 2, y + lado / 2, lado / 2 - 2, N0_PAPEL);
+            break;
+        case N0_CAJA_REDONDA: hilo_redondo(l, r, (int16_t)(lado / 5), false); break;
+        case N0_CAJA_RAYA: n0_rect_borde(l, r, N0_TINTA); break;
+        default: tarjeta(l, (n0_rect_t){x, y, (int16_t)(lado - SOMBRA), (int16_t)(lado - SOMBRA)}, false);
+    }
+    if (g_tema->cajas == N0_CAJA_CHAPA) {
+        const int16_t q = (int16_t)(lado * 11 / 20);
+        n0_icono(l, icono, (n0_rect_t){(int16_t)(x + (lado - q) / 2), (int16_t)(y + (lado - q) / 2), q, q}, tinta);
+    } else {
+        n0_icono(l, icono, dentro, tinta);
+    }
+}
+
+// El botón de una app. Obtener va lleno, que es lo que se viene a hacer; Abrir, en hueco.
+// `x` es su lado derecho, o el izquierdo con `a_la_izquierda`. Devuelve lo que mide.
+static int16_t boton_app(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t cy, bool puesta, bool a_la_izquierda) {
+    char t[16];
+    rotular(t, (int)sizeof(t), puesta ? "Abrir" : "Obtener");
+    const int16_t w = (int16_t)(n0_texto_ancho(f, t) + 26), h = 32;
+    const n0_rect_t r = {a_la_izquierda ? x : (int16_t)(x - w), (int16_t)(cy - h / 2), w, h};
+    if (g_tema->cajas == N0_CAJA_GRUPO || g_tema->cajas == N0_CAJA_REDONDA) {
+        hilo_redondo(l, r, 16, !puesta);
+    } else {
+        n0_rect_redondo(l, r, g_tema->cajas == N0_CAJA_CHAPA ? 6 : 0, N0_TINTA);
+        if (puesta) n0_rect_redondo(l, (n0_rect_t){(int16_t)(r.x + 2), (int16_t)(r.y + 2), (int16_t)(w - 4), h - 4}, g_tema->cajas == N0_CAJA_CHAPA ? 4 : 0, N0_PAPEL);
+    }
+    n0_texto_pintar(l, f, (int16_t)(r.x + 13), base_en(f, cy), t, puesta ? N0_TINTA : N0_PAPEL);
+    return w;
+}
+
+// LAS DE UNA PÁGINA, por categorías. La app solo cuelga las que caben: ver apps/tienda.c.
+#define APP_ALTO 96
+#define APP_ICONO 64
+static void lista_apps(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *ln, int16_t y, int16_t fin) {
+    const n0_fuente_t *fn = f_fuerte(m), *fv = f_valor(m);
+    const int16_t x0 = m->margen_x, ancho = (int16_t)(l->ancho - 2 * m->margen_x);
+    const bool grupo = m->cajas == N0_CAJA_GRUPO;
+    int16_t idx = 0;
+    for (int16_t i = ln->hijo; i >= 0; i = v->nodos[i].hermano, idx++) {
+        const n0_nodo_t *f = &v->nodos[i];
+        if (y + APP_ALTO + (f->c ? m->alto_rotulo : 0) > fin + SOMBRA) break;
+        if (f->c) {
+            rotulo(l, fv, x0, y, ancho, f->c, NULL);
+            y = (int16_t)(y + m->alto_rotulo);
+            if (grupo) {
+                int16_t k = 1;
+                for (int16_t j = f->hermano; j >= 0 && !v->nodos[j].c; j = v->nodos[j].hermano) k++;
+                hilo_redondo(l, (n0_rect_t){x0, (int16_t)(y - 5), ancho, (int16_t)(k * APP_ALTO - 4)}, 18, false);
+                while (--k > 0) n0_hlinea(l, (int16_t)(x0 + APP_ICONO + 26), (int16_t)(y - 5 + k * APP_ALTO), (int16_t)(ancho - APP_ICONO - 26), N0_TINTA);
+            }
+        }
+        const n0_rect_t caja = {x0, y, (int16_t)(ancho - SOMBRA), APP_ALTO - HUECO_TARJETAS - SOMBRA};
+        fila(l, caja, false);
+        const int16_t cy = (int16_t)(caja.y + caja.h / 2);
+        insignia(l, (int16_t)(x0 + 12), (int16_t)(cy - APP_ICONO / 2), APP_ICONO, f->d);
+        const int16_t bw = boton_app(l, fv, (int16_t)(caja.x + caja.w - 12), cy, f->marca == N0_MARCA_HECHO, false);
+        const int16_t tx = (int16_t)(x0 + APP_ICONO + 26), tw = (int16_t)(caja.x + caja.w - 22 - bw - tx);
+        char nom[48];
+        rotular(nom, (int)sizeof(nom), f->a);
+        n0_texto_pintar_ancho(l, fn, tx, (int16_t)(cy - 5), nom, tw, N0_TINTA);
+        n0_texto_pintar_ancho(l, fv, tx, (int16_t)(cy + 8 + fv->ascenso), f->b ? f->b : "", tw, N0_TINTA);
+        if (idx == ln->sel) acuse_seleccion(l, m, caja);
+        y = (int16_t)(y + APP_ALTO);
+    }
+}
+
+// Una captura de apps/capturas.c, desplegada mientras se pinta: ver ahí el formato.
+static void captura(n0_lienzo_t *l, const uint8_t *d, int16_t x, int16_t y) {
+    int32_t k = 0;
+    const int32_t total = N0_CAPTURA_ANCHO / 8 * N0_CAPTURA_ALTO;
+    while (k < total) {
+        const uint8_t c = *d++;
+        const bool igual = c & 0x80;
+        for (int n = (c & 0x7F) + 1; n > 0 && k < total; n--, k++) {
+            const uint8_t b = igual ? *d : *d++;
+            for (int q = 0; b && q < 8; q++)
+                if (b & (0x80 >> q))
+                    n0_punto(l, (int16_t)(x + k % (N0_CAPTURA_ANCHO / 8) * 8 + q), (int16_t)(y + k / (N0_CAPTURA_ANCHO / 8)), N0_TINTA);
+        }
+        if (igual) d++;
+    }
+}
+
+static void ficha_app(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0, int16_t alto) {
+    const n0_fuente_t *fn = m->f_titulo ? m->f_titulo : f_fuerte(m), *fv = f_valor(m), *fg = f_fuerte(m);
+    const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x);
+    enum { ICONO = 100, DATOS = 66, HUECO = 14 };
+    int16_t y = (int16_t)(y0 + (alto - (ICONO + DATOS + N0_CAPTURA_ALTO + 3 * HUECO)) / 2);
+    if (y < y0 + 6) y = (int16_t)(y0 + 6);
+    n0_rect_lleno(l, (n0_rect_t){0, y0, l->ancho, alto}, N0_PAPEL);
+
+    // Quién es, y su botón.
+    insignia(l, x0, y, ICONO, n->d);
+    const int16_t tx = (int16_t)(x0 + ICONO + 18), tw = (int16_t)(x0 + w - tx);
+    n0_texto_pintar_ancho(l, fn, tx, (int16_t)(y + fn->ascenso - 2), n->a, tw, N0_TINTA);
+    n0_texto_pintar_ancho(l, fv, tx, (int16_t)(y + fn->alto_linea + 1 + fv->ascenso), n->b ? n->b : "", tw, N0_TINTA);
+    boton_app(l, fv, tx, (int16_t)(y + ICONO - 17), n->marca == N0_MARCA_HECHO, true);
+    y = (int16_t)(y + ICONO + HUECO);
+
+    // Sus datos, en columnas.
+    const n0_nodo_t *nov = n->hijo >= 0 ? &v->nodos[n->hijo] : NULL;
+    int16_t cuantos = 0;
+    for (int16_t i = nov ? nov->hermano : -1; i >= 0; i = v->nodos[i].hermano) cuantos++;
+    separador(l, x0, y, w);
+    for (int16_t i = nov ? nov->hermano : -1, k = 0; i >= 0; i = v->nodos[i].hermano, k++) {
+        const int16_t cw = (int16_t)(w / cuantos), cx = (int16_t)(x0 + k * cw + cw / 2);
+        char et[24];
+        rotular(et, (int)sizeof(et), v->nodos[i].a);
+        n0_texto_pintar(l, fv, (int16_t)(cx - n0_texto_ancho(fv, et) / 2), (int16_t)(y + 8 + fv->ascenso), et, N0_TINTA);
+        const n0_fuente_t *fd = n0_texto_ancho(fg, v->nodos[i].b) <= cw - 18 ? fg : fv;
+        n0_texto_pintar(l, fd, (int16_t)(cx - n0_texto_ancho(fd, v->nodos[i].b) / 2), (int16_t)(y + 8 + fv->alto_linea + 4 + fg->ascenso - 2), v->nodos[i].b, N0_TINTA);
+        if (k) n0_vlinea(l, (int16_t)(x0 + k * cw), (int16_t)(y + 12), DATOS - 24, N0_TINTA);
+    }
+    separador(l, x0, (int16_t)(y + DATOS), w);
+    y = (int16_t)(y + DATOS + HUECO);
+
+    // Una pantalla suya, y al lado lo que hace y lo nuevo.
+    int16_t cx = x0;
+    if (n->sel >= 0) {
+        const n0_rect_t r = {(int16_t)(x0 + 1), y, N0_CAPTURA_ANCHO, N0_CAPTURA_ALTO};
+        captura(l, v->imagenes[n->sel], r.x, r.y);
+        n0_rect_borde(l, (n0_rect_t){(int16_t)(r.x - 1), (int16_t)(r.y - 1), (int16_t)(r.w + 2), (int16_t)(r.h + 2)}, N0_TINTA);
+        n0_rect_borde(l, (n0_rect_t){(int16_t)(r.x - 2), (int16_t)(r.y - 2), (int16_t)(r.w + 4), (int16_t)(r.h + 4)}, N0_TINTA);
+        cx = (int16_t)(x0 + N0_CAPTURA_ANCHO + 18);
+    }
+    const n0_fuente_t *ft = m->f_resumen ? m->f_resumen : fv;
+    const int16_t cw = (int16_t)(x0 + w - cx), fin = (int16_t)(y + N0_CAPTURA_ALTO);
+    // Si con esa letra no cabe todo, con la pequeña.
+    int16_t usado = 0, nuevo_alto = 0;
+    parrafo(NULL, ft, n->c ? n->c : "", cx, 0, cw, 2000, &usado);
+    if (nov) parrafo(NULL, ft, nov->b, cx, 0, cw, 2000, &nuevo_alto);
+    if (usado + nuevo_alto + fv->alto_linea + 34 > fin - y) ft = fv;
+    parrafo(l, ft, n->c ? n->c : "", cx, (int16_t)(y - 4), cw, (int16_t)(fin - y), &usado);
+    y = (int16_t)(y + usado + 14);
+    if (nov && y + fv->alto_linea + 30 < fin) {
+        y = (int16_t)(rotulo(l, fv, cx, y, cw, nov->a, NULL) + 8);
+        parrafo(l, ft, nov->b, cx, y, cw, (int16_t)(fin - y), NULL);
+    }
+}
+
+// Un párrafo centrado a lo ancho. Con `l` nulo solo mide lo que ocupa.
+static int16_t en_el_centro(n0_lienzo_t *l, const n0_fuente_t *f, const char *s, int16_t cx, int16_t y, int16_t w) {
+    const int16_t desde = y, salto = (int16_t)(f->alto_linea + 4);
+    for (uint32_t i = 0; s[i]; y = (int16_t)(y + salto)) {
+        uint32_t fin = i, sig = i;
+        while (s[sig] && s[sig] != '\n') {
+            while (s[sig] && s[sig] != ' ' && s[sig] != '\n') sig++;
+            if (fin > i && n0_texto_ancho_n(f, s + i, (int)(sig - i)) > w) break;
+            fin = sig;
+            while (s[sig] == ' ') sig++;
+        }
+        if (l && fin > i)
+            n0_texto_pintar_n(l, f, (int16_t)(cx - n0_texto_ancho_n(f, s + i, (int)(fin - i)) / 2), (int16_t)(y + f->ascenso), s + i, (int)(fin - i), N0_TINTA);
+        for (i = fin; s[i] == ' ';) i++;
+        if (s[i] == '\n') i++;
+    }
+    return (int16_t)(y - desde);
+}
+
+// UNA TARJETA DE ESTUDIO. La letra es la más grande con la que cabe. Al darle la vuelta el
+// anverso se queda arriba, que es de lo que se está hablando.
+static void tarjeta_estudio(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0, int16_t alto) {
+    const n0_rect_t r = {m->margen_x, (int16_t)(y0 + 10), (int16_t)(l->ancho - 2 * m->margen_x - SOMBRA), (int16_t)(alto - 24)};
+    const int16_t cx = (int16_t)(r.x + r.w / 2), w = (int16_t)(r.w - 48), pie = 44;
+    const n0_fuente_t *F[] = {m->f_titulo, n0_letra(3), n0_letra(2), n0_letra(1), n0_letra(0), f_valor(m)};
+    enum { N = sizeof(F) / sizeof(F[0]) };
+    const char *a = n->a ? n->a : "";
+    tarjeta(l, r, false);
+    n0_texto_pintar(l, f_valor(m), (int16_t)(cx - n0_texto_ancho(f_valor(m), n->c ? n->c : "") / 2),
+                    base_en(f_valor(m), (int16_t)(r.y + r.h - pie / 2)), n->c ? n->c : "", N0_TINTA);
+    if (!n->b) {
+        const int16_t h = (int16_t)(r.h - pie - 32);
+        int k = 0;
+        while (k < N - 1 && (!F[k] || en_el_centro(NULL, F[k], a, cx, 0, w) > h)) k++;
+        en_el_centro(l, F[k], a, cx, (int16_t)(r.y + 16 + (h - en_el_centro(NULL, F[k], a, cx, 0, w)) / 2), w);
+        return;
+    }
+    int kb = 1, ka = 2;
+    int16_t ha, hb;
+    for (;;) {
+        ha = en_el_centro(NULL, F[ka], a, cx, 0, w);
+        hb = en_el_centro(NULL, F[kb], n->b, cx, 0, w);
+        if (ha + hb + pie + 80 <= r.h || (ka == N - 1 && kb == N - 1)) break;
+        if (ka < N - 1 && (ka <= kb || kb == N - 1)) ka++;
+        else kb++;
+    }
+    en_el_centro(l, F[ka], a, cx, (int16_t)(r.y + 20), w);
+    const int16_t yr = (int16_t)(r.y + 20 + ha + 14);
+    separador(l, (int16_t)(r.x + 24), yr, w);
+    const int16_t libre = (int16_t)(r.y + r.h - pie - yr);
+    en_el_centro(l, F[kb], n->b, cx, (int16_t)(yr + (libre - hb) / 2), w);
+}
+
+// Una página de una nota. El título, en la primera.
+static int16_t cabeza_texto(n0_lienzo_t *l, const n0_maqueta_t *m, const char *titulo, int16_t y, int16_t ancho) {
+    if (!titulo || !titulo[0]) return 0;
+    const n0_fuente_t *f = &n0_fuente_titular;  // la misma en todos: la página se mide con la de fábrica
+    int16_t h = 0;
+    parrafo(l, f, titulo, m->margen_x, (int16_t)(y + 4), ancho, (int16_t)(3 * (f->alto_linea + 4)), &h);
+    if (l) separador(l, m->margen_x, (int16_t)(y + 4 + h + 8), ancho);
+    return (int16_t)(h + 28);
+}
+
+uint32_t n0_texto_pagina(const n0_maqueta_t *m, int16_t ancho_lienzo, int16_t alto_lienzo, const char *titulo, const char *txt) {
+    int16_t w, h;
+    n0_caja_cuerpo(m, ancho_lienzo, alto_lienzo, &w, &h);
+    const int16_t ancho = (int16_t)(ancho_lienzo - 2 * m->margen_x);
+    return parrafo(NULL, n0_letra(N0_LETRA_DEFECTO), txt, m->margen_x, 0, ancho, (int16_t)(h - cabeza_texto(NULL, m, titulo, 0, ancho)), NULL);
+}
+
 static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m);
 
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) {
@@ -3686,7 +3916,7 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
     bool leer = false, tiene_lista = false;
     for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
         uint8_t t = v->nodos[i].tipo;
-        if (t == N0_NODO_TEXTO || t == N0_NODO_PREGUNTA || t == N0_NODO_CALENDARIO) leer = true;
+        if (t == N0_NODO_TEXTO || t == N0_NODO_PREGUNTA || t == N0_NODO_CALENDARIO || t == N0_NODO_FICHA) leer = true;
         // La trama se come las horas del margen, que van sobre el fondo.
         if (m->fondo >= N0_FONDO_ESCRITORIO && (t == N0_NODO_HORARIO || t == N0_NODO_SEMANA)) leer = true;
         if (t == N0_NODO_LISTA) tiene_lista = true;
@@ -3705,15 +3935,13 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
     }
 
     int16_t pagina = 0, paginas = 0;
-    bool leyendo = false;
     for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
         if (v->nodos[i].tipo == N0_NODO_LISTA || v->nodos[i].tipo == N0_NODO_TEXTO) {
             pagina = v->nodos[i].pagina;
             paginas = v->nodos[i].paginas;
-            leyendo = v->nodos[i].tipo == N0_NODO_TEXTO;
             break;
         }
-        if (v->nodos[i].tipo == N0_NODO_HORARIO || v->nodos[i].tipo == N0_NODO_SEMANA) {
+        if (v->nodos[i].tipo == N0_NODO_HORARIO || v->nodos[i].tipo == N0_NODO_SEMANA || v->nodos[i].tipo == N0_NODO_FICHA) {
             pagina = v->nodos[i].pagina;
             paginas = v->nodos[i].paginas;
         }
@@ -3803,9 +4031,16 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
             case N0_NODO_BATERIA:
                 bateria(l, v, m, n, y_cuerpo, alto_cuerpo);
                 break;
-            case N0_NODO_TEXTO:
-                parrafo(l, m->f_cuerpo, n->a, m->margen_x, y_cuerpo,
-                        (int16_t)(l->ancho - 2 * m->margen_x), alto_cuerpo, NULL);
+            case N0_NODO_TEXTO: {
+                const int16_t ancho = (int16_t)(l->ancho - 2 * m->margen_x), h = cabeza_texto(l, m, n->b, y_cuerpo, ancho);
+                parrafo(l, n0_letra(N0_LETRA_DEFECTO), n->a, m->margen_x, (int16_t)(y_cuerpo + h), ancho, (int16_t)(alto_cuerpo - h), NULL);
+                break;
+            }
+            case N0_NODO_FICHA:
+                ficha_app(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            case N0_NODO_TARJETA:
+                tarjeta_estudio(l, m, n, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_ENTRADA:
                 entrada(l, m, n, y_entrada);
@@ -3832,6 +4067,6 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
                             NULL, tiene_lista);
         }
     }
-    barra_acciones(l, v, m, barra, y_barra, pagina, paginas, leyendo);
+    barra_acciones(l, v, m, barra, y_barra, pagina, paginas, false);
     return N0_VISTA_OK;
 }

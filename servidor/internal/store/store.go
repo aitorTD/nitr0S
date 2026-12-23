@@ -11,6 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
+	"github.com/aitorTD/nitr0S/servidor/internal/notas"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 )
 
@@ -309,6 +310,10 @@ func (d *DB) PutConflicts(cs []merge.Conflict) error {
 	defer tx.Rollback()
 	now := time.Now().Unix()
 	for _, c := range cs {
+		// La fecha de una nota choca siempre que choca su texto, y no hay nada que elegir.
+		if c.Loser.EntityType == notas.Tipo && c.FieldID == notas.CampoTocada {
+			continue
+		}
 		if _, err := tx.Exec(`INSERT INTO conflicts (entity_creator,entity_seq,field_id,
 			reason,loser_author,loser_kind,loser_value,winner_value,created_at)
 			SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE NOT EXISTS (SELECT 1 FROM conflicts

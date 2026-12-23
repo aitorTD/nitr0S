@@ -191,6 +191,10 @@ void n0_frase(char *dst, int cap, const char *src);
 #define N0_TITULAR_ALTO 160
 int16_t n0_titulares_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
 
+// Hasta qué byte de `txt` llega la página de un nodo TEXTO. Con `titulo` es la primera.
+uint32_t n0_texto_pagina(const n0_maqueta_t *m, int16_t ancho_lienzo, int16_t alto_lienzo, const char *titulo,
+                         const char *txt);
+
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
 
 // LA ANIMACIÓN DEL FINAL DEL POMODORO, cuadro a cuadro. Aquí un refresco tarda seis

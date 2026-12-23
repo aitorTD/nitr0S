@@ -63,7 +63,7 @@ int almacen_sync_forzados(void) { return g_sync_forzados; }
 
 static n0_err_t lista_abrir(n0_ctx_t *c, uint32_t ds, void **it) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
-    if (ds != 1001u && ds != 1002u && ds != 1003u && ds != 1004u)
+    if (ds != 1001u && ds != 1002u && ds != 1003u && ds != 1004u && ds != 1006u)
         return N0_ERR_NO_ENCONTRADO;
     g_ds_abierto = ds;
     g_cursor = 0;
@@ -403,6 +403,16 @@ static const char BANCO_FALSO[] =
     "\"Respuesta operante\",\"Respuesta de orientación\"],\"correcta\":1}"
     "]}";
 
+// Un mazo de tarjetas: una sola opción, el reverso.
+static const char MAZO_FALSO[] =
+    "{\"bank_id\":\"mazo\",\"nombre\":\"Mazo de muestra\",\"preguntas\":["
+    "{\"question_id\":101,\"enunciado\":\"to get along with\",\"opciones\":[\"llevarse bien con\"],\"correcta\":0},"
+    "{\"question_id\":102,\"enunciado\":\"¿Qué dice la ley de Yerkes-Dodson sobre la activación y el rendimiento?\","
+    "\"opciones\":[\"Que el rendimiento mejora con la activación hasta un punto, y a partir de ahí empeora.\\nEn las tareas "
+    "difíciles ese punto llega antes; en las fáciles, más tarde.\"],\"correcta\":0},"
+    "{\"question_id\":103,\"enunciado\":\"deadline\",\"opciones\":[\"fecha límite\"],\"correcta\":0}"
+    "]}";
+
 // Una edición de noticias de mentira, compuesta como la compone el servidor
 // (servidor/internal/noticias, Componer). Los titulares son de tres largos distintos,
 // que es lo que hay que mirar en la lista.
@@ -451,6 +461,11 @@ static n0_err_t banco_bytes(n0_ctx_t *c, const char *hash64, const char **datos,
     if (!hash64 || !hash64[0] || !datos || !n) return N0_ERR_ARG;
     if (hash64[0] == '5') {  // el hash que el guion le pone a la edición
         *datos = edicion_falsa(n);
+        return N0_OK;
+    }
+    if (hash64[0] == '6' || hash64[0] == '7') {
+        *datos = MAZO_FALSO;
+        *n = sizeof(MAZO_FALSO) - 1;
         return N0_OK;
     }
     *datos = BANCO_FALSO;

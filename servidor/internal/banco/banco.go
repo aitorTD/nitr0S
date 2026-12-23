@@ -25,7 +25,11 @@ const (
 	MaxOpcion    = 256
 	MaxOpciones  = 10
 	MinOpciones  = 2
-	MaxValor     = 4096
+	// Los de las tarjetas, en bytes: los cumplen los búferes de n0_banco_pregunta_t, menos el
+	// cero final (firmware/nucleo/banco.h).
+	MaxAnverso = 319
+	MaxReverso = 767
+	MaxValor   = 4096
 	// Lo que le cabe al aparato de una vez: CONTENIDO_MAX en
 	// firmware/esp32/nitr0s/main/contenido.h. Uno más grande se publicaba y no se
 	// bajaba nunca.
@@ -52,6 +56,16 @@ type Banco struct {
 // Validar devuelve TODOS los problemas, no solo el primero: corregir un banco
 // de cien preguntas de error en error es inaceptable.
 func Validar(crudo []byte, yaUsados map[uint64]bool) (*Banco, []string) {
+	return validar(crudo, yaUsados, false)
+}
+
+// ValidarMazo es lo mismo para un mazo de tarjetas. Es el mismo documento con una sola opción
+// por pregunta: el enunciado es el anverso y la opción, el reverso.
+func ValidarMazo(crudo []byte, yaUsados map[uint64]bool) (*Banco, []string) {
+	return validar(crudo, yaUsados, true)
+}
+
+func validar(crudo []byte, yaUsados map[uint64]bool, mazo bool) (*Banco, []string) {
 	if len(crudo) > MaxBytes {
 		return nil, []string{fmt.Sprintf("el banco ocupa %d bytes y al aparato le caben %d; pártelo en varios, cada uno con su bank_id",
 			len(crudo), MaxBytes)}
@@ -74,12 +88,19 @@ func Validar(crudo []byte, yaUsados map[uint64]bool) (*Banco, []string) {
 		errs = append(errs, "nombre no es UTF-8 válido")
 	}
 	if len(b.Preguntas) == 0 {
-		errs = append(errs, "el banco no tiene ninguna pregunta")
+		if mazo {
+			errs = append(errs, "el mazo no tiene ninguna tarjeta")
+		} else {
+			errs = append(errs, "el banco no tiene ninguna pregunta")
+		}
 	}
 
 	vistos := map[uint64]bool{}
 	for i, p := range b.Preguntas {
 		donde := fmt.Sprintf("pregunta %d", i+1)
+		if mazo {
+			donde = fmt.Sprintf("tarjeta %d", i+1)
+		}
 
 		switch {
 		case p.QuestionID == 0:
@@ -109,6 +130,10 @@ func Validar(crudo []byte, yaUsados map[uint64]bool) (*Banco, []string) {
 		}
 		if !utf8.ValidString(p.Enunciado) {
 			errs = append(errs, donde+": enunciado no es UTF-8 válido")
+		}
+		if mazo {
+			errs = append(errs, deTarjeta(donde, p)...)
+			continue
 		}
 		if len(p.Opciones) < MinOpciones {
 			errs = append(errs, fmt.Sprintf("%s: hacen falta al menos %d opciones", donde, MinOpciones))
@@ -144,6 +169,25 @@ func Validar(crudo []byte, yaUsados map[uint64]bool) (*Banco, []string) {
 		return nil, errs
 	}
 	return &b, nil
+}
+
+// deTarjeta mira lo que una tarjeta tiene distinto: el reverso.
+func deTarjeta(donde string, p Pregunta) (errs []string) {
+	if n := len(p.Enunciado); n > MaxAnverso {
+		errs = append(errs, fmt.Sprintf("%s: el anverso ocupa %d bytes y en el aparato caben %d", donde, n, MaxAnverso))
+	}
+	switch {
+	case len(p.Opciones) != 1:
+		return append(errs, donde+": una tarjeta lleva una sola opción, que es el reverso")
+	case p.Opciones[0] == "":
+		errs = append(errs, donde+": el reverso está vacío")
+	case len(p.Opciones[0]) > MaxReverso:
+		errs = append(errs, fmt.Sprintf("%s: el reverso ocupa %d bytes y en el aparato caben %d", donde, len(p.Opciones[0]), MaxReverso))
+	}
+	if p.Correcta != nil && *p.Correcta != 0 {
+		errs = append(errs, donde+": en una tarjeta, correcta es 0 o no se pone")
+	}
+	return errs
 }
 
 // opciones concuerda el número con el sustantivo. "hay 1 opciones" es

@@ -116,16 +116,29 @@ func (c *Consola) buscarTodo(w http.ResponseWriter, r *http.Request) {
 		}
 		pon("Noticias", hs)
 	}
-	var hs []hallazgo
+	var ns []hallazgo
+	for _, n := range notasDe(set, 0) {
+		if esta(n.Texto) {
+			ns = append(ns, hallazgo{n.Titulo, n.Resto, "/notas?mira=" + n.Clave})
+		}
+	}
+	pon("Notas", ns)
+	var hs, ts []hallazgo
 	for _, p := range c.publicados() {
 		b, _ := c.leerBanco(p.Hash)
 		for _, x := range b.Preguntas {
 			if esta(append([]string{x.Enunciado, p.Nombre}, x.Opciones...)...) {
-				hs = append(hs, hallazgo{x.Enunciado, p.Nombre, rutaPregunta(p.Hash, x.QuestionID)})
+				h := hallazgo{x.Enunciado, p.Nombre, rutaPregunta(p.Hash, x.QuestionID)}
+				if p.Mazo {
+					ts = append(ts, h)
+				} else {
+					hs = append(hs, h)
+				}
 			}
 		}
 	}
 	pon("Preguntas", hs)
+	pon("Tarjetas", ts)
 
 	datos["Grupos"], datos["Total"] = grupos, total
 	c.render(w, r, "buscar.html", datos)

@@ -7,7 +7,9 @@
 //
 //   Test         Compra     Tareas     Noticias
 //   Horario      Clima      Ajustes    Pomodoro
-//   Libros       Calendario
+//   Libros       Calendario App Store
+//
+// Tarjetas y Notas no salen hasta que se obtienen en la App Store: ver n0_ficha_t.
 //
 // Una app nueva es su fichero y su línea de aquí: ni la pantalla de inicio, ni el icono, ni
 // el orden se tocan.
@@ -21,6 +23,9 @@ extern const n0_app_t n0_app_estado;
 extern const n0_app_t n0_app_pomodoro;
 extern const n0_app_t n0_app_libros;
 extern const n0_app_t n0_app_calendario;
+extern const n0_app_t n0_app_tienda;
+extern const n0_app_t n0_app_tarjetas;
+extern const n0_app_t n0_app_notas;
 
 // Las arenas. El tamaño va junto a la app a propósito: así se ve de un vistazo qué cuesta
 // cada una.
@@ -32,6 +37,7 @@ static char arena_listas[ARENA_APP];
 static char arena_tareas[ARENA_APP];
 static char arena_estado[ARENA_APP];
 static char arena_calendario[ARENA_CALENDARIO];
+static char arena_tienda[N0_ARENA_TIENDA];
 // Libros necesita más que las demás: tres portadas de 128×176 son 8,3 KB, las
 // fichas de los libros 3,6 y el trozo de texto otros 3. Es la app más cara del
 // aparato y se ve aquí, que es donde hay que verlo.
@@ -44,10 +50,11 @@ static char arena_calendario[ARENA_CALENDARIO];
 // Ocho días de veinticuatro bloques, con sus nombres enteros.
 #define ARENA_HORARIO 26624
 
-// Estas juntas son 53 KB. En el aparato las pone la plataforma en la PSRAM: en la
+// Estas juntas son 70 KB. En el aparato las pone la plataforma en la PSRAM: en la
 // RAM interna le quitan sitio a la radio y al TLS, y con la segunda ya ni enlazaba.
 #ifdef N0_ARENAS_DE_FUERA
-static char *arena_libros, *arena_noticias, *arena_clima, *arena_pomodoro, *arena_horario;
+static char *arena_libros, *arena_noticias, *arena_clima, *arena_pomodoro, *arena_horario, *arena_tarjetas,
+    *arena_notas;
 void n0_apps_arenas(void *(*pedir)(size_t)) {
     // Si no hay sitio la app no se carga, y el lanzador lo dice.
     arena_libros = pedir(ARENA_LIBROS);
@@ -55,10 +62,13 @@ void n0_apps_arenas(void *(*pedir)(size_t)) {
     arena_clima = pedir(ARENA_CLIMA);
     arena_pomodoro = pedir(ARENA_POMODORO);
     arena_horario = pedir(ARENA_HORARIO);
+    arena_tarjetas = pedir(N0_ARENA_TARJETAS);
+    arena_notas = pedir(N0_ARENA_NOTAS);
 }
 #else
 static char arena_libros[ARENA_LIBROS], arena_noticias[ARENA_NOTICIAS], arena_clima[ARENA_CLIMA],
-    arena_pomodoro[ARENA_POMODORO], arena_horario[ARENA_HORARIO];
+    arena_pomodoro[ARENA_POMODORO], arena_horario[ARENA_HORARIO], arena_tarjetas[N0_ARENA_TARJETAS],
+    arena_notas[N0_ARENA_NOTAS];
 #endif
 
 typedef struct {
@@ -84,11 +94,15 @@ static entrada_t tabla(int i) {
         // pantalla de inicio, y mover una app de sitio le cambia el botón a
         // quien ya se lo sabe.
         case 8: return (entrada_t){&n0_app_libros, arena_libros, ARENA_LIBROS};
-        default: return (entrada_t){&n0_app_calendario, arena_calendario, ARENA_CALENDARIO};
+        case 9: return (entrada_t){&n0_app_calendario, arena_calendario, ARENA_CALENDARIO};
+        case 10: return (entrada_t){&n0_app_tienda, arena_tienda, N0_ARENA_TIENDA};
+        case 11: return (entrada_t){&n0_app_tarjetas, arena_tarjetas, N0_ARENA_TARJETAS};
+        default: return (entrada_t){&n0_app_notas, arena_notas, N0_ARENA_NOTAS};
     }
 }
 
-#define N_APPS 10
+#define N_APPS 13
+_Static_assert(N_APPS <= N0_MAX_APPS, "no caben en el lanzador");
 
 int n0_apps_n(void) { return N_APPS; }
 const n0_app_t *n0_apps_app(int i) { return tabla(i).app; }
@@ -103,6 +117,42 @@ int n0_registrar_apps(n0_lanzador_t *l) {
     return cargadas;
 }
 
+static uint32_t cambiadas_de(n0_ctx_t *c) { return c->sv->gusto ? (uint32_t)c->sv->gusto(c, N0_GUSTO_APPS, -1) : 0; }
+
+int n0_inicio_leer(n0_ctx_t *c, uint8_t orden[N0_MAX_APPS]) {
+    uint8_t todas[N0_MAX_APPS];
+    const uint32_t cambiadas = cambiadas_de(c);
+    n0_orden_leer(n0_orden_gusto(c), N_APPS, todas);
+    int n = 0, van = 0;
+    for (int vuelta = 1; vuelta >= 0; vuelta--) {
+        for (int k = 0; k < N_APPS; k++)
+            if (n0_app_puesta(tabla(todas[k]).app, todas[k], cambiadas) == (vuelta == 1)) orden[van++] = todas[k];
+        if (vuelta) n = van;
+    }
+    return n;
+}
+
+void n0_inicio_escribir(n0_ctx_t *c, const uint8_t orden[N0_MAX_APPS]) {
+    n0_orden_gusto_poner(c, n0_orden_escribir(orden, N_APPS));
+}
+
+bool n0_inicio_tiene(n0_ctx_t *c, int i) {
+    return n0_app_puesta(tabla(i).app, i, cambiadas_de(c));
+}
+
+void n0_inicio_poner(n0_ctx_t *c, int i, bool puesta) {
+    if (!c->sv->gusto || !n0_app_quitable(tabla(i).app) || n0_inicio_tiene(c, i) == puesta) return;
+    uint8_t orden[N0_MAX_APPS];
+    const int n = n0_inicio_leer(c, orden);
+    c->sv->gusto(c, N0_GUSTO_APPS, (int)(cambiadas_de(c) ^ 1u << i));
+    if (!puesta) return;
+    int k = n;
+    while (orden[k] != i) k++;
+    for (; k > n; k--) orden[k] = orden[k - 1];
+    orden[n] = (uint8_t)i;
+    n0_inicio_escribir(c, orden);
+}
+
 // Cuántas filas caben se lo dice el shell a la app, y no todas las apps tienen
 // una lista que paginar. Esa pregunta estaba escrita tres veces —en el móvil y
 // en los dos simuladores— y las tres nombraban a mano a UNA app: el día que
@@ -112,10 +162,13 @@ void n0_listas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tareas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_estado_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tests_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_tarjetas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_notas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_notas_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 void n0_libros_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 void n0_noticias_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 
-// Libros y Noticias no quieren un número de filas: quieren el RECTÁNGULO, porque
+// Libros, Noticias y Notas no quieren un número de filas: quieren el RECTÁNGULO, porque
 // lo que paginan es texto corrido y la cuenta depende del ancho y de la fuente.
 // Pedirlo aparte es más honrado que colarlo en «filas por página», que es otra
 // cosa.
@@ -124,6 +177,7 @@ void n0_apps_fijar_caja(n0_lanzador_t *l, const n0_maqueta_t *m, int16_t ancho, 
     if (a < 0) return;
     if (l->apps[a].app == &n0_app_libros) n0_libros_fijar_caja(&l->ctx[a], m, ancho, alto);
     if (l->apps[a].app == &n0_app_noticias) n0_noticias_fijar_caja(&l->ctx[a], m, ancho, alto);
+    if (l->apps[a].app == &n0_app_notas) n0_notas_fijar_caja(&l->ctx[a], m, ancho, alto);
 }
 
 void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
@@ -138,6 +192,10 @@ void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
         n0_estado_fijar_fpp(&l->ctx[a], fpp);
     else if (app == &n0_app_tests)
         n0_tests_fijar_fpp(&l->ctx[a], fpp);
+    else if (app == &n0_app_tarjetas)
+        n0_tarjetas_fijar_fpp(&l->ctx[a], fpp);
+    else if (app == &n0_app_notas)
+        n0_notas_fijar_fpp(&l->ctx[a], fpp);
 }
 
 // --- Mover la selección, igual en las tres listas ----------------------------

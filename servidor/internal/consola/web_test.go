@@ -172,7 +172,7 @@ func TestCorregirUnBancoPregunta(t *testing.T) {
 	f.post("/bancos/pregunta", mas(url.Values{"id": {fmt.Sprint(b.Preguntas[1].QuestionID)}, "quitar": {"1"}}))
 	hash, _ = vigente()
 	_, h = f.post("/bancos/pregunta", mas(url.Values{"id": {fmt.Sprint(uno)}, "quitar": {"1"}}))
-	debe(t, h, "Es la única pregunta")
+	debe(t, h, "Es la única que queda")
 	_, h = f.post("/bancos/nombre", url.Values{"hash": {hash}, "nombre": {"Redes 2"}, "categoria": {"psicologia"}})
 	debe(t, h, "<h1>Redes 2</h1>", "Test Psicología")
 	f.post("/bancos/nuevo", url.Values{"nombre": {"Otro"}, "categoria": {"tai"}, "enunciado": {"¿?"}, "opcion": {"a", "b"}, "correcta": {"0"}})

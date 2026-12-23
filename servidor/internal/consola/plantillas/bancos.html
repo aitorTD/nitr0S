@@ -1,6 +1,6 @@
 {{template "cabeza" .}}
 {{$d := .}}
-<div class="titulo"><div><h1>Bancos de preguntas</h1><p>{{if .Publicados}}{{cuenta (len .Publicados) "banco" "bancos"}} en el aparato. Entra en uno para ver y corregir sus preguntas.{{else}}Los que haya aquí salen en la app Test del aparato.{{end}}</p></div></div>
+<div class="titulo"><div><h1>Bancos</h1><p>{{if .Publicados}}{{cuenta (len .Publicados) "banco" "bancos"}} en el aparato. Entra en uno para ver y corregir lo que lleva.{{else}}Las preguntas salen en la app Test del aparato, y los mazos en la app Tarjetas.{{end}}</p></div></div>
 {{if .Errores}}
 <div class="problemas" role="alert">
   No se ha publicado. Hay que corregir:
@@ -24,7 +24,7 @@
   <div class="dentro">
     <form method="post" action="/bancos">
       <div class="campo">
-        <label for="categoria">En qué test sale</label>
+        <label for="categoria">Dónde sale</label>
         <select id="categoria" name="categoria" required>
           <option value="">Elige</option>
           {{range .Categorias}}<option value="{{.Clave}}"{{if eq .Clave $d.Categoria}} selected{{end}}>{{.Rotulo}}</option>{{end}}
@@ -58,23 +58,34 @@
 }</pre>
       <p class="nota"><code>correcta</code> cuenta desde 0. El <code>question_id</code> no se reutiliza
         nunca, ni al borrar la pregunta: tu progreso va atado a él.</p>
+      <p class="nota">Un mazo de tarjetas es lo mismo con una sola opción, que es el reverso.</p>
     </details>
   </div>
 </details>
 </div>
 
+<div class="pila">
+<section class="marco" id="mazo"{{if .Varias}} data-borrador{{end}}>
+  <header><h2>Crear un mazo de tarjetas</h2></header>
+  <form class="dentro" method="post" action="/bancos/mazo">
+    <div class="campo"><label for="nmazo">Nombre</label><input id="nmazo" name="nombre" required autocomplete="off" placeholder="Capitales de Europa" value="{{.Nombre}}"></div>
+    {{template "campo-varias" (con "K" "mazo" "Texto" .Varias)}}
+    <button class="fuerte" type="submit">Crear</button>
+  </form>
+</section>
 <section class="marco" id="nuevo">
-  <header><h2>Crear un banco</h2></header>
+  <header><h2>Crear un banco de test</h2></header>
   <form class="dentro" method="post" action="/bancos/nuevo">
     <div class="campo"><label for="nombre">Nombre</label><input id="nombre" name="nombre" required autocomplete="off" placeholder="Farmacología, tema 3"></div>
     <div class="campo"><label for="cat">En qué test sale</label>
       <select id="cat" name="categoria" required><option value="">Elige</option>
-        {{range .Categorias}}<option value="{{.Clave}}">{{.Rotulo}}</option>{{end}}</select></div>
+        {{range .DeTest}}<option value="{{.Clave}}">{{.Rotulo}}</option>{{end}}</select></div>
     <p class="nota">Empieza con una pregunta. Las demás se añaden al entrar en él.</p>
     {{template "campos-pregunta" (con "K" "n" "D" .)}}
     <button class="fuerte" type="submit">Crear</button>
   </form>
 </section>
+</div>
 </div>
 {{template "guion-pregunta" .}}
 <script>

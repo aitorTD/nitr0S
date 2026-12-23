@@ -215,6 +215,8 @@ func contenido(db *store.DB) (map[uint32]string, map[uint64]pregunta, error) {
 			t := pregunta{enunciado: q.Enunciado}
 			if q.Correcta != nil && *q.Correcta >= 0 && *q.Correcta < len(q.Opciones) {
 				t.correcta = q.Opciones[*q.Correcta]
+			} else if len(q.Opciones) == 1 {
+				t.correcta = q.Opciones[0] // el reverso de una tarjeta
 			}
 			preguntas[q.QuestionID] = t
 		}

@@ -19,7 +19,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/banco.c nucleo/edicion.c nucleo/clima.c nucleo/horario.c nucleo/repetir.c nucleo/calendario.c nucleo/trozos.c nucleo/pomodoro.c \
            nucleo/fuente_contador.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/noticias.c apps/clima.c apps/pomodoro.c apps/estado.c \
-           apps/horario.c apps/calendario.c apps/libros.c apps/registro.c apps/completar.c
+           apps/horario.c apps/calendario.c apps/libros.c apps/estudio.c apps/tarjetas.c apps/notas.c apps/tienda.c apps/capturas.c apps/registro.c apps/completar.c
 SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c

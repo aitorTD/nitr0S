@@ -174,6 +174,7 @@ n0_err_t n0_abrir(n0_lanzador_t *l, const char *app_id, bool frio) {
     if (l->n_pila >= N0_MAX_PILA) return N0_ERR_ESTADO;
 
     l->pila[l->n_pila++] = i;
+    l->error_pendiente = false;
     const n0_app_t *a = l->apps[i].app;
     if (!a->al_arrancar) return N0_OK;
 
@@ -186,17 +187,17 @@ n0_err_t n0_abrir(n0_lanzador_t *l, const char *app_id, bool frio) {
     return N0_OK;
 }
 
-void n0_orden_leer(uint32_t v, int n, uint8_t out[N0_MAX_APPS]) {
+void n0_orden_leer(uint64_t v, int n, uint8_t out[N0_MAX_APPS]) {
     for (int i = 0; i < n; i++) {
-        const int sitio = i - (int)(v % (uint32_t)(i + 1));
-        v /= (uint32_t)(i + 1);
+        const int sitio = i - (int)(v % (uint64_t)(i + 1));
+        v /= (uint64_t)(i + 1);
         for (int k = i; k > sitio; k--) out[k] = out[k - 1];
         out[sitio] = (uint8_t)i;
     }
 }
 
-uint32_t n0_orden_escribir(const uint8_t *orden, int n) {
-    uint32_t v = 0, peso = 1;
+uint64_t n0_orden_escribir(const uint8_t *orden, int n) {
+    uint64_t v = 0, peso = 1;
     for (int i = 0; i < n; i++) {
         uint32_t detras = 0;
         bool visto = false;
@@ -205,25 +206,41 @@ uint32_t n0_orden_escribir(const uint8_t *orden, int n) {
             else if (visto && orden[k] < i) detras++;
         }
         v += detras * peso;
-        peso *= (uint32_t)(i + 1);
+        peso *= (uint64_t)(i + 1);
     }
     return v;
 }
 
-bool n0_app_ocultable(const n0_app_t *a) { return strcmp(a->id, "estado") != 0; }
+#define DOCE_FACTORIAL 479001600u
+uint64_t n0_orden_gusto(n0_ctx_t *c) {
+    if (!c->sv || !c->sv->gusto) return 0;
+    const int a = c->sv->gusto(c, N0_GUSTO_ORDEN, -1), b = c->sv->gusto(c, N0_GUSTO_ORDEN2, -1);
+    return (a > 0 ? (uint32_t)a % DOCE_FACTORIAL : 0) + (uint64_t)(b > 0 ? b : 0) * DOCE_FACTORIAL;
+}
+
+void n0_orden_gusto_poner(n0_ctx_t *c, uint64_t v) {
+    c->sv->gusto(c, N0_GUSTO_ORDEN, (int)(v % DOCE_FACTORIAL));
+    c->sv->gusto(c, N0_GUSTO_ORDEN2, (int)(v / DOCE_FACTORIAL));
+}
+
+bool n0_app_quitable(const n0_app_t *a) { return a->ficha != NULL; }
+
+bool n0_app_puesta(const n0_app_t *a, int i, uint32_t cambiadas) {
+    return !n0_app_quitable(a) || a->ficha->a_demanda == (cambiadas >> i & 1u);
+}
 
 static uint32_t gusto(n0_lanzador_t *l, n0_gusto_t cual, uint32_t si_no);
 
 // Las apps que salen en el inicio, en su orden: cuántas son, y su número en `out`. Una en
 // cuarentena sigue en la lista, pero se muestra como no disponible: esconderla haría que el
-// autor no supiera por qué le falta algo. Las que ha escondido él, sí faltan.
+// autor no supiera por qué le falta algo. Las que ha quitado él, sí faltan.
 static int inicio_apps(n0_lanzador_t *l, uint8_t out[N0_MAX_APPS]) {
     uint8_t orden[N0_MAX_APPS];
-    const uint32_t ocultas = gusto(l, N0_GUSTO_OCULTAS, 0);
+    const uint32_t cambiadas = gusto(l, N0_GUSTO_APPS, 0);
     int n = 0;
-    n0_orden_leer(gusto(l, N0_GUSTO_ORDEN, 0), l->n_apps, orden);
+    n0_orden_leer(n0_orden_gusto(&l->propio), l->n_apps, orden);
     for (int k = 0; k < l->n_apps; k++)
-        if (!(ocultas >> orden[k] & 1u) || !n0_app_ocultable(l->apps[orden[k]].app)) out[n++] = orden[k];
+        if (n0_app_puesta(l->apps[orden[k]].app, orden[k], cambiadas)) out[n++] = orden[k];
     return n;
 }
 
@@ -324,6 +341,10 @@ n0_err_t n0_evento(n0_lanzador_t *l, const n0_evento_t *ev) {
 
     int i = n0_activa(l);
     if (i < 0) return evento_inicio(l, ev);
+    if (l->error_pendiente && ev->tipo == N0_EV_ACCION) {  // el de la que estaba encima
+        l->error_pendiente = false;
+        return N0_OK;
+    }
     const n0_app_t *a = l->apps[i].app;
 
     // ATRÁS lo maneja el shell, antes que la app: «siempre hay vuelta atrás»
@@ -354,7 +375,9 @@ n0_err_t n0_evento(n0_lanzador_t *l, const n0_evento_t *ev) {
         anotar_fallo(l, i, e, ev->tipo == N0_EV_DATOS_CAMBIADOS ? "al_cambiar_datos" : "al_evento");
         return e;
     }
-    return N0_OK;
+    const char *otra = l->ctx[i].abrir;
+    l->ctx[i].abrir = NULL;
+    return otra ? n0_abrir(l, otra, true) : N0_OK;
 }
 
 n0_err_t n0_cerrar(n0_lanzador_t *l) {
@@ -699,7 +722,7 @@ void n0_pintar(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m) {
     n0_vista_t *v = &g_ultima;
     int i = n0_activa(l);
 
-    if (i >= 0) {
+    if (i >= 0 && !l->error_pendiente) {
         n0_vista_init(v);
         uint64_t t0 = ahora(l);
         n0_err_t e = medido(l, i, 5, N0_PRESUP_PINTAR_US, l->apps[i].app->pintar(&l->ctx[i], v), t0);

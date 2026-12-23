@@ -35,13 +35,37 @@ const (
 	CampoBankID    uint16 = 4 // cuatro bytes, orden de red
 )
 
-// Categoria es una de las puertas de la app Test. La clave viaja al aparato y no se
-// traduce; el rótulo es lo que se lee.
+// Categoria es dónde sale un banco: una de las puertas de la app Test, o la app Tarjetas.
+// La clave viaja al aparato y no se traduce; el rótulo es lo que se lee.
 type Categoria struct{ Clave, Rotulo string }
 
 var Categorias = []Categoria{
 	{"tai", "Test TAI"},
 	{"psicologia", "Test Psicología"},
+	{Tarjetas, "Tarjetas"},
+}
+
+// Tarjetas es la de los mazos: bancos con una sola opción por pregunta. Un banco de test no
+// vale de mazo ni al revés, así que no se pasa de uno a otro.
+const Tarjetas = "tarjetas"
+
+// DeTest son las puertas de la app Test.
+func DeTest() []Categoria {
+	var out []Categoria
+	for _, k := range Categorias {
+		if k.Clave != Tarjetas {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// Validar mira un banco según dónde vaya a salir.
+func Validar(crudo []byte, categoria string) (*banco.Banco, []string) {
+	if categoria == Tarjetas {
+		return banco.ValidarMazo(crudo, nil)
+	}
+	return banco.Validar(crudo, nil)
 }
 
 func Rotulo(clave string) (string, bool) {

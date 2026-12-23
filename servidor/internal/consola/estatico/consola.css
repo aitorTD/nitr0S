@@ -297,6 +297,11 @@ ul.filas > li.grupo:not(:first-child) { padding-top: 20px; }
 .opcion label input:checked + span { background: var(--tinta); color: var(--papel); }
 .opcion label input:focus-visible + span { outline: 2px solid var(--tinta); outline-offset: 2px; }
 
+.tal-cual { white-space: pre-line; }
+textarea.nota-texto { font-size: 16px; line-height: 1.5; }
+textarea.nota-texto + .nota { margin: 6px 0 0; }
+@media (min-width: 901px) { .en-estrecho { display: none; } }
+
 .corregir > summary { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; font-weight: 600; padding: 6px 0; }
 .corregir[open] > summary { margin-bottom: 10px; }
 .respuestas .otra { margin-top: 2px; }

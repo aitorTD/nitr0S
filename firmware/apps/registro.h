@@ -11,7 +11,7 @@
 #include "../nucleo/lanzador.h"
 #include "../nucleo/render.h"
 
-// Cuántas apps trae el sistema. Es lo que la pantalla de inicio enseña.
+// Cuántas apps trae el sistema. Las que se ven en el inicio las dice n0_inicio_leer.
 int n0_apps_n(void);
 // La número `i`, en el orden del registro. Con un número que no hay, la última.
 const n0_app_t *n0_apps_app(int i);
@@ -24,6 +24,19 @@ const n0_app_t *n0_apps_app(int i);
 void n0_apps_arenas(void *(*pedir)(size_t));
 
 int n0_registrar_apps(n0_lanzador_t *l);
+
+// Lo que ocupa el estado de las que lo comprueban al compilar.
+#define N0_ARENA_TIENDA 512
+#define N0_ARENA_TARJETAS 6144
+#define N0_ARENA_NOTAS 11264
+
+// EL INICIO, para quien lo cambia: la App Store y Ajustes › Pantalla. Van por su número en el
+// registro. Al leer, primero las que se ven, en su orden, y detrás las quitadas; devuelve
+// cuántas se ven. Al poner una sale la última, y al quitarla solo deja de verse.
+int n0_inicio_leer(n0_ctx_t *c, uint8_t orden[N0_MAX_APPS]);
+void n0_inicio_escribir(n0_ctx_t *c, const uint8_t orden[N0_MAX_APPS]);
+bool n0_inicio_tiene(n0_ctx_t *c, int i);
+void n0_inicio_poner(n0_ctx_t *c, int i, bool puesta);
 
 // Pone delante el Pomodoro, en la pantalla del temporizador: se acabó el tiempo. Encima de
 // lo que hubiera, que sigue ahí al salir. Devuelve false si no se puede.

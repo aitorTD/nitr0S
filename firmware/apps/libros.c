@@ -532,7 +532,18 @@ static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
     return r;
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_LECTURA,
+    .subtitulo = "Los libros de tu tarjeta",
+    .texto = "Lee los EPUB y TXT de la tarjeta SD, con sus portadas y cuatro tamaños de letra. Se abre "
+             "por donde lo dejaste.",
+    .novedades = "La barra de lo leído cambia con el tema que elijas.",
+    .version = "0.9.12",
+    .datos = "Tarjeta SD",
+};
+
 const n0_app_t n0_app_libros = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "libros",
     .nombre = "Libros",

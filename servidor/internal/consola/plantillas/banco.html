@@ -13,6 +13,18 @@
   <button class="otra" type="button" hidden>Otra respuesta</button>
 </fieldset>
 {{end}}
+{{/* Lo mismo para una tarjeta. */}}
+{{define "campos-tarjeta"}}
+<div class="campo"><label for="e{{.K}}">Anverso</label>
+  <textarea id="e{{.K}}" name="enunciado" rows="2" required data-bytes="319">{{with .P}}{{.Enunciado}}{{end}}</textarea></div>
+<div class="campo"><label for="r{{.K}}">Reverso</label>
+  <textarea id="r{{.K}}" name="reverso" rows="4" required data-bytes="767">{{with .P}}{{range .Opciones}}{{.}}{{end}}{{end}}</textarea></div>
+{{end}}
+{{define "campo-varias"}}
+<div class="campo"><label for="v{{.K}}">Tarjetas, una por renglón</label>
+  <textarea id="v{{.K}}" name="varias" rows="7" required placeholder="Francia | París&#10;Italia | Roma">{{.Texto}}</textarea>
+  <p class="nota">El anverso y el reverso se separan con una barra. También vale pegarlas de una hoja de cálculo de dos columnas.</p></div>
+{{end}}
 {{define "guion-pregunta"}}
 <script>
 // Con guiones se pueden poner más respuestas. Sin ellos, las que hay.
@@ -30,6 +42,22 @@ document.querySelectorAll('.otra').forEach(function (b) {
 });
 </script>
 {{end}}
+{{define "guion-bytes"}}
+<script>
+// En el aparato cabe lo que cabe, y una tilde ocupa dos: se cuenta como cuenta él.
+document.querySelectorAll('[data-bytes]').forEach(function (t) {
+  var tope = +t.dataset.bytes, n = document.createElement('p');
+  n.className = 'nota'; n.hidden = true; t.after(n);
+  var cuenta = function () {
+    var b = new TextEncoder().encode(t.value.trim()).length, sobra = b - tope;
+    n.hidden = b < tope * .8;
+    n.textContent = sobra > 0 ? 'Se pasa en ' + sobra + ' de lo que cabe en el aparato.' : 'Quedan ' + -sobra + ' letras.';
+    t.setCustomValidity(sobra > 0 ? 'Es demasiado larga para el aparato.' : '');
+  };
+  t.addEventListener('input', cuenta); cuenta();
+});
+</script>
+{{end}}
 {{template "cabeza" .}}
 {{$d := .}}
 <div class="titulo">
@@ -38,17 +66,17 @@ document.querySelectorAll('.otra').forEach(function (b) {
 </div>
 <div class="dos">
   <section class="marco">
-    <header><h2>Preguntas</h2><span class="dato">Toca una para corregirla</span></header>
+    <header><h2>{{if .P.Mazo}}Tarjetas{{else}}Preguntas{{end}}</h2><span class="dato">Toca una para corregirla</span></header>
     <ul class="filas">{{range $i, $q := .B.Preguntas}}
       <li id="p{{.QuestionID}}"{{if eq .QuestionID $d.Mira}} class="mira"{{end}}><details class="fila">
-        <summary><span class="cuerpo"><span class="nombre">{{.Enunciado}}</span><span class="meta">{{range $j, $o := .Opciones}}{{if $q.Es $j}}{{letra $j}}. {{$o}}{{end}}{{end}}</span></span></summary>
+        <summary><span class="cuerpo"><span class="nombre">{{.Enunciado}}</span><span class="meta">{{if $d.P.Mazo}}{{range .Opciones}}{{.}}{{end}}{{else}}{{range $j, $o := .Opciones}}{{if $q.Es $j}}{{letra $j}}. {{$o}}{{end}}{{end}}{{end}}</span></span></summary>
         <div class="dentro">
           <form method="post" action="/bancos/pregunta">
             <input type="hidden" name="hash" value="{{$d.P.Hash}}"><input type="hidden" name="id" value="{{.QuestionID}}">
-            {{template "campos-pregunta" (con "K" .QuestionID "P" . "D" $d)}}
+            {{if $d.P.Mazo}}{{template "campos-tarjeta" (con "K" .QuestionID "P" .)}}{{else}}{{template "campos-pregunta" (con "K" .QuestionID "P" . "D" $d)}}{{end}}
             <div class="botones">
               <button class="fuerte" type="submit">Guardar</button>
-              <button class="derecha" type="submit" name="quitar" value="1" formnovalidate onclick="return confirm('¿Quitar esta pregunta del banco?')">Quitar</button>
+              <button class="derecha" type="submit" name="quitar" value="1" formnovalidate onclick="return confirm('¿Quitar {{if $d.P.Mazo}}esta tarjeta del mazo{{else}}esta pregunta del banco{{end}}?')">Quitar</button>
             </div>
           </form>
         </div>
@@ -57,27 +85,35 @@ document.querySelectorAll('.otra').forEach(function (b) {
   </section>
   <div class="pila">
     <section class="marco" id="nueva">
-      <header><h2>Añadir una pregunta</h2></header>
+      <header><h2>Añadir una {{if .P.Mazo}}tarjeta{{else}}pregunta{{end}}</h2></header>
       <form class="dentro" method="post" action="/bancos/pregunta">
         <input type="hidden" name="hash" value="{{.P.Hash}}">
-        {{template "campos-pregunta" (con "K" "n" "D" .)}}
+        {{if .P.Mazo}}{{template "campos-tarjeta" (con "K" "n")}}{{else}}{{template "campos-pregunta" (con "K" "n" "D" .)}}{{end}}
         <button class="fuerte" type="submit">Añadir</button>
       </form>
     </section>
+    {{if .P.Mazo}}<details class="marco"{{if .Varias}} open data-borrador{{end}}>
+      <summary><h2>Añadir varias de golpe</h2></summary>
+      <form class="dentro" method="post" action="/bancos/varias">
+        <input type="hidden" name="hash" value="{{.P.Hash}}">
+        {{template "campo-varias" (con "K" "mas" "Texto" .Varias)}}
+        <button class="fuerte" type="submit">Añadir</button>
+      </form>
+    </details>{{end}}
     <section class="marco">
-      <header><h2>El banco</h2></header>
+      <header><h2>El {{if .P.Mazo}}mazo{{else}}banco{{end}}</h2></header>
       <div class="dentro">
         <form id="nombre" method="post" action="/bancos/nombre">
           <input type="hidden" name="hash" value="{{.P.Hash}}">
           <div class="campo"><label for="nom">Nombre</label><input id="nom" name="nombre" value="{{.P.Nombre}}" required autocomplete="off"></div>
-          <div class="campo"><label for="cat">En qué test sale</label>
+          {{if not .P.Mazo}}<div class="campo"><label for="cat">En qué test sale</label>
             <select id="cat" name="categoria" required>{{if not .P.Clave}}<option value="">Elige</option>{{end}}
-              {{range .Categorias}}<option value="{{.Clave}}"{{if eq .Clave $d.P.Clave}} selected{{end}}>{{.Rotulo}}</option>{{end}}</select></div>
+              {{range .DeTest}}<option value="{{.Clave}}"{{if eq .Clave $d.P.Clave}} selected{{end}}>{{.Rotulo}}</option>{{end}}</select></div>{{end}}
         </form>
         <div class="botones">
           <button class="fuerte" type="submit" form="nombre">Guardar</button>
           <a class="boton" href="/bancos?editar={{.P.Hash}}#publicar">Ver el JSON</a>
-          <form class="derecha" method="post" action="/bancos/retirar" onsubmit="return confirm('¿Quitar este banco del aparato? Sus resultados se quedan.')">
+          <form class="derecha" method="post" action="/bancos/retirar" onsubmit="return confirm('¿Quitar este {{if .P.Mazo}}mazo{{else}}banco{{end}} del aparato? Sus resultados se quedan.')">
             <input type="hidden" name="hash" value="{{.P.Hash}}"><button type="submit">Retirar</button>
           </form>
         </div>
@@ -86,4 +122,5 @@ document.querySelectorAll('.otra').forEach(function (b) {
   </div>
 </div>
 {{template "guion-pregunta" .}}
+{{if .P.Mazo}}{{template "guion-bytes"}}{{end}}
 {{template "pie" .}}

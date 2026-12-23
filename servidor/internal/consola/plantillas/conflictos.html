@@ -9,8 +9,8 @@
       <span class="nombre">{{.Que}}</span>
       <span class="meta" style="margin-bottom:10px">{{.Campo}} · {{hace .Cuando}}</span>
       <dl class="pares" style="margin-bottom:14px">
-        <div><dt>Se quedó</dt><dd>{{.Quedo}}</dd></div>
-        <div><dt>Se perdió, de {{.Quien}}</dt><dd>{{.Perdio}}</dd></div>
+        <div><dt>Se quedó</dt><dd class="tal-cual">{{.Quedo}}</dd></div>
+        <div><dt>Se perdió, de {{.Quien}}</dt><dd class="tal-cual">{{.Perdio}}</dd></div>
       </dl>
       <div class="botones">
         <form method="post" action="/conflictos/visto">

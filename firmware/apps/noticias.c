@@ -403,7 +403,18 @@ void n0_noticias_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, i
     if (!e->leyendo) titulares_de_la_pagina(c);
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_LECTURA,
+    .subtitulo = "El periódico de cada día",
+    .texto = "Los titulares de tus fuentes, con el texto entero para leerlo sin conexión. Lo que ya "
+             "has leído se queda al final.",
+    .novedades = "Los titulares, como en un periódico: con su entradilla.",
+    .version = "0.9.6",
+    .datos = "Panel web",
+};
+
 const n0_app_t n0_app_noticias = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "noticias",
     .nombre = "Noticias",

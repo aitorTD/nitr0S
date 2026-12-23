@@ -156,7 +156,7 @@
   var canal, ultima, espera, fallos = 0;
   function aMedias() {
     var a = d.activeElement;
-    return String(getSelection()) || main().querySelector('details[open], .aviso:not([data-malo]), .token') ||
+    return String(getSelection()) || main().querySelector('details[open], .aviso:not([data-malo]), .token, [data-borrador]') ||
       matchMedia('(pointer: coarse)').matches && a && main().contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) ||
       [].some.call(main().querySelectorAll('input:not([type=hidden]), textarea, select'), function (i) {
         if (i.type === 'checkbox' || i.type === 'radio') return i.checked !== i.defaultChecked;

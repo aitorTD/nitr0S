@@ -104,6 +104,11 @@ idf_component_register(
          "${APPS}/horario.c"
          "${APPS}/calendario.c"
          "${APPS}/libros.c"
+         "${APPS}/estudio.c"
+         "${APPS}/tarjetas.c"
+         "${APPS}/notas.c"
+         "${APPS}/tienda.c"
+         "${APPS}/capturas.c"
          "${APPS}/registro.c"
          "${APPS}/completar.c"
     LDFRAGMENTS relevo.lf

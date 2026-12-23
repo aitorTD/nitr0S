@@ -344,7 +344,18 @@ static n0_err_t parar(n0_ctx_t *c) {
     return N0_OK;
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_DIA,
+    .subtitulo = "Recordatorios con su hora",
+    .texto = "Lo que tienes pendiente, ordenado por fecha. Los que se repiten vuelven solos el día que "
+             "toca.",
+    .novedades = "Recordatorios diarios, semanales y mensuales.",
+    .version = "0.9.5",
+    .datos = "Panel web y aparato",
+};
+
 const n0_app_t n0_app_tareas = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "tareas",
     .nombre = "Tareas",

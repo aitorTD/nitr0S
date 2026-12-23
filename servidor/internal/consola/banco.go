@@ -11,6 +11,7 @@ import (
 
 	"github.com/aitorTD/nitr0S/servidor/internal/banco"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
+	"github.com/aitorTD/nitr0S/servidor/internal/notas"
 )
 
 // --- Un banco por dentro -------------------------------------------------------------
@@ -42,11 +43,21 @@ func (c *Consola) verBanco(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		b, _ := c.leerBanco(hash)
-		c.render(w, r, "banco.html", map[string]any{"P": p, "B": b, "Mira": mira, "Categorias": bancos.Categorias,
+		varias, _ := c.borrador(r)
+		c.render(w, r, "banco.html", map[string]any{"P": p, "B": b, "Mira": mira, "DeTest": bancos.DeTest(), "Varias": varias,
 			"MaxEnunciado": banco.MaxEnunciado, "MaxOpcion": banco.MaxOpcion, "Huecos": make([]struct{}, huecosNueva)})
 		return
 	}
 	c.ir(w, r, "/bancos", "Ese banco ha cambiado o ya no está. Ábrelo otra vez desde aquí.")
+}
+
+// borrador es lo que se había escrito en «varias» y no se pudo guardar. No se lo lleva: de
+// eso se encarga render, que lo recoge con el aviso.
+func (c *Consola) borrador(r *http.Request) (texto, de string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := c.avisos[sesion(r)]
+	return a.Borrador, a.De
 }
 
 const huecosNueva = 4 // opciones que trae una pregunta nueva
@@ -67,6 +78,43 @@ func deFormulario(r *http.Request) banco.Pregunta {
 		p.Opciones = append(p.Opciones, o)
 	}
 	return p
+}
+
+// deTarjeta lee una tarjeta: el anverso es el enunciado, y el reverso su única opción.
+func deTarjeta(anverso, reverso string) banco.Pregunta {
+	cero := 0
+	p := banco.Pregunta{Enunciado: notas.Limpiar(anverso), Correcta: &cero}
+	if reverso = notas.Limpiar(reverso); reverso != "" {
+		p.Opciones = []string{reverso}
+	}
+	return p
+}
+
+// deVarias lee tarjetas de una en una por renglón, con el anverso y el reverso separados por
+// un tabulador —así salen de una hoja de cálculo y de otros programas de tarjetas—, por una
+// barra o por un punto y coma. Si algún renglón no se entiende, dice cuál y no da ninguna.
+func deVarias(texto string) ([]banco.Pregunta, string) {
+	var out []banco.Pregunta
+	for i, l := range strings.Split(strings.ReplaceAll(texto, "\r\n", "\n"), "\n") {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		var p banco.Pregunta
+		for _, sep := range []string{"\t", "|", ";"} {
+			if a, b, ok := strings.Cut(l, sep); ok {
+				p = deTarjeta(a, b)
+				break
+			}
+		}
+		if p.Enunciado == "" || len(p.Opciones) == 0 {
+			return nil, fmt.Sprintf("al renglón %d le falta una cara. Son «anverso | reverso»", i+1)
+		}
+		out = append(out, p)
+	}
+	if out == nil {
+		return nil, "no hay ninguna tarjeta"
+	}
+	return out, ""
 }
 
 // usados son todos los números que se han gastado alguna vez: los de las versiones viejas y
@@ -121,8 +169,9 @@ func (c *Consola) republicar(w http.ResponseWriter, r *http.Request, b banco.Ban
 		c.fallo(w, err)
 		return
 	}
-	if _, errs := banco.Validar(crudo, nil); errs != nil {
-		c.ir(w, r, atras, "No se ha guardado: "+errs[0]+".")
+	if _, errs := bancos.Validar(crudo, cat); errs != nil {
+		c.avisar(r, aviso{Texto: "No se ha guardado: " + errs[0] + ".", Malo: true, Borrador: r.FormValue("varias"), De: limpio(r.FormValue("nombre"))})
+		c.ir(w, r, atras, "")
 		return
 	}
 	hash, err := c.bancos.Publicar(c.autorBancos(), &b, crudo, cat)
@@ -163,7 +212,11 @@ func (c *Consola) bancoPregunta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	atras := rutaBanco(r.FormValue("hash"))
-	p := deFormulario(r)
+	mazo := cat == bancos.Tarjetas
+	p, cosa := deFormulario(r), "Pregunta"
+	if mazo {
+		p, cosa = deTarjeta(r.FormValue("enunciado"), r.FormValue("reverso")), "Tarjeta"
+	}
 	p.BankID = b.BankID
 	id, _ := strconv.ParseUint(r.FormValue("id"), 10, 64)
 	if id == 0 {
@@ -173,12 +226,12 @@ func (c *Consola) bancoPregunta(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.QuestionID = libre(b, gastados)
-		if malo := incompleta(p); malo != "" {
+		if malo := incompleta(p, mazo); malo != "" {
 			c.ir(w, r, atras, malo)
 			return
 		}
 		b.Preguntas = append(b.Preguntas, p)
-		c.republicar(w, r, b, cat, atras, p.QuestionID, "Pregunta añadida.")
+		c.republicar(w, r, b, cat, atras, p.QuestionID, cosa+" añadida.")
 		return
 	}
 	for i, q := range b.Preguntas {
@@ -187,29 +240,35 @@ func (c *Consola) bancoPregunta(w http.ResponseWriter, r *http.Request) {
 		}
 		if r.FormValue("quitar") != "" {
 			if len(b.Preguntas) == 1 {
-				c.ir(w, r, atras, "Es la única pregunta. Para quitar el banco entero, retíralo.")
+				c.ir(w, r, atras, "Es la única que queda. Para quitar el banco entero, retíralo.")
 				return
 			}
 			b.Preguntas = append(b.Preguntas[:i:i], b.Preguntas[i+1:]...)
-			c.republicar(w, r, b, cat, atras, 0, "Pregunta quitada.")
+			c.republicar(w, r, b, cat, atras, 0, cosa+" quitada.")
 			return
 		}
 		p.QuestionID = id
-		if malo := incompleta(p); malo != "" {
+		if malo := incompleta(p, mazo); malo != "" {
 			c.ir(w, r, atras, malo)
 			return
 		}
 		b.Preguntas[i] = p
-		c.republicar(w, r, b, cat, atras, id, "Pregunta guardada.")
+		c.republicar(w, r, b, cat, atras, id, cosa+" guardada.")
 		return
 	}
-	c.ir(w, r, atras, "Esa pregunta ya no está.")
+	c.ir(w, r, atras, "No se ha guardado: eso ya no está en el banco.")
 }
 
 // incompleta dice qué falta, en palabras de quien rellena un formulario y no de quien
 // escribe un JSON.
-func incompleta(p banco.Pregunta) string {
+func incompleta(p banco.Pregunta, mazo bool) string {
 	switch {
+	case mazo && p.Enunciado == "":
+		return "No se ha guardado: falta el anverso."
+	case mazo && len(p.Opciones) == 0:
+		return "No se ha guardado: falta el reverso."
+	case mazo:
+		return ""
 	case p.Enunciado == "":
 		return "No se ha guardado: falta la pregunta."
 	case len(p.Opciones) < banco.MinOpciones:
@@ -232,7 +291,11 @@ func (c *Consola) bancoNombre(w http.ResponseWriter, r *http.Request) {
 		c.ir(w, r, atras, "No se ha guardado: estaba sin nombre.")
 		return
 	}
-	if _, ok := bancos.Rotulo(nueva); ok {
+	if _, ok := bancos.Rotulo(nueva); ok && nueva != cat {
+		if (nueva == bancos.Tarjetas) != (cat == bancos.Tarjetas) {
+			c.ir(w, r, atras, "No se ha guardado: un banco de test no vale de mazo de tarjetas, ni al revés.")
+			return
+		}
 		cat = nueva
 	}
 	// Cambiar solo de test no toca las preguntas: ni bytes nuevos ni otra descarga.
@@ -253,21 +316,74 @@ func (c *Consola) bancoNombre(w http.ResponseWriter, r *http.Request) {
 func (c *Consola) bancoNuevo(w http.ResponseWriter, r *http.Request) {
 	cat, p := r.FormValue("categoria"), deFormulario(r)
 	nombre := limpio(r.FormValue("nombre"))
-	if _, ok := bancos.Rotulo(cat); !ok || nombre == "" {
+	if _, ok := bancos.Rotulo(cat); !ok || nombre == "" || cat == bancos.Tarjetas {
 		c.ir(w, r, "/bancos", "No se ha creado: ponle nombre y elige en qué test sale.")
 		return
 	}
-	if malo := incompleta(p); malo != "" {
+	if malo := incompleta(p, false); malo != "" {
 		c.ir(w, r, "/bancos", malo)
 		return
 	}
+	c.crearBanco(w, r, nombre, cat, []banco.Pregunta{p}, "Banco creado. El aparato se lo baja al sincronizar.")
+}
+
+func (c *Consola) crearBanco(w http.ResponseWriter, r *http.Request, nombre, cat string, ps []banco.Pregunta, bien string) {
 	gastados, mayor, err := c.usados()
 	if err != nil {
 		c.fallo(w, err)
 		return
 	}
 	b := banco.Banco{BankID: mayor + 1, Nombre: nombre}
-	p.BankID, p.QuestionID = b.BankID, libre(b, gastados)
-	b.Preguntas = []banco.Pregunta{p}
-	c.republicar(w, r, b, cat, "/bancos", 0, "Banco creado. El aparato se lo baja al sincronizar.")
+	c.republicar(w, r, con(b, ps, gastados), cat, "/bancos", 0, bien)
+}
+
+// con le añade preguntas a un banco, cada una con un número sin gastar.
+func con(b banco.Banco, ps []banco.Pregunta, gastados map[uint64]bool) banco.Banco {
+	for _, p := range ps {
+		p.BankID, p.QuestionID = b.BankID, libre(b, gastados)
+		b.Preguntas = append(b.Preguntas, p)
+	}
+	return b
+}
+
+// mazoNuevo empieza un mazo con las tarjetas que se peguen.
+func (c *Consola) mazoNuevo(w http.ResponseWriter, r *http.Request) {
+	nombre, texto := limpio(r.FormValue("nombre")), r.FormValue("varias")
+	ps, malo := deVarias(texto)
+	if nombre == "" {
+		malo = "ponle nombre"
+	}
+	if malo != "" {
+		c.avisar(r, aviso{Texto: "No se ha creado: " + malo + ".", Malo: true, Borrador: texto, De: nombre})
+		c.ir(w, r, "/bancos", "")
+		return
+	}
+	c.crearBanco(w, r, nombre, bancos.Tarjetas, ps, "Mazo creado, con "+cuantas(len(ps), true)+". El aparato se lo baja al sincronizar.")
+}
+
+// mazoVarias añade tarjetas de golpe a un mazo que ya está.
+func (c *Consola) mazoVarias(w http.ResponseWriter, r *http.Request) {
+	b, cat, ok := c.vigente(w, r)
+	if !ok {
+		return
+	}
+	atras, texto := rutaBanco(r.FormValue("hash")), r.FormValue("varias")
+	ps, malo := deVarias(texto)
+	if cat != bancos.Tarjetas {
+		malo = "eso no es un mazo de tarjetas"
+	}
+	if malo != "" {
+		c.avisar(r, aviso{Texto: "No se han añadido: " + malo + ".", Malo: true, Borrador: texto})
+		c.ir(w, r, atras, "")
+		return
+	}
+	gastados, _, err := c.usados()
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	n := len(b.Preguntas)
+	b = con(b, ps, gastados)
+	bien := cuantas(len(ps), true) + " más."
+	c.republicar(w, r, b, cat, atras, b.Preguntas[n].QuestionID, bien)
 }

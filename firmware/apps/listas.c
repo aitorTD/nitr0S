@@ -354,7 +354,18 @@ static n0_err_t parar(n0_ctx_t *c) {
     return N0_OK;
 }
 
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_DIA,
+    .subtitulo = "La lista de la compra",
+    .texto = "Apunta lo que falta desde aquí o desde el panel y márcalo en la tienda. Lo comprado se "
+             "guarda en Completados.",
+    .novedades = "Lo que marcas aparece en el panel al momento.",
+    .version = "0.9.15",
+    .datos = "Panel web y aparato",
+};
+
 const n0_app_t n0_app_listas = {
+    .ficha = &FICHA,
     .api_required = 1,
     .id = "listas",
     // «Compra» y no «Listas»: es como la llama el diseño de la pantalla

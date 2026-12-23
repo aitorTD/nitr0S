@@ -37,6 +37,9 @@
 #define N0_BANCO_MAX_OPCION 128
 #define N0_BANCO_MAX_OPCIONES 6
 #define N0_BANCO_MAX_NOMBRE 64
+// Un banco de TARJETAS es el mismo documento con una sola opción por pregunta: el enunciado
+// es el anverso y la opción, el reverso. Como no hay más, ocupa el sitio de las seis.
+#define N0_BANCO_MAX_REVERSO (N0_BANCO_MAX_OPCIONES * N0_BANCO_MAX_OPCION)
 
 typedef struct {
     uint64_t question_id;

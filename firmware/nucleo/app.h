@@ -322,12 +322,22 @@ typedef struct {
     uint64_t seq;
 } n0_id_t;
 
+// Una nota en la lista: su primer renglón y cuándo se tocó («hoy 09:00»), o "" si no se sabe.
+#define N0_NOTA_MAX 2000  // bytes que caben en una, con el cero
+typedef struct {
+    n0_id_t id;
+    int64_t tocada_s;
+    char titulo[64];
+    char cuando[24];
+} n0_nota_titulo_t;
+
 typedef enum {
     N0_GUSTO_TEMA = 0,  // su número en n0_temas
     N0_GUSTO_INICIO,    // qué trozos lleva la pantalla principal: ver trozos.h
     N0_GUSTO_APAGADO,   // y cuáles la de apagado; 0 es el logotipo
     N0_GUSTO_ORDEN,     // cómo van las apps en el inicio: ver n0_orden_leer
-    N0_GUSTO_OCULTAS,   // y cuáles no salen, un bit cada una; Ajustes sale siempre
+    N0_GUSTO_APPS,      // y cuáles no están como vinieron: ver n0_app_puesta
+    N0_GUSTO_ORDEN2,    // el orden de la trece en adelante
     N0_GUSTO__N,
 } n0_gusto_t;
 
@@ -362,6 +372,11 @@ typedef struct {
     // registro de conflictos, visible.
     n0_err_t (*crear)(n0_ctx_t *, uint32_t ds, const char *texto, n0_id_t *out);
     n0_err_t (*texto_fijar)(n0_ctx_t *, uint32_t ds, n0_id_t id, const char *texto);
+    // El texto ENTERO de una, que lista_siguiente lo da cortado a una línea. Con el cero, y
+    // por un carácter completo si no cabe.
+    n0_err_t (*texto_leer)(n0_ctx_t *, uint32_t ds, n0_id_t id, char *buf, size_t cap);
+    // Borrarla. No tiene vuelta atrás desde aquí: quien lo pide lo ha preguntado antes.
+    n0_err_t (*borrar)(n0_ctx_t *, uint32_t ds, n0_id_t id);
     n0_err_t (*sync_estado)(n0_ctx_t *, n0_sync_estado_t *out);
     n0_err_t (*sync_forzar)(n0_ctx_t *);
     // `cargando` puede ser NULL si a quien pregunta le da igual. Va en este
@@ -495,6 +510,9 @@ typedef struct {
     // en `*n` cuántas; con true guarda esas y ninguna más. La edición la publica el
     // servidor y esto lo escribe solo el aparato, cada cosa en su campo.
     n0_err_t (*noticias_leidas)(n0_ctx_t *, uint32_t *ids, int *n, bool poner);
+    // Los títulos de las notas, la última que se tocó la primera. En `*n`, cuántas caben, y
+    // vuelve con cuántas hay. Con texto_leer se lee una entera.
+    n0_err_t (*notas)(n0_ctx_t *, n0_nota_titulo_t *out, int *n);
     // El tiempo que hace y la semana. N0_ERR_NO_ENCONTRADO si no ha llegado ninguno; con
     // una Pi sin actualizar hay medida y `prev` sale con cero días.
     n0_err_t (*clima)(n0_ctx_t *, n0_tiempo_dato_t *ahora, n0_prevision_t *prev);
@@ -591,11 +609,29 @@ struct n0_ctx {
     void *arena;    // la posee el SISTEMA y la libera entera
     size_t arena_n;
     size_t arena_usada;
+    // La app que hay que abrir encima de esta en cuanto acabe el evento: la pone la App
+    // Store. Al cerrarla se vuelve aquí.
+    const char *abrir;
 };
 
 // Reserva en la arena de la app. El sistema la tira entera al abandonarla, que
 // es lo que hace que matar una app sea recuperable en vez de una fuga.
 void *n0_reservar(n0_ctx_t *c, size_t n);
+
+// LA FICHA DE UNA APP en la App Store. Cada app lleva la suya en su fichero, que es quien
+// sabe lo que hace. Quien cambie una app cambia también sus novedades.
+typedef enum { N0_CAT_ESTUDIO = 0, N0_CAT_LECTURA, N0_CAT_DIA, N0_CAT__N } n0_categoria_t;
+typedef struct {
+    uint8_t categoria;      // n0_categoria_t
+    // No viene en el inicio: se pone desde la tienda. No cambia nunca de valor, que lo que
+    // se guarda es si está como vino.
+    bool a_demanda;
+    const char *subtitulo;  // qué es, en un renglón
+    const char *texto;      // qué hace
+    const char *novedades;  // lo último que se le ha cambiado
+    const char *version;    // y en qué nitr0S
+    const char *datos;      // de dónde salen: «Panel web», «Tarjeta SD»…
+} n0_ficha_t;
 
 typedef struct {
     uint16_t api_required;
@@ -640,6 +676,9 @@ typedef struct {
     // dos a la vez, quedarse con la larga obligaba a quedarse también con la
     // única forma de salir.
     bool (*retiene_atras)(n0_ctx_t *, n0_accion_t);
+
+    // Lo que cuenta de ella la App Store. NULO en las que no se quitan: ver n0_app_quitable.
+    const n0_ficha_t *ficha;
 } n0_app_t;
 
 #endif

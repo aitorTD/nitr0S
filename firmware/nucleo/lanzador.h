@@ -14,11 +14,9 @@
 #include "render.h"
 #include "trozos.h"
 
-// Doce ranuras: nueve apps y hueco para tres más sin volver a tocar esto. La
-// rejilla de inicio son cuatro columnas, así que doce son tres filas justas, y
-// ese es el tope de verdad: la cuarta fila no cabe en la pantalla con el
-// reloj y los recordatorios encima.
-#define N0_MAX_APPS 12
+// Dieciséis ranuras, que son cuatro filas de la rejilla de inicio. Hay trece apps: caben
+// tres más sin volver a tocar esto.
+#define N0_MAX_APPS 16
 #define N0_MAX_PILA 8
 #define N0_CUARENTENA 2  // dos fallos consecutivos: umbral único del proyecto
 
@@ -114,12 +112,18 @@ int n0_activa(const n0_lanzador_t *l);  // índice de app activa, -1 si ninguna
 // EL ORDEN DE LAS APPS, en un número. De cada app, cuántas de las que ya estaban antes que
 // ella en el registro van detrás; todo junto en base factorial. Así cero es el orden de
 // fábrica, cualquier número es un orden válido, y una app que venga con una versión nueva
-// sale la última sin tocar lo que se eligió. Doce caben en 31 bits.
-_Static_assert(N0_MAX_APPS <= 12, "el orden de más de doce apps no cabe en el número");
-void n0_orden_leer(uint32_t v, int n, uint8_t out[N0_MAX_APPS]);
-uint32_t n0_orden_escribir(const uint8_t *orden, int n);
-// Ajustes no se puede esconder: es donde se vuelven a enseñar las demás.
-bool n0_app_ocultable(const n0_app_t *a);
+// sale la última sin tocar lo que se eligió. Los gustos son de 31 bits y ahí caben doce
+// apps: las demás van en otro (N0_GUSTO_ORDEN2).
+void n0_orden_leer(uint64_t v, int n, uint8_t out[N0_MAX_APPS]);
+uint64_t n0_orden_escribir(const uint8_t *orden, int n);
+uint64_t n0_orden_gusto(n0_ctx_t *c);
+void n0_orden_gusto_poner(n0_ctx_t *c, uint64_t v);
+// Las que no tienen ficha —Ajustes y la App Store— no están en la tienda y no se quitan: sin
+// ellas no habría por dónde volver a poner las demás.
+bool n0_app_quitable(const n0_app_t *a);
+// ¿Está puesta en el inicio la app número `i`? `cambiadas` es N0_GUSTO_APPS: un bit por cada
+// una que no está como vino de fábrica.
+bool n0_app_puesta(const n0_app_t *a, int i, uint32_t cambiadas);
 // Moverse por una rejilla de `n` celdas con las cuatro direcciones.
 int16_t n0_rejilla_mover(int16_t sel, int16_t n, uint8_t accion, int16_t paso);
 

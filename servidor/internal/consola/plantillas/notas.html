@@ -1,0 +1,47 @@
+{{template "cabeza" .}}
+{{$d := .}}
+<div class="titulo"><div><h1>Notas</h1><p>{{if .Filas}}{{cuenta (len .Filas) "nota" "notas"}}. En el aparato caben {{.Caben}}.{{if .SinEntregar}} {{.SinEntregar}} sin entregar.{{end}}{{else}}Las que escribas aquí se leen en el aparato, y al revés.{{end}}</p></div>
+  {{if .Filas}}<a class="boton en-estrecho" href="#nueva">Nueva nota</a>{{end}}</div>
+<div class="dos">
+<div class="marco">
+  {{if .Filas}}
+  <ul class="filas">
+    {{range .Filas}}
+    <li id="n{{.Clave}}"{{if eq .Clave $d.Mira}} class="mira"{{end}}>
+      <details class="fila"{{if .Abierta}} open data-borrador{{end}}>
+        <summary><span class="cuerpo">
+          <span class="nombre">{{.Titulo}}</span>
+          {{if .Resto}}<span class="meta">{{.Resto}}</span>{{end}}
+          <span class="meta frase">{{.Cuando}}{{if .DeAgente}}{{if .Cuando}} · {{end}}de un agente{{end}}{{if and $d.MarcarEntrega (not .Entregada)}}{{if or .Cuando .DeAgente}} · {{end}}sin entregar{{end}}</span>
+        </span></summary>
+        <div class="dentro">
+          <form id="f{{.Clave}}" method="post" action="/notas/guardar">
+            <input type="hidden" name="id" value="{{.Clave}}"><input type="hidden" name="version" value="{{.Version}}">
+            <div class="campo"><textarea class="nota-texto" name="texto" rows="10" required data-bytes="{{$d.Max}}" aria-label="La nota">{{.Texto}}</textarea></div>
+          </form>
+          <div class="botones">
+            <button class="fuerte" type="submit" form="f{{.Clave}}">Guardar</button>
+            <form class="derecha" method="post" action="/notas/borrar">
+              <input type="hidden" name="id" value="{{.Clave}}"><button type="submit">Borrar</button>
+            </form>
+          </div>
+        </div>
+      </details>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="vacio">Todavía no hay ninguna.</p>
+  {{end}}
+</div>
+
+<section class="marco" id="nueva"{{if .Nueva}} data-borrador{{end}}>
+  <header><h2>Nueva nota</h2></header>
+  <form class="dentro" method="post" action="/notas/guardar">
+    <div class="campo"><textarea class="nota-texto" name="texto" rows="10" required data-bytes="{{.Max}}" aria-label="Nueva nota" placeholder="El primer renglón es el título">{{.Nueva}}</textarea></div>
+    <button class="fuerte" type="submit">Guardar</button>
+  </form>
+</section>
+</div>
+{{template "guion-bytes"}}
+{{template "pie" .}}

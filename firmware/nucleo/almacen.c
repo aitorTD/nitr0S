@@ -14,6 +14,9 @@
 #define CAMPO_REPETIR 5  // modo y día del mes: ver repetir.h
 #define TIPO_ITEM 10
 #define TIPO_RECORDATORIO 12
+// Una nota: su texto, cuyo primer renglón es el título, y cuándo se tocó por última vez.
+#define TIPO_NOTA 13
+#define CAMPO_TOCADA 2
 // El banco de preguntas. 20 en la tabla de propiedad del estado, y sus campos
 // son los que emite la consola al publicar: dónde están sus bytes, cómo se
 // llama y de qué es.
@@ -124,6 +127,11 @@ static ds_t tipo_de_ds(uint32_t ds) {
         case 1005u:
             // El «texto» es el hash: no es para pintarlo.
             return (ds_t){TIPO_NOTICIAS, CAMPO_HASH, CAMPO_HASH, SEC_PUNTERO, 0, NULL, true};
+        case 1006u:
+            return (ds_t){TIPO_BANCO, CAMPO_NOMBRE, CAMPO_HASH, SEC_PUNTERO,
+                          CAMPO_CATEGORIA, "tarjetas", true};
+        case 1007u:
+            return (ds_t){TIPO_NOTA, CAMPO_TEXTO, 0, SEC_NINGUNO, 0, NULL, false};
         default:
             return (ds_t){0, 0, 0, SEC_NINGUNO, 0, NULL, false};  // 0 no es un tipo válido
     }
@@ -885,6 +893,15 @@ static n0_err_t sv_marcar(n0_ctx_t *c, uint32_t ds, n0_id_t id, bool hecho) {
     return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_HECHO, &v, 1);
 }
 
+// Al tocar una nota se apunta cuándo, si hay hora. Que no la haya no impide guardarla.
+static n0_err_t tocar(n0_entidad_t e, uint16_t tipo) {
+    const int64_t t = g_ahora_s ? g_ahora_s() : 0;
+    if (tipo != TIPO_NOTA || t <= 0) return N0_OK;
+    uint8_t b[8];
+    for (int i = 0; i < 8; i++) b[i] = (uint8_t)((uint64_t)t >> (56 - 8 * i));
+    return n0_almacen_fijar(g_al, e, tipo, CAMPO_TOCADA, b, 8);
+}
+
 static n0_err_t sv_crear(n0_ctx_t *c, uint32_t ds, const char *texto, n0_id_t *out) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al || !texto) return N0_ERR_ESTADO;
@@ -901,7 +918,7 @@ static n0_err_t sv_crear(n0_ctx_t *c, uint32_t ds, const char *texto, n0_id_t *o
         out->creador = e.creador;
         out->seq = e.seq;
     }
-    return N0_OK;
+    return tocar(e, d.tipo);
 }
 
 static n0_err_t sv_texto_fijar(n0_ctx_t *c, uint32_t ds, n0_id_t id, const char *texto) {
@@ -913,7 +930,68 @@ static n0_err_t sv_texto_fijar(n0_ctx_t *c, uint32_t ds, n0_id_t id, const char 
     size_t n = strlen(texto);
     if (n == 0 || n > 0xFFFFu) return N0_ERR_ARG;
     n0_entidad_t e = {id.creador, id.seq};
-    return n0_almacen_fijar(g_al, e, d.tipo, d.principal, texto, (uint16_t)n);
+    n0_err_t r = n0_almacen_fijar(g_al, e, d.tipo, d.principal, texto, (uint16_t)n);
+    return r == N0_OK ? tocar(e, d.tipo) : r;
+}
+
+static n0_err_t sv_texto_leer(n0_ctx_t *c, uint32_t ds, n0_id_t id, char *buf, size_t cap) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al) return N0_ERR_ESTADO;
+    if (!buf || cap == 0) return N0_ERR_ARG;
+    buf[0] = 0;
+    const ds_t d = tipo_de_ds(ds);
+    const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, (n0_entidad_t){id.creador, id.seq});
+    if (d.tipo == 0 || !e || e->tipo != d.tipo || !n0_ent_viva(&g_al->fus, e)) return N0_ERR_NO_ENCONTRADO;
+    uint16_t n = 0;
+    const uint8_t *v = n0_ent_valor(&g_al->fus, e, d.principal, &n);
+    if (!v) return N0_ERR_NO_ENCONTRADO;
+    size_t k = n;
+    if (k >= cap)
+        for (k = cap - 1; k > 0 && (v[k] & 0xC0) == 0x80;) k--;
+    memcpy(buf, v, k);
+    buf[k] = 0;
+    return N0_OK;
+}
+
+static n0_err_t sv_notas(n0_ctx_t *c, n0_nota_titulo_t *out, int *n) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al) return N0_ERR_ESTADO;
+    if (!out || !n || *n <= 0) return N0_ERR_ARG;
+    const n0_fusion_t *f = &g_al->fus;
+    int hay = 0;
+    for (int i = 0; i < f->n; i++) {
+        const n0_ent_t *e = &f->ents[i];
+        if (e->tipo != TIPO_NOTA || !n0_ent_viva(f, e)) continue;
+        uint16_t nt = 0;
+        const uint8_t *t = n0_ent_valor(f, e, CAMPO_TEXTO, &nt);
+        if (!t || !nt) continue;
+        n0_nota_titulo_t x = {.id = {e->id.creador, e->id.seq}};
+        leer_i64(f, e, CAMPO_TOCADA, &x.tocada_s);
+        uint16_t k = 0;
+        while (k < nt && k < sizeof(x.titulo) - 1 && t[k] != '\n') k++;
+        while (k > 0 && k < nt && (t[k] & 0xC0) == 0x80) k--;
+        memcpy(x.titulo, t, k);
+        x.titulo[k] = 0;
+        // Por inserción, quedándose con las últimas que se han tocado.
+        int j = hay < *n ? hay++ : hay;
+        if (j == *n && out[j - 1].tocada_s >= x.tocada_s) continue;
+        if (j == *n) j--;
+        for (; j > 0 && out[j - 1].tocada_s < x.tocada_s; j--) out[j] = out[j - 1];
+        out[j] = x;
+    }
+    for (int i = 0; i < hay; i++)
+        if (out[i].tocada_s > 0 && g_formato_instante) g_formato_instante(out[i].tocada_s, out[i].cuando, (int)sizeof(out[i].cuando));
+    *n = hay;
+    return N0_OK;
+}
+
+static n0_err_t sv_borrar(n0_ctx_t *c, uint32_t ds, n0_id_t id) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al) return N0_ERR_ESTADO;
+    const ds_t d = tipo_de_ds(ds);
+    if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
+    if (d.solo_lectura) return N0_ERR_SIN_CAP;
+    return n0_almacen_borrar(g_al, (n0_entidad_t){id.creador, id.seq}, d.tipo);
 }
 
 static n0_err_t sv_clima(n0_ctx_t *c, n0_tiempo_dato_t *ahora, n0_prevision_t *prev) {
@@ -1022,6 +1100,9 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .marcar = sv_marcar,
     .crear = sv_crear,
     .texto_fijar = sv_texto_fijar,
+    .texto_leer = sv_texto_leer,
+    .borrar = sv_borrar,
+    .notas = sv_notas,
     .noticias_leidas = sv_noticias_leidas,
     .clima = sv_clima,
     .horario = sv_horario,

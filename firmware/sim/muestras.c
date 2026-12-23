@@ -171,11 +171,11 @@ static void pantalla_estado(n0_vista_t *v) {
 // las muestras del simulador y no en el firmware.
 static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *contador) {
     static const char *const ids[] = {"tests", "listas", "tareas", "noticias",
-                                      "horario", "clima", "estado", "pomodoro", "libros", "calendario"};
+                                      "horario", "clima", "estado", "pomodoro", "libros", "calendario", "tienda"};
     static const char *const nom[] = {"Test", "Compra", "Tareas", "Noticias",
-                                      "Horario", "Clima", "Ajustes", "Pomodoro", "Libros", "Calendario"};
+                                      "Horario", "Clima", "Ajustes", "Pomodoro", "Libros", "Calendario", "App Store"};
     int16_t r = n0_rejilla(v, t, "APLICACIONES", contador, sel);
-    for (int i = 0; i < 10; i++)
+    for (int i = 0; i < 11; i++)
         n0_celda(v, r, nom[i], ids[i], NULL, N0_MARCA_NINGUNA);
 }
 

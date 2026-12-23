@@ -374,6 +374,10 @@ int guion_ejecutar(const char *dir, int tema) {
              "2222222222222222222222222222222222222222222222222222222222222222"},
             {"Psicologia del aprendizaje", "psicologia",
              "3333333333333333333333333333333333333333333333333333333333333333"},
+            {"Vocabulario de inglés, unidad 4", "tarjetas",
+             "6666666666666666666666666666666666666666666666666666666666666666"},
+            {"Fechas de la Constitución", "tarjetas",
+             "7777777777777777777777777777777777777777777777777777777777777777"},
         };
         for (size_t i = 0; i < sizeof(BANCOS) / sizeof(BANCOS[0]); i++) {
             n0_entidad_t e = n0_almacen_crear(&g_almacen, 20);
@@ -383,6 +387,24 @@ int guion_ejecutar(const char *dir, int tema) {
                              (uint16_t)strlen(BANCOS[i].categoria));
             n0_almacen_fijar(&g_almacen, e, 20, 1, BANCOS[i].hash,
                              (uint16_t)strlen(BANCOS[i].hash));
+        }
+    }
+    // Notas (tipo 13): el texto y cuándo se tocó.
+    {
+        static const struct { const char *t; int hace_min; } N[] = {
+            {"Ideas para el cumpleaños de Marta\n\nReservar mesa en el sitio nuevo de la plaza. Mirar si hay algo en el "
+             "teatro ese fin de semana.\nLe hacía falta una mochila para el portátil, de las que se abren por "
+             "arriba.\n\nLlamar a su hermana antes del viernes, que no se nos adelante con el regalo.", 25},
+            {"Matrícula del coche\n0000 XYZ", 26 * 60},
+            {"Preguntas para la tutoría de Estadística, que es el jueves\n1. El error tipo II", 5 * 1440},
+            {"Libros pendientes\nEl infinito en un junco", 0}};
+        for (size_t i = 0; i < sizeof(N) / sizeof(N[0]); i++) {
+            n0_entidad_t e = n0_almacen_crear(&g_almacen, 13);
+            n0_almacen_fijar(&g_almacen, e, 13, 1, N[i].t, (uint16_t)strlen(N[i].t));
+            const uint64_t t = (uint64_t)time(NULL) - (uint64_t)N[i].hace_min * 60;
+            uint8_t b[8];
+            for (int k = 0; k < 8; k++) b[k] = (uint8_t)(t >> (56 - 8 * k));
+            if (N[i].hace_min) n0_almacen_fijar(&g_almacen, e, 13, 2, b, 8);
         }
     }
     // La edición de noticias (tipo 50, campo 1 su hash), con una ya leída.
@@ -518,12 +540,11 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28e-widgets"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        // Las apps: Libros se esconde y el Calendario se lleva arriba.
+        // Las apps: Libros se quita y el Calendario se lleva arriba.
         {NULL, N0_ACT_DERECHA, 1, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28f-apps"},
         {NULL, N0_ACT_SIGUIENTE, 2, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "28g-apps-oculta"},
-        {NULL, N0_ACT_DERECHA, 1, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "28g-apps-quita"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
         {NULL, N0_ACT_ANTERIOR, 1, 0, 0, "28h-apps-mover"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
@@ -610,6 +631,34 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_IZQUIERDA, 4, 0, 0, "88-calendario-lleno"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "89-calendario-vuelve"},
         {NULL, N0_ACT_SIGUIENTE, 5, 0, 0, "90-calendario-otro-mes"},
+        // La App Store: dos páginas, y Tarjetas se obtiene y se abre desde su ficha.
+        {"tienda", 0, 0, 0, 0, "92-tienda"},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "92b-tienda-2"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "92c-ficha-compra"},
+        {NULL, N0_ACT_IZQUIERDA, 3, 0, 0, "92d-ficha-tarjetas"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "92e-ficha-obtenida"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "93-tarjetas"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "93b-anverso"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "93c-reverso"},
+        {NULL, N0_ACT_IZQUIERDA, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, "93d-anverso-largo"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "93e-reverso-largo"},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, "93f-queda"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, "93g-fin"},
+        {"tienda", 0, 0, 0, 0, NULL},
+        {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 4, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "94-ficha-notas"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "94b-notas"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "94c-nota"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "94d-nota-anadir"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "94e-nota-borrar"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 
@@ -620,10 +669,6 @@ int guion_ejecutar(const char *dir, int tema) {
         if (p->app) {
             n0_err_t e = n0_abrir(&l, p->app, true);
             if (e != N0_OK) fprintf(stderr, "  abrir %s dio %s\n", p->app, n0_err_codigo(e));
-            // El shell le dice a la app cuántas filas caben: la maqueta no es
-            // cosa de la app. Cuáles tienen lista lo sabe el registro.
-            n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
-            n0_apps_fijar_caja(&l, &n0_maqueta_densa, ANCHO, ALTO);
         } else if (p->cerrar) {
             n0_cerrar(&l);
         } else if (p->plazo) {
@@ -634,6 +679,11 @@ int guion_ejecutar(const char *dir, int tema) {
             n0_err_t e = n0_evento(&l, &ev);
             if (e != N0_OK) fprintf(stderr, "  evento dio %s\n", n0_err_codigo(e));
         }
+
+        // El shell le dice a la app cuántas filas caben: la maqueta no es cosa de la app.
+        // Cuáles tienen lista lo sabe el registro.
+        n0_apps_fijar_fpp(&l, n0_filas_por_pagina(&n0_maqueta_densa, ALTO));
+        n0_apps_fijar_caja(&l, &n0_maqueta_densa, ANCHO, ALTO);
 
         // Con la pila vacía SÍ hay algo que pintar: la pantalla de inicio, que
         // es del lanzador. Esta línea decía «continue» desde cuando el inicio
@@ -654,7 +704,16 @@ int guion_ejecutar(const char *dir, int tema) {
     static const int INICIOS[] = {0, 1, 2, 3, 4, 5, 0x32, 0x54, 0x21},
                      APAGADOS[] = {1, 2, 3, 4, 5, 0x31, 0x54, 0x321, 0x542};
     while (n0_activa(&l) >= 0) n0_cerrar(&l);
-    g_gustos_falsos[N0_GUSTO_ORDEN] = g_gustos_falsos[N0_GUSTO_OCULTAS] = 0;
+    g_gustos_falsos[N0_GUSTO_ORDEN] = g_gustos_falsos[N0_GUSTO_ORDEN2] = 0;
+    g_gustos_falsos[N0_GUSTO_APPS] = 3 << 11;  // las trece
+    for (size_t k = 0; k < sizeof(INICIOS) / sizeof(INICIOS[0]); k++) {
+        g_gustos_falsos[N0_GUSTO_INICIO] = INICIOS[k];
+        n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
+        n0_pintar(&l, &lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]));
+        snprintf(ruta, sizeof(ruta), "%s/95-trece-%x.pbm", dir, (unsigned)INICIOS[k]);
+        if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
+    }
+    g_gustos_falsos[N0_GUSTO_ORDEN] = g_gustos_falsos[N0_GUSTO_ORDEN2] = g_gustos_falsos[N0_GUSTO_APPS] = 0;
     g_adelanto = miercoles * 86400 + 680 * 60 - (int64_t)time(NULL);
     for (size_t k = 0; k < sizeof(INICIOS) / sizeof(INICIOS[0]); k++) {
         g_gustos_falsos[N0_GUSTO_INICIO] = INICIOS[k];

@@ -19,10 +19,10 @@ static const char *ETQ = "contenido";
 
 #define CACHE_DIR TARJETA_RAIZ "/nitr0s/cache"
 
-// Todo lo que se baja por hash: los bancos de TAI, los de Psicología y la edición de
+// Todo lo que se baja por hash: los bancos de TAI, los de Psicología, las tarjetas y la edición de
 // noticias. Se recorren todos, y no solo el de la pantalla en la que se está, para que
 // una sincronización lo deje todo al día.
-static const uint32_t DS_CONTENIDO[] = {1003u, 1004u, 1005u};
+static const uint32_t DS_CONTENIDO[] = {1003u, 1004u, 1005u, 1006u};
 #define N_DS (sizeof(DS_CONTENIDO) / sizeof(DS_CONTENIDO[0]))
 
 static bool g_hay_cache;
@@ -239,7 +239,7 @@ static bool bajar_uno(const char *h) {
 // Un ctx de usar y tirar: los servicios del almacén hablan con el almacén activo, no
 // con uno que venga por aquí, así que esto es solo la forma de la llamada. Sin arena
 // porque no se reserva nada.
-static n0_ctx_t g_ctx = {"contenido", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0};
+static n0_ctx_t g_ctx = {.app_id = "contenido", .capacidades = N0_CAP_STORE, .sv = &N0_SERVICIOS_ALMACEN};
 
 // ¿Lo apunta alguien?
 static bool vigente(const char *h) {
