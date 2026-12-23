@@ -413,9 +413,9 @@ static void hace_cuanto(char *out, size_t n, int32_t min) {
     else snprintf(out, n, "HACE %d DÍAS", (int)(min / 1440));
 }
 
-// Cuántas filas se preparan de cada trozo de la pantalla principal. Seis: las que
-// caben con tres filas de aplicaciones debajo. El renderizador pinta las que quepan.
-#define FILAS_INICIO 6
+// Las filas que se preparan para la pantalla principal, entre todos los trozos: las que
+// caben en dos columnas. El renderizador pinta las que quepan.
+#define FILAS_INICIO 24
 
 static void colgar_trozo(n0_vista_t *v, int16_t t, const n0_trozo_t *z) {
     const int16_t p = n0_panel(v, t, z->titulo, z->cuenta[0] ? z->cuenta : NULL, NULL);
@@ -580,12 +580,14 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     n0_tiempo(v, t, temp, cielo, icono);
 
     // LOS TROZOS que se hayan elegido en Ajustes. De fábrica, los recordatorios.
-    static n0_trozo_fila_t filas[N0_TROZOS_INICIO][FILAS_INICIO];
+    static n0_trozo_fila_t filas[FILAS_INICIO];
     static n0_trozo_t trozo[N0_TROZOS_INICIO];
     uint8_t cuales[N0_TROZOS_APAGADO];
-    const int trozos = n0_trozos_leer(gusto(l, N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA), cuales);
-    for (int k = 0; k < trozos && k < N0_TROZOS_INICIO; k++) {
-        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas[k], FILAS_INICIO);
+    int trozos = n0_trozos_leer(gusto(l, N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA), cuales);
+    if (trozos > N0_TROZOS_INICIO) trozos = N0_TROZOS_INICIO;
+    for (int k = 0; k < trozos; k++) {
+        const int caben = FILAS_INICIO / trozos;
+        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas + k * caben, caben, trozos == 1);
         colgar_trozo(v, t, &trozo[k]);
     }
 
@@ -646,7 +648,8 @@ bool n0_pintar_apagado(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m,
     const int16_t t = n0_tablero(v, "nitr0S", "APAGADO", NULL, pie);
     n0_reloj_vista(v, t, NULL, NULL, h.fecha[0] ? h.fecha : NULL);
     for (int k = 0; k < n; k++) {
-        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas + k * N0_HOJA_FILAS, N0_HOJA_FILAS);
+        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas + k * N0_HOJA_FILAS, N0_HOJA_FILAS,
+                 n == 1);
         colgar_trozo(v, t, &trozo[k]);
     }
     n0_accion(v, n0_barra(v, t), N0_ACT_ATRAS, "Encender");

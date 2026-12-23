@@ -37,7 +37,9 @@ typedef struct {
 } n0_trozo_t;
 
 // Llena `t` con hasta `max` filas, que se dejan en `f`. Sin hora de fiar, `ahora_s` a 0.
-void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfase_s, n0_trozo_fila_t *f, int max);
+// `solo`: tiene la pantalla para él, y el horario sigue con lo de mañana.
+void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfase_s, n0_trozo_fila_t *f, int max,
+              bool solo);
 const char *n0_trozo_nombre(n0_trozo_que_t que);
 
 // CUÁLES Y EN QUÉ ORDEN, en un número: cuatro bits cada uno, el de arriba en los de menos

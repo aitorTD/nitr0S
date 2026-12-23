@@ -219,7 +219,7 @@ static void pantalla_inicio_lleno(n0_vista_t *v) {
     n0_fila(v, p, "Pedir cita en el dentista", "18/12 10:00", N0_MARCA_NINGUNA);
     n0_fila(v, p, "Medicamento", "hoy 09:00", N0_MARCA_VENCIDO);
     n0_fila(v, p, "Agua", NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, p, "Esta séptima no cabe y no se pinta", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, p, "Renovar el carné", NULL, N0_MARCA_NINGUNA);
     rejilla_apps(v, t, 1, NULL);
     barra_inicio(v, t);
 }

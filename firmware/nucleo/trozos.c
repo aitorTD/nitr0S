@@ -62,13 +62,14 @@ static void compra(n0_trozo_t *t, int max) {
 }
 
 // Lo que queda de hoy. Cuando ya no queda nada, lo de mañana: quien mira el horario de noche,
-// o apaga el aparato al acostarse, pregunta por eso.
-static void horario(n0_trozo_t *t, int32_t hoy, int minuto, int max) {
+// o apaga el aparato al acostarse, pregunta por eso. Si está `solo`, lo de mañana va detrás.
+static void horario(n0_trozo_t *t, int32_t hoy, int minuto, int max, bool solo) {
     static n0_horario_dia_t d;
     int32_t hasta = 0;
     t->vacio = "Sin horario";
     for (int m = 0; m < 2; m++) {
         memset(&d, 0, sizeof(d));
+        const bool detras = m && t->total;
         if (!n0_almacen_horario(hoy + m, &d, &hasta)) return;
         t->vacio = "Nada hoy ni mañana";
         for (int k = 0; k < d.n; k++) {
@@ -80,13 +81,14 @@ static void horario(n0_trozo_t *t, int32_t hoy, int minuto, int max) {
                 hora(x, b->ini);
                 hora(y, b->fin);
                 snprintf(f->texto, sizeof(f->texto), "%s", b->titulo);
-                snprintf(f->dato, sizeof(f->dato), "%s-%s", x, y);
+                if (detras) snprintf(f->dato, sizeof(f->dato), "mañana %s", x);
+                else snprintf(f->dato, sizeof(f->dato), "%s-%s", x, y);
                 f->marca = !m && b->ini <= minuto ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA;
             }
-            t->total++;
+            if (!detras) t->total++;  // la cuenta es la de hoy
         }
-        if (t->total) {
-            if (m) t->titulo = "HORARIO DE MAÑANA";
+        if (t->total && !(solo && !m)) {
+            if (m && !detras) t->titulo = "HORARIO DE MAÑANA";
             return;
         }
     }
@@ -144,7 +146,8 @@ static void clima(n0_trozo_t *t, int32_t hoy, int max) {
     t->total = t->n;
 }
 
-void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfase_s, n0_trozo_fila_t *f, int max) {
+void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfase_s, n0_trozo_fila_t *f, int max,
+              bool solo) {
     static const char *const TITULO[N0_TROZO__N] = {"", "RECORDATORIOS", "HORARIO DE HOY", "COMPRA", "CALENDARIO", "CLIMA"};
     if (que >= N0_TROZO__N) que = N0_TROZO_NADA;
     memset(t, 0, sizeof(*t));
@@ -161,7 +164,7 @@ void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfas
     }
     switch (que) {
         case N0_TROZO_RECORDATORIOS: recordatorios(t, ahora_s, max); break;
-        case N0_TROZO_HORARIO: horario(t, hoy, minuto, max); break;
+        case N0_TROZO_HORARIO: horario(t, hoy, minuto, max, solo); break;
         case N0_TROZO_COMPRA: compra(t, max); break;
         case N0_TROZO_CALENDARIO: calendario(t, hoy, minuto, max); break;
         case N0_TROZO_CLIMA: clima(t, hoy, max); break;

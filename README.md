@@ -52,10 +52,10 @@ Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se *
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
 </p>
 
-En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto al apagarlo —la compra, el horario, los recordatorios, el calendario o el tiempo—, y uno de sus **siete temas**: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds.
+En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto al apagarlo —la compra, el horario, los recordatorios, el calendario o el tiempo—, que llenan el sitio que haya, y uno de sus **siete temas**: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds.
 
 <p align="center">
-  <img src="capturas/aparato-widgets.png" width="100%" alt="El inicio con el horario y la compra en vez de los recordatorios, y dos pantallas de apagado con lo elegido">
+  <img src="capturas/aparato-widgets.png" width="100%" alt="El inicio con el horario solo y con el horario y la compra, y la pantalla de apagado con el tiempo solo y con tres cosas">
 </p>
 
 <p align="center">

@@ -1057,7 +1057,9 @@ static void renglones(n0_lienzo_t *l, const n0_fuente_t *f, const char *s, int16
             fin = sig;
             while (s[sig] == ' ') sig++;
         }
-        if (fin == i || (k == n - 1 && s[sig])) {
+        uint32_t resto = fin;
+        while (s[resto] == ' ') resto++;
+        if (fin == i || (k == n - 1 && s[resto])) {
             n0_texto_pintar_ancho(l, f, x, (int16_t)(y + f->ascenso), s + i, w, N0_TINTA);
             return;
         }
@@ -1694,7 +1696,13 @@ static void entrada(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *n, i
 }
 
 // --- Los paneles: los trozos de cada app (trozos.h) ---
-#define ALTO_FILA 32
+// Lo que mide una fila: apretada, para que quepan más, y como mucho suelta, para que tres
+// cosas en una pantalla entera no queden cada una en una punta. A partir de FILA_GRANDE la
+// letra también crece.
+#define FILA_MIN 28
+#define FILA_GRANDE 46
+#define FILA_MAX 84
+#define FILA_VACIA 32
 #define MAX_PANELES N0_TROZOS_APAGADO
 
 static int16_t fijo_panel(const n0_maqueta_t *m, const n0_nodo_t *n) {
@@ -1705,47 +1713,71 @@ static int16_t fijo_panel(const n0_maqueta_t *m, const n0_nodo_t *n) {
 typedef struct {
     int n;
     const n0_nodo_t *p[MAX_PANELES];
-    int filas[MAX_PANELES];
-    int16_t alto;  // de todos, con el hueco de después
+    int filas[MAX_PANELES], cols[MAX_PANELES];
+    int16_t cuerpo[MAX_PANELES];  // lo que mide sin lo fijo
+    int16_t fila;                 // lo que mide cada fila, igual en todos
+    int16_t alto;                 // de todos, con el hueco de después
 } paneles_t;
 
-// Reparte el sitio que hay de `y` a `fin`: a cada panel lo que pida mientras haya, y cuando
-// no hay para todos, por turnos. Ninguno se queda sin una fila.
+// Reparte el sitio que hay de `y` a `fin`, y lo llena. Si no cabe todo, las filas se aprietan,
+// las listas sin nada a la derecha se ponen en dos columnas y lo que queda va por turnos:
+// ninguno se queda sin una fila. Si sobra, se sueltan. Un panel sin nada que enseñar ocupa un
+// renglón, que el sitio les sirve más a los otros.
 static paneles_t repartir_paneles(const n0_vista_t *v, const n0_maqueta_t *m, int16_t y, int16_t fin) {
-    paneles_t r = {0, {NULL}, {0}, 0};
-    int quieren[MAX_PANELES];
-    int32_t sitio = fin - 12 - y;
+    paneles_t r = {.n = 0};
+    int quieren[MAX_PANELES], total = 0, usadas = 0;
+    int32_t sitio = fin - 12 - y + 14;
     for (int16_t i = v->nodos[0].hijo; i >= 0 && r.n < MAX_PANELES; i = v->nodos[i].hermano) {
         if (v->nodos[i].tipo != N0_NODO_PANEL) continue;
         const n0_nodo_t *n = &v->nodos[i];
         int q = 0;
-        for (int16_t k = n->hijo; k >= 0; k = v->nodos[k].hermano) q++;
+        bool sola = !n->modo;
+        for (int16_t k = n->hijo; k >= 0; k = v->nodos[k].hermano, q++) sola = sola && !v->nodos[k].b;
         quieren[r.n] = q;
         r.p[r.n] = n;
-        r.filas[r.n++] = q ? 1 : 0;
-        sitio -= fijo_panel(m, n) + ALTO_FILA + 14;
+        r.cols[r.n] = sola ? 2 : 1;
+        r.filas[r.n] = q ? 1 : 0;
+        total += q;
+        usadas += r.filas[r.n++];
+        sitio -= fijo_panel(m, n) + 14 + (q ? 0 : FILA_VACIA);
     }
-    sitio += 14;
+    for (int k = 0; k < r.n; k++) {
+        if (total * FILA_MIN <= sitio) r.cols[k] = 1;
+        quieren[k] = (quieren[k] + r.cols[k] - 1) / r.cols[k];
+    }
     for (bool dado = true; dado;) {
         dado = false;
-        for (int k = 0; k < r.n && sitio >= ALTO_FILA; k++) {
+        for (int k = 0; k < r.n && (usadas + 1) * FILA_MIN <= sitio; k++) {
             if (r.filas[k] >= quieren[k]) continue;
             r.filas[k]++;
-            sitio -= ALTO_FILA;
+            usadas++;
             dado = true;
         }
     }
-    for (int k = 0; k < r.n; k++)
-        r.alto = (int16_t)(r.alto + fijo_panel(m, r.p[k]) + (r.filas[k] ? r.filas[k] : 1) * ALTO_FILA + 14);
+    int32_t fila = usadas ? sitio / usadas : FILA_MIN;
+    r.fila = (int16_t)(fila < FILA_MIN ? FILA_MIN : fila > FILA_MAX ? FILA_MAX : fila);
+    int32_t sobra = sitio - usadas * r.fila;
+    if (sobra < 0) sobra = 0;
+    for (int k = 0; k < r.n; k++) {
+        // Lo que aún sobra se lo reparten según lo que enseñan, sin perder un píxel.
+        const int32_t suyo = usadas ? sobra * r.filas[k] / usadas : 0;
+        sobra -= suyo;
+        usadas -= r.filas[k];
+        r.cuerpo[k] = (int16_t)(r.filas[k] ? r.filas[k] * r.fila + suyo : FILA_VACIA);
+        r.alto = (int16_t)(r.alto + fijo_panel(m, r.p[k]) + r.cuerpo[k] + 14);
+    }
     return r;
 }
 
-// Un panel: una tarjeta con su etiqueta dentro. Enseña `filas` y ni una más; el total ya lo
-// dice el contador. Con `cols` a 2 van en dos columnas. Devuelve dónde empieza el siguiente.
-static int16_t panel(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t x0,
-                     int16_t w, int16_t y, int filas, int cols) {
-    const n0_fuente_t *fp = f_valor(m), *fc = m->f_cuerpo, *fn = f_fuerte(m);
-    const n0_rect_t caja = {x0, y, (int16_t)(w - SOMBRA), (int16_t)(fijo_panel(m, n) + (filas ? filas : 1) * ALTO_FILA)};
+// Un panel: una tarjeta con su etiqueta dentro. Enseña las filas que le han tocado y ni una
+// más; el total ya lo dice el contador. Devuelve dónde empieza el siguiente.
+static int16_t panel(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const paneles_t *r, int cual,
+                     int16_t x0, int16_t w, int16_t y) {
+    const n0_nodo_t *n = r->p[cual];
+    const int filas = r->filas[cual], cols = r->cols[cual];
+    const int16_t fila = r->fila;
+    const n0_fuente_t *fp = f_valor(m), *fc = m->f_cuerpo, *fn = f_fuerte(m), *fd = fp;
+    const n0_rect_t caja = {x0, y, (int16_t)(w - SOMBRA), (int16_t)(fijo_panel(m, n) + r->cuerpo[cual])};
     tarjeta(l, caja, false);
     const int16_t xt = (int16_t)(caja.x + 10), wt = (int16_t)(caja.w - 20);
     int16_t yi = (int16_t)(m->cabeza == N0_CABEZA_BARRA
@@ -1758,44 +1790,70 @@ static int16_t panel(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                               n->d ? n->d : TAB_SIN_DATO "  sin datos todavía", wt, N0_TINTA);
     }
     const int16_t wi = (int16_t)((wt - (cols - 1) * 16) / cols);
+    char txt[128];
+    // Con sitio, todo a la letra grande; si una sola fila no cabe así, ninguna, que dos
+    // tamaños en la misma lista parecen dos cosas distintas.
+    const bool grande = fila >= FILA_GRANDE;
+    const int16_t lado = grande ? 36 : 26, marca = grande ? 22 : 16;
+    if (grande && m->f_titulo) {
+        bool caben = true;
+        int k = 0;
+        for (int16_t i = n->hijo; i >= 0 && k < filas * cols; i = v->nodos[i].hermano, k++) {
+            const n0_nodo_t *f = &v->nodos[i];
+            rotular(txt, (int)sizeof(txt), f->a);
+            const int sangria = f->d ? lado + 12 : n->modo ? 0 : marca + 12;
+            caben = caben && sangria + n0_texto_ancho(m->f_titulo, txt) + (f->b ? 16 + n0_texto_ancho(fn, f->b) : 0) <= wi;
+        }
+        if (caben) {
+            fd = fn;
+            fn = m->f_titulo;
+        }
+    }
     int puestas = 0;
     for (int16_t k = n->hijo; k >= 0 && puestas < filas * cols; k = v->nodos[k].hermano, puestas++) {
         const n0_nodo_t *f = &v->nodos[k];
         const int16_t xi = (int16_t)(xt + puestas / filas * (wi + 16));
-        const int16_t cy = (int16_t)(yi + puestas % filas * ALTO_FILA + ALTO_FILA / 2);
-        const int16_t base_f = (int16_t)(cy + n0_texto_subida(fn, "X") / 2);
-        int16_t sangria = 26;
+        const int16_t cy = (int16_t)(yi + puestas % filas * fila + fila / 2);
+        const int16_t base_f = base_en(fn, cy);
+        if (grande && puestas % filas) separador(l, xi, (int16_t)(cy - fila / 2), wi);
+        int16_t sangria = (int16_t)(marca + (grande ? 12 : 10));
         if (f->d) {
-            n0_icono(l, f->d, (n0_rect_t){xi, (int16_t)(cy - 13), 26, 26}, N0_TINTA);
-            sangria = 36;
+            n0_icono(l, f->d, (n0_rect_t){xi, (int16_t)(cy - lado / 2), lado, lado}, N0_TINTA);
+            sangria = (int16_t)(lado + (grande ? 12 : 10));
         } else if (n->modo) {
             sangria = 0;
         } else if (suave()) {
-            disco(l, xi + 8, cy, 8, N0_TINTA);
-            disco(l, xi + 8, cy, 6, N0_PAPEL);
+            disco(l, xi + marca / 2, cy, marca / 2, N0_TINTA);
+            disco(l, xi + marca / 2, cy, marca / 2 - 2, N0_PAPEL);
         } else {
-            marco(l, (n0_rect_t){xi, (int16_t)(cy - 8), 16, 16}, N0_TINTA);
+            marco(l, (n0_rect_t){xi, (int16_t)(cy - marca / 2), marca, marca}, N0_TINTA);
         }
-        char txt[128];
         rotular(txt, (int)sizeof(txt), f->a);
-        int16_t sw = f->b ? n0_texto_ancho(fp, f->b) : 0;
+        int16_t sw = f->b ? n0_texto_ancho(fd, f->b) : 0;
         int16_t hueco = (int16_t)(wi - sangria - (sw ? sw + 12 : 0));
-        n0_texto_pintar_ancho(l, fn, (int16_t)(xi + sangria), base_f, txt, hueco, N0_TINTA);
+        const int16_t xf = (int16_t)(xi + sangria);
+        // Lo que no cabe en un renglón va en dos, si la fila da para ellos.
+        if (n0_texto_ancho(fn, txt) > hueco && fila >= 2 * (fn->alto_linea - 2))
+            renglones(l, fn, txt, xf, (int16_t)(cy - fn->alto_linea + 2), hueco, 2, (int16_t)(fn->alto_linea - 2));
+        else
+            n0_texto_pintar_ancho(l, fn, xf, base_f, txt, hueco, N0_TINTA);
         if (sw) {
             int16_t sx = (int16_t)(xi + wi - sw);
+            const int16_t base_d = fd == fp ? base_f : base_en(fd, cy);
             if (f->marca == N0_MARCA_VENCIDO) {
                 // EN NEGATIVO, lo que llega tarde y lo que toca ahora mismo.
-                n0_rect_lleno(l, (n0_rect_t){(int16_t)(sx - 5), (int16_t)(cy - 12),
-                                             (int16_t)(sw + 5), 24}, N0_TINTA);
-                n0_texto_pintar(l, fp, (int16_t)(sx - 2), base_f, f->b, N0_PAPEL);
+                const int16_t h = (int16_t)(fd == fp ? 24 : fd->alto_linea + 2);
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(sx - 5), (int16_t)(cy - h / 2),
+                                             (int16_t)(sw + 5), h}, N0_TINTA);
+                n0_texto_pintar(l, fd, (int16_t)(sx - 2), base_d, f->b, N0_PAPEL);
             } else {
-                n0_texto_pintar(l, fp, sx, base_f, f->b, N0_TINTA);
+                n0_texto_pintar(l, fd, sx, base_d, f->b, N0_TINTA);
             }
         }
     }
     if (n->c) {
         int16_t aw = n0_texto_ancho(fp, n->c);
-        n0_texto_pintar(l, fp, (int16_t)(xt + wt - aw), (int16_t)(yi + (filas ? filas : 1) * ALTO_FILA + 4 + fp->ascenso),
+        n0_texto_pintar(l, fp, (int16_t)(xt + wt - aw), (int16_t)(yi + r->cuerpo[cual] + 4 + fp->ascenso),
                         n->c, N0_TINTA);
     }
     return (int16_t)(caja.y + caja.h + 14);
@@ -1826,13 +1884,7 @@ n0_vista_err_t n0_render_hoja(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqu
     }
     const int16_t y_pie = (int16_t)(l->alto - TAB_MARGEN - fp->alto_linea);
     const paneles_t r = repartir_paneles(v, m, y, y_pie);
-    for (int k = 0; k < r.n; k++) {
-        // Una lista larga y sin nada a la derecha cabe en dos columnas.
-        int hijos = 0;
-        bool sola = r.n == 1 && !r.p[k]->modo;
-        for (int16_t i = r.p[k]->hijo; i >= 0; i = v->nodos[i].hermano, hijos++) sola = sola && !v->nodos[i].b;
-        y = panel(l, v, m, r.p[k], x0, w, y, r.filas[k], sola && hijos > r.filas[k] ? 2 : 1);
-    }
+    for (int k = 0; k < r.n; k++) y = panel(l, v, m, &r, k, x0, w, y);
     if (t->d) n0_texto_pintar(l, fp, x0, (int16_t)(y_pie + fp->ascenso), t->d, N0_TINTA);
     if (m->noche) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
     return N0_VISTA_OK;
@@ -2059,7 +2111,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
 
     // 4. Los paneles, ANTES de las apps.
     const paneles_t pn = repartir_paneles(v, m, y, y_rej);
-    for (int k = 0; k < pn.n; k++) y = panel(l, v, m, pn.p[k], x0, w, y, pn.filas[k], 1);
+    for (int k = 0; k < pn.n; k++) y = panel(l, v, m, &pn, k, x0, w, y);
 
     // 5. El pie, a sangre. Va ANTES de la rejilla porque la rejilla se reparte
     // el hueco que queda entre el panel y él.

@@ -641,7 +641,8 @@ int guion_ejecutar(const char *dir, int tema) {
 
     // El inicio y la pantalla de apagado con otros trozos.
     static n0_trozo_fila_t filas[N0_HOJA_FILAS_TOTAL];
-    static const int INICIOS[] = {0, 0x32, 0x54, 0x21}, APAGADOS[] = {3, 0x321, 0x542};
+    static const int INICIOS[] = {0, 1, 2, 3, 4, 5, 0x32, 0x54, 0x21},
+                     APAGADOS[] = {1, 2, 3, 4, 5, 0x31, 0x54, 0x321, 0x542};
     while (n0_activa(&l) >= 0) n0_cerrar(&l);
     g_adelanto = miercoles * 86400 + 680 * 60 - (int64_t)time(NULL);
     for (size_t k = 0; k < sizeof(INICIOS) / sizeof(INICIOS[0]); k++) {
@@ -651,8 +652,10 @@ int guion_ejecutar(const char *dir, int tema) {
         snprintf(ruta, sizeof(ruta), "%s/90-inicio-%x.pbm", dir, (unsigned)INICIOS[k]);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
+    const int64_t adelanto = g_adelanto;
     for (size_t k = 0; k < sizeof(APAGADOS) / sizeof(APAGADOS[0]); k++) {
         g_gustos_falsos[N0_GUSTO_APAGADO] = APAGADOS[k];
+        g_adelanto = APAGADOS[k] == 5 ? 0 : adelanto;  // el parte es de hoy: con sus siete días
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
         if (!n0_pintar_apagado(&l, &lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), "0.9.9", filas)) {
             fprintf(stderr, "la pantalla de apagado %x no se pinta\n", (unsigned)APAGADOS[k]);
@@ -663,6 +666,7 @@ int guion_ejecutar(const char *dir, int tema) {
     }
     g_gustos_falsos[N0_GUSTO_INICIO] = N0_TROZOS_DE_FABRICA;
     g_gustos_falsos[N0_GUSTO_APAGADO] = 0;
+    g_adelanto = adelanto;
 
     for (int k = 0; k < N0_POMO_CUADROS; k++) {
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);

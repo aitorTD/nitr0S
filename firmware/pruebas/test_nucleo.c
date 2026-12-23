@@ -5662,6 +5662,49 @@ static void test_rellenos_por_bytes(void) {
     COMPRUEBA(malos == 0, "%d rellenos no coinciden con el punto a punto", malos);
 }
 
+// Los paneles llenan el sitio: el pie de la última tarjeta cae siempre en el mismo renglón,
+// haya uno o tres y tengan lo que tengan. Y con muchas cosas se ven más que con pocas.
+static void test_los_paneles_llenan_el_sitio(void) {
+    static uint8_t a[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8], b[sizeof(a)];
+    static n0_vista_t v;
+    static char texto[40][24];
+    for (int i = 0; i < 40; i++) snprintf(texto[i], sizeof(texto[i]), "Cosa %d", i);
+    for (int tema = 0; tema < N0_TEMAS; tema++)
+        for (int cuantos = 1; cuantos <= N0_TROZOS_APAGADO; cuantos++)
+            for (int con_dato = 0; con_dato < 2; con_dato++) {
+                int antes = 0;
+                for (int filas = 1; filas <= 40; filas++) {
+                    // La misma hoja con la última fila que se ve cambiada: así se sabe cuántas
+                    // salen sin preguntárselo a quien las pinta.
+                    int salen = 0;
+                    n0_lienzo_t lz;
+                    if (filas > 3 && filas % 9) continue;
+                    for (int cambia = -1; cambia < filas; cambia++) {
+                        n0_vista_init(&v);
+                        const int16_t t = n0_tablero(&v, "nitr0S", "APAGADO", NULL, NULL);
+                        for (int k = 0; k < cuantos; k++) {
+                            const int16_t p = n0_panel(&v, t, "COMPRA", NULL, NULL);
+                            for (int i = 0; i < filas; i++)
+                                n0_fila(&v, p, i == cambia && k == 0 ? "Otra" : texto[i], con_dato ? "10:00" : NULL, N0_MARCA_NINGUNA);
+                        }
+                        n0_accion(&v, n0_barra(&v, t), N0_ACT_ATRAS, "Encender");
+                        uint8_t *donde = cambia < 0 ? a : b;
+                        n0_lienzo_init(&lz, donde, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+                        COMPRUEBA(n0_render_hoja(&lz, &v, n0_tema(tema)) == N0_VISTA_OK, "%d paneles de %d no se pintan", cuantos, filas);
+                        if (cambia >= 0) salen += memcmp(a, b, sizeof(a)) != 0;
+                    }
+                    const int byte_ancho = N0_PANEL_ANCHO / 8, fondo = a[(N0_PANEL_ALTO - 1) * byte_ancho + 20];
+                    int ultima = N0_PANEL_ALTO - 1;
+                    while (ultima > 0 && a[ultima * byte_ancho + 20] == fondo) ultima--;
+                    COMPRUEBA(ultima > 735 && ultima < 765, "en %s, con %d de %d, acaban en %d", n0_tema(tema)->nombre, cuantos, filas, ultima);
+                    COMPRUEBA(salen >= antes && (filas > 5 || salen == filas), "en %s, con %d de %d, salen %d y antes %d",
+                              n0_tema(tema)->nombre, cuantos, filas, salen, antes);
+                    antes = salen;
+                }
+                COMPRUEBA(cuantos > 1 || antes >= (con_dato ? 20 : 36), "en %s uno solo enseña %d", n0_tema(tema)->nombre, antes);
+            }
+}
+
 // --- Los trozos: los widgets del inicio y la pantalla de apagado ---
 static void test_los_trozos(void) {
     uint8_t q[N0_TROZOS_APAGADO];
@@ -5680,7 +5723,7 @@ static void test_los_trozos(void) {
     n0_trozo_t t;
     const int64_t hoy = (int64_t)HORARIO_MIE * 86400;
     for (int i = 0; i < N0_TROZO__N; i++) {
-        n0_trozo(&t, (n0_trozo_que_t)i, i & 1 ? hoy : 0, 0, f, 6);
+        n0_trozo(&t, (n0_trozo_que_t)i, i & 1 ? hoy : 0, 0, f, 6, false);
         COMPRUEBA(t.n == 0 && t.total == 0 && (i == 0 || t.vacio), "el trozo %d vacío no dice nada", i);
     }
 
@@ -5688,18 +5731,27 @@ static void test_los_trozos(void) {
     n0_almacen_fijar(&al, e, 70, 1, HORARIO_SEMANA, sizeof(HORARIO_SEMANA));
     n0_almacen_fijar(&al, e, 70, 2, HORARIO_DIAS, sizeof(HORARIO_DIAS));
     // La hora es la de aquí: con una hora de desfase, las 08:01 universales son las 09:01.
-    n0_trozo(&t, N0_TROZO_HORARIO, hoy + 481 * 60, 3600, f, 6);
+    n0_trozo(&t, N0_TROZO_HORARIO, hoy + 481 * 60, 3600, f, 6, false);
     COMPRUEBA(t.n == 3 && f[0].marca == N0_MARCA_VENCIDO && f[1].marca == N0_MARCA_NINGUNA && !t.casillas,
               "a las 09:01 quedan tres y la primera es la de ahora");
     COMPRUEBA(!strcmp(f[0].dato, "09:00-10:30") && !strcmp(t.titulo, "HORARIO DE HOY"), "sale %s", f[0].dato);
-    n0_trozo(&t, N0_TROZO_HORARIO, hoy + 700 * 60, 0, f, 6);
+    n0_trozo(&t, N0_TROZO_HORARIO, hoy + 700 * 60, 0, f, 6, false);
     COMPRUEBA(t.n == 1 && t.total == 1, "lo que ya ha pasado sigue saliendo");
+    // Solo en la pantalla, lo de mañana va detrás y la cuenta sigue siendo la de hoy.
+    n0_trozo(&t, N0_TROZO_HORARIO, hoy + 700 * 60, 0, f, 6, true);
+    {
+        static n0_horario_dia_t sig;
+        int32_t hasta;
+        n0_almacen_horario(HORARIO_MIE + 1, &sig, &hasta);
+        COMPRUEBA(sig.n > 0 && t.n == 1 + sig.n && t.total == 1 && !strcmp(t.titulo, "HORARIO DE HOY") &&
+                      !strncmp(f[1].dato, "mañana ", strlen("mañana ")), "solo, salen %d y la segunda es «%s»", t.n, f[1].dato);
+    }
     // El domingo no hay nada: el sábado, acabado lo suyo, no se inventa un «mañana».
     static n0_horario_dia_t d;
     for (int dia = HORARIO_MIE; dia < HORARIO_MIE + 14; dia++) {
         int32_t hasta;
         n0_almacen_horario(dia + 1, &d, &hasta);
-        n0_trozo(&t, N0_TROZO_HORARIO, (int64_t)dia * 86400 + 1439 * 60 + 59, 0, f, 6);
+        n0_trozo(&t, N0_TROZO_HORARIO, (int64_t)dia * 86400 + 1439 * 60 + 59, 0, f, 6, false);
         const bool manana = !strcmp(t.titulo, "HORARIO DE MAÑANA");
         static n0_horario_dia_t h;
         n0_almacen_horario(dia, &h, &hasta);
@@ -5710,7 +5762,7 @@ static void test_los_trozos(void) {
     e = n0_almacen_crear(&al, 80);
     n0_almacen_fijar(&al, e, 80, 1, CALENDARIO, sizeof(CALENDARIO));
     for (int max = 1; max <= 12; max++) {
-        n0_trozo(&t, N0_TROZO_CALENDARIO, hoy, 0, f, max);
+        n0_trozo(&t, N0_TROZO_CALENDARIO, hoy, 0, f, max, false);
         COMPRUEBA(t.n > 0 && t.n <= max, "caben %d eventos y salen %d", max, t.n);
         for (int i = 0; i < t.n; i++)
             for (int k = 0; k < i; k++)
@@ -5726,7 +5778,7 @@ static void test_los_trozos(void) {
     }
     const uint8_t uno = 1;
     n0_almacen_fijar(&al, e, 10, 2, &uno, 1);
-    n0_trozo(&t, N0_TROZO_COMPRA, 0, 0, f, 6);
+    n0_trozo(&t, N0_TROZO_COMPRA, 0, 0, f, 6, false);
     COMPRUEBA(t.n == 6 && t.total == 45 && !strcmp(t.cuenta, "PENDIENTES: 45") && t.casillas, "la compra sale mal");
 
     static n0_lanzador_t l;
@@ -5839,6 +5891,7 @@ int main(void) {
     test_anuncio_de_firmware();
     test_pantalla_de_version();
     test_los_temas();
+    test_los_paneles_llenan_el_sitio();
     test_los_trozos();
     test_sincronizar_sin_red_no_rompe_ajustes();
     test_lo_tecleado_se_guarda();

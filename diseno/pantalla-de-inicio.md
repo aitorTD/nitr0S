@@ -27,7 +27,20 @@ mentira, solo para juzgar la maqueta).
 
 Lo que va debajo de la hora se elige en *Ajustes › Pantalla › Widgets del inicio*: hasta
 dos, entre recordatorios, horario, compra, calendario y clima. De fábrica, recordatorios
-solo. Con dos se reparten el sitio, y si a uno le sobran filas se las queda el otro.
+solo.
+
+**Llenan el sitio que hay.** Uno solo se queda la pantalla entera; varios se la reparten, y
+el que tiene menos que enseñar le deja sus filas a los demás. Una fila mide lo que toque
+entre 28 y 84 px:
+
+- si no cabe todo, se aprietan, y las listas sin nada a la derecha —la compra— van en dos
+  columnas;
+- si sobra, se sueltan. Desde 46 px la letra crece, y lo que no cabe en un renglón va en dos;
+- el que no tiene nada se queda en un renglón: una tarjeta enorme para decir «nada» le
+  quitaría el sitio a los otros;
+- el horario, si está solo, sigue con lo de mañana.
+
+Los recordatorios de dentro de más de siete días no salen aunque sobre sitio, como siempre.
 
 Al apagar se puede dejar puesta una hoja con hasta tres de ellos, en *Pantalla de
 apagado*. Sin ninguno sale el logotipo, como siempre. La hoja es **la del momento de
