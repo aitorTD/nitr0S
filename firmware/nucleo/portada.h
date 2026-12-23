@@ -28,7 +28,7 @@
 //   estado  lo que va después del punto medio, p. ej. «APAGADO».
 //
 //   tema    el que esté puesto: Outer Wilds pone el logotipo en el sitio del sol y
-//           Ventanas 95 le añade la barrita de arranque. Nulo es el de fábrica.
+//           Windows 95 le añade la barrita de arranque. Nulo es el de fábrica.
 //
 // Cualquiera de las dos cadenas puede ser nula y entonces esa parte no se
 // pinta; las dos fuentes hacen falta.

@@ -16,7 +16,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c nucleo/fuente_mes.c nucleo/fuente_mes_titulo.c nucleo/fuente_temas.c nucleo/cielo.c \
            nucleo/fuente_fuerte.c nucleo/fuente_lectura.c nucleo/lectura.c \
            nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c \
-           nucleo/banco.c nucleo/edicion.c nucleo/clima.c nucleo/horario.c nucleo/repetir.c nucleo/calendario.c nucleo/pomodoro.c \
+           nucleo/banco.c nucleo/edicion.c nucleo/clima.c nucleo/horario.c nucleo/repetir.c nucleo/calendario.c nucleo/trozos.c nucleo/pomodoro.c \
            nucleo/fuente_contador.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/noticias.c apps/clima.c apps/pomodoro.c apps/estado.c \
            apps/horario.c apps/calendario.c apps/libros.c apps/registro.c apps/completar.c

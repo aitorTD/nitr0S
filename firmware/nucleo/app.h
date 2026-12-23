@@ -322,6 +322,13 @@ typedef struct {
     uint64_t seq;
 } n0_id_t;
 
+typedef enum {
+    N0_GUSTO_TEMA = 0,  // su número en n0_temas
+    N0_GUSTO_INICIO,    // qué trozos lleva la pantalla principal: ver trozos.h
+    N0_GUSTO_APAGADO,   // y cuáles la de apagado; 0 es el logotipo
+    N0_GUSTO__N,
+} n0_gusto_t;
+
 typedef struct {
     n0_err_t (*lista_abrir)(n0_ctx_t *, uint32_t ds, void **it);
     // OJO: el `texto` que devuelve apunta a memoria DEL SISTEMA que se
@@ -365,9 +372,9 @@ typedef struct {
     // El localizador: 1 encendido, 0 apagado, -1 si este aparato no tiene. Con `poner` a
     // 0 o 1 lo cambia; con -1 solo pregunta.
     int (*localizador)(n0_ctx_t *, int poner);
-    // El tema de la pantalla, por su número en n0_temas. Con `poner` a -1 solo pregunta.
-    // La app no pinta distinto por esto: lo mira quien pinta.
-    int (*tema)(n0_ctx_t *, int poner);
+    // Cómo se quiere ver el aparato. Con `poner` a -1 solo pregunta. La app no pinta
+    // distinto por esto: lo mira quien pinta.
+    int (*gusto)(n0_ctx_t *, n0_gusto_t cual, int poner);
     n0_err_t (*bateria_historia)(n0_ctx_t *, n0_bateria_historia_t *out);
     // Qué nitr0S lleva puesto y cuál se puede poner. NULO donde no se cambia así.
     n0_err_t (*fw_estado)(n0_ctx_t *, n0_fw_t *out);

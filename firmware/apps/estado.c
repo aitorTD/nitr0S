@@ -13,6 +13,7 @@
 #include "../nucleo/clima.h"
 #include "../nucleo/render.h"
 #include "../nucleo/teclado.h"
+#include "../nucleo/trozos.h"
 
 // LAS FILAS DE AJUSTES. Solo existen las que este aparato tiene: en el navegador no hay
 // radio ni teclas, y una fila que no hace nada al elegirla es peor que una que falta.
@@ -20,7 +21,7 @@
 // La lista se arma AQUÍ y en ningún otro sitio. Antes se contaban por un lado y se
 // pintaban por otro, y hubo filas fantasma: se podían elegir y no se veían.
 typedef enum {
-    F_WIFI, F_SINCRONIZAR, F_BATERIA, F_TEMA, F_CALIBRAR, F_RELOJ, F_LOCALIZADOR, F_TECLAS,
+    F_WIFI, F_SINCRONIZAR, F_BATERIA, F_PANTALLA, F_RELOJ, F_LOCALIZADOR, F_TECLAS,
     F_VERSION, F_FALLO, F__N
 } fila_t;
 
@@ -32,8 +33,7 @@ static int16_t filas(const n0_ctx_t *c, uint8_t out[F__N]) {
     if (hay_wifi(c)) out[n++] = F_WIFI;
     out[n++] = F_SINCRONIZAR;
     out[n++] = F_BATERIA;
-    if (sv->tema) out[n++] = F_TEMA;
-    if (sv->pantalla_calibrar) out[n++] = F_CALIBRAR;
+    if (sv->gusto) out[n++] = F_PANTALLA;
     out[n++] = F_RELOJ;
     if (sv->localizador && sv->localizador((n0_ctx_t *)c, -1) >= 0) out[n++] = F_LOCALIZADOR;
     if (sv->teclas_leer) out[n++] = F_TECLAS;
@@ -91,9 +91,10 @@ typedef struct {
     char bpuntos[2 * N0_NIVELES + 1];
     char bdia[N0_NIVELES / 12 + 2][12];
 
-    // --- la pantalla de los temas ---
-    bool temas;
-    int16_t tsel;
+    // --- cómo se ve: el menú y lo que se elige en él ---
+    enum { VER_NO = 0, VER_MENU, VER_TEMA, VER_INICIO, VER_APAGADO } ver;
+    int16_t vsel, tsel;  // la fila del menú y la de dentro
+    char vder[2][32];
 
     // --- la pantalla de la versión ---
     bool fw;
@@ -753,44 +754,111 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     return N0_OK;
 }
 
-// --- Los temas ----------------------------------------------------------------
+// --- Cómo se ve ------------------------------------------------------------------
 //
-// Elegir uno lo pone en el acto, y esta misma pantalla es la muestra: por eso no hay
-// una vista previa aparte.
+// El tema se pone en el acto, y esta misma pantalla es la muestra: por eso no hay una vista
+// previa aparte. Los widgets y la pantalla de apagado se eligen de la misma lista: OK pone y
+// quita, y salen en el orden en que se ponen.
 
-static n0_err_t temas_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
-    const int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
+enum { V_TEMA = 0, V_INICIO, V_APAGADO, V_CALIBRAR, V__N };
+
+static n0_gusto_t gusto_de(const estado_t *e) {
+    return e->ver == VER_TEMA ? N0_GUSTO_TEMA : e->ver == VER_INICIO ? N0_GUSTO_INICIO : N0_GUSTO_APAGADO;
+}
+
+static int16_t ver_filas(const n0_ctx_t *c, const estado_t *e) {
+    if (e->ver == VER_MENU) return c->sv->pantalla_calibrar ? V__N : V_CALIBRAR;
+    return e->ver == VER_TEMA ? N0_TEMAS : N0_TROZO__N;
+}
+
+static n0_err_t ver_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    const int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1), n = ver_filas(c, e);
+    int16_t *sel = e->ver == VER_MENU ? &e->vsel : &e->tsel;
     switch (ev->accion) {
         case N0_ACT_DERECHA:
         case N0_ACT_SIGUIENTE:
-            e->tsel = (int16_t)((e->tsel + paso) % N0_TEMAS);
+            *sel = (int16_t)((*sel + paso) % n);
             return N0_OK;
         case N0_ACT_IZQUIERDA:
         case N0_ACT_ANTERIOR:
-            e->tsel = (int16_t)((e->tsel - paso % N0_TEMAS + N0_TEMAS) % N0_TEMAS);
-            return N0_OK;
-        case N0_ACT_ELEGIR:
-            c->sv->tema(c, e->tsel);
+            *sel = (int16_t)((*sel - paso % n + n) % n);
             return N0_OK;
         case N0_ACT_ATRAS:
-            e->temas = false;
+            e->ver = e->ver == VER_MENU ? VER_NO : VER_MENU;
             return N0_OK;
+        case N0_ACT_ELEGIR:
+            break;
         default:
             return N0_OK;
     }
+    if (e->ver == VER_MENU) {
+        if (*sel == V_CALIBRAR) return c->sv->pantalla_calibrar(c);
+        e->ver = *sel == V_TEMA ? VER_TEMA : *sel == V_INICIO ? VER_INICIO : VER_APAGADO;
+        e->tsel = 0;
+        if (e->ver == VER_TEMA) e->tsel = (int16_t)c->sv->gusto(c, N0_GUSTO_TEMA, -1);
+        return N0_OK;
+    }
+    const n0_gusto_t g = gusto_de(e);
+    int v = e->tsel;
+    // La primera fila es «ninguno»: el logotipo, o el inicio con solo las aplicaciones.
+    if (g != N0_GUSTO_TEMA && v)
+        v = (int)n0_trozos_cambiar((uint32_t)c->sv->gusto(c, g, -1), (n0_trozo_que_t)v,
+                                   g == N0_GUSTO_INICIO ? N0_TROZOS_INICIO : N0_TROZOS_APAGADO);
+    c->sv->gusto(c, g, v);
+    return N0_OK;
 }
 
-static n0_err_t pintar_temas(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
-    const int puesto = c->sv->tema(c, -1);
-    int16_t p = n0_pantalla(v, "Temas");
-    int16_t l = n0_lista(v, p, e->tsel, 0, 1, N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, "Aspecto");
-    for (int i = 0; i < N0_TEMAS; i++)
-        n0_fila(v, l, n0_tema(i)->nombre, i == puesto ? "En uso" : NULL, N0_MARCA_NINGUNA);
+static const char *ninguno(n0_gusto_t g) { return g == N0_GUSTO_INICIO ? "Nada" : "Logotipo"; }
+
+static const char *cuales(char *out, size_t cap, n0_gusto_t g, uint32_t v) {
+    uint8_t q[N0_TROZOS_APAGADO];
+    const int n = n0_trozos_leer(v, q);
+    const char *uno = n ? n0_trozo_nombre((n0_trozo_que_t)q[0]) : ninguno(g);
+    if (n > 1) snprintf(out, cap, "%s y %d más", uno, n - 1);
+    else snprintf(out, cap, "%s", uno);
+    return out;
+}
+
+static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    static const char *const SITIO[4][N0_TROZOS_APAGADO] = {
+        {NULL}, {"En uso"}, {"Arriba", "Abajo"}, {"Arriba", "En medio", "Abajo"}};
+    static const char *const TITULO[] = {"", "Pantalla", "Temas", "Widgets", "Al apagar"};
+    static const char *const ROTULO[] = {"", "Aspecto", "Aspecto", "Hasta dos", "Hasta tres"};
+    int16_t p = n0_pantalla(v, TITULO[e->ver]);
+    int16_t l = n0_lista(v, p, e->ver == VER_MENU ? e->vsel : e->tsel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, ROTULO[e->ver]);
+    const char *ok = "Elegir";
+    if (e->ver == VER_MENU) {
+        n0_fila(v, l, "Temas", n0_tema(c->sv->gusto(c, N0_GUSTO_TEMA, -1))->nombre, N0_MARCA_NINGUNA);
+        for (int i = 0; i < 2; i++) {
+            const n0_gusto_t g = i ? N0_GUSTO_APAGADO : N0_GUSTO_INICIO;
+            n0_fila(v, l, i ? "Pantalla de apagado" : "Widgets del inicio",
+                    cuales(e->vder[i], sizeof(e->vder[i]), g, (uint32_t)c->sv->gusto(c, g, -1)), N0_MARCA_NINGUNA);
+        }
+        if (c->sv->pantalla_calibrar) n0_fila(v, l, "Calibrar pantalla", NULL, N0_MARCA_NINGUNA);
+    } else if (e->ver == VER_TEMA) {
+        const int puesto = c->sv->gusto(c, N0_GUSTO_TEMA, -1);
+        for (int i = 0; i < N0_TEMAS; i++)
+            n0_fila(v, l, n0_tema(i)->nombre, i == puesto ? "En uso" : NULL, N0_MARCA_NINGUNA);
+        ok = "Aplicar";
+    } else {
+        const n0_gusto_t g = gusto_de(e);
+        uint8_t q[N0_TROZOS_APAGADO];
+        const int n = n0_trozos_leer((uint32_t)c->sv->gusto(c, g, -1), q);
+        n0_fila(v, l, ninguno(g), n ? NULL : "En uso", N0_MARCA_NINGUNA);
+        for (int i = 1; i < N0_TROZO__N; i++) {
+            const char *donde = NULL;
+            for (int k = 0; k < n; k++)
+                if (q[k] == i) donde = SITIO[n][k];
+            if (donde && i == e->tsel) ok = "Quitar";
+            else if (i == e->tsel) ok = "Poner";
+            n0_fila(v, l, n0_trozo_nombre((n0_trozo_que_t)i), donde, N0_MARCA_NINGUNA);
+        }
+    }
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ELEGIR, "Aplicar");
+    n0_accion(v, b, N0_ACT_ELEGIR, ok);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
@@ -804,7 +872,7 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     const estado_t *e = (const estado_t *)c->estado;
     if (!e) return false;
     // En Wifi, la corta vuelve a Ajustes; la larga sigue saliendo del todo.
-    if ((e->wifi || e->bat || e->fw || e->temas) && a == N0_ACT_ATRAS) return true;
+    if ((e->wifi || e->bat || e->fw || e->ver) && a == N0_ACT_ATRAS) return true;
     return e->escribiendo || e->editando;
 }
 
@@ -824,7 +892,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     if (e->wifi) return wifi_evento(c, e, ev);
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
     if (e->fw) return fw_evento(c, e, ev);
-    if (e->temas) return temas_evento(c, e, ev);
+    if (e->ver) return ver_evento(c, e, ev);
     if (e->bat) {
         if (ev->accion == N0_ACT_ATRAS) e->bat = false;
         return N0_OK;
@@ -900,7 +968,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         case N0_ACT_IZQUIERDA:
             e->sel = (int16_t)((e->sel - paso % n + n) % n);
             return N0_OK;
-        // Calibrar está en su fila y también en mantener OK, para quien ya lo sabe.
+        // Calibrar está en Pantalla y también en mantener OK, para quien ya lo sabe.
         case N0_ACT_ELEGIR_LARGO:
             return c->sv->pantalla_calibrar ? c->sv->pantalla_calibrar(c) : N0_OK;
         case N0_ACT_ELEGIR:
@@ -928,12 +996,10 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         case F_BATERIA:
             if (c->sv->bateria_historia) e->bat = true;
             return N0_OK;
-        case F_TEMA:
-            e->temas = true;
-            e->tsel = (int16_t)c->sv->tema(c, -1);
+        case F_PANTALLA:
+            e->ver = VER_MENU;
+            e->vsel = 0;
             return N0_OK;
-        case F_CALIBRAR:
-            return c->sv->pantalla_calibrar(c);
         case F_LOCALIZADOR:
             c->sv->localizador(c, !c->sv->localizador(c, -1));
             return N0_OK;
@@ -1125,8 +1191,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->editando) return pintar_editor(c, v, e);
     if (e->bat) return pintar_bateria(c, v, e);
     if (e->fw) return pintar_version(c, v, e);
-
-    if (e->temas) return pintar_temas(c, v, e);
+    if (e->ver) return pintar_ver(c, v, e);
 
     int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);
@@ -1141,8 +1206,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                 break;
             case F_SINCRONIZAR: n0_fila_icono(v, l, "aj-sinc", "Sincronizar", e->sync); break;
             case F_BATERIA: n0_fila_icono(v, l, "aj-bateria", "Batería", e->bateria); break;
-            case F_TEMA: n0_fila_icono(v, l, "aj-tema", "Temas", n0_tema(c->sv->tema(c, -1))->nombre); break;
-            case F_CALIBRAR: n0_fila_icono(v, l, "aj-pantalla", "Calibrar pantalla", NULL); break;
+            case F_PANTALLA:
+                n0_fila_icono(v, l, "aj-pantalla", "Pantalla", n0_tema(c->sv->gusto(c, N0_GUSTO_TEMA, -1))->nombre);
+                break;
             case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
             case F_LOCALIZADOR:
                 n0_fila_icono(v, l, "aj-sitio", "Localizador", c->sv->localizador(c, -1) > 0 ? "Activado" : "Desactivado");

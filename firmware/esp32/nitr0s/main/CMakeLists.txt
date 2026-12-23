@@ -92,6 +92,7 @@ idf_component_register(
          "${NUCLEO}/horario.c"
          "${NUCLEO}/repetir.c"
          "${NUCLEO}/calendario.c"
+         "${NUCLEO}/trozos.c"
          "${NUCLEO}/pomodoro.c"
          "${NUCLEO}/fuente_contador.c"
          "${APPS}/listas.c"

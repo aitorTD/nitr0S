@@ -1,0 +1,37 @@
+{{template "cabeza" .}}
+<div class="titulo"><div><h1>Localizador</h1>{{if .Mirada.Mirado}}<p>Consultado {{hace .Mirada.Mirado}}</p>{{end}}</div></div>
+{{if eq .Mirada.Error "cuenta"}}
+<p class="alerta" role="alert">Apple ya no acepta la cuenta. Vuelve a entrar desde el Mac con <code>./despliegue/localizador.sh</code>.</p>
+{{else if eq .Mirada.Error "apple"}}
+<p class="alerta" role="alert">La última consulta a Apple ha fallado. Se repite cada hora.</p>
+{{else if .Parado}}
+<p class="alerta" role="alert">Debería consultarse cada hora y lleva más sin hacerlo.</p>
+{{end}}
+{{if .Sitios}}
+{{with index .Sitios 0}}
+<div class="marco" style="margin-bottom:22px">
+  <header><h2>Último sitio</h2><span class="dato">{{hace $.Ultima}}</span></header>
+  <div class="dentro">
+    <dl class="pares">
+      <div><dt>Coordenadas</dt><dd class="lit">{{.Punto}}</dd></div>
+      <div><dt>Margen</dt><dd>Unos {{.Mejor.Metros}} m</dd></div>
+      <div><dt>Visto ahí</dt><dd>{{.Cuando}}</dd></div>
+    </dl>
+    <div class="botones" style="margin-top:16px"><a class="boton fuerte" href="{{.Mapa}}" target="_blank" rel="noopener noreferrer">Abrir en Mapas</a></div>
+  </div>
+</div>
+{{end}}
+<div class="marco">
+  <header><h2>Últimos 30 días</h2><span class="dato">{{cuenta (len .Sitios) "sitio" "sitios"}}</span></header>
+  <table>
+    <thead><tr><th>Cuándo</th><th>Coordenadas</th><th class="num">Margen</th><th class="num">Avisos</th><th></th></tr></thead>
+    <tbody>{{range .Sitios}}
+      <tr><td class="titular">{{.Cuando}}</td><td data-t="Coordenadas">{{.Punto}}</td><td class="num" data-t="Margen">{{.Mejor.Metros}} m</td>
+        <td class="num" data-t="Avisos">{{.Veces}}</td><td class="num"><a href="{{.Mapa}}" target="_blank" rel="noopener noreferrer" aria-label="Abrir en Mapas, {{.Cuando}}">Mapa</a></td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+<div class="marco"><p class="vacio">{{if .Mirada.Mirado}}Ningún iPhone ha oído todavía al aparato. Avisa cada cinco minutos, solo dormido o apagado.{{else}}Falta la cuenta de Apple. En el Mac: <code>./despliegue/localizador.sh usuario@pi</code>{{end}}</p></div>
+{{end}}
+{{template "pie" .}}

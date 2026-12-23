@@ -139,14 +139,14 @@ enum {
 };
 enum {
     N0_FONDO_NADA = 0, N0_FONDO_RELIEVE,
-    N0_FONDO_TRAMA,      // la mitad de los puntos
     N0_FONDO_ESCRITORIO, // uno de cada ocho
     N0_FONDO_CIELO,      // ver cielo.h
 };
 
 // Los temas que se eligen en Ajustes. El 0 es el de fábrica. EL ORDEN SE GUARDA en el
-// aparato: los nuevos van al final.
-#define N0_TEMAS 8
+// aparato: los nuevos van al final, y si se quita uno hay que traducir lo guardado, que es
+// lo que hace ajustes_gusto().
+#define N0_TEMAS 7
 extern const n0_maqueta_t *const n0_temas[N0_TEMAS];
 // El que toca, o el de fábrica si el número no existe.
 const n0_maqueta_t *n0_tema(int i);
@@ -196,6 +196,9 @@ void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const c
 // Pinta. Devuelve 0 si todo fue bien, o el error de validación del árbol: el
 // núcleo no pinta un árbol inválido, lo rechaza.
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m);
+// Un tablero en su forma de pantalla de apagado: la marca y el estado en una franja, la
+// fecha y sus paneles a lo alto. Ver n0_pintar_apagado().
+n0_vista_err_t n0_render_hoja(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m);
 
 // EL ICONO DEL WIFI, al lado de la batería. No va en el árbol: la radio se enciende y se
 // apaga con la pantalla ya puesta, y así se cambia solo ese trozo del cristal. `sitio` es

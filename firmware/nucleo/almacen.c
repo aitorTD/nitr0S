@@ -376,6 +376,14 @@ static bool toca_antes(int64_t a, int64_t b, int64_t ahora) {
     return ma == 1 ? a > b : a < b;
 }
 
+// El corte, entre caracteres: medio carácter UTF-8 no se pinta.
+static void copiar_texto(char *dst, size_t cap, const uint8_t *t, uint16_t n) {
+    uint16_t m = n < cap ? n : (uint16_t)(cap - 1);
+    while (m < n && m > 0 && (t[m] & 0xC0u) == 0x80u) m--;
+    memcpy(dst, t, m);
+    dst[m] = 0;
+}
+
 int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes) {
     if (pendientes) *pendientes = 0;
     if (!out || max <= 0 || !g_al) return 0;
@@ -405,11 +413,7 @@ int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendie
         if (n < max) n++;
 
         n0_proximo_t *p = &out[k];
-        // El corte, entre caracteres: medio carácter UTF-8 no se pinta.
-        uint16_t m = nt < sizeof(p->texto) ? nt : (uint16_t)(sizeof(p->texto) - 1);
-        while (m < nt && m > 0 && (t[m] & 0xC0u) == 0x80u) m--;
-        memcpy(p->texto, t, m);
-        p->texto[m] = 0;
+        copiar_texto(p->texto, sizeof(p->texto), t, nt);
         p->cuando_s = cuando;
         p->vencido = cuando > 0 && ahora_s > 0 && cuando < ahora_s;
         p->cuando[0] = 0;
@@ -422,13 +426,29 @@ int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendie
     return n;
 }
 
+int n0_almacen_compra(n0_trozo_fila_t *out, int max, int *total) {
+    int n = 0;
+    *total = 0;
+    for (int i = 0; g_al && i < g_al->fus.n; i++) {
+        const n0_ent_t *e = &g_al->fus.ents[i];
+        if (e->tipo != TIPO_ITEM || !n0_ent_viva(&g_al->fus, e)) continue;
+        uint16_t nt = 0, nh = 0;
+        const uint8_t *t = n0_ent_valor(&g_al->fus, e, CAMPO_TEXTO, &nt);
+        const uint8_t *h = n0_ent_valor(&g_al->fus, e, CAMPO_HECHO, &nh);
+        if (!t || nt == 0 || (h && nh > 0 && h[0] == 1)) continue;
+        (*total)++;
+        if (n < max) copiar_texto(out[n++].texto, sizeof(out->texto), t, nt);
+    }
+    return n;
+}
+
 static void (*g_al_recibir)(const uint8_t *, size_t);
 
 void n0_almacen_al_recibir(void (*f)(const uint8_t *log, size_t n)) {
     g_al_recibir = f;
 }
 
-size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
+static size_t fundir(n0_almacen_t *a, const uint8_t *log, size_t n) {
     // Lo que viene del servidor se fusiona pero NO entra en el registro de
     // salida: cada lado es dueño de su propio registro.
     //
@@ -488,7 +508,11 @@ size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
             a->creator_seq = op.entidad.seq;
         off += k;
     }
+    return validos;
+}
 
+size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n) {
+    size_t validos = fundir(a, log, n);
     // Y lo guarda quien sepa dónde. Se avisa con el PREFIJO VÁLIDO y no con los
     // `n` que entraron: guardar bytes que la fusión no supo leer sería guardar
     // basura, y al arrancar se volvería a intentar leerla.
@@ -592,6 +616,94 @@ size_t n0_almacen_compactar(n0_almacen_t *a, n0_registro_t cual, uint8_t *log, s
         }
     }
     return w;
+}
+
+static int creada_en(const n0_concilia_t *t, uint64_t seq) {
+    for (int i = 0; i < t->n; i++)
+        if (t->c[i].seq == seq) return i;
+    return -1;
+}
+
+int n0_almacen_conciliar(n0_almacen_t *nuevo, const n0_almacen_t *viejo, uint8_t *suyo, size_t n_suyo,
+                         const uint8_t *entrada, size_t n_entrada, n0_concilia_t *tmp, size_t *asentado) {
+    const uint64_t yo = viejo->device_id;
+    n0_op_t *const op = &g_op_a, *const par = &g_op_b;
+    size_t k = 0, kp = 0, j = 0;
+    memset(tmp, 0, sizeof(*tmp));
+
+    // Lo creado aquí, y si algo de lo suyo no es lo que el servidor guardó con ese número.
+    // Los dos registros van en orden de lamport: basta una pasada.
+    for (size_t off = 0; off < viejo->n; off += k) {
+        n0_dec_t d = n0_op_decodificar(viejo->log + off, viejo->n - off, op, &k);
+        if (d == N0_DEC_SCHEMA) continue;
+        if (d != N0_DEC_OK) break;
+        if (op->kind == N0_OP_CREAR && op->entidad.creador == yo) {
+            if (tmp->n >= N0_MAX_ENTIDADES) return -1;
+            tmp->c[tmp->n].seq = op->entidad.seq;
+            tmp->c[tmp->n++].lamport = op->lamport;
+        }
+        bool igual = false;
+        for (; j < n_suyo; j += kp) {
+            d = n0_op_decodificar(suyo + j, n_suyo - j, par, &kp);
+            if (d != N0_DEC_OK && d != N0_DEC_SCHEMA) return -1;
+            if (d == N0_DEC_OK && par->lamport >= op->lamport) {
+                igual = k == kp && memcmp(viejo->log + off, suyo + j, k) == 0;
+                break;
+            }
+        }
+        const int c = op->entidad.creador == yo ? creada_en(tmp, op->entidad.seq) : -1;
+        if (!igual && c >= 0) tmp->c[c].distinto = true;
+    }
+    for (size_t off = 0; off < n_suyo; off += kp) {
+        if (n0_op_decodificar(suyo + off, n_suyo - off, par, &kp) == N0_DEC_OK &&
+            par->kind == N0_OP_CREAR && par->entidad.creador == yo) {
+            const int c = creada_en(tmp, par->entidad.seq);
+            if (c >= 0 && !tmp->c[c].en_servidor) tmp->c[c].en_servidor = par->lamport;
+        }
+    }
+
+    if (fundir(nuevo, suyo, n_suyo) != n_suyo) return -1;
+    fundir(nuevo, entrada, n_entrada);
+    const size_t q = n0_almacen_compactar(nuevo, N0_REG_SALIDA, suyo, n_suyo, entrada, n_entrada, true);
+    if (nuevo->fus.desbordado || q > nuevo->cap) return -1;
+    memcpy(nuevo->log, suyo, q);
+    nuevo->n = *asentado = q;
+    if (viejo->lamport > nuevo->lamport) nuevo->lamport = viejo->lamport;
+    if (viejo->creator_seq > nuevo->creator_seq) nuevo->creator_seq = viejo->creator_seq;
+
+    // Y lo que se ve aquí y allí no. Solo lo que manda: lo que otro cambió después, no.
+    int van = 0;
+    for (size_t off = 0; off < viejo->n; off += k) {
+        n0_dec_t d = n0_op_decodificar(viejo->log + off, viejo->n - off, op, &k);
+        if (d == N0_DEC_SCHEMA) continue;
+        if (d != N0_DEC_OK) break;
+        const n0_ent_t *ev = n0_fusion_entidad(&viejo->fus, op->entidad);
+        if (!ev || !manda(ev, op)) continue;
+
+        n0_entidad_t id = op->entidad;
+        const int c = id.creador == yo ? creada_en(tmp, id.seq) : -1;
+        const bool es_otra = c >= 0 && tmp->c[c].en_servidor &&
+                             (tmp->c[c].distinto || tmp->c[c].en_servidor != tmp->c[c].lamport);
+        if (es_otra) {
+            if (n0_ent_borrada(&viejo->fus, ev)) continue;  // creada y borrada: no hay nada que contar
+            if (!tmp->c[c].otro) tmp->c[c].otro = ++nuevo->creator_seq;
+            id.seq = tmp->c[c].otro;
+        }
+        const n0_ent_t *en = n0_fusion_entidad(&nuevo->fus, id);
+        if (op->kind == N0_OP_CREAR) {
+            if (en && en->creada) continue;
+            if (!es_otra && c >= 0 && tmp->c[c].en_servidor) continue;  // allí ya se borró
+        } else {
+            if (!en) continue;  // lo mismo
+            uint16_t nv = 0;
+            const uint8_t *v = n0_ent_valor(&nuevo->fus, en,
+                                            op->kind == N0_OP_BORRAR ? N0_CAMPO_BORRADO : op->campo, &nv);
+            if (v && nv == op->n_valor && memcmp(v, op->valor, nv) == 0) continue;
+        }
+        if (emitir(nuevo, op->kind, id, op->tipo_entidad, op->campo, op->valor, op->n_valor) != N0_OK) return -1;
+        van++;
+    }
+    return nuevo->fus.desbordado ? -1 : van;
 }
 
 // --- La tabla de servicios ---------------------------------------------------
@@ -811,9 +923,8 @@ static n0_err_t sv_clima(n0_ctx_t *c, n0_tiempo_dato_t *ahora, n0_prevision_t *p
     return n0_almacen_tiempo(ahora) ? N0_OK : N0_ERR_NO_ENCONTRADO;
 }
 
-static n0_err_t sv_horario(n0_ctx_t *c, int32_t dia, n0_horario_dia_t *out, int32_t *hasta) {
-    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
-    if (!g_al || !out || !hasta || dia < 0 || dia > 0xFFFF) return N0_ERR_ARG;
+bool n0_almacen_horario(int32_t dia, n0_horario_dia_t *out, int32_t *hasta) {
+    if (!g_al || dia < 0 || dia > 0xFFFF) return false;
     const n0_fusion_t *f = &g_al->fus;
     for (int i = 0; i < f->n; i++) {
         const n0_ent_t *e = &f->ents[i];
@@ -826,15 +937,20 @@ static n0_err_t sv_horario(n0_ctx_t *c, int32_t dia, n0_horario_dia_t *out, int3
         out->propio = false;
         if (n0_horario_leer(d, nd, (uint16_t)dia, out)) out->propio = true;
         else n0_horario_leer(s, ns, (uint16_t)((n0_dia_semana(dia) + 6) % 7), out);
-        return N0_OK;
+        return true;
     }
-    return N0_ERR_NO_ENCONTRADO;
+    return false;
 }
 
-static n0_err_t sv_calendario(n0_ctx_t *c, int32_t primero, int32_t dia, n0_calendario_t *out) {
+static n0_err_t sv_horario(n0_ctx_t *c, int32_t dia, n0_horario_dia_t *out, int32_t *hasta) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
-    if (!g_al || !out) return N0_ERR_ARG;
+    if (!g_al || !out || !hasta || dia < 0 || dia > 0xFFFF) return N0_ERR_ARG;
+    return n0_almacen_horario(dia, out, hasta) ? N0_OK : N0_ERR_NO_ENCONTRADO;
+}
+
+bool n0_almacen_calendario(int32_t primero, int32_t dia, n0_calendario_t *out) {
     memset(out, 0, sizeof(*out));
+    if (!g_al) return false;
     const n0_fusion_t *f = &g_al->fus;
     for (int i = 0; i < f->n; i++) {
         const n0_ent_t *e = &f->ents[i];
@@ -844,9 +960,15 @@ static n0_err_t sv_calendario(n0_ctx_t *c, int32_t primero, int32_t dia, n0_cale
             const uint8_t *b = n0_ent_valor(f, e, k, &n);
             n0_calendario_leer(b, n, primero, dia, out);
         }
-        if (out->ultimo) return N0_OK;
+        if (out->ultimo) return true;
     }
-    return N0_ERR_NO_ENCONTRADO;
+    return false;
+}
+
+static n0_err_t sv_calendario(n0_ctx_t *c, int32_t primero, int32_t dia, n0_calendario_t *out) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al || !out) return N0_ERR_ARG;
+    return n0_almacen_calendario(primero, dia, out) ? N0_OK : N0_ERR_NO_ENCONTRADO;
 }
 
 static n0_err_t sv_pomodoro(n0_ctx_t *c, n0_pomo_t **out) {

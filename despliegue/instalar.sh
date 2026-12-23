@@ -140,6 +140,10 @@ install -m 0755 nitr0s-copia /usr/local/sbin/nitr0s-copia
 # desde Ajustes.
 install -m 0755 nitr0s-firmware /usr/local/sbin/nitr0s-firmware
 
+# Y la cuarta: apuntar las posiciones del localizador, que las recoge ese usuario con su
+# clave (localizador.sh). Escribe posiciones y nada más; no deja leerlas.
+install -m 0755 nitr0s-posiciones /usr/local/sbin/nitr0s-posiciones
+
 QUIEN="${SUDO_USER:-}"
 if [ -n "$QUIEN" ] && [ "$QUIEN" != "root" ]; then
     # visudo -cf comprueba la sintaxis ANTES de dejar el fichero en su sitio: un
@@ -147,7 +151,7 @@ if [ -n "$QUIEN" ] && [ "$QUIEN" != "root" ]; then
     # otro lado de la casa.
     #
     # Las comillas vacías del final son de sudoers: sin argumentos, ninguno.
-    for orden in 'nitr0s-alta' 'nitr0s-copia ""' 'nitr0s-firmware ""'; do
+    for orden in 'nitr0s-alta' 'nitr0s-copia ""' 'nitr0s-firmware ""' 'nitr0s-posiciones ""'; do
         nombre="${orden%% *}"
         REGLA="$(mktemp)"
         printf '%s ALL=(nitr0s) NOPASSWD: /usr/local/sbin/%s\n' "$QUIEN" "$orden" > "$REGLA"

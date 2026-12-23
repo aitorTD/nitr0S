@@ -68,7 +68,7 @@ consola web, no el aparato.
 | `fuente_reloj.c` | Bold | 62 px | **solo** el reloj del tablero; 13 glifos |
 | `fuente_logo.c` | Bold | 20 px | **solo** la palabra «nitr0S»; 6 glifos |
 
-Los demás temas, menos Noche, traen las suyas, veintidós tablas juntas en
+Los demás temas traen las suyas, veintidós tablas juntas en
 `fuente_temas.c`. Esas las genera `herramientas/gentemas.py`; ver
 [la línea de diseño](../diseno/linea-de-diseno.md#temas).
 

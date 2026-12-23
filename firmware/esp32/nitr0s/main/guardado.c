@@ -150,6 +150,10 @@ bool guardado_anadir(guardado_region_t *r, const uint8_t *log, size_t n) {
     return true;
 }
 
+bool guardado_rehacer(guardado_region_t *r, const uint8_t *log, size_t n) {
+    return guardado_borrar(r) && guardado_anadir(r, log, n) && guardado_igual(r, log, n);
+}
+
 bool guardado_igual(const guardado_region_t *r, const uint8_t *log, size_t n) {
     if (!r || !r->part || n > r->tam) return false;
     uint8_t trozo[256];

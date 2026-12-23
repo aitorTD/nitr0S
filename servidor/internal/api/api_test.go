@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -441,5 +442,46 @@ func TestReplayDiceElUltimoSeqVisto(t *testing.T) {
 	defer r2.Body.Close()
 	if r2.StatusCode != 200 {
 		t.Fatalf("tras ponerse al día debe aceptarse, salió %d", r2.StatusCode)
+	}
+}
+
+// Un aparato que perdió su registro vuelve a contar desde uno: lo que choca no se guarda, y
+// se le devuelve lo suyo para que se ponga al día.
+func TestElAparatoRecuperaLoSuyo(t *testing.T) {
+	f := nuevo(t)
+	var mias []opfmt.Op
+	for i := uint64(1); i <= 60; i++ {
+		mias = append(mias, op(devID, opfmt.AuthorDevice, i, devID, i, 1, fmt.Sprintf("artículo número %d", i)))
+	}
+	f.post("/v1/sync/ops", sobre(1, 0), mias, secreto).Body.Close()
+	otra := op(devID, opfmt.AuthorDevice, 1, devID, 99, 1, "otra")
+	if n, err := f.db.Chocan([]opfmt.Op{mias[0], otra}); n != 1 || err != nil {
+		t.Errorf("chocan %d (%v)", n, err)
+	}
+	visto, viajes := uint64(0), 0
+	for seq := uint64(2); ; seq++ {
+		resp := f.post("/v1/sync/ops?mias=1", sobre(seq, visto), nil, secreto)
+		_, ops, err := wire.Unmarshal(leerTodo(t, resp.Body), [][]byte{secreto})
+		resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ops) == 0 {
+			break
+		}
+		viajes++
+		for _, o := range ops {
+			visto++
+			if o.Lamport != visto || string(o.Value) != string(mias[visto-1].Value) {
+				t.Fatalf("la %d: %+v", visto, o)
+			}
+		}
+	}
+	if visto != 60 || viajes < 2 {
+		t.Errorf("vuelven %d en %d viajes", visto, viajes)
+	}
+	// Por dónde va de lo suyo no es por dónde va de lo del servidor.
+	if a, _ := f.db.PeerAcked(devID); a != 0 {
+		t.Errorf("acked %d", a)
 	}
 }

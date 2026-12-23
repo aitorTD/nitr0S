@@ -23,6 +23,20 @@ Para verlo sin aparato:
 Hay dos muestras: `inicio` (como está hoy) e `inicio-lleno` (con datos de
 mentira, solo para juzgar la maqueta).
 
+## Los widgets y la pantalla de apagado
+
+Lo que va debajo de la hora se elige en *Ajustes › Pantalla › Widgets del inicio*: hasta
+dos, entre recordatorios, horario, compra, calendario y clima. De fábrica, recordatorios
+solo. Con dos se reparten el sitio, y si a uno le sobran filas se las queda el otro.
+
+Al apagar se puede dejar puesta una hoja con hasta tres de ellos, en *Pantalla de
+apagado*. Sin ninguno sale el logotipo, como siempre. La hoja es **la del momento de
+apagar**: no cambia hasta que se enciende. Por eso lleva el día, y el horario enseña el de
+mañana cuando hoy ya no queda nada.
+
+Cada uno es un `n0_trozo_t` de `nucleo/trozos.c`: título, cuenta y filas. El renderizador
+no sabe cuál pinta, así que añadir otro es escribir de dónde salen sus filas.
+
 ## La pasada de diseño del 16-12-2026
 
 El autor dio cuatro pegas el 16-12-2026: que no se parecía a la maqueta, que

@@ -270,8 +270,9 @@ n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t
     return ciclo_r(s, a, t, false);
 }
 
-static n0_sinc_res_t eventos_r(n0_sinc_t *s, const uint8_t *ops, size_t n, const n0_transporte_t *t,
-                               bool reintentado) {
+// Un sobre de ida y vuelta fuera del ciclo, con el mismo reintento si se perdió el contador.
+static n0_sinc_res_t mandar(n0_sinc_t *s, const char *ruta, const uint8_t *ops, size_t n,
+                            uint64_t hasta, const n0_transporte_t *t, size_t *n_resp, bool reintentado) {
     n0_sobre_t sob;
     memset(&sob, 0, sizeof(sob));
     sob.proto = N0_PROTO_VERSION;
@@ -280,27 +281,54 @@ static n0_sinc_res_t eventos_r(n0_sinc_t *s, const uint8_t *ops, size_t n, const
     sob.emisor_tipo = N0_AUTOR_APARATO;
     sob.sobre_seq = ++s->sobre_seq;
     sob.n_ops = contar(ops, n);
-    sob.confirmado_hasta = s->recibido_hasta;
+    sob.confirmado_hasta = hasta;
     size_t n_pet = n0_sobre_empaquetar(pet, sizeof(pet), &sob, ops, n, s->secreto, s->n_secreto);
     if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;
-    size_t n_resp = 0;
     int http = 0;
-    if (t->post(t->ctx, "/v1/sync/events", pet, n_pet, resp, sizeof(resp), &n_resp, &http) != 0)
-        return N0_SINC_SIN_RED;
+    *n_resp = 0;
+    if (t->post(t->ctx, ruta, pet, n_pet, resp, sizeof(resp), n_resp, &http) != 0) return N0_SINC_SIN_RED;
     s->ultimo_http = http;
     if (http == 401) return N0_SINC_NO_AUTORIZADO;
     if (http == 409) {
-        int64_t visto = leer_num((const char *)resp, n_resp, "\"last_envelope_seq\":");
+        int64_t visto = leer_num((const char *)resp, *n_resp, "\"last_envelope_seq\":");
         if (visto > 0 && (uint64_t)visto >= s->sobre_seq) s->sobre_seq = (uint64_t)visto;
-        return reintentado ? N0_SINC_RECHAZADO : eventos_r(s, ops, n, t, true);
+        return reintentado ? N0_SINC_RECHAZADO : mandar(s, ruta, ops, n, hasta, t, n_resp, true);
     }
-    if (http != 200) return N0_SINC_RECHAZADO;
-    // Un 200 de otro que no sea el servidor —un portal de wifi— no confirma nada.
-    if (leer_num((const char *)resp, n_resp, "\"accepted\":") != (int64_t)sob.n_ops)
-        return N0_SINC_RESPUESTA_MALA;
-    return N0_SINC_OK;
+    return http == 200 ? N0_SINC_OK : N0_SINC_RECHAZADO;
 }
 
 n0_sinc_res_t n0_sinc_eventos(n0_sinc_t *s, const uint8_t *ops, size_t n, const n0_transporte_t *t) {
-    return eventos_r(s, ops, n, t, false);
+    size_t n_resp = 0;
+    n0_sinc_res_t r = mandar(s, "/v1/sync/events", ops, n, s->recibido_hasta, t, &n_resp, false);
+    if (r != N0_SINC_OK) return r;
+    // Un 200 de otro que no sea el servidor —un portal de wifi— no confirma nada.
+    return leer_num((const char *)resp, n_resp, "\"accepted\":") == (int64_t)contar(ops, n)
+               ? N0_SINC_OK : N0_SINC_RESPUESTA_MALA;
+}
+
+n0_sinc_res_t n0_sinc_mias(n0_sinc_t *s, uint8_t *dst, size_t cap, size_t *n, const n0_transporte_t *t) {
+    static n0_op_t op;
+    uint64_t hasta = 0;
+    *n = 0;
+    for (;;) {
+        size_t n_resp = 0, n_ops = 0;
+        n0_sinc_res_t r = mandar(s, "/v1/sync/ops?mias=1", NULL, 0, hasta, t, &n_resp, false);
+        if (r != N0_SINC_OK) return r;
+        n0_sobre_t sob;
+        const uint8_t *ops = NULL;
+        if (n0_sobre_desempaquetar(resp, n_resp, &sob, &ops, &n_ops, s->secreto, s->n_secreto) != N0_SOBRE_OK)
+            return N0_SINC_RESPUESTA_MALA;
+        n_ops = n0_op_recuperar(ops, n_ops, NULL, NULL);
+        if (n_ops == 0) return N0_SINC_OK;
+        if (*n + n_ops > cap) return N0_SINC_RECHAZADO;
+        // Un servidor que no conoce la pregunta contesta con lo SUYO.
+        for (size_t off = 0, k = 0; off < n_ops; off += k) {
+            if (n0_op_decodificar(ops + off, n_ops - off, &op, &k) != N0_DEC_OK ||
+                op.autor != s->device_id || op.lamport <= hasta)
+                return N0_SINC_RECHAZADO;
+            hasta = op.lamport;
+        }
+        memcpy(dst + *n, ops, n_ops);
+        *n += n_ops;
+    }
 }

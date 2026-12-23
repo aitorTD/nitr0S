@@ -13,6 +13,7 @@
 
 #include "app.h"
 #include "fusion.h"
+#include "trozos.h"
 
 typedef struct {
     uint8_t *log;      // registro de salida, solo se añade
@@ -52,6 +53,27 @@ n0_err_t n0_almacen_borrar(n0_almacen_t *a, n0_entidad_t e, uint16_t tipo);
 // `n` que se le pasan: el que llama puede tener un buffer leído de la flash con
 // la cola sin estrenar detrás, y necesita saber dónde acaba lo bueno.
 size_t n0_almacen_recibir(n0_almacen_t *a, const uint8_t *log, size_t n);
+
+// --- Cuando se pierde el registro de salida --------------------------------------
+//
+// Volver al firmware de fábrica formatea su partición y se lo lleva (pasó el 23-12-2026).
+// El aparato vuelve entonces a contar desde uno, y el servidor da por repetido, sin decir
+// nada, todo lo que use un número viejo: lo tachado aquí no salía tachado en la consola.
+//
+// `suyo` es lo que el servidor tiene de este aparato (n0_sinc_mias) y se reescribe. En
+// `nuevo`, vacío y con el mismo device_id, queda el registro de verdad: eso, y detrás, con
+// números nuevos, lo que se ve en `viejo` y el servidor no tiene. Lo creado aquí con un
+// identificador que ya era de otra cosa se lleva otro.
+//
+// Devuelve cuántas operaciones hay que mandar, y -1 si no cabe; *asentado es lo que ocupa lo
+// que el servidor ya tiene. Se llama justo después de una sincronización entera, y sin nada
+// perdido no manda nada.
+typedef struct {
+    int n;
+    struct { uint64_t seq, lamport, en_servidor, otro; bool distinto; } c[N0_MAX_ENTIDADES];
+} n0_concilia_t;
+int n0_almacen_conciliar(n0_almacen_t *nuevo, const n0_almacen_t *viejo, uint8_t *suyo, size_t n_suyo,
+                         const uint8_t *entrada, size_t n_entrada, n0_concilia_t *tmp, size_t *asentado);
 
 // --- El parte del tiempo ------------------------------------------------------
 //
@@ -114,6 +136,13 @@ typedef struct {
 // siguen contando en `pendientes` y están en la app. Sin hora de fiar salen todos.
 #define N0_PROXIMOS_DIAS 7
 int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes);
+
+// Lo que queda por comprar, en el orden de la app: cuántas filas puso, y en `total` cuánto
+// hay.
+int n0_almacen_compra(n0_trozo_fila_t *out, int max, int *total);
+// Lo de n0_servicios_t, para el sistema. Falso si no ha llegado ninguno.
+bool n0_almacen_horario(int32_t dia, n0_horario_dia_t *out, int32_t *hasta);
+bool n0_almacen_calendario(int32_t primero, int32_t dia, n0_calendario_t *out);
 
 // Quién se entera de lo que acaba de entrar, para poder GUARDARLO.
 //

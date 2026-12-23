@@ -250,25 +250,6 @@ void n0_cielo_miniatura(n0_lienzo_t *l, int32_t cx, int32_t cy, uint32_t vuelta,
     }
 }
 
-// Una nave de madera y hojalata, posada.
-static void nave(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t luz) {
-    for (int32_t s = -1; s <= 1; s += 2) {  // las patas
-        raya(l, x + s * 12, y - 14, x + s * 21, y - 1, luz);
-        raya(l, x + s * 13, y - 14, x + s * 22, y - 1, luz);
-        n0_hlinea(l, (int16_t)(x + s * 21 - 5), (int16_t)y, 11, luz);
-    }
-    mundo(l, x, y - 26, 16, luz);
-    bola(l, x, y - 28, 7, luz);  // la cabina, encendida
-    n0_vlinea(l, (int16_t)x, (int16_t)(y - 35), 15, !luz);
-    n0_hlinea(l, (int16_t)(x - 7), (int16_t)(y - 28), 15, !luz);
-    for (int32_t s = -1; s <= 1; s += 2) {  // los motores, a los lados
-        n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + s * 21 - 4), (int16_t)(y - 33), 9, 14}, luz);
-        n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + s * 21 - 2), (int16_t)(y - 31), 5, 10}, !luz);
-    }
-    raya(l, x + 5, y - 42, x + 10, y - 54, luz);  // la antena
-    bola(l, x + 10, y - 55, 2, luz);
-}
-
 static void hoguera(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t luz) {
     for (int32_t k = 0; k < 11; k++) {  // el resplandor
         const int32_t g = 2700 + 180 * k;
@@ -291,11 +272,6 @@ static void hoguera(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t luz) {
         p(l, x + CHISPA[k][0], y + CHISPA[k][1], luz);
         p(l, x + CHISPA[k][0] + 1, y + CHISPA[k][1], luz);
     }
-    // El palo con su nube, tostándose.
-    raya(l, x + 54, y + 2, x + 21, y - 27, luz);
-    raya(l, x + 55, y + 2, x + 22, y - 27, luz);
-    bola(l, x + 20, y - 29, 5, luz);
-    bola(l, x + 20, y - 29, 3, !luz);
 }
 
 void n0_cielo_campamento(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, uint8_t luz) {
@@ -317,7 +293,6 @@ void n0_cielo_campamento(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semill
     }
     static const int16_t PINOS[][2] = {{24, 74}, {60, 54}, {92, 88}, {128, 46}, {398, 60}, {430, 92}, {463, 66}};
     for (int k = 0; k < 7; k++) pino(l, PINOS[k][0], SUELO(PINOS[k][0]) + 1, PINOS[k][1], luz);
-    nave(l, 330, SUELO(330), luz);
     hoguera(l, 214, SUELO(214), luz);
     #undef SUELO
 }

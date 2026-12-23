@@ -72,6 +72,7 @@ func main() {
 		status    = flag.Bool("status", false, "solo informar del estado y salir")
 		copia     = flag.String("copia", "", "deja en este fichero una copia de la base, sin secretos, y sale")
 		firm      = flag.String("firmware", "", "publica este nitr0s.bin para el aparato («-»: la entrada estándar) y sale")
+		posic     = flag.Bool("posiciones", false, "apunta las posiciones del localizador que llegan por la entrada estándar y sale")
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
 		deviceID  = flag.Uint64("device-id", 0, "aparato del que habla la consola; 0, el último que se conectó")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
@@ -84,7 +85,7 @@ func main() {
 	o := opciones{
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
-		statusOnly: *status, copia: *copia, firmware: *firm, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
+		statusOnly: *status, copia: *copia, firmware: *firm, posiciones: *posic, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
 		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
 	if err := run(o); err != nil {
@@ -97,7 +98,7 @@ type opciones struct {
 	dbPath, listen, outDir, serverURL, copia, firmware, addUser string
 	listenTLS, tlsCert, tlsKey                                  string
 	serverID, datasetID, provisionDev, deviceID                 uint64
-	statusOnly, secureCookie                                    bool
+	statusOnly, secureCookie, posiciones                        bool
 }
 
 func run(o opciones) error {
@@ -120,6 +121,9 @@ func run(o opciones) error {
 	}
 	if o.firmware != "" {
 		return publicarFirmware(h, o.serverID, o.firmware)
+	}
+	if o.posiciones {
+		return apuntarPosiciones(h, os.Stdin, time.Now())
 	}
 	if o.addUser != "" {
 		return crearUsuario(h, o.addUser)
@@ -288,6 +292,24 @@ func publicarFirmware(h *store.DB, serverID uint64, ruta string) error {
 	}
 	fmt.Printf("publicado nitr0S %s, del %s: %d bytes, %s\n",
 		im.Version, im.Fecha.Format("2/1/2006 15:04"), im.Tamano, im.Hash)
+	return nil
+}
+
+func apuntarPosiciones(h *store.DB, f io.Reader, ahora time.Time) error {
+	var d struct {
+		store.Mirada
+		Posiciones []store.Posicion `json:"posiciones"`
+	}
+	if err := json.NewDecoder(io.LimitReader(f, 4<<20)).Decode(&d); err != nil {
+		return err
+	}
+	if d.Mirado <= 0 {
+		return errors.New("no dice cuándo se ha mirado")
+	}
+	if err := h.ApuntarPosiciones(d.Mirada, d.Posiciones, ahora); err != nil {
+		return err
+	}
+	fmt.Printf("%d posiciones\n", len(d.Posiciones))
 	return nil
 }
 

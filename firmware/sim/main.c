@@ -71,8 +71,8 @@ int main(int argc, char **argv) {
         static const struct { const char *sufijo, *estado; int tema; } PORTADAS[] = {
             {"apagado", "APAGADO", 0},
             {"iniciando", "INICIANDO SISTEMA", 0},
-            {"apagado-ventanas", "ENCENDIENDO", 6},
-            {"apagado-outer-wilds", "APAGADO", 7},
+            {"apagado-ventanas", "ENCENDIENDO", 5},
+            {"apagado-outer-wilds", "APAGADO", 6},
         };
         for (size_t i = 0; i < sizeof(PORTADAS) / sizeof(PORTADAS[0]); i++) {
             n0_lienzo_init(&l, g_bits, ANCHO, ALTO);

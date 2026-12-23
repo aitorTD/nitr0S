@@ -259,9 +259,23 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := s.db.PutOps(ops); err != nil {
+	// Un aparato que ha perdido su registro pide lo suyo, y acked_through es aquí por dónde
+	// va de eso. Es la misma ruta a propósito: en el Funnel cada ruta se abre a mano.
+	if r.URL.Query().Get("mias") == "1" {
+		s.devolver(w, env)
+		return
+	}
+
+	nuevas, err := s.db.PutOps(ops)
+	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "STORE-01", "no se pudo guardar el lote")
 		return
+	}
+	if nuevas < len(ops) {
+		if n, err := s.db.Chocan(ops); err == nil && n > 0 {
+			log.Printf("el aparato %d repite %d números con otro contenido: ha perdido su registro. "+
+				"No se guardan; los volverá a mandar cuando recupere el suyo", env.SenderID, n)
+		}
 	}
 
 	// Lo que el aparato dice tener del flujo del servidor es lo que distingue
@@ -327,6 +341,28 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	if metidas < len(pendientes) {
 		log.Printf("al aparato %d le mando %d de %d operaciones; el resto, en el ciclo siguiente",
 			env.SenderID, metidas, len(pendientes))
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	_, _ = w.Write(out)
+}
+
+func (s *Server) devolver(w http.ResponseWriter, env wire.Envelope) {
+	suyas, err := s.db.OpsDelAparato(env.SenderID, env.AckedThrough)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
+		return
+	}
+	secrets, err := s.db.Secrets(env.SenderID)
+	if err != nil || len(secrets) == 0 {
+		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
+		return
+	}
+	out, _, err := wire.MarshalUpTo(wire.Envelope{ProtoVersion: wire.ProtoVersion, DatasetID: s.cfg.DatasetID,
+		SenderID: s.cfg.ServerID, SenderKind: opfmt.AuthorConsole, EnvelopeSeq: env.EnvelopeSeq},
+		suyas, secrets[0], wire.MaxOpsPorRespuesta)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
+		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	_, _ = w.Write(out)

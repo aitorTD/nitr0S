@@ -745,27 +745,6 @@ static void test_sobre(void) {
 }
 
 
-// --- El modo sin barra (el del móvil) ----------------------------------------
-//
-// El Xteink tiene cuatro botones y la barra es lo que dice cuál hace qué: sin
-// ella sería inusable, así que las maquetas del aparato la llevan siempre. En
-// un móvil no hay botones, las acciones se hacen con gestos sobre lo que se
-// ve, y una fila de etiquetas que no se pueden pulsar solo ocupa sitio.
-//
-// Lo que se comprueba aquí es que esconderla DE VERDAD le da su sitio al
-// cuerpo, y no deja un hueco muerto abajo.
-// Una muestra por su nombre. Depender de su POSICIÓN en la tabla hace que
-// añadir una pantalla nueva cambie en silencio lo que mide otra prueba.
-static void (*buscar_muestra(const char *nombre))(n0_vista_t *) {
-    for (int i = 0; i < n0_n_muestras; i++) {
-        const char *a = n0_muestras[i].nombre, *b = nombre;
-        while (*a && *a == *b) { a++; b++; }
-        if (*a == 0 && *b == 0) return n0_muestras[i].construir;
-    }
-    COMPRUEBA(0, "no existe la muestra \"%s\"", nombre);
-    return n0_muestras[0].construir;
-}
-
 // El mapa de teclas. Lo que se comprueba aquí es UNA cosa y es la importante:
 // que no se puede guardar un mapa con el que no se pueda manejar el aparato.
 // Todo lo demás —qué tecla hace qué— es gusto del dueño; esto no.
@@ -2334,6 +2313,123 @@ static void test_lo_que_se_reescribe_no_llena_nada(void) {
     x = n0_ent_valor(&al2.fus, n0_fusion_entidad(&al2.fus, ed), 1, &n);
     COMPRUEBA(al2.fus.n == 2 && n == 64 && x && memcmp(x, h, 64) == 0, "compactar ha cambiado el estado");
     COMPRUEBA(n0_almacen_compactar(&al2, N0_REG_ENTRADA, log, queda, NULL, 0, false) == queda, "compactar dos veces quita algo más");
+}
+
+// EL APARATO PIERDE SU REGISTRO, como al volver del firmware de fábrica. La Pi descarta por
+// repetido todo lo que use un número ya visto; conciliar tiene que dejar los dos lados
+// diciendo lo mismo, sin mezclar lo de antes con lo de después.
+static size_t la_pi_guarda(uint8_t *pi, size_t n_pi, const uint8_t *log, size_t n) {
+    static n0_op_t a, b;
+    size_t k = 0, kb = 0;
+    for (size_t off = 0; off < n; off += k) {
+        if (n0_op_decodificar(log + off, n - off, &a, &k) != N0_DEC_OK) break;
+        size_t sitio = n_pi;
+        bool esta = false;
+        for (size_t p = 0; p < n_pi; p += kb) {
+            n0_op_decodificar(pi + p, n_pi - p, &b, &kb);
+            esta = esta || b.lamport == a.lamport;
+            if (b.lamport > a.lamport) {
+                sitio = p;
+                break;
+            }
+        }
+        if (esta) continue;
+        memmove(pi + sitio + k, pi + sitio, n_pi - sitio);
+        memcpy(pi + sitio, log + off, k);
+        n_pi += k;
+    }
+    return n_pi;
+}
+
+static const char *campo_de(n0_almacen_t *a, n0_entidad_t e, uint16_t campo) {
+    static char t[4][40];
+    static int i;
+    char *out = t[i++ & 3];
+    const n0_ent_t *x = n0_fusion_entidad(&a->fus, e);
+    uint16_t n = 0;
+    const uint8_t *v = x && n0_ent_viva(&a->fus, x) ? n0_ent_valor(&a->fus, x, campo, &n) : NULL;
+    snprintf(out, 40, "%.*s", v ? (int)n : 1, v ? (const char *)v : "-");
+    return out;
+}
+
+static void test_perder_el_registro_no_pierde_lo_tachado(void) {
+    enum { YO_SOY = 208, CAP = 16384 };
+    static uint8_t ent[CAP], pi[CAP], suyo[CAP], b[6][CAP], v[6][CAP];
+    static n0_almacen_t web, antes, ahora, nuevo, otra, todo;
+    static n0_concilia_t tmp;
+    // La consola escribe cinco cosas; el aparato, dos, y tacha y destacha.
+    n0_almacen_init(&web, ent, CAP, 1, dueno_prueba, v[0], CAP);
+    n0_entidad_t w[5];
+    for (int i = 0; i < 5; i++) {
+        w[i] = n0_almacen_crear(&web, 10);
+        n0_almacen_fijar(&web, w[i], 10, 1, "cosa", 4);
+    }
+    n0_almacen_init(&antes, b[1], CAP, YO_SOY, dueno_prueba, v[1], CAP);
+    n0_almacen_recibir(&antes, ent, web.n);
+    n0_entidad_t pan = n0_almacen_crear(&antes, 10);
+    n0_almacen_fijar(&antes, pan, 10, 1, "Pan", 3);
+    n0_almacen_fijar(&antes, w[0], 10, 2, "1", 1);
+    n0_almacen_fijar(&antes, w[0], 10, 2, "0", 1);
+    n0_almacen_fijar(&antes, w[1], 10, 2, "1", 1);
+    size_t n_pi = la_pi_guarda(pi, 0, antes.log, antes.n);
+
+    // Sin nada perdido no hay nada que mandar, y queda lo mismo.
+    size_t asentado = 0;
+    memcpy(suyo, pi, n_pi);
+    n0_almacen_init(&nuevo, b[2], CAP, YO_SOY, dueno_prueba, v[2], CAP);
+    COMPRUEBA(n0_almacen_conciliar(&nuevo, &antes, suyo, n_pi, ent, web.n, &tmp, &asentado) == 0 &&
+              nuevo.n == asentado && nuevo.lamport == antes.lamport && nuevo.creator_seq == 1, "conciliar sin motivo cambia algo");
+
+    // Se pierde. Crea otra cosa —con el número del pan—, tacha tres, y tanto que ya pasa de
+    // los números viejos: parte se guarda y parte no.
+    n0_almacen_init(&ahora, b[3], CAP, YO_SOY, dueno_prueba, v[3], CAP);
+    n0_almacen_recibir(&ahora, ent, web.n);
+    n0_entidad_t te = n0_almacen_crear(&ahora, 10);
+    COMPRUEBA(n0_entidad_igual(te, pan), "la prueba no prueba nada");
+    n0_almacen_fijar(&ahora, te, 10, 1, "Té", 3);
+    n0_almacen_fijar(&ahora, w[0], 10, 2, "1", 1);
+    n0_almacen_fijar(&ahora, w[2], 10, 2, "1", 1);
+    n0_almacen_borrar(&ahora, w[3], 10);
+    n0_almacen_fijar(&ahora, w[4], 10, 2, "1", 1);
+    n0_almacen_fijar(&ahora, te, 10, 2, "1", 1);
+    // Y la consola cambia después una de ellas: eso manda.
+    n0_almacen_recibir(&web, ahora.log, ahora.n);
+    size_t era = web.n;
+    n0_almacen_fijar(&web, w[4], 10, 2, "0", 1);
+    n0_almacen_recibir(&ahora, ent + era, web.n - era);
+
+    n_pi = la_pi_guarda(pi, n_pi, ahora.log, ahora.n);
+    n0_almacen_init(&todo, b[4], CAP, 1, dueno_prueba, v[4], CAP);
+    n0_almacen_recibir(&todo, ent, web.n);
+    n0_almacen_recibir(&todo, pi, n_pi);
+    COMPRUEBA(strcmp(campo_de(&todo, w[2], 2), "1") != 0, "la Pi no ha descartado nada: la prueba no prueba nada");
+
+    memcpy(suyo, pi, n_pi);
+    n0_almacen_init(&nuevo, b[2], CAP, YO_SOY, dueno_prueba, v[2], CAP);
+    int van = n0_almacen_conciliar(&nuevo, &ahora, suyo, n_pi, ent, web.n, &tmp, &asentado);
+    COMPRUEBA(van > 0 && nuevo.n > asentado, "manda %d", van);
+    n_pi = la_pi_guarda(pi, n_pi, nuevo.log + asentado, nuevo.n - asentado);
+    n0_almacen_init(&todo, b[4], CAP, 1, dueno_prueba, v[4], CAP);
+    n0_almacen_recibir(&todo, ent, web.n);
+    n0_almacen_recibir(&todo, pi, n_pi);
+    n0_entidad_t te2 = {YO_SOY, 2};
+    n0_almacen_t *lados[] = {&nuevo, &todo};
+    for (int i = 0; i < 2; i++) {
+        n0_almacen_t *a = lados[i];
+        COMPRUEBA(!strcmp(campo_de(a, w[0], 2), "1") && !strcmp(campo_de(a, w[1], 2), "1") && !strcmp(campo_de(a, w[2], 2), "1"),
+                  "lado %d: lo tachado sale %s %s %s", i, campo_de(a, w[0], 2), campo_de(a, w[1], 2), campo_de(a, w[2], 2));
+        COMPRUEBA(!strcmp(campo_de(a, w[3], 1), "-") && !strcmp(campo_de(a, w[4], 2), "0"), "lado %d: lo borrado, o lo que cambió la consola", i);
+        COMPRUEBA(!strcmp(campo_de(a, pan, 1), "Pan") && !strcmp(campo_de(a, te2, 1), "Té") && !strcmp(campo_de(a, te2, 2), "1"),
+                  "lado %d: el pan es %s y el té %s", i, campo_de(a, pan, 1), campo_de(a, te2, 1));
+    }
+
+    // Repetirlo no manda nada más, y lo que se tache después ya llega.
+    memcpy(suyo, pi, n_pi);
+    n0_almacen_init(&otra, b[5], CAP, YO_SOY, dueno_prueba, v[5], CAP);
+    COMPRUEBA(n0_almacen_conciliar(&otra, &nuevo, suyo, n_pi, ent, web.n, &tmp, &asentado) == 0, "conciliar dos veces manda algo");
+    n0_almacen_fijar(&otra, w[2], 10, 2, "0", 1);
+    n0_almacen_recibir(&todo, pi, la_pi_guarda(pi, n_pi, otra.log, otra.n));
+    COMPRUEBA(!strcmp(campo_de(&todo, w[2], 2), "0"), "lo siguiente tampoco llega");
 }
 
 // DOS AÑOS DE LISTA DE LA COMPRA con los registros del tamaño de verdad. El aparato y la Pi
@@ -4814,11 +4910,12 @@ static n0_err_t fw_poner_p(n0_ctx_t *c, bool ant) {
 }
 
 // --- Ajustes > Temas ---
-static int g_tema_p;
-static int tema_p(n0_ctx_t *c, int poner) {
+static int g_ver_p[N0_GUSTO__N];
+#define g_tema_p g_ver_p[N0_GUSTO_TEMA]
+static int ver_p(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
-    if (poner >= 0) g_tema_p = poner;
-    return g_tema_p;
+    if (poner >= 0) g_ver_p[cual] = poner;
+    return g_ver_p[cual];
 }
 
 static void test_los_temas(void) {
@@ -4879,9 +4976,10 @@ static void test_los_temas(void) {
     static n0_servicios_t sv;
     wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
     n0_cerrar(&l);
-    sv.tema = tema_p;
+    sv.gusto = ver_p;
     n0_abrir(&l, "estado", true);
-    ir_a(&l, "Temas");
+    ir_a(&l, "Pantalla");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
     COMPRUEBA(!strcmp(en_fila(&l, "Temas"), n0_tema(0)->nombre), "no dice cuál está puesto");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     accion_de_prueba(&l, N0_ACT_DERECHA);
@@ -4892,7 +4990,31 @@ static void test_los_temas(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     COMPRUEBA(g_tema_p == N0_TEMAS - 1, "no da la vuelta");
     accion_de_prueba(&l, N0_ACT_ATRAS);
-    COMPRUEBA(!strcmp(en_fila(&l, "Temas"), n0_tema(N0_TEMAS - 1)->nombre), "Atrás no vuelve a Ajustes");
+    COMPRUEBA(!strcmp(en_fila(&l, "Temas"), n0_tema(N0_TEMAS - 1)->nombre), "Atrás no vuelve al menú");
+
+    // Los widgets: OK pone y quita, dos como mucho, y el tercero se queda el sitio del segundo.
+    g_ver_p[N0_GUSTO_INICIO] = N0_TROZO_RECORDATORIOS;
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    COMPRUEBA(!strcmp(en_fila(&l, "Widgets del inicio"), "Recordatorios"), "no dice qué widget hay");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    for (int i = 0; i < 2; i++) accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(g_ver_p[N0_GUSTO_INICIO] == 0x21, "el segundo widget no va debajo: %x", (unsigned)g_ver_p[N0_GUSTO_INICIO]);
+    COMPRUEBA(!strcmp(en_fila(&l, "Horario"), "Abajo") && !strcmp(en_fila(&l, "Recordatorios"), "Arriba"),
+              "no dice dónde va cada uno");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(g_ver_p[N0_GUSTO_INICIO] == 0x31, "el tercero no sustituye al segundo");
+    for (int i = 0; i < 2; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(g_ver_p[N0_GUSTO_INICIO] == 3, "quitar el de arriba no sube al otro");
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(g_ver_p[N0_GUSTO_INICIO] == 0, "«Nada» no los quita todos");
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(!strcmp(en_fila(&l, "Pantalla de apagado"), "Logotipo"), "no dice qué queda al apagar");
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+    COMPRUEBA(!strcmp(en_fila(&l, "Pantalla"), n0_tema(N0_TEMAS - 1)->nombre), "Atrás no vuelve a Ajustes");
     n0_cerrar(&l);
     n0_almacen_activar(NULL);
 }
@@ -5518,6 +5640,100 @@ static void test_rellenos_por_bytes(void) {
     COMPRUEBA(malos == 0, "%d rellenos no coinciden con el punto a punto", malos);
 }
 
+// --- Los trozos: los widgets del inicio y la pantalla de apagado ---
+static void test_los_trozos(void) {
+    uint8_t q[N0_TROZOS_APAGADO];
+    COMPRUEBA(n0_trozos_leer(0, q) == 0 && n0_trozos_leer(0xF7, q) == 0, "salen trozos que no existen");
+    COMPRUEBA(n0_trozos_leer(0x313, q) == 2 && q[0] == 3 && q[1] == 1, "uno repetido sale dos veces");
+    uint32_t v = 0;
+    for (int i = 1; i <= 4; i++) v = n0_trozos_cambiar(v, (n0_trozo_que_t)i, 3);
+    COMPRUEBA(v == 0x421, "con tres puestos, el cuarto no va al sitio del último: %x", (unsigned)v);
+    COMPRUEBA(n0_trozos_cambiar(v, N0_TROZO_HORARIO, 3) == 0x41, "quitar el de en medio no junta los demás");
+
+    static uint8_t log[32768], valores[16384];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+    static n0_trozo_fila_t f[N0_HOJA_FILAS_TOTAL];
+    n0_trozo_t t;
+    const int64_t hoy = (int64_t)HORARIO_MIE * 86400;
+    for (int i = 0; i < N0_TROZO__N; i++) {
+        n0_trozo(&t, (n0_trozo_que_t)i, i & 1 ? hoy : 0, 0, f, 6);
+        COMPRUEBA(t.n == 0 && t.total == 0 && (i == 0 || t.vacio), "el trozo %d vacío no dice nada", i);
+    }
+
+    n0_entidad_t e = n0_almacen_crear(&al, 70);
+    n0_almacen_fijar(&al, e, 70, 1, HORARIO_SEMANA, sizeof(HORARIO_SEMANA));
+    n0_almacen_fijar(&al, e, 70, 2, HORARIO_DIAS, sizeof(HORARIO_DIAS));
+    // La hora es la de aquí: con una hora de desfase, las 08:01 universales son las 09:01.
+    n0_trozo(&t, N0_TROZO_HORARIO, hoy + 481 * 60, 3600, f, 6);
+    COMPRUEBA(t.n == 3 && f[0].marca == N0_MARCA_VENCIDO && f[1].marca == N0_MARCA_NINGUNA && !t.casillas,
+              "a las 09:01 quedan tres y la primera es la de ahora");
+    COMPRUEBA(!strcmp(f[0].dato, "09:00-10:30") && !strcmp(t.titulo, "HORARIO DE HOY"), "sale %s", f[0].dato);
+    n0_trozo(&t, N0_TROZO_HORARIO, hoy + 700 * 60, 0, f, 6);
+    COMPRUEBA(t.n == 1 && t.total == 1, "lo que ya ha pasado sigue saliendo");
+    // El domingo no hay nada: el sábado, acabado lo suyo, no se inventa un «mañana».
+    static n0_horario_dia_t d;
+    for (int dia = HORARIO_MIE; dia < HORARIO_MIE + 14; dia++) {
+        int32_t hasta;
+        n0_almacen_horario(dia + 1, &d, &hasta);
+        n0_trozo(&t, N0_TROZO_HORARIO, (int64_t)dia * 86400 + 1439 * 60 + 59, 0, f, 6);
+        const bool manana = !strcmp(t.titulo, "HORARIO DE MAÑANA");
+        static n0_horario_dia_t h;
+        n0_almacen_horario(dia, &h, &hasta);
+        const bool queda = h.n && h.b[h.n - 1].fin > 1439;
+        COMPRUEBA(manana == (!queda && d.n > 0) && (!manana || t.total == d.n), "el día %d, de noche, sale mal", dia);
+    }
+
+    e = n0_almacen_crear(&al, 80);
+    n0_almacen_fijar(&al, e, 80, 1, CALENDARIO, sizeof(CALENDARIO));
+    for (int max = 1; max <= 12; max++) {
+        n0_trozo(&t, N0_TROZO_CALENDARIO, hoy, 0, f, max);
+        COMPRUEBA(t.n > 0 && t.n <= max, "caben %d eventos y salen %d", max, t.n);
+        for (int i = 0; i < t.n; i++)
+            for (int k = 0; k < i; k++)
+                COMPRUEBA(strcmp(f[i].texto, f[k].texto) || strcmp(f[i].dato, f[k].dato), "«%s» sale dos veces", f[i].texto);
+    }
+
+    // La compra: lo marcado no sale, y cuarenta y cinco cosas caben al apagar en dos columnas.
+    for (int i = 0; i < 46; i++) {
+        char txt[24];
+        snprintf(txt, sizeof(txt), "Cosa número %d", i);
+        e = n0_almacen_crear(&al, 10);
+        n0_almacen_fijar(&al, e, 10, 1, txt, (uint16_t)strlen(txt));
+    }
+    const uint8_t uno = 1;
+    n0_almacen_fijar(&al, e, 10, 2, &uno, 1);
+    n0_trozo(&t, N0_TROZO_COMPRA, 0, 0, f, 6);
+    COMPRUEBA(t.n == 6 && t.total == 45 && !strcmp(t.cuenta, "PENDIENTES: 45") && t.casillas, "la compra sale mal");
+
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.tablero_hora = hora_de_prueba;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    COMPRUEBA(!n0_pintar_apagado(&l, &lz, n0_tema(0), "1.0", f), "sin elegir nada va el logotipo");
+    sv.gusto = ver_p;
+    g_ahora_s = hoy + 600 * 60;
+    for (int tema = 0; tema < N0_TEMAS; tema++)
+        for (uint32_t c = 1; c < 0x600; c++) {
+            uint8_t cuales[N0_TROZOS_APAGADO];
+            if (tema && c % 7 != (uint32_t)tema) continue;
+            g_ver_p[N0_GUSTO_APAGADO] = (int)c;
+            const bool pinta = n0_pintar_apagado(&l, &lz, n0_tema(tema), "1.0", f);
+            COMPRUEBA(pinta == (n0_trozos_leer(c, cuales) > 0), "la de apagado %x no sale en %s", (unsigned)c, n0_tema(tema)->nombre);
+            g_ver_p[N0_GUSTO_INICIO] = (int)c;
+            if (c < 0x60) n0_pintar(&l, &lz, n0_tema(tema));
+        }
+    g_ver_p[N0_GUSTO_INICIO] = N0_TROZOS_DE_FABRICA;
+    g_ver_p[N0_GUSTO_APAGADO] = 0;
+    g_ahora_s = 0;
+    n0_almacen_activar(NULL);
+}
+
 int main(void) {
     test_rellenos_por_bytes();
     printf("pruebas del núcleo de nitr0S\n");
@@ -5569,6 +5785,7 @@ int main(void) {
     test_la_prevision();
     test_la_app_del_clima();
     test_lo_que_se_reescribe_no_llena_nada();
+    test_perder_el_registro_no_pierde_lo_tachado();
     test_los_registros_no_se_llenan();
     test_letra_de_leer_alineada();
     test_repaso_codificado();
@@ -5600,6 +5817,7 @@ int main(void) {
     test_anuncio_de_firmware();
     test_pantalla_de_version();
     test_los_temas();
+    test_los_trozos();
     test_sincronizar_sin_red_no_rompe_ajustes();
     test_lo_tecleado_se_guarda();
     test_lo_marcado_se_va_a_completados_tras_su_margen();

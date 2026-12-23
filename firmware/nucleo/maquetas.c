@@ -187,8 +187,9 @@ static const n0_maqueta_t papel = {
     .f_logo = &n0_fuente_logo,
 };
 
-// Los ordenadores de 1984, que también eran de un bit: rayas en el título, trama
-// detrás y letra de píxel.
+// Los ordenadores de 1984, que también eran de un bit: rayas en el título, ventanas y letra
+// de píxel. SIN LA TRAMA GRIS de detrás, que la tuvo: medio lienzo de puntos alternos es lo
+// que peor borra un refresco rápido, y dejaba fantasma en todas las pantallas.
 static const n0_maqueta_t clasico = {
     .nombre = "Clásico",
     .margen_x = 14,
@@ -198,7 +199,6 @@ static const n0_maqueta_t clasico = {
     .alto_barra = 64,
     .alto_rotulo = 34,
     .sangria_marca = 44,
-    .fondo = N0_FONDO_TRAMA,
     .cajas = N0_CAJA_VENTANA,
     .cabeza = N0_CABEZA_RAYAS,
     .etiqueta = N0_ETIQUETA_RECUADRO,
@@ -208,27 +208,6 @@ static const n0_maqueta_t clasico = {
     .f_cuerpo = &n0_fuente_clasica,
     .f_barra = &n0_fuente_clasica_dato,
     .f_valor = &n0_fuente_clasica_dato,
-    .f_reloj = &n0_fuente_reloj,
-    .f_contador = &n0_fuente_contador,
-    .f_logo = &n0_fuente_logo,
-};
-
-// El de fábrica en negro. Sin relieve: un punto blanco sobre negro se ve más que al revés.
-static const n0_maqueta_t noche = {
-    .nombre = "Noche",
-    .margen_x = 14,
-    .margen_y = 0,
-    .alto_cabecera = 60,
-    .alto_fila = 64,
-    .alto_barra = 64,
-    .alto_rotulo = 34,
-    .sangria_marca = 44,
-    .noche = true,
-    .f_titulo = &n0_fuente_titulo,
-    .f_fuerte = &n0_fuente_fuerte,
-    .f_cuerpo = &n0_fuente_cuerpo,
-    .f_barra = &n0_fuente_pequena,
-    .f_valor = &n0_fuente_pequena,
     .f_reloj = &n0_fuente_reloj,
     .f_contador = &n0_fuente_contador,
     .f_logo = &n0_fuente_logo,
@@ -263,7 +242,7 @@ static const n0_maqueta_t cupertino = {
 
 // El ordenador de 1995: escritorio, ventanas con bisel y barra de tareas.
 static const n0_maqueta_t ventanas = {
-    .nombre = "Ventanas 95",
+    .nombre = "Windows 95",
     .margen_x = 14,
     .margen_y = 0,
     .alto_cabecera = 60,
@@ -313,7 +292,7 @@ static const n0_maqueta_t outer_wilds = {
     .f_logo = &n0_fuente_logo,
 };
 
-const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico, &noche,
+const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico,
                                                 &cupertino, &ventanas, &outer_wilds};
 
 const n0_maqueta_t *n0_tema(int i) { return n0_temas[i >= 0 && i < N0_TEMAS ? i : 0]; }

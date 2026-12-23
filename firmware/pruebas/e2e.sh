@@ -61,7 +61,7 @@ echo "== y la consola ve lo que escribió el aparato =="
 # La otra dirección: lo que el aparato subió tiene que aparecer en la web.
 PAG="$($CURL -c "$TMP/ck" -b "$TMP/ck" "http://127.0.0.1:$PUERTO/listas")"
 FALTA=0
-for t in "Pilas de" "Caf" "Leche entera"; do
+for t in "Pilas de" "Caf" "Leche entera" "Pegamento"; do
     if printf '%s' "$PAG" | grep -q "$t"; then
         echo "   la consola muestra: $t..."
     else

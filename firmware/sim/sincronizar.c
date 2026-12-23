@@ -151,6 +151,25 @@ int sincronizar(const char *ruta_provision, const char *host, const char *puerto
         if (r != N0_SINC_OK) return 1;
     }
 
+    // El aparato pierde su registro y tacha algo: la Pi lo da por repetido hasta que concilia.
+    static n0_almacen_t roto, sano;
+    static uint8_t l2[64 * 1024], v2[32 * 1024], l3[64 * 1024], v3[32 * 1024], suyo[64 * 1024];
+    static n0_concilia_t tmp;
+    n0_almacen_init(&roto, l2, sizeof(l2), device_id, dueno, v2, sizeof(v2));
+    s.enviado_bytes = 0;
+    s.recibido_hasta = 0;
+    n0_entidad_t pega = n0_almacen_crear(&roto, 10);
+    n0_almacen_fijar(&roto, pega, 10, 1, "Pegamento", 9);
+    size_t n_suyo = 0, asentado = 0;
+    do r = n0_sinc_ciclo(&s, &roto, t); while (r == N0_SINC_OK && s.ultimas_ops > 0);
+    if (r == N0_SINC_OK) r = n0_sinc_mias(&s, suyo, sizeof(suyo), &n_suyo, t);
+    n0_almacen_init(&sano, l3, sizeof(l3), device_id, dueno, v3, sizeof(v3));
+    int van = r == N0_SINC_OK ? n0_almacen_conciliar(&sano, &roto, suyo, n_suyo, NULL, 0, &tmp, &asentado) : -1;
+    s.enviado_bytes = asentado;
+    if (van > 0) r = n0_sinc_ciclo(&s, &sano, t);
+    printf("registro perdido: %s, vuelven %zu bytes y se mandan %d\n", n0_sinc_str(r), n_suyo, van);
+    if (r != N0_SINC_OK || van != 2 || n_suyo == 0) return 1;
+
     // Y un sobre con una firma mala tiene que dar 401 con la hora dentro.
     n0_sinc_t malo;
     uint8_t otro[32];

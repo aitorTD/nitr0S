@@ -110,7 +110,7 @@ func Open(path string) (*DB, error) {
 		h.Close()
 		return nil, fmt.Errorf("pragmas: %w", err)
 	}
-	esquemas := []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario, schemaEventos}
+	esquemas := []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario, schemaEventos, schemaPosiciones}
 	for _, s := range esquemas {
 		if _, err := h.Exec(s); err != nil {
 			h.Close()
@@ -186,6 +186,40 @@ func (d *DB) PutOps(ops []opfmt.Op) (nuevas int, err error) {
 		}
 	}
 	return nuevas, tx.Commit()
+}
+
+// Chocan cuenta las que PutOps dejó fuera sin ser las mismas: otro contenido con un número
+// ya usado. Solo pasa cuando el aparato ha perdido su registro y vuelve a contar desde uno.
+func (d *DB) Chocan(ops []opfmt.Op) (int, error) {
+	n := 0
+	for _, op := range ops {
+		var igual bool
+		err := d.sql.QueryRow(`SELECT kind=? AND entity_creator=? AND entity_seq=? AND field_id=?
+			AND field_version=? AND COALESCE(value,x'')=? FROM ops WHERE author_id=? AND lamport=?`,
+			op.Kind, int64(op.Entity.CreatorID), int64(op.Entity.CreatorSeq), op.FieldID,
+			int64(op.FieldVersion), append([]byte{}, op.Value...), int64(op.AuthorID), int64(op.Lamport)).Scan(&igual)
+		if err != nil {
+			return n, err
+		}
+		if !igual {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// OpsDelAparato es lo que escribió un aparato, por encima de un lamport suyo. Se le devuelve
+// cuando ha perdido su registro.
+func (d *DB) OpsDelAparato(id, after uint64) ([]opfmt.Op, error) {
+	rows, err := d.sql.Query(`SELECT author_id,lamport,author_kind,kind,entity_creator,
+		entity_seq,entity_type,field_id,field_version,wall_clock,value
+		FROM ops WHERE author_kind=? AND author_id=? AND lamport>? ORDER BY lamport`,
+		int(opfmt.AuthorDevice), int64(id), int64(after))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanOps(rows)
 }
 
 // Ops devuelve todas las operaciones en orden determinista.

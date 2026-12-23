@@ -25,7 +25,7 @@ extern const n0_app_t n0_app_tests;
 extern const n0_app_t n0_app_estado;
 extern const n0_servicios_t ALMACEN_FALSO;
 extern const n0_maqueta_t n0_maqueta_densa;
-extern int g_tema_falso;
+extern int g_gustos_falsos[N0_GUSTO__N];
 
 void almacen_reset(void);
 void almacen_poner(uint32_t id, const char *texto, uint8_t marca);
@@ -118,7 +118,7 @@ static n0_servicios_t componer(void) {
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.bateria_horas = ALMACEN_FALSO.bateria_horas;
     sv.localizador = ALMACEN_FALSO.localizador;
-    sv.tema = ALMACEN_FALSO.tema;
+    sv.gusto = ALMACEN_FALSO.gusto;
     sv.pantalla_calibrar = nada;
     sv.teclas_leer = teclas_leer;
     sv.fw_estado = ALMACEN_FALSO.fw_estado;
@@ -170,6 +170,12 @@ static n0_err_t hora_del_guion(n0_ctx_t *c, n0_tablero_hora_t *out) {
     out->ahora_s = (int64_t)time(NULL) + g_adelanto;
     int m = (int)(out->ahora_s % 86400 / 60);
     snprintf(out->hora, sizeof(out->hora), "%02d:%02d", m / 60 % 24, m % 60);
+    const int32_t dia = (int32_t)(out->ahora_s / 86400);
+    int d, mes;
+    n0_dia_civil(dia, &d, &mes);
+    const time_t t = (time_t)out->ahora_s;
+    snprintf(out->fecha, sizeof(out->fecha), "%s, %d %s %d", N0_DIAS_SEMANA[n0_dia_semana(dia)], d,
+             N0_MESES_CORTOS[mes - 1], gmtime(&t)->tm_year + 1900);
     return N0_OK;
 }
 
@@ -299,7 +305,7 @@ typedef struct {
 
 // Con `tema` se recorre entero en otro de los de n0_temas.
 int guion_ejecutar(const char *dir, int tema) {
-    g_tema_falso = tema;
+    g_gustos_falsos[N0_GUSTO_TEMA] = tema;
     n0_lanzador_t l;
     n0_lienzo_t lz;
     char ruta[512];
@@ -504,7 +510,15 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28-bateria"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "28b-bateria-vuelve"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28c-temas"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28c-pantalla"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28d-temas"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 2, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "28e-widgets"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
         // El wifi, que es la primera.
         //
@@ -621,14 +635,39 @@ int guion_ejecutar(const char *dir, int tema) {
 
         if (!p->nombre) continue;
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
-        n0_pintar(&l, &lz, n0_tema(g_tema_falso));
+        n0_pintar(&l, &lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]));
         snprintf(ruta, sizeof(ruta), "%s/%s.pbm", dir, p->nombre);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
 
+    // El inicio y la pantalla de apagado con otros trozos.
+    static n0_trozo_fila_t filas[N0_HOJA_FILAS_TOTAL];
+    static const int INICIOS[] = {0, 0x32, 0x54, 0x21}, APAGADOS[] = {3, 0x321, 0x542};
+    while (n0_activa(&l) >= 0) n0_cerrar(&l);
+    g_adelanto = miercoles * 86400 + 680 * 60 - (int64_t)time(NULL);
+    for (size_t k = 0; k < sizeof(INICIOS) / sizeof(INICIOS[0]); k++) {
+        g_gustos_falsos[N0_GUSTO_INICIO] = INICIOS[k];
+        n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
+        n0_pintar(&l, &lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]));
+        snprintf(ruta, sizeof(ruta), "%s/90-inicio-%x.pbm", dir, (unsigned)INICIOS[k]);
+        if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
+    }
+    for (size_t k = 0; k < sizeof(APAGADOS) / sizeof(APAGADOS[0]); k++) {
+        g_gustos_falsos[N0_GUSTO_APAGADO] = APAGADOS[k];
+        n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
+        if (!n0_pintar_apagado(&l, &lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), "0.9.9", filas)) {
+            fprintf(stderr, "la pantalla de apagado %x no se pinta\n", (unsigned)APAGADOS[k]);
+            return 1;
+        }
+        snprintf(ruta, sizeof(ruta), "%s/91-apagado-%x.pbm", dir, (unsigned)APAGADOS[k]);
+        if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
+    }
+    g_gustos_falsos[N0_GUSTO_INICIO] = N0_TROZOS_DE_FABRICA;
+    g_gustos_falsos[N0_GUSTO_APAGADO] = 0;
+
     for (int k = 0; k < N0_POMO_CUADROS; k++) {
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
-        n0_pomo_destello(&lz, n0_tema(g_tema_falso), k, "Fin del enfoque");
+        n0_pomo_destello(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), k, "Fin del enfoque");
         snprintf(ruta, sizeof(ruta), "%s/80-destello-%d.pbm", dir, k);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }

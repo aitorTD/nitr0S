@@ -68,6 +68,7 @@ extern const n0_fuente_t n0_fuente_cuerpo;
 
 extern const n0_maqueta_t n0_maqueta_densa;
 static RTC_DATA_ATTR int g_tema;  // en n0_temas. En RTC: la portada sale antes de leer los ajustes
+static uint32_t g_trozos[N0_GUSTO__N];  // qué llevan el inicio y la pantalla de apagado
 static bool g_tema_nuevo;  // recién cambiado: se friega la pantalla entera
 
 // --- La memoria del sistema, toda estática y toda contada ---------------------
@@ -181,6 +182,67 @@ static void ordenar_registros(void) {
              (unsigned)antes, (unsigned)q, S.al->fus.n, ents, (int)((esp_timer_get_time() - t0) / 1000));
 }
 
+// Todo compartido: quién gana un empate lo decide la tabla de dueños del
+// fusionador por tipo de entidad, no esto.
+static n0_dueno_t dueno(uint16_t t) {
+    (void)t;
+    return N0_DUENO_COMPARTIDO;
+}
+
+static void *pedir_psram(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
+
+// EL REGISTRO DE SALIDA SE PERDIÓ, o no se sabe: lo de fábrica formatea su partición. Se
+// pide a la Pi lo que tiene de este aparato y se le manda lo que descartó por repetido; ver
+// n0_almacen_conciliar(). La flash no se toca hasta que la Pi lo tiene todo: si se corta
+// antes, la vez siguiente se empieza de nuevo.
+#define SUYO_TAM (256 * 1024)
+static void conciliar_registro(void) {
+    if (!g_recibido || !guardado_hay(GUARDADO_SALIDA)) return;
+    n0_almacen_t *nuevo = pedir_psram(sizeof(*nuevo));
+    n0_concilia_t *tmp = pedir_psram(sizeof(*tmp));
+    uint8_t *log = pedir_psram(GUARDADO_TAM), *val = pedir_psram(S.al->fus.val_cap), *suyo = pedir_psram(SUYO_TAM);
+    const size_t enviado = S.sinc.enviado_bytes, antes = g_recibido_n;
+    size_t n_suyo = 0, asentado = 0;
+    int van = -1;
+    n0_sinc_res_t r = N0_SINC_RECHAZADO;
+    if (nuevo && tmp && log && val && suyo &&
+        (r = n0_sinc_mias(&S.sinc, suyo, SUYO_TAM, &n_suyo, red_transporte())) == N0_SINC_OK) {
+        n0_almacen_init(nuevo, log, GUARDADO_TAM, S.device_id, dueno, val, S.al->fus.val_cap);
+        van = n0_almacen_conciliar(nuevo, S.al, suyo, n_suyo, g_recibido, antes, tmp, &asentado);
+    }
+    if (van >= 0) {
+        S.sinc.enviado_bytes = asentado;
+        for (int i = 0; i < 48 && r == N0_SINC_OK && (S.sinc.enviado_bytes < nuevo->n || S.sinc.ultimas_ops > 0); i++)
+            r = n0_sinc_ciclo(&S.sinc, nuevo, red_transporte());
+    }
+    if (van >= 0 && r == N0_SINC_OK && S.sinc.enviado_bytes == nuevo->n) {
+        uint8_t *mi_log = S.al->log, *mis_valores = S.al->fus.valores;
+        memcpy(mi_log, log, nuevo->n);
+        memcpy(mis_valores, val, nuevo->fus.val_n);
+        *S.al = *nuevo;
+        S.al->log = mi_log;
+        S.al->fus.valores = mis_valores;
+        if (guardado_rehacer(GUARDADO_SALIDA, S.al->log, S.al->n)) {
+            ajustes_fijar_marca(S.al->n);
+            ajustes_fijar_conciliado(true);
+        } else {
+            ESP_LOGE(ETQ, "el registro recuperado no se pudo escribir: se repetirá");
+        }
+        ESP_LOGI(ETQ, "registro conciliado: la Pi tenía %u bytes de este aparato y le faltaban %d cambios",
+                 (unsigned)n_suyo, van);
+    } else {
+        ESP_LOGW(ETQ, "el registro no se pudo conciliar (%s, %d): se repetirá", n0_sinc_str(r), van);
+        S.sinc.enviado_bytes = enviado;
+        // Lo que bajara mientras tanto está guardado, pero fusionado en el otro.
+        if (g_recibido_n > antes) n0_fusion_aplicar_log(&S.al->fus, g_recibido + antes, g_recibido_n - antes);
+    }
+    free(nuevo);
+    free(tmp);
+    free(log);
+    free(val);
+    free(suyo);
+}
+
 // El gancho que el almacén llama con lo que acaba de fusionar del servidor.
 // Recibe el PREFIJO VÁLIDO —lo que la fusión supo leer— y no los bytes que
 // entraron: guardar lo que no se sabe leer sería guardar basura y volver a
@@ -210,15 +272,6 @@ static void al_recibir(const uint8_t *log, size_t n) {
     if (!guardado_anadir(GUARDADO_ENTRADA, g_recibido, g_recibido_n))
         ESP_LOGE(ETQ, "no se pudo guardar lo recibido: se perderá al apagar");
 }
-
-// Todo compartido: quién gana un empate lo decide la tabla de dueños del
-// fusionador por tipo de entidad, no esto.
-static n0_dueno_t dueno(uint16_t t) {
-    (void)t;
-    return N0_DUENO_COMPARTIDO;
-}
-
-static void *pedir_psram(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
 
 // --- Servicios que pone la plataforma ----------------------------------------
 
@@ -496,6 +549,8 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
             // que es lo honrado: sin reloj no hay «hace cuánto».
             sueno_contabilidad()->ultima_sinc_s = reloj_ahora_s();
         }
+        if (ok && S.sinc.ultimas_ops == 0 && S.sinc.enviado_bytes == S.al->n && !ajustes_conciliado())
+            conciliar_registro();
         // La Pi no ha contestado, y con ella venía la hora: que la dé internet.
         if (!ok && !(prisa && prisa())) reloj_poner_en_hora_por_red();
         // Lo que haya bajado el servidor ya está en el registro en RAM; a la
@@ -1503,7 +1558,14 @@ static bool pintar_portada(const char *rotulo, const char *antes) {
         sembrada = memcmp(f, g_col, sizeof(f)) == 0 && panel_sembrar(g_lienzo) == PANEL_OK;
     }
     n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, rotulo, n0_tema(g_tema));
+    // Al apagar, lo que se haya elegido en Ajustes. Lo demás es siempre el logotipo.
+    bool hoja = false;
+    if (!strcmp(rotulo, "APAGADO")) {
+        n0_trozo_fila_t *filas = pedir_psram(sizeof(*filas) * N0_HOJA_FILAS_TOTAL);
+        hoja = n0_pintar_apagado(&S.lanz, &lz, n0_tema(g_tema), NITR0S_VERSION, filas);
+        free(filas);
+    }
+    if (!hoja) n0_portada(&lz, &n0_fuente_marca, &n0_fuente_pequena, NITR0S_VERSION, rotulo, n0_tema(g_tema));
     if (!panel_listo()) {
         consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         return false;
@@ -1723,12 +1785,17 @@ static int64_t faltan_s(void) {
 
 static RTC_DATA_ATTR uint8_t g_faro_clave[FARO_CLAVE];
 
-static int sv_tema(n0_ctx_t *c, int poner) {
+// Si alguno no se guarda, vale hasta apagar.
+static int sv_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
+    if (cual != N0_GUSTO_TEMA) {
+        if (poner >= 0 && (uint32_t)poner != g_trozos[cual]) ajustes_fijar_gusto(cual, g_trozos[cual] = (uint32_t)poner);
+        return (int)g_trozos[cual];
+    }
     if (poner >= 0 && poner < N0_TEMAS && poner != g_tema) {
         g_tema = poner;
         g_tema_nuevo = true;
-        ajustes_fijar_tema((uint8_t)poner);  // si no se guarda, vale hasta apagar
+        ajustes_fijar_gusto(cual, (uint32_t)poner);
     }
     return g_tema;
 }
@@ -1998,7 +2065,12 @@ void app_main(void) {
     if (n_sec > 0) {
         n0_sinc_init(&S.sinc, S.device_id, DATASET, secreto, n_sec);
         S.sinc.enviado_bytes = (size_t)ajustes_marca();
-        if (S.sinc.enviado_bytes > S.al->n) S.sinc.enviado_bytes = S.al->n;
+        if (S.sinc.enviado_bytes > S.al->n) {
+            ESP_LOGW(ETQ, "faltan %u bytes del registro de salida: se pedirán a la Pi",
+                     (unsigned)(S.sinc.enviado_bytes - S.al->n));
+            S.sinc.enviado_bytes = S.al->n;
+            ajustes_fijar_conciliado(false);
+        }
         // Por dónde iba el flujo del servidor, sacado del registro de entrada.
         // Sin esto el aparato pedía el conjunto ENTERO en cada arranque: 54
         // entidades y cinco viajes para no traer nada nuevo.
@@ -2092,8 +2164,11 @@ void app_main(void) {
     S.sv.bateria = sv_bateria;
     S.sv.bateria_horas = sv_bateria_horas;
     S.sv.localizador = sv_localizador;
-    S.sv.tema = sv_tema;
-    g_tema = ajustes_tema() < N0_TEMAS ? ajustes_tema() : 0;
+    S.sv.gusto = sv_gusto;
+    g_tema = (int)ajustes_gusto(N0_GUSTO_TEMA, 0);
+    if (g_tema >= N0_TEMAS) g_tema = 0;
+    g_trozos[N0_GUSTO_INICIO] = ajustes_gusto(N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA);
+    g_trozos[N0_GUSTO_APAGADO] = ajustes_gusto(N0_GUSTO_APAGADO, 0);
     S.sv.fw_estado = actualiza_estado;
     S.sv.fw_poner = sv_fw_poner;
     S.sv.bateria_historia = sv_bateria_historia;

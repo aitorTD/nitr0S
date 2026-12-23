@@ -83,9 +83,9 @@ bool ajustes_faro(uint8_t clave[28], bool *encendido);
 bool ajustes_fijar_faro_clave(const uint8_t clave[28]);
 bool ajustes_fijar_faro_encendido(bool si);
 
-// El tema de la pantalla, por su número. 0, el de fábrica.
-uint8_t ajustes_tema(void);
-bool ajustes_fijar_tema(uint8_t tema);
+// Cómo se quiere ver el aparato: lo que da n0_servicios_t.gusto. `si_no`, si nunca se eligió.
+uint32_t ajustes_gusto(n0_gusto_t cual, uint32_t si_no);
+bool ajustes_fijar_gusto(n0_gusto_t cual, uint32_t v);
 
 // Por dónde va la actualización: ver nucleo/novedad.h. Falso si no hay nada apuntado.
 bool ajustes_novedad(n0_novedad_t *n);
@@ -110,6 +110,11 @@ size_t ajustes_pomodoro(void *out, size_t cap);
 bool ajustes_fijar_pomodoro(const void *b, size_t n);
 
 bool ajustes_fijar_marca(uint64_t bytes);
+
+// Si el registro de salida se ha comparado con lo que la Pi tiene de este aparato. Pasa a no
+// cuando se ve que se ha perdido: ver conciliar_registro() en nitr0s.c.
+bool ajustes_conciliado(void);
+bool ajustes_fijar_conciliado(bool si);
 
 // El mapa de teclas. Si no hay ninguno guardado, `ajustes_teclas` deja el de
 // fábrica y devuelve false; el aparato funciona igual, que es lo que tiene que

@@ -212,19 +212,27 @@ bool ajustes_fijar_faro_encendido(bool si) {
     return ok;
 }
 
-uint8_t ajustes_tema(void) {
+static const char *const GUSTOS[N0_GUSTO__N] = {"aspecto", "inicio", "apagado"};
+
+uint32_t ajustes_gusto(n0_gusto_t cual, uint32_t si_no) {
     nvs_handle_t h;
-    uint8_t v = 0;
-    if (!con_nvs(false, &h)) return 0;
-    if (nvs_get_u8(h, "tema", &v) != ESP_OK) v = 0;
+    uint32_t v = si_no;
+    if (!con_nvs(false, &h)) return si_no;
+    uint8_t viejo = 0;
+    if (nvs_get_u32(h, GUSTOS[cual], &v) != ESP_OK) {
+        v = si_no;
+        // Hasta la 0.9.8 el tema iba en otra clave, y el 4 era Noche, que ya no está.
+        if (cual == N0_GUSTO_TEMA && nvs_get_u8(h, "tema", &viejo) == ESP_OK)
+            v = viejo < 4 ? viejo : viejo == 4 ? 0 : viejo - 1u;
+    }
     nvs_close(h);
     return v;
 }
 
-bool ajustes_fijar_tema(uint8_t tema) {
+bool ajustes_fijar_gusto(n0_gusto_t cual, uint32_t v) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
-    bool ok = nvs_set_u8(h, "tema", tema) == ESP_OK && nvs_commit(h) == ESP_OK;
+    bool ok = nvs_set_u32(h, GUSTOS[cual], v) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     return ok;
 }
@@ -362,6 +370,8 @@ bool ajustes_fijar_pomodoro(const void *b, size_t n) {
 }
 
 bool ajustes_fijar_marca(uint64_t bytes) { return fijar_u64("marca", bytes); }
+bool ajustes_conciliado(void) { return leer_u64("concilia") == 1; }
+bool ajustes_fijar_conciliado(bool si) { return fijar_u64("concilia", si); }
 
 // --- El aprovisionamiento por consola ----------------------------------------
 

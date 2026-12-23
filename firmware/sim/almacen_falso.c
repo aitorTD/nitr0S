@@ -131,11 +131,11 @@ static int localizador(n0_ctx_t *c, int poner) {
     return si;
 }
 
-int g_tema_falso;  // el que pinta el guion
-static int tema(n0_ctx_t *c, int poner) {
+int g_gustos_falsos[N0_GUSTO__N] = {0, 1, 0};  // con ellos pinta el guion
+static int gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
-    if (poner >= 0) g_tema_falso = poner;
-    return g_tema_falso;
+    if (poner >= 0) g_gustos_falsos[cual] = poner;
+    return g_gustos_falsos[cual];
 }
 
 static n0_err_t fw_estado(n0_ctx_t *c, n0_fw_t *out) {
@@ -480,7 +480,7 @@ const n0_servicios_t ALMACEN_FALSO = {
     .bateria = bateria,
     .bateria_horas = bateria_horas,
     .localizador = localizador,
-    .tema = tema,
+    .gusto = gusto,
     .fw_estado = fw_estado,
     .fw_poner = fw_poner,
     .bateria_historia = bateria_historia,

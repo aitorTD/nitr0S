@@ -52,10 +52,14 @@ Botones físicos, sin táctil, 480×800 a un bit. La interfaz no se dibuja: se *
   <img src="capturas/aparato-error.png" width="235" alt="Pantalla de error con código, frase humana y qué hacer">
 </p>
 
-Tiene **ocho temas**, que se cambian en *Ajustes › Temas*: Nitro, Limpio, Papel, Clásico, Noche, Cupertino, Ventanas 95 y Outer Wilds.
+En *Ajustes › Pantalla* se elige qué enseña el inicio y qué se queda puesto al apagarlo —la compra, el horario, los recordatorios, el calendario o el tiempo—, y uno de sus **siete temas**: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds.
 
 <p align="center">
-  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los ocho temas: Nitro, Limpio, Papel, Clásico, Noche, Cupertino, Ventanas 95 y Outer Wilds">
+  <img src="capturas/aparato-widgets.png" width="100%" alt="El inicio con el horario y la compra en vez de los recordatorios, y dos pantallas de apagado con lo elegido">
+</p>
+
+<p align="center">
+  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los siete temas: Nitro, Limpio, Papel, Clásico, Cupertino, Windows 95 y Outer Wilds">
 </p>
 
 Se conecta solo a las redes que conoce: al llegar a casa se pone al día en menos de media hora sin tocar nada, y apaga la radio al acabar. También al enchufarlo, cada mañana a las siete y cuando se le pide. Sin red sigue funcionando entero: lo que se escribe se guarda en él y sube después.
@@ -199,7 +203,7 @@ Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 - **Unos días de uso seguido.** La estimación de batería, la sincronización de las siete y las respuestas de los tests están probadas con pruebas automáticas, todavía no en la vida diaria.
 - **La repetición espaciada es una primera versión.** El aparato decide qué pregunta toca cada día (SM-2), probado con días simulados. Falta ver si acierta con semanas de estudio de verdad, y que editar una pregunta reinicie su progreso.
 - **Más actualizaciones sin cable.** La primera de verdad se hizo el 23-12-2026: veinte segundos de descarga y seis de copia. La vuelta atrás automática solo está probada con pruebas, no en el aparato. Si se va la luz durante la copia, arranca el firmware de fábrica y hace falta el cable.
-- **El localizador es un prototipo.** Emite un aviso Bluetooth estando apagado, pero todavía no hay nada que recoja las posiciones.
+- **El localizador es un experimento.** El aparato avisa por Bluetooth dormido o apagado, los iPhone que pasan cerca lo recogen y la Pi pregunta a Apple cada hora y lo enseña en la consola. No es oficial, necesita una cuenta de Apple aparte ([`localizador.sh`](despliegue/localizador.sh)) y la parte de Apple está probada con uno simulado, no con el de verdad.
 
 ---
 

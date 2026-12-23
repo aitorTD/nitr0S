@@ -12,6 +12,7 @@
 #include "app.h"
 #include "arbitro.h"
 #include "render.h"
+#include "trozos.h"
 
 // Doce ranuras: nueve apps y hueco para tres más sin volver a tocar esto. La
 // rejilla de inicio son cuatro columnas, así que doce son tres filas justas, y
@@ -114,5 +115,10 @@ int n0_activa(const n0_lanzador_t *l);  // índice de app activa, -1 si ninguna
 // FIRMWARE, no se inventan fuera. Así tocar una etiqueta hace lo que la
 // etiqueta dice, también cuando la maqueta cambie.
 const n0_vista_t *n0_ultima_vista(void);
-
+// La pantalla de apagado con los trozos elegidos en Ajustes. Falso si no hay ninguno, y
+// entonces va la portada. `filas` es sitio para N0_HOJA_FILAS_TOTAL, que no se queda.
+#define N0_HOJA_FILAS 40
+#define N0_HOJA_FILAS_TOTAL (N0_HOJA_FILAS * N0_TROZOS_APAGADO)
+bool n0_pintar_apagado(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m, const char *version,
+                       n0_trozo_fila_t *filas);
 #endif

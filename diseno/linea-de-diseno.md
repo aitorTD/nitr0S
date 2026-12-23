@@ -71,17 +71,16 @@ inicio dice qué toca, no todo lo apuntado. En Tareas están todos.
 
 ## Temas
 
-Desde el 23-12-2026 hay ocho, en Ajustes › Temas. La elección se guarda en el aparato.
+Hay siete, en Ajustes › Pantalla › Temas. La elección se guarda en el aparato.
 
 | Tema | Cómo es | Letra |
 | --- | --- | --- |
 | **Nitro** | El de fábrica: cajas con sombra y relieve de fondo | JetBrains Mono y Space Grotesk |
 | **Limpio** | Líneas finas, sin sombra ni fondo | Inter |
 | **Papel** | Un periódico: filetes dobles y texto con remates | Literata |
-| **Clásico** | Los ordenadores de 1984: rayas en el título y ventanas | Jersey 10 y 15 |
-| **Noche** | Nitro en negro. Las portadas de los libros no se invierten | La de Nitro |
+| **Clásico** | Los ordenadores de 1984: rayas en el título y ventanas. Sin trama de fondo, que dejaba fantasma | Jersey 10 y 15 |
 | **Cupertino** | El teléfono: listas en una caja redonda, iconos en su cuadradito y la hora centrada | Inter |
-| **Ventanas 95** | El ordenador de 1995: escritorio punteado, ventanas con bisel y barra de tareas | Liberation Sans, a puntos dobles |
+| **Windows 95** | El ordenador de 1995: escritorio punteado, ventanas con bisel y barra de tareas | Liberation Sans, a puntos dobles |
 | **Outer Wilds** | Una acampada en el espacio, en negro | Aoboshi One y Space Mono |
 
 Los tres últimos son **a la manera de**: aquí no hay ni un dibujo, ni un logotipo ni una

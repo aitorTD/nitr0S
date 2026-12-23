@@ -413,10 +413,25 @@ static void hace_cuanto(char *out, size_t n, int32_t min) {
     else snprintf(out, n, "HACE %d DÍAS", (int)(min / 1440));
 }
 
-// Cuántos recordatorios enseña la pantalla principal. Seis: los que
-// caben con tres filas de aplicaciones debajo. Si hubiera más filas, el
-// renderizador pinta los que quepan.
-#define N0_PROXIMOS 6
+// Cuántas filas se preparan de cada trozo de la pantalla principal. Seis: las que
+// caben con tres filas de aplicaciones debajo. El renderizador pinta las que quepan.
+#define FILAS_INICIO 6
+
+static void colgar_trozo(n0_vista_t *v, int16_t t, const n0_trozo_t *z) {
+    const int16_t p = n0_panel(v, t, z->titulo, z->cuenta[0] ? z->cuenta : NULL, NULL);
+    n0_panel_vacio(v, p, z->vacio);
+    if (!z->casillas) n0_panel_sin_casillas(v, p);
+    for (int k = 0; k < z->n; k++) {
+        const n0_trozo_fila_t *f = &z->f[k];
+        const int16_t i = n0_fila_icono(v, p, f->icono, f->texto, f->dato[0] ? f->dato : NULL);
+        if (i >= 0) v->nodos[i].marca = f->marca;
+    }
+}
+
+static uint32_t gusto(n0_lanzador_t *l, n0_gusto_t cual, uint32_t si_no) {
+    const int v = l->sv && l->sv->gusto ? l->sv->gusto(&l->propio, cual, -1) : -1;
+    return v < 0 ? si_no : (uint32_t)v;
+}
 
 // La batería para enseñarla, en el tablero y en la cabecera de las apps. Si el
 // medidor no contesta no toca nada, y eso se pinta como una pila vacía con un
@@ -564,23 +579,15 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     }
     n0_tiempo(v, t, temp, cielo, icono);
 
-    // LOS RECORDATORIOS MÁS PRÓXIMOS, los que caben. El panel estuvo meses diciendo «sin
-    // datos todavía» con los recordatorios ya en el almacén: lo que faltaba
-    // era quien los leyera ordenados por hora.
-    static n0_proximo_t prox[N0_PROXIMOS];
-    static char cont_buf[32];
-    int pendientes = 0;
-    int n_prox = n0_almacen_proximos(h.ahora_s, prox, N0_PROXIMOS, &pendientes);
-    const char *contador = NULL;
-    if (pendientes > 0) {
-        snprintf(cont_buf, sizeof(cont_buf), "PENDIENTES: %d", pendientes);
-        contador = cont_buf;
+    // LOS TROZOS que se hayan elegido en Ajustes. De fábrica, los recordatorios.
+    static n0_trozo_fila_t filas[N0_TROZOS_INICIO][FILAS_INICIO];
+    static n0_trozo_t trozo[N0_TROZOS_INICIO];
+    uint8_t cuales[N0_TROZOS_APAGADO];
+    const int trozos = n0_trozos_leer(gusto(l, N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA), cuales);
+    for (int k = 0; k < trozos && k < N0_TROZOS_INICIO; k++) {
+        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas[k], FILAS_INICIO);
+        colgar_trozo(v, t, &trozo[k]);
     }
-    int16_t pan = n0_panel(v, t, "RECORDATORIOS", contador, NULL);
-    n0_panel_vacio(v, pan, pendientes > 0 ? "Nada esta semana" : "Nada pendiente");
-    for (int k = 0; k < n_prox; k++)
-        n0_fila(v, pan, prox[k].texto, prox[k].cuando[0] ? prox[k].cuando : NULL,
-                prox[k].vencido ? N0_MARCA_VENCIDO : N0_MARCA_NINGUNA);
 
     int n = inicio_n(l);
     if (n == 0) {
@@ -620,6 +627,31 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
 
 static n0_vista_t g_ultima;
 const n0_vista_t *n0_ultima_vista(void) { return &g_ultima; }
+
+bool n0_pintar_apagado(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m, const char *version,
+                       n0_trozo_fila_t *filas) {
+    uint8_t cuales[N0_TROZOS_APAGADO];
+    const int n = n0_trozos_leer(gusto(l, N0_GUSTO_APAGADO, 0), cuales);
+    if (n == 0 || !filas) return false;
+    static n0_tablero_hora_t h;
+    static n0_trozo_t trozo[N0_TROZOS_APAGADO];
+    static char pie[64];
+    memset(&h, 0, sizeof(h));
+    if (!l->sv->tablero_hora || l->sv->tablero_hora(&l->propio, &h) != N0_OK) memset(&h, 0, sizeof(h));
+    if (h.hora[0]) snprintf(pie, sizeof(pie), "%s · A LAS %s", version, h.hora);
+    else snprintf(pie, sizeof(pie), "%s", version);
+
+    n0_vista_t *v = &g_ultima;
+    n0_vista_init(v);
+    const int16_t t = n0_tablero(v, "nitr0S", "APAGADO", NULL, pie);
+    n0_reloj_vista(v, t, NULL, NULL, h.fecha[0] ? h.fecha : NULL);
+    for (int k = 0; k < n; k++) {
+        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas + k * N0_HOJA_FILAS, N0_HOJA_FILAS);
+        colgar_trozo(v, t, &trozo[k]);
+    }
+    n0_accion(v, n0_barra(v, t), N0_ACT_ATRAS, "Encender");
+    return n0_render_hoja(lz, v, m) == N0_VISTA_OK;
+}
 
 void n0_pintar(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m) {
     // Se pinta siempre sobre g_ultima para que n0_ultima_vista() devuelva lo

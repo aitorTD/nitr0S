@@ -138,6 +138,11 @@ n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t
 // las tiene, y repetir un lote no las duplica.
 n0_sinc_res_t n0_sinc_eventos(n0_sinc_t *s, const uint8_t *ops, size_t n, const n0_transporte_t *t);
 
+// Lo que el servidor guarda escrito por ESTE aparato, en orden, para cuando aquí se ha
+// perdido: ver n0_almacen_conciliar(). N0_SINC_RECHAZADO también si el servidor es de antes
+// de esto, o si no cabe.
+n0_sinc_res_t n0_sinc_mias(n0_sinc_t *s, uint8_t *dst, size_t cap, size_t *n, const n0_transporte_t *t);
+
 // --- El ciclo partido por el transporte --------------------------------------
 //
 // Para quien no pueda llamar a la red de forma síncrona, que es el caso del
