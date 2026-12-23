@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"strconv"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 )
@@ -64,7 +65,24 @@ var (
 //
 // No cuesta nada en número de viajes: el aparato repite ciclos mientras el
 // servidor le siga dando operaciones, y cada ciclo avanza la marca de agua.
+//
+// Desde el 23-12-2026 el aparato SÍ dice cuánto le cabe, en la petición (?tope=): ver
+// TopeDe. Esto es para el que no lo dice.
 const MaxOpsPorRespuesta = 2048
+
+// maxTope es lo más que se manda de una vez, lo pida quien lo pida.
+const maxTope = 64 << 10
+
+// TopeDe es cuántos bytes de operaciones se le mandan a quien dice que le caben `dice`.
+// No va firmado y no hace falta: con un tope que no es, lo peor es una respuesta cortada,
+// que el HMAC descubre.
+func TopeDe(dice string) int {
+	n, err := strconv.Atoi(dice)
+	if err != nil || n < MaxOpsPorRespuesta {
+		return MaxOpsPorRespuesta
+	}
+	return min(n, maxTope)
+}
 
 // Marshal serializa el sobre y firma el conjunto con el secreto del aparato.
 func Marshal(env Envelope, ops []opfmt.Op, secret []byte) ([]byte, error) {

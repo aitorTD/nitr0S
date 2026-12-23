@@ -97,6 +97,12 @@ bool ajustes_fijar_wifi_permitido(bool si);
 bool ajustes_servidor(char *url, size_t cap);
 bool ajustes_fijar_servidor(const char *url);
 
+// Por dónde se llega a la Pi desde su propia red: «ip:puerto», hasta tres con comas. Lo dice
+// ella. Fijar lo que ya había no escribe nada.
+#define AJUSTES_MAX_CASA 72
+bool ajustes_casa(char *dst, size_t cap);
+bool ajustes_fijar_casa(const char *donde);
+
 // La marca de agua de subida: hasta qué byte del registro se confirmó. Volver
 // a mandar lo ya mandado es inocuo —las operaciones llevan clave de
 // idempotencia (autor, lamport)— pero son bytes de radio, que es lo caro.

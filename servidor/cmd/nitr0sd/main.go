@@ -157,6 +157,7 @@ func run(o opciones) error {
 	mux := api.New(h, api.Config{
 		ServerID: o.serverID, DatasetID: o.datasetID, Schema: esquemaV1,
 		Version: version,
+		EnCasa:  func() string { return enCasa(o.tlsCert, o.listenTLS, esMia) },
 	}).Routes()
 	clima, aviso := tiempo.Nuevo(), cambios.Nuevo()
 	cons, err := consola.New(h, consola.Config{

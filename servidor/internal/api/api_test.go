@@ -52,6 +52,7 @@ func abrirEn(t *testing.T, path string) *fixture {
 		ServerID: serverID, DatasetID: datasetID,
 		Schema: merge.MapSchema{typeItem: merge.OwnerShared},
 		Now:    func() time.Time { return time.Unix(1764300000, 0) },
+		EnCasa: func() string { return "192.168.0.36:9443" },
 	})
 	srv := httptest.NewServer(h.Routes())
 	t.Cleanup(func() { srv.Close(); db.Close() })
@@ -483,5 +484,53 @@ func TestElAparatoRecuperaLoSuyo(t *testing.T) {
 	// Por dónde va de lo suyo no es por dónde va de lo del servidor.
 	if a, _ := f.db.PeerAcked(devID); a != 0 {
 		t.Errorf("acked %d", a)
+	}
+}
+
+// El que dice cuánto le cabe se lo lleva de una vez; el que no lo dice, en trozos de los de
+// siempre. Y por dónde se llega en casa solo se le cuenta a quien ha firmado.
+func TestElAparatoDiceCuantoLeCabe(t *testing.T) {
+	f := nuevo(t)
+	for i := uint64(1); i <= 120; i++ {
+		if _, err := f.db.PutOps([]opfmt.Op{op(serverID, opfmt.AuthorConsole, i, serverID, i, 1,
+			fmt.Sprintf("artículo número %d", i))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seq := uint64(0)
+	pide := func(ruta string, secret []byte) (int, int, *http.Response) {
+		seq++
+		resp := f.post(ruta, sobre(seq, 0), nil, secret)
+		b := leerTodo(t, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			return 0, len(b), resp
+		}
+		if resp.ContentLength != int64(len(b)) {
+			t.Errorf("%s: dice %d bytes y son %d", ruta, resp.ContentLength, len(b))
+		}
+		_, ops, err := wire.Unmarshal(b, [][]byte{secreto})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(ops), len(b), resp
+	}
+	pocas, n, _ := pide("/v1/sync/ops", secreto)
+	if pocas == 0 || pocas >= 120 || n > wire.MaxOpsPorRespuesta+79 {
+		t.Errorf("sin tope: %d operaciones en %d bytes", pocas, n)
+	}
+	if k, _, _ := pide("/v1/sync/ops?tope=7", secreto); k != pocas {
+		t.Errorf("un tope de risa da %d y no %d", k, pocas)
+	}
+	todas, _, resp := pide("/v1/sync/ops?tope=32689", secreto)
+	if todas != 120 {
+		t.Errorf("con sitio de sobra vienen %d de 120", todas)
+	}
+	if h := resp.Header.Get("X-nitr0S-En-Casa"); h != "192.168.0.36:9443" {
+		t.Errorf("en casa: %q", h)
+	}
+	_, _, resp = pide("/v1/sync/ops", []byte("otro secreto que no es el de este aparato"))
+	if resp.StatusCode != 401 || resp.Header.Get("X-nitr0S-En-Casa") != "" {
+		t.Errorf("a quien no ha firmado: %d, %q", resp.StatusCode, resp.Header.Get("X-nitr0S-En-Casa"))
 	}
 }

@@ -252,7 +252,24 @@ bool ajustes_fijar_wifi_permitido(bool si) {
 bool ajustes_servidor(char *url, size_t cap) { return leer_cadena("url", url, cap); }
 bool ajustes_fijar_servidor(const char *url) {
     if (!url || !*url) return false;
+    // Otro servidor: por dónde se llegaba al de antes ya no vale.
+    nvs_handle_t h;
+    if (con_nvs(true, &h)) {
+        nvs_erase_key(h, "casa");
+        nvs_commit(h);
+        nvs_close(h);
+    }
     return fijar_cadena("url", url);
+}
+
+bool ajustes_casa(char *dst, size_t cap) { return leer_cadena("casa", dst, cap); }
+bool ajustes_fijar_casa(const char *donde) {
+    // Solo números, puntos, dos puntos y comas: esto acaba en una URL.
+    if (!donde || !*donde || strlen(donde) >= AJUSTES_MAX_CASA || strspn(donde, "0123456789.:,") != strlen(donde))
+        return false;
+    char hay[AJUSTES_MAX_CASA];
+    if (ajustes_casa(hay, sizeof(hay)) && strcmp(hay, donde) == 0) return true;
+    return fijar_cadena("casa", donde);
 }
 
 static uint64_t leer_u64(const char *clave) {

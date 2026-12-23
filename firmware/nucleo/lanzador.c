@@ -310,8 +310,12 @@ static bool shell_se_la_queda(n0_lanzador_t *l, const n0_evento_t *ev, n0_err_t 
             // pero sin saltarse la segunda por ello: si no hay red, la
             // pantalla se calibra igual. Son dos arreglos independientes y
             // quien pulsa esto quiere los dos.
-            n0_err_t a = l->sv && l->sv->sync_forzar ? l->sv->sync_forzar(&l->propio) : N0_ERR_ESTADO;
+            //
+            // CALIBRAR SE PIDE PRIMERO, y es solo pedirlo: así, cuando la
+            // sincronización empieza, la plataforma ya sabe que puede hacer
+            // las dos cosas a la vez en lugar de una detrás de otra.
             n0_err_t b = l->sv && l->sv->pantalla_calibrar ? l->sv->pantalla_calibrar(&l->propio) : N0_ERR_ESTADO;
+            n0_err_t a = l->sv && l->sv->sync_forzar ? l->sv->sync_forzar(&l->propio) : N0_ERR_ESTADO;
             *e = a != N0_OK ? a : b;
             return true;
         }

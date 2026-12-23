@@ -18,6 +18,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
@@ -37,6 +38,8 @@ type Config struct {
 	Now       func() time.Time // inyectable para las pruebas
 	// Version es la del binario, estampada en el despliegue.
 	Version string
+	// EnCasa dice las direcciones de esta máquina en su red, «ip:puerto» con comas, o nada.
+	EnCasa func() string
 }
 
 type Server struct {
@@ -262,7 +265,7 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	// Un aparato que ha perdido su registro pide lo suyo, y acked_through es aquí por dónde
 	// va de eso. Es la misma ruta a propósito: en el Funnel cada ruta se abre a mano.
 	if r.URL.Query().Get("mias") == "1" {
-		s.devolver(w, env)
+		s.devolver(w, r, env)
 		return
 	}
 
@@ -333,7 +336,7 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	// se lo lleva en el ciclo siguiente, que es para lo que está la marca de
 	// agua: el aparato dirá hasta dónde recibió y OpsDeSalida seguirá por ahí.
 	out, metidas, err := wire.MarshalUpTo(resp, pendientes, secrets[0],
-		wire.MaxOpsPorRespuesta)
+		wire.TopeDe(r.URL.Query().Get("tope")))
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
 		return
@@ -342,11 +345,18 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 		log.Printf("al aparato %d le mando %d de %d operaciones; el resto, en el ciclo siguiente",
 			env.SenderID, metidas, len(pendientes))
 	}
+	// Por dónde se llega sin salir de casa. Solo se le dice a quien ha firmado.
+	if s.cfg.EnCasa != nil {
+		if d := s.cfg.EnCasa(); d != "" {
+			w.Header().Set("X-nitr0S-En-Casa", d)
+		}
+	}
 	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(out)))
 	_, _ = w.Write(out)
 }
 
-func (s *Server) devolver(w http.ResponseWriter, env wire.Envelope) {
+func (s *Server) devolver(w http.ResponseWriter, r *http.Request, env wire.Envelope) {
 	suyas, err := s.db.OpsDelAparato(env.SenderID, env.AckedThrough)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
@@ -359,12 +369,13 @@ func (s *Server) devolver(w http.ResponseWriter, env wire.Envelope) {
 	}
 	out, _, err := wire.MarshalUpTo(wire.Envelope{ProtoVersion: wire.ProtoVersion, DatasetID: s.cfg.DatasetID,
 		SenderID: s.cfg.ServerID, SenderKind: opfmt.AuthorConsole, EnvelopeSeq: env.EnvelopeSeq},
-		suyas, secrets[0], wire.MaxOpsPorRespuesta)
+		suyas, secrets[0], wire.TopeDe(r.URL.Query().Get("tope")))
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(out)))
 	_, _ = w.Write(out)
 }
 

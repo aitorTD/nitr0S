@@ -245,17 +245,35 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
 //
 // `reintentado` acota a UNO el reintento por contador perdido: ponerse al día
 // no puede convertirse en un bucle contra el servidor.
+#ifdef N0_SINC_DE_FUERA
+static uint8_t *pet, *resp;
+bool n0_sinc_memoria(void *(*pedir)(size_t)) {
+    if (!pet) pet = pedir(N0_SINC_BUF);
+    if (!resp) resp = pedir(N0_SINC_BUF);
+    return pet && resp;
+}
+#define HAY_SITIO (pet && resp)
+#else
 static uint8_t pet[N0_SINC_BUF];
 static uint8_t resp[N0_SINC_BUF];
+#define HAY_SITIO true
+#endif
+
+// Cuánto cabe en la respuesta, dicho en la propia petición: así lo atrasado viene en un
+// viaje y no de dos en dos kilobytes. Un servidor que no lo entienda manda lo de siempre.
+#define TOPE_(n) #n
+#define TOPE(n) TOPE_(n)
+_Static_assert(N0_SINC_TOPE + N0_SOBRE_CAB + N0_SHA256_LEN <= N0_SINC_BUF, "la respuesta no cabría");
 
 static n0_sinc_res_t ciclo_r(n0_sinc_t *s, n0_almacen_t *a,
                              const n0_transporte_t *t, bool reintentado) {
-    size_t n_pet = n0_sinc_preparar(s, a, pet, sizeof(pet));
+    if (!HAY_SITIO) return N0_SINC_SIN_RED;
+    size_t n_pet = n0_sinc_preparar(s, a, pet, N0_SINC_BUF);
     if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;
 
     size_t n_resp = 0;
     int http = 0;
-    if (t->post(t->ctx, "/v1/sync/ops", pet, n_pet, resp, sizeof(resp), &n_resp, &http) != 0) {
+    if (t->post(t->ctx, "/v1/sync/ops?tope=" TOPE(N0_SINC_TOPE), pet, n_pet, resp, N0_SINC_BUF, &n_resp, &http) != 0) {
         s->fallos_seguidos++;
         return N0_SINC_SIN_RED;
     }
@@ -273,6 +291,7 @@ n0_sinc_res_t n0_sinc_ciclo(n0_sinc_t *s, n0_almacen_t *a, const n0_transporte_t
 // Un sobre de ida y vuelta fuera del ciclo, con el mismo reintento si se perdió el contador.
 static n0_sinc_res_t mandar(n0_sinc_t *s, const char *ruta, const uint8_t *ops, size_t n,
                             uint64_t hasta, const n0_transporte_t *t, size_t *n_resp, bool reintentado) {
+    if (!HAY_SITIO) return N0_SINC_SIN_RED;
     n0_sobre_t sob;
     memset(&sob, 0, sizeof(sob));
     sob.proto = N0_PROTO_VERSION;
@@ -282,11 +301,11 @@ static n0_sinc_res_t mandar(n0_sinc_t *s, const char *ruta, const uint8_t *ops, 
     sob.sobre_seq = ++s->sobre_seq;
     sob.n_ops = contar(ops, n);
     sob.confirmado_hasta = hasta;
-    size_t n_pet = n0_sobre_empaquetar(pet, sizeof(pet), &sob, ops, n, s->secreto, s->n_secreto);
+    size_t n_pet = n0_sobre_empaquetar(pet, N0_SINC_BUF, &sob, ops, n, s->secreto, s->n_secreto);
     if (n_pet == 0) return N0_SINC_RESPUESTA_MALA;
     int http = 0;
     *n_resp = 0;
-    if (t->post(t->ctx, ruta, pet, n_pet, resp, sizeof(resp), n_resp, &http) != 0) return N0_SINC_SIN_RED;
+    if (t->post(t->ctx, ruta, pet, n_pet, resp, N0_SINC_BUF, n_resp, &http) != 0) return N0_SINC_SIN_RED;
     s->ultimo_http = http;
     if (http == 401) return N0_SINC_NO_AUTORIZADO;
     if (http == 409) {
@@ -312,7 +331,7 @@ n0_sinc_res_t n0_sinc_mias(n0_sinc_t *s, uint8_t *dst, size_t cap, size_t *n, co
     *n = 0;
     for (;;) {
         size_t n_resp = 0, n_ops = 0;
-        n0_sinc_res_t r = mandar(s, "/v1/sync/ops?mias=1", NULL, 0, hasta, t, &n_resp, false);
+        n0_sinc_res_t r = mandar(s, "/v1/sync/ops?mias=1&tope=" TOPE(N0_SINC_TOPE), NULL, 0, hasta, t, &n_resp, false);
         if (r != N0_SINC_OK) return r;
         n0_sobre_t sob;
         const uint8_t *ops = NULL;

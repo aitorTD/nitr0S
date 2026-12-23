@@ -24,12 +24,19 @@
 // casi exactamente estos dos.
 //
 // Bajarlos es seguro desde que n0_sinc_preparar trocea: un registro más grande
-// que el buffer se sube en varios ciclos en vez de no subirse. Cuando la PSRAM
-// de 8 MB esté encendida —hace falta saber si es octal— su sitio natural es
-// ahí y esto vuelve a dar igual.
+// que el buffer se sube en varios ciclos en vez de no subirse. En el aparato los
+// pone la plataforma en la PSRAM (N0_SINC_DE_FUERA) antes de la primera
+// sincronización.
 #ifndef N0_SINC_BUF
 #define N0_SINC_BUF (96 * 1024)
 #endif
+// Los bytes de operaciones que se le dejan mandar al servidor en una respuesta. Un número
+// a secas porque va escrito en la ruta.
+#ifndef N0_SINC_TOPE
+#define N0_SINC_TOPE 32000
+#endif
+// Solo con N0_SINC_DE_FUERA: de dónde salen.
+bool n0_sinc_memoria(void *(*pedir)(size_t));
 
 typedef struct {
     uint16_t proto;

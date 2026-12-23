@@ -30,6 +30,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "guardado.h"
 #include "panel.h"
@@ -355,14 +356,12 @@ static uint8_t *g_lienzo;
 // palabra, porque a 64 px no cabía ninguna. Costaba 64 puertas de 480, que son
 // unos 80 ms. El autor pidió el 20-12-2026 una caja de texto en el CENTRO que
 // ponga SINCRONIZANDO, y eso cambia el precio: la caja mide 240 px de ancho,
-// o sea la mitad de las puertas, unos 300 ms. Y se pagan DOS VECES por
-// sincronización, al poner el aviso y al quitarlo.
+// o sea la mitad de las puertas, unos 300 ms.
 //
-// Se paga a gusto. Un cuadrito en una esquina con tres puntos hay que saberse
-// lo que significa; «SINCRONIZANDO» en medio de la pantalla no hay que
-// aprendérselo. Seiscientos milisegundos sobre una sincronización que ya dura
-// dos segundos y medio no cambian nada, y el aviso es justo para los segundos
-// en los que el aparato no responde.
+// Un cuadrito en una esquina con tres puntos hay que saberse lo que significa;
+// «SINCRONIZANDO» en medio de la pantalla no hay que aprendérselo. Y desde el
+// 23-12-2026 no le cuesta nada a la sincronización: se pinta mientras la radio
+// arranca, y no se quita aparte, que lo de después ya repinta la pantalla.
 //
 // VA ALINEADO A BYTE en X a propósito: así guardar lo que había debajo y
 // devolverlo después es copiar bytes enteros, sin máscaras de bits. 120 y 240
@@ -394,42 +393,47 @@ static void aviso_pegar(uint8_t *lienzo, const uint8_t *origen) {
                origen + (size_t)f * (AVISO_ANCHO / 8), AVISO_ANCHO / 8);
 }
 
-static void aviso_sincronizando(bool encendido) {
-    if (!g_lienzo || !panel_listo() || !g_pintado_alguna_vez) return;
+// La caja, solo en el lienzo.
+static void aviso_dibujar(void) {
+    aviso_copiar(g_aviso_debajo, g_lienzo);
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_rect_t caja = {AVISO_X, AVISO_Y, AVISO_ANCHO, AVISO_ALTO};
+    // Caja negra con marco blanco por dentro. El marco no es adorno: sobre
+    // un tablero que ya tiene reglas y cajas punteadas, un rectángulo negro
+    // a secas se lee como parte del dibujo; con un filo blanco alrededor se
+    // lee como algo que se ha puesto encima.
+    n0_rect_lleno(&lz, caja, N0_TINTA);
+    n0_rect_borde(&lz, (n0_rect_t){(int16_t)(AVISO_X + 5), (int16_t)(AVISO_Y + 5),
+                                   AVISO_ANCHO - 10, AVISO_ALTO - 10}, N0_PAPEL);
+    const char *texto = "SINCRONIZANDO";
+    int16_t aw = n0_texto_ancho(&n0_fuente_cuerpo, texto);
+    int16_t tx = (int16_t)(AVISO_X + (AVISO_ANCHO - aw) / 2);
+    if (tx < AVISO_X + 10) tx = AVISO_X + 10;
+    int16_t ty = (int16_t)(AVISO_Y + (AVISO_ALTO - n0_fuente_cuerpo.alto_linea) / 2 +
+                           n0_fuente_cuerpo.ascenso);
+    n0_texto_pintar(&lz, &n0_fuente_cuerpo, tx, ty, texto, N0_PAPEL);
+    g_aviso_puesto = true;
+}
 
-    if (encendido) {
-        if (g_aviso_puesto) return;
-        aviso_copiar(g_aviso_debajo, g_lienzo);
-        n0_lienzo_t lz;
-        n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_rect_t caja = {AVISO_X, AVISO_Y, AVISO_ANCHO, AVISO_ALTO};
-        // Caja negra con marco blanco por dentro. El marco no es adorno: sobre
-        // un tablero que ya tiene reglas y cajas punteadas, un rectángulo negro
-        // a secas se lee como parte del dibujo; con un filo blanco alrededor se
-        // lee como algo que se ha puesto encima.
-        n0_rect_lleno(&lz, caja, N0_TINTA);
-        n0_rect_borde(&lz, (n0_rect_t){(int16_t)(AVISO_X + 5), (int16_t)(AVISO_Y + 5),
-                                       AVISO_ANCHO - 10, AVISO_ALTO - 10}, N0_PAPEL);
-        const char *texto = "SINCRONIZANDO";
-        int16_t aw = n0_texto_ancho(&n0_fuente_cuerpo, texto);
-        int16_t tx = (int16_t)(AVISO_X + (AVISO_ANCHO - aw) / 2);
-        if (tx < AVISO_X + 10) tx = AVISO_X + 10;
-        int16_t ty = (int16_t)(AVISO_Y + (AVISO_ALTO - n0_fuente_cuerpo.alto_linea) / 2 +
-                               n0_fuente_cuerpo.ascenso);
-        n0_texto_pintar(&lz, &n0_fuente_cuerpo, tx, ty, texto, N0_PAPEL);
-        g_aviso_puesto = true;
-    } else {
-        if (!g_aviso_puesto) return;
-        aviso_pegar(g_lienzo, g_aviso_debajo);
-        g_aviso_puesto = false;
-    }
-
+static void aviso_pintar(void) {
     int ms = 0;
     panel_err_t e = panel_pintar_parcial(g_lienzo, AVISO_X, AVISO_Y, AVISO_ANCHO,
                                          AVISO_ALTO, &ms);
     if (e != PANEL_OK)
         ESP_LOGW(ETQ, "el aviso de sincronización no se pudo pintar: %s",
                  panel_err_str(e));
+}
+
+static void aviso_sincronizando(bool encendido) {
+    if (!g_lienzo || !panel_listo() || !g_pintado_alguna_vez || encendido == g_aviso_puesto) return;
+    if (encendido) {
+        aviso_dibujar();
+    } else {
+        aviso_pegar(g_lienzo, g_aviso_debajo);
+        g_aviso_puesto = false;
+    }
+    aviso_pintar();
 }
 
 // Convertir un .epub tarda: hay que descomprimirlo entero, y eso pasa dentro
@@ -446,20 +450,86 @@ static void aviso_libro(int pct) {
     else if (pct >= 100) aviso_sincronizando(false);
 }
 
+// --- La pantalla a la vez que la red --------------------------------------------
+//
+// Pedido por el autor el 23-12-2026: «que mientras se sincroniza se calibre la pantalla,
+// no que se acabe de sincronizar y que luego se calibre». Un barrido es esperar al
+// cristal, y una sincronización es esperar a la red: las dos esperas caben juntas. El
+// aparato tiene dos núcleos; la radio y el bucle van en el 0, y esto en el otro.
+//
+// LA REGLA, que es lo que lo hace seguro sin un cerrojo por función: mientras hay un
+// trabajo en marcha, el lienzo y el panel SON SUYOS. Quien vaya a tocarlos espera antes
+// (fondo_esperar), y sincronizar_ahora() no sale nunca con uno pendiente. O sea que
+// fuera de una sincronización esto no existe.
+static SemaphoreHandle_t g_fondo_fin;
+static bool g_fondo_en_marcha;
+static void (*g_fondo_que)(void);
+
+static void fondo_tarea(void *nada) {
+    (void)nada;
+    g_fondo_que();
+    ESP_LOGD(ETQ, "pantalla en segundo plano: sobraron %u de pila", (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    xSemaphoreGive(g_fondo_fin);
+    vTaskDelete(NULL);
+}
+
+static void fondo_esperar(void) {
+    if (!g_fondo_en_marcha) return;
+    // Sin plazo: por dentro todo son esperas con el suyo (PANEL_ESPERA_MS).
+    xSemaphoreTake(g_fondo_fin, portMAX_DELAY);
+    g_fondo_en_marcha = false;
+}
+
+static void fondo_lanzar(void (*que)(void)) {
+    fondo_esperar();
+    if (!g_fondo_fin) g_fondo_fin = xSemaphoreCreateBinary();
+    g_fondo_que = que;
+    g_fondo_en_marcha = g_fondo_fin && xTaskCreatePinnedToCore(fondo_tarea, "pantalla", 6144, NULL, 1, NULL, 1) == pdPASS;
+    // Sin sitio para la tarea, como siempre: primero una cosa y luego la otra.
+    if (!g_fondo_en_marcha) que();
+}
+
+static bool calibrar_pedido = false;
+
+// Recién calibrado el cristal está en blanco, y lo siguiente tiene que ser un completo.
+static bool g_cristal_en_blanco;
+static bool g_calibrada;
+// La red ya ha acabado: lo que falte por pintar lo pinta quien viene detrás, y con lo nuevo.
+static volatile bool g_red_acabada;
+
+static void calibrar(void) {
+    const panel_err_t e = panel_calibrar(2);
+    if (e != PANEL_OK) ESP_LOGE(ETQ, "no se pudo calibrar: %s", panel_err_str(e));
+    g_cristal_en_blanco = true;
+    g_calibrada = true;
+}
+
+// Lo normal es que la red acabe antes. Si no —una versión nueva bajando— no se deja a nadie
+// delante de una hoja en blanco: vuelve lo que había, con el cartel encima.
+static void fondo_calibrar(void) {
+    calibrar();
+    if (!g_red_acabada && g_aviso_puesto && panel_pintar(g_lienzo) == PANEL_OK) g_cristal_en_blanco = false;
+}
+
 // EL ICONO DEL WIFI, mientras la radio está dentro de una red. Es una ventana de 32
 // columnas: unos cuarenta milisegundos de barrido, y no toca el resto.
 static bool g_icono_puesto;
-static void icono_radio(bool encendida) {
-    n0_rect_t r;
-    if (encendida == g_icono_puesto) return;
-    if (!g_lienzo || !panel_listo() || !g_pintado_alguna_vez || !n0_radio_sitio(&r)) return;
-    n0_lienzo_t lz;
-    n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_radio_pintar(&lz, r, encendida);
+static n0_rect_t g_icono_sitio;
+static void icono_pintar(void) {
     int ms = 0;
+    const n0_rect_t r = g_icono_sitio;
     if (panel_pintar_parcial(g_lienzo, r.x, r.y, r.w, r.h, &ms) != PANEL_OK)
         ESP_LOGW(ETQ, "el icono del wifi no se pudo pintar");
+}
+static void icono_radio(bool encendida) {
+    if (encendida == g_icono_puesto) return;
+    if (!g_lienzo || !panel_listo() || !g_pintado_alguna_vez || !n0_radio_sitio(&g_icono_sitio)) return;
+    fondo_esperar();
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_radio_pintar(&lz, g_icono_sitio, encendida);
     g_icono_puesto = encendida;
+    fondo_lanzar(icono_pintar);
 }
 
 // Cuándo toca sin que nadie lo pida. En la RTC: tiene que acordarse dormido.
@@ -490,12 +560,24 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
     }
     int cer = n0_cerrojo_pedir(&S.arb, "sinc", 20000);
     bool ok = false;
-    if (motivo == SINC_A_MANO) aviso_sincronizando(true);
+    const int64_t t0 = esp_timer_get_time();
+    g_red_acabada = false;
+    // El cristal, a lo suyo mientras la radio arranca.
+    if (motivo == SINC_A_MANO && g_lienzo && panel_listo()) {
+        const bool calibra = calibrar_pedido;
+        if (g_pintado_alguna_vez && !g_aviso_puesto) aviso_dibujar();
+        calibrar_pedido = false;
+        if (calibra) fondo_lanzar(fondo_calibrar);
+        else if (g_aviso_puesto) fondo_lanzar(aviso_pintar);
+    }
     // Si no lo ha pedido nadie, una tecla manda más: se deja y se la atiende.
     bool (*prisa)(void) = motivo == SINC_A_MANO ? NULL : botones_en_cola;
     red_cortar_si(prisa);
+    int64_t t_red = 0, t_ops = 0;
     if (red_encender()) {
-        icono_radio(true);
+        t_red = esp_timer_get_time();
+        // Con un cartel o una portada que ya lo dice, el icono sobra.
+        if (motivo == SINC_SOLA) icono_radio(true);
         // CICLOS HASTA QUE NO QUEDE NADA, no uno y a casa.
         //
         // El servidor tope lo que manda en cada respuesta —ver
@@ -518,6 +600,7 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         } while (r == N0_SINC_OK && S.sinc.ultimas_ops > 0 && vueltas < VUELTAS_MAX &&
                  !(prisa && prisa()));
         ok = (r == N0_SINC_OK);
+        t_ops = esp_timer_get_time();
         ESP_LOGI(ETQ, "sincronización: %s (HTTP %d), %d entidades, %d viaje(s)",
                  n0_sinc_str(r), S.sinc.ultimo_http, S.al->fus.n, vueltas);
         if (ok && vueltas >= VUELTAS_MAX && S.sinc.ultimas_ops > 0)
@@ -585,10 +668,23 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
             actualiza_bajar(botones_en_cola);
         }
     }
+    const bool por_casa = red_por_casa();
     red_apagar();
     red_cortar_si(NULL);
+    g_red_acabada = true;
+    // En qué se ha ido el tiempo. Es la línea que hay que mirar antes de volver a
+    // acelerar nada.
+    const int64_t t_fin = esp_timer_get_time();
+    if (t_red)
+        ESP_LOGI(ETQ, "tiempos: entrar en la red %d ms, operaciones %d ms (%s), lo demás %d ms; en total %d ms",
+                 (int)((t_red - t0) / 1000), (int)((t_ops - t_red) / 1000), por_casa ? "por casa" : "por fuera",
+                 (int)((t_fin - t_ops) / 1000), (int)((t_fin - t0) / 1000));
     icono_radio(false);
-    aviso_sincronizando(false);
+    // El cartel no se quita aquí: quien lo pidió repinta la pantalla entera al volver, y
+    // pintar() ya sabe que está puesto.
+    fondo_esperar();
+    if (esp_timer_get_time() - t_fin > 50 * 1000)
+        ESP_LOGI(ETQ, "y %d ms más de pantalla", (int)((esp_timer_get_time() - t_fin) / 1000));
     n0_cerrojo_soltar(&S.arb, cer);
     // «No estoy en casa» no es un fallo, y dejarlo a medias por una tecla tampoco.
     const n0_intento_t como = ok ? N0_INTENTO_BIEN
@@ -600,6 +696,7 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
 
 static bool sincronizar_ahora(motivo_t motivo) {
     const n0_intento_t como = ciclo_de_sincronizacion(motivo);
+    fondo_esperar();  // la portada, si no se ha llegado ni a encender la radio
     n0_agenda_hecho(&g_agenda, reloj_ahora_s(), como);
     return como == N0_INTENTO_BIEN;
 }
@@ -899,8 +996,6 @@ static cambio_t que_cambio(const uint8_t *bits, int16_t *x, int16_t *w) {
 // árbol de vista; aquí solo vive para poder decirlo en el registro una vez y no
 // en cada pintado.
 static bool g_escribiendo = false;
-
-static bool calibrar_pedido = false;
 
 // La app solo PIDE calibrar; no calibra. Calibrar tarda seis segundos y el
 // lanzador le pone un plazo a los manejadores de evento: hacerlo aquí dentro
@@ -1258,6 +1353,7 @@ static void reservar_lienzo(void) {
 }
 
 static void pintar(pinta_t modo) {
+    fondo_esperar();  // por si acaso: ver la regla allí
     g_pintados++;
     // Si la reserva del arranque falló se intenta igual: es peor no pintar. Y
     // se intenta por el mismo camino, PSRAM primero: con un malloc() a secas
@@ -1333,6 +1429,11 @@ static void pintar(pinta_t modo) {
         // De blanco a negro con un rápido se queda debajo el tema de antes.
         if (g_tema_nuevo) modo = PINTA_LIMPIEZA;
         g_tema_nuevo = false;
+        if (g_calibrada) rapidos = 0;
+        g_calibrada = false;
+        // Con el cristal en blanco, un rápido compararía contra algo que ya no está.
+        if (g_cristal_en_blanco) modo = PINTA_COMPLETA;
+        g_cristal_en_blanco = false;
         if (cam == CAMBIO_NADA &&
             (modo == PINTA_RAPIDA || modo == PINTA_DESPERTAR || modo == PINTA_RELOJ)) {
             // Nada cambió: no se barre. Un barrido que no cambia nada es
@@ -1534,6 +1635,39 @@ static RTC_DATA_ATTR int32_t g_sel_inicio;
 static RTC_DATA_ATTR uint32_t g_sel_firma;
 #define SEL_FIRMA 0x53454C30u  // «SEL0»
 
+// La portada que hay en el lienzo, al cristal.
+static bool g_portada_sembrada, g_portada_bien;
+static void portada_al_cristal(void) {
+    g_portada_bien = false;
+    panel_err_t e = g_portada_sembrada ? panel_pintar_rapido(g_lienzo) : panel_pintar(g_lienzo);
+    if (g_portada_sembrada && e != PANEL_OK) e = panel_pintar(g_lienzo);
+    if (e != PANEL_OK) {
+        ESP_LOGE(ETQ, "no pude pintar la portada: %s", panel_err_str(e));
+        return;
+    }
+    // Un completo deja el plano viejo del controlador al día, así que a partir
+    // de aquí el refresco rápido ya vale. Importa al encender: el tablero que
+    // viene detrás se pinta en 607 ms y no en 1339.
+    g_pintado_alguna_vez = true;
+
+    // Y LA FIRMA, QUE FALTABA, Y COSTÓ UN «SE QUEDA EN ENCENDIENDO».
+    //
+    // Esta función pinta en el panel SIN pasar por pintar(), así que no tocaba
+    // g_col. Y g_col vive en memoria RTC: sobrevive al apagón. O sea que al
+    // encender, el primer pintado comparaba el tablero contra la firma del
+    // tablero DE ANTES de apagarse, decía «no ha cambiado nada» y no pintaba.
+    // El cristal se quedaba enseñando «ENCENDIENDO» hasta que pulsabas algo,
+    // que es justo como llegó el informe.
+    //
+    // Se apunta lo que se acaba de pintar, que es la verdad: así el pintado
+    // siguiente ve que el cristal enseña una portada, no un tablero, y lo
+    // cambia entero. No se invalida y ya está porque la firma no es una
+    // bandera: es una descripción de lo que hay en el cristal.
+    firmas_col(g_lienzo, g_col);
+    g_col_firma = FIRMA_COL;
+    g_portada_bien = true;
+}
+
 // La portada con un rótulo abajo. Se pinta en DOS momentos y por eso es una
 // función: al apagar, diciendo cómo se vuelve a encender, y al encender con el
 // botón, diciendo que ya se puede soltar.
@@ -1544,7 +1678,9 @@ static RTC_DATA_ATTR uint32_t g_sel_firma;
 // `antes`, si no es nulo, es el rótulo de la portada que debería seguir puesta en
 // el cristal. Si la firma confirma que es así, se le dice al controlador y la
 // nueva entra con un refresco rápido: medio segundo en vez de 1339 ms.
-static bool pintar_portada(const char *rotulo, const char *antes) {
+//
+// `a_la_vez`: no espera al cristal. Solo justo antes de sincronizar, que es quien espera.
+static bool pintar_portada(const char *rotulo, const char *antes, bool a_la_vez) {
     if (!g_lienzo) reservar_lienzo();
     if (!g_lienzo) return false;
     n0_lienzo_t lz;
@@ -1569,35 +1705,14 @@ static bool pintar_portada(const char *rotulo, const char *antes) {
         consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         return false;
     }
-    panel_err_t e = sembrada ? panel_pintar_rapido(g_lienzo) : panel_pintar(g_lienzo);
-    if (sembrada && e != PANEL_OK) e = panel_pintar(g_lienzo);
-    if (e != PANEL_OK) {
-        ESP_LOGE(ETQ, "no pude pintar la portada: %s", panel_err_str(e));
-        return false;
+    g_portada_sembrada = sembrada;
+    if (a_la_vez) {
+        fondo_lanzar(portada_al_cristal);
+        return true;
     }
-    // Un completo deja el plano viejo del controlador al día, así que a partir
-    // de aquí el refresco rápido ya vale. Importa al encender: el tablero que
-    // viene detrás se pinta en 607 ms y no en 1339.
-    g_pintado_alguna_vez = true;
-
-    // Y LA FIRMA, QUE FALTABA, Y COSTÓ UN «SE QUEDA EN ENCENDIENDO».
-    //
-    // Esta función pinta en el panel SIN pasar por pintar(), así que no tocaba
-    // g_col. Y g_col vive en memoria RTC: sobrevive al apagón. O sea que al
-    // encender, el primer pintado comparaba el tablero contra la firma del
-    // tablero DE ANTES de apagarse, decía «no ha cambiado nada» y no pintaba.
-    // El cristal se quedaba enseñando «ENCENDIENDO» hasta que pulsabas algo,
-    // que es justo como llegó el informe.
-    //
-    // Se apunta lo que se acaba de pintar, que es la verdad: así el pintado
-    // siguiente ve que el cristal enseña una portada, no un tablero, y lo
-    // cambia entero. No se invalida y ya está porque la firma no es una
-    // bandera: es una descripción de lo que hay en el cristal.
-    firmas_col(g_lienzo, g_col);
-    g_col_firma = FIRMA_COL;
-    return true;
+    portada_al_cristal();
+    return g_portada_bien;
 }
-
 // Las apps cerradas y todo escrito: de aquí se va a apagar o a cambiar de versión.
 static void recoger(void) {
     actualiza_sana();
@@ -1638,7 +1753,7 @@ static void apagar_de_verdad(void) {
     // dice lo que más falta hace saber: que está apagado.
     //
     // Quien coge el relevo es el arranque, en 1·0·1, que pinta «ENCENDIENDO».
-    if (!pintar_portada("APAGADO", NULL))
+    if (!pintar_portada("APAGADO", NULL, false))
         ESP_LOGW(ETQ, "la pantalla de apagado no llegó al cristal: apago igual");
 
     // La tarjeta, desmontada. Una FAT a medio escribir es una FAT rota, y la
@@ -1669,7 +1784,7 @@ static void cambiar_de_version(bool anterior) {
         return;
     }
     recoger();
-    pintar_portada("ACTUALIZANDO", NULL);
+    pintar_portada("ACTUALIZANDO", NULL, false);
     tarjeta_desmontar();
     red_apagar();
     panel_dormir();
@@ -1897,7 +2012,7 @@ void app_main(void) {
         panel_abierto = (pe0 == PANEL_OK);
         if (!panel_abierto)
             ESP_LOGW(ETQ, "sin panel al encender (%s)", panel_err_str(pe0));
-        else if (!pintar_portada("ENCENDIENDO", "APAGADO"))
+        else if (!pintar_portada("ENCENDIENDO", "APAGADO", false))
             ESP_LOGW(ETQ, "no se pudo avisar de que estaba encendiendo");
     }
 
@@ -2196,6 +2311,7 @@ void app_main(void) {
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);
     n0_apps_arenas(pedir_psram);
+    if (!n0_sinc_memoria(pedir_psram)) ESP_LOGE(ETQ, "sin sitio para sincronizar");
     int cargadas = n0_registrar_apps(&S.lanz);
     ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
     n0_compartidos_al_dia(&S.lanz);
@@ -2229,8 +2345,8 @@ void app_main(void) {
     if (causa == N0_DESPERTAR_ARRANQUE) {
         n0_agenda_carga(&g_agenda, gpio_get_level(PATA_CARGA) != 0);
         if (S.hay_red && ajustes_wifi_permitido() && !n0_pomo_contando(n0_pomo(), reloj_ahora_s())) {
-            pintar_portada("SINCRONIZANDO", vengo_de_apagado ? "ENCENDIENDO" : NULL);
             const int64_t t0 = esp_timer_get_time();
+            pintar_portada("SINCRONIZANDO", vengo_de_apagado ? "ENCENDIENDO" : NULL, true);
             bool ok = sincronizar_ahora(SINC_AL_ENCENDER);
             ESP_LOGI(ETQ, "sincronizar al encender: %s en %d ms", ok ? "sí" : "no",
                      (int)((esp_timer_get_time() - t0) / 1000));
@@ -2533,9 +2649,9 @@ void app_main(void) {
         if (esp_timer_get_time() > 30 * 1000 * 1000 && panel_listo()) actualiza_sana();
 
         if (calibrar_pedido) {
+            // Sin red que esperar: por la fila de Ajustes, o con el wifi apagado.
             calibrar_pedido = false;
-            panel_err_t ec = panel_calibrar(2);
-            if (ec != PANEL_OK) ESP_LOGE(ETQ, "no se pudo calibrar: %s", panel_err_str(ec));
+            calibrar();
             // Calibrar deja el cristal BLANCO y el plano viejo blanco, así que
             // lo de después tiene que ser un completo: el rápido compararía
             // contra un plano que ya no describe lo que hay.

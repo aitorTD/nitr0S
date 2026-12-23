@@ -281,6 +281,42 @@ red, no la de que haya que pulsar dos botones.
 
 ---
 
+### 5.6. En qué se iba el tiempo, 23-12-2026
+
+Una sincronización corriente tardaba entre 9,5 y 12,7 segundos (medido en los registros del aparato),
+y casi nada de eso era sincronizar:
+
+| | antes |
+|---|---|
+| mirar el aire entero para encontrar la red de siempre | 2,5 s |
+| entrar y recibir dirección | 1,2–1,4 s |
+| la primera petición: salir a internet y volver a casa | 5,7–6 s |
+| cada petición más, con su saludo TLS entero | 2,8–3 s |
+| calibrar, detrás de todo lo anterior | 5,5–6 s |
+
+Lo que se cambió, por lo que ahorra:
+
+* **En casa, por casa.** La Pi ya escuchaba en su red con el certificado de la CA de casa (`:9443`).
+  Ahora lo dice ella: cada respuesta de `/v1/sync/ops` a un aparato autenticado lleva
+  `X-nitr0S-En-Casa: ip:puerto[,…]`, con las direcciones privadas de su certificado que esa máquina
+  tiene en ese momento. El aparato lo guarda y, si al entrar en una red esa dirección es de la suya
+  y contesta en 600 ms, va directo. Se exige la CA de casa clavada: otro cacharro con el mismo
+  número en otra red no puede enseñar ese certificado, y entonces se va por fuera. La URL de
+  internet sigue siendo la configurada y la que vale en todas partes.
+* **Una conexión para toda la visita**, y la sesión TLS guardada para la siguiente. Si el servidor
+  la ha cerrado, se abre otra y se repite una vez; repetir un sobre es inocuo (409 y contador).
+* **A la última red sin mirar quién hay.** Se recuerdan nombre, canal y punto de acceso, no la clave.
+  Si en 1,5 s no contesta, se olvida y se mira el aire como antes.
+* **Más operaciones por viaje.** `?tope=32000` en la petición dice cuánto cabe; el servidor da entre
+  2 KB, que es lo de siempre y lo que recibe quien no diga nada, y 64 KB.
+* **La radio sin siestas** entre baliza y baliza, y **sin preguntar por la red si la dirección que
+  acaba de dar el router está libre**, que eran uno o dos segundos.
+* **La pantalla, a la vez.** El barrido y la red son dos esperas que no se estorban: calibrar y
+  pintar el cartel van en el otro núcleo mientras la radio trabaja (`fondo_lanzar`, en `nitr0s.c`).
+
+El registro del aparato acaba cada sincronización con una línea `tiempos:` que dice cuánto se ha ido
+en cada parte y si fue por casa o por fuera. Es lo que hay que mirar antes de tocar nada más.
+
 ## 6. Entidades de v1 y su propiedad
 
 `owner` se declara en el esquema, no en el código.

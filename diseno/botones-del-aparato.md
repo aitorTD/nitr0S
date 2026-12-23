@@ -168,13 +168,13 @@ Una combinación de fábrica:
 
 * **Las dos del canto a la vez ponen el aparato a punto**
   (`N0_ACT_PONER_A_PUNTO`): sincroniza —enciende la radio, sube lo que haya,
-  baja lo que haya y la apaga— y después calibra la pantalla.
+  baja lo que haya y la apaga— y, mientras tanto, calibra la pantalla.
 
   Son las dos cosas que uno hace cuando algo «se ve raro» o «está
   desactualizado», y hasta el 17-12-2026 vivían en sitios distintos: una en una
-  combinación y la otra enterrada en Ajustes. Calibrar va al final a propósito:
-  deja el cristal blanco y obliga a un pintado entero, así que lo que haya
-  traído la sincronización ya está dentro cuando se repinta.
+  combinación y la otra enterrada en Ajustes. Desde el 23-12-2026 van a la vez:
+  calibrar deja el cristal blanco y obliga a un pintado entero, y ese pintado
+  espera a las dos, así que lo que haya traído la sincronización ya está dentro.
 
   **Dónde vive la combinación ha ido y venido.** Empezó en las dos del canto;
   el 17-12-2026 se movió a las del pulgar, porque son las del salto de página

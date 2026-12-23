@@ -168,6 +168,17 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # es lento de por sí. Que la PSRAM contesta lo sigue comprobando el arranque.
 CONFIG_SPIRAM_MEMTEST=n
 
+# --- Sincronizar antes ---------------------------------------------------------
+#
+# Al recibir una dirección, lwIP pregunta por la red si ya la tiene otro: entre uno y dos
+# segundos, y la acaba de dar el router, que es quien lleva la cuenta.
+CONFIG_LWIP_DHCP_DOES_NOT_CHECK_OFFERED_IP=y
+# La sesión TLS se guarda mientras el aparato no se apague, y la siguiente vez el saludo
+# es el corto: sin volver a comprobar la cadena de certificados, que es CPU.
+CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS=y
+# Las tablas de las curvas ya calculadas, en la flash. Un saludo son varias cuentas de esas.
+CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM=y
+
 # LA HORA POR RED, SIN ESPERA AL AZAR. Por omisión lwIP espera entre 0 y 5 s antes
 # de preguntar, para que mil aparatos no pregunten a la vez. Aquí se le dan 4 s
 # en total (reloj.c), así que una de cada pocas veces «no contestaba» sin haber

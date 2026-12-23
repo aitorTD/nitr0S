@@ -52,6 +52,9 @@ uint32_t red_ms_total(void);
 
 bool red_conectada(void);
 
+// ¿Se está hablando con la Pi directamente, dentro de la red de casa?
+bool red_por_casa(void);
+
 // El transporte para n0_sinc_ciclo(). La URL base sale de los ajustes (NVS).
 const n0_transporte_t *red_transporte(void);
 

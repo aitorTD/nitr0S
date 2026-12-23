@@ -166,14 +166,13 @@ idf_component_register(
 # con -Werror desde el primer día y no se le van a bajar aquí.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)
 
-# Los dos buffers del ciclo de sincronización. Por defecto son de 96 KB cada
-# uno, que en el escritorio sobra y aquí NO CABE: con ese tamaño el enlazador
-# se pasaba de la RAM del S3 en 198 432 bytes, casi exactamente estos dos.
+# Los dos buffers del ciclo de sincronización, en la PSRAM. En la interna no
+# caben: estuvieron en 4 KB, y con eso lo atrasado venía en trozos de dos, a un
+# viaje a la Pi por trozo.
 #
-# Bajarlos solo es seguro porque n0_sinc_preparar trocea: un registro más
-# grande que el buffer se sube en varios ciclos. Antes de eso, bajarlos habría
-# dejado el aparato sin sincronizar en silencio pasado cierto tamaño.
-target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_SINC_BUF=4096)
+# El tamaño nunca es un tope de lo que se puede sincronizar: n0_sinc_preparar
+# trocea, y un registro más grande que el buffer se sube en varios ciclos.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_SINC_DE_FUERA N0_SINC_BUF=32768)
 
 # Las arenas de Libros y Noticias, en la PSRAM. Ver apps/registro.c.
 target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_ARENAS_DE_FUERA)

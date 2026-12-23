@@ -49,7 +49,8 @@ static bool leer(FILE *f, long i, uint8_t *dst) {
 }
 
 // Lo que cabe en un sobre. Uno solo para escribir y para subir, que no coinciden.
-#define POR_LOTE ((N0_SINC_BUF - N0_SOBRE_CAB - N0_SHA256_LEN) / REG)
+// En la RAM interna, así que no crece con el búfer de sinc.c.
+#define POR_LOTE ((4096 - N0_SOBRE_CAB - N0_SHA256_LEN) / REG)
 static uint8_t g_lote[POR_LOTE * REG];
 _Static_assert(POR_LOTE >= COLA, "la cola entera tiene que caber en el lote");
 
