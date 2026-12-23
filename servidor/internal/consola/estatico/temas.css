@@ -27,6 +27,11 @@
   :is([data-piel=papel], [data-piel=clasico], [data-piel=cupertino], [data-piel=win95], [data-piel=hoguera]) .lado nav p {
     position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 }
+/* Los de columna ancha, en una ventana estrecha: cuatro cifras van de dos en dos, que de tres en
+   tres dejan un hueco. */
+@media (min-width: 901px) and (max-width: 1060px) {
+  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+}
 
 /* === Nitro: un cartel ============================================================= */
 :root[data-piel=nitro] {
@@ -160,7 +165,7 @@
   [data-piel=limpio] {
     .lado { padding: 40px 0 28px 40px; }
     .lado .logo { font-size: clamp(64px, 5.6vw, 80px); padding: 0 0 44px; }
-    .busca { width: 170px; margin-bottom: 14px; }
+    .lado .busca { width: 170px; margin-bottom: 14px; }
     .lado nav p { margin: 18px 0 3px; }
     .lado nav a { padding: 4px 0; gap: 9px; font-size: 15px; }
     .lado .n { margin-left: 6px; }
@@ -260,7 +265,7 @@
     body { position: relative; }
     .arriba { display: block; position: absolute; left: 40px; top: 26px; padding: 0; border: 0; background: none; font-size: 14px; }
     .arriba .logo { display: none; }
-    .busca { position: absolute; left: 40px; top: 58px; width: min(230px, 21vw); margin: 0; }
+    .lado .busca { position: absolute; left: 40px; top: 58px; width: min(230px, 21vw); margin: 0; }
     .lado .logo { align-self: center; padding: 24px 0 18px; font-size: clamp(104px, 11vw, 168px); }
     .mandos { position: absolute; right: 40px; top: 62px; margin: 0; width: min(230px, 21vw); }
     .lado .version { position: absolute; right: 40px; top: 26px; margin: 0; font-size: 14px; }
@@ -493,10 +498,10 @@
     .arriba .logo { font-size: 50px; }
     .arriba .sinc { margin-right: 218px; font-size: 14px; }
     .lado .logo { display: none; }
-    .busca { position: absolute; z-index: 3; top: 14px; left: 50%; width: min(320px, 30vw); margin-left: calc(min(320px, 30vw) / -2); }
-    .busca .ico { color: #fff; }
-    .busca input { min-height: 38px; border-radius: 19px; background: #ffffff2b; color: #fff; }
-    .busca ::placeholder { color: #fff; }
+    .lado .busca { position: absolute; z-index: 3; top: 14px; left: 50%; width: min(320px, 30vw); margin-left: calc(min(320px, 30vw) / -2); }
+    .lado .busca .ico { color: #fff; }
+    .lado .busca input { min-height: 38px; border-radius: 19px; background: #ffffff2b; color: #fff; }
+    .lado .busca ::placeholder { color: #fff; }
     .mandos { position: absolute; z-index: 3; top: 14px; right: 30px; width: 200px; margin: 0; }
     .mandos button { min-height: 38px; background: #ffffff2b; color: #fff; }
     .mandos button:hover { background: #ffffff45; }
@@ -516,7 +521,7 @@
   }
 }
 @media (min-width: 901px) and (max-width: 1190px) {
-  [data-piel=cupertino] .busca { left: 206px; margin: 0; width: calc(100vw - 660px); }
+  [data-piel=cupertino] .lado .busca { left: 206px; margin: 0; width: calc(100vw - 660px); }
   /* Sin sitio para los nombres, salen al pasar por encima. */
   [data-piel=cupertino] .lado nav a { font-size: 0; }
   [data-piel=cupertino] .lado nav a .n { font-size: 11px; }
@@ -640,8 +645,8 @@
     .arriba .logo:active { box-shadow: var(--hondo); }
     .arriba .sinc { color: #000; padding: 8px 12px; box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; }
     .lado .version { position: fixed; z-index: 22; right: 6px; bottom: 7px; margin: 0; padding: 8px 10px; color: #000; line-height: 17px; }
-    .busca { position: fixed; z-index: 22; left: 138px; bottom: 6px; width: 230px; margin: 0; }
-    .busca input { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+    .lado .busca { position: fixed; z-index: 22; left: 138px; bottom: 6px; width: 230px; margin: 0; }
+    .lado .busca input { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
     .mandos { position: fixed; z-index: 22; left: 376px; bottom: 6px; width: 92px; margin: 0; }
     .mandos button { min-height: 34px; padding: 4px; }
     main { padding: 24px 28px 82px 12px; }
@@ -731,7 +736,7 @@
   [data-piel=hoguera] {
     .lado { padding: 26px 0 18px 24px; background: none; overflow-x: hidden; }
     .lado .logo { font-size: 80px; padding: 0 0 24px; }
-    .busca { width: 248px; }
+    .lado .busca { width: 248px; }
     /* La órbita: el centro queda fuera de la ventana. Cada página está donde le toca, y lo
        elegido arde. Si la ventana es baja, la órbita se aplasta. */
     .lado nav { flex: none; position: relative; height: calc(var(--paso) * 15); margin: 10px 0; }

@@ -347,6 +347,11 @@ body.entrar main { flex: 0 1 auto; max-width: 760px; margin: auto; padding: 24px
 .portada { text-align: center; margin: 0 0 44px; font-size: 1em; font-weight: 400; }
 .portada .logo { font-size: clamp(88px, 27vw, 228px); }
 
+/* Entre el teléfono, que pone las tablas en vertical, y una ventana ancha: que encojan. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  th, td { padding-left: 7px; padding-right: 7px; }
+  th.num { white-space: normal; vertical-align: bottom; }
+}
 @media (min-width: 901px) and (max-width: 1080px) {
   :root { --lado: 200px; }
   main { padding-left: 22px; padding-right: 22px; }
