@@ -45,8 +45,14 @@ static int16_t fila_localizador(const n0_ctx_t *c) {
 }
 static int16_t filas_estado(const n0_ctx_t *c) {
     return (int16_t)(FILA_INFO_N + 2 + (hay_wifi(c) ? 1 : 0) + (hay_teclas(c) ? 1 : 0) +
-                     (fila_localizador(c) >= 0 ? 1 : 0));
+                     (fila_localizador(c) >= 0 ? 1 : 0) + (c->sv->fw_estado ? 1 : 0));
 }
+static int16_t fila_version(const n0_ctx_t *c) {
+    return c->sv->fw_estado ? (int16_t)(filas_estado(c) - 1) : (int16_t)-1;
+}
+
+// --- La pantalla de la versión ---
+enum { FW_ESTA = 0, FW_NUEVA, FW_ANTERIOR };
 
 // --- La pantalla del wifi ----------------------------------------------------
 //
@@ -93,6 +99,14 @@ typedef struct {
     char bnivel[8], bdice[24], bgasto[16], bdura[24], btension[16];
     char bpuntos[2 * N0_NIVELES + 1];
     char bdia[N0_NIVELES / 12 + 2][12];
+
+    // --- la pantalla de la versión ---
+    bool fw;
+    n0_fw_t fws;
+    int16_t fwsel, fwseguro;  // la fila que ya se ha elegido una vez, o -1
+    bool fwespera;            // pedido: lo siguiente es un reinicio, o que no se pudo
+    char fwnota[96];
+    char fwder[40];
 
     bool editando;
     n0_teclas_t borrador;
@@ -206,6 +220,7 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     // enciende la radio: preguntar por el ajuste es leer la NVS.
     e->red_elegida = -1;
     if (hay_wifi(c)) releer_wifi(c, e);
+    if (c->sv->fw_estado) c->sv->fw_estado(c, &e->fws);
     return N0_OK;
 }
 
@@ -646,6 +661,100 @@ static n0_err_t wifi_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     }
 }
 
+// --- La versión --------------------------------------------------------------
+
+static int16_t fw_filas(const estado_t *e) { return e->fws.anterior[0] ? 3 : 2; }
+
+static bool fw_se_puede(const estado_t *e, int16_t fila) {
+    return (fila == FW_NUEVA && e->fws.estado == N0_FW_LISTA) ||
+           (fila == FW_ANTERIOR && e->fws.anterior[0]);
+}
+
+static n0_err_t fw_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    if (e->fwespera) return N0_OK;
+    const int16_t n = fw_filas(e), paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
+    const int16_t seguro = e->fwseguro;
+    e->fwseguro = -1;
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE:
+            e->fwsel = (int16_t)((e->fwsel + paso) % n);
+            return N0_OK;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR:
+            e->fwsel = (int16_t)((e->fwsel - paso % n + n) % n);
+            return N0_OK;
+        case N0_ACT_ATRAS:
+            // Con la pregunta puesta, atrás es que no.
+            if (seguro < 0) e->fw = false;
+            return N0_OK;
+        case N0_ACT_ELEGIR:
+            break;
+        default:
+            return N0_OK;
+    }
+    if (!fw_se_puede(e, e->fwsel) || !c->sv->fw_poner) return N0_OK;
+    if (seguro != e->fwsel) {
+        c->sv->fw_estado(c, &e->fws);  // la corriente, la de ahora
+        if (fw_se_puede(e, e->fwsel)) e->fwseguro = e->fwsel;
+        return N0_OK;
+    }
+    if (!e->fws.corriente) return N0_OK;
+    const bool ant = e->fwsel == FW_ANTERIOR;
+    const n0_err_t r = c->sv->fw_poner(c, ant);
+    if (r != N0_OK) return r;
+    e->fwespera = true;
+    snprintf(e->fwnota, sizeof(e->fwnota), "Preparando la %s", ant ? e->fws.anterior : e->fws.nueva);
+    return N0_OK;
+}
+
+// Si llega aquí es que no se ha reiniciado: no se pudo.
+static n0_err_t al_cambiar_datos(n0_ctx_t *c, uint32_t ds) {
+    (void)ds;
+    estado_t *e = (estado_t *)c->estado;
+    if (!c->sv->fw_estado) return N0_OK;
+    c->sv->fw_estado(c, &e->fws);
+    if (e->fwsel >= fw_filas(e)) e->fwsel = FW_ESTA;
+    if (e->fwespera) {
+        e->fwespera = false;
+        snprintf(e->fwnota, sizeof(e->fwnota), "no se pudo poner");
+    }
+    return N0_OK;
+}
+
+static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    (void)c;
+    const n0_fw_t *f = &e->fws;
+    int16_t p = n0_pantalla(v, "Versión");
+    if (e->fwespera) {
+        n0_ocupado(v, p, e->fwnota, 0, 0);
+        n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Espera");
+        return N0_OK;
+    }
+    int16_t l = n0_lista(v, p, e->fwsel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "nitr0S");
+    n0_fila(v, l, "La que llevas", f->esta, N0_MARCA_NINGUNA);
+    const char *pregunta = f->corriente ? "¿seguro? OK otra vez" : "enchúfalo o cárgalo al 30 %";
+    const char *der = "no hay";
+    if (f->estado == N0_FW_LISTA) der = f->nueva;
+    else if (f->estado == N0_FW_BAJANDO) {
+        snprintf(e->fwder, sizeof(e->fwder), "bajada al %d %%", f->bajado);
+        der = e->fwder;
+    } else if (f->estado == N0_FW_NO_FUE) der = "no arrancaba: se ha quitado";
+    if (e->fwnota[0]) der = e->fwnota;
+    n0_fila(v, l, f->estado == N0_FW_LISTA ? "Ponerse la nueva" : "Nueva",
+            e->fwseguro == FW_NUEVA ? pregunta : der, N0_MARCA_NINGUNA);
+    if (f->anterior[0])
+        n0_fila(v, l, "Volver a la anterior", e->fwseguro == FW_ANTERIOR ? pregunta : f->anterior,
+                N0_MARCA_NINGUNA);
+    int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    if (fw_se_puede(e, e->fwsel)) n0_accion(v, b, N0_ACT_ELEGIR, "Ponerla");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
 // Atrás es de esta app mientras haya algo abierto que la necesite: el teclado
 // de la contraseña, donde atrás borra una letra y mantener atrás conecta, y el
 // editor de teclas, donde atrás GUARDA el borrador. Antes las dos cosas
@@ -655,7 +764,7 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     const estado_t *e = (const estado_t *)c->estado;
     if (!e) return false;
     // En Wifi, la corta vuelve a Ajustes; la larga sigue saliendo del todo.
-    if ((e->wifi || e->bat) && a == N0_ACT_ATRAS) return true;
+    if ((e->wifi || e->bat || e->fw) && a == N0_ACT_ATRAS) return true;
     return e->escribiendo || e->editando;
 }
 
@@ -674,6 +783,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     // pidió, y tiene que llegar hasta allí para que se recoja el resultado.
     if (e->wifi) return wifi_evento(c, e, ev);
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
+    if (e->fw) return fw_evento(c, e, ev);
     if (e->bat) {
         if (ev->accion == N0_ACT_ATRAS) e->bat = false;
         return N0_OK;
@@ -769,6 +879,14 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             }
             if (e->sel == fila_localizador(c)) {
                 c->sv->localizador(c, !c->sv->localizador(c, -1));
+                return N0_OK;
+            }
+            if (e->sel == fila_version(c)) {
+                e->fw = true;
+                e->fwseguro = -1;
+                e->fwnota[0] = 0;
+                c->sv->fw_estado(c, &e->fws);
+                e->fwsel = e->fws.estado == N0_FW_LISTA ? FW_NUEVA : FW_ESTA;
                 return N0_OK;
             }
             if (e->sel == fila_teclas(c)) {
@@ -953,6 +1071,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->wifi) return pintar_wifi(c, v, e);
     if (e->editando) return pintar_editor(c, v, e);
     if (e->bat) return pintar_bateria(c, v, e);
+    if (e->fw) return pintar_version(c, v, e);
 
     int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);
@@ -973,6 +1092,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_fila(v, l, "Teclas y combinaciones", NULL, N0_MARCA_NINGUNA);
     if (fila_localizador(c) >= 0)
         n0_fila(v, l, "Localizador", c->sv->localizador(c, -1) ? "Sí" : "No", N0_MARCA_NINGUNA);
+    if (fila_version(c) >= 0)
+        n0_fila(v, l, "Versión", e->fws.estado == N0_FW_LISTA ? "hay una nueva" : e->fws.esta,
+                N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
@@ -1003,7 +1125,7 @@ const n0_app_t n0_app_estado = {
     .al_arrancar = arrancar,
     .al_evento = evento,
     .al_volver = NULL,
-    .al_cambiar_datos = NULL,
+    .al_cambiar_datos = al_cambiar_datos,
     .al_parar = NULL,
     .pintar = pintar,
     .retiene_atras = retiene_atras,

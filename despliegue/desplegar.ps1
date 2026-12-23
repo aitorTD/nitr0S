@@ -72,14 +72,15 @@ $Html   = Join-Path $Raiz 'firmware\wasm\aparato.html'
 $Wasm   = Join-Path $Raiz 'firmware\wasm\aparato.wasm'
 $Alta   = Join-Path $Raiz 'despliegue\nitr0s-alta'
 $Copia  = Join-Path $Raiz 'despliegue\nitr0s-copia'
-scp $Salida $Unidad $Inst $Alta $Copia $Html $Wasm "${Destino}:~/"
+$Firm   = Join-Path $Raiz 'despliegue\nitr0s-firmware'
+scp $Salida $Unidad $Inst $Alta $Copia $Firm $Html $Wasm "${Destino}:~/"
 if ($LASTEXITCODE -ne 0) { throw "la copia falló" }
 
 Write-Host "== instalando ==" -ForegroundColor Cyan
 # dos2unix sobre la marcha: si Git te ha dejado finales CRLF en instalar.sh,
 # la Pi no lo ejecuta y el error que da no se parece en nada a la causa.
 $nombreBin = Split-Path -Leaf $Salida
-ssh -t $Destino "sed -i 's/\r$//' ~/instalar.sh ~/nitr0s-alta ~/nitr0s-copia && chmod +x ~/instalar.sh && sudo ~/instalar.sh ~/$nombreBin"
+ssh -t $Destino "sed -i 's/\r$//' ~/instalar.sh ~/nitr0s-alta ~/nitr0s-copia ~/nitr0s-firmware && chmod +x ~/instalar.sh && sudo ~/instalar.sh ~/$nombreBin"
 if ($LASTEXITCODE -ne 0) { throw "la instalación falló" }
 
 Write-Host ""

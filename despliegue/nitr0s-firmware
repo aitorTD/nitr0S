@@ -1,0 +1,14 @@
+#!/bin/sh
+# nitr0s-firmware — publica el nitr0s.bin que llega por la entrada, para que el aparato se
+# lo baje sin cable. Lo llama `herramientas/aparato.sh publicar`.
+#
+# Existe por lo mismo que nitr0s-alta: se abre UN COMANDO, no la base. No acepta
+# argumentos, y lo que llega lo comprueba `nitr0sd -firmware`.
+set -eu
+
+if [ "$#" -ne 0 ]; then
+    echo "uso: nitr0s-firmware < nitr0s.bin" >&2
+    exit 2
+fi
+
+exec /usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -firmware -

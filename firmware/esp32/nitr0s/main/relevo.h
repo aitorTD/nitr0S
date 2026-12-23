@@ -44,7 +44,10 @@ uint32_t relevo_fecha(void);  // la de la que corre
 bool relevo_escribir(relevo_sitio_t s, uint32_t off, const void *datos, size_t n);
 bool relevo_leer(relevo_sitio_t s, uint32_t off, void *datos, size_t n);
 
-// ¿Hay ahí un nitr0S entero, con todas sus sumas bien?
+// Qué dice que es lo que hay ahí, sin comprobar que esté entero.
+bool relevo_leer_version(relevo_sitio_t s, relevo_imagen_t *out);
+
+// ¿Hay ahí un nitr0S entero, con todas sus sumas bien? Tarda del orden de un segundo.
 bool relevo_mirar(relevo_sitio_t s, relevo_imagen_t *out);
 
 // Guarda la que corre en RELEVO_ANTERIOR.

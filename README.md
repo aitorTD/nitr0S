@@ -95,6 +95,14 @@ Y hay **tres clases de sincronización, no una**: contenido que se reemplaza ent
 
 ---
 
+## Una versión nueva, sin cable
+
+`herramientas/aparato.sh publicar usuario@pi` compila el firmware y lo deja en la Pi. El aparato se lo baja solo —al enchufarlo, por la mañana o sincronizando a mano— y avisa en *Ajustes > Versión*, donde se pone o se vuelve a la anterior. Nunca se pone sola.
+
+El anuncio llega dentro de la sincronización firmada y lleva el hash de la imagen; lo que no coincida se tira. El firmware de fábrica no se toca: las tres copias de nitr0S (la puesta, la que espera y la anterior) viven en la otra ranura. Si la nueva se reinicia tres veces sin aguantar en pie, al cuarto arranque vuelve la de antes.
+
+---
+
 ## Los escritores de fuera
 
 Un asistente externo —en este caso, el que el autor ya usa desde el reloj— puede escribir por HTTP con un token. No es un parche: tiene su **propio identificador de autor**, así que lo que escriba se sabrá suyo dentro de un año, y la consola tiene una pantalla de auditoría que enseña qué ha escrito y qué fue de ello.
@@ -183,7 +191,7 @@ Dicho en claro, porque un README que solo enseña lo que funciona es un folleto:
 
 - **Unos días de uso seguido.** La estimación de batería, la sincronización de las siete y las respuestas de los tests están probadas con pruebas automáticas, todavía no en la vida diaria.
 - **Una de las nueve apps**: Horario. Se abre y lo dice.
-- **Actualizarlo sin cable.** Hoy el firmware se graba por USB.
+- **Actualizarlo sin cable, en la vida real.** Está hecho y ensayado en un emulador, con cortes de corriente a mitad. En el aparato de verdad todavía no se ha hecho ninguna. Si se va la luz en los segundos que dura la copia final, arranca el firmware de fábrica y hace falta el cable.
 - **El localizador es un prototipo.** Emite un aviso Bluetooth estando apagado, pero todavía no hay nada que recoja las posiciones.
 - **Parte de las capturas del móvil y de la consola son antiguas**, de antes del diseño actual.
 

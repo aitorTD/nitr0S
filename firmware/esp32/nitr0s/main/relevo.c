@@ -77,11 +77,7 @@ bool relevo_leer(relevo_sitio_t s, uint32_t off, void *datos, size_t n) {
            esp_flash_read(esp_flash_default_chip, datos, b + (uint32_t)s * RELEVO_HUECO + off, n) == ESP_OK;
 }
 
-static bool mirar_en(uint32_t dir, relevo_imagen_t *out) {
-    // La comprobación entera de ESP-IDF, la misma que hace el gestor de arranque.
-    const esp_partition_pos_t pos = {.offset = dir, .size = RELEVO_HUECO};
-    esp_image_metadata_t m;
-    if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &m) != ESP_OK) return false;
+static bool descripcion(uint32_t dir, relevo_imagen_t *out) {
     static struct {
         esp_app_desc_t app;
         relevo_marca_t marca;
@@ -90,11 +86,26 @@ static bool mirar_en(uint32_t dir, relevo_imagen_t *out) {
     if (d.app.magic_word != ESP_APP_DESC_MAGIC_WORD || d.marca.firma != RELEVO_FIRMA ||
         strncmp(d.app.project_name, esp_app_get_description()->project_name, sizeof(d.app.project_name)) != 0)
         return false;
-    out->n = m.image_len;
+    out->n = 0;
     out->fecha = d.marca.fecha;
     memcpy(out->version, d.app.version, sizeof(out->version));
     out->version[sizeof(out->version) - 1] = 0;
     return true;
+}
+
+static bool mirar_en(uint32_t dir, relevo_imagen_t *out) {
+    // La comprobación entera de ESP-IDF, la misma que hace el gestor de arranque.
+    const esp_partition_pos_t pos = {.offset = dir, .size = RELEVO_HUECO};
+    esp_image_metadata_t m;
+    if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &m) != ESP_OK) return false;
+    if (!descripcion(dir, out)) return false;
+    out->n = m.image_len;
+    return true;
+}
+
+bool relevo_leer_version(relevo_sitio_t s, relevo_imagen_t *out) {
+    const uint32_t b = base();
+    return b && cabe(s, 0, 0) && descripcion(b + (uint32_t)s * RELEVO_HUECO, out);
 }
 
 bool relevo_mirar(relevo_sitio_t s, relevo_imagen_t *out) {

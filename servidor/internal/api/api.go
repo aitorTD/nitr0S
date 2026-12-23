@@ -11,6 +11,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -163,7 +164,9 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request) {
 	// El contenido es inmutable: su nombre ES su resumen, así que puede
 	// guardarse para siempre sin preguntar.
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	_, _ = w.Write(datos)
+	// ServeContent y no Write, por los trozos: el firmware son megas y el aparato, si se
+	// corta, sigue por donde iba.
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(datos))
 }
 
 // --- Autenticación del aparato ----------------------------------------------

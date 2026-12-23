@@ -99,6 +99,8 @@ static n0_servicios_t componer(void) {
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.bateria_horas = ALMACEN_FALSO.bateria_horas;
     sv.localizador = ALMACEN_FALSO.localizador;
+    sv.fw_estado = ALMACEN_FALSO.fw_estado;
+    sv.fw_poner = ALMACEN_FALSO.fw_poner;
     sv.bateria_historia = ALMACEN_FALSO.bateria_historia;
     sv.diag = ALMACEN_FALSO.diag;
     sv.sync_forzar = ALMACEN_FALSO.sync_forzar;
@@ -382,6 +384,11 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34c-wifi-olvidar"},
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34d-wifi-olvidada"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "34e-wifi-vuelve-a-ajustes"},
+        // La versión: es la última fila, dos más abajo.
+        {NULL, N0_ACT_DERECHA, 2, 0, 0, "34f-estado-fila-version"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34g-version"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34h-version-seguro"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34i-version-preparando"},
         {NULL, 0, 0, 1, 0, "35-inicio"},
         {"libros", 0, 0, 0, 0, "36-libros-estanteria"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "37-libros-baja"},

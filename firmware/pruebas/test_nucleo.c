@@ -11,6 +11,7 @@
 #include "../nucleo/arbitro.h"
 #include "../nucleo/repasos.h"
 #include "../nucleo/sinc.h"
+#include "../nucleo/novedad.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
 #include "../apps/completar.h"
@@ -4161,6 +4162,144 @@ static void test_olvidar_una_red(void) {
     n0_almacen_activar(NULL);
 }
 
+static void test_novedad(void) {
+    n0_novedad_t n = {0};
+    n0_firmware_t f = {.fecha_s = 200, .tamano = 1000};
+    bool g;
+    memset(f.hash, 'a', 64);
+    COMPRUEBA(n0_nov_estado(&n, NULL, 100) == N0_FW_AL_DIA && !n0_nov_toca_bajar(&n, NULL, 100), "sin anuncio");
+    COMPRUEBA(!n0_nov_toca_bajar(&n, &f, 200) && n0_nov_estado(&n, &f, 200) == N0_FW_AL_DIA, "ofrece la misma");
+    COMPRUEBA(!n0_nov_toca_bajar(&n, &f, 201), "ofrece una más vieja");
+    COMPRUEBA(n0_nov_toca_bajar(&n, &f, 100) && n0_nov_estado(&n, &f, 100) == N0_FW_BAJANDO, "no baja la nueva");
+    n.bajado = N0_NOV_BLOQUE;
+    COMPRUEBA(n0_nov_toca_bajar(&n, &f, 100) && n.bajado == N0_NOV_BLOQUE, "no sigue por donde iba");
+    n.entera = true;
+    COMPRUEBA(!n0_nov_toca_bajar(&n, &f, 100) && n0_nov_estado(&n, &f, 100) == N0_FW_LISTA, "no la da por lista");
+    n0_firmware_t f2 = f;
+    f2.hash[0] = 'b';
+    f2.fecha_s = 300;
+    COMPRUEBA(n0_nov_toca_bajar(&n, &f2, 100) && n.bajado == 0 && !n.entera, "mezcla dos versiones");
+
+    // La que se cuelga siempre: tres arranques y al cuarto, fuera.
+    n = (n0_novedad_t){.entera = true};
+    memcpy(n.hash, f.hash, sizeof(n.hash));
+    n0_nov_a_prueba(&n, 200);
+    for (int i = 0; i < N0_NOV_ARRANQUES; i++)
+        COMPRUEBA(!n0_nov_arranca(&n, 200, &g) && g, "se rinde al arranque %d", i + 1);
+    COMPRUEBA(n0_nov_arranca(&n, 200, &g) && g, "no se rinde nunca");
+    COMPRUEBA(!n0_nov_arranca(&n, 100, &g) && !g, "sigue contando en la anterior");
+    COMPRUEBA(n0_nov_estado(&n, &f, 100) == N0_FW_NO_FUE && !n0_nov_toca_bajar(&n, &f, 100), "la vuelve a ofrecer");
+    COMPRUEBA(n0_nov_toca_bajar(&n, &f2, 100), "por una mala no baja las demás");
+    // La que funciona se queda, y luego puede reiniciarse lo que quiera.
+    n0_nov_a_prueba(&n, 300);
+    n0_nov_arranca(&n, 300, &g);
+    COMPRUEBA(n0_nov_sana(&n) && !n0_nov_sana(&n), "no se la da por buena una vez");
+    for (int i = 0; i < 9; i++) COMPRUEBA(!n0_nov_arranca(&n, 300, &g) && !g, "sigue a prueba");
+    // Puesta otra por el cable a mitad de la prueba.
+    n0_nov_a_prueba(&n, 300);
+    COMPRUEBA(!n0_nov_arranca(&n, 400, &g) && g && n.prueba == 0, "culpa a la del cable");
+}
+
+static void mete_campo_firmware(n0_almacen_t *a, uint64_t lam, uint16_t campo, const void *val, uint16_t k) {
+    static uint8_t buf[512];
+    static n0_op_t op;
+    memset(&op, 0, sizeof(op));
+    op.schema = N0_OP_SCHEMA;
+    op.kind = N0_OP_FIJAR;
+    op.autor = 0xC0;
+    op.autor_tipo = N0_AUTOR_CONSOLA;
+    op.lamport = op.version_campo = lam;
+    op.tipo_entidad = 60;
+    op.entidad = (n0_entidad_t){0xC0, 1};
+    op.campo = campo;
+    op.n_valor = k;
+    memcpy(op.valor, val, k);
+    size_t n = n0_op_codificar(buf, sizeof(buf), &op);
+    n0_almacen_recibir(a, buf, n);
+}
+
+static void test_anuncio_de_firmware(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t a;
+    n0_firmware_t f;
+    char h[65];
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, val, sizeof(val));
+    n0_almacen_activar(&a);
+    COMPRUEBA(!n0_almacen_firmware(&f), "hay firmware sin anuncio");
+    memset(h, 'c', 64);
+    mete_campo_firmware(&a, 1, 2, "1.0.0+abc", 9);
+    mete_campo_firmware(&a, 2, 3, "\0\0\0\0\x65\x53\xf1\0", 8);
+    mete_campo_firmware(&a, 3, 4, "\0\x18\x17\x60", 4);
+    COMPRUEBA(!n0_almacen_firmware(&f), "sin el hash no hay qué bajar");
+    h[5] = '/';
+    mete_campo_firmware(&a, 4, 1, h, 64);
+    COMPRUEBA(!n0_almacen_firmware(&f), "un hash que no lo es va a parar a una ruta");
+    h[5] = 'c';
+    mete_campo_firmware(&a, 5, 1, h, 64);
+    COMPRUEBA(n0_almacen_firmware(&f) && !strcmp(f.hash, h) && !strcmp(f.version, "1.0.0+abc") &&
+              f.fecha_s == 0x6553f100 && f.tamano == 0x181760, "no se lee lo anunciado");
+    n0_almacen_activar(NULL);
+}
+
+// --- Ajustes > Versión ---
+static n0_fw_t g_fw;
+static int fw_nueva, fw_anterior;
+static n0_err_t fw_estado_p(n0_ctx_t *c, n0_fw_t *o) { (void)c; *o = g_fw; return N0_OK; }
+static n0_err_t fw_poner_p(n0_ctx_t *c, bool ant) {
+    (void)c;
+    if (ant) fw_anterior++; else fw_nueva++;
+    return N0_OK;
+}
+
+static void test_pantalla_de_version(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    g_fw = (n0_fw_t){.estado = N0_FW_LISTA, .esta = "1.0", .nueva = "1.1", .anterior = "0.9"};
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+    n0_cerrar(&l);
+    sv.fw_estado = fw_estado_p;
+    sv.fw_poner = fw_poner_p;
+    n0_abrir(&l, "estado", true);
+    wf_accion(&l, N0_ACT_IZQUIERDA, 1);  // la última
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "La que llevas") != NULL, "no abre la pantalla");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(fw_nueva == 0, "la pone sin preguntar");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(fw_nueva == 0, "la pone sin corriente");
+    g_fw.corriente = true;
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(fw_nueva == 0, "atrás no quita la pregunta");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(fw_nueva == 1 && fw_anterior == 0, "la pide %d veces", fw_nueva);
+    pintar_la_de_arriba(&l);
+    n0_evento_t ev = {N0_EV_DATOS_CAMBIADOS, 0, 0, 0};
+    n0_evento(&l, &ev);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *nf = fila_con_texto(n0_ultima_vista(), "Ponerse la nueva");
+    COMPRUEBA(nf && nf->b && !strcmp(nf->b, "no se pudo poner"), "no dice que no se pudo");
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    for (int i = 0; i < 2; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(fw_anterior == 1 && fw_nueva == 1, "no vuelve a la anterior");
+    n0_evento(&l, &ev);
+    // Sin nada nuevo no hay nada que elegir.
+    g_fw = (n0_fw_t){.estado = N0_FW_AL_DIA, .corriente = true, .esta = "1.0"};
+    n0_evento(&l, &ev);
+    for (int i = 0; i < 3; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    for (int i = 0; i < 3; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(fw_anterior == 1 && fw_nueva == 1, "pone algo que no hay");
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    COMPRUEBA(n0_activa(&l) >= 0, "atrás cierra Ajustes entero");
+    n0_almacen_activar(NULL);
+}
+
 // LO QUE SE TECLEA EN LA COMPRA SE GUARDA, y esta prueba existe porque el
 // autor dijo el 20-12-2026 que no: *«cuando añado un ítem desde el aparato no
 // se guarda, mantengo pulsado para guardar y vuelve a la pantalla de inicio»*.
@@ -4795,6 +4934,9 @@ int main(void) {
     test_teclado_se_mueve_y_da_la_vuelta();
     test_teclado_escribe_tildes_y_mayuscula_inicial();
     test_olvidar_una_red();
+    test_novedad();
+    test_anuncio_de_firmware();
+    test_pantalla_de_version();
     test_lo_tecleado_se_guarda();
     test_lo_marcado_se_va_a_completados_tras_su_margen();
     test_sin_plazo_lo_marcado_se_va_en_el_acto();

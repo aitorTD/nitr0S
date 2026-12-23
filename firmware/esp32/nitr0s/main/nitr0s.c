@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "actualiza.h"
 #include "ajustes.h"
 #include "botones.h"
 #include "consolapantalla.h"
@@ -518,6 +519,12 @@ static bool ciclo_de_sincronizacion(motivo_t motivo) {
         // lo que ya está en la cache no se vuelve a pedir.
         if (ok && !(prisa && prisa())) contenido_bajar_pendientes();
         if (ok && !(prisa && prisa())) repasos_subir(&S.sinc, red_transporte(), prisa);
+        // Una versión nueva son un par de megas. Al encender no, que hay alguien esperando;
+        // y pedida a mano, una tecla también la deja para luego.
+        if (ok && motivo != SINC_AL_ENCENDER && !botones_en_cola()) {
+            red_cortar_si(botones_en_cola);
+            actualiza_bajar(botones_en_cola);
+        }
     }
     red_apagar();
     red_cortar_si(NULL);
@@ -1504,9 +1511,10 @@ static bool pintar_portada(const char *rotulo, const char *antes) {
     return true;
 }
 
-static void apagar_de_verdad(void) {
+// Las apps cerradas y todo escrito: de aquí se va a apagar o a cambiar de versión.
+static void recoger(void) {
+    actualiza_sana();
     repasos_vaciar();
-    ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
     // Apagar SÍ olvida dónde estabas. Encender es empezar, y quien enciende
     // espera la primera aplicación, no la que dejó ayer a medias.
     g_sel_firma = 0;
@@ -1522,6 +1530,11 @@ static void apagar_de_verdad(void) {
     }
     guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n);
     libroteca_guardar();  // aquí, que más abajo se desmonta la tarjeta
+}
+
+static void apagar_de_verdad(void) {
+    ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
+    recoger();
 
     // AQUÍ PONE «APAGADO», Y SON DOS PALABRAS Y NO UNA INSTRUCCIÓN.
     //
@@ -1551,6 +1564,29 @@ static void apagar_de_verdad(void) {
     red_apagar();
     panel_dormir();
     sueno_apagar();  // no vuelve
+}
+
+// Cambiar de versión lo hace el bucle: son unos veinte segundos.
+static bool version_pedida, version_anterior;
+static n0_err_t sv_fw_poner(n0_ctx_t *c, bool anterior) {
+    if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
+    version_pedida = true;
+    version_anterior = anterior;
+    return N0_OK;
+}
+
+// Vuelve solo si no se ha podido, y sin haber cerrado nada.
+static void cambiar_de_version(bool anterior) {
+    if (!actualiza_preparar(anterior)) {
+        ESP_LOGE(ETQ, "no se ha podido cambiar de versión");
+        return;
+    }
+    recoger();
+    pintar_portada("ACTUALIZANDO", NULL);
+    tarjeta_desmontar();
+    red_apagar();
+    panel_dormir();
+    actualiza_poner(anterior);  // no vuelve
 }
 
 // El servicio que ve el núcleo. Apagar lo pide una ACCIÓN, y la acción puede
@@ -1747,6 +1783,7 @@ void app_main(void) {
     // mientras arranca espera en la cola y entra en el primer pintado. El mapa va
     // delante porque la acción se decide al pulsar, no al recoger.
     bool hay_ajustes = ajustes_init();
+    actualiza_arranca();
     decir_localizador();
     if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
     {
@@ -2016,6 +2053,8 @@ void app_main(void) {
     S.sv.bateria = sv_bateria;
     S.sv.bateria_horas = sv_bateria_horas;
     S.sv.localizador = sv_localizador;
+    S.sv.fw_estado = actualiza_estado;
+    S.sv.fw_poner = sv_fw_poner;
     S.sv.bateria_historia = sv_bateria_historia;
     S.sv.diag = sv_diag;
     S.sv.reloj_estado = reloj_servicio_estado;
@@ -2385,6 +2424,14 @@ void app_main(void) {
             pintar(PINTA_RAPIDA);
         }
 
+        if (version_pedida) {
+            version_pedida = false;
+            cambiar_de_version(version_anterior);
+            avisar_de_datos();
+        }
+        // Medio minuto dando vueltas y con la pantalla en marcha: esta versión vale.
+        if (esp_timer_get_time() > 30 * 1000 * 1000 && panel_listo()) actualiza_sana();
+
         if (calibrar_pedido) {
             calibrar_pedido = false;
             panel_err_t ec = panel_calibrar(2);
@@ -2531,6 +2578,7 @@ void app_main(void) {
         // partir de aquí lo que mida el hueco es él, y cuanto más fresca sea el
         // ancla menos hueco tiene que medir.
         reloj_anclar();
+        if (panel_listo()) actualiza_sana();
 
         panel_dormir();
         sueno_ejecutar(&S.arb, d, faltan_s());

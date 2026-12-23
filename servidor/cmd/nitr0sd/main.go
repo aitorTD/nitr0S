@@ -15,6 +15,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -29,6 +30,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/api"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/consola"
+	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/parte"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
@@ -45,6 +47,7 @@ var esquemaV1 = merge.MapSchema{
 	20: merge.OwnerServer, // banco de preguntas
 	30: merge.OwnerDevice, // ajustes del aparato
 	40: merge.OwnerServer, // parte del tiempo: lo baja la Pi, el aparato no opina
+	60: merge.OwnerServer, // qué nitr0S hay para ponerse: solo se publica desde la Pi
 	50: merge.OwnerShared, // noticias: la edición la pone la Pi y las leídas el aparato, cada uno su campo
 }
 
@@ -64,6 +67,7 @@ func main() {
 		serverURL = flag.String("provision-url", "", "nombre del servidor que va en provision.json")
 		status    = flag.Bool("status", false, "solo informar del estado y salir")
 		copia     = flag.String("copia", "", "deja en este fichero una copia de la base, sin secretos, y sale")
+		firm      = flag.String("firmware", "", "publica este nitr0s.bin para el aparato («-»: la entrada estándar) y sale")
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
 		deviceID  = flag.Uint64("device-id", 1, "aparato cuyos estados de entrega muestra la consola")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
@@ -77,7 +81,7 @@ func main() {
 	o := opciones{
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
-		statusOnly: *status, copia: *copia, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
+		statusOnly: *status, copia: *copia, firmware: *firm, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
 		webDir:    *webDir,
 		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
@@ -88,10 +92,10 @@ func main() {
 }
 
 type opciones struct {
-	dbPath, listen, outDir, serverURL, copia, addUser, webDir string
-	listenTLS, tlsCert, tlsKey                                string
-	serverID, datasetID, provisionDev, deviceID               uint64
-	statusOnly, secureCookie                                  bool
+	dbPath, listen, outDir, serverURL, copia, firmware, addUser, webDir string
+	listenTLS, tlsCert, tlsKey                                          string
+	serverID, datasetID, provisionDev, deviceID                         uint64
+	statusOnly, secureCookie                                            bool
 }
 
 func run(o opciones) error {
@@ -111,6 +115,9 @@ func run(o opciones) error {
 
 	if o.copia != "" {
 		return h.Copia(o.copia)
+	}
+	if o.firmware != "" {
+		return publicarFirmware(h, o.serverID, o.firmware)
 	}
 	if o.addUser != "" {
 		return crearUsuario(h, o.addUser)
@@ -256,6 +263,29 @@ func run(o opciones) error {
 		}
 		return srv.Shutdown(cctx)
 	}
+}
+
+func publicarFirmware(h *store.DB, serverID uint64, ruta string) error {
+	var f io.Reader = os.Stdin
+	if ruta != "-" {
+		d, err := os.Open(ruta)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		f = d
+	}
+	b, err := io.ReadAll(io.LimitReader(f, firmware.MaxImagen+1))
+	if err != nil {
+		return err
+	}
+	im, err := firmware.Publicar(h, esquemaV1, serverID, b)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("publicado nitr0S %s, del %s: %d bytes, %s\n",
+		im.Version, im.Fecha.Format("2/1/2006 15:04"), im.Tamano, im.Hash)
+	return nil
 }
 
 // crearUsuario pide la contraseña por la entrada estándar para que no quede en

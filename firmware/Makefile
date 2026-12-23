@@ -5,12 +5,13 @@ CFLAGS  ?= -std=c11 -pedantic -Wall -Wextra -Werror -O2 -g
 # La versión sale de git, no de una constante que alguien olvida subir. Si no
 # hay git —un tarball— queda el valor de emergencia de nucleo/version.h.
 VERSION := $(shell git rev-parse --short HEAD 2>/dev/null)
+NUMERO  := $(shell cat ../VERSION)
 ifneq ($(VERSION),)
-CFLAGS  += -DNITR0S_VERSION='"0.1.0+$(VERSION)"'
+CFLAGS  += -DNITR0S_VERSION='"$(NUMERO)+$(VERSION)"'
 endif
 NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/maquetas.c nucleo/lanzador.c nucleo/opfmt.c nucleo/fusion.c \
-           nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/repasos.c nucleo/autonomia.c nucleo/arbitro.c nucleo/agenda.c \
+           nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/repasos.c nucleo/autonomia.c nucleo/novedad.c nucleo/arbitro.c nucleo/agenda.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \
            nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c \
            nucleo/fuente_fuerte.c nucleo/fuente_lectura.c nucleo/lectura.c \

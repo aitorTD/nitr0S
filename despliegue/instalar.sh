@@ -140,6 +140,10 @@ install -m 0755 nitr0s-alta /usr/local/sbin/nitr0s-alta
 # acepta argumentos. Quien tenga este permiso puede leer las listas, los bancos y las
 # respuestas, que es lo mismo que enseña la consola.
 install -m 0755 nitr0s-copia /usr/local/sbin/nitr0s-copia
+# Y la tercera: publicar una versión del aparato, que lee de la entrada estándar. Quien
+# tenga este permiso decide qué firmware se le ofrece al aparato; se lo pone él, a mano,
+# desde Ajustes.
+install -m 0755 nitr0s-firmware /usr/local/sbin/nitr0s-firmware
 
 QUIEN="${SUDO_USER:-}"
 if [ -n "$QUIEN" ] && [ "$QUIEN" != "root" ]; then
@@ -148,7 +152,7 @@ if [ -n "$QUIEN" ] && [ "$QUIEN" != "root" ]; then
     # otro lado de la casa.
     #
     # Las comillas vacías del final son de sudoers: sin argumentos, ninguno.
-    for orden in 'nitr0s-alta' 'nitr0s-copia ""'; do
+    for orden in 'nitr0s-alta' 'nitr0s-copia ""' 'nitr0s-firmware ""'; do
         nombre="${orden%% *}"
         REGLA="$(mktemp)"
         printf '%s ALL=(nitr0s) NOPASSWD: /usr/local/sbin/%s\n' "$QUIEN" "$orden" > "$REGLA"

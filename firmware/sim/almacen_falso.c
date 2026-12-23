@@ -131,6 +131,14 @@ static int localizador(n0_ctx_t *c, int poner) {
     return si;
 }
 
+static n0_err_t fw_estado(n0_ctx_t *c, n0_fw_t *out) {
+    (void)c;
+    *out = (n0_fw_t){.estado = N0_FW_LISTA, .corriente = true, .bajado = 100, .esta = "1.0.0+4f0c2ab",
+                     .nueva = "1.1.0+9be17d3", .anterior = "0.9.2+405cd87"};
+    return N0_OK;
+}
+static n0_err_t fw_poner(n0_ctx_t *c, bool anterior) { (void)c; (void)anterior; return N0_OK; }
+
 static int bateria_horas(n0_ctx_t *c) { (void)c; return 107; }
 
 static n0_err_t bateria_historia(n0_ctx_t *c, n0_bateria_historia_t *out) {
@@ -465,6 +473,8 @@ const n0_servicios_t ALMACEN_FALSO = {
     .bateria = bateria,
     .bateria_horas = bateria_horas,
     .localizador = localizador,
+    .fw_estado = fw_estado,
+    .fw_poner = fw_poner,
     .bateria_historia = bateria_historia,
     .reloj_estado = reloj_estado,
     .diag = diag,

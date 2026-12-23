@@ -64,6 +64,11 @@ const n0_transporte_t *red_transporte(void);
 // garantía. Ver el comentario largo de red_bajar() en red.c.
 int red_bajar(const char *ruta, uint8_t *resp, size_t cap, size_t *n_resp, int *http);
 
+// Lo mismo sin tenerlo entero en memoria: se va entregando a `f`, que lo corta devolviendo
+// false. Empieza en el byte `desde`. 0 solo si llegó hasta el final.
+int red_bajar_flujo(const char *ruta, uint32_t desde, bool (*f)(void *, const uint8_t *, size_t),
+                    void *ctx, int *http);
+
 // --- Elegir la red desde el aparato -----------------------------------------
 //
 // Hasta ahora la red de casa solo se podía poner por la consola USB, con el

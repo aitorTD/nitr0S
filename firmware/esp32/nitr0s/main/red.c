@@ -509,23 +509,13 @@ static esp_err_t al_evento_http(esp_http_client_event_t *evt) {
     return ESP_OK;
 }
 
-// El cuerpo de las dos peticiones que hace el aparato, con el método por
-// parámetro. Lo que cambia entre un POST del sobre y un GET de contenido son
-// tres líneas; lo que NO cambia es todo lo caro de acertar: de qué CA se fía
-// según el nombre, el `Date` al vuelo, y el diagnóstico del saludo TLS que
-// costó una sesión entera averiguar. Duplicarlo sería duplicar eso.
-static int peticion(esp_http_client_method_t metodo, const char *ruta, const uint8_t *cuerpo,
-                    size_t n, uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
-    if (!ruta || !resp || !n_resp || !http) return -1;
-    if (metodo == HTTP_METHOD_POST && !cuerpo) return -1;
-    *n_resp = 0;
-    *http = 0;
-    if (!g_con_ip) return -1;
+// El cliente ya configurado: de qué CA se fía según el nombre, y el `Date` al vuelo.
+static esp_http_client_handle_t cliente(esp_http_client_method_t metodo, const char *ruta) {
+    if (!g_con_ip) return NULL;
     if (g_url[0] == 0) {
         ESP_LOGE(ETQ, "no hay URL de servidor en los ajustes: no hay a quién hablarle");
-        return -1;
+        return NULL;
     }
-
     char url[AJUSTES_MAX_URL + 64];
     snprintf(url, sizeof(url), "%s%s", g_url, ruta);
 
@@ -548,7 +538,21 @@ static int peticion(esp_http_client_method_t metodo, const char *ruta, const uin
         cfg.crt_bundle_attach = esp_crt_bundle_attach;
     }
 
-    esp_http_client_handle_t cli = esp_http_client_init(&cfg);
+    return esp_http_client_init(&cfg);
+}
+
+// El cuerpo de las dos peticiones que hace el aparato, con el método por
+// parámetro. Lo que cambia entre un POST del sobre y un GET de contenido son
+// tres líneas; lo que NO cambia es todo lo caro de acertar: de qué CA se fía
+// según el nombre, el `Date` al vuelo, y el diagnóstico del saludo TLS que
+// costó una sesión entera averiguar. Duplicarlo sería duplicar eso.
+static int peticion(esp_http_client_method_t metodo, const char *ruta, const uint8_t *cuerpo,
+                    size_t n, uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
+    if (!ruta || !resp || !n_resp || !http) return -1;
+    if (metodo == HTTP_METHOD_POST && !cuerpo) return -1;
+    *n_resp = 0;
+    *http = 0;
+    esp_http_client_handle_t cli = cliente(metodo, ruta);
     if (!cli) return -1;
 
     // Declarado todo ANTES del primer `goto`: saltar por encima de una
@@ -576,7 +580,7 @@ static int peticion(esp_http_client_method_t metodo, const char *ruta, const uin
         //
         // Se dice aquí y no en el despliegue porque esto es lo que uno está
         // mirando cuando pasa.
-        ESP_LOGE(ETQ, "no se abrió la conexión con %s: %s", url, esp_err_to_name(abierta));
+        ESP_LOGE(ETQ, "no se abrió la conexión con %s%s: %s", g_url, ruta, esp_err_to_name(abierta));
         if (abierta == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT ||
             abierta == ESP_ERR_ESP_TLS_FAILED_CONNECT_TO_HOST)
             ESP_LOGE(ETQ, "  no se llegó al servidor: ¿está encendido y en ese puerto?");
@@ -652,6 +656,35 @@ static int post(void *ctx, const char *ruta, const uint8_t *cuerpo, size_t n,
 // quien lo tiene; red.c solo trae bytes.
 int red_bajar(const char *ruta, uint8_t *resp, size_t cap, size_t *n_resp, int *http) {
     return peticion(HTTP_METHOD_GET, ruta, NULL, 0, resp, cap, n_resp, http);
+}
+
+int red_bajar_flujo(const char *ruta, uint32_t desde, bool (*f)(void *, const uint8_t *, size_t),
+                    void *ctx, int *http) {
+    *http = 0;
+    esp_http_client_handle_t cli = cliente(HTTP_METHOD_GET, ruta);
+    if (!cli) return -1;
+    enum { TROZO = 4096 };
+    uint8_t *b = malloc(TROZO);
+    int fallo = -1;
+    if (desde > 0) {
+        char r[32];
+        snprintf(r, sizeof(r), "bytes=%u-", (unsigned)desde);
+        esp_http_client_set_header(cli, "Range", r);
+    }
+    if (b && esp_http_client_open(cli, 0) == ESP_OK && esp_http_client_fetch_headers(cli) >= 0) {
+        *http = esp_http_client_get_status_code(cli);
+        if (*http == (desde > 0 ? 206 : 200)) {
+            for (;;) {
+                const int k = esp_http_client_read_response(cli, (char *)b, TROZO);
+                if (k == 0 && esp_http_client_is_complete_data_received(cli)) fallo = 0;
+                if (k <= 0 || !f(ctx, b, (size_t)k)) break;
+            }
+        }
+    }
+    free(b);
+    esp_http_client_close(cli);
+    esp_http_client_cleanup(cli);
+    return fallo;
 }
 
 static const n0_transporte_t TRANSPORTE = {.post = post, .ctx = NULL};

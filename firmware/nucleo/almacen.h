@@ -75,6 +75,20 @@ bool n0_almacen_tiempo(n0_tiempo_dato_t *out);
 // La semana, de esa misma entidad. Falso si no ha llegado o no se entiende.
 bool n0_almacen_prevision(n0_prevision_t *out);
 
+// --- La versión de nitr0S que hay para ponerse ---------------------------------
+//
+// La anuncia la Pi (servidor/internal/firmware). Que el anuncio venga por aquí, dentro del
+// sobre firmado, es lo que lo hace de fiar: los bytes se bajan sin firmar y se comparan con
+// este hash.
+typedef struct {
+    char hash[65];
+    char version[32];
+    int64_t fecha_s;  // la del commit: solo interesa una más nueva que la puesta
+    uint32_t tamano;
+} n0_firmware_t;
+// Falso si no hay ninguna o el anuncio no está entero.
+bool n0_almacen_firmware(n0_firmware_t *out);
+
 // --- Los recordatorios más próximos -------------------------------------------
 //
 // Para el panel de la pantalla principal. Es una lectura del almacén y no un

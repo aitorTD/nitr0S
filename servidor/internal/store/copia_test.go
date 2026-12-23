@@ -41,6 +41,9 @@ func TestLaCopiaSeRestauraYNoLlevaSecretos(t *testing.T) {
 	_, err = db.CambiarNoticias([]store.Noticia{n}, nil)
 	falla(t, err)
 
+	hash, err := db.Publicar("firmware", "nitr0S", []byte("un firmware"), 1)
+	falla(t, err)
+
 	ruta := filepath.Join(t.TempDir(), "copia.db")
 	falla(t, db.Copia(ruta))
 	if db.Copia(ruta) == nil {
@@ -55,6 +58,9 @@ func TestLaCopiaSeRestauraYNoLlevaSecretos(t *testing.T) {
 	c, err := store.Open(ruta)
 	falla(t, err)
 	defer c.Close()
+	if _, _, hay := c.Bajar(hash); hay {
+		t.Fatal("la copia se lleva el firmware")
+	}
 	if s, _ := c.Secrets(0xD0); len(s) != 0 {
 		t.Fatal("la copia lleva el secreto del aparato")
 	}

@@ -24,6 +24,9 @@
 #   herramientas/aparato.sh fabrica       vuelve al firmware de fábrica
 #   herramientas/aparato.sh diagnostico   compila y arranca el diagnóstico
 #   herramientas/aparato.sh nitr0s        compila y arranca nitr0S
+#   herramientas/aparato.sh publicar usuario@pi
+#                                         compila nitr0S y lo deja en la Pi: el aparato se
+#                                         lo baja solo y se pone desde Ajustes, sin cable
 #   herramientas/aparato.sh consola [qué]  se engancha a la consola serie
 #                                         (qué: nitr0s —por omisión— o diagnostico)
 #   herramientas/aparato.sh pantallas     la consola, guardando las pantallas
@@ -189,7 +192,7 @@ compila_app() {
             || morir "no pude fijar el target esp32s3 en $1"
     fi
     titulo "compilando $3"
-    ( cd "$1" && idf.py build >/dev/null ) || morir "la compilación falló; córrela a mano en $1"
+    ( cd "$1" && idf.py reconfigure build >/dev/null ) || morir "la compilación falló; córrela a mano en $1"
     BIN="$1/build/$2"
     [ -f "$BIN" ] || morir "compiló pero no está $BIN"
     verde "compilado: $(wc -c < "$BIN" | tr -d ' ') bytes"
@@ -313,6 +316,31 @@ cmd_nitr0s() {
     gris "bloques y en base64. Para verlas como imagen: $0 pantallas"
 }
 
+# SIN CABLE. Se publica solo lo que está en un commit: la fecha del commit es lo que le dice
+# al aparato que es más nueva, y la versión tiene que poder buscarse luego.
+#
+# Compila en el Mac y no en otro sitio porque la imagen lleva dentro el certificado de la CA
+# de casa, que no está en git.
+cmd_publicar() {
+    [ -n "$1" ] || morir "¿a qué Pi? $0 publicar usuario@pi"
+    ( cd "$RAIZ" && [ -z "$(git status --porcelain)" ] ) \
+        || morir "hay cambios sin commit. Solo se publica lo que está en un commit."
+    if [ ! -s "$NITROS/main/ca-de-casa.pem" ] ||
+        cmp -s "$NITROS/main/ca-de-casa.pem" "$NITROS/main/ca-de-casa.pem.ejemplo"; then
+        morir "main/ca-de-casa.pem no es el de tu Pi: ese nitr0S no podría hablar con ella"
+    fi
+    compila_app "$NITROS" nitr0s.bin "nitr0S"
+    titulo "la copia final, ¿toda en la RAM?"
+    python3 "$RAIZ/herramientas/en-la-ram.py" "$NITROS/build/nitr0s.elf" \
+        || morir "así se colgaría al actualizarse: no se publica"
+    titulo "a la Pi"
+    # shellcheck disable=SC2029
+    ssh "$1" 'sudo -n -u nitr0s /usr/local/sbin/nitr0s-firmware' < "$BIN" \
+        || morir "la Pi no lo ha cogido. ¿Está desplegado el servidor con nitr0s-firmware?"
+    verde "publicado. El aparato se lo baja al enchufarlo, por la mañana, o al sincronizar a mano."
+    gris "Se pone en Ajustes > Versión."
+}
+
 # Un python que sepa hablar por el puerto serie. El del sistema casi nunca
 # trae pyserial —en el Mac de la primera sesión no lo traía— y el mensaje que
 # sale entonces, «No module named serial», no dice qué hacer. El de ESP-IDF sí
@@ -420,6 +448,7 @@ case "${1:-}" in
     nitr0s)      cmd_nitr0s ;;
     consola)     shift; cmd_consola "${1:-}" ;;
     pantallas)   cmd_pantallas ;;
+    publicar)    cmd_publicar "${2:-}" ;;
     botones)     cmd_botones ;;
     ayuda|-h|--help|"")
         sed -n '/^# Uso:/,/^# *RESPALDO=/p' "$0" | sed 's/^# \{0,1\}//'

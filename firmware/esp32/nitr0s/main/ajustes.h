@@ -26,6 +26,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../../../nucleo/novedad.h"
 #include "../../../nucleo/app.h"
 
 #define AJUSTES_ESPACIO "nitr0s"
@@ -81,6 +82,10 @@ bool ajustes_fijar_tests(uint32_t v);
 bool ajustes_faro(uint8_t clave[28], bool *encendido);
 bool ajustes_fijar_faro_clave(const uint8_t clave[28]);
 bool ajustes_fijar_faro_encendido(bool si);
+
+// Por dónde va la actualización: ver nucleo/novedad.h. Falso si no hay nada apuntado.
+bool ajustes_novedad(n0_novedad_t *n);
+bool ajustes_fijar_novedad(const n0_novedad_t *n);
 
 bool ajustes_wifi_permitido(void);
 bool ajustes_fijar_wifi_permitido(bool si);

@@ -160,6 +160,22 @@ typedef struct {
     int gasto_dia;                // décimas de % al día, -1 si no se sabe
 } n0_bateria_historia_t;
 
+// Las versiones del propio nitr0S.
+typedef enum {
+    N0_FW_AL_DIA = 0,  // no hay ninguna más nueva
+    N0_FW_BAJANDO,     // la hay, y aún no está entera aquí
+    N0_FW_LISTA,       // bajada y comprobada
+    N0_FW_NO_FUE,      // se puso y no arrancaba: se ha vuelto a la de antes
+} n0_fw_estado_t;
+typedef struct {
+    uint8_t estado;      // n0_fw_estado_t
+    uint8_t bajado;      // %
+    bool corriente;      // hay batería o cable para ponerse otra
+    char esta[32];
+    char nueva[32];
+    char anterior[32];   // "" si no hay ninguna guardada
+} n0_fw_t;
+
 // Una respuesta de un test, tal como se guarda. Ver repasos.h.
 typedef struct {
     uint64_t question_id;
@@ -347,6 +363,11 @@ typedef struct {
     // 0 o 1 lo cambia; con -1 solo pregunta.
     int (*localizador)(n0_ctx_t *, int poner);
     n0_err_t (*bateria_historia)(n0_ctx_t *, n0_bateria_historia_t *out);
+    // Qué nitr0S lleva puesto y cuál se puede poner. NULO donde no se cambia así.
+    n0_err_t (*fw_estado)(n0_ctx_t *, n0_fw_t *out);
+    // Ponerse la nueva o volver a la anterior. Solo se apunta: lo hace el bucle, y si sale
+    // bien el aparato se reinicia. Si no, llega N0_EV_DATOS_CAMBIADOS.
+    n0_err_t (*fw_poner)(n0_ctx_t *, bool anterior);
     n0_err_t (*reloj_estado)(n0_ctx_t *, n0_reloj_estado_t *out);
     // La hora de pared escrita y cuánto hace de la última sincronización. Lo
     // pide el shell para su tablero; una app normal no lo necesita, y quien no

@@ -31,6 +31,11 @@
 // el servidor) y cuáles se han leído (solo el aparato). Ver servidor/internal/noticias.
 #define TIPO_NOTICIAS 50
 #define CAMPO_LEIDAS 2
+// Qué nitr0S hay publicado. Una entidad que se reutiliza; ver servidor/internal/firmware.
+#define TIPO_FIRMWARE 60
+#define CAMPO_FW_VERSION 2
+#define CAMPO_FW_FECHA 3
+#define CAMPO_FW_TAMANO 4
 
 // --- De conjunto de datos a tipo de entidad ----------------------------------
 //
@@ -315,6 +320,33 @@ bool n0_almacen_prevision(n0_prevision_t *out) {
     uint16_t n = 0;
     const uint8_t *b = e ? n0_ent_valor(&g_al->fus, e, CAMPO_PREVISION, &n) : NULL;
     return n0_prevision_leer(b, n, out);
+}
+
+bool n0_almacen_firmware(n0_firmware_t *out) {
+    if (!out || !g_al) return false;
+    const n0_fusion_t *f = &g_al->fus;
+    for (int i = 0; i < f->n; i++) {
+        const n0_ent_t *e = &f->ents[i];
+        if (e->tipo != TIPO_FIRMWARE || n0_ent_borrada(f, e)) continue;
+        uint16_t nh = 0, nv = 0, nt = 0;
+        const uint8_t *h = n0_ent_valor(f, e, CAMPO_HASH, &nh);
+        const uint8_t *v = n0_ent_valor(f, e, CAMPO_FW_VERSION, &nv);
+        const uint8_t *t = n0_ent_valor(f, e, CAMPO_FW_TAMANO, &nt);
+        if (!h || nh != 64 || !v || nv == 0 || nv >= sizeof(out->version) || !t || nt != 4 ||
+            !leer_i64(f, e, CAMPO_FW_FECHA, &out->fecha_s))
+            continue;
+        bool hexa = true;  // va a parar a una ruta
+        for (int k = 0; k < 64; k++)
+            hexa = hexa && ((h[k] >= '0' && h[k] <= '9') || (h[k] >= 'a' && h[k] <= 'f'));
+        if (!hexa) continue;
+        memcpy(out->hash, h, 64);
+        out->hash[64] = 0;
+        memcpy(out->version, v, nv);
+        out->version[nv] = 0;
+        out->tamano = (uint32_t)t[0] << 24 | (uint32_t)t[1] << 16 | (uint32_t)t[2] << 8 | t[3];
+        return true;
+    }
+    return false;
 }
 
 // ¿Va `a` antes que `b`? Tres montones —por venir, vencidos, sin hora— y

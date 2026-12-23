@@ -46,6 +46,8 @@ idf_component_register(
          "sueno.c"
          "faro.c"
          "guardado.c"
+         "relevo.c"
+         "actualiza.c"
          "ajustes.c"
          "consolapantalla.c"
          "selector.c"
@@ -77,6 +79,7 @@ idf_component_register(
          "${NUCLEO}/sinc.c"
          "${NUCLEO}/repasos.c"
          "${NUCLEO}/autonomia.c"
+         "${NUCLEO}/novedad.c"
          "${NUCLEO}/arbitro.c"
          "${NUCLEO}/banco.c"
          "${NUCLEO}/edicion.c"
@@ -127,9 +130,13 @@ idf_component_register(
              # app_update trae esp_ota_ops.h, que es quien sabe apuntar el
              # arranque a otra partición. Lo usa selector.c para volver al
              # firmware de fábrica sin ordenador. Es la única pieza de OTA que
-             # usa el proyecto: no se actualiza por la red, solo se elige qué
-             # partición arranca, que es un otadata de 8 KB.
+             # usa el proyecto: actualizarse va por relevo.c, dentro de app1,
+             # porque la otra ranura es de la fábrica.
              app_update
+             # Los que usa relevo.c para comprobar una imagen y copiarla.
+             bootloader_support
+             esp_app_format
+             esp_hal_wdt
              esp_wifi
              esp_netif
              esp_event
@@ -155,17 +162,10 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_SINC_BUF=4096)
 # Las arenas de Libros y Noticias, en la PSRAM. Ver apps/registro.c.
 target_compile_definitions(${COMPONENT_LIB} PRIVATE N0_ARENAS_DE_FUERA)
 
-# La versión, de git. Igual que en el Makefile del simulador: una constante
-# escrita a mano se queda atrás en el primer flasheo con prisa, y esta sale en
-# la pantalla de apagado, que es donde se mira qué lleva grabado el aparato.
-execute_process(COMMAND git rev-parse --short HEAD
-                WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
-                OUTPUT_VARIABLE NITR0S_GIT OUTPUT_STRIP_TRAILING_WHITESPACE
-                ERROR_QUIET)
-if(NITR0S_GIT)
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE
-                               NITR0S_VERSION="0.1.0+${NITR0S_GIT}")
-endif()
+# Salen del CMakeLists.txt de arriba. Aquí y no para todo el proyecto: si no, cada commit
+# recompilaría ESP-IDF entero.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+                           NITR0S_VERSION="${PROJECT_VER}" NITR0S_FECHA=${NITR0S_FECHA}u)
 
 # epub.c recorta a propósito títulos y rutas larguísimas, y snprintf lo hace sin
 # desbordar. Con -O2 el compilador lo ve a través de las funciones y lo daba por

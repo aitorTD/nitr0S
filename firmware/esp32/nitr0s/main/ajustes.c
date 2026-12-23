@@ -212,6 +212,26 @@ bool ajustes_fijar_faro_encendido(bool si) {
     return ok;
 }
 
+bool ajustes_novedad(n0_novedad_t *n) {
+    memset(n, 0, sizeof(*n));
+    nvs_handle_t h;
+    if (!con_nvs(false, &h)) return false;
+    size_t k = sizeof(*n);
+    const bool ok = nvs_get_blob(h, "novedad", n, &k) == ESP_OK && k == sizeof(*n);
+    nvs_close(h);
+    if (!ok) memset(n, 0, sizeof(*n));
+    n->hash[sizeof(n->hash) - 1] = n->mala[sizeof(n->mala) - 1] = 0;
+    return ok;
+}
+
+bool ajustes_fijar_novedad(const n0_novedad_t *n) {
+    nvs_handle_t h;
+    if (!con_nvs(true, &h)) return false;
+    const bool ok = nvs_set_blob(h, "novedad", n, sizeof(*n)) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 bool ajustes_wifi_permitido(void) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return true;

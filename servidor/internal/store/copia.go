@@ -72,6 +72,8 @@ func (d *DB) Copia(destino string) (err error) {
 		// Las filas se quedan, que dicen quién escribió cada cosa; el token no.
 		{`UPDATE agentes SET hash=randomblob(32), revocado_en=COALESCE(revocado_en,?)`,
 			[]any{time.Now().Unix()}},
+		// El firmware no es un dato: son megas que salen de compilar este repositorio.
+		{`DELETE FROM contenido WHERE tipo='firmware'`, nil},
 		{`UPDATE counters SET lamport=lamport+?`, []any{saltoDeCopia}},
 		{`INSERT OR REPLACE INTO meta (k,v)
 			SELECT ?, COALESCE(MAX(entity_seq),0)+? FROM ops`, []any{sueloEntidad, saltoDeCopia}},
