@@ -4454,7 +4454,7 @@ static void test_pantalla_de_version(void) {
     wf_accion(&l, N0_ACT_IZQUIERDA, 1);  // la última
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     pintar_la_de_arriba(&l);
-    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "La que llevas") != NULL, "no abre la pantalla");
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Versión actual") != NULL, "no abre la pantalla");
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(fw_nueva == 0, "la pone sin preguntar");
     wf_accion(&l, N0_ACT_ELEGIR, 1);
@@ -4471,8 +4471,8 @@ static void test_pantalla_de_version(void) {
     n0_evento_t ev = {N0_EV_DATOS_CAMBIADOS, 0, 0, 0};
     n0_evento(&l, &ev);
     pintar_la_de_arriba(&l);
-    const n0_nodo_t *nf = fila_con_texto(n0_ultima_vista(), "Ponerse la nueva");
-    COMPRUEBA(nf && nf->b && !strcmp(nf->b, "no se pudo poner"), "no dice que no se pudo");
+    const n0_nodo_t *nf = fila_con_texto(n0_ultima_vista(), "Nueva versión");
+    COMPRUEBA(nf && nf->b && !strcmp(nf->b, "no se ha podido instalar"), "no dice que no se pudo");
     wf_accion(&l, N0_ACT_DERECHA, 1);
     for (int i = 0; i < 2; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(fw_anterior == 1 && fw_nueva == 1, "no vuelve a la anterior");

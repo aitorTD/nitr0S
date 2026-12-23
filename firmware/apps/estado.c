@@ -704,7 +704,7 @@ static n0_err_t fw_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     const n0_err_t r = c->sv->fw_poner(c, ant);
     if (r != N0_OK) return r;
     e->fwespera = true;
-    snprintf(e->fwnota, sizeof(e->fwnota), "Preparando la %s", ant ? e->fws.anterior : e->fws.nueva);
+    snprintf(e->fwnota, sizeof(e->fwnota), "Instalando la %s", ant ? e->fws.anterior : e->fws.nueva);
     return N0_OK;
 }
 
@@ -717,7 +717,7 @@ static n0_err_t al_cambiar_datos(n0_ctx_t *c, uint32_t ds) {
     if (e->fwsel >= fw_filas(e)) e->fwsel = FW_ESTA;
     if (e->fwespera) {
         e->fwespera = false;
-        snprintf(e->fwnota, sizeof(e->fwnota), "no se pudo poner");
+        snprintf(e->fwnota, sizeof(e->fwnota), "no se ha podido instalar");
     }
     return N0_OK;
 }
@@ -733,24 +733,27 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     }
     int16_t l = n0_lista(v, p, e->fwsel, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "nitr0S");
-    n0_fila(v, l, "La que llevas", f->esta, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Versión actual", f->esta, N0_MARCA_NINGUNA);
     const char *pregunta = f->corriente ? "¿seguro? OK otra vez" : "enchúfalo o cárgalo al 30 %";
     const char *der = "no hay";
     if (f->estado == N0_FW_LISTA) der = f->nueva;
     else if (f->estado == N0_FW_BAJANDO) {
-        snprintf(e->fwder, sizeof(e->fwder), "bajada al %d %%", f->bajado);
-        der = e->fwder;
+        // Al encender no se baja nada, solo al sincronizar: a cero hay que decir qué hacer.
+        snprintf(e->fwder, sizeof(e->fwder), "descargada al %d %%", f->bajado);
+        der = f->bajado ? e->fwder : "sincroniza para bajarla";
     } else if (f->estado == N0_FW_NO_FUE) der = "no arrancaba: se ha quitado";
     if (e->fwnota[0]) der = e->fwnota;
-    n0_fila(v, l, f->estado == N0_FW_LISTA ? "Ponerse la nueva" : "Nueva",
+    n0_fila(v, l, "Nueva versión",
             e->fwseguro == FW_NUEVA ? pregunta : der, N0_MARCA_NINGUNA);
     if (f->anterior[0])
-        n0_fila(v, l, "Volver a la anterior", e->fwseguro == FW_ANTERIOR ? pregunta : f->anterior,
+        n0_fila(v, l, "Volver a la versión anterior",
+                // Con ese rótulo la pregunta entera no cabe.
+                e->fwseguro != FW_ANTERIOR ? f->anterior : f->corriente ? "¿seguro? OK" : "falta batería",
                 N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    if (fw_se_puede(e, e->fwsel)) n0_accion(v, b, N0_ACT_ELEGIR, "Ponerla");
+    if (fw_se_puede(e, e->fwsel)) n0_accion(v, b, N0_ACT_ELEGIR, e->fwsel == FW_ANTERIOR ? "Volver" : "Instalar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
