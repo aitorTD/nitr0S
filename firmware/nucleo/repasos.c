@@ -92,3 +92,14 @@ bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, int64_t *hora_s, int *p
     *hora_s = (int64_t)lee(v + 5, 8);
     return true;
 }
+
+bool n0_repaso_leer(const uint8_t *reg, uint64_t aparato, uint64_t *question_id, bool *acierto,
+                    int64_t *hora_s) {
+    if (n0_repaso_numero(reg, aparato) == 0 || lee(reg + 4 + 27, 2) != N0_TIPO_REPASO) return false;
+    const uint8_t *v = reg + 4 + N0_OP_CARGA;
+    if (v[0] != 0) return false;  // otra clase de evento
+    *question_id = lee(v + 1, 8);
+    *acierto = v[25] == 1;
+    *hora_s = v[27] == 1 ? (int64_t)lee(v + 28, 8) : 0;
+    return true;
+}

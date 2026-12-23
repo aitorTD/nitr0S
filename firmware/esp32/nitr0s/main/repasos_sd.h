@@ -24,6 +24,10 @@ bool repasos_anotar_muestra(const n0_nivel_t *m);
 // Rehace el resumen de la gráfica con las muestras guardadas.
 void repasos_niveles(n0_niveles_t *h);
 
+// Cuándo toca cada pregunta. La primera vez lee el registro entero; después se lleva al día
+// con cada respuesta. NULL sin tarjeta.
+const n0_plan_tabla_t *repasos_plan(void);
+
 // La cola, a la tarjeta. Sin nada pendiente no hace nada.
 void repasos_vaciar(void);
 

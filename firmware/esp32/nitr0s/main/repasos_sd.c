@@ -7,7 +7,9 @@
 #include <unistd.h>
 
 #include "ajustes.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "reloj.h"
 #include "tarjeta.h"
 
@@ -106,6 +108,45 @@ void repasos_niveles(n0_niveles_t *h) {
     fclose(f);
 }
 
+// EL PLAN NO SE GUARDA: se saca del registro la primera vez que se entra en los tests desde que
+// se encendió. Un año de repasos y de muestras es algo más de 1 MB: si algún día se nota,
+// lo que falta es la caché de diseno/registro-de-repasos-y-planificador.md §5.
+#define PLAN_CAP 8192  // 128 KB de PSRAM y sitio para seis mil preguntas
+static n0_plan_tabla_t g_plan;
+
+static void planificar(const n0_respuesta_t *r, int64_t hora_s) {
+    if (g_plan.t && !n0_plan_apunta(&g_plan, r->question_id, r->acierto, hora_s))
+        ESP_LOGW(ETQ, "el plan está lleno: hay preguntas sin programar");
+}
+
+const n0_plan_tabla_t *repasos_plan(void) {
+    if (!g_hay) return NULL;
+    if (g_plan.t) return &g_plan;
+    const int64_t t0 = esp_timer_get_time();
+    repasos_vaciar();
+    n0_plan_t *t = heap_caps_calloc(PLAN_CAP, sizeof(*t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!t) return NULL;
+    g_plan = (n0_plan_tabla_t){.t = t, .cap = PLAN_CAP};
+    FILE *f = fopen(FICHERO, "rb");
+    if (f) {
+        size_t n = 0;
+        while ((n = fread(g_lote, REG, POR_LOTE, f)) > 0)
+            for (size_t i = 0; i < n; i++) {
+                n0_respuesta_t r;
+                int64_t s;
+                if (n0_repaso_leer(g_lote + i * REG, g_aparato, &r.question_id, &r.acierto, &s))
+                    planificar(&r, s);
+            }
+        fclose(f);
+    }
+    // Lo que no se haya podido escribir también se ha contestado.
+    for (int i = 0; i < g_n; i++)
+        if (!g_cola[i].es_muestra) planificar(&g_cola[i].r, g_cola[i].hora_s);
+    ESP_LOGI(ETQ, "plan %d: %u pregunta(s) en %d ms", N0_PLAN_VERSION, (unsigned)g_plan.n,
+             (int)((esp_timer_get_time() - t0) / 1000));
+    return &g_plan;
+}
+
 static bool hay_sitio(void) {
     if (g_hay && g_n == COLA) repasos_vaciar();
     return g_hay && g_n < COLA;
@@ -122,7 +163,8 @@ bool repasos_anotar(const n0_respuesta_t *r) {
     if (!hay_sitio()) return false;
     g_cola[g_n].es_muestra = false;
     g_cola[g_n].r = *r;
-    g_cola[g_n++].hora_s = reloj_fiable() ? reloj_ahora_s() : 0;
+    g_cola[g_n].hora_s = reloj_fiable() ? reloj_ahora_s() : 0;
+    planificar(r, g_cola[g_n++].hora_s);
     return true;
 }
 

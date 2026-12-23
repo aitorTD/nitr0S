@@ -151,6 +151,19 @@ static n0_err_t hora_del_guion(n0_ctx_t *c, n0_tablero_hora_t *out) {
     return N0_OK;
 }
 
+// Repasos de hace unos días: la primera toca hoy y la segunda se falló.
+static const n0_plan_tabla_t *plan_del_guion(n0_ctx_t *c) {
+    (void)c;
+    static n0_plan_t t[16];
+    static n0_plan_tabla_t p = {t, 16, 0};
+    if (!p.n) {
+        const int64_t s = (int64_t)time(NULL) - 3 * 86400;
+        n0_plan_apunta(&p, 1, true, s - 2 * 86400);
+        n0_plan_apunta(&p, 2, false, s);
+    }
+    return &p;
+}
+
 // Mes y medio de pomodoros, para que las gráficas tengan algo que enseñar.
 static void sembrar_pomodoros(void) {
     n0_pomo_t *p = n0_pomo();
@@ -307,6 +320,7 @@ int guion_ejecutar(const char *dir) {
     static n0_servicios_t sv;
     sv = componer();
     sv.tablero_hora = hora_del_guion;
+    sv.tests_plan = plan_del_guion;
     sembrar_pomodoros();
     n0_lanzador_init(&l, &sv, ahora_us);
 
@@ -352,6 +366,11 @@ int guion_ejecutar(const char *dir) {
         {NULL, N0_ACT_IZQUIERDA, 1, 0, 0, "18-tests-puerta-tai"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "19-tests-bancos-tai"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "20-tests-antes-de-empezar"},
+        {NULL, N0_ACT_ANTERIOR, 3, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "20a-tests-solo-fallos"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
+        {NULL, N0_ACT_SIGUIENTE, 3, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "20b-tests-pregunta-1"},
         {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "21-tests-elige-b"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "22-tests-acierto"},

@@ -8,10 +8,18 @@
 
 ---
 
-> **Qué hay hecho (2026-12-22):** el registro y su subida, sin planificador. Cada repaso va dentro
+> **Qué hay hecho (2026-12-23):** el registro, su subida y el planificador del aparato. Cada repaso va dentro
 > de una operación de `opfmt` (que pone schema, autor, lamport y CRC) y los campos del
 > planificador viajan como «no se sabe». En la tarjeta está en `/nitr0s/datos/repasos.log`. Código:
 > `firmware/nucleo/repasos.c`, `esp32/nitr0s/main/repasos_sd.c`, `servidor/internal/repasos`.
+>
+> **El planificador** está en `firmware/nucleo/planificador.c`: SM-2 con enteros, versión 1, y sigue
+> siendo provisional (T0). Se aparta de lo de abajo en cinco cosas: el estado se saca del registro
+> al entrar en los tests y **no hay caché** (§5); los campos del planificador en el evento siguen
+> como «no se sabe», porque salen del propio registro; el día cambia a las 02:00 UTC para no depender
+> de husos; acertar una pregunta antes de que toque no la aleja; y **no existe `progress_epoch`** (§7):
+> hoy editar una pregunta en la consola conserva su progreso, al revés de lo que pide T3. La versión
+> sale por la consola serie y no en los ajustes de la app. La Pi todavía no calcula fechas (§9, B).
 
 ## 0. Qué fija este documento y qué deja abierto a propósito
 

@@ -5,7 +5,7 @@
 // operación corriente (opfmt), así que hereda su marco, su CRC y su sobre firmado, y el
 // servidor lo recibe por /v1/sync/events. Lo lee servidor/internal/repasos.
 //
-// Todavía no hay planificador: los campos que serían suyos viajan como «no se sabe».
+// Los campos del planificador viajan como «no se sabe»: los deriva él del propio registro.
 #ifndef NITR0S_REPASOS_H
 #define NITR0S_REPASOS_H
 
@@ -31,6 +31,10 @@ size_t n0_nivel_codificar(uint8_t *dst, size_t cap, const n0_nivel_t *m, uint64_
 
 // Lo que la gráfica necesita de una muestra guardada. Falso si no lo es.
 bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, int64_t *hora_s, int *pct, bool *cable);
+
+// Lo que el planificador necesita de una respuesta guardada. Falso si no lo es.
+bool n0_repaso_leer(const uint8_t *reg, uint64_t aparato, uint64_t *question_id, bool *acierto,
+                    int64_t *hora_s);
 
 // El número (lamport) de un registro de N0_REPASO_BYTES, o 0 si está roto, no es
 // nuestro o es de otro aparato.

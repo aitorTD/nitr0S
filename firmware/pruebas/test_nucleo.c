@@ -2774,6 +2774,12 @@ static void test_repaso_codificado(void) {
     const uint8_t *segundo = leido + N0_REPASO_BYTES;
     COMPRUEBA(n0_op_decodificar(segundo, N0_REPASO_BYTES, &op, &k) == N0_DEC_OK && op.lamport == 6 &&
               n0_repaso_numero(segundo, 0xD0) == 6, "el número no es el de la operación");
+    uint64_t q = 0;
+    bool bien = true;
+    int64_t s = 1;
+    COMPRUEBA(n0_repaso_leer(leido, 0xD0, &q, &bien, &s) && q == 1001 && bien && s == 1764300000, "no se relee");
+    COMPRUEBA(n0_repaso_leer(leido + 2 * N0_REPASO_BYTES, 0xD0, &q, &bien, &s) && q == 1002 && !bien && s == 0,
+              "el que no tiene hora se relee con una");
     COMPRUEBA(n0_repaso_numero(segundo, 0xD1) == 0, "da por propio el de otro aparato");
     leido[N0_REPASO_BYTES + 70] ^= 1;
     COMPRUEBA(n0_repaso_numero(segundo, 0xD0) == 0, "da por bueno uno roto");
@@ -2968,7 +2974,7 @@ static void test_un_banco_grande_sale_entero(void) {
     sv.tablero_hora = hora_97;
     sv.tests_gusto = gusto_p;
     sv.test_respuesta = respuesta_p;
-    g_gusto_p = 20;
+    g_gusto_p = 20 | 1u << 17;  // al azar
     static n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, NULL);
     n0_registrar_apps(&l);
@@ -3052,8 +3058,173 @@ static void test_un_banco_grande_sale_entero(void) {
     int mal = 0;
     for (int i = 0; i < 97; i++) mal += veces[i] == 0;
     COMPRUEBA(mal == 0, "%d preguntas no han salido", mal);
-    COMPRUEBA(g_gusto_p == (20u | 1u << 16), "no se guarda lo elegido: %x", (unsigned)g_gusto_p);
+    COMPRUEBA(g_gusto_p == (20u | 1u << 16 | 1u << 17), "no se guarda lo elegido: %x", (unsigned)g_gusto_p);
     COMPRUEBA(seguidas < 20, "salen en el orden del banco");
+    n0_cerrar(&l);
+    n0_almacen_activar(NULL);
+}
+
+// --- El planificador -----------------------------------------------------------
+
+static n0_plan_t g_plan_t[256];
+static n0_plan_tabla_t g_plan;
+static int64_t g_ahora_plan;
+#define DIA_S 86400
+#define T0_PLAN 1764331200LL  // un día cualquiera a las 12:00 UTC
+
+static void test_planificador(void) {
+    memset(g_plan_t, 0, sizeof(g_plan_t));
+    g_plan = (n0_plan_tabla_t){g_plan_t, 256, 0};
+    const uint16_t d = n0_plan_dia(T0_PLAN);
+    COMPRUEBA(n0_plan_dia(T0_PLAN + 13 * 3600) == d && n0_plan_dia(T0_PLAN + 14 * 3600) == d + 1,
+              "el día no cambia a las 02:00 UTC");
+    COMPRUEBA(!n0_plan_de(&g_plan, 7) && !n0_plan_de(NULL, 7), "sabe de una que no se ha contestado");
+
+    // Acertada siempre el día que toca: 1, 6, 15, 38...
+    static const uint16_t PASOS[] = {1, 6, 15, 38, 95, 238, 365, 365};
+    uint16_t dia = d;
+    for (size_t i = 0; i < sizeof(PASOS) / sizeof(PASOS[0]); i++) {
+        const int64_t s = T0_PLAN + (int64_t)(dia - d) * DIA_S;
+        n0_plan_apunta(&g_plan, 7, true, s);
+        const n0_plan_t *q = n0_plan_de(&g_plan, 7);
+        COMPRUEBA(q && q->intervalo == PASOS[i] && q->vence == dia + PASOS[i], "repaso %zu: a %d días", i,
+                  q ? q->intervalo : -1);
+        n0_plan_apunta(&g_plan, 7, true, s + 60);  // otra vez el mismo día: no la aleja
+        COMPRUEBA(n0_plan_de(&g_plan, 7)->vence == dia + PASOS[i], "repetirla el mismo día la aleja");
+        dia = (uint16_t)(dia + PASOS[i]);
+    }
+    // Un fallo la trae a mañana y la hace más difícil; acertarla luego hoy la quita de los fallos.
+    const int64_t s = T0_PLAN + (int64_t)(dia - d) * DIA_S;
+    n0_plan_apunta(&g_plan, 7, false, s);
+    const n0_plan_t *q = n0_plan_de(&g_plan, 7);
+    COMPRUEBA(q->mal && q->fallos == 1 && q->vence == dia + 1 && q->facilidad == 2300, "un fallo no la trae");
+    n0_plan_apunta(&g_plan, 7, true, s);
+    COMPRUEBA(!q->mal && q->fallos == 1 && q->vence == dia + 1, "acertarla después no la quita de los fallos");
+    for (int i = 0; i < 200; i++) n0_plan_apunta(&g_plan, 7, false, s);
+    COMPRUEBA(q->facilidad == 1300 && q->fallos == 127, "se pasa de los topes");
+    // Sin hora no se inventan fechas.
+    n0_plan_apunta(&g_plan, 8, true, 0);
+    q = n0_plan_de(&g_plan, 8);
+    COMPRUEBA(q && q->vence == 0 && q->intervalo == 0, "sin hora pone fecha");
+    // Llena, dice que no y sigue encontrando las demás. El 0 es un id como otro.
+    int caben = 2;
+    for (uint64_t id = 100; id < 400; id++) caben += n0_plan_apunta(&g_plan, id, true, T0_PLAN);
+    COMPRUEBA(caben == 192 && n0_plan_de(&g_plan, 8) && n0_plan_de(&g_plan, 289) && !n0_plan_de(&g_plan, 290) &&
+              !n0_plan_de(&g_plan, 0), "llena, caben %d", caben);
+}
+
+static const n0_plan_tabla_t *plan_p(n0_ctx_t *c) { (void)c; return &g_plan; }
+static n0_err_t hora_plan(n0_ctx_t *c, n0_tablero_hora_t *o) { (void)c; o->ahora_s = g_ahora_plan; return N0_OK; }
+static n0_err_t respuesta_plan(n0_ctx_t *c, const n0_respuesta_t *r) {
+    (void)c;
+    return n0_plan_apunta(&g_plan, r->question_id, r->acierto, g_ahora_plan) ? N0_OK : N0_ERR_SIN_CAP;
+}
+
+// Hace un test entero y deja en `salen` qué preguntas han sido. Falla las que son múltiplo de `falla`.
+static int un_test(n0_lanzador_t *l, int falla, int *salen) {
+    int n = 0;
+    accion_de_prueba(l, N0_ACT_ELEGIR);  // empezar
+    for (;; n++) {
+        pintar_la_de_arriba(l);
+        const n0_nodo_t *p = nodo_de(N0_NODO_PREGUNTA, 0);
+        if (!p || n == 97) return n;
+        salen[n] = atoi(p->a);
+        if (salen[n] % falla) accion_de_prueba(l, N0_ACT_DERECHA);
+        accion_de_prueba(l, N0_ACT_ELEGIR);  // contestar
+        accion_de_prueba(l, N0_ACT_ELEGIR);  // siguiente
+    }
+}
+
+static const char *en_fila(n0_lanzador_t *l, const char *t) {
+    pintar_la_de_arriba(l);
+    const n0_nodo_t *f = fila_con_texto(n0_ultima_vista(), t);
+    return f && f->b ? f->b : "?";
+}
+
+// El banco de 97 de la prueba anterior, unos días seguidos.
+static void test_los_repasos_salen_cuando_tocan(void) {
+    static uint8_t log[4096], valores[4096];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+    poner_banco(&al, "Grande", "tai", "cccc444444444444444444444444444444444444444444444444444444444444");
+    static n0_servicios_t sv;
+    sv = N0_SERVICIOS_ALMACEN;
+    sv.banco_bytes = banco97;
+    sv.tablero_hora = hora_plan;
+    sv.tests_gusto = gusto_p;
+    sv.test_respuesta = respuesta_plan;
+    sv.tests_plan = plan_p;
+    memset(g_plan_t, 0, sizeof(g_plan_t));
+    g_plan = (n0_plan_tabla_t){g_plan_t, 256, 0};
+    g_gusto_p = 20;
+    g_ahora_plan = T0_PLAN;
+    static n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, NULL);
+    n0_registrar_apps(&l);
+    COMPRUEBA(n0_abrir(&l, "tests", true) == N0_OK, "abrir Test");
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(!strcmp(en_fila(&l, "Grande"), "97 preguntas"), "sin estrenar dice «%s»", en_fila(&l, "Grande"));
+
+    // Día 1: todo nuevo, y ninguna de las que no traen solución.
+    int uno[97], dos[97], tres[97];
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), "lo que toca"), "dice «%s»", en_fila(&l, "Repasar"));
+    int n = un_test(&l, 3, uno), fallos = 0;
+    COMPRUEBA(n == 20, "salen %d", n);
+    for (int i = 0; i < n; i++) {
+        COMPRUEBA(uno[i] % 10, "sale la %d, que no trae solución", uno[i]);
+        fallos += uno[i] % 3 == 0;
+    }
+    COMPRUEBA(fallos > 0 && fallos < 20, "la prueba necesita de las dos: %d", fallos);
+    COMPRUEBA(!strcmp(en_fila(&l, "Para mañana"), "20"), "mañana %s", en_fila(&l, "Para mañana"));
+    COMPRUEBA(!strcmp(en_fila(&l, "Grande"), "20 de 97 vistas"), "%s", en_fila(&l, "Grande"));
+    accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
+
+    // Solo fallos: justo esos. Acertados, dejan de estarlo y la opción desaparece.
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    for (int i = 0; i < 3; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    char pone[24];
+    snprintf(pone, sizeof(pone), "solo fallos (%d)", fallos);
+    COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), pone), "dice «%s»", en_fila(&l, "Repasar"));
+    for (int i = 0; i < 3; i++) accion_de_prueba(&l, N0_ACT_DERECHA);
+    n = un_test(&l, 1000, dos);
+    COMPRUEBA(n == fallos, "de %d fallos salen %d", fallos, n);
+    for (int i = 0; i < n; i++) {
+        int k = 0;
+        while (k < 20 && uno[k] != dos[i]) k++;
+        COMPRUEBA(k < 20 && dos[i] % 3 == 0, "la %d no se había fallado", dos[i]);
+    }
+    accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(!strcmp(en_fila(&l, "Repasar"), "lo que toca"), "sin fallos sigue «%s»", en_fila(&l, "Repasar"));
+    accion_de_prueba(&l, N0_ACT_ATRAS);
+
+    // Día 2: tocan las veinte de ayer, también las falladas. En un test de treinta, van
+    // primero y lo demás es nuevo.
+    g_ahora_plan += DIA_S;
+    accion_de_prueba(&l, N0_ACT_ATRAS_LARGO);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    COMPRUEBA(!strcmp(en_fila(&l, "Grande"), "20 para hoy"), "dice «%s»", en_fila(&l, "Grande"));
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_IZQUIERDA);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);  // treinta
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    n = un_test(&l, 1000, tres);
+    COMPRUEBA(n == 30, "salen %d", n);
+    for (int i = 0; i < n; i++) {
+        int k = 0;
+        while (k < 20 && uno[k] != tres[i]) k++;
+        COMPRUEBA((k < 20) == (i < 20), "la %d (%d) no está en su sitio", i, tres[i]);
+        for (k = 0; k < i; k++) COMPRUEBA(tres[k] != tres[i], "la %d, dos veces", tres[i]);
+    }
+    // Mañana vuelven las diez nuevas y las que se fallaron el primer día.
+    snprintf(pone, sizeof(pone), "%d", 10 + fallos);
+    COMPRUEBA(!strcmp(en_fila(&l, "Para mañana"), pone), "mañana %s y no %s", en_fila(&l, "Para mañana"), pone);
     n0_cerrar(&l);
     n0_almacen_activar(NULL);
 }
@@ -4934,6 +5105,8 @@ int main(void) {
     test_pantalla_de_bateria();
     test_subir_repasos();
     test_un_banco_grande_sale_entero();
+    test_planificador();
+    test_los_repasos_salen_cuando_tocan();
     test_test_entra_por_dos_puertas();
     test_una_lista_pinta_su_rotulo();
     test_el_lector_del_banco_lee_un_banco();

@@ -14,6 +14,7 @@
 
 #include "autonomia.h"
 #include "clima.h"
+#include "planificador.h"
 #include "pomodoro.h"
 #include "vista.h"
 
@@ -499,6 +500,9 @@ typedef struct {
     // cosa de la app. `ahora_ms` es un cronómetro, no una hora: solo sirve para restar.
     n0_err_t (*test_respuesta)(n0_ctx_t *, const n0_respuesta_t *r);
     uint32_t (*ahora_ms)(n0_ctx_t *);
+    // Cuándo toca cada pregunta, con lo contestado hasta ahora. Es la tabla viva, no una copia.
+    // NULL si no se puede saber.
+    const n0_plan_tabla_t *(*tests_plan)(n0_ctx_t *);
 
     // --- El wifi -------------------------------------------------------
     //

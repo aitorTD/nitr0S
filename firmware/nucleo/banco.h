@@ -64,6 +64,10 @@ int n0_banco_cuantas(const char *json, size_t n);
 // es el estado que se queda viejo cuando alguien cambia de banco.
 bool n0_banco_pregunta(const char *json, size_t n, int i, n0_banco_pregunta_t *out);
 
+// Todas, de una pasada, y devuelve cuántas. Lo que recibe `ver` vale mientras dura la llamada.
+int n0_banco_recorrer(const char *json, size_t n,
+                      void (*ver)(void *ctx, int i, const n0_banco_pregunta_t *p), void *ctx);
+
 // El nombre del banco, por si hace falta sin mirar la entidad que lo apunta.
 bool n0_banco_nombre(const char *json, size_t n, char *out, size_t cap);
 

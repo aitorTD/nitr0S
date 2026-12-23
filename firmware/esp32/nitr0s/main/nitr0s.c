@@ -968,6 +968,14 @@ static n0_err_t sv_test_respuesta(n0_ctx_t *c, const n0_respuesta_t *r) {
     return repasos_anotar(r) ? N0_OK : N0_ERR_SIN_CAP;
 }
 
+static const n0_plan_tabla_t *sv_tests_plan(n0_ctx_t *c) {
+    if (!(c->capacidades & N0_CAP_STORE)) return NULL;
+    int64_t t0 = esp_timer_get_time();  // leer la tarjeta no cuenta en el plazo de la app
+    const n0_plan_tabla_t *p = repasos_plan();
+    S.lanz.us_ajenos += (uint64_t)(esp_timer_get_time() - t0);
+    return p;
+}
+
 static uint32_t sv_ahora_ms(n0_ctx_t *c) {
     (void)c;
     return (uint32_t)(esp_timer_get_time() / 1000);
@@ -2093,6 +2101,7 @@ void app_main(void) {
     S.sv.tests_gusto = sv_tests_gusto;
     S.sv.test_respuesta = sv_test_respuesta;
     S.sv.ahora_ms = sv_ahora_ms;
+    S.sv.tests_plan = sv_tests_plan;
     // La cache de los bancos de preguntas, que también vive en la tarjeta.
     // Va DESPUÉS de montarla y aparte de los libros a propósito: son dos cosas
     // que usan la tarjeta y que fallan por separado, y juntarlas haría que

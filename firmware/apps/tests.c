@@ -19,6 +19,10 @@
 // (1003 y 1004), y no esta app: una app que se olvide de filtrar enseña los de
 // la carrera dentro de las oposiciones y nadie se entera hasta verlo.
 //
+// QUÉ PREGUNTAS SALEN. Lo que toca hoy según nucleo/planificador.c, y si se piden más,
+// nuevas: lo vencido va siempre primero (T4). O al azar, o solo las que se fallaron la última
+// vez. Salir en un test cuenta igual en los tres.
+//
 // DE DÓNDE SALEN LAS PREGUNTAS. De dos sitios, y hacen falta los dos. El
 // PUNTERO de cada banco —su nombre y el resumen SHA-256 de sus preguntas—
 // llega por el registro de operaciones, como cualquier otra entidad. Los
@@ -63,6 +67,10 @@ typedef struct {
     char hash[65];
     bool bajado;
     int16_t preguntas;  // -1 si aún no se sabe
+    // Del plan. Las que no traen solución no se programan.
+    int16_t hoy, manana;  // las que tocan ya, y las que tocarán mañana si hoy no se hace nada
+    int16_t falladas;     // la última vez
+    int16_t vistas;       // alguna vez
 } banco_t;
 
 typedef struct {
@@ -90,6 +98,9 @@ typedef struct {
     int16_t n;        // preguntas de la sesión
     int16_t aciertos;
     int16_t vistas;   // del banco, contando esta sesión
+    bool hay_plan;
+    uint16_t dia;     // el de hoy, para el plan. 0 sin hora
+    uint32_t azar;    // cambia en cada sesión
     int16_t puntuan;  // las que traen la solución: solo esas cuentan para la nota
     int16_t i_fallo;
     int8_t respuestas[MAX_PREGUNTAS];
@@ -156,10 +167,12 @@ static vuelta_t *vuelta_de(n0_ctx_t *c, const char *hash, int16_t total) {
 
 // CÓMO SE QUIEREN LOS TESTS. Vale para todos los bancos y lo guarda la plataforma, para no
 // tener que elegirlo cada día.
+typedef enum { LO_QUE_TOCA = 0, AL_AZAR, SOLO_FALLOS } modo_t;
 static struct {
     int16_t cuantas;
     bool examen;
-} g_gusto = {20, false};
+    modo_t modo;
+} g_gusto = {20, false, LO_QUE_TOCA};
 
 static void gusto_leer(n0_ctx_t *c) {
     uint32_t v = 0;
@@ -167,14 +180,28 @@ static void gusto_leer(n0_ctx_t *c) {
     if ((v & 0xFFFF) == 0 || (v & 0xFFFF) > TODAS) return;
     g_gusto.cuantas = (int16_t)(v & 0xFFFF);
     g_gusto.examen = (v >> 16) & 1;
+    g_gusto.modo = ((v >> 17) & 3) <= SOLO_FALLOS ? (modo_t)((v >> 17) & 3) : LO_QUE_TOCA;
 }
 
 static void gusto_guardar(n0_ctx_t *c) {
-    uint32_t v = (uint32_t)g_gusto.cuantas | (g_gusto.examen ? 1u << 16 : 0);
+    uint32_t v = (uint32_t)g_gusto.cuantas | (g_gusto.examen ? 1u << 16 : 0) | (uint32_t)g_gusto.modo << 17;
     if (c->sv->tests_gusto) c->sv->tests_gusto(c, &v, true);
 }
 
-static int16_t tope_de(const banco_t *b) { return b->preguntas < MAX_PREGUNTAS ? b->preguntas : MAX_PREGUNTAS; }
+// El modo vale para todos los bancos: en uno sin fallos, «solo fallos» no se puede.
+static modo_t modo_de(const banco_t *b) {
+    return g_gusto.modo == SOLO_FALLOS && b->falladas == 0 ? LO_QUE_TOCA : g_gusto.modo;
+}
+
+static void otro_modo(const banco_t *b) {
+    const modo_t m = modo_de(b);
+    g_gusto.modo = m == LO_QUE_TOCA ? AL_AZAR : m == AL_AZAR && b->falladas > 0 ? SOLO_FALLOS : LO_QUE_TOCA;
+}
+
+static int16_t tope_de(const banco_t *b) {
+    const int16_t hay = modo_de(b) == SOLO_FALLOS ? b->falladas : b->preguntas;
+    return hay < MAX_PREGUNTAS ? hay : MAX_PREGUNTAS;
+}
 
 static int16_t cuantas_de(const banco_t *b) {
     const int16_t t = tope_de(b);
@@ -227,6 +254,43 @@ static void contar_puertas(n0_ctx_t *c) {
     }
 }
 
+// Contar un banco: cuántas trae y, de esas, cuántas tocan.
+typedef struct {
+    const n0_plan_tabla_t *plan;
+    banco_t *b;
+    uint16_t dia;
+} cuenta_t;
+
+static void contar_una(void *ctx, int i, const n0_banco_pregunta_t *p) {
+    (void)i;
+    cuenta_t *k = ctx;
+    const n0_plan_t *q = p->correcta >= 0 ? n0_plan_de(k->plan, p->question_id) : NULL;
+    if (!q) return;
+    k->b->vistas++;
+    k->b->falladas = (int16_t)(k->b->falladas + q->mal);
+    if (!k->dia) return;
+    k->b->hoy = (int16_t)(k->b->hoy + (q->vence <= k->dia));
+    k->b->manana = (int16_t)(k->b->manana + (q->vence <= k->dia + 1));
+}
+
+static void contar_banco(n0_ctx_t *c, banco_t *b) {
+    estado_t *e = est(c);
+    b->bajado = false;
+    b->preguntas = -1;
+    b->hoy = b->manana = b->falladas = b->vistas = 0;
+    const char *datos = NULL;
+    size_t n = 0;
+    if (!c->sv->banco_bytes || !b->hash[0] || c->sv->banco_bytes(c, b->hash, &datos, &n) != N0_OK || !datos)
+        return;
+    static n0_tablero_hora_t h;
+    memset(&h, 0, sizeof(h));
+    e->dia = c->sv->tablero_hora && c->sv->tablero_hora(c, &h) == N0_OK ? n0_plan_dia(h.ahora_s) : 0;
+    cuenta_t k = {.plan = c->sv->tests_plan ? c->sv->tests_plan(c) : NULL, .b = b, .dia = e->dia};
+    e->hay_plan = k.plan != NULL;
+    b->bajado = true;
+    b->preguntas = (int16_t)n0_banco_recorrer(datos, n, contar_una, &k);
+}
+
 // Los bancos de la puerta abierta, con su nombre y su hash copiados a la
 // arena: el almacén reutiliza su buffer en cada llamada.
 //
@@ -249,16 +313,7 @@ static n0_err_t releer(n0_ctx_t *c) {
         banco_t *b = &e->bancos[e->n_bancos];
         snprintf(b->nombre, sizeof(b->nombre), "%s", t ? t : "(sin nombre)");
         snprintf(b->hash, sizeof(b->hash), "%s", h ? h : "");
-        b->bajado = false;
-        b->preguntas = -1;
-        if (c->sv->banco_bytes && b->hash[0]) {
-            const char *datos = NULL;
-            size_t n = 0;
-            if (c->sv->banco_bytes(c, b->hash, &datos, &n) == N0_OK && datos) {
-                b->bajado = true;
-                b->preguntas = (int16_t)n0_banco_cuantas(datos, n);
-            }
-        }
+        contar_banco(c, b);
         e->n_bancos++;
     }
     c->sv->lista_cerrar(c, it);
@@ -318,10 +373,59 @@ static n0_err_t cambiaron_datos(n0_ctx_t *c, uint32_t ds) {
     return N0_OK;
 }
 
-static void empezar_sesion(n0_ctx_t *c) {
+// ELEGIR CON EL PLAN. De una pasada, quedándose con las de número más bajo: primero lo que
+// toca, por lo que lleva esperando; luego las nuevas, revueltas; luego lo que aún no toca; y
+// al final las que no traen solución, que ni se corrigen ni se aprenden.
+typedef struct {
+    const n0_plan_tabla_t *plan;
+    estado_t *e;
+    int16_t quiere;
+    bool fallos;
+} eleccion_t;
+static uint32_t g_puntos[MAX_PREGUNTAS];
+
+static void elegir_una(void *ctx, int i, const n0_banco_pregunta_t *p) {
+    eleccion_t *k = ctx;
+    estado_t *e = k->e;
+    const n0_plan_t *q = p->correcta >= 0 ? n0_plan_de(k->plan, p->question_id) : NULL;
+    const uint32_t az = e->azar ? mezclar(e->azar + (uint32_t)i) : 0;
+    uint32_t v;
+    if (k->fallos) {
+        if (!q || !q->mal) return;
+        v = (127u - q->fallos) << 8 | (az & 0xFF);
+    } else if (q) {  // sin hora no se sabe qué ha vencido: por orden, y basta
+        v = (e->dia && q->vence > e->dia ? 2u << 30 : 0) | (uint32_t)q->vence << 8 | (az & 0xFF);
+    } else {
+        v = (p->correcta >= 0 ? 1u : 3u) << 30 | az >> 2;
+    }
+    if (e->n == k->quiere && g_puntos[e->n - 1] <= v) return;
+    int j = e->n < k->quiere ? e->n++ : e->n - 1;
+    for (; j > 0 && g_puntos[j - 1] > v; j--) {
+        g_puntos[j] = g_puntos[j - 1];
+        e->cuales[j] = e->cuales[j - 1];
+    }
+    g_puntos[j] = v;
+    e->cuales[j] = (int16_t)i;
+}
+
+static void elegir(n0_ctx_t *c, const banco_t *b, modo_t modo) {
     estado_t *e = est(c);
-    const banco_t *b = &e->bancos[e->sel_banco];
-    if (b->preguntas <= 0) return;  // sin preguntas no hay sesión que empezar
+    const char *datos = NULL;
+    size_t n = 0;
+    e->n = 0;
+    if (c->sv->banco_bytes(c, b->hash, &datos, &n) != N0_OK || !datos) return;
+    static n0_tablero_hora_t h;
+    memset(&h, 0, sizeof(h));
+    if (!c->sv->tablero_hora || c->sv->tablero_hora(c, &h) != N0_OK) h.ahora_s = 0;
+    e->dia = n0_plan_dia(h.ahora_s);
+    e->azar = h.ahora_s > 0 ? mezclar((uint32_t)h.ahora_s) : 0;  // sin hora, en el orden del banco
+    eleccion_t k = {.plan = c->sv->tests_plan ? c->sv->tests_plan(c) : NULL, .e = e,
+                    .quiere = cuantas_de(b), .fallos = modo == SOLO_FALLOS};
+    n0_banco_recorrer(datos, n, elegir_una, &k);
+}
+
+static void elegir_al_azar(n0_ctx_t *c, const banco_t *b) {
+    estado_t *e = est(c);
     // Si la vuelta se acaba a medias se empieza otra, saltándose las que ya están en esta
     // sesión: quien pide veinte tiene veinte, y ninguna dos veces.
     const int16_t quiere = cuantas_de(b);
@@ -335,6 +439,17 @@ static void empezar_sesion(n0_ctx_t *c) {
         if (k == e->n) e->cuales[e->n++] = q;
     }
     e->vistas = v->hechas;
+}
+
+static void empezar_sesion(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    const banco_t *b = &e->bancos[e->sel_banco];
+    if (b->preguntas <= 0) return;  // sin preguntas no hay sesión que empezar
+    const modo_t modo = modo_de(b);
+    e->vistas = 0;
+    if (modo == AL_AZAR) elegir_al_azar(c, b);
+    else elegir(c, b, modo);
+    if (e->n == 0) return;
     e->corregida = false;
     e->anotadas = e->perdidas = 0;
     e->vista = VISTA_SESION;
@@ -368,8 +483,12 @@ static void siguiente(n0_ctx_t *c) {
     estado_t *e = est(c);
     e->corregida = false;
     e->sel_op = 0;
-    if (++e->i >= e->n) e->vista = VISTA_RESULTADO;
-    else cargar_pregunta(c);
+    if (++e->i < e->n) {
+        cargar_pregunta(c);
+        return;
+    }
+    e->vista = VISTA_RESULTADO;
+    contar_banco(c, &e->bancos[e->sel_banco]);  // con lo que se acaba de contestar
 }
 
 static bool fallada(const estado_t *e, int k) { return e->buenas[k] >= 0 && e->respuestas[k] != e->buenas[k]; }
@@ -412,7 +531,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         } else if (e->vista == VISTA_BANCOS) {
             if ((int)ev->arg < e->n_bancos) e->sel_banco = (int16_t)ev->arg;
         } else if (e->vista == VISTA_AJUSTES) {
-            if ((int)ev->arg < 3) e->sel_aj = (int16_t)ev->arg;
+            if ((int)ev->arg < 4) e->sel_aj = (int16_t)ev->arg;
         } else if (e->vista == VISTA_SESION && e->hay_p && !e->corregida) {
             if ((int)ev->arg < e->p.n_opciones) e->sel_op = (int16_t)ev->arg;
         }
@@ -438,7 +557,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             if (ev->accion == N0_ACT_ELEGIR && e->n_bancos > 0 &&
                 e->bancos[e->sel_banco].bajado && e->bancos[e->sel_banco].preguntas > 0) {
                 e->vista = VISTA_AJUSTES;
-                e->sel_aj = 2;  // en «Empezar»: lo de la última vez está a una pulsación
+                e->sel_aj = 3;  // en «Empezar»: lo de la última vez está a una pulsación
                 break;
             }
             // Volver a elegir asignatura es navegación INTERNA de la app, así
@@ -452,11 +571,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             break;
 
         case VISTA_AJUSTES:
-            e->sel_aj = n0_mover_sel(e->sel_aj, 3, 1, ev->accion, paso);
+            e->sel_aj = n0_mover_sel(e->sel_aj, 4, 1, ev->accion, paso);
             if (ev->accion == N0_ACT_ATRAS || ev->accion == N0_ACT_ATRAS_LARGO) e->vista = VISTA_BANCOS;
             if (ev->accion != N0_ACT_ELEGIR) break;
-            if (e->sel_aj == 0) otra_cantidad(&e->bancos[e->sel_banco]);
-            else if (e->sel_aj == 1) g_gusto.examen = !g_gusto.examen;
+            if (e->sel_aj == 0) otro_modo(&e->bancos[e->sel_banco]);
+            else if (e->sel_aj == 1) otra_cantidad(&e->bancos[e->sel_banco]);
+            else if (e->sel_aj == 2) g_gusto.examen = !g_gusto.examen;
             else {
                 gusto_guardar(c);
                 empezar_sesion(c);
@@ -595,6 +715,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                 snprintf(sub[i], sizeof(sub[i]), "sin bajar");
             else if (b->preguntas <= 0)
                 snprintf(sub[i], sizeof(sub[i]), "vacío");
+            else if (b->hoy > 0)
+                snprintf(sub[i], sizeof(sub[i]), "%d para hoy", b->hoy);
             else
                 snprintf(sub[i], sizeof(sub[i]), "%d preguntas", b->preguntas);
             // La marca dice de un vistazo si se puede abrir: pendiente es
@@ -618,15 +740,22 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t p = n0_pantalla(v, bk->nombre);
         int16_t l = n0_lista(v, p, e->sel_aj, 0, 1, N0_LISTA_ABRE);
         n0_lista_rotulo(v, l, "ANTES DE EMPEZAR");
-        if (n == bk->preguntas) snprintf(sub[0], sizeof(sub[0]), "todas (%d)", n);
-        else snprintf(sub[0], sizeof(sub[0]), "%d de %d", n, bk->preguntas);
+        const modo_t m = modo_de(bk);
+        const int hay = m == SOLO_FALLOS ? bk->falladas : bk->preguntas;
+        const int cuenta = m == SOLO_FALLOS ? bk->falladas : m == LO_QUE_TOCA ? bk->hoy : 0;
+        const char *que = m == SOLO_FALLOS ? "solo fallos" : m == AL_AZAR ? "al azar" : "lo que toca";
+        if (cuenta > 0) snprintf(sub[1], sizeof(sub[1]), "%s (%d)", que, cuenta);
+        else snprintf(sub[1], sizeof(sub[1]), "%s", que);
+        n0_fila(v, l, "Repasar", sub[1], N0_MARCA_NINGUNA);
+        if (n == hay) snprintf(sub[0], sizeof(sub[0]), "todas (%d)", n);
+        else snprintf(sub[0], sizeof(sub[0]), "%d de %d", n, hay);
         n0_fila(v, l, "Preguntas", sub[0], N0_MARCA_NINGUNA);
         n0_fila(v, l, "Modo examen", g_gusto.examen ? "Sí" : "No", N0_MARCA_NINGUNA);
         n0_fila(v, l, "Empezar", NULL, N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
         n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-        n0_accion(v, b, N0_ACT_ELEGIR, e->sel_aj == 2 ? "Empezar" : "Cambiar");
+        n0_accion(v, b, N0_ACT_ELEGIR, e->sel_aj == 3 ? "Empezar" : "Cambiar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
@@ -695,8 +824,15 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     else snprintf(sub[1], sizeof(sub[1]), "sin soluciones");
     n0_fila(v, l, "Nota", sub[1], N0_MARCA_NINGUNA);
     const banco_t *bk = &e->bancos[e->sel_banco];
-    snprintf(sub[2], sizeof(sub[2]), "%d de %d vistas", e->vistas, bk->preguntas);
-    n0_fila(v, l, bk->nombre, sub[2], N0_MARCA_NINGUNA);
+    const int vistas = e->hay_plan ? bk->vistas : e->vistas;
+    if (vistas > 0) {
+        snprintf(sub[2], sizeof(sub[2]), "%d de %d vistas", vistas, bk->preguntas);
+        n0_fila(v, l, bk->nombre, sub[2], N0_MARCA_NINGUNA);
+    }
+    if (e->hay_plan && e->dia) {
+        snprintf(sub[4], sizeof(sub[4]), "%d", bk->manana);
+        n0_fila(v, l, "Para mañana", sub[4], N0_MARCA_NINGUNA);
+    }
     // Que se guarden es lo normal y no se dice. Que no, sí.
     if (e->perdidas) {
         snprintf(sub[3], sizeof(sub[3]), "%d sin guardar", e->perdidas);

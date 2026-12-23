@@ -271,19 +271,24 @@ static bool una_pregunta(lec_t *l, n0_banco_pregunta_t *out) {
     return true;
 }
 
-int n0_banco_cuantas(const char *json, size_t n) {
+int n0_banco_recorrer(const char *json, size_t n,
+                      void (*ver)(void *ctx, int i, const n0_banco_pregunta_t *p), void *ctx) {
+    static n0_banco_pregunta_t p;  // más de 1 KB: en la pila del aparato no
     if (!json || n == 0) return 0;
     lec_t l = {json, json + n};
     if (!hasta_preguntas(&l)) return 0;
     if (mira(&l, ']')) return 0;
     int k = 0;
     for (;;) {
-        if (!una_pregunta(&l, NULL)) return k;  // lo leído hasta aquí vale
+        if (!una_pregunta(&l, ver ? &p : NULL)) return k;  // lo leído hasta aquí vale
+        if (ver) ver(ctx, k, &p);
         k++;
         if (!come(&l, ',')) break;
     }
     return k;
 }
+
+int n0_banco_cuantas(const char *json, size_t n) { return n0_banco_recorrer(json, n, NULL, NULL); }
 
 bool n0_banco_pregunta(const char *json, size_t n, int i, n0_banco_pregunta_t *out) {
     if (!json || n == 0 || i < 0 || !out) return false;
