@@ -68,7 +68,6 @@ static void decir_dns(void) {
 
 static void al_evento(void *arg, esp_event_base_t base, int32_t id, void *datos) {
     (void)arg;
-    (void)datos;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         // SOLO si se está intentando entrar en una red. Desde que se puede
         // buscar redes desde el aparato, la radio también se enciende para
@@ -77,6 +76,8 @@ static void al_evento(void *arg, esp_event_base_t base, int32_t id, void *datos)
         if (g_conectando) esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         if (!g_conectando) return;
+        const wifi_event_sta_disconnected_t *d = datos;
+        ESP_LOGW(ETQ, "la red no deja entrar: motivo %d, señal %d", d->reason, d->rssi);
         // Tres intentos y se deja. Reintentar en bucle con la radio encendida
         // es exactamente el modo de fallo que el brief señala como más
         // probable: el aparato no duerme y la batería se va en eso.

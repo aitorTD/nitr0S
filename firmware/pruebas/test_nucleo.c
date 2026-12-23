@@ -4241,6 +4241,24 @@ static void test_anuncio_de_firmware(void) {
     n0_almacen_activar(NULL);
 }
 
+static int sin_red_n;
+static n0_err_t sin_red(n0_ctx_t *c) { (void)c; sin_red_n++; return N0_ERR_ESTADO; }
+
+// Sincronizar sin red tres veces seguidas y Ajustes sigue abierto.
+static void test_sincronizar_sin_red_no_rompe_ajustes(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+    sv.sync_forzar = sin_red;
+    wf_accion(&l, N0_ACT_IZQUIERDA, 2);
+    for (int i = 0; i < 3; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(n0_activa(&l) >= 0, "sin red, Ajustes se cierra");
+    COMPRUEBA(sin_red_n == 3, "se ha pedido %d veces", sin_red_n);
+    n0_almacen_activar(NULL);
+}
+
 // --- Ajustes > Versión ---
 static n0_fw_t g_fw;
 static int fw_nueva, fw_anterior;
@@ -4937,6 +4955,7 @@ int main(void) {
     test_novedad();
     test_anuncio_de_firmware();
     test_pantalla_de_version();
+    test_sincronizar_sin_red_no_rompe_ajustes();
     test_lo_tecleado_se_guarda();
     test_lo_marcado_se_va_a_completados_tras_su_margen();
     test_sin_plazo_lo_marcado_se_va_en_el_acto();

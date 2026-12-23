@@ -17,7 +17,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "soc/timer_group_struct.h"
+#include "esp_ipc_isr.h"
+#include "hal/mmu_ll.h"
 #include "hal/wdt_hal.h"
+#include "rom/cache.h"
 
 #ifndef NITR0S_FECHA
 #define NITR0S_FECHA 0
@@ -39,7 +42,7 @@ uint32_t relevo_fecha(void) { return ((const volatile relevo_marca_t *)&g_marca)
 // cualquier otra tabla, o corriendo desde app0, aquí no se escribe nada.
 static uint32_t base(void) {
     const esp_partition_t *p = esp_ota_get_running_partition();
-    if (!p || p->subtype != ESP_PARTITION_SUBTYPE_APP_OTA_1 || p->size < 3 * RELEVO_HUECO ||
+    if (!p || p->subtype != ESP_PARTITION_SUBTYPE_APP_OTA_1 || p->size < 3 * RELEVO_HUECO + BLOQUE ||
         p->address % BLOQUE != 0)
         return 0;
     return p->address;
@@ -172,8 +175,21 @@ static IRAM_ATTR __attribute__((noinline)) bool pasar_sector(uint32_t a, uint32_
     return false;
 }
 
+// EL ENSAYO, ANTES DE BORRAR NADA. El 23-12-2026 la primera actualización de verdad dejó el
+// hueco borrado y sin escribir: esp_flash_read() llama por una tabla de punteros a una
+// función que vivía en la flash. Aquí se quita de en medio la flash entera, como si ya
+// estuviera borrada, y se copia un sector a un sitio que no usa nadie. Si falta algo se
+// cae ahora, el guardián reinicia, y arranca la versión de siempre.
+static IRAM_ATTR __attribute__((noinline)) bool a_ciegas(uint32_t prueba, uint32_t de) {
+    mmu_ll_unmap_all(0);
+    Cache_Invalidate_ICache_All();
+    Cache_Invalidate_DCache_All();
+    return esp_flash_erase_region(esp_flash_default_chip, prueba, BLOQUE) == ESP_OK &&
+           pasar_sector(prueba, de);
+}
+
 static IRAM_ATTR __attribute__((noinline, noreturn)) void pisar(uint32_t a, uint32_t de, uint32_t n) {
-    bool ok = true;
+    bool ok = a_ciegas(a + 3 * RELEVO_HUECO, de);
     for (uint32_t o = 0; o < n && ok; o += BLOQUE)
         ok = esp_flash_erase_region(esp_flash_default_chip, a + o, BLOQUE) == ESP_OK;
     for (uint32_t o = SECTOR; o < n && ok; o += SECTOR) ok = pasar_sector(a + o, de + o);
@@ -213,6 +229,9 @@ void relevo_copiar(relevo_sitio_t s) {
     vTaskDelay(pdMS_TO_TICKS(100));  // que la línea salga por el cable
     const uint32_t de = b + (uint32_t)s * RELEVO_HUECO;
 
+    // El otro núcleo, primero a un bucle que vive en la RAM y luego parado del todo: si se le
+    // para donde pille, puede quedarse a medio leer de la flash.
+    esp_ipc_isr_stall_other_cpu();
     portDISABLE_INTERRUPTS();
     esp_cpu_stall(!esp_cpu_get_core_id());
     parar_guardianes();

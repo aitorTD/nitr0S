@@ -862,7 +862,11 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         }
         case N0_ACT_ELEGIR:
             if (e->sel == FILA_BATERIA && c->sv->bateria_historia) e->bat = true;
-            if (e->sel == FILA_SINCRONIZAR && c->sv->sync_forzar) return c->sv->sync_forzar(c);
+            if (e->sel == FILA_SINCRONIZAR && c->sv->sync_forzar) {
+                // Que no haya red no es que Ajustes se haya roto: a la segunda lo bloqueaba.
+                const n0_err_t r = c->sv->sync_forzar(c);
+                return r == N0_ERR_ESTADO ? N0_OK : r;
+            }
             if (e->sel == FILA_CALIBRAR && c->sv->pantalla_calibrar)
                 return c->sv->pantalla_calibrar(c);
             if (e->sel == fila_wifi(c)) {

@@ -1,0 +1,7 @@
+# Las dos funciones de ESP-IDF que esp_flash_read y esp_flash_write llaman por punteros y que
+# se quedan en la flash. relevo.c la borra mientras las usa. Ver herramientas/en-la-ram.py.
+[mapping:relevo]
+archive: libesp_hal_mspi.a
+entries:
+    spi_flash_hal: spi_flash_hal_supports_direct_read (noflash)
+    spi_flash_hal: spi_flash_hal_supports_direct_write (noflash)

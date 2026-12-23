@@ -30,3 +30,4 @@ esp_err_t esp_wifi_scan_start(const wifi_scan_config_t*, int bloqueante);
 esp_err_t esp_wifi_scan_get_ap_num(uint16_t*);
 esp_err_t esp_wifi_scan_get_ap_records(uint16_t*, wifi_ap_record_t*);
 esp_err_t esp_wifi_clear_ap_list(void);
+typedef struct { uint8_t reason; int8_t rssi; } wifi_event_sta_disconnected_t;

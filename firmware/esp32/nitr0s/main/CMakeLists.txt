@@ -97,6 +97,7 @@ idf_component_register(
          "${APPS}/libros.c"
          "${APPS}/registro.c"
          "${APPS}/completar.c"
+    LDFRAGMENTS relevo.lf
     INCLUDE_DIRS "."
     # La CA de casa, dentro del binario. Ver el bloque de arriba del fichero.
     EMBED_TXTFILES "ca-de-casa.pem"
