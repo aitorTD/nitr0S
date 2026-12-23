@@ -1,5 +1,6 @@
-/* La consola: papel y tinta, ángulos rectos, bordes de 2 px y sombra dura, el mismo idioma
-   que el aparato. Las letras las sirve la propia Pi, y de ningún CDN. */
+/* La consola: lo que tienen en común los siete temas. Qué hace cada cosa y cuánto mide lo que
+   se toca está aquí; cómo es cada tema, en temas.css. Las letras las sirve la propia Pi, y de
+   ningún CDN. */
 @font-face { font-family: 'Geist Pixel'; src: url(/letra/GeistPixel.woff2) format('woff2');
              font-display: swap; }
 @font-face { font-family: Geist; src: url(/letra/Geist.woff2) format('woff2');
@@ -9,9 +10,8 @@
 @font-face { font-family: 'JetBrains Mono'; src: url(/letra/JetBrainsMono.woff2) format('woff2');
              font-weight: 400 700; font-display: swap; }
 
-/* Este es el tema Nitro, y lo que tienen en común todos. Los otros seis del aparato cambian
-   lo suyo en temas.css. Claro y oscuro, UNA definición: lo que cambia es de qué lado está
-   la tinta. */
+/* Los colores de partida, los de Nitro. Claro y oscuro, UNA definición: lo que cambia es de
+   qué lado está la tinta. */
 :root[data-tema=claro] {
   color-scheme: light;
   --papel: #f9f9f7; --base: #fff; --pozo: #ededeb; --raya: #dcdcd8;
@@ -56,7 +56,7 @@ button, summary, a, label { -webkit-tap-highlight-color: transparent; touch-acti
    de cada día abajo, donde llega el pulgar, y las demás detrás de «Más». */
 .lado { position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; width: var(--lado); display: flex; flex-direction: column;
         overflow-y: auto; background: var(--base); border-right: var(--borde); padding: 18px 12px 14px; }
-.lado .logo { font-size: 27px; padding: 0 10px 16px; }
+.lado .logo { font-size: 58px; padding: 0 10px 20px; }
 .lado nav { flex: 1 0 auto; }
 .lado nav p { margin: 14px 10px 4px; font-size: 12px; color: var(--tenue); }
 .lado nav a { display: flex; align-items: center; gap: 11px; padding: 7px 10px; text-decoration: none; font-weight: 500; line-height: 1.3; }
@@ -65,8 +65,12 @@ button, summary, a, label { -webkit-tap-highlight-color: transparent; touch-acti
 .lado .n, .abajo .n { min-width: 20px; padding: 0 5px; margin-left: auto; text-align: center; font: 700 11px/20px var(--mono);
                       background: var(--sel); color: var(--sel-tinta); }
 .lado a[aria-current=page] .n { background: var(--sel-tinta); color: var(--sel); }
-.logo { white-space: nowrap; flex: none; font-family: var(--logo); font-size: 22px; line-height: 1; text-decoration: none; }
-.logo b { display: inline-block; background: var(--sel); color: var(--sel-tinta); padding: 0 3px; margin-left: 1px; font-weight: inherit; }
+/* EL LOGOTIPO ES EL MISMO EN TODOS LOS TEMAS: Geist Pixel y la S en su cuadro. Un tema puede
+   cambiarle el tamaño, el sitio y de qué está hecho; la letra, nunca. Mide 3,1 em de ancho, y
+   cada punto 1/13 em: es lo que separa la S y lo que la rodea. */
+.logo { white-space: nowrap; flex: none; font: 400 30px/.88 var(--logo); letter-spacing: 0; font-synthesis: none; text-decoration: none; }
+.logo i { font-style: normal; }
+.logo b { display: inline-block; background: var(--sel); color: var(--sel-tinta); margin-left: .077em; font-weight: 400; }
 .ico { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 .busca { position: relative; margin: 0 0 4px; }
 .busca .ico { position: absolute; left: 10px; top: 50%; margin-top: -9px; width: 18px; height: 18px; pointer-events: none; }
@@ -338,10 +342,10 @@ textarea.nota-texto + .nota { margin: 6px 0 0; }
 .barra-nota i { display: block; height: 100%; background: var(--tinta); }
 
 /* --- Entrada --------------------------------------------------------------- */
-body.entrar main { flex: 0 1 auto; max-width: 420px; margin: auto; padding: 24px 20px; }
-.portada { text-align: center; margin: 0 0 28px; font-size: 52px; font-weight: 400; }
-.portada .logo { font-size: 52px; }
-.portada .logo b { padding: 0 6px; }
+body.entrar main { flex: 0 1 auto; max-width: 760px; margin: auto; padding: 24px 20px; }
+.entrar main > :not(.portada) { max-width: 380px; margin-left: auto !important; margin-right: auto !important; }
+.portada { text-align: center; margin: 0 0 44px; font-size: 1em; font-weight: 400; }
+.portada .logo { font-size: clamp(88px, 27vw, 228px); }
 
 @media (min-width: 901px) and (max-width: 1080px) {
   :root { --lado: 200px; }
@@ -366,7 +370,7 @@ body.entrar main { flex: 0 1 auto; max-width: 420px; margin: auto; padding: 24px
   /* El menú entero, encima de todo. Se abre con :target, así que también va sin guiones. */
   .lado { display: none; width: auto; right: 0; border: 0; padding: calc(9px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
   .lado:target, .lado.abierto { display: flex; }
-  .lado .logo { font-size: 22px; padding: 11px 0 16px; }
+  .lado .logo { font-size: 64px; padding: 10px 0 26px; }
   .lado nav { flex: 0 0 auto; }
   .lado nav p { margin-left: 0; }
   .lado nav a { padding: 12px 10px; font-size: 17px; border-bottom: 1px solid var(--raya); }

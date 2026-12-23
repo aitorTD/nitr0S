@@ -129,21 +129,28 @@ pantallas en el tema N.
 ### El tema en el panel web
 
 El panel lleva puesto el mismo tema que el aparato, también en la entrada, y desde él se
-cambia. No es un juego de colores: cada tema dice qué es una caja, un título, un botón y lo
-elegido, igual que en la tinta. Con color, que aquí lo hay.
+cambia. No es un juego de colores: cada tema tiene su propia composición. Dice dónde están
+las páginas, qué es una caja, un título, un botón y lo elegido. Con color, que aquí lo hay.
 
-| Tema | En el panel |
-| --- | --- |
-| **Nitro** | Bordes de 2 px y sombra dura. Es la base, en `consola.css` |
-| **Limpio** | Líneas finas, esquinas suaves y la página puesta en un menú gris |
-| **Papel** | Un periódico: cabecera centrada con doble filete, secciones sin caja, sepia |
-| **Clásico** | Escritorio tramado, ventanas de título a rayas, el botón de borde doble |
-| **Cupertino** | Tarjetas sin borde, píldoras, casillas redondas y un solo azul |
-| **Windows 95** | Escritorio verde, biseles, el menú de Inicio y los campos hundidos |
-| **Outer Wilds** | Noche, órbitas en la esquina y el naranja de la hoguera para lo elegido |
+| Tema | En el panel | Las páginas | El logotipo |
+| --- | --- | --- | --- |
+| **Nitro** | Un cartel: campo rojo, rótulos en negativo; solo hace sombra lo que se pulsa | En el campo rojo | De canto, a lo alto de la ventana |
+| **Limpio** | Una sala vacía: sin cajas ni iconos | Una lista; lo elegido lleva un punto negro | Solo, con aire |
+| **Papel** | Un diario salmón, con columnas y filetes | En una línea que se queda arriba al bajar | La cabecera del diario, con la S en lacre |
+| **Clásico** | Escritorio tramado, ventanas de título a rayas, el botón de borde doble | Una ventana de iconos | Se funde en trama |
+| **Cupertino** | Un amanecer a franjas y tarjetas de cristal | En el Dock | La S es un icono, y el nombre está en el fondo |
+| **Windows 95** | Escritorio verde, biseles y campos hundidos | Iconos en el escritorio | Con canto, y en el botón de la barra de tareas |
+| **Outer Wilds** | Noche; las cifras son planetas | En órbita alrededor de una hoguera | El cero es el fuego |
 
-Lo que **no** cambia: el orden de las cosas, dónde se tocan y los textos. Una página se
-escribe una vez y no sabe qué tema hay; si algo solo se ve bien en uno, está mal.
+**El logotipo es siempre el mismo dibujo:** Geist Pixel y la S en su cuadro (`.logo`, en
+`consola.css`). Un tema le cambia el tamaño, el sitio y el material. La letra, nunca.
+
+Lo que **no** cambia: qué páginas hay y en qué orden, los textos y lo que hace cada cosa. En
+el teléfono las páginas están en el mismo sitio en todos: abajo, y detrás de «Más». Una
+página se escribe una vez y no sabe qué tema hay; si algo solo se ve bien en uno, está mal.
+
+`consola.css` es lo común a todos, y `temas.css`, un bloque por tema. Lo que recoloca las
+páginas va dentro de `@media (min-width: 901px)`.
 
 Clásico, Windows 95 y Outer Wilds no tienen modo oscuro: son como son, y el botón se quita.
 
