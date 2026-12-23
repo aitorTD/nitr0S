@@ -91,7 +91,7 @@ Donde se escribe. Es la única parte con teclado, así que es la que crea artíc
   <img src="capturas/consola-movil-inicio.png" width="235" alt="La portada de la consola en el teléfono: qué le falta al aparato, la compra y los recordatorios">
 </p>
 
-Se abre también desde el teléfono, con el navegador. Marcar o añadir algo no recarga la página, y si no hay guiones sigue funcionando con formularios de siempre. La hoja de estilo, el guion y las letras los sirve la propia Pi.
+Se abre también desde el teléfono, con el navegador. Marcar o añadir algo no recarga la página. Si está abierta se pone al día sola en cuanto el aparato sincroniza, un agente escribe o se cambia algo desde otro sitio, salvo que haya algo a medio escribir: entonces espera. Si no hay guiones sigue funcionando con formularios de siempre. La hoja de estilo, el guion y las letras los sirve la propia Pi.
 
 Fíjate en el último recordatorio, *«de un agente»*: lo escribió un asistente externo por la API, y se sabe suyo. Y en *«sin entregar»*: lo que se cambia aquí llega al Xteink en la próxima sincronización, no antes. La consola nunca finge que algo ya ha pasado.
 

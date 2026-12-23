@@ -2,7 +2,7 @@
 // añadir o cambiar de día no recargue la página: pide la misma, y cambia lo de en medio.
 (function () {
   'use strict';
-  var d = document, aqui = location.pathname + location.search, cola = Promise.resolve(), turno = 0, visto = Date.now(), reloj;
+  var d = document, aqui = location.pathname + location.search, cola = Promise.resolve(), turno = 0, visto = Date.now(), reloj, ocupado = 0;
   var main = function () { return d.querySelector('main'); };
   if (d.body.classList.contains('entrar')) return;
   history.scrollRestoration = 'manual';
@@ -44,6 +44,9 @@
   function pintar(html, url, como) {
     var n = new DOMParser().parseFromString(html, 'text/html'), nuevo = n.querySelector('main'), u = new URL(url, location.href);
     if (!nuevo || n.body.classList.contains('entrar')) { location.href = url; return; }
+    // La Pi lleva otra versión: con el estilo de antes saldría descolocada.
+    var hoja = 'link[rel=stylesheet]';
+    if (!como.envio && n.querySelector(hoja).getAttribute('href') !== d.querySelector(hoja).getAttribute('href')) { location.href = url; return; }
     var y = scrollY, misma = u.pathname === location.pathname, tenia = d.activeElement && main().contains(d.activeElement) && d.activeElement.id;
     if (como.hash) u.hash = como.hash;
     if (como.pon) {
@@ -52,6 +55,11 @@
     } else if (como.envio) history.replaceState(null, '', u);
     aqui = u.pathname + u.search;
     d.title = n.title;
+    var malo = como.callado && main().querySelector('.aviso[data-malo]');
+    if (malo) nuevo.insertBefore(malo, nuevo.firstChild);
+    // El tiempo llega aparte: que no se vaya y vuelva.
+    var cielo = como.callado && d.getElementById('clima'), otro = nuevo.querySelector('#clima');
+    if (cielo && otro) otro.replaceWith(cielo);
     main().replaceWith(nuevo);
     ['.lado nav', '.abajo', '.arriba'].forEach(function (s) { d.querySelector(s).replaceWith(n.querySelector(s)); });
     // Los guiones que llegan así no se ejecutan solos.
@@ -60,9 +68,11 @@
     });
     visto = Date.now();
     avisos();
-    var foco = nuevo.querySelector('[autofocus]') || tenia && d.getElementById(tenia);
+    setTimeout(alDia, 0);
+    var foco = !como.callado && nuevo.querySelector('[autofocus]') || tenia && d.getElementById(tenia);
     if (foco) foco.focus({ preventScroll: true });
     else if (!misma) nuevo.focus({ preventScroll: true });
+    if (como.callado) return scrollTo(0, y);
     if (senalar()) return;
     scrollTo(0, como.y !== undefined ? como.y : como.envio || misma ? y : 0);
     var mira = nuevo.querySelector('li.mira');
@@ -72,11 +82,14 @@
   // De uno en uno: marcar tres cosas seguidas son tres cambios, y se pinta el último.
   function pedir(url, opciones, como) {
     var yo = ++turno;
+    ocupado++;
     cola = cola.then(function () {
       if (!como.envio && yo !== turno) return;
       return fetch(url, opciones).then(function (r) {
         return r.text().then(function (t) {
           if (yo !== turno) return;
+          // Lo que nadie ha pedido no molesta: ni con un error, ni si mientras se ha tocado algo.
+          if (como.callado && (!r.ok || aMedias())) { setTimeout(alDia, r.ok ? 1500 : 30000); return; }
           if (!/^text\/html/.test(r.headers.get('Content-Type') || '')) {
             if (como.envio) return decir(t.trim() || 'No se ha podido guardar.');
             location.href = url; return;
@@ -87,7 +100,7 @@
         if (como.envio) decir('No hay conexión con la Pi: no se ha guardado.');
         else if (!como.callado) location.href = url;
       });
-    });
+    }).then(function () { ocupado--; });
     return cola;
   }
   // Para los guiones de las páginas.
@@ -138,15 +151,53 @@
   });
   addEventListener('hashchange', senalar);
 
-  // Al volver a la pestaña el aparato puede haber sincronizado. Si hay algo a medio
-  // escribir o abierto, no se toca.
+  // --- Al día sola: la Pi avisa cuando cambia algo —el aparato ha sincronizado, un agente
+  // ha escrito— y se vuelve a pedir esta página. Con algo a medias no se toca: espera.
+  var canal, ultima, espera, fallos = 0;
+  function aMedias() {
+    var a = d.activeElement;
+    return String(getSelection()) || main().querySelector('details[open], .aviso:not([data-malo]), .token') ||
+      matchMedia('(pointer: coarse)').matches && a && main().contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) ||
+      [].some.call(main().querySelectorAll('input:not([type=hidden]), textarea, select'), function (i) {
+        if (i.type === 'checkbox' || i.type === 'radio') return i.checked !== i.defaultChecked;
+        if (i.tagName !== 'SELECT') return i.value !== i.defaultValue;
+        var de = [].findIndex.call(i.options, function (o) { return o.defaultSelected; });
+        return i.selectedIndex !== Math.max(de, 0);
+      });
+  }
+  function vieja() {
+    if (Date.now() - visto > 240000) return true;  // «hace un minuto» ya no es verdad
+    var a = (ultima || '').split('.'), b = (main().dataset.marca || '').split('.');
+    return a.length > 1 && (a[0] !== b[0] || +a[1] > +b[1]);
+  }
+  function alDia() {
+    clearTimeout(espera);
+    if (d.hidden || !vieja()) return;
+    if (Date.now() - visto < 1500 || ocupado || aMedias()) espera = setTimeout(alDia, 1500);
+    else refrescar();
+  }
+  function refrescar() {
+    visto = Date.now();
+    pedir(location.href, { headers: { 'X-Callado': '1' } }, { callado: true });
+  }
+  function escuchar() {
+    if (canal) canal.close();
+    canal = null;
+    clearTimeout(espera);
+    if (d.hidden) return;
+    canal = new EventSource('/cambios');
+    canal.onmessage = function (e) { fallos = 0; ultima = e.data; alDia(); };
+    // Si se corta, vuelve sola. Si le dicen que no, hay que insistir a mano.
+    canal.onerror = function () {
+      if (canal.readyState === 2) espera = setTimeout(escuchar, Math.min(5000 * Math.pow(2, fallos++), 300000));
+    };
+  }
+  // Oculta no gasta. Al volver, además, los «hace 5 minutos» ya no valen.
   d.addEventListener('visibilitychange', function () {
-    if (d.hidden || Date.now() - visto < 60000 || main().querySelector('details[open]')) return;
-    var sucio = [].some.call(main().querySelectorAll('input:not([type=hidden]), textarea'), function (i) {
-      return i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue;
-    });
-    if (!sucio) pedir(location.href, {}, { callado: true, y: scrollY });
+    escuchar();
+    if (!d.hidden && Date.now() - visto > 60000 && !ocupado && !aMedias()) refrescar();
   });
+  escuchar();
 
   // --- Fichas que rellenan una fecha: <button data-pon="campo" data-en="minutos|hh:mm+días">
   d.addEventListener('click', function (e) {

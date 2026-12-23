@@ -30,6 +30,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/api"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
+	"github.com/aitorTD/nitr0S/servidor/internal/cambios"
 	"github.com/aitorTD/nitr0S/servidor/internal/consola"
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
@@ -156,11 +157,11 @@ func run(o opciones) error {
 		ServerID: o.serverID, DatasetID: o.datasetID, Schema: esquemaV1,
 		Version: version,
 	}).Routes()
-	clima := tiempo.Nuevo()
+	clima, aviso := tiempo.Nuevo(), cambios.Nuevo()
 	cons, err := consola.New(h, consola.Config{
 		Version: version, DBPath: o.dbPath,
 		ServerID: o.serverID, Schema: esquemaV1, DeviceID: o.deviceID,
-		SecureCookie: o.secureCookie, Tiempo: clima,
+		SecureCookie: o.secureCookie, Tiempo: clima, Cambios: aviso,
 	})
 	if err != nil {
 		return err
@@ -173,7 +174,7 @@ func run(o opciones) error {
 
 	srv := &http.Server{
 		Addr:    o.listen,
-		Handler: mux,
+		Handler: aviso.Vigila(mux),
 		// Una Pi 3 detrás de Funnel: sin plazos, una conexión colgada se queda
 		// para siempre y el servidor se acaba quedando sin descriptores.
 		ReadHeaderTimeout: 10 * time.Second,
@@ -226,7 +227,7 @@ func run(o opciones) error {
 		}
 		srvTLS = &http.Server{
 			Addr:              o.listenTLS,
-			Handler:           mux,
+			Handler:           srv.Handler,
 			ReadHeaderTimeout: srv.ReadHeaderTimeout,
 			ReadTimeout:       srv.ReadTimeout,
 			WriteTimeout:      srv.WriteTimeout,
@@ -259,6 +260,7 @@ func run(o opciones) error {
 		return err
 	case <-ctx.Done():
 		fmt.Println("\nparando; se termina lo que haya en vuelo")
+		aviso.Cerrar() // las páginas abiertas no son nada que terminar
 		cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if srvTLS != nil {

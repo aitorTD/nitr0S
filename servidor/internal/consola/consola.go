@@ -38,6 +38,7 @@ import (
 
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
 	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
+	"github.com/aitorTD/nitr0S/servidor/internal/cambios"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
@@ -96,6 +97,7 @@ type Config struct {
 	Now          func() time.Time
 	SecureCookie bool
 	Tiempo       Cielo // sin él, el panel no enseña el tiempo
+	Cambios      *cambios.Aviso
 }
 
 // Cielo es de dónde sale el tiempo: *tiempo.Servicio, menos en los tests.
@@ -120,6 +122,9 @@ type Consola struct {
 func New(db *store.DB, cfg Config) (*Consola, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Cambios == nil {
+		cfg.Cambios = cambios.Nuevo()
 	}
 	t, err := template.New("").Funcs(template.FuncMap{
 		"fecha": fecha,
@@ -164,6 +169,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", c.proteger(c.panel))
 	mux.HandleFunc("GET /letra/{fichero}", letra)
 	mux.HandleFunc("GET /estatico/{fichero}", estatico)
+	mux.HandleFunc("GET /cambios", c.proteger(c.escuchar))
 	mux.HandleFunc("GET /clima", c.proteger(c.verClima))
 	mux.HandleFunc("GET /buscar", c.proteger(c.buscarTodo))
 	mux.HandleFunc("GET /bancos/ver", c.proteger(c.verBanco))
@@ -219,9 +225,17 @@ func (c *Consola) proteger(h http.HandlerFunc) http.HandlerFunc {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-		h(w, r)
+		// Antes de leer nada: si algo cambia mientras se pinta, la página sale ya vieja y lo sabe.
+		marca, _, _ := c.cfg.Cambios.Va()
+		h(w, r.WithContext(context.WithValue(r.Context(), claveMarca{}, marca)))
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			c.cfg.Cambios.Toca()
+		}
 	})
 }
+
+// claveMarca lleva por dónde iba la cuenta de cambios al empezar la petición.
+type claveMarca struct{}
 
 func (c *Consola) loginForm(w http.ResponseWriter, r *http.Request) {
 	malo := ""
@@ -424,7 +438,11 @@ func (c *Consola) renderCon(w http.ResponseWriter, r *http.Request, codigo int, 
 		}
 		datos["Nav"], datos["EnMas"], datos["Choques"] = nav, enMas, len(cs)
 		datos["Aparato"] = c.aparato()
-		datos["Aviso"] = c.recoger(r)
+		datos["Marca"], _ = r.Context().Value(claveMarca{}).(string)
+		// La página que se pone al día sola no se queda con el aviso de otra pestaña.
+		if r.Header.Get("X-Callado") == "" {
+			datos["Aviso"] = c.recoger(r)
+		}
 	}
 	// A un buffer antes: si la plantilla falla a medias, que salga un error y no media página.
 	var b bytes.Buffer
