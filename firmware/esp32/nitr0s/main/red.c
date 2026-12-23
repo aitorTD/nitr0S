@@ -77,7 +77,7 @@ static void al_evento(void *arg, esp_event_base_t base, int32_t id, void *datos)
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         if (!g_conectando) return;
         const wifi_event_sta_disconnected_t *d = datos;
-        ESP_LOGW(ETQ, "la red no deja entrar: motivo %d, señal %d", d->reason, d->rssi);
+        if (!g_con_ip) ESP_LOGW(ETQ, "la red no deja entrar: motivo %d, señal %d", d->reason, d->rssi);
         // Tres intentos y se deja. Reintentar en bucle con la radio encendida
         // es exactamente el modo de fallo que el brief señala como más
         // probable: el aparato no duerme y la batería se va en eso.
