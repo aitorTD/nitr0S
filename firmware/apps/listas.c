@@ -307,7 +307,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     int16_t b = n0_barra(v, p);
     // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
-    // salir en la barra del aparato, porque las producen las teclas del canto
+    // salir en la barra del aparato, porque las producen las laterales
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");

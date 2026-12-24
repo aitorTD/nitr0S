@@ -103,7 +103,7 @@ bool sueno_fue_fallo(void) {
 // averiado; estando, despierta como cualquier otra tecla y, si se sigue
 // manteniendo, el bucle ve el aguante y apaga de verdad.
 #define MASCARA_DESPERTAR                                           \
-    ((1ULL << PATA_LAT_SUP) | (1ULL << PATA_LAT_INF) |              \
+    ((1ULL << PATA_LAT_IZQ) | (1ULL << PATA_LAT_DER) |              \
      (1ULL << PATA_INF_1) | (1ULL << PATA_INF_2) |                  \
      (1ULL << PATA_INF_3) | (1ULL << PATA_INF_4) |                  \
      (1ULL << PATA_BOTON_ENCENDIDO))

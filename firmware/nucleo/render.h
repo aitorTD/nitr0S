@@ -31,13 +31,13 @@
 // Antes se repartía el ancho entre las acciones que hubiera declaradas: con
 // cuatro salía bien por casualidad y con dos salía una etiqueta en mitad de
 // la pantalla, encima de ningún botón. Peor todavía, las dos primeras solían
-// ser «Arriba» y «Abajo», que las producen las teclas del CANTO y no las de
+// ser «Arriba» y «Abajo», que las producen las teclas LATERALES y no las de
 // abajo, así que la barra decía que el primer botón de abajo subía.
 //
 // Ahora el hueco k es la tecla inferior k, y una etiqueta solo aparece si el
 // mapa dice que esa tecla produce esa acción. Lo que producen las laterales
-// no sale en la barra, y no hace falta: son las dos únicas teclas de ese
-// canto, están puestas en vertical y mueven en vertical.
+// no sale en la barra, y no hace falta: hay una a cada lado, y cada una mueve
+// hacia el suyo.
 #define N0_BARRA_HUECOS (N0_TECLA__MAX - N0_TECLA_INF_1)
 
 typedef struct {

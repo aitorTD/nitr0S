@@ -239,7 +239,7 @@ static int inicio_apps(n0_lanzador_t *l, uint8_t out[N0_MAX_APPS]) {
 // en celda; las dos laterales saltan una FILA entera, que es lo que evita tener que recorrer
 // todas las apps para llegar a la última.
 //
-// Es el mismo reparto que en una lista: el pulgar va cosa por cosa y el canto da el salto
+// Es el mismo reparto que en una lista: el pulgar va cosa por cosa y las laterales dan el salto
 // grande. Lo único que cambia es cuánto mide el salto, porque aquí una «página» es una fila.
 //
 // DA LA VUELTA POR LOS CUATRO LADOS: tras la última app va la primera, y bajar desde la fila

@@ -12,7 +12,7 @@ se desincroniza cuando se apaga»*. No era una cosa. Eran estas:
 | Al encender no hace caso | Las teclas se abrían después de leer la flash | Se abren lo primero y lo pulsado espera en la cola |
 | Mantener no enciende o no apaga | Dormido con el dedo en el botón, esa pata se quedaba fuera de las que despiertan | El botón de encendido cuenta como tecla pulsada |
 | Se apaga y se enciende solo | Se dormía con el botón aún pulsado, y eso despierta | Se espera a que se suelte |
-| Un toque corto en el canto no hace nada | Menos de 80 ms no llegaba a contar nunca | Cuenta al soltar |
+| Un toque corto en una lateral no hace nada | Menos de 80 ms no llegaba a contar nunca | Cuenta al soltar |
 | El reloj se va al apagar | Lo contaba el oscilador RC del ESP32 | Lo lleva el **BM8563** de la placa, que tiene cristal |
 
 ## Lo medido y lo que no

@@ -5,7 +5,7 @@
 // se escriben en el panel web o los pone el agente; aquí se miran. Los recordatorios salen
 // también en su día, con un aro en vez de un punto y una campana en su fila.
 //
-// Los botones del canto pasan de día y los del pulgar bajan y suben una semana, que en la
+// Los botones laterales pasan de día y los del pulgar bajan y suben una semana, que en la
 // rejilla es una fila: igual que en el inicio. OK salta al siguiente día que tenga algo, y
 // mantenerlo vuelve a hoy.
 

@@ -1175,10 +1175,10 @@ static void test_teclas(void) {
     COMPRUEBA(n0_teclas_utilizable(&t, &falta), "el mapa de fábrica no es utilizable");
 
     // El mapa de fábrica es el que eligió el autor con el aparato en la mano.
-    // El eje fino va en el CANTO, que es por donde ya se sostiene el aparato,
+    // El eje fino va en las LATERALES, que es por donde ya se sostiene el aparato,
     // y el salto grande en la fila de abajo, que obliga a bajar el pulgar.
-    COMPRUEBA(t.corta[N0_TECLA_LAT_SUP] == N0_ACT_IZQUIERDA, "la lateral de arriba no retrocede");
-    COMPRUEBA(t.corta[N0_TECLA_LAT_INF] == N0_ACT_DERECHA, "la lateral de abajo no avanza");
+    COMPRUEBA(t.corta[N0_TECLA_LAT_IZQ] == N0_ACT_IZQUIERDA, "la lateral izquierda no retrocede");
+    COMPRUEBA(t.corta[N0_TECLA_LAT_DER] == N0_ACT_DERECHA, "la lateral derecha no avanza");
     COMPRUEBA(t.corta[N0_TECLA_INF_1] == N0_ACT_ATRAS, "inferior 1 no vuelve");
     COMPRUEBA(t.larga[N0_TECLA_INF_1] == N0_ACT_ATRAS_LARGO, "inferior 1 larga no es larga");
     COMPRUEBA(t.corta[N0_TECLA_INF_2] == N0_ACT_ELEGIR, "inferior 2 no elige");
@@ -1187,8 +1187,8 @@ static void test_teclas(void) {
     COMPRUEBA(t.corta[N0_TECLA_INF_4] == N0_ACT_SIGUIENTE, "inferior 4 no salta adelante");
     // Las cuatro direcciones repiten al mantenerlas, o bajar una lista larga
     // es un suplicio.
-    COMPRUEBA(t.larga[N0_TECLA_LAT_SUP] == t.corta[N0_TECLA_LAT_SUP], "la lateral de arriba no repite");
-    COMPRUEBA(t.larga[N0_TECLA_LAT_INF] == t.corta[N0_TECLA_LAT_INF], "la lateral de abajo no repite");
+    COMPRUEBA(t.larga[N0_TECLA_LAT_IZQ] == t.corta[N0_TECLA_LAT_IZQ], "la lateral izquierda no repite");
+    COMPRUEBA(t.larga[N0_TECLA_LAT_DER] == t.corta[N0_TECLA_LAT_DER], "la lateral derecha no repite");
     COMPRUEBA(t.larga[N0_TECLA_INF_3] == t.corta[N0_TECLA_INF_3], "inferior 3 no repite");
     COMPRUEBA(t.larga[N0_TECLA_INF_4] == t.corta[N0_TECLA_INF_4], "inferior 4 no repite");
 
@@ -1204,13 +1204,13 @@ static void test_teclas(void) {
     for (int i = 0; i < N0_TECLA__MAX; i++)
         COMPRUEBA(t.corta[i] != N0_ACT__MAX, "la tecla %d nace sin uso", i);
 
-    // Y de fábrica, LAS DOS DEL CANTO a la vez ponen el aparato a punto.
-    // Están en el canto porque el autor lo pidió así el 20-12-2026, después de
+    // Y de fábrica, LAS DOS LATERALES a la vez ponen el aparato a punto.
+    // Están ahí porque el autor lo pidió así el 20-12-2026, después de
     // haber estado tres días en las del pulgar. El precio está escrito en
     // teclas.c: izquierda y derecha tardan 80 ms en vez de 30 en responder,
     // porque mientras pueden ser media combinación hay que esperar a la otra.
-    COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_SUP && t.combo[0].b == N0_TECLA_LAT_INF,
-              "la combinación de fábrica no son las dos del canto");
+    COMPRUEBA(t.combo[0].a == N0_TECLA_LAT_IZQ && t.combo[0].b == N0_TECLA_LAT_DER,
+              "la combinación de fábrica no son las dos laterales");
     COMPRUEBA(t.combo[0].accion == N0_ACT_PONER_A_PUNTO,
               "la combinación de fábrica no pone el aparato a punto");
     // Y NINGUNA MÁS. La de apagar se quitó cuando se comprobó que el botón de
@@ -1244,8 +1244,8 @@ static void test_teclas(void) {
         if (t.larga[i] == N0_ACT_ATRAS) t.larga[i] = N0_ACT__MAX;
     }
     COMPRUEBA(!n0_teclas_utilizable(&t, NULL), "debería faltar atrás antes de la combinación");
-    t.combo[0].a = N0_TECLA_LAT_SUP;
-    t.combo[0].b = N0_TECLA_LAT_INF;
+    t.combo[0].a = N0_TECLA_LAT_IZQ;
+    t.combo[0].b = N0_TECLA_LAT_DER;
     t.combo[0].accion = N0_ACT_ATRAS;
     COMPRUEBA(n0_teclas_utilizable(&t, NULL), "una combinación no cuenta como salida");
 
@@ -4940,15 +4940,15 @@ static void test_la_pila_dibuja_lo_que_queda(void) {
 // pantalla. En una lista vertical, derecha BAJA una fila e izquierda SUBE una;
 // las dos laterales saltan una página entera. Esto estaba al revés y con el
 // aparato en la mano no funcionaba: el dedo que recorre una lista es el pulgar,
-// que cae en la fila de abajo, no el del canto.
+// que cae en la fila de abajo, no el de las laterales.
 static void test_en_una_lista_derecha_es_bajar(void) {
     const int16_t n = 40, fpp = 10;
     COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_DERECHA, 1) == 1, "derecha no baja una fila");
     COMPRUEBA(n0_mover_sel(5, n, fpp, N0_ACT_IZQUIERDA, 1) == 4, "izquierda no sube una fila");
     COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_SIGUIENTE, 1) == fpp,
-              "la lateral de abajo no salta una página");
+              "la lateral derecha no salta una página");
     COMPRUEBA(n0_mover_sel(20, n, fpp, N0_ACT_ANTERIOR, 1) == 20 - fpp,
-              "la lateral de arriba no salta una página");
+              "la lateral izquierda no salta una página");
     // DA LA VUELTA por los dos extremos, y con varias pulsaciones juntas cuenta todas.
     COMPRUEBA(n0_mover_sel(n - 1, n, fpp, N0_ACT_DERECHA, 1) == 0, "tras la última no va la primera");
     COMPRUEBA(n0_mover_sel(0, n, fpp, N0_ACT_IZQUIERDA, 1) == n - 1, "antes de la primera no va la última");
@@ -6298,7 +6298,7 @@ static void test_nadie_se_queda_con_atras_para_siempre(void) {
 
 static const uint8_t TR_GRUPO[4] = {N0_ACT_ATRAS, N0_ACT_ELEGIR, N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE};
 static int tr_puesto;
-static bool tr_sin_canto;
+static bool tr_sin_lateral;
 static int tr_gusto(n0_ctx_t *c, n0_gusto_t g, int poner) {
     (void)c;
     if (g != N0_GUSTO_TECLADO) return g == N0_GUSTO_INICIO ? 1 : 0;
@@ -6308,7 +6308,7 @@ static int tr_gusto(n0_ctx_t *c, n0_gusto_t g, int poner) {
 static n0_err_t tr_teclas(n0_ctx_t *c, n0_teclas_t *t) {
     (void)c;
     n0_teclas_defecto(t);
-    if (tr_sin_canto) t->corta[N0_TECLA_LAT_INF] = N0_ACT__MAX;
+    if (tr_sin_lateral) t->corta[N0_TECLA_LAT_DER] = N0_ACT__MAX;
     return N0_OK;
 }
 static void tr_abrir(n0_entrada_t *e, const char *inicial, int16_t tope) {
@@ -6320,7 +6320,7 @@ static void tr_abrir(n0_entrada_t *e, const char *inicial, int16_t tope) {
     n0_entrada_abrir(&c, e, "x", inicial, tope);
 }
 
-// Escribe como lo haría alguien: una pulsación por letra y el canto hasta que salga la palabra.
+// Escribe como lo haría alguien: una pulsación por letra y la lateral hasta que salga la palabra.
 // Devuelve cuántas ha costado, o -1 si alguna no sale.
 static int tr_escribir(n0_entrada_t *e, const char *frase) {
     int n = 0;
@@ -6407,7 +6407,7 @@ static void test_teclado_rapido_escribe(void) {
     escribe_en(&e, N0_ACT_ATRAS);
     escribe_en(&e, N0_ACT_IZQUIERDA);
     COMPRUEBA(!strcmp(e.texto, "A") && e.nc == 1, "borrar deja «%s»", e.texto);
-    // El canto pone la palabra, y otra vez la cambia en su sitio.
+    // La lateral derecha pone la palabra, y otra vez la cambia en su sitio.
     escribe_en(&e, N0_ACT_DERECHA);
     COMPRUEBA(!strcmp(e.texto, "A "), "puesta queda «%s»", e.texto);
     escribe_en(&e, N0_ACT_DERECHA);
@@ -6960,14 +6960,14 @@ static void test_ajustes_teclados(void) {
     COMPRUEBA(n0_pal_propias_n() == 1, "olvida sin preguntar");
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(n0_pal_propias_n() == 0, "no olvida");
-    // Sin las teclas del canto no se puede, y se dice.
-    tr_sin_canto = true;
+    // Sin las laterales no se puede, y se dice.
+    tr_sin_lateral = true;
     pintar_la_de_arriba(&l);
     COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Rápido")->b, "Faltan teclas"), "no dice que faltan teclas");
     n0_entrada_t e;
     tr_abrir(&e, NULL, 20);
     COMPRUEBA(!e.rapido, "sin teclas sale el rápido");
-    tr_sin_canto = false;
+    tr_sin_lateral = false;
     wf_accion(&l, N0_ACT_ATRAS, 1);
     pintar_la_de_arriba(&l);
     COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Teclados")->b, "Rápido"), "Ajustes no dice cuál hay");

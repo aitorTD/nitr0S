@@ -45,8 +45,8 @@ static bool g_abierto;
 // se puede ni leer no se puede mapear. Que existan de verdad en esta unidad
 // sigue sin estar comprobado (diseno/botones-del-aparato.md).
 static const int PATA_DE[N0_TECLA__MAX] = {
-    [N0_TECLA_LAT_SUP] = PATA_LAT_SUP,  // GPIO0
-    [N0_TECLA_LAT_INF] = PATA_LAT_INF,  // GPIO7
+    [N0_TECLA_LAT_IZQ] = PATA_LAT_IZQ,  // GPIO0
+    [N0_TECLA_LAT_DER] = PATA_LAT_DER,  // GPIO7
     [N0_TECLA_INF_1] = PATA_INF_1,      // GPIO9, la más a la izquierda
     [N0_TECLA_INF_2] = PATA_INF_2,      // GPIO8
     [N0_TECLA_INF_3] = PATA_INF_3,      // GPIO5
@@ -91,8 +91,8 @@ static const struct {
     int pata;
 } TODAS[] = {
     // Sin interrogaciones: esto está medido con el aparato delante.
-    {"lateral-sup", PATA_LAT_SUP},        // GPIO0
-    {"lateral-inf", PATA_LAT_INF},        // GPIO7
+    {"lateral-izq", PATA_LAT_IZQ},        // GPIO0
+    {"lateral-der", PATA_LAT_DER},        // GPIO7
     {"inferior-1", PATA_INF_1},           // GPIO9
     {"inferior-2", PATA_INF_2},           // GPIO8
     {"inferior-3", PATA_INF_3},           // GPIO5
@@ -346,7 +346,7 @@ static void paso(uint64_t ahora_us) {
 
     if (visto != E.candidato) {
         // UN TOQUE MÁS CORTO QUE LA ESPERA DE COMBINACIÓN TAMBIÉN ES UN TOQUE.
-        // Las teclas del canto esperan 80 ms por si llega la otra; quien pulsaba
+        // Las laterales esperan 80 ms por si llega la otra; quien pulsaba
         // y soltaba en 60 no conseguía nada, ni al pulsar ni al soltar, y desde
         // fuera eso es un botón que falla a veces.
         int corto = sola(E.candidato);

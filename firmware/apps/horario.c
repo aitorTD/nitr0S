@@ -4,7 +4,7 @@
 // cuánto le queda y qué viene después. Debajo, el día hora a hora. OK cambia a la semana
 // entera en una rejilla, y ahí el día elegido se lee abajo.
 //
-// Los botones del canto pasan de día y los del pulgar de semana, en las dos vistas.
+// Los botones laterales pasan de día y los del pulgar de semana, en las dos vistas.
 //
 // La hora se mira al PINTAR y no al recibir un evento: la pantalla se repinta sola cada
 // minuto y «quedan 20 min» tiene que ir bajando. Va de cinco en cinco, para que el cristal

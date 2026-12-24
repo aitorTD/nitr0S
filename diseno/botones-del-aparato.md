@@ -16,8 +16,8 @@ subida: en reposo se lee 1 y pulsada 0. No hay escalera de resistencias ni ADC
 
 | Pata | Dónde está | Qué hace de fábrica |
 |------|------------|---------------------|
-| GPIO0 | Lateral, la de **arriba** | **Izquierda** (repite) |
-| GPIO7 | Lateral, la de **abajo** | **Derecha** (repite) |
+| GPIO0 | Lateral **izquierda** | **Izquierda** (repite) |
+| GPIO7 | Lateral **derecha** | **Derecha** (repite) |
 | GPIO9 | Inferior, 1ª (la más a la izquierda) | **Atrás** / mantener: Atrás largo |
 | GPIO8 | Inferior, 2ª | **Elegir** / mantener: Elegir largo |
 | GPIO5 | Inferior, 3ª | **Página anterior** (repite) |
@@ -26,9 +26,11 @@ subida: en reposo se lee 1 y pulsada 0. No hay escalera de resistencias ni ADC
 
 ### Dos cosas que estaban mal, y una era gorda
 
-**1. Las dos laterales no están una a cada lado.** Están en el MISMO canto,
-una encima de otra. Por eso ahora se llaman `LAT_SUP` y `LAT_INF` y no
-`LAT_IZQ` y `LAT_DER`.
+**1. Las dos laterales están una a cada lado**: GPIO0 en el izquierdo y GPIO7
+en el derecho, y se llaman `LAT_IZQ` y `LAT_DER`. Entre el 16 y el 25-12-2026
+este documento dijo lo contrario —en el mismo canto, una encima de otra, con
+los nombres `LAT_SUP` y `LAT_INF`—. Se corrigió con el aparato en la mano. Las
+patas y las acciones eran las buenas; lo que estaba mal era el sitio.
 
 **2. El orden de la fila de abajo estaba invertido.** Esto es lo gordo:
 
@@ -124,9 +126,9 @@ que es lo que permite que dos teclas pulsadas con unos milisegundos de
 diferencia cuenten como simultáneas.
 
 **Y una tecla que está en una combinación espera 80 ms en vez de 30.** Es el
-precio de que las dos del canto pongan el aparato a punto sin dejar de
+precio de que las dos laterales pongan el aparato a punto sin dejar de
 responder al pulsar. Y se paga justo en las dos teclas que más se usan, porque
-las del canto son izquierda y derecha: 50 ms más en cada pulsación. Sobre los
+las laterales son izquierda y derecha: 50 ms más en cada pulsación. Sobre los
 560-610 ms que cuesta un refresco del panel es menos de un diez por ciento, así
 que no es lo que hace que navegar se sienta lento, pero está ahí.
 Dos pulgares no caen a la vez: caen con unas decenas de milisegundos entre
@@ -143,8 +145,8 @@ De fábrica:
 
 | Tecla | Corta | Larga |
 |-------|-------|-------|
-| Lateral arriba (GPIO0) | `IZQUIERDA` | repite `IZQUIERDA` |
-| Lateral abajo (GPIO7) | `DERECHA` | repite `DERECHA` |
+| Lateral izquierda (GPIO0) | `IZQUIERDA` | repite `IZQUIERDA` |
+| Lateral derecha (GPIO7) | `DERECHA` | repite `DERECHA` |
 | Inferior 1 (GPIO9) | `ATRAS` | `ATRAS_LARGO` |
 | Inferior 2 (GPIO8) | `ELEGIR` | `ELEGIR_LARGO` — en las listas, **abre el teclado** |
 | Inferior 3 (GPIO5) | `ANTERIOR` | repite |
@@ -156,8 +158,7 @@ derecha y ahí van arriba y abajo, que es lo que más se pulsa; la izquierda cae
 sobre atrás y elegir. Que «arriba» quede a la derecha de «abajo» parece del
 revés escrito, pero con el aparato en la mano es el pulgar el que decide.
 
-Las dos laterales están una encima de otra en el mismo canto, así que no pueden
-decir «arriba» y «abajo» —ya lo dice la fila de abajo—: mueven en horizontal,
+Las dos laterales están una a cada lado, y cada una mueve hacia el suyo:
 `IZQUIERDA` y `DERECHA`, que en una lista es cambiar de página y en el teclado
 será cambiar de columna.
 
@@ -166,7 +167,7 @@ será cambiar de columna.
 
 Una combinación de fábrica:
 
-* **Las dos del canto a la vez ponen el aparato a punto**
+* **Las dos laterales a la vez ponen el aparato a punto**
   (`N0_ACT_PONER_A_PUNTO`): sincroniza —enciende la radio, sube lo que haya,
   baja lo que haya y la apaga— y, mientras tanto, calibra la pantalla.
 
@@ -176,10 +177,10 @@ Una combinación de fábrica:
   calibrar deja el cristal blanco y obliga a un pintado entero, y ese pintado
   espera a las dos, así que lo que haya traído la sincronización ya está dentro.
 
-  **Dónde vive la combinación ha ido y venido.** Empezó en las dos del canto;
+  **Dónde vive la combinación ha ido y venido.** Empezó en las dos laterales;
   el 17-12-2026 se movió a las del pulgar, porque son las del salto de página
-  —las que menos se pulsan seguidas— y porque el canto es izquierda y derecha;
-  el 20-12-2026 volvió al canto, pedido por el autor: «la sincronización con la
+  —las que menos se pulsan seguidas— y porque las laterales son izquierda y derecha;
+  el 20-12-2026 volvió a las laterales, pedido por el autor: «la sincronización con la
   Pi quiero que sea con los botones del lateral». El precio de volver está
   arriba, medido: 50 ms más en izquierda y derecha.
 

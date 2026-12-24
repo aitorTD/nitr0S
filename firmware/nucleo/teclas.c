@@ -12,8 +12,8 @@ void n0_teclas_defecto(n0_teclas_t *t) {
     // EL MAPA LO ELIGIÓ EL AUTOR CON EL APARATO EN LA MANO. Es su mapa, no
     // una deducción: dónde cae cómodo un dedo no se razona desde aquí.
     //
-    //   lateral de arriba (GPIO0)  izquierda  — una cosa atrás
-    //   lateral de abajo  (GPIO7)  derecha    — una cosa adelante
+    //   lateral izquierda (GPIO0)  izquierda  — una cosa atrás
+    //   lateral derecha   (GPIO7)  derecha    — una cosa adelante
     //   abajo 1ª          (GPIO9)  atrás        — la más a la izquierda
     //   abajo 2ª          (GPIO8)  elegir
     //   abajo 3ª          (GPIO5)  página atrás
@@ -26,24 +26,24 @@ void n0_teclas_defecto(n0_teclas_t *t) {
     // derecha es el valor siguiente. Quien lo usa no tiene que aprenderse
     // seis significados, tiene que aprenderse uno: adelante y atrás.
     //
-    // EL EJE FINO VA EN EL CANTO y el salto grande en la fila de abajo. Se
-    // probó al revés —el pulgar cosa por cosa, el canto el salto— y se
-    // descartó con el aparato en la mano: la mano sostiene el aparato por el
-    // canto, así que esos dos dedos ya están puestos y recorrer una lista con
+    // EL EJE FINO VA EN LAS LATERALES y el salto grande en la fila de abajo. Se
+    // probó al revés —el pulgar cosa por cosa, las laterales el salto— y se
+    // descartó con el aparato en la mano: la mano sostiene el aparato por los
+    // lados, así que esos dos dedos ya están puestos y recorrer una lista con
     // ellos no obliga a mover la mano. La fila de abajo pide bajar el pulgar,
     // y eso se hace de vez en cuando, que es justo la frecuencia de un salto
     // de página.
     //
-    // Las laterales están una encima de otra en el mismo canto: la de arriba
-    // retrocede y la de abajo avanza, que en una lista vertical es subir y
-    // bajar, y en el teclado es la columna de al lado.
+    // Hay una lateral a cada lado: la izquierda retrocede y la derecha avanza,
+    // que en una lista vertical es subir y bajar, y en el teclado es la
+    // columna de al lado.
     //
     // Y por eso el teclado no necesita ningún modo: las cuatro direcciones
     // salen de las cuatro teclas sin repetir ninguna.
-    t->corta[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;
-    t->larga[N0_TECLA_LAT_SUP] = N0_ACT_IZQUIERDA;  // mantener repite
-    t->corta[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
-    t->larga[N0_TECLA_LAT_INF] = N0_ACT_DERECHA;
+    t->corta[N0_TECLA_LAT_IZQ] = N0_ACT_IZQUIERDA;
+    t->larga[N0_TECLA_LAT_IZQ] = N0_ACT_IZQUIERDA;  // mantener repite
+    t->corta[N0_TECLA_LAT_DER] = N0_ACT_DERECHA;
+    t->larga[N0_TECLA_LAT_DER] = N0_ACT_DERECHA;
     t->corta[N0_TECLA_INF_1] = N0_ACT_ATRAS;
     t->larga[N0_TECLA_INF_1] = N0_ACT_ATRAS_LARGO;
     t->corta[N0_TECLA_INF_2] = N0_ACT_ELEGIR;
@@ -59,7 +59,7 @@ void n0_teclas_defecto(n0_teclas_t *t) {
         t->combo[i].accion = N0_ACT__MAX;
     }
 
-    // LAS DOS DEL CANTO a la vez ponen el aparato a punto: sincroniza con la Pi
+    // LAS DOS LATERALES a la vez ponen el aparato a punto: sincroniza con la Pi
     // Y calibra la pantalla, las dos cosas en el mismo viaje. Lo de las dos
     // cosas a la vez es lo que hace N0_ACT_PONER_A_PUNTO desde que existe, y es
     // también lo que el autor volvió a pedir el 20-12-2026: la calibración es
@@ -69,11 +69,11 @@ void n0_teclas_defecto(n0_teclas_t *t) {
     // DÓNDE VIVE ESTA COMBINACIÓN: ha ido y venido, y conviene dejar escrito el
     // porqué de cada mudanza para no deshacerla sin querer.
     //
-    //   · empezó en las dos del canto;
+    //   · empezó en las dos laterales;
     //   · el 17-12-2026 se movió a las dos del PULGAR, con dos argumentos: son
-    //     las del salto grande, las que menos se pulsan seguidas, y las del
-    //     canto son izquierda y derecha, o sea las dos que más se usan;
-    //   · el 20-12-2026 vuelve al canto, pedido por el autor: «la
+    //     las del salto grande, las que menos se pulsan seguidas, y las
+    //     laterales son izquierda y derecha, o sea las dos que más se usan;
+    //   · el 20-12-2026 vuelve a las laterales, pedido por el autor: «la
     //     sincronización con la Pi quiero que sea con los botones del lateral».
     //
     // LO QUE CUESTA VOLVER, dicho para que esté medido y no se descubra otra
@@ -83,8 +83,8 @@ void n0_teclas_defecto(n0_teclas_t *t) {
     // tardan 50 ms más en responder. Sobre los 560-610 ms que cuesta un
     // refresco del panel eso es menos de un diez por ciento, así que no es lo
     // que hace que navegar se sienta lento; pero está ahí y es el precio.
-    t->combo[0].a = N0_TECLA_LAT_SUP;
-    t->combo[0].b = N0_TECLA_LAT_INF;
+    t->combo[0].a = N0_TECLA_LAT_IZQ;
+    t->combo[0].b = N0_TECLA_LAT_DER;
     t->combo[0].accion = N0_ACT_PONER_A_PUNTO;
 
     // AQUÍ HUBO UNA COMBINACIÓN PARA APAGAR, y se ha quitado. Existía como
@@ -135,8 +135,8 @@ int n0_tecla_de_accion(const n0_teclas_t *t, n0_accion_t a) {
 
 const char *n0_tecla_str(n0_tecla_t t) {
     switch (t) {
-        case N0_TECLA_LAT_SUP: return "Lateral arriba";
-        case N0_TECLA_LAT_INF: return "Lateral abajo";
+        case N0_TECLA_LAT_IZQ: return "Lateral izquierda";
+        case N0_TECLA_LAT_DER: return "Lateral derecha";
         case N0_TECLA_INF_1: return "Inferior 1";
         case N0_TECLA_INF_2: return "Inferior 2";
         case N0_TECLA_INF_3: return "Inferior 3";
@@ -149,8 +149,8 @@ const char *n0_tecla_str(n0_tecla_t t) {
 // una combinación lleva DOS teclas y una acción en la misma línea.
 const char *n0_tecla_corta(n0_tecla_t t) {
     switch (t) {
-        case N0_TECLA_LAT_SUP: return "Lat.sup";
-        case N0_TECLA_LAT_INF: return "Lat.inf";
+        case N0_TECLA_LAT_IZQ: return "Lat.izq";
+        case N0_TECLA_LAT_DER: return "Lat.der";
         case N0_TECLA_INF_1: return "Inf 1";
         case N0_TECLA_INF_2: return "Inf 2";
         case N0_TECLA_INF_3: return "Inf 3";

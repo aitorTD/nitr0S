@@ -105,8 +105,8 @@ modo**:
 
 | Tecla | Dónde está | En el teclado |
 |-------|-----------|---------------|
-| Lateral arriba (GPIO0) | canto, arriba | columna a la **izquierda**, repitiendo |
-| Lateral abajo (GPIO7) | canto, abajo | columna a la **derecha**, repitiendo |
+| Lateral izquierda (GPIO0) | lado izquierdo | columna a la **izquierda**, repitiendo |
+| Lateral derecha (GPIO7) | lado derecho | columna a la **derecha**, repitiendo |
 | Inferior 1 (GPIO9) | abajo, 1ª | **borra** un carácter |
 | Inferior 1, mantenida | | cierra y **guarda** |
 | Inferior 2 (GPIO8) | abajo, 2ª | **escribe** la celda |
@@ -114,8 +114,8 @@ modo**:
 | Inferior 3 (GPIO5) | abajo, 3ª | fila de **arriba**, repitiendo |
 | Inferior 4 (GPIO2) | abajo, 4ª | fila de **abajo**, repitiendo |
 
-Las dos laterales mueven en horizontal aunque estén una encima de otra, y las
-dos de la derecha mueven en vertical aunque estén en fila. Parece del revés
+Las dos laterales mueven en horizontal, cada una hacia su lado, y las dos de
+abajo a la derecha mueven en vertical aunque estén en fila. Parece del revés
 escrito; con el aparato en la mano no lo es, porque las dos de la derecha caen
 bajo el pulgar derecho y moverse por las filas es lo que más se repite.
 
@@ -298,14 +298,14 @@ qué palabra es lo decide un diccionario de 32 944 que va en el firmware:
 | Inferior 2 | `ghijkl` | signos: punto, coma, `?` o la rejilla |
 | Inferior 3 | `mnñopqr` | |
 | Inferior 4 | `stuvwxyz` | |
-| Canto, abajo | pone la palabra; otra vez, la siguiente opción | |
-| Canto, arriba | borra una letra, o la palabra entera si ya está puesta | |
+| Lateral derecha | pone la palabra; otra vez, la siguiente opción | |
+| Lateral izquierda | borra una letra, o la palabra entera si ya está puesta | |
 
 * **El reparto está medido.** De todos los cortes del abecedario en cuatro, este es el que más
   veces acierta a la primera: el 86 % de las palabras, contadas por lo que se usan
   (`herramientas/palabras.py --medir`). Y va en orden, que es lo que se encuentra sin buscar.
 * **Las seis opciones están siempre a la vista**: primero las que tienen esas letras justas,
-  de más a menos corriente, y luego las que empiezan así. La opción N son N pulsaciones del canto.
+  de más a menos corriente, y luego las que empiezan así. La opción N son N pulsaciones de la lateral derecha.
 * **Las tildes las pone el diccionario**, y la mayúscula de los nombres propios también. El
   espacio entre palabras sale solo.
 * **Lo que no conoce lo dice**, con un `?` por letra, y no lo guarda a medias. Se escribe con la

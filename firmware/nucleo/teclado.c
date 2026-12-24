@@ -467,8 +467,8 @@ int16_t n0_entrada_vista(n0_vista_t *v, int16_t padre, const n0_entrada_t *e) {
         n0_fila(v, n, NULL, "elige Letras para escribirla.", N0_MARCA_NINGUNA);
     } else if (!e->nc) {
         n0_fila(v, n, NULL, "Una pulsación por letra.", N0_MARCA_NINGUNA);
-        n0_fila(v, n, NULL, "Canto, abajo: aceptar o cambiar.", N0_MARCA_NINGUNA);
-        n0_fila(v, n, NULL, "Canto, arriba: borrar.", N0_MARCA_NINGUNA);
+        n0_fila(v, n, NULL, "Lado derecho: aceptar o cambiar.", N0_MARCA_NINGUNA);
+        n0_fila(v, n, NULL, "Lado izquierdo: borrar.", N0_MARCA_NINGUNA);
     }
     return n;
 }
@@ -484,7 +484,7 @@ void n0_entrada_barra(n0_vista_t *v, int16_t padre, const n0_entrada_t *e, const
         n0_accion(v, b, N0_ACT_ATRAS_LARGO, hecho);
         return;
     }
-    // Las dos del canto no se pintan —la barra son las cuatro de abajo—, pero se declaran: son
+    // Las dos laterales no se pintan —la barra son las cuatro de abajo—, pero se declaran: son
     // acciones que la pantalla acepta.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
     n0_accion(v, b, N0_ACT_DERECHA, "Der.");

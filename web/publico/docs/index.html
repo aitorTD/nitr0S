@@ -186,7 +186,7 @@ tailscale funnel status</code></pre></div>
 <p>Instala <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/index.html">ESP-IDF 6.1</a> y carga su entorno en cada sesión de terminal:</p>
 <div class="orden-doc"><pre><code>. ~/esp/esp-idf/export.sh</code></pre></div>
 <h3>2. Conectar y comprobar</h3>
-<p>Con el firmware de fábrica, el puerto serie solo está disponible unos instantes después de conectar el cable. Ejecuta primero el comando y conecta después el dispositivo. Si no lo detecta, conéctalo con la tecla lateral GPIO0 pulsada para iniciar el modo de grabación.</p>
+<p>Con el firmware de fábrica, el puerto serie solo está disponible unos instantes después de conectar el cable. Ejecuta primero el comando y conecta después el dispositivo. Si no lo detecta, conéctalo con la tecla lateral izquierda (GPIO0) pulsada para iniciar el modo de grabación.</p>
 <div class="orden-doc"><pre><code>herramientas/aparato.sh estado
 espefuse --port &lt;puerto&gt; summary</code></pre></div>
 <p>El puerto suele ser <code>/dev/cu.usbmodem…</code> en macOS y <code>/dev/ttyACM…</code> en Linux. Si hay varios, antepón <code>PUERTO=&lt;puerto&gt;</code> al comando. El resultado debe ser el siguiente:</p>
@@ -502,7 +502,7 @@ go vet ./... &amp;&amp; go test ./...</code></pre></div>
 <h2 id="t-fallos">Solución de problemas</h2>
 <table>
 <thead><tr><th>Problema</th><th>Solución</th></tr></thead><tbody>
-<tr><th>El ordenador no detecta el puerto serie</th><td>El firmware de fábrica lo desactiva enseguida para mostrar la tarjeta. Ejecuta el comando antes de conectar el dispositivo o conéctalo con la tecla GPIO0 pulsada.</td></tr>
+<tr><th>El ordenador no detecta el puerto serie</th><td>El firmware de fábrica lo desactiva enseguida para mostrar la tarjeta. Ejecuta el comando antes de conectar el dispositivo o conéctalo con la tecla lateral izquierda (GPIO0) pulsada.</td></tr>
 <tr><th>La pantalla se queda en blanco tras la grabación</th><td>Puede tener <a href="#pantalla">otro controlador</a>. Restaura el firmware de fábrica con <code>herramientas/aparato.sh fabrica</code>.</td></tr>
 <tr><th>Aparece «no autorizado» o el error 401</th><td>El servidor no reconoce el secreto del dispositivo. Repite <a href="#grabar">el registro</a> con <code>aprovisionar.py</code>.</td></tr>
 <tr><th>Sincroniza en la red local, pero no fuera de ella</th><td>Falta publicar alguna ruta en el puerto 8443 o la dirección configurada no incluye <code>:8443</code>.</td></tr>

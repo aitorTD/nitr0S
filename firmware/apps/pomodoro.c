@@ -111,7 +111,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         e->pestana = n0_mover_sel(e->pestana, N0_POMO_PESTANAS, 1, a, 1);
         return N0_OK;
     }
-    // AJUSTES. Los del canto recorren y los del pulgar cambian el valor: así no hace falta
+    // AJUSTES. Los laterales recorren y los del pulgar cambian el valor: así no hace falta
     // entrar a editar cada fila y salir de ella.
     if (a == N0_ACT_DERECHA || a == N0_ACT_IZQUIERDA) e->fila = n0_mover_sel(e->fila, FILA_CICLO + 1, 1, a, paso);
     else if (e->fila < FILA_CICLO && (mas || menos))

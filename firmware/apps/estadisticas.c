@@ -2,7 +2,7 @@
 //
 // Las cuentas las lleva nucleo/diario.c y cada app apunta lo suyo. Aquí se miran: la lista con
 // lo de esta semana, la gráfica de cada cosa —con el dibujo del historial del Pomodoro— y los
-// libros terminados. En la gráfica los del canto y OK pasan a otra cosa y los del pulgar cambian de
+// libros terminados. En la gráfica los laterales y OK pasan a otra cosa y los del pulgar cambian de
 // periodo.
 
 #include <stdio.h>

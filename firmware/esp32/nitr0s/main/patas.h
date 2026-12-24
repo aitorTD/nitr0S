@@ -62,25 +62,18 @@
 // está en el plástico, no. Nombrarlas por la acción es lo que dejó una pata
 // llamada IZQUIERDA que resultó ser la tecla de bajar.
 //
-// Las dos laterales están en el MISMO canto, una encima de otra, no una a cada
-// lado como se suponía.
+// Las dos laterales van UNA A CADA LADO: GPIO0 en el izquierdo y GPIO7 en el
+// derecho.
 //
-// CUÁL DE LAS DOS ES LA DE ARRIBA: GPIO0. Lo dijo el teclado.
-//
-// Costó dos intentos porque hasta el teclado no había forma de verlo. En la
-// sesión de medida solo se apuntó que las dos respondían, no cuál estaba
-// encima. Luego se probó con izquierda y derecha colgando de ellas, y «va al
-// revés» no vale como prueba: nadie sabe de memoria si la de arriba tiene que
-// ir a la izquierda o a la derecha, así que la respuesta se confundió con la
-// pregunta y se cambió hacia el lado equivocado.
-//
-// En el teclado no hay esa duda. La rejilla se ve, las filas están una encima
-// de otra, y «sube» o «baja» se comprueba de un vistazo. Por eso esto queda
-// cerrado aquí y no se vuelve a tocar: si algún día parece invertido otra
-// vez, lo que hay que mirar es el mapa de teclas, no estas dos líneas.
+// Hasta el 25-12-2026 aquí ponía que iban en el mismo canto, una encima de
+// otra, y se llamaban LAT_SUP y LAT_INF. Era un error: se corrigió con el
+// aparato en la mano, pulsando la del lado izquierdo y viendo que la selección
+// iba a la izquierda. Las patas y lo que hace cada una no cambiaron. Si algún
+// día parecen invertidas, lo que hay que mirar es el mapa de teclas, no estas
+// dos líneas.
 
-#define PATA_LAT_SUP 0  // lateral, la de arriba
-#define PATA_LAT_INF 7  // lateral, la de abajo
+#define PATA_LAT_IZQ 0  // lateral izquierda
+#define PATA_LAT_DER 7  // lateral derecha
 #define PATA_INF_1 9    // fila de abajo, la primera por la izquierda
 #define PATA_INF_2 8
 #define PATA_INF_3 5

@@ -398,8 +398,8 @@ cmd_botones() {
     cat <<'FIN'
 Pulsa UNA tecla cada vez, soltando entre medias, en este orden:
 
-  1. lateral de arriba          5. inferior, la tercera
-  2. lateral de abajo           6. inferior, la cuarta
+  1. lateral izquierda          5. inferior, la tercera
+  2. lateral derecha            6. inferior, la cuarta
   3. inferior, la primera       7. el botón de encendido (una pulsación corta)
   4. inferior, la segunda
 

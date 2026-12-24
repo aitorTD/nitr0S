@@ -3,7 +3,7 @@
 // Dos pantallas que se abren encima de la app que las necesita, como el teclado (teclado.h):
 // hoy, la hora de sincronizar en Ajustes y la fecha de un recordatorio en Recordatorios.
 //
-// Se manejan como todo: el canto, de uno en uno; el pulgar, a saltos, que dice la barra. OK
+// Se manejan como todo: las laterales, de uno en uno; el pulgar, a saltos, que dice la barra. OK
 // da por buena la hora, luego los minutos, y con eso acaba. Atrás deshace un paso.
 #ifndef NITR0S_ELEGIR_H
 #define NITR0S_ELEGIR_H

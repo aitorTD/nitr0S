@@ -181,8 +181,8 @@ activas en bajo y con resistencia de subida interna:
 
 | Tecla | Pata | Sitio |
 | --- | --- | --- |
-| Arriba | GPIO0 | lateral, la de arriba |
-| Abajo | GPIO7 | lateral, la de abajo |
+| Izquierda | GPIO0 | lateral izquierda |
+| Derecha | GPIO7 | lateral derecha |
 | OK | GPIO8 | inferior |
 | Atrás | GPIO9 | inferior |
 | Página anterior | GPIO5 | inferior |

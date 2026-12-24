@@ -265,7 +265,7 @@ void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
 // Esto estaba al revés: la fila de abajo paginaba y las laterales movían fila
 // a fila. Con el aparato en la mano no funciona, porque el dedo que recorre
 // una lista es el del pulgar, que cae en la fila de abajo, y el que da el
-// salto grande es el del canto, que se usa mucho menos.
+// salto grande es el de las laterales, que se usa mucho menos.
 //
 // LAS DOS LATERALES DAN EL SALTO GRANDE: una página entera. En el inicio es
 // una fila de la rejilla y en el teclado una fila de teclas. Siempre son «lo

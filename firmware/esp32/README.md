@@ -37,7 +37,7 @@ espefuse --port <puerto> summary
 
 Con el firmware de fábrica en marcha el cable monta la tarjeta y **no hay puerto serie**. El
 puerto aparece un momento al enchufar: lanza el comando antes y enchufa después. Si no lo coge,
-enchúfalo con la tecla de arriba del canto pulsada, que arranca en modo de grabación.
+enchúfalo con la tecla lateral izquierda (GPIO0) pulsada, que arranca en modo de grabación.
 
 **2. Guarda una copia de la flash.** Sin ella, los comandos que graban no siguen.
 
@@ -79,7 +79,7 @@ La dirección del servidor es la pública, `https://<tu-nombre>.ts.net:8443`, o 
 `https://<ip-de-la-pi>:9443`. Con la pública sincroniza en cualquier sitio, y en casa va directo
 por la red local. La wifi se cambia después en *Ajustes › Wifi*.
 
-Para probarlo, pulsa a la vez las dos teclas del canto: calibra la pantalla y sincroniza.
+Para probarlo, pulsa a la vez las dos teclas laterales: calibra la pantalla y sincroniza.
 
 ## Una versión nueva, sin cable
 
@@ -106,7 +106,7 @@ Escribe los 8 KB que dicen cuál arranca; las dos versiones se quedan donde est�
 nitr0S, `aparato.sh nitr0s`. Sin ordenador también debería poderse, enchufándolo con «Atrás» (la
 primera tecla de abajo) pulsado, pero esa vía está escrita y sin probar.
 
-Si el aparato no arranca nada, enchúfalo con la tecla de arriba del canto pulsada. Entra en modo de
+Si el aparato no arranca nada, enchúfalo con la tecla lateral izquierda (GPIO0) pulsada. Entra en modo de
 grabación, y desde ahí `aparato.sh fabrica` funciona.
 
 ## Las herramientas

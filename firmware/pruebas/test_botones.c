@@ -44,7 +44,7 @@ static void toca(n0_tecla_t t, int cuanto) {
 }
 
 int main(void) {
-    const n0_tecla_t A = N0_TECLA_INF_1, O = N0_TECLA_INF_2, ANT = N0_TECLA_INF_3, SIG = N0_TECLA_INF_4, I = N0_TECLA_LAT_SUP, D = N0_TECLA_LAT_INF;
+    const n0_tecla_t A = N0_TECLA_INF_1, O = N0_TECLA_INF_2, ANT = N0_TECLA_INF_3, SIG = N0_TECLA_INF_4, I = N0_TECLA_LAT_IZQ, D = N0_TECLA_LAT_DER;
     for (int i = 0; i < 64; i++) g_nivel[i] = 1;
     g_us = 1000000;
     botones_init();
@@ -53,13 +53,13 @@ int main(void) {
     toca(A, 100); toca(O, 100); toca(ANT, 100); toca(SIG, 100); toca(I, 120); toca(D, 120);
     es("una a una", "ao<>id");
     toca(I, 50);
-    es("un toque corto en el canto", "i");
+    es("un toque corto en una lateral", "i");
     toca(A, 800); toca(O, 800);
     es("mantener", "AO");
     toca(ANT, 1000);
     es("mantener una que repite", "<<<<");
     baja(I); ms(20); baja(D); ms(200); sube(I); ms(40); sube(D); ms(100);
-    es("las dos del canto", "P");
+    es("las dos laterales", "P");
 
     // Rodar: la segunda baja antes de que suba la primera, en todos los pares que no son combinación.
     const char *LETRA = "idao<>";

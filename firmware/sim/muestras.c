@@ -32,7 +32,7 @@ static void pantalla_compra(n0_vista_t *v, int16_t sel, int16_t pag, int16_t pag
     int16_t b = n0_barra(v, p);
     // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
-    // salir en la barra del aparato, porque las producen las teclas del canto
+    // salir en la barra del aparato, porque las producen las laterales
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
@@ -66,7 +66,7 @@ static void pantalla_tareas(n0_vista_t *v) {
     int16_t b = n0_barra(v, p);
     // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
-    // salir en la barra del aparato, porque las producen las teclas del canto
+    // salir en la barra del aparato, porque las producen las laterales
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
@@ -105,7 +105,7 @@ static void pantalla_tests(n0_vista_t *v) {
     int16_t b = n0_barra(v, p);
     // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
-    // salir en la barra del aparato, porque las producen las teclas del canto
+    // salir en la barra del aparato, porque las producen las laterales
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
@@ -183,7 +183,7 @@ static void barra_inicio(n0_vista_t *v, int16_t t) {
     int16_t b = n0_barra(v, t);
     // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
     // y el validador y la consola web las necesitan. Lo que ya no hacen es
-    // salir en la barra del aparato, porque las producen las teclas del canto
+    // salir en la barra del aparato, porque las producen las laterales
     // y la barra son las cuatro de abajo.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");

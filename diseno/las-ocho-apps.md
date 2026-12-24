@@ -78,7 +78,7 @@ sitio con el resto del registro, y el panel y la API avisan en vez de mandar lo 
 Se abre por hoy. Arriba, qué toca **ahora**, cuánto le queda y qué viene después;
 debajo, el día en una línea de horas donde cada cosa ocupa lo que dura. Lo pasado
 sale a puntos y lo de ahora en negro. **OK** cambia a la semana entera en una
-rejilla. En las dos vistas, el canto pasa de día y el pulgar de semana.
+rejilla. En las dos vistas, las laterales pasan de día y el pulgar de semana.
 
 Se escribe en el panel web o lo rellena el agente (ver
 [la API](api-del-agente.md)), en dos sitios:
@@ -101,7 +101,7 @@ tienen algo (más largo cuantas más cosas) y, debajo, lo del día elegido con s
 Hoy va en un círculo negro y el elegido, rodeado. Por eso esta pantalla no lleva las
 cajas con sombra de las demás, y sus números son de Inter.
 
-El canto pasa de día y el pulgar de semana, que es una fila. **OK** salta al siguiente
+Las laterales pasan de día y el pulgar de semana, que es una fila. **OK** salta al siguiente
 día que tenga algo y, tras el último, vuelve a hoy; manteniéndolo se vuelve siempre.
 
 Un evento dura todo el día o tiene hora, y puede ocupar varios días: el primero dice

@@ -473,7 +473,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
                 break;
             }
             int16_t nop = e->p.n_opciones > 0 ? e->p.n_opciones : 1;
-            // Una página de UNA fila. En una lista larga las teclas del canto
+            // Una página de UNA fila. En una lista larga las laterales
             // dan el salto grande, pero aquí no hay nada grande que saltar:
             // son cuatro opciones en una pantalla, y un «salto de página» de
             // cuatro filas manda siempre a la última, que es lo que pasaba.

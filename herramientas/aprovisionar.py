@@ -276,7 +276,7 @@ def main():
         print("Reinícialo, pulsa una tecla y Enter cuando lo ofrezca, y elige 3.")
         return
     print("Listo. El aparato se reinicia con la identidad nueva.")
-    print("Para probarlo: pulsa a la vez las dos teclas del canto. Eso sincroniza y")
+    print("Para probarlo: pulsa a la vez las dos teclas laterales. Eso sincroniza y")
     print("calibra la pantalla.")
 
 

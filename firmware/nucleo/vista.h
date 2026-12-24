@@ -132,9 +132,9 @@ typedef enum {
     // cambia el significado de lo ya guardado sin cambiar un solo bit.
     N0_ACT_SINCRONIZAR,
     // Las dos DIRECCIONES que faltaban. SIGUIENTE y ANTERIOR mueven por el eje
-    // vertical porque las teclas que las producen están en el canto vertical
-    // del aparato; estas dos mueven por el horizontal, y las producen las dos
-    // teclas de abajo a la izquierda. Qué significa «a la derecha» lo decide
+    // vertical y, de fábrica, las producen las dos teclas de abajo a la
+    // derecha; estas dos mueven por el horizontal, y las producen las dos
+    // laterales, una a cada lado. Qué significa «a la derecha» lo decide
     // la pantalla, igual que con las otras dos: en una lista es la página
     // siguiente, y en el teclado será la columna de al lado.
     //
@@ -156,7 +156,7 @@ typedef enum {
     // desactualizado», y hasta ahora vivían en sitios distintos: una en una
     // combinación de teclas y la otra enterrada en Ajustes. Pedido por el
     // autor el 17-12-2026, y confirmado el 20-12-2026 al mudar la combinación
-    // a las dos teclas del canto: calibrar es un barrido que de todas formas
+    // a las dos teclas laterales: calibrar es un barrido que de todas formas
     // hay que pagar, y pagarlo con la radio encendida es pagarlo gratis.
     //
     // Calibrar al final no es casualidad: deja el cristal blanco y obliga a un
