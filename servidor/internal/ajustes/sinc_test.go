@@ -20,7 +20,7 @@ func TestCuandoSeSincroniza(t *testing.T) {
 	}
 	bien(t, s.PonerSinc(1, 0))
 	bien(t, s.PonerSinc(3, 0))
-	for _, v := range [][2]int{{1, 5}, {3, 4}, {0, 2}, {4, 0}, {-1, 0}} {
+	for _, v := range [][2]int{{1, 5}, {3, 25}, {0, 2}, {4, 60}, {5, 0}, {-1, 0}} {
 		if s.PonerSinc(v[0], v[1]) == nil {
 			t.Errorf("%v vale", v)
 		}
@@ -28,6 +28,31 @@ func TestCuandoSeSincroniza(t *testing.T) {
 	set, _ = todo(t, db)
 	if ValorSinc(set, 0) != 1 || ValorSinc(set, 1) != 0 || ValorSinc(set, 2) != 2 || ValorSinc(set, 3) != 0 {
 		t.Error("no se guarda lo elegido")
+	}
+}
+
+func TestLaHoraDeSincronizar(t *testing.T) {
+	s, db := nuevo(t)
+	set, _ := todo(t, db)
+	if a, si := HoraSinc(set); a != "07:00" || !si {
+		t.Error("de fábrica", a, si)
+	}
+	for _, h := range []string{"22:35", "00:05", "07:00"} {
+		bien(t, s.PonerHoraSinc(h))
+		set, _ = todo(t, db)
+		if a, si := HoraSinc(set); a != h || !si {
+			t.Errorf("%s se lee %s, %v", h, a, si)
+		}
+	}
+	bien(t, s.PonerHoraSinc(""))
+	set, _ = todo(t, db)
+	if _, si := HoraSinc(set); si {
+		t.Error("no se quita")
+	}
+	for _, h := range []string{"24:00", "7", "ahora"} {
+		if s.PonerHoraSinc(h) == nil {
+			t.Error("vale", h)
+		}
 	}
 }
 
@@ -48,7 +73,7 @@ func TestLasOpcionesSonLasDelFirmware(t *testing.T) {
 			t.Errorf("el firmware no tiene %s", q)
 		}
 	}
-	if !strings.Contains(string(b), "#define MANANA_MIN 5\n#define MANANA_MAX 11\n") {
-		t.Error("las horas de la mañana son otras")
+	if !strings.Contains(string(b), "case N0_SINC_HORA: return v <= 24;") || !strings.Contains(string(b), "case N0_SINC_MINUTO: return v <= 59;") {
+		t.Error("las horas que valen son otras")
 	}
 }

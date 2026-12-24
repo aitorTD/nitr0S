@@ -120,7 +120,9 @@ static void anotar_fallo(n0_lanzador_t *l, int idx, n0_err_t e, const char *ganc
     l->ctx[idx].arena_usada = 0;
     l->ctx[idx].estado = NULL;
     if (l->apps[idx].fallos_seguidos < 255) l->apps[idx].fallos_seguidos++;
-    if (l->apps[idx].fallos_seguidos >= N0_CUARENTENA) l->apps[idx].en_cuarentena = true;
+    // Ajustes no se cierra nunca del todo: ahí está ponerse la versión que lo arregle.
+    if (l->apps[idx].fallos_seguidos >= N0_CUARENTENA && strcmp(l->apps[idx].app->id, "estado") != 0)
+        l->apps[idx].en_cuarentena = true;
     if (l->n_pila > 0 && l->pila[l->n_pila - 1] == idx) l->n_pila--;
 }
 

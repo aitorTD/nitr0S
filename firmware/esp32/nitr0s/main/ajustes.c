@@ -7,6 +7,7 @@
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs.h"
@@ -36,8 +37,22 @@ bool ajustes_init(void) {
 
 // --- Leer y escribir ---------------------------------------------------------
 
+// Guardar un ajuste son unos milisegundos, y cuando a la NVS le toca hacer limpieza, más de
+// cien. Eso no es de la app que lo pide: contándoselo, cambiar un ajuste cerraba Ajustes con un
+// APP-04 (24-12-2026).
+static void (*g_al_tardar)(uint64_t us);
+static int64_t g_desde;
+
+void ajustes_al_tardar(void (*f)(uint64_t us)) { g_al_tardar = f; }
+
+static void cerrar(nvs_handle_t h) {
+    nvs_close(h);
+    if (g_al_tardar) g_al_tardar((uint64_t)(esp_timer_get_time() - g_desde));
+}
+
 static bool con_nvs(bool escritura, nvs_handle_t *h) {
     if (!g_listo) return false;
+    g_desde = esp_timer_get_time();
     return nvs_open(AJUSTES_ESPACIO, escritura ? NVS_READWRITE : NVS_READONLY, h) == ESP_OK;
 }
 
@@ -52,7 +67,7 @@ bool ajustes_identidad(uint64_t *device_id, uint8_t *secreto, size_t cap, size_t
         *n = largo;
         ok = true;
     }
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -63,7 +78,7 @@ bool ajustes_fijar_identidad(uint64_t device_id, const uint8_t *secreto, size_t 
     bool ok = nvs_set_u64(h, "dev_id", device_id) == ESP_OK &&
               nvs_set_blob(h, "secreto", secreto, n) == ESP_OK &&
               nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     // El secreto NO se registra, ni truncado. Un secreto en el log de la
     // consola es un secreto en la pantalla de quien esté mirando.
     if (ok) ESP_LOGI(ETQ, "identidad guardada: aparato %llu", (unsigned long long)device_id);
@@ -75,7 +90,7 @@ static bool leer_cadena(const char *clave, char *dst, size_t cap) {
     if (!con_nvs(false, &h)) return false;
     size_t largo = cap;
     bool ok = nvs_get_str(h, clave, dst, &largo) == ESP_OK && largo > 1;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -83,7 +98,7 @@ static bool fijar_cadena(const char *clave, const char *valor) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_str(h, clave, valor) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -101,7 +116,7 @@ int ajustes_redes(ajustes_red_t out[AJUSTES_REDES]) {
         largo = sizeof(out[0].clave);
         if (nvs_get_str(h, "clave", out[0].clave, &largo) != ESP_OK) out[0].clave[0] = 0;
     }
-    nvs_close(h);
+    cerrar(h);
     int n = 0;
     while (n < AJUSTES_REDES && out[n].ssid[0]) {
         out[n].ssid[sizeof(out[n].ssid) - 1] = 0;
@@ -131,7 +146,7 @@ static bool guardar_redes(const ajustes_red_t r[AJUSTES_REDES]) {
     nvs_erase_key(h, "ssid");
     nvs_erase_key(h, "clave");
     ok = ok && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -169,7 +184,7 @@ bool ajustes_tests(uint32_t *v) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return false;
     bool ok = nvs_get_u32(h, "tests", v) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -179,7 +194,7 @@ bool ajustes_fijar_tests(uint32_t v) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_u32(h, "tests", v) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -196,7 +211,7 @@ uint32_t ajustes_gusto(n0_gusto_t cual, uint32_t si_no) {
         if (cual == N0_GUSTO_TEMA && nvs_get_u8(h, "tema", &viejo) == ESP_OK)
             v = viejo < 4 ? viejo : viejo == 4 ? 0 : viejo - 1u;
     }
-    nvs_close(h);
+    cerrar(h);
     return v;
 }
 
@@ -204,7 +219,7 @@ bool ajustes_fijar_gusto(n0_gusto_t cual, uint32_t v) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_u32(h, GUSTOS[cual], v) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -217,7 +232,7 @@ bool ajustes_novedad(n0_novedad_t *n) {
     if (!con_nvs(false, &h)) return false;
     size_t k = sizeof(*n);
     const bool ok = nvs_get_blob(h, "novedad", n, &k) == ESP_OK && k == sizeof(*n);
-    nvs_close(h);
+    cerrar(h);
     if (!ok) memset(n, 0, sizeof(*n));
     n->hash[sizeof(n->hash) - 1] = n->mala[sizeof(n->mala) - 1] = 0;
     return ok;
@@ -227,7 +242,7 @@ bool ajustes_fijar_novedad(const n0_novedad_t *n) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     const bool ok = nvs_set_blob(h, "novedad", n, sizeof(*n)) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -236,7 +251,7 @@ bool ajustes_wifi_permitido(void) {
     if (!con_nvs(false, &h)) return true;
     uint8_t v = 1;
     if (nvs_get_u8(h, "wifi_on", &v) != ESP_OK) v = 1;
-    nvs_close(h);
+    cerrar(h);
     return v != 0;
 }
 
@@ -244,7 +259,7 @@ bool ajustes_fijar_wifi_permitido(bool si) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_u8(h, "wifi_on", si ? 1 : 0) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     if (ok) ESP_LOGI(ETQ, "wifi %s", si ? "encendido" : "APAGADO: no se sincroniza");
     return ok;
 }
@@ -257,7 +272,7 @@ bool ajustes_fijar_servidor(const char *url) {
     if (con_nvs(true, &h)) {
         nvs_erase_key(h, "casa");
         nvs_commit(h);
-        nvs_close(h);
+        cerrar(h);
     }
     return fijar_cadena("url", url);
 }
@@ -277,7 +292,7 @@ static uint64_t leer_u64(const char *clave) {
     if (!con_nvs(false, &h)) return 0;
     uint64_t v = 0;
     if (nvs_get_u64(h, clave, &v) != ESP_OK) v = 0;
-    nvs_close(h);
+    cerrar(h);
     return v;
 }
 
@@ -285,7 +300,7 @@ static bool fijar_u64(const char *clave, uint64_t v) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_u64(h, clave, v) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -322,7 +337,7 @@ bool ajustes_teclas(n0_teclas_t *out) {
     n0_teclas_t leido;
     size_t largo = sizeof(leido);
     bool ok = nvs_get_blob(h, CLAVE_TECLAS, &leido, &largo) == ESP_OK && largo == sizeof(leido);
-    nvs_close(h);
+    cerrar(h);
     // UN MAPA GUARDADO QUE NO SIRVE NO SE CARGA. Puede venir de una versión
     // anterior con otras acciones, o de un apagón a mitad de escritura. Si no
     // se puede manejar el aparato con él, se queda el de fábrica y el aparato
@@ -339,7 +354,7 @@ bool ajustes_fijar_teclas(const n0_teclas_t *t) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_blob(h, CLAVE_TECLAS, t, sizeof(*t)) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -348,7 +363,7 @@ size_t ajustes_pomodoro(void *out, size_t cap) {
     if (!con_nvs(false, &h)) return 0;
     size_t largo = cap;
     bool ok = nvs_get_blob(h, "pomodoro", out, &largo) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok ? largo : 0;
 }
 
@@ -356,7 +371,7 @@ bool ajustes_fijar_pomodoro(const void *b, size_t n) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
     bool ok = nvs_set_blob(h, "pomodoro", b, n) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     return ok;
 }
 
@@ -528,7 +543,7 @@ bool ajustes_olvidar(bool wifi, bool url, bool identidad) {
     for (size_t i = 0; i < sizeof(errs) / sizeof(errs[0]); i++)
         if (errs[i] != ESP_OK && errs[i] != ESP_ERR_NVS_NOT_FOUND) mal = true;
     bool ok = !mal && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    cerrar(h);
     if (ok && (wifi || url)) ESP_LOGW(ETQ, "olvidado lo de la red que se pidió");
     if (ok && identidad)
         ESP_LOGW(ETQ, "olvidada la identidad: hay que dar de alta el aparato otra vez");

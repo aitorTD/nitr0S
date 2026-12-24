@@ -11,6 +11,7 @@
 
 #include "../nucleo/app.h"
 #include "../nucleo/clima.h"
+#include "../nucleo/elegir.h"
 #include "../nucleo/render.h"
 #include "../nucleo/teclado.h"
 #include "../nucleo/trozos.h"
@@ -117,7 +118,8 @@ typedef struct {
     // --- cuándo se sincroniza ---
     bool sinc;
     int16_t sincsel;
-    char sincder[N0_SINC__N][20];
+    char sincder[N0_SINC_FILAS][20];
+    n0_elige_t eli;
 
     bool editando;
     n0_teclas_t borrador;
@@ -1001,10 +1003,10 @@ static n0_err_t pintar_teclados(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
 
 // --- Cuándo se sincroniza ---------------------------------------------------------
 //
-// OK pasa al valor siguiente, que son listas cortas. Lo mismo se cambia en el panel. Qué
+// OK pasa al valor siguiente, que son listas cortas; en la hora abre un reloj. Lo mismo se cambia en el panel. Qué
 // quiere decir cada cosa, en agenda.h.
 static int16_t sinc_filas(n0_ctx_t *c) {
-    return n0_sinc_valor((uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1), N0_SINC_SOLA) ? 1 + N0_SINC__N : 2;
+    return n0_sinc_valor((uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1), N0_SINC_SOLA) ? 1 + N0_SINC_FILAS : 2;
 }
 
 // Que no haya red no es que Ajustes se haya roto: a la segunda lo bloqueaba.
@@ -1015,7 +1017,19 @@ static n0_err_t sincronizar(n0_ctx_t *c, estado_t *e) {
     return r == N0_ERR_ESTADO ? N0_OK : r;
 }
 
+// La hora va de 1 a 24, porque el 0 es que no hay.
+static void sinc_a_las(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    const n0_elige_que_t que = n0_elige_evento(&e->eli, ev);
+    if (que == N0_ELIGE_HECHO) n0_sinc_fijar(c, N0_SINC_MINUTO, (uint8_t)(e->eli.min % 60));
+    if (que == N0_ELIGE_HECHO) n0_sinc_fijar(c, N0_SINC_HORA, (uint8_t)(e->eli.min < 60 ? 24 : e->eli.min / 60));
+    if (que == N0_ELIGE_QUITADO) n0_sinc_fijar(c, N0_SINC_HORA, 0);
+}
+
 static n0_err_t sinc_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    if (e->eli.abierto) {
+        sinc_a_las(c, e, ev);
+        return N0_OK;
+    }
     const int16_t n = sinc_filas(c), paso = (int16_t)((ev->repeat > 0 ? ev->repeat : 1) % n);
     switch (ev->accion) {
         case N0_ACT_DERECHA:
@@ -1026,7 +1040,13 @@ static n0_err_t sinc_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
         case N0_ACT_ELEGIR: {
             if (e->sincsel == 0) return sincronizar(c, e);
             const n0_sinc_campo_t cual = (n0_sinc_campo_t)(e->sincsel - 1);
-            n0_sinc_fijar(c, cual, n0_sinc_otro(cual, n0_sinc_valor((uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1), cual)));
+            const uint32_t plan = (uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1);
+            if (cual == N0_SINC_HORA) {
+                const int min = n0_sinc_minuto(plan);
+                n0_elige_hora(&e->eli, "Sincronizar", "Todos los días, también apagado", "Quitar", min < 0 ? 7 * 60 : min);
+                break;
+            }
+            n0_sinc_fijar(c, cual, n0_sinc_otro(cual, n0_sinc_valor(plan, cual)));
             break;
         }
         default: break;
@@ -1035,14 +1055,17 @@ static n0_err_t sinc_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
 }
 
 static n0_err_t pintar_sinc(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
-    static const char *const NOMBRE[N0_SINC__N] = {"Automática", "En casa", "Fuera de casa", "Por la mañana"};
+    if (e->eli.abierto) {
+        n0_elige_pintar(v, &e->eli);
+        return N0_OK;
+    }
+    static const char *const NOMBRE[N0_SINC_FILAS] = {"Automática", "En casa", "Fuera de casa", "Todos los días"};
     const uint32_t plan = (uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1);
     const int16_t p = n0_pantalla(v, "Sincronizar"), l = n0_lista(v, p, e->sincsel, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "Con la Pi");
     n0_fila(v, l, "Sincronizar ahora", e->sync, N0_MARCA_NINGUNA);
     for (int k = 0; k + 1 < sinc_filas(c); k++) {
-        const n0_sinc_campo_t cual = (n0_sinc_campo_t)k;
-        n0_sinc_dice(e->sincder[k], sizeof(e->sincder[k]), cual, n0_sinc_valor(plan, cual));
+        n0_sinc_dice(e->sincder[k], sizeof(e->sincder[k]), plan, (n0_sinc_campo_t)k);
         n0_fila(v, l, NOMBRE[k], e->sincder[k], N0_MARCA_NINGUNA);
     }
     const int16_t b = n0_barra(v, p);

@@ -1,5 +1,6 @@
 #include "almacen.h"
 
+#include "calendario.h"
 #include "repetir.h"
 #include "sinc.h"
 
@@ -745,6 +746,7 @@ n0_err_t n0_almacen_ajuste_fijar(uint64_t cual, uint8_t valor) {
 
 typedef struct {
     int i;
+    int64_t va;  // en los recordatorios, por qué hora se va
     uint16_t tipo;
     uint16_t principal;
     uint16_t secundario;
@@ -770,6 +772,7 @@ static n0_err_t sv_abrir(n0_ctx_t *c, uint32_t ds, void **it) {
     // devolver nada: la app los pintaría como suyos.
     if (d.tipo == 0) return N0_ERR_NO_ENCONTRADO;
     g_iter.i = 0;
+    g_iter.va = INT64_MIN;
     g_iter.tipo = d.tipo;
     g_iter.principal = d.principal;
     g_iter.secundario = d.secundario;
@@ -780,12 +783,38 @@ static n0_err_t sv_abrir(n0_ctx_t *c, uint32_t ds, void **it) {
     return N0_OK;
 }
 
+// LOS RECORDATORIOS SALEN POR FECHA: primero lo más antiguo, que es lo vencido, luego lo que
+// está por venir de lo más próximo a lo más lejano, y al final lo que no tiene fecha. Es el
+// orden del panel. A la misma hora, por orden de llegada.
+static const n0_ent_t *siguiente_por_fecha(iter_t *s) {
+    const n0_ent_t *mejor = NULL;
+    int64_t suya = 0;
+    for (int i = 0; i < g_al->fus.n; i++) {
+        const n0_ent_t *e = &g_al->fus.ents[i];
+        int64_t t = INT64_MAX;
+        if (e->tipo != s->tipo) continue;
+        (void)leer_i64(&g_al->fus, e, CAMPO_CUANDO, &t);
+        if (t < s->va || (t == s->va && i < s->i) || (mejor && t >= suya)) continue;
+        mejor = e;
+        suya = t;
+    }
+    if (mejor) {
+        s->va = suya;
+        s->i = (int)(mejor - g_al->fus.ents) + 1;
+    }
+    return mejor;
+}
+
+static const n0_ent_t *siguiente(iter_t *s) {
+    if (s->tipo == TIPO_RECORDATORIO) return siguiente_por_fecha(s);
+    return s->i < g_al->fus.n ? &g_al->fus.ents[s->i++] : NULL;
+}
+
 static n0_err_t sv_siguiente(n0_ctx_t *c, void *it, const char **texto,
                              const char **secundario, n0_id_t *id, uint8_t *marca) {
     (void)c;
     iter_t *s = (iter_t *)it;
-    while (s->i < g_al->fus.n) {
-        const n0_ent_t *e = &g_al->fus.ents[s->i++];
+    for (const n0_ent_t *e; (e = siguiente(s)) != NULL;) {
         if (e->tipo != s->tipo) continue;
         // Un borrado es un valor, no una ausencia: aquí se usa para NO
         // mostrarlo, pero sus hechos siguen en el registro.
@@ -980,6 +1009,50 @@ static n0_err_t sv_texto_leer(n0_ctx_t *c, uint32_t ds, n0_id_t id, char *buf, s
     return N0_OK;
 }
 
+static n0_err_t sv_recordatorio(n0_ctx_t *c, n0_id_t id, n0_cuando_t *q, bool poner) {
+    if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
+    if (!g_al || !q) return N0_ERR_ESTADO;
+    const int64_t ahora = g_ahora_s ? g_ahora_s() : 0;
+    n0_cuando_t hay = {ahora > 0 ? ahora + (g_desfase_s ? g_desfase_s(ahora) : 0) : 0, 0, N0_REPITE_NO};
+    const n0_entidad_t cual = {id.creador, id.seq};
+    const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, cual);
+    if (!e && id.seq == 0 && !poner) {
+        *q = hay;
+        return N0_OK;
+    }
+    if (!e || e->tipo != TIPO_RECORDATORIO || !n0_ent_viva(&g_al->fus, e)) return N0_ERR_NO_ENCONTRADO;
+    int64_t t = 0;
+    uint16_t nr = 0;
+    const uint8_t *rep = n0_ent_valor(&g_al->fus, e, CAMPO_REPETIR, &nr);
+    if (leer_i64(&g_al->fus, e, CAMPO_CUANDO, &t)) hay.toca_s = t + (g_desfase_s ? g_desfase_s(t) : 0);
+    if (rep && nr && n0_repite_nombre(rep[0])) hay.repite = rep[0];
+    if (!poner) {
+        *q = hay;
+        return N0_OK;
+    }
+    // Solo lo que cambia: escribir lo mismo le ganaría a lo que se haya cambiado en el panel.
+    // Y sin tocar ni la hora ni cada cuánto, el día del mes se queda: uno del 31 que en
+    // febrero toca el 28 sigue siendo del 31.
+    const uint8_t repite = q->toca_s > 0 && n0_repite_nombre(q->repite) ? q->repite : N0_REPITE_NO;
+    const bool otra = q->toca_s != hay.toca_s;
+    if (!otra && repite == hay.repite) return N0_OK;
+    if (g_vuelta.id.creador == id.creador && g_vuelta.id.seq == id.seq) g_vuelta.hay = false;
+    n0_err_t r = N0_OK;
+    if (otra && q->toca_s > 0) {
+        const int32_t mas = g_desfase_s ? g_desfase_s(q->toca_s - g_desfase_s(q->toca_s)) : 0;
+        r = fijar_cuando(cual, q->toca_s - mas);
+    } else if (otra) {
+        r = n0_almacen_fijar(g_al, cual, TIPO_RECORDATORIO, CAMPO_CUANDO, "", 0);
+    }
+    if (r != N0_OK) return r;
+    int dia = 0;
+    (void)n0_mes_de((int32_t)(q->toca_s / 86400), &dia);
+    const uint8_t v[2] = {repite, (uint8_t)dia};
+    if (repite == N0_REPITE_NO && hay.repite == N0_REPITE_NO) return N0_OK;
+    if (repite == hay.repite && repite != N0_REPITE_MES) return N0_OK;
+    return n0_almacen_fijar(g_al, cual, TIPO_RECORDATORIO, CAMPO_REPETIR, v, repite == N0_REPITE_NO ? 0 : repite == N0_REPITE_MES ? 2 : 1);
+}
+
 static n0_err_t sv_notas(n0_ctx_t *c, n0_nota_titulo_t *out, int *n) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al) return N0_ERR_ESTADO;
@@ -1128,6 +1201,7 @@ const n0_servicios_t N0_SERVICIOS_ALMACEN = {
     .crear = sv_crear,
     .texto_fijar = sv_texto_fijar,
     .texto_leer = sv_texto_leer,
+    .recordatorio = sv_recordatorio,
     .borrar = sv_borrar,
     .notas = sv_notas,
     .noticias_leidas = sv_noticias_leidas,

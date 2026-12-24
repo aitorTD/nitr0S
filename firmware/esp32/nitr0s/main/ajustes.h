@@ -39,6 +39,9 @@
 // BORRARLO: aquí no se llama a nvs_flash_erase() ni aunque ESP-IDF lo sugiera.
 bool ajustes_init(void);
 
+// A quién se le dice lo que tarda cada viaje a la NVS, para que no cuente en el plazo de la app.
+void ajustes_al_tardar(void (*f)(uint64_t us));
+
 // La identidad del aparato. Devuelve false si todavía no está aprovisionado.
 bool ajustes_identidad(uint64_t *device_id, uint8_t *secreto, size_t cap, size_t *n);
 bool ajustes_fijar_identidad(uint64_t device_id, const uint8_t *secreto, size_t n);

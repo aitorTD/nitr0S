@@ -11,10 +11,11 @@
 // se marcan— y cuando dos pantallas quieren lo mismo, conviene que se parezcan
 // de verdad. Lo que cambia es el conjunto de datos y que aquí hay una HORA.
 //
-// Capacidades: store y nada más. No pide `time_status` a propósito: la hora de
-// un recordatorio viene con el dato, no del reloj del aparato, y pedir una
-// capacidad «por si acaso» es como se acaba con permisos que nadie recuerda
-// por qué están.
+// Mantener OK abre lo demás: apuntar uno, cambiar el elegido o borrarlo. Cambiarlo es una
+// ficha con su texto, el día, la hora y cada cuánto se repite; el día y la hora se eligen en
+// un calendario y en un reloj (elegir.h). Salir de la ficha la guarda.
+//
+// Capacidades: store y nada más. La hora que es viene con el servicio de los recordatorios.
 
 #include "registro.h"
 #include "completar.h"
@@ -22,13 +23,20 @@
 #include <string.h>
 
 #include "../nucleo/app.h"
+#include "../nucleo/calendario.h"
+#include "../nucleo/clima.h"
+#include "../nucleo/elegir.h"
 #include "../nucleo/render.h"
+#include "../nucleo/repetir.h"
 #include "../nucleo/teclado.h"
 
 #define DS_RECORDATORIOS 1002u
 #define MAX_VISIBLES 24
 #define MAX_TEXTO 48
 #define MAX_CUANDO 40  // «mañana 09:00 · cada semana»
+
+typedef enum { FICHA_TEXTO = 0, FICHA_DIA, FICHA_HORA, FICHA_REPETIR, FICHA__N } ficha_fila_t;
+typedef enum { MENU_NUEVO = 0, MENU_CAMBIAR, MENU_BORRAR, MENU__N } menu_fila_t;
 
 typedef struct {
     int16_t sel;
@@ -40,9 +48,17 @@ typedef struct {
     char cuandos[MAX_VISIBLES][MAX_CUANDO];
     uint8_t marcas[MAX_VISIBLES];
     bool editando;
-    bool corrigiendo;
-    n0_id_t editada;
     n0_entrada_t ed;
+    bool menu, borrar;  // borrar se elige dos veces; es sobre `cual`, que la lista se puede mover debajo
+    int16_t menusel;
+    // La ficha, en borrador hasta que se sale de ella.
+    bool ficha, nueva, texto_nuevo;
+    int16_t fsel;
+    n0_id_t cual;
+    char texto[N0_ENTRADA_MAX];
+    n0_cuando_t q, era;
+    n0_elige_t eli;
+    char dia[32], hora[8];
     // Lo hecho y lo que queda, igual que en Compra: ver completar.h.
     n0_completar_t comp;
     int16_t otros;
@@ -114,47 +130,182 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     return releer(c);
 }
 
-static void abrir_teclado(n0_ctx_t *c, bool corregir) {
+// --- La ficha de uno ------------------------------------------------------------------
+
+static void abrir_teclado(n0_ctx_t *c, const char *texto) {
     estado_t *e = est(c);
     e->editando = true;
-    e->corrigiendo = corregir && e->n > 0;
-    if (e->corrigiendo) {
-        e->editada = e->ids[e->sel];
-        // Entero, que el de la fila va cortado.
-        char todo[N0_ENTRADA_MAX];
-        const bool leido = c->sv->texto_leer && c->sv->texto_leer(c, DS_RECORDATORIOS, e->editada, todo, sizeof(todo)) == N0_OK;
-        n0_entrada_abrir(c, &e->ed, "Corregir", leido ? todo : e->textos[e->sel], TOPE_RECORDATORIO);
-    } else {
-        n0_entrada_abrir(c, &e->ed, "Recordatorio nuevo", NULL, TOPE_RECORDATORIO);
+    n0_entrada_abrir(c, &e->ed, texto ? "Corregir" : "Recordatorio nuevo", texto, TOPE_RECORDATORIO);
+}
+
+static void leer_cuando(n0_ctx_t *c, n0_id_t id) {
+    estado_t *e = est(c);
+    memset(&e->q, 0, sizeof(e->q));
+    if (!c->sv->recordatorio || c->sv->recordatorio(c, id, &e->q, false) != N0_OK) memset(&e->q, 0, sizeof(e->q));
+    e->era = e->q;
+}
+
+static void abrir_ficha(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    e->ficha = true;
+    e->nueva = false;
+    e->texto_nuevo = false;
+    e->fsel = FICHA_DIA;
+    leer_cuando(c, e->cual);
+}
+
+static void apuntar_cual(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    e->cual = e->ids[e->sel];
+    // Entero, que el de la fila va cortado.
+    const bool leido = c->sv->texto_leer && c->sv->texto_leer(c, DS_RECORDATORIOS, e->cual, e->texto, sizeof(e->texto)) == N0_OK;
+    if (!leido) snprintf(e->texto, sizeof(e->texto), "%s", e->textos[e->sel]);
+}
+
+// Lo que se acaba de tocar, debajo del cursor: con la fecha nueva cambia de sitio.
+static void ir_a(estado_t *e, n0_id_t id) {
+    for (int16_t i = 0; i < e->n; i++)
+        if (n0_completar_misma(e->ids[i], id)) e->sel = i;
+    if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
+}
+
+static n0_err_t guardar_ficha(n0_ctx_t *c) {
+    estado_t *e = est(c);
+    n0_err_t r = N0_OK;
+    e->ficha = false;
+    if (e->nueva) {
+        r = c->sv->crear ? c->sv->crear(c, DS_RECORDATORIOS, e->texto, &e->cual) : N0_ERR_ESTADO;
+        e->comp.mirando_hechos = false;
+    } else if (e->texto_nuevo) {
+        r = c->sv->texto_fijar ? c->sv->texto_fijar(c, DS_RECORDATORIOS, e->cual, e->texto) : N0_ERR_ESTADO;
     }
+    // Solo lo que se ha tocado: si mientras tanto ha cambiado en el panel, lo demás no se pisa.
+    const bool otra = e->q.toca_s != e->era.toca_s || e->q.repite != e->era.repite;
+    if (r == N0_OK && otra && c->sv->recordatorio) r = c->sv->recordatorio(c, e->cual, &e->q, true);
+    if (r != N0_OK) return r;
+    r = releer(c);
+    ir_a(e, e->cual);
+    return r;
 }
 
 static n0_err_t cerrar_teclado(n0_ctx_t *c) {
     estado_t *e = est(c);
-    n0_err_t r = N0_OK;
-    if (e->ed.estado == N0_ENTRADA_HECHA && e->ed.n > 0) {
-        // Sin hora: un recordatorio escrito aquí es una nota, y ponerle una
-        // hora inventada sería peor que no ponerle ninguna. La hora se pone
-        // desde la consola, que es donde hay con qué elegirla.
-        if (e->corrigiendo)
-            r = c->sv->texto_fijar
-                    ? c->sv->texto_fijar(c, DS_RECORDATORIOS, e->editada, e->ed.texto)
-                    : N0_ERR_ESTADO;
-        else
-            r = c->sv->crear ? c->sv->crear(c, DS_RECORDATORIOS, e->ed.texto, NULL)
-                             : N0_ERR_ESTADO;
-    }
     e->editando = false;
-    if (r != N0_OK) return r;
-    return releer(c);
+    if (e->ed.estado != N0_ENTRADA_HECHA || e->ed.n == 0) return N0_OK;
+    snprintf(e->texto, sizeof(e->texto), "%s", e->ed.texto);
+    e->texto_nuevo = true;
+    if (!e->ficha) {
+        // Uno nuevo pasa por la ficha: ahí se le pone fecha, o se sale y se queda sin ella.
+        e->ficha = e->nueva = true;
+        e->fsel = FICHA_DIA;
+        leer_cuando(c, (n0_id_t){0, 0});
+    }
+    return N0_OK;
 }
 
-// Con el teclado abierto, atrás borra y mantener atrás guarda. Sin esto las
-// dos cerraban la app y tiraban lo escrito, aunque la barra lo prometiera.
+#define DIA_S 86400
+static int32_t dia_de(int64_t s) { return (int32_t)(s / DIA_S); }
+static int min_de(int64_t s) { return (int)(s % DIA_S / 60); }
+
+// Lo que se propone al ponerle fecha: a las nueve, y si es para hoy, la próxima en punto.
+static int64_t propuesta(const estado_t *e, int32_t dia) {
+    int64_t s = (int64_t)dia * DIA_S + 9 * 3600;
+    if (s <= e->q.ahora_s && dia == dia_de(e->q.ahora_s)) s = (e->q.ahora_s / 3600 + 1) * 3600;
+    return dia_de(s) == dia ? s : (int64_t)(dia + 1) * DIA_S - 60;
+}
+
+static void elegir_hora(estado_t *e) { n0_elige_hora(&e->eli, "Hora", NULL, NULL, min_de(e->q.toca_s)); }
+
+static void ficha_elegido(estado_t *e, n0_elige_que_t que) {
+    if (que == N0_ELIGE_QUITADO) {
+        e->q.toca_s = 0;
+        e->q.repite = N0_REPITE_NO;
+    }
+    if (que != N0_ELIGE_HECHO) return;
+    if (!e->eli.fecha) {
+        e->q.toca_s = (int64_t)dia_de(e->q.toca_s) * DIA_S + e->eli.min * 60;
+    } else if (e->q.toca_s > 0) {
+        e->q.toca_s = (int64_t)e->eli.dia * DIA_S + e->q.toca_s % DIA_S;
+    } else {
+        // Con el día recién puesto, lo siguiente es la hora.
+        e->q.toca_s = propuesta(e, e->eli.dia);
+        elegir_hora(e);
+    }
+}
+
+static n0_err_t ficha_evento(n0_ctx_t *c, const n0_evento_t *ev) {
+    estado_t *e = est(c);
+    if (e->eli.abierto) {
+        ficha_elegido(e, n0_elige_evento(&e->eli, ev));
+        return N0_OK;
+    }
+    const int16_t paso = (int16_t)((ev->repeat > 0 ? ev->repeat : 1) % FICHA__N);
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE: e->fsel = (int16_t)((e->fsel + paso) % FICHA__N); break;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR: e->fsel = (int16_t)((e->fsel - paso + FICHA__N) % FICHA__N); break;
+        case N0_ACT_ATRAS: return guardar_ficha(c);
+        case N0_ACT_ATRAS_LARGO: e->ficha = false; break;
+        case N0_ACT_ELEGIR:
+            if (e->fsel == FICHA_TEXTO) {
+                abrir_teclado(c, e->texto);
+                break;
+            }
+            // Sin hora no se sabe qué día es hoy, y no hay calendario que abrir.
+            if (e->q.ahora_s <= 0) break;
+            if (e->fsel == FICHA_DIA) {
+                n0_elige_dia(&e->eli, "Día", e->q.toca_s > 0 ? "Sin fecha" : NULL, dia_de(e->q.toca_s), dia_de(e->q.ahora_s));
+                break;
+            }
+            if (e->q.toca_s <= 0) e->q.toca_s = propuesta(e, dia_de(e->q.ahora_s));
+            if (e->fsel == FICHA_HORA) elegir_hora(e);
+            else e->q.repite = (uint8_t)((e->q.repite + 1) % N0_REPITE__N);
+            break;
+        default: break;
+    }
+    return N0_OK;
+}
+
+static n0_err_t menu_evento(n0_ctx_t *c, const n0_evento_t *ev) {
+    estado_t *e = est(c);
+    const int16_t paso = (int16_t)((ev->repeat > 0 ? ev->repeat : 1) % MENU__N);
+    const bool borrar = e->borrar;
+    e->borrar = false;
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE: e->menusel = (int16_t)((e->menusel + paso) % MENU__N); break;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR: e->menusel = (int16_t)((e->menusel - paso + MENU__N) % MENU__N); break;
+        case N0_ACT_ATRAS:
+            if (!borrar) e->menu = false;
+            break;
+        case N0_ACT_ELEGIR:
+            if (e->menusel == MENU_BORRAR && !borrar) {
+                e->borrar = true;
+                break;
+            }
+            e->menu = false;
+            if (e->menusel == MENU_NUEVO) {
+                abrir_teclado(c, NULL);
+            } else if (e->menusel == MENU_CAMBIAR) {
+                abrir_ficha(c);
+            } else {
+                const n0_err_t r = c->sv->borrar ? c->sv->borrar(c, DS_RECORDATORIOS, e->cual) : N0_OK;
+                return r == N0_OK ? releer(c) : r;
+            }
+            break;
+        default: break;
+    }
+    return N0_OK;
+}
+
+// Con algo abierto encima, atrás es suyo: borra una letra, deshace un paso o guarda la ficha.
 // Ver retiene_atras en app.h.
 static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     estado_t *e = est(c);
-    if (e->editando) return true;
+    if (e->editando || e->ficha) return true;
+    if (e->menu && a == N0_ACT_ATRAS) return true;
     // Solo la larga, que es la que alterna entre pendientes y completados. La
     // corta NUNCA: es la salida, y la salida no se toca.
     return a == N0_ACT_ATRAS_LARGO;
@@ -162,7 +313,11 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
-    if (ev->tipo == N0_EV_DATOS_CAMBIADOS) return releer(c);
+    if (ev->tipo == N0_EV_DATOS_CAMBIADOS) {
+        // Con el menú abierto, el elegido puede haberse ido: se cierra y se vuelve a mirar.
+        e->menu = false;
+        return releer(c);
+    }
     if (ev->tipo == N0_EV_PLAZO) {
         n0_completar_plazo(&e->comp);
         return releer(c);
@@ -171,6 +326,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     if (e->editando) {
         if (!n0_entrada_evento(&e->ed, ev)) return N0_OK;
         if (e->ed.estado != N0_ENTRADA_ESCRIBIENDO) return cerrar_teclado(c);
+        return N0_OK;
+    }
+    if (e->ficha || e->menu) {
+        if (ev->tipo != N0_EV_ACCION) return N0_OK;
+        if (e->menu && ev->accion == N0_ACT_ATRAS_LARGO) e->menu = false;
+        else return e->ficha ? ficha_evento(c, ev) : menu_evento(c, ev);
         return N0_OK;
     }
     if (ev->tipo == N0_EV_FILA) {
@@ -191,14 +352,21 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         return releer(c);
     }
 
-    // Antes del corte por lista vacía: apuntar el primero es justo lo que
-    // hace falta cuando no hay ninguno.
+    // Sin ninguno no hay nada que cambiar ni que borrar: directo a escribir.
     if (ev->accion == N0_ACT_ELEGIR_LARGO) {
-        abrir_teclado(c, false);
+        if (e->n == 0) {
+            abrir_teclado(c, NULL);
+            return N0_OK;
+        }
+        apuntar_cual(c);
+        e->menu = true;
+        e->borrar = false;
+        e->menusel = MENU_NUEVO;
         return N0_OK;
     }
     if (ev->accion == N0_ACT_1 && e->n > 0) {
-        abrir_teclado(c, true);
+        apuntar_cual(c);
+        abrir_ficha(c);
         return N0_OK;
     }
     if (e->n == 0) return N0_OK;
@@ -212,29 +380,14 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             e->sel = n0_mover_sel(e->sel, e->n, e->fpp, ev->accion, paso);
             break;
         case N0_ACT_ELEGIR: {
-            // Marcar un recordatorio como hecho es lo único que el aparato
-            // escribe aquí, y es justo lo que la tabla de propiedad le da:
-            // «hecho / no hecho» quiere autoridad del aparato, porque es el
-            // que tienes en la mano cuando la cosa pasa.
-            // EL CURSOR SIGUE A LA FILA, y hace falta porque esta pulsación
-            // puede quitar otra de en medio: solo hay UN margen, así que
-            // marcar algo manda definitivamente a Completados lo que estuviera
-            // en el margen anterior y todo lo de debajo sube un puesto. Sin
-            // esto el cursor se quedaba en su número y acababa encima de otra
-            // cosa, que es la peor forma de perder una pulsación: la siguiente
-            // marca lo que no era.
-            n0_id_t objetivo = e->ids[e->sel];
+            // Marcar puede quitar otra fila de en medio: solo hay UN margen, y marcar algo
+            // manda a Completados lo que estuviera en el anterior. El cursor sigue a la suya.
+            const n0_id_t objetivo = e->ids[e->sel];
             n0_err_t r = n0_completar_elegir(c, &e->comp, DS_RECORDATORIOS, objetivo);
             if (r != N0_OK) return r;
             r = releer(c);
-            if (r != N0_OK) return r;
-            for (int16_t i = 0; i < e->n; i++)
-                if (n0_completar_misma(e->ids[i], objetivo)) {
-                    e->sel = i;
-                    break;
-                }
-            if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
-            return N0_OK;
+            if (r == N0_OK) ir_a(e, objetivo);
+            return r;
         }
         default:
             break;
@@ -254,8 +407,56 @@ static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
     n0_lista_contador(v, l, e->contador);
 }
 
+static int16_t barra_de_lista(n0_vista_t *v, int16_t p, const char *elegir, const char *atras) {
+    const int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ELEGIR, elegir);
+    n0_accion(v, b, N0_ACT_ATRAS, atras);
+    return b;
+}
+
+static n0_err_t pintar_ficha(n0_vista_t *v, estado_t *e) {
+    if (e->eli.abierto) {
+        n0_elige_pintar(v, &e->eli);
+        return N0_OK;
+    }
+    static const char *const REPITE[N0_REPITE__N] = {"No", "Cada día", "Cada semana", "Cada mes"};
+    const int64_t t = e->q.toca_s;
+    snprintf(e->dia, sizeof(e->dia), "%s", e->q.ahora_s > 0 ? "Sin fecha" : "El reloj no está en hora");
+    snprintf(e->hora, sizeof(e->hora), "%s", "");
+    if (t > 0) {
+        const int32_t dia = dia_de(t), hoy = dia_de(e->q.ahora_s);
+        int d = 0, m = 0;
+        n0_dia_civil(dia, &d, &m);
+        if (e->q.ahora_s > 0 && (dia == hoy || dia == hoy + 1)) snprintf(e->dia, sizeof(e->dia), dia == hoy ? "Hoy" : "Mañana");
+        else snprintf(e->dia, sizeof(e->dia), "%s %d %s", N0_DIAS_SEMANA[n0_dia_semana(dia)], d, N0_MESES_CORTOS[m - 1]);
+        snprintf(e->hora, sizeof(e->hora), "%02d:%02d", min_de(t) / 60, min_de(t) % 60);
+    }
+    const int16_t p = n0_pantalla(v, "Recordatorio"), l = n0_lista(v, p, e->fsel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, e->nueva ? "Nuevo" : "Cambiar");
+    n0_fila(v, l, e->texto, NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Día", e->dia, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Hora", t > 0 ? e->hora : NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Se repite", REPITE[e->q.repite < N0_REPITE__N ? e->q.repite : 0], N0_MARCA_NINGUNA);
+    n0_accion(v, barra_de_lista(v, p, "Cambiar", "Guardar"), N0_ACT_ATRAS_LARGO, "Descartar");
+    return N0_OK;
+}
+
+static n0_err_t pintar_menu(n0_vista_t *v, estado_t *e) {
+    const int16_t p = n0_pantalla(v, "Recordatorios"), l = n0_lista(v, p, e->menusel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, e->texto);
+    n0_fila(v, l, "Apuntar uno nuevo", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Cambiar este", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Borrar este", e->borrar ? "OK, borrar" : NULL, N0_MARCA_NINGUNA);
+    barra_de_lista(v, p, e->borrar ? "Borrar" : "Elegir", "Atrás");
+    return N0_OK;
+}
+
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
+    if (!e->editando && e->ficha) return pintar_ficha(v, e);
+    if (!e->editando && e->menu) return pintar_menu(v, e);
     const char *titulo = e->comp.mirando_hechos ? "Completados" : "Recordatorios";
     int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : titulo);
 
@@ -324,10 +525,11 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
               n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     if (e->comp.mirando_hechos) {
+        n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Más");
         n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Volver");
         return N0_OK;
     }
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Apuntar");
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Más");
     // «Hechos» y no «Completados» porque la barra son cuatro huecos en 480 px
     // y la palabra larga sale cortada, que es peor que una corta: una etiqueta
     // a medias no dice qué hace el botón. La pantalla a la que lleva sí se
@@ -336,18 +538,18 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 
+// Al apagar con la ficha abierta, lo escrito se guarda: es lo mismo que salir de ella.
 static n0_err_t parar(n0_ctx_t *c) {
-    (void)c;
-    return N0_OK;
+    return est(c) && est(c)->ficha ? guardar_ficha(c) : N0_OK;
 }
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "Recordatorios con su hora",
-    .texto = "Lo que tienes pendiente, ordenado por fecha. Los que se repiten vuelven solos el día que "
+    .texto = "Lo que tienes pendiente, lo más próximo arriba. Los que se repiten vuelven solos el día que "
              "toca.",
-    .novedades = "Recordatorios más largos y teclado rápido, que se elige en Ajustes.",
-    .version = "0.9.17",
+    .novedades = "Mantén OK para ponerles día, hora y cada cuánto se repiten, o para borrarlos.",
+    .version = "0.9.23",
     .datos = "Panel web y aparato",
 };
 

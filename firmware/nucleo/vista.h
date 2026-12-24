@@ -79,6 +79,7 @@ typedef enum {
     N0_NODO_NOTA,  // `a` la cifra, `b` qué dice y `sel` el tanto por ciento. Dentro, KV
     N0_NODO_CITA,  // `a` qué, `b` cuándo, `c` dónde y `d` hasta cuándo
     N0_NODO_FICHA,    // una app de la App Store: ver n0_ficha
+    N0_NODO_ESFERA,   // elegir una hora: `a` las horas, `b` los minutos, `c` el pie y `sel` cuál de las dos
     N0_NODO_TARJETA,  // una tarjeta de estudio: `a` el anverso, `b` el reverso y `c` el pie
 } n0_nodo_tipo_t;
 
@@ -393,6 +394,10 @@ int16_t n0_semana_dia(n0_vista_t *v, int16_t semana, const char *corto, const ch
 // son obligatorios `que` y `cuando`.
 int16_t n0_mes(n0_vista_t *v, int16_t padre, const char *mes, const char *anyo, const char *dia,
                const char *puntos, int16_t columna, int16_t sel, int16_t hoy, int16_t quedan);
+#define N0_MES_ELEGIR (-1)  // en `quedan`: es para elegir un día, y no se habla de eventos
+// El reloj de elegir una hora, con agujas y con cifras. `parte`: 0, la hora; 1, los minutos.
+int16_t n0_esfera_hora(n0_vista_t *v, int16_t padre, const char *horas, const char *minutos,
+                       const char *pie, int16_t parte);
 int16_t n0_cita(n0_vista_t *v, int16_t mes, const char *que, const char *cuando, const char *donde,
                 const char *hasta);
 

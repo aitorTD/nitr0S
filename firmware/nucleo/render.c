@@ -983,7 +983,7 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
                 // La letra subrayada, como si hubiera teclado.
                 const int16_t tw = n0_texto_ancho(fb, txt);
                 uint32_t cp = 0;
-                if (m->cajas == N0_CAJA_BISEL && tw <= boton.w - 4)
+                if (m->cajas == N0_CAJA_BISEL && tw <= boton.w - 4 && txt[0] != '-' && txt[0] != '+')
                     n0_hlinea(l, (int16_t)(boton.x + (boton.w - tw) / 2), (int16_t)(base_1 + 2),
                               (int16_t)(n0_texto_ancho_n(fb, txt, n0_utf8(txt, &cp)) - 1), N0_TINTA);
             }
@@ -3134,6 +3134,7 @@ static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
     else rotulo(l, fp, x0, y, w, dia, NULL);
     y = (int16_t)(y + fp->alto_linea + 6);
     const int16_t fin = (int16_t)(y0 + alto - 6);
+    if (n->paginas < 0) return;
     if (n->hijo < 0) {
         n0_texto_pintar(l, m->f_cuerpo, (int16_t)(x0 + 4), base_en(m->f_cuerpo, (int16_t)(y + CITA / 2)),
                         "Nada este día.", N0_TINTA);
@@ -3509,7 +3510,7 @@ static int16_t base_en(const n0_fuente_t *f, int16_t cy) {
 
 // Una raya gruesa hacia fuera del centro, entre dos radios y a tantas décimas de grado.
 static void marca_esfera(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t g, int32_t r0, int32_t r1,
-                         int32_t grueso) {
+                         int32_t grueso, uint8_t tinta) {
     int32_t s = g <= 1800 ? seno_mil(g) : -seno_mil(g - 1800);
     int32_t h = g + 900 >= 3600 ? g + 900 - 3600 : g + 900;
     int32_t c = h <= 1800 ? seno_mil(h) : -seno_mil(h - 1800);
@@ -3517,9 +3518,45 @@ static void marca_esfera(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t g, int3
         int32_t x = cx * 1000 + r * s / 2, y = cy * 1000 - r * c / 2;
         for (int32_t k = 0; k < grueso; k++) {
             int32_t d = 2 * k - (grueso - 1);  // en medios puntos, a los dos lados
-            n0_punto(l, (int16_t)((x + d * c / 2 + 500) / 1000), (int16_t)((y + d * s / 2 + 500) / 1000), TIZA);
+            n0_punto(l, (int16_t)((x + d * c / 2 + 500) / 1000), (int16_t)((y + d * s / 2 + 500) / 1000), tinta);
         }
     }
+}
+
+// --- Elegir una hora ---------------------------------------------------------------
+//
+// La esfera arriba, que se entiende de un vistazo, y debajo las cifras, cada una en su caja:
+// en negativo, la que están moviendo los botones.
+static void reloj_elegir(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0, int16_t alto) {
+    enum { R = 124, CAJA_W = 196, HUECO = 40, AIRE = 30 };
+    const n0_fuente_t *fc = m->f_contador ? m->f_contador : m->f_titulo, *fp = f_valor(m);
+    const int16_t cifra = n0_texto_subida(fc, "0"), caja_h = (int16_t)(cifra + 44);
+    const int16_t pie = n->c && n->c[0] ? (int16_t)(18 + fp->alto_linea) : 0;
+    const int16_t cx = (int16_t)(l->ancho / 2);
+    int16_t y = (int16_t)(y0 + (alto - (2 * R + AIRE + caja_h + pie)) / 2);
+
+    const int32_t h = (n->a[0] - '0') * 10 + n->a[1] - '0', min = (n->b[0] - '0') * 10 + n->b[1] - '0';
+    const int32_t cy = y + R;
+    const bool papel = m->cajas == N0_CAJA_RAYA;
+    disco(l, cx, cy, R, N0_PAPEL);
+    anillo(l, cx, cy, R, R - (papel ? 2 : 4), 0, false, N0_TINTA);
+    if (papel) anillo(l, cx, cy, R - 6, R - 7, 0, false, N0_TINTA);
+    for (int32_t k = 0; k < 12; k++) marca_esfera(l, cx, cy, k * 300, k % 3 ? R - 20 : R - 28, R - 12, k % 3 ? 2 : 5, N0_TINTA);
+    marca_esfera(l, cx, cy, h % 12 * 300 + min * 5, 0, 60, 9, N0_TINTA);
+    marca_esfera(l, cx, cy, min * 60, 0, 92, 5, N0_TINTA);
+    disco(l, cx, cy, 9, N0_TINTA);
+    disco(l, cx, cy, 3, N0_PAPEL);
+    y = (int16_t)(y + 2 * R + AIRE);
+
+    for (int k = 0; k < 2; k++) {
+        const char *t = k ? n->b : n->a;
+        const n0_rect_t r = {(int16_t)(k ? cx + HUECO / 2 : cx - HUECO / 2 - CAJA_W), y, CAJA_W, caja_h};
+        if (!papel) tarjeta(l, r, false);
+        n0_texto_pintar(l, fc, (int16_t)(r.x + (r.w - n0_texto_ancho(fc, t)) / 2), (int16_t)(y + 22 + cifra), t, N0_TINTA);
+        if (k == n->sel) invertir_tarjeta(l, r, caja_h);
+        disco(l, cx, y + caja_h * (k ? 7 : 4) / 11, 6, N0_TINTA);  // los dos puntos
+    }
+    if (pie) en_medio(l, fp, (int16_t)(y + caja_h + 18 + fp->ascenso), n->c, N0_TINTA);
 }
 
 // La franja de arriba, en los temas que son un ordenador.
@@ -3684,8 +3721,8 @@ static void esfera(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t plan, int32_t
         const bool larga = k % 5 == 0;
         const bool gastada = k * 1000 < va * marcas;
         const int32_t g = k * 3600 / marcas;
-        if (papel) marca_esfera(l, cx, cy, g, larga ? 180 : 188, 196, larga ? 4 : 2);
-        else marca_esfera(l, cx, cy, g, 188, gastada ? 192 : larga ? 214 : 204, gastada ? 2 : larga ? 5 : 3);
+        if (papel) marca_esfera(l, cx, cy, g, larga ? 180 : 188, 196, larga ? 4 : 2, TIZA);
+        else marca_esfera(l, cx, cy, g, 188, gastada ? 192 : larga ? 214 : 204, gastada ? 2 : larga ? 5 : 3, TIZA);
     }
     const int32_t grueso = papel ? 8 : ESFERA_GROSOR, rm = ESFERA_R - grueso / 2;
     anillo(l, cx, cy, rm + 1, papel ? rm : rm - 1, 0, false, TIZA);
@@ -4290,7 +4327,7 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
     bool leer = false, tiene_lista = false;
     for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano) {
         uint8_t t = v->nodos[i].tipo;
-        if (t == N0_NODO_TEXTO || t == N0_NODO_PREGUNTA || t == N0_NODO_CALENDARIO || t == N0_NODO_FICHA) leer = true;
+        if (t == N0_NODO_TEXTO || t == N0_NODO_PREGUNTA || t == N0_NODO_CALENDARIO || t == N0_NODO_FICHA || t == N0_NODO_ESFERA) leer = true;
         // La trama se come las horas del margen, que van sobre el fondo.
         if (m->fondo >= N0_FONDO_ESCRITORIO && (t == N0_NODO_HORARIO || t == N0_NODO_SEMANA)) leer = true;
         if (t == N0_NODO_LISTA) tiene_lista = true;
@@ -4415,6 +4452,9 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
                 break;
             case N0_NODO_CALENDARIO:
                 calendario(l, v, m, n, y_cuerpo, alto_cuerpo);
+                break;
+            case N0_NODO_ESFERA:
+                reloj_elegir(l, m, n, y_cuerpo, alto_cuerpo);
                 break;
             case N0_NODO_NOTA:
                 nota(l, v, m, n, y_cuerpo, alto_cuerpo);

@@ -1083,7 +1083,9 @@ static n0_err_t sv_avisar_en(n0_ctx_t *c, uint32_t ms) {
     return N0_OK;
 }
 
-// Las lecturas de la tarjeta, descontadas del plazo de la app.
+// Los viajes a la tarjeta y a la NVS, descontados del plazo de la app.
+static void no_es_de_la_app(uint64_t us) { S.lanz.us_ajenos += us; }
+
 static n0_err_t sv_libros_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf,
                                 uint32_t tope, uint32_t *puestos) {
     int64_t t0 = esp_timer_get_time();
@@ -2022,6 +2024,7 @@ void app_main(void) {
     // mientras arranca espera en la cola y entra en el primer pintado. El mapa va
     // delante porque la acción se decide al pulsar, no al recoger.
     bool hay_ajustes = ajustes_init();
+    ajustes_al_tardar(no_es_de_la_app);
     actualiza_arranca();
     if (!botones_init()) ESP_LOGE(ETQ, "sin botones: el aparato no responderá");
     {

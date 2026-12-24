@@ -297,15 +297,46 @@ static void test_agenda_elegida(void) {
     // La hora de la mañana, antes, después o ninguna.
     const int64_t n = d + 23 * H;
     n0_agenda_hecho(&a, n, N0_INTENTO_BIEN, false);
-    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_MANANA, 5);
+    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 5);
     COMPRUEBA(faltan(&a, n, n, false) == 6 * H, "a las cinco");
-    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_MANANA, 9);
+    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 9);
     COMPRUEBA(faltan(&a, n, n, false) == 8 * H, "a las nueve, y la de siempre a las siete");
     n0_agenda_hecho(&a, d + 7 * H, N0_INTENTO_BIEN, false);
     COMPRUEBA(faltan(&a, d + 7 * H, d + 7 * H, false) == 2 * H, "y a las nueve también");
-    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_MANANA, 0);
+    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 0);
     n0_agenda_hecho(&a, d + 6 * H, N0_INTENTO_BIEN, false);
     COMPRUEBA(!toca(&a, d + 7 * H, d + 6 * H, false), "sin la de la mañana, a su ritmo");
+
+    // Cualquier hora, con sus minutos. Una de la tarde llega antes que el ritmo de siempre.
+    g_plan = n0_sinc_con(n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 22), N0_SINC_MINUTO, 35);
+    n0_agenda_hecho(&a, d + 20 * H, N0_INTENTO_BIEN, false);
+    COMPRUEBA(faltan(&a, d + 20 * H, d + 20 * H, false) == 2 * H + 35 * 60, "a las 22:35");
+    COMPRUEBA(!toca(&a, d + 22 * H, d + 20 * H, false) && toca(&a, d + 22 * H + 35 * 60, d + 20 * H, false), "ni antes ni después");
+    // De madrugada se despierta para esa, y hasta las siete no vuelve.
+    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 3);
+    n0_agenda_hecho(&a, d + 23 * H, N0_INTENTO_BIEN, false);
+    COMPRUEBA(faltan(&a, d + 23 * H, d + 23 * H, false) == 4 * H, "a las tres");
+    n0_agenda_hecho(&a, d + 27 * H, N0_INTENTO_SIN_RED, false);
+    COMPRUEBA(faltan(&a, d + 27 * H, d + 23 * H, false) == 4 * H, "y sin red, a las siete");
+    // Las doce de la noche son una hora como otra, y no que no haya.
+    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 24);
+    n0_agenda_hecho(&a, d + 23 * H, N0_INTENTO_BIEN, false);
+    COMPRUEBA(faltan(&a, d + 23 * H, d + 23 * H, false) == H, "a las doce de la noche");
+    COMPRUEBA(apagado(&a, d + 23 * H, d + 23 * H) == H, "y apagado también");
+
+    // Apagado con una hora de la noche: la insistencia pasa al día siguiente, y despertarse
+    // para ella no es haberse adelantado.
+    g_plan = n0_sinc_con(n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 23), N0_SINC_MINUTO, 50);
+    n0_agenda_hecho(&a, d + 24 * H, N0_INTENTO_SIN_RED, false);
+    COMPRUEBA(apagado(&a, d + 24 * H, d + 12 * H) == N0_ESPERA_SIN_RED_S, "sin red a medianoche, se insiste");
+    n0_agenda_ahora_t hn = {d + 24 * H + 30 * 60, DESF, d + 12 * H, false, g_plan};
+    COMPRUEBA(n0_agenda_pronto_s(&hn) == 0, "y no se vuelve a dormir");
+    hn.ahora_s = d + 23 * H + 45 * 60;
+    COMPRUEBA(n0_agenda_pronto_s(&hn) == 300, "adelantado cinco minutos, sí");
+    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 24);
+    hn.plan = g_plan;
+    hn.ahora_s = d + 24 * H - 120;
+    COMPRUEBA(n0_agenda_pronto_s(&hn) == 120, "aunque la hora sea ya del día siguiente");
 
     // Apagado: solo la de la mañana, insistiendo un rato si no hay red.
     g_plan = N0_SINC_DE_FABRICA;
@@ -323,7 +354,7 @@ static void test_agenda_elegida(void) {
     COMPRUEBA(n0_agenda_pronto_s(&h) == 300, "cinco minutos antes, se sigue durmiendo");
     h.ahora_s = d + 7 * H + 1;
     COMPRUEBA(n0_agenda_pronto_s(&h) == 0, "y pasada la hora, no");
-    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_MANANA, 0);
+    g_plan = n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_HORA, 0);
     COMPRUEBA(apagado(&a, d, 0) == -1, "si no se quiere, no se despierta");
 
     // Quitada, nada: ni al enchufar.
@@ -341,13 +372,19 @@ static void test_agenda_elegida(void) {
         int vueltas = 0;
         do {
             char s[20];
-            n0_sinc_dice(s, sizeof(s), c, v);
+            n0_sinc_dice(s, sizeof(s), n0_sinc_con(g_plan, c, v), c);
             COMPRUEBA(n0_sinc_vale(c, v) && s[0] && n0_sinc_valor(n0_sinc_con(g_plan, c, v), c) == v, "%d no vale en %d", v, k);
             v = n0_sinc_otro(c, v);
-        } while (v != ini && ++vueltas < 20);
+        } while (v != ini && ++vueltas < 70);
         COMPRUEBA(v == ini && vueltas >= 1, "el %d no da la vuelta", k);
         COMPRUEBA(n0_sinc_valor(n0_sinc_con(g_plan, c, 200), c) == ini, "uno que no vale es el de fábrica");
     }
+    COMPRUEBA(n0_sinc_valor(0x05020101u, N0_SINC_HORA) == 5 && n0_sinc_minuto(0x05020101u) == 300, "lo guardado por la 0.9.22 se lee");
+    char s[20];
+    g_plan = n0_sinc_con(n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_MINUTO, 5), N0_SINC_HORA, 1);
+    n0_sinc_dice(s, sizeof(s), g_plan, N0_SINC_HORA);
+    COMPRUEBA(!strcmp(s, "A la 1:05") && n0_sinc_valor(g_plan, N0_SINC_SOLA) == 1 && (int)g_plan > 0, "%s", s);
+    g_plan = N0_SINC_DE_FABRICA;
 }
 #undef H
 #undef DESF

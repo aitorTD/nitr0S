@@ -41,9 +41,12 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 	}
 	var sinc []sincVista
 	for k, s := range ajustes.Sinc {
-		sinc = append(sinc, sincVista{s, ajustes.ValorSinc(set, k)})
+		if s.Opciones != nil {
+			sinc = append(sinc, sincVista{s, ajustes.ValorSinc(set, k)})
+		}
 	}
 	acked := c.aparato().Acked
+	datos["SincHora"], datos["SincCada"] = ajustes.HoraSinc(set)
 	datos["Sinc"], datos["SincEspera"] = sinc, ajustes.EsperaSinc(set, func(e *merge.Entity) bool { return pendiente(e, acked) })
 	for _, e := range set.Entities() {
 		if v, ok := e.Field(firmware.CampoVersion); ok && e.Type == firmware.Tipo && !e.Deleted() {
@@ -62,7 +65,7 @@ type sincVista struct {
 func (c *Consola) ponerSinc(w http.ResponseWriter, r *http.Request) {
 	for k, s := range ajustes.Sinc {
 		txt := r.FormValue(s.Clave)
-		if txt == "" {
+		if txt == "" || s.Opciones == nil {
 			continue
 		}
 		v, err := strconv.Atoi(txt)
@@ -71,6 +74,19 @@ func (c *Consola) ponerSinc(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			c.ir(w, r, "/ajustes", s.Nombre+": no se ha podido guardar.")
+			return
+		}
+	}
+	if cada := r.FormValue("cada"); cada != "" {
+		hora := r.FormValue("hora")
+		if cada == "0" {
+			hora = ""
+		} else if hora == "" {
+			c.ir(w, r, "/ajustes", "Falta la hora.")
+			return
+		}
+		if err := c.ajustesAparato.PonerHoraSinc(hora); err != nil {
+			c.ir(w, r, "/ajustes", "Todos los días: "+err.Error()+".")
 			return
 		}
 	}

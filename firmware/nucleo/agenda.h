@@ -1,6 +1,6 @@
 // agenda — cuándo busca red el aparato y sincroniza sin que nadie se lo pida.
 //
-// Al ponerlo a cargar, por la mañana, y cada poco mientras no encuentre una red conocida:
+// Al ponerlo a cargar, a la hora que se elija, y cada poco mientras no encuentre una red conocida:
 // así, al llegar a casa se pone al día solo (pedido por el autor el 23-12-2026). Buscar y no
 // encontrar son unos tres segundos de radio; lo caro es lo otro, y por eso con todo al día
 // se espera más. Cuánto se elige en Ajustes o en el panel, y en casa puede ser más a menudo
@@ -17,16 +17,18 @@
 
 // --- Lo que se elige ----------------------------------------------------------
 //
-// Cuatro valores de un octeto. En el aparato van juntos en un número; al panel viajan de uno
+// Cinco valores de menos de un octeto. En el aparato van juntos en un número; al panel viajan de uno
 // en uno (almacen.h), y por eso estos valores no se cambian: los lee también
 // servidor/internal/ajustes.
 typedef enum {
     N0_SINC_SOLA = 0,  // 1, se sincroniza solo; 0, nunca
     N0_SINC_CASA,      // cada cuánto en casa: un puesto de la lista de agenda.c
     N0_SINC_FUERA,     // y con cualquier otra red
-    N0_SINC_MANANA,    // a qué hora por la mañana, de 5 a 11; 0, no
+    N0_SINC_HORA,      // a qué hora cada día, de 1 a 24, que son las 0:00; 0, no
+    N0_SINC_MINUTO,    // y qué minuto
     N0_SINC__N,
 } n0_sinc_campo_t;
+#define N0_SINC_FILAS N0_SINC_MINUTO  // en pantalla, la hora y el minuto son una cosa
 
 // Solo, cada media hora en casa, cada tres horas fuera, y a las siete.
 #define N0_SINC_DE_FABRICA 0x07020101u
@@ -35,9 +37,11 @@ uint8_t n0_sinc_valor(uint32_t plan, n0_sinc_campo_t cual);  // uno que no valga
 bool n0_sinc_vale(n0_sinc_campo_t cual, uint8_t v);
 uint32_t n0_sinc_con(uint32_t plan, n0_sinc_campo_t cual, uint8_t v);
 uint8_t n0_sinc_otro(n0_sinc_campo_t cual, uint8_t v);  // el siguiente, y al final el primero
-void n0_sinc_dice(char *out, size_t cap, n0_sinc_campo_t cual, uint8_t v);  // «Cada 30 min»
+void n0_sinc_dice(char *out, size_t cap, uint32_t plan, n0_sinc_campo_t cual);  // «Cada 30 min»
+int n0_sinc_minuto(uint32_t plan);  // la hora pedida, en minutos desde las 0:00; -1, ninguna
 
-#define N0_DESPIERTA_S (7 * 3600)  // de doce a siete no se despierta solo, salvo que se pida antes
+#define N0_DESPIERTA_S (7 * 3600)  // de doce a siete no se despierta solo, salvo para la hora pedida
+#define N0_MADRUGA_S (5 * 3600)    // y si es de aquí en adelante, desde esa hora ya sigue
 
 #define N0_ESPERA_POR_SUBIR_S (15 * 60)   // se sincronizó, pero después se ha apuntado algo
 #define N0_ESPERA_SIN_RED_S (30 * 60)     // no había ninguna red conocida: se sigue buscando
@@ -87,7 +91,7 @@ int64_t n0_agenda_faltan_s(const n0_agenda_t *a, const n0_agenda_ahora_t *h);
 
 // --- Apagado ------------------------------------------------------------------
 //
-// Apagado solo cuenta la de la mañana (pedido por el autor el 24-12-2026: a las siete estaba
+// Apagado solo cuenta la de la hora pedida (pedido por el autor el 24-12-2026: a las siete estaba
 // apagado y no se puso al día). Si no hay red se insiste un rato, y si no, hasta mañana.
 #define N0_APAGADO_INSISTE_S (2 * 3600)
 

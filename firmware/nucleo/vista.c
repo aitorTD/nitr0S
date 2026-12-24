@@ -265,6 +265,13 @@ int16_t n0_mes(n0_vista_t *v, int16_t padre, const char *mes, const char *anyo, 
     return i;
 }
 
+int16_t n0_esfera_hora(n0_vista_t *v, int16_t padre, const char *horas, const char *minutos,
+                       const char *pie, int16_t parte) {
+    const int16_t i = de_clima(v, padre, N0_NODO_ESFERA, horas, minutos, pie, NULL, 0);
+    if (i >= 0) v->nodos[i].sel = parte;
+    return i;
+}
+
 int16_t n0_cita(n0_vista_t *v, int16_t mes, const char *que, const char *cuando, const char *donde,
                 const char *hasta) {
     return de_clima(v, mes, N0_NODO_CITA, que, cuando, donde, hasta, 0);

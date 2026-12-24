@@ -226,12 +226,16 @@ func TestCuandoSeSincroniza(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 	_, h := f.get("/ajustes")
-	debe(t, h, `<option value="1" selected>Cada 30 min`, `<option value="7" selected>A las 7:00`)
+	debe(t, h, `<option value="1" selected>Cada 30 min`, `<option value="1" selected>A una hora`, `name="hora" value="07:00"`)
 	noDebe(t, h, "Llega al sincronizar")
-	_, h = f.post("/ajustes/sincronizar", url.Values{"sola": {"1"}, "casa": {"0"}, "fuera": {"5"}, "manana": {"6"}})
-	debe(t, h, `<option value="0" selected>Cada 15 min`, `<option value="5" selected>Una vez al día`, `<option value="6" selected>A las 6:00`, "Llega al sincronizar")
-	_, h = f.post("/ajustes/sincronizar", url.Values{"manana": {"4"}})
-	debe(t, h, "no se ha podido guardar", `<option value="6" selected>`)
+	_, h = f.post("/ajustes/sincronizar", url.Values{"sola": {"1"}, "casa": {"0"}, "fuera": {"5"}, "cada": {"1"}, "hora": {"22:35"}})
+	debe(t, h, `<option value="0" selected>Cada 15 min`, `<option value="5" selected>Una vez al día`, `name="hora" value="22:35"`, "Llega al sincronizar")
+	_, h = f.post("/ajustes/sincronizar", url.Values{"cada": {"1"}, "hora": {"25:00"}})
+	debe(t, h, "no es una hora", `name="hora" value="22:35"`)
+	_, h = f.post("/ajustes/sincronizar", url.Values{"casa": {"9"}})
+	debe(t, h, "no se ha podido guardar")
+	_, h = f.post("/ajustes/sincronizar", url.Values{"cada": {"0"}, "hora": {"22:35"}})
+	debe(t, h, `<option value="0" selected>No`)
 }
 
 func TestElTiempo(t *testing.T) {

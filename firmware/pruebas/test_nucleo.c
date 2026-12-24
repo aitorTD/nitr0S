@@ -360,6 +360,20 @@ static void test_cuarentena(void) {
               "la cuarentena de una app no afecta a las otras");
 }
 
+// Ajustes puede fallar, pero no se bloquea: desde ahí se pone la versión que lo arregle.
+static void test_ajustes_no_se_bloquea(void) {
+    static char ar[2048];
+    static n0_app_t ajustes;
+    ajustes = APP_FALLONA;
+    ajustes.id = "estado";
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, NULL, reloj_falso);
+    n0_cargar(&l, &ajustes, ar, sizeof(ar));
+    const n0_evento_t ev = {N0_EV_ACCION, N0_ACT_ELEGIR, 1, 0};
+    for (int i = 0; i < 5; i++)
+        COMPRUEBA(n0_abrir(&l, "estado", true) == N0_OK && n0_evento(&l, &ev) != N0_OK && n0_activa(&l) < 0, "a la %d ya no abre", i);
+}
+
 static void test_plazo_es_un_fallo(void) {
     static char ar[2048];
     n0_lanzador_t l;
@@ -5282,7 +5296,7 @@ static void test_lo_que_se_cambia_en_el_panel(void) {
 
     // Cuándo se sincroniza solo, de uno en uno; y lo que no vale se queda como estaba.
     pon_desde_el_panel(&al, N0_AJUSTE_SINC + N0_SINC_CASA, 0);
-    pon_desde_el_panel(&al, N0_AJUSTE_SINC + N0_SINC_MANANA, 3);
+    pon_desde_el_panel(&al, N0_AJUSTE_SINC + N0_SINC_HORA, 30);
     n0_compartidos_al_dia(&l);
     COMPRUEBA((uint32_t)g_ver_p[N0_GUSTO_SINC] == n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_CASA, 0), "el plan es %x", g_ver_p[N0_GUSTO_SINC]);
     n0_sinc_fijar(c, N0_SINC_SOLA, 0);
@@ -5669,6 +5683,8 @@ static void tecleado_se_guarda_en(const char *app_id) {
 
     // Y mantener atrás, que es lo que la barra llama «Guardar».
     wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);
+    // En Tareas sale su ficha, por si lleva fecha: atrás la guarda sin ella.
+    if (!strcmp(app_id, "tareas")) wf_accion(&l, N0_ACT_ATRAS, 1);
 
     COMPRUEBA(n0_activa(&l) >= 0, "guardar cerró «%s»; tenía que quedarse en la lista", app_id);
     pintar_la_de_arriba(&l);
@@ -6200,6 +6216,171 @@ static void test_teclado_rapido_no_se_rompe(void) {
     n0_pal_propias_poner("");
 }
 
+// --- La fecha de un recordatorio, puesta en el aparato ------------------------------------
+
+static int64_t g_rec_ahora;
+static int64_t rec_ahora(void) { return g_rec_ahora; }
+static int32_t rec_desfase(int64_t t) { return t < 1774746000 ? 3600 : 7200; }  // el cambio del 29-3-2026
+
+static int64_t rec_cuando(const n0_almacen_t *al, n0_entidad_t id) {
+    uint16_t n = 0;
+    const uint8_t *v = n0_ent_valor(&al->fus, n0_fusion_entidad(&al->fus, id), 4, &n);
+    int64_t t = 0;
+    for (int i = 0; v && i < n; i++) t = t << 8 | v[i];
+    return t;
+}
+
+static bool rec_repite(const n0_almacen_t *al, n0_entidad_t id, int modo, int dia) {
+    uint16_t n = 0;
+    const uint8_t *v = n0_ent_valor(&al->fus, n0_fusion_entidad(&al->fus, id), 5, &n);
+    if (modo == 0) return n == 0;
+    return v && v[0] == modo && n == (dia ? 2 : 1) && (!dia || v[1] == dia);
+}
+
+static n0_entidad_t rec_nuevo(n0_almacen_t *al, const char *t, int64_t cuando) {
+    const n0_entidad_t e = n0_almacen_crear(al, 12);
+    n0_almacen_fijar(al, e, 12, 1, t, (uint16_t)strlen(t));
+    if (cuando) poner_instante(al, e, 12, cuando);
+    return e;
+}
+
+static void test_recordatorios_con_fecha(void) {
+    static uint8_t log[16384], valores[16384];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD1, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+    n0_almacen_formato_instante(formato_de_prueba);
+    n0_almacen_reloj(rec_ahora, rec_desfase);
+    const int64_t dia = 1774566000;  // el 27-3-2026 a las 0:00 en Madrid
+    g_rec_ahora = dia + 16 * 3600 + 600;
+
+    // Por fecha: lo vencido, lo próximo, lo lejano y lo que no tiene.
+    const n0_entidad_t sin = rec_nuevo(&al, "Sin fecha", 0);
+    rec_nuevo(&al, "Lejano", dia + 40 * 86400);
+    rec_nuevo(&al, "Vencido", dia - 86400);
+    const n0_entidad_t prox = rec_nuevo(&al, "Próximo", dia + 20 * 3600);
+    rec_nuevo(&al, "A la vez", dia + 20 * 3600);
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    n0_registrar_apps(&l);
+    n0_abrir(&l, "tareas", true);
+    pintar_la_de_arriba(&l);
+    static const char *const ORDEN[] = {"Vencido", "Próximo", "A la vez", "Lejano", "Sin fecha"};
+    const n0_vista_t *v = n0_ultima_vista();
+    int k = 0;
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_FILA) {
+            COMPRUEBA(k < 5 && !strcmp(v->nodos[i].a, ORDEN[k]), "en el puesto %d sale «%s»", k, v->nodos[i].a);
+            k++;
+        }
+    COMPRUEBA(k == 5, "salen %d", k);
+
+    // Al que no tiene: día, y detrás la hora, que es la que se propone.
+    wf_accion(&l, N0_ACT_IZQUIERDA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Día") && !strcmp(fila_con_texto(n0_ultima_vista(), "Día")->b, "Sin fecha"), "la ficha no sale");
+    const size_t antes = al.n;
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *mes = nodo_de(N0_NODO_CALENDARIO, 0);
+    COMPRUEBA(mes && mes->sel == 27 && mes->modo == 27 && !strcmp(mes->a, "Marzo"), "el calendario no empieza en hoy");
+    wf_accion(&l, N0_ACT_IZQUIERDA, 3);  // al pasado no se va
+    wf_accion(&l, N0_ACT_SIGUIENTE, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(nodo_de(N0_NODO_ESFERA, 0) && !strcmp(nodo_de(N0_NODO_ESFERA, 0)->a, "09"), "detrás del día no viene la hora");
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_SIGUIENTE, 3);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 2);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    COMPRUEBA(!strcmp(fila_con_texto(v, "Día")->b, "Viernes 3 abr") && !strcmp(fila_con_texto(v, "Hora")->b, "10:30") &&
+                  !strcmp(fila_con_texto(v, "Se repite")->b, "Cada mes"), "la ficha dice «%s» a las «%s»", fila_con_texto(v, "Día")->b, fila_con_texto(v, "Hora")->b);
+    COMPRUEBA(al.n == antes, "se guarda antes de salir");
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    // Las 10:30 del 3 de abril, que ya es horario de verano.
+    COMPRUEBA(rec_cuando(&al, sin) == dia + 7 * 86400 + 10 * 3600 + 1800 - 3600 && rec_repite(&al, sin, 3, 3), "se guarda %lld", (long long)rec_cuando(&al, sin));
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *lista = nodo_de(N0_NODO_LISTA, 0);
+    COMPRUEBA(lista && lista->sel == 3, "el cursor no sigue al que se ha movido: %d", lista ? lista->sel : -1);
+
+    // Abrir la ficha y salir no escribe nada; quitarle la fecha le quita también la repetición.
+    const size_t quieto = al.n;
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    COMPRUEBA(al.n == quieto, "mirar la ficha escribe");
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    COMPRUEBA(rec_cuando(&al, sin) == 0 && rec_repite(&al, sin, 0, 0), "la fecha no se quita");
+
+    // La hora primero: sin día, el de hoy, y la próxima en punto.
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    // Y apagar con la ficha abierta la guarda.
+    n0_cerrar(&l);
+    COMPRUEBA(rec_cuando(&al, sin) == dia + 17 * 3600, "sale a %lld", (long long)(rec_cuando(&al, sin) - dia));
+
+    // Borrar se pide dos veces, y moverse es que no.
+    n0_abrir(&l, "tareas", true);
+    wf_accion(&l, N0_ACT_DERECHA, 2);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 2);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_IZQUIERDA, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(n0_ent_viva(&al.fus, n0_fusion_entidad(&al.fus, prox)), "se borra sin preguntar");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(!n0_ent_viva(&al.fus, n0_fusion_entidad(&al.fus, prox)), "no se borra");
+    n0_cerrar(&l);
+
+    // Lo que mira y cambia el almacén: el del 31 no se descuelga por corregirle otra cosa.
+    n0_ctx_t yo = {"prueba", N0_CAP_STORE, &N0_SERVICIOS_ALMACEN, NULL, NULL, 0, 0, NULL};
+    const n0_entidad_t uno = rec_nuevo(&al, "Del 31", dia + 34 * 86400 + 8 * 3600);
+    const uint8_t mensual[2] = {3, 31};
+    n0_almacen_fijar(&al, uno, 12, 5, mensual, 2);
+    n0_cuando_t q;
+    const n0_id_t id = {uno.creador, uno.seq};
+    COMPRUEBA(N0_SERVICIOS_ALMACEN.recordatorio(&yo, id, &q, false) == N0_OK && q.repite == 3 && q.ahora_s == g_rec_ahora + 3600, "no se lee");
+    COMPRUEBA(N0_SERVICIOS_ALMACEN.recordatorio(&yo, id, &q, true) == N0_OK && rec_repite(&al, uno, 3, 31), "se descuelga");
+    q.toca_s += 86400;
+    COMPRUEBA(N0_SERVICIOS_ALMACEN.recordatorio(&yo, id, &q, true) == N0_OK && rec_repite(&al, uno, 3, 1), "con otra fecha se queda en el 31");
+    // Las tres de la noche del cambio de hora, y sin hora de fiar.
+    q.toca_s = (dia + 3600) + 2 * 86400 + 12 * 3600;
+    COMPRUEBA(N0_SERVICIOS_ALMACEN.recordatorio(&yo, id, &q, true) == N0_OK && rec_cuando(&al, uno) == dia + 2 * 86400 + 11 * 3600, "el día del cambio");
+    g_rec_ahora = 0;
+    n0_abrir(&l, "tareas", true);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!nodo_de(N0_NODO_CALENDARIO, 0) && n0_activa(&l) >= 0, "sin hora se abre un calendario de 1970");
+    n0_cerrar(&l);
+    n0_almacen_reloj(NULL, NULL);
+    n0_almacen_formato_instante(NULL);
+    n0_almacen_activar(NULL);
+}
+
 static uint32_t sa_plan;
 static int sa_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
@@ -6228,11 +6409,49 @@ static void test_ajustes_sincronizar(void) {
     pintar_la_de_arriba(&l);
     COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "En casa")->b, "Cada 30 min") &&
                   !strcmp(fila_con_texto(n0_ultima_vista(), "Fuera de casa")->b, "Cada 3 horas") &&
-                  !strcmp(fila_con_texto(n0_ultima_vista(), "Por la mañana")->b, "A las 7:00"),
+                  !strcmp(fila_con_texto(n0_ultima_vista(), "Todos los días")->b, "A las 7:00"),
               "no dice lo de fábrica");
     wf_accion(&l, N0_ACT_DERECHA, 2);
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(n0_sinc_valor(sa_plan, N0_SINC_CASA) == 2 && n0_almacen_ajuste(N0_AJUSTE_SINC + N0_SINC_CASA) == 2, "no cambia lo de casa");
+    // La hora se elige en un reloj: OK pasa a los minutos y luego la guarda.
+    wf_accion(&l, N0_ACT_DERECHA, 2);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *re = nodo_de(N0_NODO_ESFERA, 0);
+    COMPRUEBA(re && !strcmp(re->a, "07") && !strcmp(re->b, "00") && re->sel == 0, "no sale el reloj con lo que había");
+    wf_accion(&l, N0_ACT_ANTERIOR, 1);
+    wf_accion(&l, N0_ACT_IZQUIERDA, 3);  // 7 - 6 - 3, que son las 22 de ayer
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_SIGUIENTE, 3);
+    wf_accion(&l, N0_ACT_DERECHA, 5);
+    COMPRUEBA(n0_sinc_minuto(sa_plan) == 7 * 60, "se guarda a medias");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(n0_sinc_minuto(sa_plan) == 22 * 60 + 35 && !strcmp(fila_con_texto(n0_ultima_vista(), "Todos los días")->b, "A las 22:35") &&
+                  n0_almacen_ajuste(N0_AJUSTE_SINC + N0_SINC_HORA) == 22 && n0_almacen_ajuste(N0_AJUSTE_SINC + N0_SINC_MINUTO) == 35, "la hora elegida es %d", n0_sinc_minuto(sa_plan));
+    // Atrás deshace: de los minutos a la hora, y de la hora a la lista, sin tocar nada.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 30);
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    pintar_la_de_arriba(&l);
+    re = nodo_de(N0_NODO_ESFERA, 0);
+    COMPRUEBA(re && re->sel == 0 && !strcmp(re->a, "22") && !strcmp(re->b, "05"), "los minutos tocan la hora");
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!nodo_de(N0_NODO_ESFERA, 0) && n0_activa(&l) >= 0 && n0_sinc_minuto(sa_plan) == 22 * 60 + 35, "cancelar cambia algo");
+    // A las 0:05, que en lo guardado es la hora 24. Y mantener OK es que no haya.
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_DERECHA, 2);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(n0_sinc_minuto(sa_plan) == 35 && n0_almacen_ajuste(N0_AJUSTE_SINC + N0_SINC_HORA) == 24, "las doce de la noche");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(n0_sinc_minuto(sa_plan) < 0 && !strcmp(fila_con_texto(n0_ultima_vista(), "Todos los días")->b, "No"), "no se quita la hora");
+    wf_accion(&l, N0_ACT_IZQUIERDA, 2);
     // Quitada, lo demás no pinta nada y no sale.
     wf_accion(&l, N0_ACT_IZQUIERDA, 1);
     wf_accion(&l, N0_ACT_ELEGIR, 1);
@@ -6697,6 +6916,7 @@ int main(void) {
     test_los_tres_recordatorios_mas_proximos();
     test_carga();
     test_cuarentena();
+    test_ajustes_no_se_bloquea();
     test_plazo_es_un_fallo();
     test_siempre_se_pinta_algo();
     test_desenrollar_siempre_gana();
@@ -6728,6 +6948,7 @@ int main(void) {
     test_pomodoro_cuentas();
     test_pomodoro_app();
     test_tareas_no_ensena_la_compra();
+    test_recordatorios_con_fecha();
     test_los_bancos_salen_por_su_puerta();
     test_edicion();
     test_noticias_se_leen_y_se_marcan();

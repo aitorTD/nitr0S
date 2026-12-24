@@ -51,6 +51,7 @@ idf_component_register(
          "consolapantalla.c"
          "selector.c"
          "${NUCLEO}/agenda.c"
+         "${NUCLEO}/elegir.c"
          "${NUCLEO}/gfx.c"
          "${NUCLEO}/vista.c"
          "${NUCLEO}/fuente.c"

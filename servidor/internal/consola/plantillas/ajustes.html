@@ -67,9 +67,12 @@
         <div class="sinc">{{range .Sinc}}{{$v := .Puesto}}
           <div class="campo"><label for="s-{{.Clave}}">{{.Nombre}}</label>
             <select id="s-{{.Clave}}" name="{{.Clave}}">{{range .Opciones}}<option value="{{.Valor}}"{{if eq .Valor $v}} selected{{end}}>{{.Texto}}</option>{{end}}</select></div>{{end}}
+          <div class="campo"><label for="s-cada">Todos los días</label>
+            <select id="s-cada" name="cada"><option value="1"{{if .SincCada}} selected{{end}}>A una hora</option><option value="0"{{if not .SincCada}} selected{{end}}>No</option></select></div>
+          <div class="campo"><label for="s-hora">A las</label><input id="s-hora" type="time" name="hora" value="{{.SincHora}}"></div>
         </div>
         <div class="botones"><button class="fuerte" type="submit">Guardar</button></div>
-        <p class="nota">«En casa» es la red de la Pi. Por la mañana se pone al día también apagado. Cuanto más a menudo, más batería.</p>
+        <p class="nota">«En casa» es la red de la Pi. A la hora de todos los días se pone al día también apagado. Cuanto más a menudo, más batería.</p>
       </form>
     </section>
 

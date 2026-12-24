@@ -340,6 +340,14 @@ typedef enum {
     N0_GUSTO__N,
 } n0_gusto_t;
 
+// Cuándo toca un recordatorio, en hora de aquí: quien lo elige piensa en su reloj, y pasarlo a
+// la universal es cosa del almacén.
+typedef struct {
+    int64_t ahora_s;  // en segundos desde 1970; 0 si no hay hora de fiar
+    int64_t toca_s;   // lo mismo; 0 si no tiene fecha
+    uint8_t repite;   // N0_REPITE_*
+} n0_cuando_t;
+
 typedef struct {
     n0_err_t (*lista_abrir)(n0_ctx_t *, uint32_t ds, void **it);
     // OJO: el `texto` que devuelve apunta a memoria DEL SISTEMA que se
@@ -374,6 +382,8 @@ typedef struct {
     // El texto ENTERO de una, que lista_siguiente lo da cortado a una línea. Con el cero, y
     // por un carácter completo si no cabe.
     n0_err_t (*texto_leer)(n0_ctx_t *, uint32_t ds, n0_id_t id, char *buf, size_t cap);
+    // La fecha de un recordatorio, y cambiársela. Leer con un id a cero da solo la hora que es.
+    n0_err_t (*recordatorio)(n0_ctx_t *, n0_id_t id, n0_cuando_t *q, bool poner);
     // Borrarla. No tiene vuelta atrás desde aquí: quien lo pide lo ha preguntado antes.
     n0_err_t (*borrar)(n0_ctx_t *, uint32_t ds, n0_id_t id);
     n0_err_t (*sync_estado)(n0_ctx_t *, n0_sync_estado_t *out);
