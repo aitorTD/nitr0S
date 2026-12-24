@@ -318,11 +318,11 @@ footer p { max-width: 36em; }
   #mas { padding-block: 72px 100px; gap: 60px; }
   .agente pre { padding: 22px; font-size: 14px; }
   #codigo { padding-block: 72px 60px; }
-  /* El titular, y debajo el mar con la ballena de lado a lado. */
-  #fin { display: flex; flex-direction: column-reverse; height: auto; min-height: 0; padding-top: 40px; }
-  .cierre { position: static; padding: 0 var(--lado) 36px; gap: 26px; }
-  #noche { position: static; width: 100%; transform: none; }
-  .cierre h2 { background: var(--tinta); box-shadow: 0 0 0 8px var(--tinta); }
+  /* Solo la cabeza de la ballena, que entra por la derecha: 200 columnas del dibujo, de la 22 a la 222, y 320 filas. */
+  #fin { height: 160vw; min-height: 0; }
+  #noche { left: -11%; width: 240%; transform: none; }
+  .cierre { top: 25vw; gap: 6vw; }
+  .cierre h2 { font-size: 14vw; }
   .orden { margin: 40px 0; }
   .orden pre { padding: 0 0 64px; font-size: min(3.1vw, 14px); }
   .orden .boton { top: auto; bottom: 24px; right: auto; left: 0; }

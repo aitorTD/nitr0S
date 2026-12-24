@@ -407,35 +407,11 @@ function montar(ahora) {
     pintado = ahora;
     const b = leer(n0.noche(ahora / 100 | 0));
     if (escena === 'mar' && visto) cristal.poner(b, 'directo');
-    if (finVisto) ponerFinal(b, ahora / 100 | 0);
+    if (finVisto) marFinal.poner(b, 'directo', 240);
   }
   return (escena === 'mar' || finVisto) && !quieto && n0;
 }
-// El mar del final. En el ordenador la ballena se sale, como en el aparato. En el teléfono va entera: el
-// lienzo es más ancho y lo que falta de ella (herramientas/gencola.py) nada al mismo paso que en puente.c.
-const final = $('#noche'), ENTERA = 744, COLA = 34 + 446;
-let marFinal, cola = null;
-const sen = g => { g = (g % 360 + 360) % 360; const x = g % 180, q = x * (180 - x); return (g >= 180 ? -1 : 1) * 4000 * q / (40500 - q) | 0; };
-function ponerFinal(b, t) {
-  const ancho = movil && cola ? ENTERA : W, h = final.height;
-  if (final.width !== ancho) final.width = ancho;
-  if (ancho === W) return marFinal.poner(b, 'directo', 240);
-  const c = marFinal.c, im = c.createImageData(ancho, h), p = new Uint32Array(im.data.buffer);
-  for (let y = 0; y < h; y++) for (let x = 0; x < ancho; x++)
-    p[y * ancho + x] = RAMPA[x < W && !(b[(y + 240) * 60 + (x >> 3)] >> (7 - (x & 7)) & 1) ? 255 : 0];
-  const luz = (x, y) => { if (y >= 0 && y < h) p[y * ancho + x] = RAMPA[255]; };
-  for (let x = W; x < ancho; x++) {
-    const y = 28 + ((sen(x * 2 + t * 5) * 3 + sen(x * 5 - t * 7) * 2) / 1000 | 0);
-    luz(x, y); luz(x, y + 1);
-  }
-  const sube = sen(t * 3) * 3 / 1000 | 0;
-  for (let x = 0; x < cola.width; x++) {
-    const X = 446 + x, lomo = sen(t * 6 - (X * 2 / 5 | 0)) * (X * 9 / 446 | 0) / 1000 | 0;
-    for (let y = 0; y < cola.height; y++) if (cola.data[(y * cola.width + x) * 4]) luz(COLA + x, 52 + y + sube + lomo);
-  }
-  c.putImageData(im, 0, 0);
-}
-let corriendo = false, sucio = true;
+let marFinal, corriendo = false, sucio = true;
 const vivos = new Set();
 function tic(ahora) {
   const sigue = montar(ahora);
@@ -576,7 +552,8 @@ function yo(p) {
   $('.chat', reloj).style.display = escribe ? '' : 'none';
   const dicho = quieto ? RECADO : RECADO.slice(0, Math.round(RECADO.length * tramo(p, .41, .56)));
   if ($('#recado').textContent !== dicho) $('#recado').textContent = dicho;
-  $('.suya', reloj).style.visibility = p > .6 ? 'visible' : 'hidden';
+  // «inherit» y no «visible», que se vería aunque el reloj esté escondido.
+  $('.suya', reloj).style.visibility = p > .6 ? 'inherit' : 'hidden';
   servidor.classList.toggle('hay', p > .62);
   const n = [.77, .82, .87, .92].filter(x => p > x).length;
   llenarServidor(n);
@@ -698,16 +675,6 @@ medir();
   const im = new Image();
   im.onload = () => { if (!n0 && escena === 'mar') lienzo.getContext('2d').drawImage(im, 0, 0); };
   im.src = '/img/noche.png';
-  const co = new Image();
-  co.onload = () => {
-    const c = document.createElement('canvas');
-    c.width = co.width; c.height = co.height;
-    const x = c.getContext('2d');
-    x.drawImage(co, 0, 0);
-    cola = x.getImageData(0, 0, c.width, c.height);
-    if (n0 && quieto) ponerFinal(leer(n0.noche(15)), 15);
-  };
-  co.src = '/img/cola.png';
 }
 despertar();
 document.fonts.ready.then(() => {
@@ -721,7 +688,7 @@ document.fonts.ready.then(() => {
 });
 addEventListener('scroll', despertar, { passive: true });
 let ancho = innerWidth, alto = innerHeight;
-const mide = new ResizeObserver(() => { medir(); lupa.dibujada = false; if (n0 && quieto) ponerFinal(leer(n0.noche(15)), 15); despertar(); });
+const mide = new ResizeObserver(() => { medir(); lupa.dibujada = false; despertar(); });
 mide.observe(document.body);
 mide.observe(cuenta);
 addEventListener('resize', () => {
@@ -732,7 +699,7 @@ addEventListener('resize', () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) despertar(); });
 cargar().then(() => {
-  if (quieto) { const b = leer(n0.noche(15)); cristal.poner(b, 'directo'); ponerFinal(b, 15); }
+  if (quieto) { const b = leer(n0.noche(15)); cristal.poner(b, 'directo'); marFinal.poner(b, 'directo', 240); }
   escena = '';
   despertar();
   // El reloj y el Pomodoro: una mirada por segundo, y solo se repinta si algo ha cambiado.
