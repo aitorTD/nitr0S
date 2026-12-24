@@ -1,4 +1,5 @@
-// estadisticas — lo que haces con el aparato, por día, semana, mes y desde siempre.
+// estadisticas — lo que haces con el aparato, por día, semana, mes y desde siempre. Se abre
+// desde Ajustes.
 //
 // Las cuentas las lleva nucleo/diario.c y cada app apunta lo suyo. Aquí se miran: la lista con
 // lo de esta semana, la gráfica de cada cosa —con el dibujo del historial del Pomodoro— y los
@@ -285,20 +286,11 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 
-static const n0_ficha_t FICHA = {
-    .categoria = N0_CAT_DIA,
-    .subtitulo = "Lo que lees y lo que haces",
-    .texto = "Cuánto lees al día, qué libros has terminado, y lo mismo con el Pomodoro, los test y lo demás.",
-    .novedades = "Es nueva. Cuenta desde que la instalas; del Pomodoro, el último mes.",
-    .version = "0.9.28",
-    .datos = "Este aparato",
-};
-
 const n0_app_t n0_app_estadisticas = {
-    .ficha = &FICHA,
     .api_required = 1,
     .id = "estadisticas",
     .nombre = "Estadísticas",
+    .en_ajustes = true,
     .capacidades = N0_CAP_STORE | N0_CAP_TIME_STATUS,
     .al_arrancar = arrancar,
     .al_evento = evento,

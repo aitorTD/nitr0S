@@ -17,6 +17,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
+	"github.com/aitorTD/nitr0S/servidor/internal/versiones"
 )
 
 const (
@@ -111,7 +112,7 @@ func TestSinSesionTodoRedirigeALogin(t *testing.T) {
 	f := nuevo(t)
 	// Sin seguir redirecciones, para ver el 303.
 	f.cl.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	for _, ruta := range []string{"/", "/listas", "/conflictos", "/bancos"} {
+	for _, ruta := range []string{"/", "/listas", "/conflictos", "/bancos", "/versiones"} {
 		resp, _ := f.get(ruta)
 		if resp.StatusCode != http.StatusSeeOther {
 			t.Fatalf("%s sin sesión debería redirigir, salió %d", ruta, resp.StatusCode)
@@ -627,6 +628,25 @@ func TestBorrarUnAgenteDejaSusEscriturasEnLaAuditoria(t *testing.T) {
 	_, body := f.get("/agentes")
 	if !strings.Contains(body, "borrado") {
 		t.Error("la auditoría no dice que el agente esté borrado")
+	}
+}
+
+// --- Versiones -----------------------------------------------------------------
+
+func TestVersiones(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	_, body := f.get("/versiones")
+	for _, q := range []string{"<h2>" + versiones.Todas[0].Numero + "</h2>", versiones.Todas[0].Aparato[0], `href="/ajustes" aria-current="page"`, "</html>"} {
+		if !strings.Contains(body, q) {
+			t.Errorf("la página de versiones no lleva %q", q)
+		}
+	}
+	if n := strings.Count(body, `<section class="marco" id="v`); n != len(versiones.Todas) {
+		t.Errorf("salen %d versiones de %d", n, len(versiones.Todas))
+	}
+	if _, body := f.get("/ajustes"); strings.Count(body, `href="/versiones"`) != 2 {
+		t.Error("desde Ajustes no se llega a las versiones")
 	}
 }
 

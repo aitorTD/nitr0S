@@ -38,6 +38,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/parte"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
 	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
+	"github.com/aitorTD/nitr0S/servidor/internal/versiones"
 	"github.com/aitorTD/nitr0S/servidor/internal/wire"
 )
 
@@ -295,6 +296,9 @@ func publicarFirmware(h *store.DB, serverID uint64, ruta string) error {
 	}
 	fmt.Printf("publicado nitr0S %s, del %s: %d bytes, %s\n",
 		im.Version, im.Fecha.Format("2/1/2006 15:04"), im.Tamano, im.Hash)
+	if versiones.Notas(im.Version) == "" {
+		fmt.Println("sin notas del parche: despliega antes el panel de esa versión")
+	}
 	return nil
 }
 

@@ -233,6 +233,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /agentes/revocar", c.proteger(c.revocarAgente))
 	mux.HandleFunc("POST /agentes/borrar", c.proteger(c.borrarAgente))
 	mux.HandleFunc("GET /agentes", c.proteger(c.auditoria))
+	mux.HandleFunc("GET /versiones", c.proteger(c.versiones))
 	mux.HandleFunc("GET /bancos", c.proteger(c.bancosForm))
 	mux.HandleFunc("POST /bancos", c.proteger(c.bancosPublicar))
 }
@@ -359,6 +360,7 @@ var titulos = map[string]string{
 	"libros.html":       "Libros",
 	"notas.html":        "Notas",
 	"agentes.html":      "Agentes",
+	"versiones.html":    "Versiones",
 	"clima.html":        "Tiempo",
 	"buscar.html":       "Buscar",
 	"banco.html":        "Preguntas tests",
@@ -395,7 +397,7 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/conflictos", Rotulo: "Conflictos", Icono: "conflictos", N: choques},
 		{Ruta: "/ajustes", Rotulo: "Ajustes", Icono: "ajustes"},
 	}
-	if titulo == "Agentes" {
+	if titulo == "Agentes" || titulo == "Versiones" {
 		titulo = "Ajustes" // se llega desde ahí
 	}
 	for i := range n {

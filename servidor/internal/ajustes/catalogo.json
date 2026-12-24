@@ -55,11 +55,6 @@
      "subtitulo": "Tus notas, a mano",
      "texto": "Lee aquí las notas que escribes en el panel, apunta otras y añade renglones a las que ya tienes. Las últimas que tocas salen las primeras.",
      "novedades": "Renglones más largos y teclado rápido, que se elige en Ajustes.",
-     "version": "0.9.17", "datos": "Panel web y aparato"},
-    {"numero": 13, "id": "estadisticas", "nombre": "Estadísticas", "de_fabrica": true, "categoria": "Día a día",
-     "subtitulo": "Lo que lees y lo que haces",
-     "texto": "Cuánto lees al día, qué libros has terminado, y lo mismo con el Pomodoro, los test y lo demás.",
-     "novedades": "Es nueva. Cuenta desde que la instalas; del Pomodoro, el último mes.",
-     "version": "0.9.28", "datos": "Este aparato"}
+     "version": "0.9.17", "datos": "Panel web y aparato"}
   ]
 }

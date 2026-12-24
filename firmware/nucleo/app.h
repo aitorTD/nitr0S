@@ -700,6 +700,9 @@ typedef struct {
 
     // Lo que cuenta de ella la App Store. NULO en las que no se quitan: ver n0_app_quitable.
     const n0_ficha_t *ficha;
+    // Un apartado de Ajustes, y no una app más: no sale en el inicio ni en la App Store, y la
+    // abre Ajustes con `abrir`.
+    bool en_ajustes;
 } n0_app_t;
 
 #endif

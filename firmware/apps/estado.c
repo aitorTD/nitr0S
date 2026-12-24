@@ -9,12 +9,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../nucleo/almacen.h"
 #include "../nucleo/app.h"
 #include "../nucleo/clima.h"
 #include "../nucleo/elegir.h"
 #include "../nucleo/render.h"
 #include "../nucleo/teclado.h"
 #include "../nucleo/trozos.h"
+#include "cambios.h"
 #include "registro.h"
 
 // LAS FILAS DE AJUSTES. Solo existen las que este aparato tiene: en el navegador no hay
@@ -23,7 +25,7 @@
 // La lista se arma AQUÍ y en ningún otro sitio. Antes se contaban por un lado y se
 // pintaban por otro, y hubo filas fantasma: se podían elegir y no se veían.
 typedef enum {
-    F_WIFI, F_SINCRONIZAR, F_BATERIA, F_PANTALLA, F_RELOJ, F_TECLAS,
+    F_WIFI, F_SINCRONIZAR, F_BATERIA, F_PANTALLA, F_TIENDA, F_ESTADISTICAS, F_RELOJ, F_TECLAS,
     F_TECLADOS, F_VERSION, F_FALLO, F__N
 } fila_t;
 
@@ -36,16 +38,18 @@ static int16_t filas(const n0_ctx_t *c, uint8_t out[F__N]) {
     out[n++] = F_SINCRONIZAR;
     out[n++] = F_BATERIA;
     if (sv->gusto) out[n++] = F_PANTALLA;
+    if (sv->gusto) out[n++] = F_TIENDA;
+    out[n++] = F_ESTADISTICAS;
     out[n++] = F_RELOJ;
     if (sv->teclas_leer) out[n++] = F_TECLAS;
     if (sv->gusto) out[n++] = F_TECLADOS;
-    if (sv->fw_estado) out[n++] = F_VERSION;
-    out[n++] = F_FALLO;
+    // El último fallo va dentro de Versión. Donde no la hay, aquí: diez filas es lo que cabe.
+    out[n++] = sv->fw_estado ? F_VERSION : F_FALLO;
     return n;
 }
 
 // --- La pantalla de la versión ---
-enum { FW_ESTA = 0, FW_NUEVA, FW_ANTERIOR };
+enum { FW_ESTA = 0, FW_NUEVA, FW_NOTAS, FW_ANTERIOR, FW_FALLO, FW__N };
 
 // --- La pantalla del wifi ----------------------------------------------------
 //
@@ -109,6 +113,11 @@ typedef struct {
     bool fwespera;            // pedido: lo siguiente es un reinicio, o que no se pudo
     char fwnota[96];
     char fwder[40];
+    // Las notas del parche: qué versión se está leyendo. La primera es la que hay para ponerse,
+    // si la hay y se sabe lo que trae; las demás van en el firmware (cambios.h).
+    bool notas, notas_nueva;
+    int16_t nsel;
+    char ntitulo[48];
 
     // --- los teclados ---
     bool tec, tecolvidar;  // olvidar se elige dos veces
@@ -163,7 +172,7 @@ typedef struct {
     enum { ESCUCHA_NO = 0, ESCUCHA_IDENT, ESCUCHA_COMBO } escuchando;
     int16_t combo_que_escucha;
 } estado_t;
-_Static_assert(sizeof(estado_t) <= N0_ARENA_APP, "no cabe en su arena");
+_Static_assert(sizeof(estado_t) <= N0_ARENA_AJUSTES, "no cabe en su arena");
 
 // El wifi se relee al arrancar la app, mucho antes de que esté escrito. Es
 // una línea de declaración para no mover doscientas de sitio.
@@ -676,7 +685,46 @@ static n0_err_t wifi_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
 
 // --- La versión --------------------------------------------------------------
 
-static int16_t fw_filas(const estado_t *e) { return e->fws.anterior[0] ? 3 : 2; }
+static int16_t fw_filas(const estado_t *e, uint8_t out[FW__N]) {
+    int16_t n = 0;
+    out[n++] = FW_ESTA;
+    out[n++] = FW_NUEVA;
+    out[n++] = FW_NOTAS;
+    if (e->fws.anterior[0]) out[n++] = FW_ANTERIOR;
+    out[n++] = FW_FALLO;
+    return n;
+}
+
+// Lo que trae la que aún no se ha puesto. No cabe en la arena, y solo hay unos Ajustes.
+static char g_notas_nueva[N0_FIRMWARE_NOTAS];
+
+static void abrir_notas(estado_t *e) {
+    e->notas = true;
+    e->nsel = 0;
+    e->notas_nueva = e->fws.nueva[0] && n0_almacen_firmware_notas(g_notas_nueva);
+}
+
+static void notas_evento(estado_t *e, const n0_evento_t *ev) {
+    if (ev->accion == N0_ACT_ATRAS) e->notas = false;
+    else e->nsel = n0_mover_sel(e->nsel, (int16_t)(n0_cambios_n + e->notas_nueva), 1, ev->accion, (int16_t)(ev->repeat > 0 ? ev->repeat : 1));
+}
+
+static void pintar_notas(n0_vista_t *v, estado_t *e) {
+    const int16_t p = n0_pantalla(v, "Notas del parche");
+    const int k = e->nsel - e->notas_nueva;
+    // El número a secas: el commit, que va detrás del más, no le dice nada a nadie.
+    if (k < 0) {
+        const char *mas = strchr(e->fws.nueva, '+');
+        snprintf(e->ntitulo, sizeof(e->ntitulo), "%.*s · Sin instalar", mas ? (int)(mas - e->fws.nueva) : 32, e->fws.nueva);
+    } else snprintf(e->ntitulo, sizeof(e->ntitulo), "%s · %s", n0_cambios[k].version, n0_cambios[k].fecha);
+    n0_texto_titulo(v, n0_texto(v, p, k < 0 ? g_notas_nueva : n0_cambios[k].cambios, e->nsel, (int16_t)(n0_cambios_n + e->notas_nueva)), e->ntitulo);
+    const int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Más nueva");
+    n0_accion(v, b, N0_ACT_DERECHA, "Más vieja");
+    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+}
 
 static bool fw_se_puede(const estado_t *e, int16_t fila) {
     return (fila == FW_NUEVA && e->fws.estado == N0_FW_LISTA) ||
@@ -685,7 +733,12 @@ static bool fw_se_puede(const estado_t *e, int16_t fila) {
 
 static n0_err_t fw_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     if (e->fwespera) return N0_OK;
-    const int16_t n = fw_filas(e), paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
+    if (e->notas) {
+        notas_evento(e, ev);
+        return N0_OK;
+    }
+    uint8_t fs[FW__N];
+    const int16_t n = fw_filas(e, fs), paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
     const int16_t seguro = e->fwseguro;
     e->fwseguro = -1;
     switch (ev->accion) {
@@ -706,14 +759,16 @@ static n0_err_t fw_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
         default:
             return N0_OK;
     }
-    if (!fw_se_puede(e, e->fwsel) || !c->sv->fw_poner) return N0_OK;
-    if (seguro != e->fwsel) {
+    const int16_t cual = fs[e->fwsel];
+    if (cual == FW_NOTAS) abrir_notas(e);
+    if (!fw_se_puede(e, cual) || !c->sv->fw_poner) return N0_OK;
+    if (seguro != cual) {
         c->sv->fw_estado(c, &e->fws);  // la corriente, la de ahora
-        if (fw_se_puede(e, e->fwsel)) e->fwseguro = e->fwsel;
+        if (fw_se_puede(e, cual)) e->fwseguro = cual;
         return N0_OK;
     }
     if (!e->fws.corriente) return N0_OK;
-    const bool ant = e->fwsel == FW_ANTERIOR;
+    const bool ant = cual == FW_ANTERIOR;
     const n0_err_t r = c->sv->fw_poner(c, ant);
     if (r != N0_OK) return r;
     e->fwespera = true;
@@ -728,7 +783,8 @@ static n0_err_t al_cambiar_datos(n0_ctx_t *c, uint32_t ds) {
     releer(c, e);
     if (!c->sv->fw_estado) return N0_OK;
     c->sv->fw_estado(c, &e->fws);
-    if (e->fwsel >= fw_filas(e)) e->fwsel = FW_ESTA;
+    uint8_t fs[FW__N];
+    if (e->fwsel >= fw_filas(e, fs)) e->fwsel = 0;
     if (e->fwespera) {
         e->fwespera = false;
         snprintf(e->fwnota, sizeof(e->fwnota), "Error al instalar");
@@ -739,6 +795,10 @@ static n0_err_t al_cambiar_datos(n0_ctx_t *c, uint32_t ds) {
 static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     (void)c;
     const n0_fw_t *f = &e->fws;
+    if (e->notas) {
+        pintar_notas(v, e);
+        return N0_OK;
+    }
     int16_t p = n0_pantalla(v, "Versión");
     if (e->fwespera) {
         n0_ocupado(v, p, e->fwnota, 0, 0);
@@ -759,15 +819,20 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     if (e->fwnota[0]) der = e->fwnota;
     n0_fila(v, l, "Actualización",
             e->fwseguro == FW_NUEVA ? pregunta : der, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Notas del parche", NULL, N0_MARCA_NINGUNA);
     if (f->anterior[0])
         n0_fila(v, l, "Versión anterior",
                 // Con ese rótulo la pregunta entera no cabe.
                 e->fwseguro != FW_ANTERIOR ? f->anterior : f->corriente ? "OK, confirmar" : "Batería baja",
                 N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Último fallo", e->fallo, N0_MARCA_NINGUNA);
+    uint8_t fs[FW__N];
+    const int16_t cual = e->fwsel < fw_filas(e, fs) ? fs[e->fwsel] : FW_ESTA;
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    if (fw_se_puede(e, e->fwsel)) n0_accion(v, b, N0_ACT_ELEGIR, e->fwsel == FW_ANTERIOR ? "Volver" : "Instalar");
+    if (cual == FW_NOTAS) n0_accion(v, b, N0_ACT_ELEGIR, "Leer");
+    else if (fw_se_puede(e, cual)) n0_accion(v, b, N0_ACT_ELEGIR, cual == FW_ANTERIOR ? "Volver" : "Instalar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
@@ -1223,6 +1288,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             e->ver = VER_MENU;
             e->vsel = 0;
             return N0_OK;
+        case F_TIENDA:
+            c->abrir = "tienda";
+            return N0_OK;
+        case F_ESTADISTICAS:
+            c->abrir = "estadisticas";
+            return N0_OK;
         case F_TECLAS:
             e->editando = true;
             e->sel_edit = 0;
@@ -1238,7 +1309,8 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             e->fwseguro = -1;
             e->fwnota[0] = 0;
             c->sv->fw_estado(c, &e->fws);
-            e->fwsel = e->fws.estado == N0_FW_LISTA ? FW_NUEVA : FW_ESTA;
+            e->fwsel = e->fws.estado == N0_FW_LISTA ? 1 : 0;  // la actualización, si hay
+            e->notas = false;
             return N0_OK;
         default:  // el reloj y el último fallo solo se miran
             return N0_OK;
@@ -1420,6 +1492,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             case F_PANTALLA:
                 n0_fila_icono(v, l, "aj-pantalla", "Pantalla", n0_tema(c->sv->gusto(c, N0_GUSTO_TEMA, -1))->nombre);
                 break;
+            case F_TIENDA: n0_fila_icono(v, l, "tienda", "App Store", NULL); break;
+            case F_ESTADISTICAS: n0_fila_icono(v, l, "estadisticas", "Estadísticas", NULL); break;
             case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
             case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Teclas", NULL); break;
             case F_TECLADOS:

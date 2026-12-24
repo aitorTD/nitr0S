@@ -22,7 +22,6 @@ PANTALLAS = {
     "pomodoro": "54-pomodoro-a-8-min",
     "libros": "38-libros-leyendo",
     "calendario": "83-calendario-hoy",
-    "estadisticas": "91b-lectura-semana",
     "tarjetas": "93e-reverso-largo",
     "notas": "94c-nota",
 }

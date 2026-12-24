@@ -92,7 +92,7 @@ async function cargar() {
   }
   n0 = e;
 }
-const NOMBRES = { listas: 'Compra', tareas: 'Recordatorios', horario: 'Horario', clima: 'Clima', tests: 'Test', libros: 'Libros', pomodoro: 'Pomodoro', notas: 'Notas', calendario: 'Calendario', noticias: 'Noticias', tarjetas: 'Tarjetas', tienda: 'App Store', estado: 'Ajustes' };
+const NOMBRES = { listas: 'Compra', tareas: 'Recordatorios', horario: 'Horario', clima: 'Clima', tests: 'Test', libros: 'Libros', pomodoro: 'Pomodoro', notas: 'Notas', calendario: 'Calendario', noticias: 'Noticias', tarjetas: 'Tarjetas', tienda: 'App Store', estadisticas: 'Estadísticas', estado: 'Ajustes' };
 const aparato = $('#aparato'), lienzo = $('#cristal');
 const cristal = new Cristal(lienzo);
 function ver(modo) {

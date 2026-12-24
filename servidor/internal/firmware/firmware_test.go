@@ -74,7 +74,7 @@ func TestSePublicaSeSustituyeYSeBajaPorTrozos(t *testing.T) {
 	if ops, _ := db.Ops(); len(ops) != len(antes) {
 		t.Error("publicar lo mismo escribe otra vez")
 	}
-	b := imagen("0.3.0", 1700000100)
+	b := imagen("0.9.27+abc", 1700000100)
 	nueva := pub(b)
 	if _, err := firmware.Publicar(db, esquema, 1, imagen("0.2.0", 1700000000)); err == nil {
 		t.Error("deja publicar una más vieja, que el aparato no vería")
@@ -90,9 +90,10 @@ func TestSePublicaSeSustituyeYSeBajaPorTrozos(t *testing.T) {
 		v, _ := e.Field(firmware.CampoVersion)
 		f, _ := e.Field(firmware.CampoFecha)
 		s, _ := e.Field(firmware.CampoTamano)
-		if string(h) != nueva.Hash || string(v) != "0.3.0" || binary.BigEndian.Uint64(f) != 1700000100 ||
+		c, _ := e.Field(firmware.CampoNotas)
+		if string(h) != nueva.Hash || string(v) != "0.9.27+abc" || string(c) != "· Tema nuevo: Menhir." || binary.BigEndian.Uint64(f) != 1700000100 ||
 			int(binary.BigEndian.Uint32(s)) != len(b) {
-			t.Errorf("el anuncio dice %s %s %x %x", h, v, f, s)
+			t.Errorf("el anuncio dice %s %s %x %x %s", h, v, f, s, c)
 		}
 	}
 	if n != 1 {

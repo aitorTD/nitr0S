@@ -110,6 +110,9 @@ typedef struct {
 } n0_firmware_t;
 // Falso si no hay ninguna o el anuncio no está entero.
 bool n0_almacen_firmware(n0_firmware_t *out);
+// Lo que trae: un cambio por renglón. Falso si la Pi no lo ha dicho.
+#define N0_FIRMWARE_NOTAS 1200
+bool n0_almacen_firmware_notas(char out[N0_FIRMWARE_NOTAS]);
 
 // --- Los libros que hay subidos al panel ---------------------------------------
 //

@@ -15,10 +15,14 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 8 | **Pomodoro** | cronómetro | Existe (`apps/pomodoro.c`, id `pomodoro`); ver [Pomodoro](pomodoro.md) |
 | 9 | **Libros** | libro abierto | Existe (`apps/libros.c`, id `libros`) |
 | 10 | **Calendario** | calendario | Existe (`apps/calendario.c`, id `calendario`): el mes y lo de cada día |
-| 11 | **App Store** | bolsa | Existe (`apps/tienda.c`, id `tienda`): poner y quitar las demás |
+| 11 | **App Store** | bolsa | Existe (`apps/tienda.c`, id `tienda`): poner y quitar las demás. Se abre desde Ajustes |
 | 12 | **Tarjetas** | dos tarjetas | Existe (`apps/tarjetas.c`, id `tarjetas`). No sale hasta que se obtiene |
 | 13 | **Notas** | hoja y lápiz | Existe (`apps/notas.c`, id `notas`). No sale hasta que se obtiene |
-| 14 | **Estadísticas** | barras | Existe (`apps/estadisticas.c`, id `estadisticas`): cuánto se lee, qué se termina y todo lo demás |
+| 14 | **Estadísticas** | barras | Existe (`apps/estadisticas.c`, id `estadisticas`): cuánto se lee, qué se termina y todo lo demás. Se abre desde Ajustes |
+
+**Dos son apartados de Ajustes** desde la 0.9.29, porque así lo pidió el autor: la App Store y
+Estadísticas. Por dentro siguen siendo apps, con su sitio en el registro, y `en_ajustes` es lo
+que las saca del inicio y de la tienda. Al cerrarlas se vuelve a Ajustes.
 
 La lista vive en **un solo sitio**: `firmware/apps/registro.c`. De ahí salen la
 pantalla de inicio, el orden de los iconos y el simulador. Antes estaba repetida y
@@ -45,7 +49,7 @@ Desde el 23-12-2026 está también en el panel web (`/apps`), con las mismas fic
 firmware con `herramientas/catalogo.py`, que hay que volver a pasar al cambiar una ficha o una
 pantalla (`make catalogo` avisa). Lo que se cambia allí llega al sincronizar, y al revés.
 
-No se pueden quitar **Ajustes** ni la propia **App Store**. Una app nueva puede nacer fuera
+**Ajustes** no se puede quitar: dentro está la tienda. Una app nueva puede nacer fuera
 del inicio (`a_demanda` en su ficha): se anuncia en la tienda y no le mueve los iconos a nadie.
 
 ## Tarjetas: un banco de una sola opción
@@ -123,8 +127,12 @@ A su hora, un recordatorio llena la pantalla con su texto, dibujado con el tema,
 hasta que se pulsa algo**. Si a esa hora hay varios, salen todos juntos. No marca nada como
 hecho: solo avisa.
 
-* Suena también dormido o apagado, porque la hora la pone el reloj del aparato. Si estaba
-  apagado, al quitar el aviso se vuelve a apagar.
+* **La animación sale una vez.** Mientras el aviso sigue puesto, su reloj avanza como el del
+  inicio; si ya no coincide con la del recordatorio, esa se dice junto al texto. Otro que llegue
+  mientras tanto se suma y sí se anima.
+* Suena también dormido o apagado, porque la hora la pone el reloj del aparato. **Apagado**, se
+  anima y se vuelve a apagar con el recordatorio en la pantalla, que dice «Apagado»; ahí la hora
+  es la del recordatorio, porque ya no avanza nada. Al encenderlo se da por visto.
 * Los de más de un cuarto de hora de retraso no suenan, y sin una hora de fiar no suena ninguno.
 * Lo escrito en el panel suena cuando el aparato ya se lo ha bajado, no antes.
 * La primera tecla, si aún parpadea, solo lo para: así no se quita sin haberlo leído.
@@ -133,7 +141,7 @@ hecho: solo avisa.
 
 Empezó por «minutos al día leídos» y «libros leídos», y cuenta además páginas, enfoque del
 Pomodoro, preguntas y aciertos, tarjetas, recordatorios hechos, noticias leídas y artículos
-comprados. La app da la semana de un vistazo y la gráfica de cada cosa por día, semana, mes o
+comprados. En *Ajustes › Estadísticas* se ve la semana de un vistazo y la gráfica de cada cosa por día, semana, mes o
 desde siempre. El panel lo enseña todo a la vez en *Estadísticas*, por semana, mes y año.
 
 * **Leer es pasar páginas.** Cuenta el rato entre una y la siguiente: menos de tres segundos es

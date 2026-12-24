@@ -22,6 +22,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
 	"github.com/aitorTD/nitr0S/servidor/internal/store"
+	"github.com/aitorTD/nitr0S/servidor/internal/versiones"
 )
 
 // Los mismos números que firmware/nucleo/almacen.c.
@@ -31,6 +32,7 @@ const (
 	CampoVersion uint16 = 2 // texto
 	CampoFecha   uint16 = 3 // la del commit, unix, 8 bytes
 	CampoTamano  uint16 = 4 // bytes, 4 bytes
+	CampoNotas   uint16 = 5 // lo que trae, un cambio por renglón; vacío si no se sabe
 )
 
 const (
@@ -158,7 +160,8 @@ func Publicar(db *store.DB, esquema merge.Schema, serverID uint64, b []byte) (Im
 	for _, c := range []struct {
 		campo uint16
 		valor []byte
-	}{{CampoVersion, []byte(im.Version)}, {CampoFecha, fecha}, {CampoTamano, tam}, {CampoHash, []byte(im.Hash)}} {
+	}{{CampoVersion, []byte(im.Version)}, {CampoFecha, fecha}, {CampoTamano, tam},
+		{CampoNotas, []byte(versiones.Notas(im.Version))}, {CampoHash, []byte(im.Hash)}} {
 		if err := pon(opfmt.OpSetField, c.campo, c.valor); err != nil {
 			return im, err
 		}

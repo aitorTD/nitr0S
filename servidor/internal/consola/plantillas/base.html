@@ -72,7 +72,7 @@
     <button id="modo" type="button">Modo</button>
     <form method="post" action="/logout"><button type="submit">Salir</button></form>
   </div>
-  <p class="version lit">{{.Version}}</p>
+  <p class="version lit"><a href="/versiones" title="Qué trajo cada versión">{{.Version}}</a></p>
 </aside>
 <nav class="abajo" aria-label="Principales">
   {{range .Nav}}{{if .Abajo}}<a href="{{.Ruta}}"{{if .Activo}} aria-current="page"{{end}}>{{template "ico" .Icono}}{{.Rotulo}}</a>

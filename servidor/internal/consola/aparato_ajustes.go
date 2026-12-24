@@ -75,7 +75,6 @@ var deApp = map[string]struct{ Icono, Ruta string }{
 	"noticias": {"noticias", "/noticias"}, "horario": {"horario", "/horario"}, "clima": {"tiempo", "/clima"},
 	"pomodoro": {"pomodoro", ""}, "libros": {"libros", "/libros"}, "calendario": {"calendario", "/calendario"},
 	"tarjetas": {"tarjetas", "/bancos"}, "notas": {"notas", "/notas"},
-	"estadisticas": {"estadisticas", "/estadisticas"},
 }
 
 type appVista struct {

@@ -114,6 +114,7 @@ idf_component_register(
          "${APPS}/clima.c"
          "${APPS}/pomodoro.c"
          "${APPS}/estadisticas.c"
+         "${APPS}/cambios.c"
          "${APPS}/estado.c"
          "${APPS}/horario.c"
          "${APPS}/calendario.c"

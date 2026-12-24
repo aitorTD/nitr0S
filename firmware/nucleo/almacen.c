@@ -51,6 +51,7 @@
 #define CAMPO_FW_VERSION 2
 #define CAMPO_FW_FECHA 3
 #define CAMPO_FW_TAMANO 4
+#define CAMPO_FW_NOTAS 5
 // Los libros que se suben al panel: una entidad con la lista, que la escribe el servidor, y
 // los que hay en la tarjeta, que los dice el aparato. Ver servidor/internal/libros.
 #define TIPO_LIBROS 90
@@ -396,6 +397,19 @@ static void copiar_texto(char *dst, size_t cap, const uint8_t *t, uint16_t n) {
     while (m < n && m > 0 && (t[m] & 0xC0u) == 0x80u) m--;
     memcpy(dst, t, m);
     dst[m] = 0;
+}
+
+bool n0_almacen_firmware_notas(char out[N0_FIRMWARE_NOTAS]) {
+    for (int i = 0; g_al && i < g_al->fus.n; i++) {
+        const n0_ent_t *e = &g_al->fus.ents[i];
+        if (e->tipo != TIPO_FIRMWARE || n0_ent_borrada(&g_al->fus, e)) continue;
+        uint16_t n = 0;
+        const uint8_t *t = n0_ent_valor(&g_al->fus, e, CAMPO_FW_NOTAS, &n);
+        if (!t || n == 0) continue;
+        copiar_texto(out, N0_FIRMWARE_NOTAS, t, n);
+        return true;
+    }
+    return false;
 }
 
 bool n0_almacen_libros_pi(char hash[65]) {

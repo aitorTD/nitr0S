@@ -19,8 +19,9 @@ n0_alarma_que_t n0_alarma_mirar(n0_alarma_estado_t *e, int64_t ahora) {
     else if (e->hasta_s > ahora) e->hasta_s = ahora;
     const int64_t t = n0_almacen_alarma_tras(desde(e, ahora));
     if (t > 0 && t <= ahora) {
-        e->hasta_s = e->toque_s = ahora;
-        e->toques = 1;
+        // Lo de ayer que nadie quitó ya no se junta con lo de hoy.
+        if (e->hasta_s && e->hasta_s < ahora - N0_ALARMA_JUNTAS_S) e->vista_s = e->hasta_s;
+        e->hasta_s = ahora;
         return N0_ALARMA_SUENA;
     }
     if (!e->hasta_s) return N0_ALARMA_NADA;
@@ -30,18 +31,12 @@ n0_alarma_que_t n0_alarma_mirar(n0_alarma_estado_t *e, int64_t ahora) {
         n0_alarma_quitar(e);
         return N0_ALARMA_SE_FUE;
     }
-    if (e->toques < N0_ALARMA_TOQUES && ahora / 60 != e->toque_s / 60) {
-        e->toque_s = ahora;
-        e->toques++;
-        return N0_ALARMA_SUENA;
-    }
     return N0_ALARMA_NADA;
 }
 
 void n0_alarma_quitar(n0_alarma_estado_t *e) {
     if (e->hasta_s) e->vista_s = e->hasta_s;
     e->hasta_s = 0;
-    e->toques = 0;
 }
 
 int64_t n0_alarma_faltan_s(const n0_alarma_estado_t *e, int64_t ahora) {

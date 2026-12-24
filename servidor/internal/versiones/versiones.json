@@ -1,0 +1,155 @@
+[
+  {"version": "0.9.29", "fecha": "2026-12-25",
+   "aparato": [
+     "Estadísticas y App Store pasan a Ajustes y dejan sitio en el inicio.",
+     "Notas del parche, en Ajustes › Versión. El último fallo también está ahí.",
+     "El aviso de un recordatorio se anima una sola vez. Mientras sigue puesto, su reloj avanza.",
+     "Si suena con el aparato apagado, el recordatorio se queda en la pantalla de apagado."
+   ],
+   "panel": [
+     "Página de versiones, con lo que trajo cada una. Se abre desde Ajustes o desde el número de versión del menú.",
+     "«Bancos» se llama ahora «Preguntas tests»."
+   ]},
+  {"version": "0.9.28", "fecha": "2026-12-24",
+   "aparato": [
+     "Alarma: a su hora, un recordatorio llena la pantalla hasta que pulsas algo.",
+     "Los recordatorios salen en el calendario, menos los diarios.",
+     "Estadísticas: lo que lees, los libros terminados, el Pomodoro, los test y lo demás."
+   ],
+   "panel": [
+     "Estadísticas por semana, mes y año.",
+     "Los recordatorios salen en el calendario."
+   ]},
+  {"version": "0.9.27", "fecha": "2026-12-24",
+   "aparato": ["Tema nuevo: Menhir."],
+   "panel": ["Tema nuevo: Menhir."]},
+  {"version": "0.9.26", "fecha": "2026-12-24",
+   "aparato": ["Temas nuevos: Alhambra y Vinilo."],
+   "panel": ["Temas nuevos: Alhambra y Vinilo."]},
+  {"version": "0.9.25", "fecha": "2026-12-24",
+   "aparato": [
+     "Caben hasta 400 libros, guardados en la tarjeta SD.",
+     "En la estantería salen primero los empezados y luego el resto, por título."
+   ],
+   "panel": [
+     "Se pueden subir hasta 300 libros; antes eran 24.",
+     "Dice qué libros están ya en la tarjeta SD."
+   ]},
+  {"version": "0.9.24", "fecha": "2026-12-24",
+   "aparato": [
+     "Recordatorios se abre por los de hoy. Mantén Atrás para ver los próximos y los completados.",
+     "Un widget sin nada que enseñar no sale, ni en el inicio ni al apagar."
+   ],
+   "panel": ["Libros enseña todos los de la tarjeta SD y cuánto llevas leído de cada uno."]},
+  {"version": "0.9.23", "fecha": "2026-12-24",
+   "aparato": [
+     "Los libros que subes al panel se descargan en la tarjeta SD.",
+     "Los recordatorios tienen fecha, hora y repetición, y salen por cercanía.",
+     "La hora de sincronizar se elige con un reloj.",
+     "Tareas se llama ahora Recordatorios."
+   ],
+   "panel": ["Libros: sube EPUB y TXT para leerlos en el aparato."]},
+  {"version": "0.9.22", "fecha": "2026-12-24",
+   "aparato": [
+     "Sincroniza por la mañana aunque esté apagado.",
+     "En Ajustes › Sincronizar se elige cada cuánto, en casa y fuera."
+   ],
+   "panel": [
+     "El lugar del tiempo se puede cambiar.",
+     "En Ajustes se elige cuándo sincroniza el aparato."
+   ]},
+  {"version": "0.9.21", "fecha": "2026-12-24",
+   "aparato": ["La letra del tema Windows 95 se lee bien."],
+   "panel": []},
+  {"version": "0.9.20", "fecha": "2026-12-23",
+   "aparato": ["Los siete temas, redibujados, y uno nuevo: Abisal."],
+   "panel": ["Los temas, redibujados, y uno nuevo: Abisal."]},
+  {"version": "0.9.19", "fecha": "2026-12-23",
+   "aparato": [
+     "Sincroniza bastante más rápido.",
+     "La pantalla se calibra mientras sincroniza."
+   ],
+   "panel": []},
+  {"version": "0.9.18", "fecha": "2026-12-23",
+   "aparato": ["Las listas, las pestañas y las páginas dan la vuelta al llegar al final."],
+   "panel": [
+     "El panel se viste con el tema del aparato, y se puede cambiar desde Temas.",
+     "App Store: pon y quita las aplicaciones del aparato."
+   ]},
+  {"version": "0.9.17", "fecha": "2026-12-23",
+   "aparato": ["Teclado rápido: una pulsación por letra. Se elige en Ajustes › Teclados."],
+   "panel": []},
+  {"version": "0.9.16", "fecha": "2026-12-23",
+   "aparato": [
+     "App Store, para poner y quitar aplicaciones.",
+     "Aplicaciones nuevas: Tarjetas y Notas."
+   ],
+   "panel": ["Páginas nuevas: Notas, y tarjetas de estudio en los bancos."]},
+  {"version": "0.9.15", "fecha": "2026-12-23",
+   "aparato": [],
+   "panel": ["Se pone al día solo, sin recargar la página."]},
+  {"version": "0.9.14", "fecha": "2026-12-23",
+   "aparato": ["Las aplicaciones del inicio se ordenan en Ajustes › Pantalla."],
+   "panel": []},
+  {"version": "0.9.13", "fecha": "2026-12-23",
+   "aparato": ["Los widgets llenan el sitio que hay, en el inicio y al apagar."],
+   "panel": []},
+  {"version": "0.9.12", "fecha": "2026-12-23",
+   "aparato": ["Los temas cambian también las aplicaciones y la pantalla de apagado."],
+   "panel": []},
+  {"version": "0.9.11", "fecha": "2026-12-23",
+   "aparato": ["Se quita el localizador."],
+   "panel": ["Se quita el localizador."]},
+  {"version": "0.9.10", "fecha": "2026-12-23",
+   "aparato": ["El localizador va siempre y no sale en Ajustes."],
+   "panel": []},
+  {"version": "0.9.9", "fecha": "2026-12-23",
+   "aparato": [
+     "Lo que tachas llega siempre al panel, también después de volver a la versión de fábrica.",
+     "Widgets en el inicio y en la pantalla de apagado.",
+     "Localizador, de prueba."
+   ],
+   "panel": ["Enseña dónde se ha visto el aparato."]},
+  {"version": "0.9.8", "fecha": "2026-12-23",
+   "aparato": [],
+   "panel": [
+     "Panel nuevo, con el menú a la vista y un inicio con lo de hoy.",
+     "Páginas nuevas: Tiempo y Buscar.",
+     "Las preguntas de cada banco se pueden corregir, añadir y quitar."
+   ]},
+  {"version": "0.9.7", "fecha": "2026-12-23",
+   "aparato": ["Temas nuevos: Cupertino, Windows 95 y Outer Wilds."],
+   "panel": []},
+  {"version": "0.9.6", "fecha": "2026-12-23",
+   "aparato": [
+     "Los primeros temas, en Ajustes.",
+     "Noticias, con el aspecto de un periódico.",
+     "Textos más cortos en todas las aplicaciones."
+   ],
+   "panel": ["Se quita la versión del móvil."]},
+  {"version": "0.9.5", "fecha": "2026-12-23",
+   "aparato": [
+     "Aplicación nueva: Calendario.",
+     "Los recordatorios se pueden repetir cada día, semana o mes.",
+     "Se conecta solo a las redes que conoce."
+   ],
+   "panel": ["Página nueva: Calendario."]},
+  {"version": "0.9.4", "fecha": "2026-12-23",
+   "aparato": ["Aplicación nueva: Horario, por horas y por semana."],
+   "panel": ["Página nueva: Horario."]},
+  {"version": "0.9.3", "fecha": "2026-12-23",
+   "aparato": ["Textos más claros en Ajustes › Versión."],
+   "panel": []},
+  {"version": "0.9.2", "fecha": "2026-12-23",
+   "aparato": [
+     "Las preguntas de los test vuelven el día que toca repasarlas.",
+     "Se pueden repasar solo las falladas."
+   ],
+   "panel": []},
+  {"version": "0.9.1", "fecha": "2026-12-23",
+   "aparato": ["Arreglos en la actualización sin cable."],
+   "panel": []},
+  {"version": "0.9.0", "fecha": "2026-12-23",
+   "aparato": ["El aparato se actualiza sin cable, desde Ajustes › Versión."],
+   "panel": []}
+]

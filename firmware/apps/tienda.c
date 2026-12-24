@@ -5,7 +5,7 @@
 // la app tiene guardado se queda, y al volver a ponerla sigue por donde iba.
 //
 // Lo que se cuenta de cada una lo trae ella en su ficha (n0_ficha_t en app.h). Las que no
-// tienen, Ajustes y esta misma, ni salen ni se quitan.
+// tienen, Ajustes y sus apartados, ni salen ni se quitan. Esta es uno de ellos.
 #include <stdio.h>
 #include <string.h>
 
@@ -142,6 +142,7 @@ const n0_app_t n0_app_tienda = {
     .api_required = 1,
     .id = "tienda",
     .nombre = "App Store",
+    .en_ajustes = true,
     .al_arrancar = arrancar,
     .al_evento = evento,
     .retiene_atras = retiene_atras,

@@ -53,7 +53,7 @@ En *Ajustes › Pantalla › Aplicaciones del inicio*, desde la 0.9.14, sobre la
 OK coge una, las cuatro direcciones se la llevan —las de en medio se corren— y OK la suelta.
 Atrás la deja donde estaba. Solo salen las que están puestas; mantener OK quita la que se
 señala. Desde la 0.9.16 se ponen y se quitan en la **App Store** (ver
-[las apps](las-ocho-apps.md)). **Ajustes y la App Store no se pueden quitar**: es donde se
+[las apps](las-ocho-apps.md)). **Ajustes no se puede quitar**: es donde se
 vuelven a poner las demás. Una app quitada conserva sus datos.
 
 Se guardan tres números de 32 bits en el aparato: `ocultas` y las dos mitades del orden,

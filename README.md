@@ -33,7 +33,7 @@ nitr0S se usa a diario y va por la versión 0.9: funciona entero, pero todavía 
 
 ### En el aparato
 
-Catorce aplicaciones, siete botones y ninguna pantalla táctil.
+Doce aplicaciones, siete botones y ninguna pantalla táctil.
 
 | | |
 | --- | --- |
@@ -47,9 +47,7 @@ Catorce aplicaciones, siete botones y ninguna pantalla táctil.
 | **Notas** | Escritas en el panel, a mano en el aparato |
 | **Clima** | Ahora, por horas y la semana |
 | **Pomodoro** | Los minutos en grande |
-| **Estadísticas** | Cuánto lees al día y qué libros has terminado, y también test, tarjetas, Pomodoro y lo demás |
-| **App Store** | Pone y quita las demás. Van dentro del firmware: es al momento y sin wifi |
-| **Ajustes** | Temas, wifi, batería, botones, teclado y versión |
+| **Ajustes** | Temas, wifi, batería, botones, teclado y versión, con lo que trae cada una. Y dos apartados más: **App Store**, que pone y quita las demás aplicaciones, y **Estadísticas**, que dice cuánto lees al día, qué libros has terminado y lo mismo con los test, el Pomodoro y lo demás |
 
 <p align="center">
   <img src="capturas/aparato-tests.png" width="190" alt="Una pregunta de test recién contestada, con una cruz en la elegida y un visto en la buena">

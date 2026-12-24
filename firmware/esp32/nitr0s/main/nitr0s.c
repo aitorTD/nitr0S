@@ -1382,7 +1382,7 @@ static void reservar_lienzo(void) {
 //
 // MIENTRAS SUENA, EL CARTEL SE PINTA EN VEZ DE LA APP, y la app no se entera: sigue abierta
 // debajo, con lo que se estuviera escribiendo. Qué ha sonado y qué se ha visto está en memoria
-// RTC, porque el cartel aguanta en el cristal con el aparato dormido.
+// RTC, porque el cartel aguanta en el cristal con el aparato dormido, y apagado.
 static RTC_DATA_ATTR n0_alarma_estado_t g_alarma;
 // Para qué alarma se ha puesto el despertador, o 0 si es para otra cosa.
 static RTC_DATA_ATTR int64_t g_suena_s;
@@ -1396,8 +1396,19 @@ static int las_que_suenan(int *total) {
 static bool alarma_dibujar(n0_lienzo_t *l) {
     int total;
     const int n = las_que_suenan(&total);
-    if (n > 0) n0_alarma_cartel(l, n0_tema(g_tema), g_suenan, n, total);
-    return n > 0;
+    if (n == 0) return false;
+    // La hora grande es la de ahora, y avanza. Apagado no hay quien la ponga al día: la suya.
+    n0_tablero_hora_t h;
+    memset(&h, 0, sizeof(h));
+    (void)sv_tablero_hora(&S.lanz.propio, &h);
+    n0_alarma_cartel(l, n0_tema(g_tema), g_suenan, n, total,
+                     g_alarma.apagado ? NULL : h.hora[0] ? h.hora : g_suenan[n - 1].hora);
+    return true;
+}
+
+// El minuto, ¿se pinta? El cartel, siempre: está por encima de lo que se esté escribiendo.
+static bool el_minuto_se_pinta(void) {
+    return g_alarma.hasta_s || (!g_escribiendo && !n0_apps_pomodoro_activo(&S.lanz));
 }
 
 static void pintar(pinta_t modo) {
@@ -1672,14 +1683,14 @@ static void alarma_sonar(void) {
     int total;
     const int n = las_que_suenan(&total);
     if (n == 0) return;
-    ESP_LOGI(ETQ, "alarma: %d recordatorios, toque %u", total, (unsigned)g_alarma.toques);
+    ESP_LOGI(ETQ, "alarma: %d recordatorios, %s", total, g_alarma.apagado ? "apagado" : "encendido");
     if (!g_pintado_alguna_vez) pintar(PINTA_COMPLETA);  // un rápido necesita algo debajo
     animar(NULL, g_suenan[n - 1].hora, N0_POMO_CUADROS);
     pintar(PINTA_LIMPIEZA);
-    tragar_teclas();
+    // Apagado, lo que se esté pulsando puede ser el botón de encender: lo mira quien llama.
+    if (!g_alarma.apagado) tragar_teclas();
 }
 
-static void apagar_de_verdad(void);
 static void alarma_vuelta(void) {
     static int64_t mirado;
     const int64_t ahora = reloj_ahora_s();
@@ -1687,21 +1698,17 @@ static void alarma_vuelta(void) {
     mirado = ahora;
     switch (n0_alarma_mirar(&g_alarma, ahora)) {
         case N0_ALARMA_SUENA: alarma_sonar(); break;
-        case N0_ALARMA_SE_FUE:
-            if (g_alarma.apagar) apagar_de_verdad();
-            pintar(PINTA_LIMPIEZA);
-            break;
+        case N0_ALARMA_SE_FUE: pintar(PINTA_LIMPIEZA); break;
         default: break;
     }
 }
 
 // Con el cartel puesto, cualquier tecla lo quita, y la pulsación se gasta en eso. La de encendido
-// también, que no deja evento. Dice si había cartel; si sonó apagado, no vuelve.
+// también, que no deja evento. Dice si había cartel.
 static bool alarma_tecla(void) {
     if (!g_alarma.hasta_s) return false;
     tragar_teclas();
     n0_alarma_quitar(&g_alarma);
-    if (g_alarma.apagar) apagar_de_verdad();
     return true;
 }
 
@@ -1796,8 +1803,8 @@ static void portada_al_cristal(void) {
     g_portada_bien = true;
 }
 
-// La portada, en el lienzo. Al apagar, lo que se haya elegido en Ajustes; lo demás es siempre
-// el logotipo. Falso si no hay lienzo.
+// La portada, en el lienzo. Al apagar, el recordatorio que haya sonado apagado y, si no, lo que se
+// haya elegido en Ajustes; lo demás es siempre el logotipo. Falso si no hay lienzo.
 static bool dibujar_portada(const char *rotulo) {
     if (!g_lienzo) reservar_lienzo();
     if (!g_lienzo) return false;
@@ -1805,6 +1812,7 @@ static bool dibujar_portada(const char *rotulo) {
     n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     bool hoja = false;
     if (!strcmp(rotulo, "APAGADO")) {
+        if (g_alarma.apagado && alarma_dibujar(&lz)) return true;
         n0_trozo_fila_t *filas = pedir_psram(sizeof(*filas) * N0_HOJA_FILAS_TOTAL);
         hoja = n0_pintar_apagado(&S.lanz, &lz, n0_tema(g_tema), NITR0S_VERSION, filas);
         free(filas);
@@ -1854,8 +1862,6 @@ static bool pintar_portada(const char *rotulo, const char *antes, bool a_la_vez)
 static void recoger(void) {
     actualiza_sana();
     repasos_vaciar();
-    n0_alarma_quitar(&g_alarma);
-    g_alarma.apagar = false;
     // Apagar SÍ olvida dónde estabas. Encender es empezar, y quien enciende
     // espera la primera aplicación, no la que dejó ayer a medias.
     g_sel_firma = 0;
@@ -1884,6 +1890,7 @@ static int64_t faltan_apagado_s(void) {
 static void dejar_apagado(void);
 static void apagar_de_verdad(void) {
     ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
+    n0_alarma_quitar(&g_alarma);
     recoger();
 
     // AQUÍ PONE «APAGADO», Y SON DOS PALABRAS Y NO UNA INSTRUCCIÓN.
@@ -1920,15 +1927,12 @@ static void dejar_apagado(void) {
     sueno_apagar(despertar_en(faltan_apagado_s()));  // no vuelve
 }
 
-// LA DE LA MAÑANA, APAGADO. Se despierta sola, se pone al día y se vuelve a apagar, y desde
-// fuera no se nota: el cristal solo cambia si lo que enseña la pantalla de apagado —el
-// horario, la compra— ya no es lo mismo. Vuelve solo si mientras tanto alguien mantiene el
-// botón de encendido.
-static void ponerse_al_dia_apagado(void) {
-    ESP_LOGI(ETQ, "apagado, y es la hora de sincronizar");
-    const bool ok = sincronizar_ahora(SINC_APAGADO);
+// Despertado solo con el aparato apagado, y ya hecho lo que fuera: a apagarse otra vez. El cristal
+// solo se toca si lo que enseña la pantalla de apagado ya no es lo mismo. Vuelve solo si alguien
+// mantiene el botón de encendido.
+static void volver_a_apagado(void) {
     if (botones_encendido_pulsado() && botones_encendido_mantenido(BOTONES_ENCENDER_MS)) return;
-    ESP_LOGI(ETQ, "sincronizado: %s; me vuelvo a apagar", ok ? "sí" : "no");
+    ESP_LOGI(ETQ, "me vuelvo a apagar");
     recoger();
     if (panel_listo()) {
         uint32_t f[COLS_BYTE];
@@ -1940,6 +1944,32 @@ static void ponerse_al_dia_apagado(void) {
         }
     }
     dejar_apagado();
+}
+
+// LA DE LA MAÑANA, APAGADO. Se despierta sola, se pone al día y se vuelve a apagar, y desde
+// fuera no se nota: el cristal solo cambia si lo que enseña la pantalla de apagado —el
+// horario, la compra— ya no es lo mismo. Vuelve como la de arriba.
+static void ponerse_al_dia_apagado(void) {
+    ESP_LOGI(ETQ, "apagado, y es la hora de sincronizar");
+    const bool ok = sincronizar_ahora(SINC_APAGADO);
+    ESP_LOGI(ETQ, "sincronizado: %s", ok ? "sí" : "no");
+    volver_a_apagado();
+}
+
+// UN RECORDATORIO, APAGADO: la animación, y a dormir otra vez con el cartel puesto, que dice
+// que está apagado. No espera a nadie: quedarse despierto gastaría lo que apagarlo quería ahorrar.
+static void sonar_apagado(void) {
+    g_alarma.apagado = true;
+    alarma_vuelta();
+    volver_a_apagado();
+}
+
+// Han mantenido el botón mientras hacía algo apagado: es encender, como siempre.
+static bool encender_de_apagado(void) {
+    botones_encendido_perdonar();
+    (void)botones_apagado_pedido();  // lo que llevara mantenido hasta aquí
+    pintar_portada("ENCENDIENDO", "APAGADO", false);
+    return true;
 }
 
 // Cambiar de versión lo hace el bucle: son unos veinte segundos.
@@ -1958,6 +1988,7 @@ static void cambiar_de_version(bool anterior) {
         return;
     }
     recoger();
+    n0_alarma_quitar(&g_alarma);
     pintar_portada("ACTUALIZANDO", NULL, false);
     tarjeta_desmontar();
     red_apagar();
@@ -1992,7 +2023,7 @@ static void avisar_de_datos(void) {
 static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
     // Con la radio encendida el sueño ligero no entra.
     red_apagar();
-    if (rapidos >= LIMPIAR_EN_CABEZADA && !g_escribiendo) pintar(PINTA_LIMPIEZA);
+    if (rapidos >= LIMPIAR_EN_CABEZADA && !g_escribiendo && !g_alarma.hasta_s) pintar(PINTA_LIMPIEZA);
 
     n0_arbitro_dormir(&S.arb, d);
     // Los cerrojos se han soltado todos; el del plazo de una app, también.
@@ -2013,7 +2044,7 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
         // Medio segundo de más, para no despertar rozando el cambio de minuto.
         int64_t al_minuto = s > 0 ? (60 - s % 60) * 1000 + 500 : queda_ms;
         // Su pantalla no enseña la hora: se despierta en SUS minutos y no en los del reloj.
-        if (pomo && n0_apps_pomodoro_activo(&S.lanz)) al_minuto = queda_ms;
+        if (pomo && !el_minuto_se_pinta()) al_minuto = queda_ms;
         al_minuto = pomodoro_espera_ms(al_minuto);
         const int64_t suena = n0_alarma_faltan_s(&g_alarma, s);
         if (suena >= 0 && suena * 1000 + 500 < al_minuto) al_minuto = suena * 1000 + 500;
@@ -2036,9 +2067,9 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
         }
         pomodoro_vuelta();
         alarma_vuelta();
-        if (m >= 0 && m != *min_pintado && !g_escribiendo) {
+        if (m >= 0 && m != *min_pintado && (g_alarma.hasta_s || !g_escribiendo)) {
             *min_pintado = m;
-            if (!n0_apps_pomodoro_activo(&S.lanz)) pintar(PINTA_RELOJ);
+            if (el_minuto_se_pinta()) pintar(PINTA_RELOJ);
         }
         // Enchufar el cable durante la cabezada: el ordenador solo lo ve con el
         // chip despierto, así que se le da un momento para que se presente.
@@ -2522,12 +2553,8 @@ void app_main(void) {
             sueno_apagar(despertar_en(faltan_apagado_s()));  // no vuelve
         }
         ponerse_al_dia_apagado();
-        // Han mantenido el botón: es encender, como siempre.
-        vengo_de_apagado = true;
+        vengo_de_apagado = encender_de_apagado();
         causa = N0_DESPERTAR_ARRANQUE;
-        botones_encendido_perdonar();
-        (void)botones_apagado_pedido();  // lo que llevara mantenido hasta aquí
-        pintar_portada("ENCENDIENDO", "APAGADO", false);
     }
 
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
@@ -2557,12 +2584,18 @@ void app_main(void) {
     // LA ALARMA, antes que nada. Hasta que sea la hora se espera despierto, que es menos de un
     // minuto; la pantalla sigue como estaba.
     if (por_alarma) {
-        for (int i = 0; i < 700 && reloj_ahora_s() < g_suena_s && !botones_en_cola(); i++)
+        // Apagado, el botón de encendido no deja evento: se mira la pata.
+        for (int i = 0; i < 700 && reloj_ahora_s() < g_suena_s && !botones_en_cola() && !botones_encendido_pulsado(); i++)
             vTaskDelay(pdMS_TO_TICKS(100));
-        g_alarma.apagar = de_manana;
-        alarma_vuelta();
-        if (de_manana && !g_alarma.hasta_s) dejar_apagado();
+        if (de_manana) {
+            sonar_apagado();
+            vengo_de_apagado = encender_de_apagado();
+            causa = N0_DESPERTAR_ARRANQUE;
+        } else alarma_vuelta();
     }
+    // Encenderlo es haber visto el recordatorio que hacía de pantalla de apagado.
+    if (vengo_de_apagado && g_alarma.apagado) n0_alarma_quitar(&g_alarma);
+    g_alarma.apagado = false;
     g_suena_s = 0;
     // Dormido con el cartel puesto, lo que lo despierta lo quita. Sea la tecla que sea.
     if (causa == N0_DESPERTAR_BOTON) alarma_tecla();
@@ -2858,10 +2891,12 @@ void app_main(void) {
                 // barrido de 1339 ms que toca cada treinta tics, sí. El minuto
                 // no se pierde: min_pintado ya está puesto, así que al cerrar
                 // el campo el siguiente tic lo pone al día.
-                if (!primero && !g_escribiendo) {
-                    if (n0_apps_pomodoro_activo(&S.lanz)) {
-                        // Lleva su propio minuto, y un barrido en negativo a mitad de
-                        // un bloque parecería que se ha acabado el tiempo.
+                // El Pomodoro lleva su propio minuto, y un barrido en negativo a mitad de un
+                // bloque parecería que se ha acabado el tiempo. Con el cartel de un
+                // recordatorio, parecería que vuelve a sonar.
+                if (!primero && el_minuto_se_pinta()) {
+                    if (g_alarma.hasta_s) {
+                        pintar(PINTA_RELOJ);
                     } else if (++tics_reloj >= TICS_POR_BARRIDO) {
                         tics_reloj = 0;
                         pintar(PINTA_LIMPIEZA);

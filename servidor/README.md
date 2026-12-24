@@ -70,7 +70,7 @@ aparato que se haya quedado atrás para ponerse al día.
 | `diario` | Lo que se hace cada día con el aparato, para las estadísticas. Solo lo lee: lo cuenta él |
 | `noticias`, `notas`, `ajustes` | Lo de esas apps, y el tema, las apps puestas y cuándo se sincroniza solo |
 | `tiempo`, `parte` | Baja el tiempo de Open-Meteo y lo pasa al aparato |
-| `bateria`, `firmware`, `cambios`, `unica` | La gráfica de batería, las versiones, avisar de lo nuevo y publicar lo que es una sola cosa |
+| `bateria`, `firmware`, `versiones`, `cambios`, `unica` | La gráfica de batería, publicar una versión, lo que trajo cada una, avisar de lo nuevo y publicar lo que es una sola cosa |
 
 **El lugar del tiempo se elige en el panel** (*Tiempo › Ubicación*) o por la API de los agentes. Se
 guarda en la base de datos y, mientras nadie lo cambie, es Granada. Los nombres los busca Open-Meteo:

@@ -79,6 +79,8 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .mandos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .mandos button { width: 100%; padding: 8px 6px; font-size: 13px; }
 .lado .version { margin: 12px 0 0; text-align: center; font-size: 12px; color: var(--tenue); }
+.lado .version a { text-decoration: none; }
+.lado .version a:hover { text-decoration: underline; }
 .lado .cerrar { display: none; }
 .arriba, .abajo { display: none; }
 main { flex: 1 0 auto; width: 100%; max-width: 1180px; padding: 26px 32px 48px; }
@@ -106,6 +108,11 @@ body:not(.entrar) { padding-left: var(--lado); }
 .cifras a.llena:hover { background: var(--tinta); text-decoration: underline; }
 
 .estrecha { max-width: 780px; }
+/* Lo que trajo cada versión. */
+.cambios { display: grid; gap: 14px; }
+.cambios h3 { margin: 0 0 4px; font: 700 15px/1.3 var(--titulo); color: var(--tenue); }
+.cambios ul { margin: 0; padding-left: 20px; }
+.cambios li + li { margin-top: 5px; }
 .dos { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .dos > * { min-width: 0; }
 .dos.igual { grid-template-columns: repeat(2, minmax(0, 1fr)); }

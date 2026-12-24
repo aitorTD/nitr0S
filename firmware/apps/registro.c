@@ -9,8 +9,9 @@
 //
 //   Test         Compra     Recordatorios  Noticias
 //   Horario      Clima      Ajustes    Pomodoro
-//   Libros       Calendario App Store   Estadísticas
+//   Libros       Calendario
 //
+// La App Store y Estadísticas son apartados de Ajustes: ver en_ajustes en app.h.
 // Tarjetas y Notas no salen hasta que se obtienen en la App Store: ver n0_ficha_t.
 //
 // Una app nueva es su fichero y su línea de aquí: ni la pantalla de inicio, ni el icono, ni
@@ -37,7 +38,7 @@ extern const n0_app_t n0_app_estadisticas;
 static char arena_tests[N0_ARENA_APP];
 static char arena_listas[N0_ARENA_APP];
 static char arena_tareas[N0_ARENA_APP];
-static char arena_estado[N0_ARENA_APP];
+static char arena_estado[N0_ARENA_AJUSTES];
 static char arena_calendario[ARENA_CALENDARIO];
 static char arena_tienda[N0_ARENA_TIENDA];
 // Libros necesita más que las demás: tres portadas de 128×176 son 8,3 KB, las
@@ -91,7 +92,7 @@ static entrada_t tabla(int i) {
         case 5: return (entrada_t){&n0_app_clima, arena_clima, ARENA_CLIMA};
         // Ajustes es la app de estado y diagnóstico, que enseña justo lo que se
         // busca en unos ajustes.
-        case 6: return (entrada_t){&n0_app_estado, arena_estado, N0_ARENA_APP};
+        case 6: return (entrada_t){&n0_app_estado, arena_estado, N0_ARENA_AJUSTES};
         case 7: return (entrada_t){&n0_app_pomodoro, arena_pomodoro, ARENA_POMODORO};
         // La tercera fila de la rejilla. Lo nuevo va al
         // final y no en medio porque el orden de esta tabla es el orden de la

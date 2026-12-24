@@ -14,8 +14,8 @@
 #include "render.h"
 #include "trozos.h"
 
-// Dieciséis ranuras, que son cuatro filas de la rejilla de inicio. Hay trece apps: caben
-// tres más sin volver a tocar esto.
+// Dieciséis ranuras, que son cuatro filas de la rejilla de inicio. Hay catorce apps: caben
+// dos más sin volver a tocar esto.
 #define N0_MAX_APPS 16
 #define N0_MAX_PILA 8
 #define N0_CUARENTENA 2  // dos fallos consecutivos: umbral único del proyecto
@@ -116,11 +116,11 @@ void n0_orden_leer(uint64_t v, int n, uint8_t out[N0_MAX_APPS]);
 uint64_t n0_orden_escribir(const uint8_t *orden, int n);
 uint64_t n0_orden_gusto(n0_ctx_t *c);
 void n0_orden_gusto_poner(n0_ctx_t *c, uint64_t v);
-// Las que no tienen ficha —Ajustes y la App Store— no están en la tienda y no se quitan: sin
-// ellas no habría por dónde volver a poner las demás.
+// Las que no tienen ficha no están en la tienda y no se quitan: Ajustes, que sin ella no habría
+// por dónde volver a poner las demás, y lo que se abre desde Ajustes.
 bool n0_app_quitable(const n0_app_t *a);
 // ¿Está puesta en el inicio la app número `i`? `cambiadas` es N0_GUSTO_APPS: un bit por cada
-// una que no está como vino de fábrica.
+// una que no está como vino de fábrica. Los apartados de Ajustes, nunca.
 bool n0_app_puesta(const n0_app_t *a, int i, uint32_t cambiadas);
 // Moverse por una rejilla de `n` celdas con las cuatro direcciones.
 int16_t n0_rejilla_mover(int16_t sel, int16_t n, uint8_t accion, int16_t paso);

@@ -17,6 +17,7 @@
 #include "../nucleo/novedad.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/capturas.h"
+#include "../apps/cambios.h"
 #include "../apps/registro.h"
 #include "../apps/completar.h"
 #include "../nucleo/render.h"
@@ -280,13 +281,13 @@ static n0_err_t ok_pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 static const n0_app_t APP_BUENA = {1, "buena", "Buena", N0_CAP_STORE,
-                                   ok_arrancar, NULL, NULL, NULL, NULL, ok_pintar, NULL, NULL};
+                                   ok_arrancar, NULL, NULL, NULL, NULL, ok_pintar, NULL, NULL, false};
 
 static n0_err_t falla_evento(n0_ctx_t *c, const n0_evento_t *e) {
     (void)c; (void)e; return N0_ERR_ESTADO;
 }
 static const n0_app_t APP_FALLONA = {1, "fallona", "Fallona", 0,
-                                     ok_arrancar, falla_evento, NULL, NULL, NULL, ok_pintar, NULL, NULL};
+                                     ok_arrancar, falla_evento, NULL, NULL, NULL, ok_pintar, NULL, NULL, false};
 
 // Esta se pasa del presupuesto sin devolver error: el lanzador tiene que
 // tratarla igual que a una que falla.
@@ -296,7 +297,7 @@ static n0_err_t lenta_evento(n0_ctx_t *c, const n0_evento_t *e) {
     return N0_OK;
 }
 static const n0_app_t APP_LENTA = {1, "lenta", "Lenta", 0,
-                                   ok_arrancar, lenta_evento, NULL, NULL, NULL, ok_pintar, NULL, NULL};
+                                   ok_arrancar, lenta_evento, NULL, NULL, NULL, ok_pintar, NULL, NULL, false};
 
 // Y esta devuelve un árbol inválido: un vacío sin "qué hacer".
 static n0_err_t mal_pintar(n0_ctx_t *c, n0_vista_t *v) {
@@ -308,7 +309,7 @@ static n0_err_t mal_pintar(n0_ctx_t *c, n0_vista_t *v) {
     return N0_OK;
 }
 static const n0_app_t APP_MAL_ARBOL = {1, "malarbol", "Mal árbol", 0,
-                                       ok_arrancar, NULL, NULL, NULL, NULL, mal_pintar, NULL, NULL};
+                                       ok_arrancar, NULL, NULL, NULL, NULL, mal_pintar, NULL, NULL, false};
 
 static char g_arena_t[4096];
 
@@ -779,7 +780,7 @@ static n0_err_t apunta_evento(n0_ctx_t *c, const n0_evento_t *ev) {
 }
 static const n0_app_t APP_ESCUCHA = {1, "escucha", "Escucha", 0,
                                      ok_arrancar, apunta_evento, NULL, NULL, NULL,
-                                     ok_pintar, NULL, NULL};
+                                     ok_pintar, NULL, NULL, false};
 
 static void test_sincronizar_es_del_shell(void) {
     static n0_servicios_t sv;
@@ -4420,13 +4421,15 @@ static void test_avisos_y_alarma(void) {
     int total = 0;
     COMPRUEBA(n0_almacen_alarmas(e.vista_s, e.hasta_s, q, N0_ALARMAS, &total) == 3 && total == 3 && !strcmp(q[0].hora, "09:00"), "suenan %d", total);
     COMPRUEBA(n0_almacen_alarmas(e.vista_s, e.hasta_s, q, 2, &total) == 2 && total == 3, "con sitio para dos");
-    // Se queda puesta, repite cada minuto unas cuantas veces, y si llega otra se suma.
-    COMPRUEBA(n0_alarma_mirar(&e, NUEVE + 30) == N0_ALARMA_NADA, "repite antes del minuto");
-    int toques = 1;
-    for (int64_t t = NUEVE + 60; t < NUEVE + 1800; t += 20) toques += n0_alarma_mirar(&e, t) == N0_ALARMA_SUENA;
-    COMPRUEBA(toques == N0_ALARMA_TOQUES && e.hasta_s == NUEVE, "toca %d veces", toques);
+    // Se queda puesta sin volver a sonar, y si llega otra se suma.
+    for (int64_t t = NUEVE + 1; t < NUEVE + 3600; t += 20)
+        COMPRUEBA(n0_alarma_mirar(&e, t) == N0_ALARMA_NADA && e.hasta_s == NUEVE, "vuelve a sonar a los %d s", (int)(t - NUEVE));
     COMPRUEBA(n0_alarma_mirar(&e, NUEVE + 3600) == N0_ALARMA_SUENA, "la de las diez no se suma");
     COMPRUEBA(n0_almacen_alarmas(e.vista_s, e.hasta_s, q, N0_ALARMAS, &total) == 4 && !strcmp(q[3].hora, "10:00"), "a las diez hay %d", total);
+    // La de ayer, que nadie quitó, ya no: apagado puede pasarse días puesta.
+    n0_alarma_estado_t d = e;
+    COMPRUEBA(n0_alarma_mirar(&d, NUEVE + 86400) == N0_ALARMA_SUENA, "la de mañana no suena");
+    COMPRUEBA(n0_almacen_alarmas(d.vista_s, d.hasta_s, q, N0_ALARMAS, &total) == 1 && !strcmp(q[0].texto, "Pastilla"), "se juntan %d de dos días", total);
     n0_alarma_quitar(&e);
     COMPRUEBA(n0_alarma_mirar(&e, NUEVE + 3601) == N0_ALARMA_NADA && !e.hasta_s, "vuelve después de quitarla");
     // Sin marcar, el diario vuelve a sonar mañana.
@@ -4462,7 +4465,7 @@ static void test_avisos_y_alarma(void) {
             n0_lienzo_t l;
             memset(bits + 48000, 0x5a, 64);
             n0_lienzo_init(&l, bits, 480, 800);
-            n0_alarma_cartel(&l, n0_tema(t), q, n, n == N0_ALARMAS ? 40 : n);
+            n0_alarma_cartel(&l, n0_tema(t), q, n, n == N0_ALARMAS ? 40 : n, n % 2 ? "23:59" : NULL);
             for (int k = 0; k < 6; k++) n0_alarma_destello(&l, n0_tema(t), k, "23:59");
             for (int k = 0; k < 64; k++) COMPRUEBA(bits[48000 + k] == 0x5a, "el tema %d se sale", t);
         }
@@ -4597,7 +4600,7 @@ static void test_diario(void) {
     COMPRUEBA(n0_diario_total(N0_DIARIO_LIBROS) == 1, "no se termina");
     PULSA(N0_ACT_ATRAS);
 
-    // LA APP, recorrida entera en todos los temas, con mucho y con nada.
+    // EL APARTADO DE AJUSTES, recorrido entero en todos los temas, con mucho y con nada.
     for (int i = 0; i < 20; i++) {
         char q[64];
         snprintf(q, sizeof(q), "Un libro con un título larguísimo que no cabe %d", i);
@@ -5448,7 +5451,7 @@ static void test_el_orden_de_las_apps(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     ir_a(&l, "Pantalla");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "12"), "no dice cuántas hay");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "10"), "no dice cuántas hay");
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
@@ -5480,7 +5483,7 @@ static void test_el_orden_de_las_apps(void) {
     for (int i = 0; i < 5; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     accion_de_prueba(&l, N0_ACT_ATRAS);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "11"), "no dice cuántas quedan");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "9"), "no dice cuántas quedan");
     accion_de_prueba(&l, N0_ACT_ATRAS);
     accion_de_prueba(&l, N0_ACT_ATRAS);
     // En el inicio: el cursor va con Ajustes a su sitio nuevo, y lo que se abre es lo que se ve.
@@ -5493,7 +5496,7 @@ static void test_el_orden_de_las_apps(void) {
         n0_cerrar(&l);
         COMPRUEBA(l.sel_inicio == i, "al cerrar, el cursor salta a %d", l.sel_inicio);
     }
-    // Con todas quitadas quedan Ajustes y la App Store, y se pueden abrir.
+    // Con todas quitadas queda Ajustes, y se puede abrir.
     static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
     n0_lienzo_t lz;
     g_ver_p[N0_GUSTO_APPS] = 0x7FFFFFFF & ~(3 << 11);
@@ -5638,7 +5641,7 @@ static void test_la_app_store(void) {
         const n0_app_t *a = n0_apps_app(i);
         const n0_ficha_t *f = a->ficha;
         if (!f) {
-            COMPRUEBA(!strcmp(a->id, "estado") || !strcmp(a->id, "tienda"), "«%s» no tiene ficha", a->id);
+            COMPRUEBA(!strcmp(a->id, "estado") || a->en_ajustes, "«%s» no tiene ficha", a->id);
             continue;
         }
         con_ficha++;
@@ -5693,7 +5696,7 @@ static void test_la_app_store(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     n0_ctx_t suelto = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
     uint8_t o[N0_MAX_APPS];
-    COMPRUEBA(n0_inicio_leer(&suelto, o) == 13 && !strcmp(n0_apps_app(o[12])->id, "tarjetas"), "al obtenerla no sale la última");
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 11 && !strcmp(n0_apps_app(o[10])->id, "tarjetas"), "al obtenerla no sale la última");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     COMPRUEBA(!strcmp(l.apps[n0_activa(&l)].app->id, "tarjetas"), "Abrir no abre");
     accion_de_prueba(&l, N0_ACT_ATRAS);
@@ -5701,9 +5704,9 @@ static void test_la_app_store(void) {
     // Test se quita y vuelve: entonces es la última, y las demás no se han movido.
     for (int k = 0; k < 3; k++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
     accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
-    COMPRUEBA(n0_inicio_leer(&suelto, o) == 12 && o[0] == 1, "Test no se quita");
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 10 && o[0] == 1, "Test no se quita");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(n0_inicio_leer(&suelto, o) == 13 && o[12] == 0 && o[0] == 1 && o[1] == 2 && o[11] == 11, "Test no vuelve al final");
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 11 && o[10] == 0 && o[0] == 1 && o[1] == 2 && o[9] == 11, "Test no vuelve al final");
 
     // Si la que se abre encima falla, se dice, y al pulsar se sigue en la tienda.
     l.apps[0].fallos_seguidos = 0;
@@ -5723,7 +5726,7 @@ static void test_la_app_store(void) {
     l.ctx[0].arena_n = cuanta;
     n0_desenrollar(&l);
 
-    // Con las catorce, todo lo que lleva el inicio sigue cabiendo encima del pie.
+    // Con las doce, todo lo que lleva el inicio sigue cabiendo encima del pie.
     g_ver_p[N0_GUSTO_APPS] = 3 << 11;
     for (int t = 0; t < N0_TEMAS; t++)
         for (int w = 0; w < 0x60; w++) {
@@ -5923,15 +5926,38 @@ static void test_pantalla_de_version(void) {
     pintar_la_de_arriba(&l);
     const n0_nodo_t *nf = fila_con_texto(n0_ultima_vista(), "Actualización");
     COMPRUEBA(nf && nf->b && !strcmp(nf->b, "Error al instalar"), "no dice que no se pudo");
-    wf_accion(&l, N0_ACT_DERECHA, 1);
+    ir_a(&l, "Versión anterior");
     for (int i = 0; i < 2; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(fw_anterior == 1 && fw_nueva == 1, "no vuelve a la anterior");
     n0_evento(&l, &ev);
+    // Las notas: primero las de la que hay para ponerse, si se saben, y luego las de dentro.
+    for (int sabe = 0; sabe < 2; sabe++) {
+        if (sabe) mete_campo_firmware(&al, 9, 5, "· Un cambio.\n· Y otro.", 24);
+        ir_a(&l, "Notas del parche");
+        wf_accion(&l, N0_ACT_ELEGIR, 1);
+        pintar_la_de_arriba(&l);
+        const n0_nodo_t *t = hay_nodo(N0_NODO_TEXTO);
+        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.29 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
+        COMPRUEBA(t && !strcmp(t->a, sabe ? "· Un cambio.\n· Y otro." : n0_cambios[0].cambios), "las notas son «%s»", t ? t->a : "");
+        wf_accion(&l, N0_ACT_IZQUIERDA, 1);
+        pintar_la_de_arriba(&l);
+        COMPRUEBA(!strncmp(hay_nodo(N0_NODO_TEXTO)->b, "0.9.0 ", 6), "antes de la primera va «%s»", hay_nodo(N0_NODO_TEXTO)->b);
+        wf_accion(&l, N0_ACT_ATRAS, 1);
+        pintar_la_de_arriba(&l);
+        COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Notas del parche"), "atrás no vuelve a Versión");
+    }
+    // Cada una cabe en su página, en todos los temas: no hay una segunda.
+    for (int k = 0; k < n0_cambios_n; k++)
+        for (int t = 0; t < N0_TEMAS; t++)
+            COMPRUEBA(strlen(n0_cambios[k].cambios) < N0_FIRMWARE_NOTAS &&
+                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.29 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
+                      "las notas de la %s no caben con el tema %d", n0_cambios[k].version, t);
     // Sin nada nuevo no hay nada que elegir.
     g_fw = (n0_fw_t){.estado = N0_FW_AL_DIA, .corriente = true, .esta = "1.0"};
     n0_evento(&l, &ev);
+    ir_a(&l, "Versión actual");
     for (int i = 0; i < 3; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
-    wf_accion(&l, N0_ACT_DERECHA, 1);
+    ir_a(&l, "Actualización");
     for (int i = 0; i < 3; i++) wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(fw_anterior == 1 && fw_nueva == 1, "pone algo que no hay");
     wf_accion(&l, N0_ACT_ATRAS, 1);

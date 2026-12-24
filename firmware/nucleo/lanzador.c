@@ -217,6 +217,7 @@ void n0_orden_gusto_poner(n0_ctx_t *c, uint64_t v) {
 bool n0_app_quitable(const n0_app_t *a) { return a->ficha != NULL; }
 
 bool n0_app_puesta(const n0_app_t *a, int i, uint32_t cambiadas) {
+    if (a->en_ajustes) return false;
     return !n0_app_quitable(a) || a->ficha->a_demanda == (cambiadas >> i & 1u);
 }
 

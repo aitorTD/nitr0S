@@ -7,7 +7,7 @@ simulador ejecuta **el mismo código** que el aparato y saca cada pantalla a un 
 | Carpeta | Qué hay |
 | --- | --- |
 | `nucleo/` | Todo lo que no depende del aparato. C11 sin bibliotecas de fuera |
-| `apps/` | Las catorce apps. La lista, y su orden, están en `registro.c` |
+| `apps/` | Las apps. La lista, y su orden, están en `registro.c` |
 | `sim/` | El simulador: pantallas sueltas, un guion de pulsaciones y la sincronización de verdad |
 | `pruebas/` | Las pruebas y sus datos |
 | `esp32/` | Panel, botones, reloj, batería, wifi, tarjeta y sueño. Tiene [su propio documento](esp32/README.md) |
@@ -140,3 +140,12 @@ En el aparato, la fusión y el registro van en los 8 MB de PSRAM; el lienzo, en 
 
 Lo que hace cada una está en [las apps](../diseno/las-ocho-apps.md), y cómo se ven, en
 [la línea de diseño](../diseno/linea-de-diseno.md).
+
+## Publicar una versión
+
+1. El número, en `VERSION`.
+2. Lo que trae, en `servidor/internal/versiones/versiones.json`, la primera de la lista. De ahí sale
+   la página *Versiones* del panel y las *Notas del parche* del aparato.
+3. `python3 herramientas/cambios.py`, que lo copia al firmware (`make catalogo` avisa si falta).
+4. Desplegar el panel antes de publicar el firmware: es el panel quien anuncia las notas de la
+   versión que aún no se ha instalado.

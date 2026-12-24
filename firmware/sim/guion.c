@@ -628,9 +628,14 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34c-wifi-olvidar"},
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "34d-wifi-olvidada"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, "34e-wifi-vuelve-a-ajustes"},
-        // La versión: la penúltima, dando la vuelta por arriba.
-        {NULL, N0_ACT_IZQUIERDA, 2, 0, 0, "34f-estado-fila-version"},
+        // La versión: la última, dando la vuelta por arriba. Primero sus notas.
+        {NULL, N0_ACT_IZQUIERDA, 1, 0, 0, "34f-estado-fila-version"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34g-version"},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34j-notas-del-parche"},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, "34k-notas-instalada"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
+        {NULL, N0_ACT_IZQUIERDA, 0, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34h-version-seguro"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "34i-version-preparando"},
         {NULL, 0, 0, 1, 0, "35-inicio"},
@@ -692,7 +697,10 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_IZQUIERDA, 4, 0, 0, "88-calendario-lleno"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "89-calendario-vuelve"},
         {NULL, N0_ACT_SIGUIENTE, 5, 0, 0, "90-calendario-otro-mes"},
-        {"estadisticas", 0, 0, 0, 0, "91-estadisticas"},
+        {NULL, 0, 0, 1, 0, NULL},
+        {"estado", 0, 0, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 5, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "91-estadisticas"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "91b-lectura-semana"},
         {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, "91c-lectura-mes"},
         {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, "91d-lectura-todo"},
@@ -704,7 +712,10 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_IZQUIERDA, 2, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "91h-libros-leidos"},
         // La App Store: dos páginas, y Tarjetas se obtiene y se abre desde su ficha.
-        {"tienda", 0, 0, 0, 0, "92-tienda"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, "91i-vuelve-a-ajustes"},
+        {NULL, N0_ACT_IZQUIERDA, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "92-tienda"},
         {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "92b-tienda-2"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "92c-ficha-compra"},
         {NULL, N0_ACT_IZQUIERDA, 3, 0, 0, "92d-ficha-tarjetas"},
@@ -721,6 +732,9 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_DERECHA, 0, 0, 0, "93f-queda"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
         {NULL, N0_ACT_DERECHA, 0, 0, 0, "93g-fin"},
+        {NULL, 0, 0, 1, 0, NULL},
+        {NULL, 0, 0, 1, 0, NULL},
+        {NULL, 0, 0, 1, 0, NULL},
         {"tienda", 0, 0, 0, 0, NULL},
         {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, NULL},
         {NULL, N0_ACT_DERECHA, 4, 0, 0, NULL},
@@ -733,13 +747,14 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "94e-nota-borrar"},
         // Los teclados: se elige el rápido y se sigue la nota con él.
         {NULL, 0, 0, 1, 0, NULL},
+        {NULL, 0, 0, 1, 0, NULL},
         {"estado", 0, 0, 0, 0, NULL},
-        {NULL, N0_ACT_IZQUIERDA, 3, 0, 0, "95-ajustes-teclados"},
+        {NULL, N0_ACT_IZQUIERDA, 2, 0, 0, "95-ajustes-teclados"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "95b-teclados"},
         {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "95c-teclados-rapido"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 4, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 3, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "95d-sincronizar"},
         {NULL, N0_ACT_IZQUIERDA, 0, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
@@ -891,12 +906,14 @@ int guion_ejecutar(const char *dir, int tema) {
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
 
-    // La alarma de un recordatorio: uno, tres a la vez, y demasiados.
+    // La alarma de un recordatorio: uno, tres a la vez, demasiados, y uno al rato y apagado.
     static const char *const SUENAN[] = {"Llamar al dentista para cambiar la cita del jueves", "Tomar la pastilla", "Sacar el reciclaje",
                                          "Pagar el recibo de la comunidad", "Regar las plantas del balcón", "Recoger el paquete",
                                          "Comprar pilas", "Escribir a Marta"};
-    static const int CUANTOS[] = {1, 3, 12};
-    for (int k = 0; k < 3; k++) {
+    static const int CUANTOS[] = {1, 3, 12, 1, 1};
+    static const char *const AHORA[] = {"09:30", "09:30", "09:30", "09:47", NULL};
+    static const char *const COMO[] = {"", "", "", "-luego", "-apagado"};
+    for (int k = 0; k < 5; k++) {
         static n0_alarma_t q[N0_ALARMAS];
         const int n = CUANTOS[k] < N0_ALARMAS ? CUANTOS[k] : N0_ALARMAS;
         for (int i = 0; i < n; i++) {
@@ -904,8 +921,8 @@ int guion_ejecutar(const char *dir, int tema) {
             snprintf(q[i].hora, sizeof(q[i].hora), "%s", k == 2 && i == 0 ? "09:15" : "09:30");
         }
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
-        n0_alarma_cartel(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), q, n, CUANTOS[k]);
-        snprintf(ruta, sizeof(ruta), "%s/81-alarma-%d.pbm", dir, CUANTOS[k]);
+        n0_alarma_cartel(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), q, n, CUANTOS[k], AHORA[k]);
+        snprintf(ruta, sizeof(ruta), "%s/81-alarma-%d%s.pbm", dir, CUANTOS[k], COMO[k]);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
 

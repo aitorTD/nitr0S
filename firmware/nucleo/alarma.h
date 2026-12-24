@@ -1,7 +1,12 @@
 // alarma — cuándo suena un recordatorio, y qué hay sonando.
 //
-// Sin altavoz, sonar es llenar la pantalla y no quitarse hasta que alguien pulse algo. Aquí solo
-// están las cuentas: qué recordatorios hay los sabe el almacén, y el cartel es de render.c.
+// Sin altavoz, sonar es llenar la pantalla, con una animación, y no quitarse hasta que alguien
+// pulse algo. La animación sale UNA vez por recordatorio: el cartel se queda quieto y solo le
+// avanza el reloj. Aquí solo están las cuentas: qué recordatorios hay los sabe el almacén, y el
+// cartel es de render.c.
+//
+// APAGADO suena igual, y se vuelve a apagar en el acto con el cartel puesto: hace de pantalla de
+// apagado, y lo dice. Se quita al encender. Si antes suena otro, se suma.
 //
 // El estado se guarda en memoria RTC, porque el cartel sigue puesto en el cristal con el aparato
 // dormido y al despertar hay que saber que lo que se pulsa es para quitarlo.
@@ -15,15 +20,13 @@
 // ni el que baja de la Pi a media tarde. Y sin saber qué se había visto —sin corriente—, menos.
 #define N0_ALARMA_TARDE_S (15 * 60)
 #define N0_ALARMA_FRIO_S 120
-// Cuántas veces se anima: al sonar, y cada minuto si nadie viene.
-#define N0_ALARMA_TOQUES 5
+// Lo que sigue puesto desde hace más de esto no se junta con lo que suena ahora.
+#define N0_ALARMA_JUNTAS_S (12 * 3600)
 
 typedef struct {
     int64_t vista_s;  // todo lo de hasta aquí ya se ha quitado
     int64_t hasta_s;  // puesto en pantalla: lo que tocaba entre `vista_s` y esto. 0, nada
-    int64_t toque_s;  // el último toque
-    uint8_t toques;
-    bool apagar;      // sonó apagado: al quitarla se vuelve a apagar
+    bool apagado;     // sonó apagado, y es lo que hay en la pantalla de apagado
 } n0_alarma_estado_t;
 
 typedef enum {
