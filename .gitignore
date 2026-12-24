@@ -53,3 +53,5 @@ firmware/nitr0epub
 firmware/nitr0librospi
 firmware/tarjeta-de-prueba/
 firmware/nitr0botones
+.vercel
+.env*
