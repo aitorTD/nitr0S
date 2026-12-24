@@ -22,8 +22,7 @@ CIFRAS = sorted(ord(c) for c in " 0123456789:-—%°")
 # Las muy grandes llevan solo lo que dicen: los minutos del Pomodoro y el logotipo.
 MINUTOS, MARCA = sorted(map(ord, "0123456789+")), sorted(map(ord, "nitr0S"))
 # nombre, fichero, ejes, px, umbral, qué es. El umbral dice cómo se pasa a un bit: un número,
-# ese gris; 0, sin suavizar (las de píxel); -1, lo que digan las instrucciones de la
-# fuente, y -2, lo mismo a mitad de tamaño y cada punto doble, como en una pantalla de 1995.
+# ese gris; 0, sin suavizar (las de píxel), y -1, lo que digan las instrucciones de la fuente.
 LETRAS = [
     ("titular", "Literata.ttf", dict(opsz=24, wght=700), 27, 110, "los titulares de Noticias"),
     ("cabeza", "Literata.ttf", dict(opsz=36, wght=700), 32, 110, "el titular de la noticia abierta"),
@@ -38,10 +37,10 @@ LETRAS = [
     ("clasica", "Jersey10.ttf", None, 30, 0, "tema Clásico, los nombres"),
     ("clasica_dato", "Jersey15.ttf", None, 23, 0, "tema Clásico, los datos"),
     ("cupertino_reloj", "Inter.ttf", dict(opsz=32, wght=650), 76, 128, "tema Cupertino, la hora"),
-    ("ventanas", "LiberationSans-Regular.ttf", None, 22, -2, "tema Windows 95, los nombres y el texto"),
-    ("ventanas_titulo", "LiberationSans-Bold.ttf", None, 28, -2, "tema Windows 95, los títulos"),
+    ("ventanas", "LiberationSans-Regular.ttf", None, 22, 90, "tema Windows 95, los nombres y el texto"),
+    ("ventanas_titulo", "LiberationSans-Bold.ttf", None, 28, -1, "tema Windows 95, los títulos"),
     ("ventanas_dato", "LiberationSans-Bold.ttf", None, 16, -1, "tema Windows 95, los datos"),
-    ("ventanas_reloj", "LiberationSans-Bold.ttf", None, 72, -2, "tema Windows 95, la hora"),
+    ("ventanas_reloj", "LiberationSans-Bold.ttf", None, 72, 128, "tema Windows 95, la hora"),
     ("hoguera", "AoboshiOne-Regular.ttf", None, 22, 110, "tema Outer Wilds, los nombres"),
     ("hoguera_titulo", "AoboshiOne-Regular.ttf", None, 31, 115, "tema Outer Wilds, los títulos grandes"),
     ("hoguera_dato", "SpaceMono-Regular.ttf", None, 17, 85, "tema Outer Wilds, los datos"),
@@ -54,12 +53,12 @@ LETRAS = [
     ("papel_contador", "Literata.ttf", dict(opsz=72, wght=600), 140, 128, "tema Papel, los minutos"),
     ("clasica_contador", "Jersey10.ttf", None, 200, 0, "tema Clásico, los minutos"),
     ("cupertino_contador", "Inter.ttf", dict(opsz=32, wght=300), 140, 128, "tema Cupertino, los minutos"),
-    ("ventanas_contador", "LiberationSans-Bold.ttf", None, 144, -2, "tema Windows 95, los minutos"),
+    ("ventanas_contador", "LiberationSans-Bold.ttf", None, 144, 128, "tema Windows 95, los minutos"),
     ("hoguera_contador", "AoboshiOne-Regular.ttf", None, 140, 128, "tema Outer Wilds, los minutos"),
     ("limpia_marca", "Inter.ttf", dict(opsz=32, wght=600), 84, 128, "temas Limpio y Cupertino, el logotipo"),
     ("papel_marca", "Literata.ttf", dict(opsz=72, wght=600), 92, 128, "tema Papel, el logotipo"),
     ("clasica_marca", "Jersey10.ttf", None, 100, 0, "tema Clásico, el logotipo"),
-    ("ventanas_marca", "LiberationSans-Bold.ttf", None, 88, -2, "tema Windows 95, el logotipo"),
+    ("ventanas_marca", "LiberationSans-Bold.ttf", None, 88, 128, "tema Windows 95, el logotipo"),
     ("hoguera_marca", "AoboshiOne-Regular.ttf", None, 80, 128, "tema Outer Wilds, el logotipo"),
 ]
 
@@ -83,9 +82,6 @@ def glifo(cara, cp, umbral):
     while filas and not any(f[-1] for f in filas): filas = [f[:-1] for f in filas]
     if not filas: x0 = y0 = 0
     avance = round(g.advance.x / 64)
-    if umbral == -2:
-        filas = [[v for v in f for _ in (0, 1)] for f in filas for _ in (0, 1)]
-        return filas, 2 * x0, 2 * y0, 2 * avance
     return filas, x0, y0, avance
 
 def tachar(filas, u):
@@ -113,13 +109,13 @@ def main():
         f.save(tmp.name)
         mapa = f.getBestCmap()
         cara = ft2.Face(tmp.name)
-        cara.set_pixel_sizes(0, px // 2 if umbral == -2 else px)
+        cara.set_pixel_sizes(0, px)
         bits, gl = bytearray(), []
         for cp in (CIFRAS if nombre.endswith("_reloj") else MINUTOS if nombre.endswith("_contador") else
                    MARCA if nombre.endswith("_marca") else SIGNOS):
             if cp not in mapa: sys.exit(f"{fichero}: falta U+{cp:04X}")
             filas, ox, oy, avance = glifo(cara, cp, umbral)
-            if nombre.endswith("_marca") and cp == ord("0"): tachar(filas, {0: 10, -2: 2}.get(umbral, 1))
+            if nombre.endswith("_marca") and cp == ord("0"): tachar(filas, 1 if umbral else 10)
             w, h = (len(filas[0]) if filas else 0), len(filas)
             gl.append((cp, w, h, ox, oy, avance, len(bits)))
             for fl in filas:

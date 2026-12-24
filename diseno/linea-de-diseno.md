@@ -81,7 +81,7 @@ sola elección para los dos: ver «El tema en el panel web».
 | **Papel** | Un periódico: filetes dobles, y columnas con una raya fina en vez de cajas | Literata |
 | **Clásico** | Los ordenadores de 1984: esquinas redondeadas, ventanas con rayas en el título e iconos a píxel gordo. Sin trama de fondo, que dejaba fantasma | Jersey 10 y 15 |
 | **Cupertino** | El teléfono: listas en una caja redonda, iconos huecos y lleno el elegido, y las teclas en una cápsula negra | Inter |
-| **Windows 95** | El ordenador de 1995: ventanas con el bisel a líneas, escritorio de puntos ralos y barra de tareas | Liberation Sans, a puntos dobles |
+| **Windows 95** | El ordenador de 1995: ventanas con el bisel a líneas, escritorio de puntos ralos y barra de tareas | Liberation Sans |
 | **Outer Wilds** | Una carta estelar impresa: tinta negra sobre blanco, órbitas de puntos en vez de cajas | Aoboshi One y Space Mono |
 | **Inmersión** | Una columna de agua: arriba el cielo de fuera, debajo el mar. Las filas se separan con puntos que se abren al bajar | Inter y Geist |
 
