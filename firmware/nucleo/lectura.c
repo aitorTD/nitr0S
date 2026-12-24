@@ -391,3 +391,31 @@ int16_t n0_libro_pct(const n0_libro_t *b) {
     // Empezado es empezado, aunque sea la segunda página.
     return (int16_t)(p > 99 ? 99 : p < 1 ? 1 : p);
 }
+
+static uint32_t sin_tilde(uint32_t c) {
+    static const char DE[] = "aaaaaaaceeeeiiiidnooooo\0ouuuuy";  // desde la à
+    c = minuscula(c);
+    return c >= 0xE0 && c <= 0xFD && DE[c - 0xE0] ? (uint32_t)DE[c - 0xE0] : c;
+}
+
+// La letra o el número que sigue, o 0. Lo demás no cuenta: «¿Qué?» va con la Q.
+static uint32_t siguiente(const char **s) {
+    while (**s) {
+        uint32_t c = 0;
+        *s += n0_utf8(*s, &c);
+        if (es_letra(c) || (c >= '0' && c <= '9')) return sin_tilde(c);
+    }
+    return 0;
+}
+
+int n0_libro_orden(const n0_libro_t *a, const n0_libro_t *b) {
+    const int16_t pa = n0_libro_pct(a), pb = n0_libro_pct(b);
+    const bool ea = pa > 0 && pa < 100, eb = pb > 0 && pb < 100;
+    if (ea != eb) return ea ? -1 : 1;
+    const char *x = a->titulo, *y = b->titulo;
+    for (;;) {
+        const uint32_t cx = siguiente(&x), cy = siguiente(&y);
+        if (cx != cy) return cx < cy ? -1 : 1;
+        if (!cx) return strcmp(a->id, b->id);
+    }
+}

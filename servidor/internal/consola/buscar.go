@@ -116,14 +116,14 @@ func (c *Consola) buscarTodo(w http.ResponseWriter, r *http.Request) {
 		}
 		pon("Noticias", hs)
 	}
-	if ls, ajenos, err := c.libros.Lista(); err == nil {
+	if e, err := c.libros.Lista(); err == nil {
 		var hs []hallazgo
-		for _, l := range ls {
+		for _, l := range e.Libros {
 			if esta(l.Titulo, l.Autor) {
 				hs = append(hs, hallazgo{l.Titulo, l.Autor, "/libros"})
 			}
 		}
-		for _, l := range ajenos {
+		for _, l := range e.Ajenos {
 			if esta(l.Titulo, l.Autor) {
 				hs = append(hs, hallazgo{l.Titulo, l.Autor, "/libros"})
 			}

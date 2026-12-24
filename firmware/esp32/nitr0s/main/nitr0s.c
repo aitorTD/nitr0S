@@ -2659,6 +2659,8 @@ void app_main(void) {
             } else if (libroteca_tapa_pendiente()) {
                 vTaskDelay(pdMS_TO_TICKS(10));
                 continue;  // sin dejar que se duerma entre medias
+            } else if (libroteca_adelantar()) {
+                continue;
             }
         }
 

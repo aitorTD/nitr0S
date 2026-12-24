@@ -1,21 +1,21 @@
 {{template "cabeza" .}}
-<div class="titulo"><div><h1>Libros</h1><p>{{if not .Total}}Sube los tuyos y léelos en la app Libros del aparato.{{else}}{{cuenta .Total "libro" "libros"}}{{if .Faltan}}, {{if eq .Faltan .Total}}por descargar en el aparato{{else}}{{.Faltan}} por descargar{{end}}{{else}} en el aparato{{end}}.{{end}}</p></div></div>
+<div class="titulo"><div><h1>Libros</h1><p>{{if not .Total}}Sube los tuyos y léelos en la app Libros del aparato.{{else}}{{cuenta .Total "libro" "libros"}}{{if .Faltan}}, {{if eq .Faltan .Total}}por descargar en la SD{{else}}{{.Faltan}} por descargar{{end}}{{else}} en la SD{{end}}{{with .E.SeBorran}}; {{if eq . 1}}1 quitado se borra{{else}}{{.}} quitados se borran{{end}} al sincronizar{{end}}.{{end}}</p></div></div>
 <div class="dos">
 <div class="marco">
   {{if .Total}}
-  <ul class="filas">{{range .Libros}}
+  <ul class="filas">{{range .E.Libros}}
     <li><div class="fila fija"><span class="cuerpo">
       <span class="nombre">{{.Titulo}}</span>
-      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{peso .Tamano}} · {{if .EnSitio}}En el aparato{{else}}<b>Se descarga al sincronizar</b>{{end}}</span>
-      {{if .Contado}}<span class="barra-nota"><i style="width:{{.Leido}}%"></i></span>{{end}}</span>
-      {{if .Contado}}<b class="nota-de" title="Leído">{{.Leido}}%</b>{{end}}
-      <form method="post" action="/libros/quitar" onsubmit="return confirm('¿Quitar este libro? Al sincronizar se borra también del aparato.')">
+      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{peso .Tamano}} · {{if .EnSitio}}En la SD{{else}}<b>Se descarga al sincronizar</b>{{end}}</span>
+      {{if .EnSitio}}<span class="barra-nota"><i style="width:{{.Leido}}%"></i></span>{{end}}</span>
+      {{if .EnSitio}}<b class="nota-de" title="Leído">{{.Leido}}%</b>{{end}}
+      <form method="post" action="/libros/quitar" onsubmit="return confirm('¿Quitar este libro? Al sincronizar se borra también de la SD.')">
         <input type="hidden" name="hash" value="{{.Hash}}">
         <button type="submit" aria-label="Quitar {{.Titulo}}">Quitar</button>
-      </form></div></li>{{end}}{{range .Ajenos}}
+      </form></div></li>{{end}}{{range .E.Ajenos}}
     <li><div class="fila fija"><span class="cuerpo">
       <span class="nombre">{{.Titulo}}</span>
-      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{if .SeBorra}}<b>Se borra al sincronizar</b>{{else}}En la SD{{end}}</span>
+      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}En la SD</span>
       <span class="barra-nota"><i style="width:{{.Leido}}%"></i></span></span>
       <b class="nota-de" title="Leído">{{.Leido}}%</b></div></li>{{end}}
   </ul>
@@ -28,7 +28,7 @@
     <div class="campo"><label for="libro">Archivos .epub o .txt</label>
       <input id="libro" name="libro" type="file" accept=".epub,.txt,application/epub+zip,text/plain" multiple required></div>
     <button class="fuerte" type="submit">Subir</button>
-    <p class="nota" style="margin-top:12px">Hasta {{.MaxMB}} MB cada uno y {{.Max}} en total. Los libros con protección anticopia no se pueden abrir.</p>
+    <p class="nota" style="margin-top:12px">Se guardan en la tarjeta SD del aparato. Caben {{.Max}}, de hasta {{.MaxMB}} MB cada uno, y puedes elegir varios a la vez. Los libros con protección anticopia no se pueden abrir.</p>
   </form>
 </section>
 </div>

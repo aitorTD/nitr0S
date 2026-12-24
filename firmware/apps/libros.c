@@ -30,7 +30,6 @@
 #include "../nucleo/vista.h"
 #include "registro.h"
 
-#define LIBROS_MAX 32
 // Cuánto texto se tiene en memoria de una vez. Con la letra pequeña una página
 // llena no llega a 1,5 KB, así que en 3 KB cabe una y el principio de la
 // siguiente, que es lo que hace falta para no cortar una palabra por la mitad.
@@ -44,7 +43,9 @@
 #define ATRAS_MAX 20
 
 typedef struct {
-    n0_libro_t libros[LIBROS_MAX];
+    // Pueden ser cientos: aquí solo están los de la página que se ve y el que se lee.
+    n0_libro_t vistos[N0_LIBROS_POR_PAGINA];
+    n0_libro_t b;     // el abierto
     int n;
     int16_t sel;
     int16_t pagina;   // de la estantería
@@ -52,8 +53,8 @@ typedef struct {
     bool leyendo;
     bool menu;        // el menú del lector, encima de la página
     int letra;        // tamaño, 0..N0_LETRAS-1
-    int abierto;      // índice en `libros`
-    // Se ha pedido convertir el libro `abierto` y todavía no está. No es un
+    int abierto;      // qué número tiene `b`
+    // Se ha pedido convertir el libro `b` y todavía no está. No es un
     // error: es el rato que tarda un .epub en volverse texto la primera vez.
     bool preparando;
 
@@ -68,12 +69,10 @@ typedef struct {
     uint32_t comienzos[ATRAS_MAX];
     int n_comienzos;
 
-    // Las portadas de los libros que se están viendo. Es lo más caro de la
-    // app con diferencia, y por eso son solo las de una página de estantería:
-    // cargarlas todas costaría 90 KB para enseñar tres.
+    // Las portadas son lo más caro de la app con diferencia.
     uint8_t portadas[N0_LIBROS_POR_PAGINA][N0_PORTADA_BYTES];
     bool portada_hay[N0_LIBROS_POR_PAGINA];
-    int16_t portadas_de_pagina;  // de qué página son las que hay cargadas
+    int16_t cargada;  // de qué página son `vistos` y las portadas, o -1
 
     // El lienzo entero, que lo pone el lanzador: una página de libro va a pantalla
     // completa. La app no lo deduce, no sabe de qué tamaño es la pantalla.
@@ -85,35 +84,30 @@ static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 static n0_err_t releer(n0_ctx_t *c) {
     estado_t *e = est(c);
     e->n = 0;
-    e->portadas_de_pagina = -1;
+    e->cargada = -1;
     if (!c->sv->libros_n || !c->sv->libros_info) return N0_OK;
-    int n = 0;
-    n0_err_t r = c->sv->libros_n(c, &n);
-    if (r != N0_OK) return r;
-    if (n > LIBROS_MAX) n = LIBROS_MAX;
-    for (int i = 0; i < n; i++) {
-        if (c->sv->libros_info(c, i, &e->libros[e->n]) == N0_OK) e->n++;
-    }
+    n0_err_t r = c->sv->libros_n(c, &e->n);
+    if (r != N0_OK || e->n < 0) e->n = 0;
+    if (e->n > INT16_MAX) e->n = INT16_MAX;
     if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
-    return N0_OK;
+    if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
+    return r;
 }
 
-// Carga las portadas de la página de estantería que se está viendo.
-static void portadas_de(n0_ctx_t *c, estado_t *e) {
-    if (e->portadas_de_pagina == e->pagina) return;
-    e->portadas_de_pagina = e->pagina;
-    int16_t fpp = e->fpp > 0 ? e->fpp : N0_LIBROS_POR_PAGINA;
-    if (fpp > N0_LIBROS_POR_PAGINA) fpp = N0_LIBROS_POR_PAGINA;
-    for (int k = 0; k < N0_LIBROS_POR_PAGINA; k++) e->portada_hay[k] = false;
-    if (!c->sv->libros_portada) return;
-    for (int16_t k = 0; k < fpp; k++) {
-        int i = e->pagina * fpp + k;
+// Trae los libros de la página de estantería que se está viendo, con sus portadas.
+static void cargar_pagina(n0_ctx_t *c, estado_t *e) {
+    if (e->cargada == e->pagina) return;
+    e->cargada = e->pagina;
+    for (int k = 0; k < e->fpp; k++) {
+        const int i = e->pagina * e->fpp + k;
+        e->portada_hay[k] = false;
         if (i >= e->n) break;
-        if (!e->libros[i].portada) continue;
+        n0_libro_t *b = &e->vistos[k];
+        if (c->sv->libros_info(c, i, b) != N0_OK) memset(b, 0, sizeof(*b));
         // Si todavía no está sacada, la plataforma la apunta y avisa cuando la
         // tenga. Mientras tanto se pinta la tapa con el título.
-        e->portada_hay[k] = c->sv->libros_portada(c, e->libros[i].id, e->portadas[k],
-                                                  N0_PORTADA_ANCHO, N0_PORTADA_ALTO) == N0_OK;
+        if (b->portada && c->sv->libros_portada)
+            e->portada_hay[k] = c->sv->libros_portada(c, b->id, e->portadas[k], N0_PORTADA_ANCHO, N0_PORTADA_ALTO) == N0_OK;
     }
 }
 
@@ -122,7 +116,7 @@ static n0_err_t traer(n0_ctx_t *c, uint32_t desde) {
     estado_t *e = est(c);
     if (!c->sv->libros_texto) return N0_ERR_SIN_CAP;
     uint32_t puestos = 0;
-    n0_err_t r = c->sv->libros_texto(c, e->libros[e->abierto].id, desde, e->texto, TROZO,
+    n0_err_t r = c->sv->libros_texto(c, e->b.id, desde, e->texto, TROZO,
                                      &puestos);
     if (r != N0_OK) return r;
     e->texto[puestos] = 0;
@@ -138,7 +132,7 @@ static uint32_t medir(const estado_t *e, uint32_t off) {
 static uint32_t desplazamiento(const estado_t *e) {
     // Si la marca se salió del trozo que hay en memoria se enseña el trozo entero:
     // no debería darse, y enseñar algo es mejor que una pantalla en blanco.
-    uint32_t p = e->libros[e->abierto].leido;
+    uint32_t p = e->b.leido;
     return p >= e->texto_desde && p < e->texto_desde + e->texto_n ? p - e->texto_desde : 0;
 }
 
@@ -150,10 +144,10 @@ static void dejar_listo(n0_ctx_t *c) {
     estado_t *e = est(c);
     if (!e || e->preparando) return;
     if (!e->leyendo) {
-        portadas_de(c, e);
+        cargar_pagina(c, e);
         return;
     }
-    const n0_libro_t *b = &e->libros[e->abierto];
+    const n0_libro_t *b = &e->b;
     if (e->medida_de == b->leido + 1 && e->medida_letra == e->letra) return;
     uint32_t off = desplazamiento(e);
     // Se mide con la misma función que luego la pinta, así que el pase de página
@@ -167,14 +161,14 @@ static void dejar_listo(n0_ctx_t *c) {
 static void marcar(n0_ctx_t *c) {
     estado_t *e = est(c);
     if (c->sv->libros_marcar)
-        c->sv->libros_marcar(c, e->libros[e->abierto].id, e->libros[e->abierto].leido);
+        c->sv->libros_marcar(c, e->b.id, e->b.leido);
 }
 
 // ¿Hay bastante texto por delante de `donde` para una página entera?
 static bool alcanza(const estado_t *e, uint32_t donde) {
     if (donde < e->texto_desde || donde >= e->texto_desde + e->texto_n) return false;
     return e->texto_desde + e->texto_n - donde >= TROZO / 2 ||
-           e->texto_desde + e->texto_n >= e->libros[e->abierto].bytes;
+           e->texto_desde + e->texto_n >= e->b.bytes;
 }
 
 // LA PÁGINA ANTERIOR SIN HABER PASADO POR ELLA: al reabrir un libro a medias, o
@@ -184,7 +178,7 @@ static bool alcanza(const estado_t *e, uint32_t donde) {
 // anterior. Puede repetir algún renglón de esta; saltárselo, nunca.
 static n0_err_t pagina_anterior(n0_ctx_t *c, uint32_t *destino) {
     estado_t *e = est(c);
-    const uint32_t meta = e->libros[e->abierto].leido;
+    const uint32_t meta = e->b.leido;
     const uint32_t desde = meta > HACIA_ATRAS ? meta - HACIA_ATRAS : 0;
     n0_err_t r = traer(c, desde);
     if (r != N0_OK) return r;
@@ -220,28 +214,27 @@ static n0_err_t pagina_anterior(n0_ctx_t *c, uint32_t *destino) {
 // terminado, mientras que `traer` pregunta por el fichero de verdad.
 static n0_err_t abrir_libro(n0_ctx_t *c, int i) {
     estado_t *e = est(c);
+    // Al reintentarlo ya convertido se pide otra vez la ficha: ahora se sabe cuánto mide.
+    n0_err_t r = c->sv->libros_info(c, i, &e->b);
+    if (r != N0_OK) return r;
     e->abierto = i;
     e->n_comienzos = 0;
     e->medida_de = 0;
     e->menu = false;
-    n0_err_t r = traer(c, e->libros[i].leido);
+    r = traer(c, e->b.leido);
     if (r == N0_ERR_ESTADO && c->sv->libros_preparar) {
         e->preparando = true;
         e->leyendo = false;
-        return c->sv->libros_preparar(c, e->libros[i].id);
+        return c->sv->libros_preparar(c, e->b.id);
     }
     e->preparando = false;
     e->leyendo = (r == N0_OK);
-    // La ficha es una copia del arranque, y convertir el libro la ha cambiado:
-    // ahora se sabe cuánto mide. Con la vieja, de cero bytes, la primera página
-    // parecía la última y no se podía pasar.
-    if (r == N0_OK && c->sv->libros_info) {
-        n0_libro_t b;
-        if (c->sv->libros_info(c, i, &b) == N0_OK && strcmp(b.id, e->libros[i].id) == 0) {
-            bool movida = b.leido != e->libros[i].leido;
-            e->libros[i] = b;
-            if (movida) return traer(c, b.leido);
-        }
+    // Al abrirlo, la plataforma puede haber visto que no es como creía.
+    n0_libro_t b;
+    if (r == N0_OK && c->sv->libros_info(c, i, &b) == N0_OK && strcmp(b.id, e->b.id) == 0) {
+        const bool movida = b.leido != e->b.leido;
+        e->b = b;
+        if (movida) return traer(c, b.leido);
     }
     return r;
 }
@@ -252,7 +245,7 @@ static void cerrar_libro(n0_ctx_t *c) {
     e->leyendo = false;
     e->menu = false;
     e->preparando = false;
-    e->portadas_de_pagina = -1;  // el porcentaje cambió: hay que repintar
+    e->cargada = -1;  // el porcentaje cambió: hay que repintar
 }
 
 static void apuntar_comienzo(estado_t *e, uint32_t donde) {
@@ -277,7 +270,7 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     if (c->sv->libros_letra && c->sv->libros_letra(c, &e->letra, false) != N0_OK)
         e->letra = N0_LETRA_DEFECTO;
     if (e->letra < 0 || e->letra >= N0_LETRAS) e->letra = N0_LETRA_DEFECTO;
-    e->portadas_de_pagina = -1;
+    e->cargada = -1;
     n0_err_t r = releer(c);
     if (r == N0_OK) dejar_listo(c);
     return r;
@@ -327,7 +320,7 @@ static n0_err_t atender(n0_ctx_t *c, const n0_evento_t *ev) {
     }
 
     if (e->leyendo) {
-        n0_libro_t *b = &e->libros[e->abierto];
+        n0_libro_t *b = &e->b;
         switch (ev->accion) {
             // PASAR PÁGINA. Adelante se avanza hasta donde acabó la página
             // pintada; atrás se vuelve al comienzo apuntado, o se calcula.
@@ -388,7 +381,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     // texto, y existe para que ese rato no parezca que el aparato se ha
     // colgado: dice qué está pasando, cuánto dura y que es solo la primera vez.
     if (e->preparando) {
-        n0_libro_t *b = &e->libros[e->abierto];
+        n0_libro_t *b = &e->b;
         int16_t p = n0_pantalla(v, b->titulo);
         n0_vacio(v, p, "Preparando el libro…",
                  "Solo la primera vez.");
@@ -398,7 +391,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
 
     if (e->leyendo) {
-        n0_libro_t *b = &e->libros[e->abierto];
+        n0_libro_t *b = &e->b;
         int16_t p = n0_pantalla(v, b->titulo);
         dejar_listo(c);
         const uint32_t off = desplazamiento(e);
@@ -451,12 +444,12 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
     dejar_listo(c);
     int16_t paginas = (int16_t)((e->n + e->fpp - 1) / e->fpp);
-    int16_t l = n0_lista(v, p, e->sel, e->pagina, paginas, N0_LISTA_ABRE);
+    const int primero = e->pagina * e->fpp;
+    int16_t l = n0_lista(v, p, (int16_t)(e->sel - primero), e->pagina, paginas, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "Biblioteca");
-    for (int i = 0; i < e->n; i++) {
-        int k = i - e->pagina * e->fpp;
-        const uint8_t *port = (k >= 0 && k < N0_LIBROS_POR_PAGINA && e->portada_hay[k]) ? e->portadas[k] : NULL;
-        n0_libro(v, l, e->libros[i].titulo, e->libros[i].autor, n0_libro_pct(&e->libros[i]), port);
+    for (int k = 0; k < e->fpp && primero + k < e->n; k++) {
+        const n0_libro_t *b = &e->vistos[k];
+        n0_libro(v, l, b->titulo, b->autor, n0_libro_pct(b), e->portada_hay[k] ? e->portadas[k] : NULL);
     }
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
@@ -485,7 +478,7 @@ void n0_libros_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int
     if (fpp == e->fpp) return;
     e->fpp = fpp;
     e->pagina = (int16_t)(e->sel / fpp);
-    e->portadas_de_pagina = -1;
+    e->cargada = -1;
 }
 
 // ATRÁS, LEYENDO, VUELVE A LA ESTANTERÍA y no a la pantalla de inicio. Mantenerlo
@@ -507,12 +500,16 @@ static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
     estado_t *e = est(c);
     if (e->leyendo || e->preparando) return N0_OK;
     // El cursor, en el que estaba: pueden haber llegado otros por delante.
-    n0_libro_t era = {.id = ""};
-    if (e->n > 0) era = e->libros[e->sel];
+    const int k = e->sel - e->pagina * e->fpp;
+    n0_libro_t era = {.id = ""}, b;
+    if (e->n > 0 && e->cargada == e->pagina && k >= 0 && k < e->fpp) era = e->vistos[k];
     n0_err_t r = releer(c);
-    for (int i = 0; i < e->n; i++)
-        if (strcmp(e->libros[i].id, era.id) == 0) e->sel = (int16_t)i;
-    if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
+    for (int i = 0; era.id[0] && i < e->n; i++)
+        if (c->sv->libros_info(c, i, &b) == N0_OK && strcmp(b.id, era.id) == 0) {
+            e->sel = (int16_t)i;
+            e->pagina = (int16_t)(i / e->fpp);
+            break;
+        }
     if (r == N0_OK) dejar_listo(c);
     return r;
 }
@@ -521,9 +518,9 @@ static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_LECTURA,
     .subtitulo = "Los libros de tu tarjeta",
     .texto = "Lee los EPUB y TXT que subas al panel web o que tengas en la tarjeta SD, con sus portadas "
-             "y cuatro tamaños de letra. Se abre por donde lo dejaste.",
-    .novedades = "Sube libros desde el panel web: llegan al sincronizar.",
-    .version = "0.9.23",
+             "y cuatro tamaños de letra. Se abre por donde lo dejaste, y los empezados salen los primeros.",
+    .novedades = "Caben cientos de libros en la tarjeta SD, ordenados por título.",
+    .version = "0.9.25",
     .datos = "Tarjeta SD",
 };
 

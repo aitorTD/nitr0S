@@ -1235,8 +1235,8 @@ static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
     if (fpp > N0_LIBROS_POR_PAGINA) fpp = N0_LIBROS_POR_PAGINA;
     int16_t y = y0, idx = 0, pintadas = 0;
 
+    // Solo se cuelgan los de esta página: pueden ser cientos.
     for (int16_t i = ln->hijo; i >= 0; i = v->nodos[i].hermano, idx++) {
-        if (ln->pagina > 0 && idx < ln->pagina * fpp) continue;
         if (pintadas >= fpp || y + N0_LIBRO_ALTO > y0 + alto) break;
         const n0_nodo_t *b = &v->nodos[i];
         n0_rect_t caja = {m->margen_x, y, (int16_t)(ancho - SOMBRA),

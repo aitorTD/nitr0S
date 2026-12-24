@@ -53,12 +53,11 @@
 // Los libros que se suben al panel: una entidad con la lista, que la escribe el servidor, y
 // los que hay en la tarjeta, que los dice el aparato. Ver servidor/internal/libros.
 #define TIPO_LIBROS 90
-#define CAMPO_LISTA 1
-#define CAMPO_TIENE 2
+#define CAMPO_CATALOGO 3  // el 1 y el 2 fueron la lista entera y los que había: no se reutilizan
 // Todos los que hay en la tarjeta, sean de quien sean, y por dónde va cada uno. Una entidad
 // que solo escribe el aparato.
 #define TIPO_ESTANTE 91
-#define CAMPO_ESTANTE 1
+#define CAMPO_ESTANTE 1  // y los siguientes, uno por página
 // Los ajustes que se cambian también desde el panel. Ver servidor/internal/ajustes.
 #define TIPO_AJUSTE 30
 #define CAMPO_VALOR 1
@@ -396,57 +395,36 @@ static void copiar_texto(char *dst, size_t cap, const uint8_t *t, uint16_t n) {
     dst[m] = 0;
 }
 
-static const n0_ent_t *los_libros(const uint8_t **v, uint16_t *n) {
+bool n0_almacen_libros_pi(char hash[65]) {
     for (int i = 0; g_al && i < g_al->fus.n; i++) {
         const n0_ent_t *e = &g_al->fus.ents[i];
         if (e->tipo != TIPO_LIBROS || !n0_ent_viva(&g_al->fus, e)) continue;
-        *v = n0_ent_valor(&g_al->fus, e, CAMPO_LISTA, n);
-        return *v && *n && (*v)[0] == 1 ? e : NULL;
+        uint16_t n = 0;
+        const uint8_t *v = n0_ent_valor(&g_al->fus, e, CAMPO_CATALOGO, &n);
+        if (!v || n != 32) return false;
+        for (int k = 0; k < 32; k++) snprintf(hash + 2 * k, 3, "%02x", v[k]);
+        return true;
     }
-    return NULL;
-}
-
-bool n0_almacen_libros_pi_hay(void) {
-    const uint8_t *v = NULL;
-    uint16_t n = 0;
-    return los_libros(&v, &n) != NULL;
+    return false;
 }
 
 // Por libro: 1 si es EPUB o 2 si es texto, el tamaño en cuatro bytes, el hash en 32, y el
 // título y el autor con su largo delante. Lo escribe servidor/internal/libros.
-bool n0_almacen_libro_pi(int i, n0_libro_pi_t *out) {
-    const uint8_t *v = NULL;
-    uint16_t total = 0;
-    if (i < 0 || i >= N0_LIBROS_PI_MAX || !los_libros(&v, &total)) return false;
-    const uint8_t *fin = v + total;
-    v++;
-    for (;; i--) {
-        if (fin - v < 39) return false;
-        const uint8_t *t = v + 37, *a = t + 1 + t[0];
-        if (a >= fin || fin - a < 1 + a[0]) return false;
-        if (i > 0) {
-            v = a + 1 + a[0];
-            continue;
-        }
-        out->epub = v[0] == 1;
-        out->tamano = (uint32_t)v[1] << 24 | (uint32_t)v[2] << 16 | (uint32_t)v[3] << 8 | v[4];
-        for (int k = 0; k < 32; k++) snprintf(out->hash + 2 * k, 3, "%02x", v[5 + k]);
-        memcpy(out->corto, v + 5, sizeof(out->corto));
-        copiar_texto(out->titulo, sizeof(out->titulo), t + 1, t[0]);
-        copiar_texto(out->autor, sizeof(out->autor), a + 1, a[0]);
-        return true;
-    }
-}
-
-bool n0_almacen_libros_pi_tengo(const uint8_t *cortos, int n) {
-    const uint8_t *v = NULL;
-    uint16_t k = 0;
-    const n0_ent_t *e = los_libros(&v, &k);
-    if (!e || n < 0 || n > N0_LIBROS_PI_MAX) return false;
-    k = 0;
-    v = n0_ent_valor(&g_al->fus, e, CAMPO_TIENE, &k);
-    if (k == n * 8 && (n == 0 || (v && memcmp(v, cortos, k) == 0))) return false;
-    return n0_almacen_fijar(g_al, e->id, TIPO_LIBROS, CAMPO_TIENE, cortos, (uint16_t)(n * 8)) == N0_OK;
+bool n0_libro_pi_leer(const uint8_t *v, size_t n, size_t *va, n0_libro_pi_t *out) {
+    if (n == 0 || v[0] != 1) return false;
+    if (*va == 0) *va = 1;
+    if (*va > n || n - *va < 39) return false;
+    const uint8_t *b = v + *va, *fin = v + n, *t = b + 37;
+    if (fin - t < 2 + t[0]) return false;
+    const uint8_t *a = t + 1 + t[0];
+    if (fin - a < 1 + a[0]) return false;
+    out->epub = b[0] == 1;
+    out->tamano = (uint32_t)b[1] << 24 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 8 | b[4];
+    for (int k = 0; k < 32; k++) snprintf(out->hash + 2 * k, 3, "%02x", b[5 + k]);
+    copiar_texto(out->titulo, sizeof(out->titulo), t + 1, t[0]);
+    copiar_texto(out->autor, sizeof(out->autor), a + 1, a[0]);
+    *va = (size_t)(a + 1 + a[0] - v);
+    return true;
 }
 
 // ¿Va `a` antes que `b`? Tres montones —por venir, vencidos, sin hora— y
@@ -815,7 +793,9 @@ size_t n0_estante_libro(uint8_t v[N0_ESTANTE_LIBRO], const n0_libro_t *b, const 
     v[n++] = (uint8_t)n0_libro_pct(b);
     memcpy(v + n, hash, 4);
     n += 4;
-    const char *const t[] = {b->titulo, b->autor};
+    // De los de la Pi, el panel ya sabe cómo se llaman.
+    const bool suyo = hash[0] || hash[1] || hash[2] || hash[3];
+    const char *const t[] = {suyo ? "" : b->titulo, suyo ? "" : b->autor};
     for (int i = 0; i < 2; i++) {
         const size_t k = strlen(t[i]);
         v[n++] = (uint8_t)k;
@@ -825,14 +805,15 @@ size_t n0_estante_libro(uint8_t v[N0_ESTANTE_LIBRO], const n0_libro_t *b, const 
     return n;
 }
 
-bool n0_almacen_estante(const uint8_t *v, size_t n) {
-    if (!g_al || n == 0 || n > N0_MAX_VALOR) return false;
+bool n0_almacen_estante(int pagina, const uint8_t *v, size_t n) {
+    if (!g_al || pagina < 0 || pagina >= N0_ESTANTE_PAGINAS || n == 0 || n > N0_MAX_VALOR) return false;
     const n0_entidad_t id = {N0_CREADOR_AJUSTES, N0_ESTANTE};
     const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, id);
+    const uint16_t campo = (uint16_t)(CAMPO_ESTANTE + pagina);
     uint16_t k = 0;
-    const uint8_t *hay = e ? n0_ent_valor(&g_al->fus, e, CAMPO_ESTANTE, &k) : NULL;
+    const uint8_t *hay = e ? n0_ent_valor(&g_al->fus, e, campo, &k) : NULL;
     if (hay ? k == n && memcmp(hay, v, n) == 0 : n == 1) return false;  // sin nada que decir, ni se crea
-    return fijar_sabida(id, TIPO_ESTANTE, CAMPO_ESTANTE, v, (uint16_t)n) == N0_OK;
+    return fijar_sabida(id, TIPO_ESTANTE, campo, v, (uint16_t)n) == N0_OK;
 }
 
 // --- La tabla de servicios ---------------------------------------------------

@@ -95,7 +95,7 @@ func TestLibrosSalenLosDeLaTarjeta(t *testing.T) {
 	}
 	f.tarjeta(regexp.MustCompile(`name="hash" value="([0-9a-f]{64})">\s*<button type="submit" aria-label="Quitar a"`).FindStringSubmatch(html)[1])
 	_, html = f.get("/libros")
-	for _, q := range []string{"4 libros", "43%", "100%", "Secretos y &lt;mentiras&gt;", "Nativel Preciado · En la SD", "width:43%"} {
+	for _, q := range []string{"4 libros", "43%", "100%", "Secretos y &lt;mentiras&gt;", "Nativel Preciado · En la SD", "1 por descargar", "width:43%"} {
 		if !strings.Contains(html, q) {
 			t.Errorf("no dice %q", q)
 		}

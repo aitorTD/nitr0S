@@ -46,6 +46,35 @@ func nuevo(t *testing.T) (*Servicio, *store.DB) {
 	return Nuevo(db, merge.MapSchema{Tipo: merge.OwnerShared, TipoEstante: merge.OwnerDevice}, 1, nil), db
 }
 
+// dice es lo que cuenta el aparato de su tarjeta, en una de sus páginas.
+func dice(t *testing.T, db *store.DB, pagina uint16, version uint64, libros ...[]byte) {
+	t.Helper()
+	id := opfmt.EntityID{CreatorID: 0x03000000, CreatorSeq: 1000}
+	if _, err := db.PutOps([]opfmt.Op{{Schema: opfmt.SchemaVersion, Kind: opfmt.OpSetField, AuthorID: 7, AuthorKind: opfmt.AuthorDevice,
+		Lamport: version*10 + uint64(pagina), EntityType: TipoEstante, Entity: id, FieldID: CampoEstante + pagina, FieldVersion: version, Value: append([]byte{1}, bytes.Join(libros, nil)...)}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func contado(pct byte, hash, titulo, autor string) []byte {
+	h := make([]byte, 4)
+	if hash != "" {
+		h, _ = hex.DecodeString(hash[:8])
+	}
+	b := append([]byte{pct}, h...)
+	b = append(append(b, byte(len(titulo))), titulo...)
+	return append(append(b, byte(len(autor))), autor...)
+}
+
+func (s *Servicio) lista(t *testing.T) Estanteria {
+	t.Helper()
+	e, err := s.Lista()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
 func TestLibrosIdaYVuelta(t *testing.T) {
 	s, db := nuevo(t)
 	moby, err := s.Anadir("lo que sea.epub", epub(t, " Moby\n Dick ", "Herman Melville"))
@@ -59,19 +88,14 @@ func TestLibrosIdaYVuelta(t *testing.T) {
 	if _, err := s.Anadir("otro.epub", epub(t, " Moby\n Dick ", "Herman Melville")); err != Error("ya estaba") {
 		t.Fatalf("repetido: %v", err)
 	}
-	ls, _, _ := s.Lista()
+	ls := s.lista(t).Libros
 	if len(ls) != 2 || ls[0] != nota || ls[1] != moby {
 		t.Fatalf("lista: %+v", ls)
 	}
 
 	// El aparato dice cuáles tiene.
-	h, _ := hex.DecodeString(moby.Hash)
-	id, _, _, _ := s.leer()
-	if _, err := db.PutOps([]opfmt.Op{{Schema: opfmt.SchemaVersion, Kind: opfmt.OpSetField, AuthorID: 7, AuthorKind: opfmt.AuthorDevice,
-		Lamport: 99, EntityType: Tipo, Entity: id, FieldID: CampoTiene, FieldVersion: 1, Value: h[:8]}}); err != nil {
-		t.Fatal(err)
-	}
-	if ls, _, _ = s.Lista(); ls[0].EnSitio || !ls[1].EnSitio {
+	dice(t, db, 0, 1, contado(0, moby.Hash, "", ""))
+	if ls = s.lista(t).Libros; ls[0].EnSitio || !ls[1].EnSitio {
 		t.Fatalf("en su sitio: %+v", ls)
 	}
 
@@ -81,7 +105,7 @@ func TestLibrosIdaYVuelta(t *testing.T) {
 	if _, _, hay := db.Bajar(moby.Hash); hay {
 		t.Fatal("los bytes se quedan")
 	}
-	if ls, _, _ = s.Lista(); len(ls) != 1 || ls[0].Hash != nota.Hash {
+	if ls = s.lista(t).Libros; len(ls) != 1 || ls[0].Hash != nota.Hash {
 		t.Fatalf("queda %+v", ls)
 	}
 	if _, ok, _ := s.Quitar(moby.Hash); ok {
@@ -108,9 +132,10 @@ func TestLibrosQueNoValen(t *testing.T) {
 	}
 }
 
-// El valor más largo posible cabe en una operación, y se corta entre caracteres.
+// Caben todos, con los títulos cortados entre caracteres, en lo que el aparato lee de una vez;
+// y por el registro no pasa más que el hash.
 func TestLibrosCabenTodos(t *testing.T) {
-	s, _ := nuevo(t)
+	s, db := nuevo(t)
 	for i := 0; i < Max; i++ {
 		l, err := s.Anadir("x.epub", epub(t, strings.Repeat("ñ", 40+i), strings.Repeat("é", 60)))
 		if err != nil || len(l.Titulo) != 62 || len(l.Autor) != 46 {
@@ -120,9 +145,45 @@ func TestLibrosCabenTodos(t *testing.T) {
 	if _, err := s.Anadir("x.txt", []byte("uno más")); err == nil {
 		t.Fatal("cabe uno de más")
 	}
-	ls, _, err := s.Lista()
-	if n := len(aBytes(ls)); err != nil || len(ls) != Max || n > opfmt.MaxValueLen {
-		t.Fatalf("%d libros, %d bytes, %v", len(ls), n, err)
+	ls := s.lista(t).Libros
+	if n := len(aBytes(ls)); len(ls) != Max || n > 64<<10 {
+		t.Fatalf("%d libros, %d bytes", len(ls), n)
+	}
+	ops, _ := db.Ops()
+	for _, o := range ops {
+		if len(o.Value) > 32 {
+			t.Fatalf("una operación de %d bytes", len(o.Value))
+		}
+	}
+}
+
+// La lista que dejó la 0.9.24, entera en el registro, se pasa a su sitio una sola vez.
+func TestLibrosDeAntes(t *testing.T) {
+	s, db := nuevo(t)
+	if err := s.Mudar(); err != nil {
+		t.Fatal(err)
+	}
+	if ops, _ := db.Ops(); len(ops) != 0 {
+		t.Fatal("sin nada que mudar escribe algo")
+	}
+	viejo := Libro{Hash: strings.Repeat("a1", 32), Titulo: "Añil", Tamano: 3}
+	id := opfmt.EntityID{CreatorID: 1, CreatorSeq: 5}
+	uno, _ := db.NextLamport(1)
+	dos, _ := db.NextLamport(1)
+	op := opfmt.Op{Schema: opfmt.SchemaVersion, Kind: opfmt.OpCreate, AuthorID: 1, AuthorKind: opfmt.AuthorConsole, Lamport: uno, EntityType: Tipo, Entity: id}
+	pon := op
+	pon.Kind, pon.Lamport, pon.FieldID, pon.FieldVersion, pon.Value = opfmt.OpSetField, dos, campoLista, 1, aBytes([]Libro{viejo})
+	if _, err := db.PutOps([]opfmt.Op{op, pon}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := s.Mudar(); err != nil {
+			t.Fatal(err)
+		}
+		ops, _ := db.Ops()
+		if ls := s.lista(t).Libros; len(ls) != 1 || ls[0] != viejo || len(ops) != 3 || ops[2].FieldID != CampoCatalogo {
+			t.Fatalf("%d operaciones, %+v", len(ops), ls)
+		}
 	}
 }
 
@@ -144,39 +205,26 @@ func TestLosQueYaEstabanEnLaTarjeta(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, _ := hex.DecodeString(moby.Hash)
-	uno := func(pct byte, hash []byte, titulo, autor string) []byte {
-		b := append([]byte{pct}, hash...)
-		b = append(append(b, byte(len(titulo))), titulo...)
-		return append(append(b, byte(len(autor))), autor...)
+	dice(t, db, 0, 1, contado(43, moby.Hash, "", ""), contado(100, "", "Secretos y mentiras", ""), contado(5, "01020304", "Quitado", ""))
+	dice(t, db, 3, 1, contado(0, "", "Cortado \xc3", "Quien sea"))
+	e := s.lista(t)
+	if len(e.Libros) != 1 || !e.Libros[0].EnSitio || e.Libros[0].Leido != 43 || e.SeBorran != 1 {
+		t.Fatalf("%+v", e)
 	}
-	dice := func(version uint64, libros ...[]byte) {
-		id := opfmt.EntityID{CreatorID: 0x03000000, CreatorSeq: 1000}
-		if _, err := db.PutOps([]opfmt.Op{{Schema: opfmt.SchemaVersion, Kind: opfmt.OpSetField, AuthorID: 7, AuthorKind: opfmt.AuthorDevice,
-			Lamport: version, EntityType: TipoEstante, Entity: id, FieldID: CampoEstante, FieldVersion: version, Value: append([]byte{1}, bytes.Join(libros, nil)...)}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	nada := make([]byte, 4)
-	dice(1, uno(43, h[:4], "Moby Dick", "Herman Melville"), uno(100, nada, "Secretos y mentiras", ""), uno(0, nada, "Cortado \xc3", "Quien sea"), uno(5, []byte{1, 2, 3, 4}, "Quitado", ""))
-	ls, ajenos, err := s.Lista()
-	if err != nil || len(ls) != 1 || !ls[0].Contado || ls[0].Leido != 43 {
-		t.Fatalf("%+v %v", ls, err)
-	}
-	quiero := []Ajeno{{Titulo: "Secretos y mentiras", Leido: 100}, {Titulo: "Cortado ", Autor: "Quien sea"}, {Titulo: "Quitado", Leido: 5, SeBorra: true}}
-	if !slices.Equal(ajenos, quiero) {
-		t.Fatalf("%+v", ajenos)
+	if quiero := []Ajeno{{Titulo: "Secretos y mentiras", Leido: 100}, {Titulo: "Cortado ", Autor: "Quien sea"}}; !slices.Equal(e.Ajenos, quiero) {
+		t.Fatalf("%+v", e.Ajenos)
 	}
 	// Quitarlo de aquí no lo pierde de vista hasta que el aparato lo borra.
 	if _, _, err := s.Quitar(moby.Hash); err != nil {
 		t.Fatal(err)
 	}
-	if ls, ajenos, _ = s.Lista(); len(ls) != 0 || len(ajenos) != 4 || !ajenos[0].SeBorra {
-		t.Fatalf("%+v %+v", ls, ajenos)
+	if e = s.lista(t); len(e.Libros) != 0 || len(e.Ajenos) != 2 || e.SeBorran != 2 {
+		t.Fatalf("%+v", e)
 	}
-	dice(2)
-	if _, ajenos, _ = s.Lista(); len(ajenos) != 0 {
-		t.Fatalf("vacía: %+v", ajenos)
+	dice(t, db, 0, 2)
+	dice(t, db, 3, 2)
+	if e = s.lista(t); len(e.Ajenos) != 0 || e.SeBorran != 0 {
+		t.Fatalf("vacía: %+v", e)
 	}
 	for _, b := range [][]byte{nil, {2, 1}, {1, 3}, {1, 3, 0, 0, 0, 0, 200, 'x'}} {
 		deEstante(b) // cortado o de otra versión: que no reviente

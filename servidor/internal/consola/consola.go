@@ -163,13 +163,14 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
+	c := &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
 		noticias:       noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		bancos:         bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		libros:         libros.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		horario:        horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		calendario:     calendario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
-		ajustesAparato: ajustes.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
+		ajustesAparato: ajustes.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}
+	return c, c.libros.Mudar()
 }
 
 func (c *Consola) Rutas(mux *http.ServeMux) {

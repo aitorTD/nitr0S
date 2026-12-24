@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"strings"
 	"time"
@@ -16,79 +17,84 @@ import (
 // Se suben aquí y el aparato se los baja a la tarjeta al sincronizar. Salen todos los que hay
 // en ella, también los que no se han subido aquí. Ver internal/libros.
 
-const topeSubida = 4 * libros.MaxBytes // de una vez, entre todos los que se elijan
+const topeSubida = 1 << 30 // de una vez, entre todos los que se elijan
 
 func (c *Consola) verLibros(w http.ResponseWriter, r *http.Request) {
-	ls, ajenos, err := c.libros.Lista()
+	e, err := c.libros.Lista()
 	if err != nil {
 		c.fallo(w, err)
 		return
 	}
 	faltan := 0
-	for _, l := range ls {
+	for _, l := range e.Libros {
 		if !l.EnSitio {
 			faltan++
 		}
 	}
-	c.render(w, r, "libros.html", map[string]any{"Libros": ls, "Ajenos": ajenos, "Total": len(ls) + len(ajenos), "Faltan": faltan, "Max": libros.Max, "MaxMB": libros.MaxBytes >> 20})
+	c.render(w, r, "libros.html", map[string]any{"E": e, "Total": len(e.Libros) + len(e.Ajenos), "Faltan": faltan, "Max": libros.Max, "MaxMB": libros.MaxBytes >> 20})
 }
 
 func (c *Consola) subirLibros(w http.ResponseWriter, r *http.Request) {
 	// Muchos megas desde un teléfono no llegan en el minuto que tienen los demás.
-	plazo, hasta := http.NewResponseController(w), time.Now().Add(15*time.Minute)
+	plazo, hasta := http.NewResponseController(w), time.Now().Add(30*time.Minute)
 	_, _ = plazo.SetReadDeadline(hasta), plazo.SetWriteDeadline(hasta)
 	r.Body = http.MaxBytesReader(w, r.Body, topeSubida)
-	if err := r.ParseMultipartForm(1 << 20); err != nil {
-		malo := "No se ha subido: ha llegado a medias. Prueba otra vez."
-		if mucho := (*http.MaxBytesError)(nil); errors.As(err, &mucho) {
-			malo = fmt.Sprintf("No se ha subido: es demasiado de una vez. Caben %d MB por libro; súbelos de uno en uno.", libros.MaxBytes>>20)
-		}
-		c.ir(w, r, "/libros", malo)
-		return
-	}
-	defer func() { _ = r.MultipartForm.RemoveAll() }()
+	// Según van llegando, de uno en uno: cien libros no caben en la memoria de la Pi, ni hace
+	// falta que quepan en su disco dos veces.
+	partes, err := r.MultipartReader()
 	var bien, mal []string
-	for _, f := range r.MultipartForm.File["libro"] {
-		datos, err := leerSubido(f.Open)
-		var l libros.Libro
-		if err == nil {
-			l, err = c.libros.Anadir(f.Filename, datos)
+	for err == nil {
+		var p *multipart.Part
+		if p, err = partes.NextPart(); err != nil {
+			break
 		}
+		if p.FormName() != "libro" || p.FileName() == "" {
+			continue
+		}
+		var datos []byte
+		if datos, err = io.ReadAll(io.LimitReader(p, libros.MaxBytes+1)); err != nil {
+			break
+		}
+		l, e := c.libros.Anadir(p.FileName(), datos)
 		var no libros.Error
 		switch {
-		case errors.As(err, &no):
-			mal = append(mal, "«"+f.Filename+"» "+no.Error())
-		case err != nil:
-			c.fallo(w, err)
+		case errors.As(e, &no):
+			mal = append(mal, "«"+p.FileName()+"» "+no.Error())
+		case e != nil:
+			c.fallo(w, e)
 			return
 		default:
 			bien = append(bien, "«"+l.Titulo+"»")
 		}
 	}
-	a := aviso{Malo: len(mal) > 0}
+	cortado := ""
+	if mucho := (*http.MaxBytesError)(nil); errors.As(err, &mucho) {
+		cortado = "Lo demás no se ha subido: es demasiado de una vez. Súbelos en varias tandas."
+	} else if err != io.EOF {
+		cortado = "Lo demás no se ha subido: ha llegado a medias. Prueba otra vez."
+	}
+	if cortado != "" && len(bien)+len(mal) == 0 {
+		cortado = strings.Replace(cortado, "Lo demás no", "No", 1)
+	}
+	a := aviso{Malo: len(mal) > 0 || cortado != ""}
 	switch len(bien) {
 	case 0:
 	case 1:
-		a.Texto = bien[0] + " se descarga en el aparato al sincronizar. "
+		a.Texto = bien[0] + " se descarga en la SD del aparato al sincronizar. "
 	default:
-		a.Texto = fmt.Sprintf("%d libros subidos. Se descargan en el aparato al sincronizar. ", len(bien))
+		a.Texto = fmt.Sprintf("%d libros subidos. Se descargan en la SD del aparato al sincronizar. ", len(bien))
 	}
-	if a.Malo {
-		a.Texto += "No se ha subido: " + strings.Join(mal, "; ") + "."
-	} else if a.Texto == "" {
+	if n := len(mal) - 5; n > 0 {
+		mal = append(mal[:5], fmt.Sprintf("y %d más", n))
+	}
+	if len(mal) > 0 {
+		a.Texto += "No se ha subido: " + strings.Join(mal, "; ") + ". "
+	}
+	if a.Texto += cortado; a.Texto == "" {
 		a = aviso{Texto: "Elige antes un libro.", Malo: true}
 	}
 	c.avisar(r, a)
 	c.ir(w, r, "/libros", "")
-}
-
-func leerSubido[F io.ReadCloser](abrir func() (F, error)) ([]byte, error) {
-	f, err := abrir()
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, libros.MaxBytes+1))
 }
 
 func (c *Consola) quitarLibro(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +106,7 @@ func (c *Consola) quitarLibro(w http.ResponseWriter, r *http.Request) {
 	if estaba {
 		a := aviso{Texto: "«" + l.Titulo + "» quitado."}
 		if l.EnSitio {
-			a.Texto = "«" + l.Titulo + "» se borra del aparato al sincronizar."
+			a.Texto = "«" + l.Titulo + "» se borra de la SD al sincronizar."
 		}
 		c.avisar(r, a)
 	}

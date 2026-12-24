@@ -226,7 +226,8 @@ fuente y la fecha van sobre el titular, y el pie dice por qué página vas.
 
 La estantería y el lector se rehicieron el 22-12-2026.
 
-**La estantería** enseña tres libros por pantalla, con la portada a 128×176. La
+**La estantería** enseña tres libros por pantalla, con la portada a 128×176: primero los
+empezados y luego los demás, por título, que con cientos hay que poder encontrarlos. La
 portada sale del propio `.epub`; un `.pbm` con el mismo nombre al lado del libro
 manda sobre ella. Un libro sin portada lleva una compuesta con su título, que dice
 «no trae» y no «aquí falta algo».

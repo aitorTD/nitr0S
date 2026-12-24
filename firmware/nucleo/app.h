@@ -113,6 +113,9 @@ typedef struct {
 } n0_libro_t;
 // Cuánto se lleva leído, de 0 a 100: lo dicen igual la app y el panel.
 int16_t n0_libro_pct(const n0_libro_t *b);
+// En qué orden van en la estantería, como en qsort: los empezados y sin acabar delante, y
+// dentro de cada montón por el título, sin contar tildes ni mayúsculas.
+int n0_libro_orden(const n0_libro_t *a, const n0_libro_t *b);
 
 // UNA RED WIFI QUE EL APARATO HA OÍDO.
 //

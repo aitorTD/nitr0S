@@ -6260,7 +6260,7 @@ static void de_la_pi(n0_almacen_t *al, n0_op_kind_t que, const uint8_t *v, uint1
     op.version_campo = que == N0_OP_FIJAR ? g_pi_lam : 0;
     op.tipo_entidad = 90;
     op.entidad = (n0_entidad_t){0, 90};
-    op.campo = que == N0_OP_FIJAR ? 1 : 0;
+    op.campo = que == N0_OP_FIJAR ? 3 : 0;
     op.n_valor = n;
     if (n) memcpy(op.valor, v, n);
     n0_almacen_recibir(al, buf, n0_op_codificar(buf, sizeof(buf), &op));
@@ -6270,36 +6270,111 @@ static void test_libros_de_la_pi(void) {
     static n0_almacen_t al;
     n0_almacen_init(&al, log, sizeof(log), 0xD1, dueno_prueba, valores, sizeof(valores));
     n0_almacen_activar(&al);
-    n0_libro_pi_t b;
-    const uint8_t uno[8] = {0xa1, 0xa1, 0xa1, 0xa1, 0xa1, 0xa1, 0xa1, 0xa1};
-    COMPRUEBA(!n0_almacen_libros_pi_hay() && !n0_almacen_libro_pi(0, &b) && !n0_almacen_libros_pi_tengo(uno, 1), "hay libros sin lista");
+    // Por el registro viene el hash de la lista.
+    char hash[65];
+    uint8_t h[33];
+    memset(h, 0xa1, sizeof(h));
+    COMPRUEBA(!n0_almacen_libros_pi(hash), "hay libros sin lista");
+    de_la_pi(&al, N0_OP_CREAR, NULL, 0);
+    COMPRUEBA(!n0_almacen_libros_pi(hash), "la entidad sin su lista no es una lista vacía: se borraría todo");
+    de_la_pi(&al, N0_OP_FIJAR, h, 33);
+    COMPRUEBA(!n0_almacen_libros_pi(hash), "vale un hash de 33 bytes");
+    de_la_pi(&al, N0_OP_FIJAR, h, 32);
+    COMPRUEBA(n0_almacen_libros_pi(hash) && strlen(hash) == 64 && !strncmp(hash, "a1a1", 4), "no está el hash");
+
     uint8_t v[128];
-    size_t n = 0;
+    size_t n = 0, va = 0;
     const uint8_t a[] = {1, 1, 0, 1, 0x11, 0x70}, at[] = {5, 'A', 0xc3, 0xb1, 'i', 'l', 2, 'Y', 'o', 2, 0, 0, 0, 3}, z[] = {1, 'T', 0};
     memcpy(v, a, sizeof(a)), n += sizeof(a);
     memset(v + n, 0xa1, 32), n += 32;
     memcpy(v + n, at, sizeof(at)), n += sizeof(at);
     memset(v + n, 0x0f, 32), n += 32;
     memcpy(v + n, z, sizeof(z)), n += sizeof(z);
-    de_la_pi(&al, N0_OP_CREAR, NULL, 0);
-    COMPRUEBA(!n0_almacen_libros_pi_hay(), "la entidad sin su lista no es una lista vacía: se borraría todo");
-    de_la_pi(&al, N0_OP_FIJAR, v, (uint16_t)n);
-    COMPRUEBA(n0_almacen_libros_pi_hay() && n0_almacen_libro_pi(0, &b), "no está el primero");
+    n0_libro_pi_t b;
+    COMPRUEBA(n0_libro_pi_leer(v, n, &va, &b), "no está el primero");
     COMPRUEBA(!strcmp(b.titulo, "Añil") && !strcmp(b.autor, "Yo") && b.tamano == 70000 && b.epub && !strncmp(b.hash, "a1a1", 4) && strlen(b.hash) == 64, "el primero es %s", b.titulo);
-    COMPRUEBA(n0_almacen_libro_pi(1, &b) && !strcmp(b.titulo, "T") && !b.autor[0] && b.tamano == 3 && !b.epub && b.corto[7] == 0x0f, "el segundo es %s", b.titulo);
-    COMPRUEBA(!n0_almacen_libro_pi(2, &b) && !n0_almacen_libro_pi(-1, &b), "hay un tercero");
-    COMPRUEBA(n0_almacen_libros_pi_tengo(uno, 1), "no lo apunta");
-    const size_t antes = al.n;
-    COMPRUEBA(!n0_almacen_libros_pi_tengo(uno, 1) && al.n == antes, "lo apunta dos veces");
-    COMPRUEBA(n0_almacen_libros_pi_tengo(uno, 0) && !n0_almacen_libros_pi_tengo(uno, 0), "no apunta que ya no hay ninguno");
+    COMPRUEBA(n0_libro_pi_leer(v, n, &va, &b) && !strcmp(b.titulo, "T") && !b.autor[0] && b.tamano == 3 && !b.epub && !strncmp(b.hash, "0f0f", 4), "el segundo es %s", b.titulo);
+    COMPRUEBA(va == n && !n0_libro_pi_leer(v, n, &va, &b), "hay un tercero");
     // Cortada por donde sea, ni se sale ni se inventa nada.
-    for (size_t k = 1; k < n; k++) {
-        de_la_pi(&al, N0_OP_FIJAR, v, (uint16_t)k);
-        COMPRUEBA(n0_almacen_libro_pi(0, &b) == (k >= 47) && !n0_almacen_libro_pi(1, &b), "cortada en %zu", k);
+    for (size_t k = 0; k < n; k++) {
+        uint8_t *corta = malloc(k + 1);
+        memcpy(corta, v, k);
+        corta = realloc(corta, k ? k : 1);
+        va = 0;
+        COMPRUEBA(n0_libro_pi_leer(corta, k, &va, &b) == (k >= 47) && !n0_libro_pi_leer(corta, k, &va, &b), "cortada en %zu", k);
+        free(corta);
     }
-    v[0] = 9;
-    de_la_pi(&al, N0_OP_FIJAR, v, (uint16_t)n);
-    COMPRUEBA(!n0_almacen_libros_pi_hay(), "entiende una versión que no conoce");
+    v[0] = 9, va = 0;
+    COMPRUEBA(!n0_libro_pi_leer(v, n, &va, &b), "entiende una versión que no conoce");
+}
+
+static void test_orden_de_los_libros(void) {
+    static const struct { const char *titulo; uint32_t leido; } L[] = {
+        {"Zorba", 500}, {"¿Quién?", 10}, {"Ábaco", 0}, {"árbol", 1000}, {"Arbolito", 0}, {"Ñandú", 0}, {"Obra 2", 0}, {"Óbra 3", 0}, {"日本", 0}};
+    static const int ORDEN[] = {1, 0, 8, 2, 3, 4, 5, 6, 7};
+    n0_libro_t b[9];
+    memset(b, 0, sizeof(b));
+    for (int i = 0; i < 9; i++) {
+        snprintf(b[i].titulo, sizeof(b[i].titulo), "%s", L[i].titulo);
+        snprintf(b[i].id, sizeof(b[i].id), "%d", i);
+        b[i].bytes = 1000, b[i].leido = L[i].leido;
+    }
+    b[3].bytes = 0;
+    for (int i = 0; i < 9; i++)
+        for (int k = 0; k < 9; k++) {
+            const int c = n0_libro_orden(&b[ORDEN[i]], &b[ORDEN[k]]);
+            COMPRUEBA((c > 0) == (i > k) && (c < 0) == (i < k), "«%s» y «%s»: %d", b[ORDEN[i]].titulo, b[ORDEN[k]].titulo, c);
+        }
+}
+
+// Con cientos, la app solo pide los de la página que enseña y el cursor va por todos.
+static int g_muchos, g_muchos_pedidos;
+static n0_err_t muchos_n(n0_ctx_t *c, int *n) { (void)c; *n = g_muchos; return N0_OK; }
+static n0_err_t muchos_info(n0_ctx_t *c, int i, n0_libro_t *out) {
+    (void)c;
+    g_muchos_pedidos++;
+    if (i < 0 || i >= g_muchos) return N0_ERR_ARG;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->id, sizeof(out->id), "n%d", i);
+    snprintf(out->titulo, sizeof(out->titulo), "Libro %d", i);
+    out->bytes = 1000;
+    return N0_OK;
+}
+static char g_muchos_abierto[N0_LIBRO_ID];
+static n0_err_t muchos_texto(n0_ctx_t *c, const char *id, uint32_t desde, char *buf, uint32_t tope, uint32_t *puestos) {
+    (void)c; (void)desde; (void)tope;
+    snprintf(g_muchos_abierto, sizeof(g_muchos_abierto), "%s", id);
+    *puestos = 4;
+    memcpy(buf, "Hola", 4);
+    return N0_OK;
+}
+static void test_muchos_libros(void) {
+    n0_servicios_t sv = {0};
+    sv.libros_n = muchos_n;
+    sv.libros_info = muchos_info;
+    sv.libros_texto = muchos_texto;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    n0_registrar_apps(&l);
+    n0_apps_fijar_caja(&l, n0_tema(0), 480, 800);
+    static uint8_t bits[480 / 8 * 800];
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, bits, 480, 800);
+    g_muchos = 400;
+    g_muchos_pedidos = 0;
+    COMPRUEBA(n0_abrir(&l, "libros", true) == N0_OK, "no abre");
+    COMPRUEBA(g_muchos_pedidos == 3, "pide %d fichas para enseñar tres", g_muchos_pedidos);
+    for (int k = 0; k < 200; k++) {
+        n0_evento_t ev = {N0_EV_ACCION, N0_ACT_DERECHA, 0, 0};
+        COMPRUEBA(n0_evento(&l, &ev) == N0_OK, "falla en el %d", k);
+        n0_pintar(&l, &lz, n0_tema(0));
+    }
+    // Llega uno más, y luego se abre donde está el cursor.
+    g_muchos = 401;
+    n0_evento_t ev = {N0_EV_DATOS_CAMBIADOS, 0, 0, 0};
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK, "no relee");
+    ev = (n0_evento_t){N0_EV_ACCION, N0_ACT_ELEGIR, 0, 0};
+    COMPRUEBA(n0_evento(&l, &ev) == N0_OK && !strcmp(g_muchos_abierto, "n200"), "abre %s", g_muchos_abierto);
 }
 
 static void test_recordatorios_con_fecha(void) {
@@ -7071,6 +7146,8 @@ int main(void) {
     test_tareas_no_ensena_la_compra();
     test_recordatorios_con_fecha();
     test_libros_de_la_pi();
+    test_orden_de_los_libros();
+    test_muchos_libros();
     test_los_bancos_salen_por_su_puerta();
     test_edicion();
     test_noticias_se_leen_y_se_marcan();

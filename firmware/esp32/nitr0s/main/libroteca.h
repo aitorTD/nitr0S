@@ -9,8 +9,9 @@
 #include "../../../nucleo/app.h"
 
 // Tope de libros que se listan: el de la estantería, no el de la tarjeta. Los de más no se
-// ven. Caben los que se pueden subir al panel y unos pocos de los que ya hubiera.
-#define LIBROTECA_MAX 32
+// ven. Caben los que se pueden subir al panel (internal/libros) y cien de los que ya hubiera.
+// Son 180 KB de PSRAM.
+#define LIBROTECA_MAX 400
 
 n0_err_t libroteca_n(n0_ctx_t *c, int *n);
 n0_err_t libroteca_info(n0_ctx_t *c, int i, n0_libro_t *out);
@@ -35,14 +36,16 @@ void libroteca_releer(void);
 // El fichero del que sale el libro `i`, con su ruta entera, o NULL.
 const char *libroteca_origen(int i);
 
-// Explora la tarjeta y trae a memoria las portadas ya hechas. Tarda; una vez, al
-// arrancar.
+// Explora la tarjeta y trae a memoria las primeras portadas. Tarda; una vez, al arrancar.
 void libroteca_calentar(void);
 
 // LAS PORTADAS QUE FALTAN, de una en una: cada una tarda uno o dos segundos. Las
 // pide la estantería al enseñarse y las saca el bucle cuando nadie pulsa nada.
 bool libroteca_tapa_pendiente(void);
 void libroteca_tapa_sacar(void);
+// Trae a memoria una portada ya hecha de las que rodean a la que se mira, para que pasar de
+// página no la espere. Falso cuando ya están todas.
+bool libroteca_adelantar(void);
 
 // A quién avisar mientras se convierte un .epub, con el porcentaje hecho.
 //

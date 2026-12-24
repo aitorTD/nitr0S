@@ -423,8 +423,8 @@ function tic(ahora) {
 }
 function despertar() { sucio = true; if (!corriendo) { corriendo = true; requestAnimationFrame(tic); } }
 
-// --- Los ocho temas ----------------------------------------------------------
-const TEMAS = ['nitr0S', 'Clean', 'Papel', 'Clásico', 'Cupertino', 'Windows 95', 'Outer Wilds', 'Abisal'];
+// --- Los nueve temas ----------------------------------------------------------
+const TEMAS = ['nitr0S', 'Limpio', 'Papel', 'Clásico', 'Cupertino', 'Windows 95', 'Outer Wilds', 'Abisal', 'Mylo Xyloto'];
 const tira = $('.tira');
 let tiras = [], viendo = '', vista = false;
 function montarTira() {

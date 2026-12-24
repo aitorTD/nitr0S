@@ -113,23 +113,20 @@ bool n0_almacen_firmware(n0_firmware_t *out);
 
 // --- Los libros que hay subidos al panel ---------------------------------------
 //
-// La lista de los que tiene que haber en la tarjeta (servidor/internal/libros). Los bytes se
-// bajan aparte, por su hash.
-#define N0_LIBROS_PI_MAX 24
+// La lista de los que tiene que haber en la tarjeta (servidor/internal/libros). Por el
+// registro solo viene el hash de la lista: ella y los libros se bajan aparte, así que pueden
+// ser cientos sin que el registro crezca.
 typedef struct {
     char hash[65];
-    uint8_t corto[8];  // el principio del hash, que es como se le dice a la Pi cuáles hay
     char titulo[N0_LIBRO_TITULO];
     char autor[N0_LIBRO_AUTOR];
     uint32_t tamano;
     bool epub;  // si no, texto
 } n0_libro_pi_t;
-// ¿Ha llegado la lista? Vacía también es una lista: es que se han quitado todos.
-bool n0_almacen_libros_pi_hay(void);
-// El número `i`. Falso cuando no hay más.
-bool n0_almacen_libro_pi(int i, n0_libro_pi_t *out);
-// Los `n` que hay en la tarjeta, ocho bytes cada uno. Verdadero si es algo nuevo que decir.
-bool n0_almacen_libros_pi_tengo(const uint8_t *cortos, int n);
+// El hash de la lista, o falso si no ha llegado ninguna.
+bool n0_almacen_libros_pi(char hash[65]);
+// Va sacando los libros de una lista ya bajada. `*va` empieza en 0; falso cuando no hay más.
+bool n0_libro_pi_leer(const uint8_t *v, size_t n, size_t *va, n0_libro_pi_t *out);
 
 // --- La estantería, para el panel ------------------------------------------------
 //
@@ -139,10 +136,13 @@ bool n0_almacen_libros_pi_tengo(const uint8_t *cortos, int n);
 #define N0_ESTANTE 1000u  // de N0_CREADOR_AJUSTES, lejos de los números de los ajustes
 #define N0_ESTANTE_LIBRO (1 + 4 + 1 + N0_LIBRO_TITULO + 1 + N0_LIBRO_AUTOR)  // lo más que ocupa uno
 // Pone uno en `v` y devuelve lo que ocupa: el porcentaje, los cuatro primeros bytes de su hash
-// si es de la Pi o ceros si no, y el título y el autor con su largo delante.
+// si es de la Pi o ceros si no, y el título y el autor con su largo delante; en los de la Pi,
+// vacíos.
 size_t n0_estante_libro(uint8_t v[N0_ESTANTE_LIBRO], const n0_libro_t *b, const uint8_t hash[4]);
-// La lista entera: un 1 y los libros seguidos. Verdadero si es algo nuevo que decir.
-bool n0_almacen_estante(const uint8_t *v, size_t n);
+// Va en páginas de N0_MAX_VALOR, cada una en su campo: un 1 y los libros seguidos. Verdadero
+// si es algo nuevo que decir.
+#define N0_ESTANTE_PAGINAS 4
+bool n0_almacen_estante(int pagina, const uint8_t *v, size_t n);
 
 // --- Los ajustes que se comparten con el panel ---------------------------------
 //

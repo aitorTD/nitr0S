@@ -225,7 +225,7 @@ python3 herramientas/aprovisionar.py usuario@nitr0s.local --device-id 1 --puerto
 ```
 
 Los libros se suben en el panel, en *Libros* (`.epub` o `.txt`), y el aparato los descarga en la
-tarjeta microSD al sincronizar. También lee los que haya en `Pushed Books`, la carpeta del firmware de
+tarjeta microSD al sincronizar; caben 300. También lee los que haya en `Pushed Books`, la carpeta del firmware de
 fábrica, y ahí no escribe ni borra nada. En el panel salen todos, con lo que llevas leído de cada uno.
 
 ### 3. Después
@@ -247,7 +247,7 @@ La versión publicada aparece en *Ajustes › Versión* la próxima vez que el a
 * **Las noticias no se buscan solas.** Las escribes en el panel o las manda un agente.
 * **No avisa.** No suena ni vibra: enseña lo que toca cuando lo miras.
 * **La tinta es lenta.** Cambiar de pantalla lleva algo más de medio segundo.
-* **Libros solo en EPUB** y sin protección anticopia. Se lee el texto y la portada.
+* **Libros en EPUB o en texto**, sin protección anticopia. De un EPUB se leen el texto y la portada.
 * **El panel no tiene segundo factor.** Si lo abres a internet, su contraseña es lo único que lo
   protege. Lo normal es dejarlo en tu red de Tailscale.
 * **Un apagón en plena actualización** deja el aparato en el firmware de fábrica, y hay que volver a

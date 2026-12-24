@@ -1,9 +1,8 @@
 // Package libros lleva los libros que se suben al panel hasta la tarjeta del aparato.
 //
-// Los bytes van al almacén de contenido y se bajan por su hash, como un banco. En el registro
-// va una sola entidad con dos campos, cada uno con un único escritor: la LISTA de los que
-// tiene que haber, que la pone la Pi, y los que TIENE, que los dice el aparato. Con una lista
-// y no una entidad por libro, quitar uno no deja nada detrás.
+// Los bytes van al almacén de contenido y se bajan por su hash, como un banco. Y la LISTA de los
+// que tiene que haber, también: en el registro solo va una entidad con el hash de la lista. Así
+// caben cientos sin que el registro crezca, y quitar uno no deja nada detrás.
 //
 // Lo que se quita aquí se borra de la tarjeta, pero solo lo que se mandó desde aquí: los que
 // haya puesto otro no son nuestros. Esos solo se enseñan: el aparato dice en otra entidad, la
@@ -14,6 +13,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -29,21 +29,25 @@ import (
 
 // Los mismos números que firmware/nucleo/almacen.c.
 const (
-	Tipo       uint16 = 90
-	CampoLista uint16 = 1
-	CampoTiene uint16 = 2 // los 8 primeros bytes de cada hash; solo lo escribe el aparato
+	Tipo          uint16 = 90
+	campoLista    uint16 = 1 // hasta la 0.9.24, la lista entera. El 2 era lo que había en la tarjeta
+	CampoCatalogo uint16 = 3
 
-	TipoEstante  uint16 = 91
-	CampoEstante uint16 = 1
+	TipoEstante    uint16 = 91
+	CampoEstante   uint16 = 1 // y los siguientes, uno por página
+	paginasEstante        = 4
 )
 
 const (
-	clase = "libro"
+	clase      = "libro"
+	claseLista = "libros"
 
-	// Max es lo que cabe en un valor del registro, con títulos y autores enteros.
-	Max       = 24
+	// Max cabe en lo que el aparato lee de una vez (LISTA_MAX, en librospi.c) con los títulos y
+	// los autores enteros.
+	Max       = 300
 	MaxBytes  = 30 << 20
-	maxTitulo = 63 // bytes: n0_libro_t, en firmware/nucleo/app.h
+	MaxTotal  = int64(4) << 30 // entre todos: la Pi también vive en una SD
+	maxTitulo = 63             // bytes: n0_libro_t, en firmware/nucleo/app.h
 	maxAutor  = 47
 
 	version = 1
@@ -60,17 +64,20 @@ type Libro struct {
 	Autor   string
 	Tamano  int
 	EPUB    bool
-	EnSitio bool // el aparato ya lo tiene
-	Contado bool // y ha dicho cuánto se lleva leído
+	EnSitio bool // ya está en la tarjeta
 	Leido   int  // de 0 a 100
 }
 
-// Ajeno es uno que está en la tarjeta y no en la lista: lo ha puesto otro, o SeBorra porque
-// se acaba de quitar de aquí.
+// Ajeno es uno que está en la tarjeta y no se ha subido aquí.
 type Ajeno struct {
 	Titulo, Autor string
 	Leido         int
-	SeBorra       bool
+}
+
+type Estanteria struct {
+	Libros   []Libro // los que se han subido aquí
+	Ajenos   []Ajeno
+	SeBorran int // los que se han quitado de aquí y siguen en la tarjeta
 }
 
 type Servicio struct {
@@ -92,22 +99,24 @@ func Nuevo(db *store.DB, esquema merge.Schema, serverID uint64, ahora func() tim
 
 var cerrojo sync.Mutex
 
-// Lista son los que se han subido aquí, y ajenos los demás que hay en la tarjeta.
-func (s *Servicio) Lista() (ls []Libro, ajenos []Ajeno, err error) {
+// Lista es lo que hay y lo que tiene que haber en la tarjeta.
+func (s *Servicio) Lista() (Estanteria, error) {
 	_, ls, estante, err := s.leer()
+	out := Estanteria{Libros: ls}
+	cual := map[string]int{}
+	for i, l := range ls {
+		cual[l.Hash[:8]] = i
+	}
 	for _, e := range estante {
-		mio := false
-		for i := range ls {
-			if e.hash != "" && strings.HasPrefix(ls[i].Hash, e.hash) {
-				ls[i].Contado, ls[i].Leido, mio = true, e.Leido, true
-			}
-		}
-		if !mio {
-			e.SeBorra = e.hash != ""
-			ajenos = append(ajenos, e.Ajeno)
+		if e.hash == "" {
+			out.Ajenos = append(out.Ajenos, e.Ajeno)
+		} else if i, mio := cual[e.hash]; mio {
+			ls[i].EnSitio, ls[i].Leido = true, e.Leido
+		} else {
+			out.SeBorran++
 		}
 	}
-	return ls, ajenos, err
+	return out, err
 }
 
 // Anadir guarda un libro y lo pone el primero de la lista. Uno que ya está no se repite.
@@ -130,8 +139,15 @@ func (s *Servicio) Anadir(fichero string, datos []byte) (Libro, error) {
 			return hay, Error("ya estaba")
 		}
 	}
-	if len(ls) >= Max {
+	total := int64(len(datos))
+	for _, hay := range ls {
+		total += int64(hay.Tamano)
+	}
+	if len(ls) >= Max || total > MaxTotal {
 		_ = s.db.BorrarContenido(clase, l.Hash)
+		if total > MaxTotal {
+			return l, Error(fmt.Sprintf("no cabe: entre todos pasan de %d GB", MaxTotal>>30))
+		}
 		return l, Error(fmt.Sprintf("no caben más de %d; quita antes alguno", Max))
 	}
 	return l, s.escribir(id, append([]Libro{l}, ls...))
@@ -165,27 +181,51 @@ func (s *Servicio) leer() (id opfmt.EntityID, ls []Libro, estante []enEstante, e
 	set := merge.New(s.esquema)
 	set.ApplyAll(ops)
 	for _, e := range set.Entities() {
-		if e.Type == TipoEstante {
-			v, _ := e.Field(CampoEstante)
-			estante = deEstante(v)
+		for p := uint16(0); e.Type == TipoEstante && p < paginasEstante; p++ {
+			v, _ := e.Field(CampoEstante + p)
+			estante = append(estante, deEstante(v)...)
 		}
 		if e.Type != Tipo || e.Deleted() || id.CreatorSeq != 0 {
 			continue
 		}
 		id = e.ID
-		v, _ := e.Field(CampoLista)
-		ls = deBytes(v)
-		tiene, _ := e.Field(CampoTiene)
-		for i := range ls {
-			for t := tiene; len(t) >= 8; t = t[8:] {
-				ls[i].EnSitio = ls[i].EnSitio || strings.HasPrefix(ls[i].Hash, hex.EncodeToString(t[:8]))
+		v, _ := e.Field(campoLista)
+		if h, ok := e.Field(CampoCatalogo); ok {
+			if v, _, ok = s.db.Bajar(hex.EncodeToString(h)); !ok {
+				return id, nil, nil, errors.New("falta la lista de libros")
 			}
 		}
+		ls = deBytes(v)
 	}
 	return id, ls, estante, nil
 }
 
+// Mudar pasa a su sitio la lista que dejó una versión anterior.
+func (s *Servicio) Mudar() error {
+	cerrojo.Lock()
+	defer cerrojo.Unlock()
+	ops, err := s.db.Ops()
+	if err != nil {
+		return err
+	}
+	set := merge.New(s.esquema)
+	set.ApplyAll(ops)
+	for _, e := range set.Entities() {
+		if _, ya := e.Field(CampoCatalogo); e.Type != Tipo || e.Deleted() || ya {
+			continue
+		}
+		v, _ := e.Field(campoLista)
+		return s.escribir(e.ID, deBytes(v))
+	}
+	return nil
+}
+
 func (s *Servicio) escribir(id opfmt.EntityID, ls []Libro) error {
+	lista, err := s.db.Publicar(claseLista, "Libros", aBytes(ls), s.serverID)
+	if err != nil {
+		return err
+	}
+	catalogo, _ := hex.DecodeString(lista)
 	var ops []opfmt.Op
 	pon := func(kind opfmt.OpKind, campo uint16, valor []byte) error {
 		lam, err := s.db.NextLamport(s.serverID)
@@ -214,18 +254,21 @@ func (s *Servicio) escribir(id opfmt.EntityID, ls []Libro) error {
 			return err
 		}
 	}
-	if err := pon(opfmt.OpSetField, CampoLista, aBytes(ls)); err != nil {
+	if err := pon(opfmt.OpSetField, CampoCatalogo, catalogo); err != nil {
 		return err
 	}
-	_, err := s.db.PutOps(ops)
-	return err
+	if _, err = s.db.PutOps(ops); err != nil {
+		return err
+	}
+	// Las de hace poco se quedan: el aparato puede estar a media sincronización con la anterior.
+	return s.db.PodarContenido(claseLista, lista, s.ahora().Add(-time.Hour))
 }
 
 // --- La lista, en bytes ---------------------------------------------------------------
 //
 // La versión, y por cada libro: 1 si es EPUB o 2 si es texto, el tamaño en cuatro bytes, el
 // hash en 32, y el título y el autor, cada uno con su largo delante en un byte. La lee
-// n0_almacen_libro_pi, en firmware/nucleo/almacen.c.
+// n0_libro_pi_leer, en firmware/nucleo/almacen.c.
 
 func aBytes(ls []Libro) []byte {
 	b := []byte{version}
@@ -268,7 +311,8 @@ type enEstante struct {
 }
 
 // deEstante lee lo que escribe librospi_contar, en el firmware: la versión, y por cada libro su
-// porcentaje, los cuatro primeros bytes del hash o ceros, y el título y el autor como arriba.
+// porcentaje, los cuatro primeros bytes del hash o ceros, y el título y el autor como arriba;
+// vacíos si se mandó desde aquí.
 func deEstante(b []byte) (out []enEstante) {
 	if len(b) == 0 || b[0] != version {
 		return nil
