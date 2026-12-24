@@ -18,6 +18,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 11 | **App Store** | bolsa | Existe (`apps/tienda.c`, id `tienda`): poner y quitar las demás |
 | 12 | **Tarjetas** | dos tarjetas | Existe (`apps/tarjetas.c`, id `tarjetas`). No sale hasta que se obtiene |
 | 13 | **Notas** | hoja y lápiz | Existe (`apps/notas.c`, id `notas`). No sale hasta que se obtiene |
+| 14 | **Estadísticas** | barras | Existe (`apps/estadisticas.c`, id `estadisticas`): cuánto se lee, qué se termina y todo lo demás |
 
 La lista vive en **un solo sitio**: `firmware/apps/registro.c`. De ahí salen la
 pantalla de inicio, el orden de los iconos y el simulador. Antes estaba repetida y
@@ -111,6 +112,40 @@ Viaja como el horario: una sola entidad del registro (`servidor/internal/calenda
 en tres campos de hasta 4 096 bytes. Son unos doscientos eventos con títulos normales,
 desde el mes pasado hasta dentro de un año. Si no caben, se deja antes lo ya pasado y
 luego lo más lejano, y ni el aparato ni el panel hacen como que ese tramo está libre.
+
+**Los recordatorios también salen**, desde la 0.9.28, en el día que les toca y en los que se
+repitan. **Los diarios no**: llenarían el mes. Para que no se confundan con los eventos, llevan
+un aro en vez del punto y una campana en vez de la inicial. En el panel, igual.
+
+## La alarma de los recordatorios
+
+A su hora, un recordatorio llena la pantalla con su texto, dibujado con el tema, y **no se va
+hasta que se pulsa algo**. Si a esa hora hay varios, salen todos juntos. No marca nada como
+hecho: solo avisa.
+
+* Suena también dormido o apagado, porque la hora la pone el reloj del aparato. Si estaba
+  apagado, al quitar el aviso se vuelve a apagar.
+* Los de más de un cuarto de hora de retraso no suenan, y sin una hora de fiar no suena ninguno.
+* Lo escrito en el panel suena cuando el aparato ya se lo ha bajado, no antes.
+* La primera tecla, si aún parpadea, solo lo para: así no se quita sin haberlo leído.
+
+## Estadísticas: lo que se hace cada día
+
+Empezó por «minutos al día leídos» y «libros leídos», y cuenta además páginas, enfoque del
+Pomodoro, preguntas y aciertos, tarjetas, recordatorios hechos, noticias leídas y artículos
+comprados. La app da la semana de un vistazo y la gráfica de cada cosa por día, semana, mes o
+desde siempre. El panel lo enseña todo a la vez en *Estadísticas*, por semana, mes y año.
+
+* **Leer es pasar páginas.** Cuenta el rato entre una y la siguiente: menos de tres segundos es
+  hojear y no cuenta, y más de cinco minutos es haberse ido, y cuenta uno.
+* **Un libro se termina al llegar a la última página**, y volver a ella ese mes o el siguiente no
+  lo apunta otra vez.
+* **Se cuenta desde que se instala.** Lo leído antes no está en ninguna parte. El Pomodoro sí trae
+  su último mes.
+
+Las cuentas se guardan en el aparato (`nucleo/diario.c`) y suben al sincronizar, en una entidad
+por mes con el total de cada día. Al registro solo llegan entonces, así que una semana sin wifi
+no lo llena, y repetir un envío no suma dos veces.
 
 ## Dos nombres que no son el id
 

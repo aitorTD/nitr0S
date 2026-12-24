@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "../nucleo/diario.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
 #include "../nucleo/sinc.h"
@@ -35,6 +36,8 @@ static uint64_t ahora_us(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)(ts.tv_nsec / 1000);
 }
+
+static int64_t ahora_s_real(void) { return (int64_t)time(NULL); }
 
 static n0_dueno_t dueno(uint16_t t) {
     (void)t;
@@ -255,6 +258,14 @@ int completo(const char *provision, const char *host, const char *puerto, const 
         return 1;
     }
     n0_cerrar(&l);
+
+    // Y se lee un rato: el diario lo cuenta aquí en C y las estadísticas del panel lo leen en Go.
+    n0_almacen_reloj(ahora_s_real, NULL);
+    n0_diario_sumar(N0_DIARIO_LECTURA_S, 754);
+    n0_diario_sumar(N0_DIARIO_PAGINAS, 312);
+    n0_diario_sumar(N0_DIARIO_COMPRA, 3);
+    n0_diario_terminado("Los pazos de Ulloa");
+    n0_diario_publicar();
 
     // 5. Y se vuelve a sincronizar: eso sube la marca.
     printf("\n[5] Estado, se sincroniza otra vez y sube la marca\n");

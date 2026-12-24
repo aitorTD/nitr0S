@@ -419,6 +419,9 @@ int16_t n0_pomo_ciclo(n0_vista_t *v, int16_t pomodoro, const char *texto, int16_
 #define N0_POMO_PESTANAS 4
 int16_t n0_pomo_datos(n0_vista_t *v, int16_t padre, int16_t sel, const char *total,
                       const char *fecha, int16_t hechos, int16_t objetivo);
+// Para las cuentas de otra cosa: de quién son, que es la barra de título de los temas que la
+// tienen, y de qué. `fecha` pasa a ser qué periodo es.
+void n0_pomo_datos_titulo(n0_vista_t *v, int16_t datos, const char *app, const char *titulo);
 // El título de la gráfica y lo que vale su barra más alta. Va delante de las barras.
 int16_t n0_pomo_grafica(n0_vista_t *v, int16_t datos, const char *titulo, const char *escala);
 int16_t n0_pomo_barra(n0_vista_t *v, int16_t datos, const char *nombre, int16_t pct, bool ahora);

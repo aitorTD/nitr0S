@@ -505,6 +505,12 @@ int16_t n0_pomo_datos(n0_vista_t *v, int16_t padre, int16_t sel, const char *tot
     return i;
 }
 
+void n0_pomo_datos_titulo(n0_vista_t *v, int16_t datos, const char *app, const char *titulo) {
+    if (datos < 0 || datos >= v->n) return;
+    v->nodos[datos].c = titulo;
+    v->nodos[datos].d = app;
+}
+
 int16_t n0_pomo_grafica(n0_vista_t *v, int16_t datos, const char *titulo, const char *escala) {
     int16_t i = nuevo(v, datos, N0_NODO_POMO_GRAFICA);
     if (i < 0) return i;

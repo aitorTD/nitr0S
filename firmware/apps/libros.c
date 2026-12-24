@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "../nucleo/app.h"
+#include "../nucleo/diario.h"
 #include "../nucleo/lectura.h"
 #include "../nucleo/render.h"
 #include "../nucleo/vista.h"
@@ -65,6 +66,8 @@ typedef struct {
     uint32_t medida_de;
     int medida_letra;
     uint32_t fin_pagina;   // byte del libro donde acaba la página pintada
+    uint32_t pagina_ms;    // cuándo se empezó a leer
+    bool avanza;           // se ha pasado de página hacia delante
 
     uint32_t comienzos[ATRAS_MAX];
     int n_comienzos;
@@ -229,6 +232,7 @@ static n0_err_t abrir_libro(n0_ctx_t *c, int i) {
     }
     e->preparando = false;
     e->leyendo = (r == N0_OK);
+    e->pagina_ms = c->sv->ahora_ms ? c->sv->ahora_ms(c) : 0;
     // Al abrirlo, la plataforma puede haber visto que no es como creía.
     n0_libro_t b;
     if (r == N0_OK && c->sv->libros_info(c, i, &b) == N0_OK && strcmp(b.id, e->b.id) == 0) {
@@ -239,8 +243,22 @@ static n0_err_t abrir_libro(n0_ctx_t *c, int i) {
     return r;
 }
 
+// EL TIEMPO DE LECTURA, para las estadísticas: lo que se está en cada página. Más de cinco
+// minutos en una es que el libro se quedó abierto y no había nadie, y cuenta uno. En menos de
+// tres segundos no se lee: es que se está buscando por dónde se iba.
+static void contar_rato(n0_ctx_t *c, bool pasada) {
+    estado_t *e = est(c);
+    if (!c->sv->ahora_ms) return;
+    const uint32_t ahora = c->sv->ahora_ms(c), ms = ahora - e->pagina_ms;
+    e->pagina_ms = ahora;
+    if (ms < 3000) return;
+    n0_diario_sumar(N0_DIARIO_LECTURA_S, ms > 5 * 60000 ? 60 : (int32_t)(ms / 1000));
+    if (pasada) n0_diario_sumar(N0_DIARIO_PAGINAS, 1);
+}
+
 static void cerrar_libro(n0_ctx_t *c) {
     estado_t *e = est(c);
+    if (e->leyendo) contar_rato(c, false);
     marcar(c);
     e->leyendo = false;
     e->menu = false;
@@ -329,6 +347,8 @@ static n0_err_t atender(n0_ctx_t *c, const n0_evento_t *ev) {
                 if (e->fin_pagina >= b->bytes || e->fin_pagina <= b->leido) return N0_OK;
                 apuntar_comienzo(e, b->leido);
                 b->leido = e->fin_pagina;
+                contar_rato(c, true);
+                e->avanza = true;
                 marcar(c);
                 return alcanza(e, b->leido) ? N0_OK : traer(c, b->leido);
             case N0_ACT_IZQUIERDA:
@@ -342,6 +362,7 @@ static n0_err_t atender(n0_ctx_t *c, const n0_evento_t *ev) {
                     if (r != N0_OK) return r;
                 }
                 b->leido = destino;
+                contar_rato(c, false);
                 marcar(c);
                 return alcanza(e, destino) ? N0_OK : traer(c, destino);
             }
@@ -489,8 +510,12 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t accion) {
 }
 
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
+    estado_t *e = est(c);
     n0_err_t r = atender(c, ev);
     if (r == N0_OK) dejar_listo(c);
+    // Se ha llegado a la última página.
+    if (r == N0_OK && e->avanza && e->leyendo && e->fin_pagina >= e->b.bytes) n0_diario_terminado(e->b.titulo);
+    e->avanza = false;
     return r;
 }
 

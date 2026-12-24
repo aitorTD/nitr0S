@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "clima.h"  // el calendario: n0_dia_civil
+#include "diario.h"
 
 #define VERSION 1
 
@@ -121,6 +122,9 @@ static void apuntar(n0_pomo_t *p, int32_t segundos, bool entero, int32_t desfase
     sumar(hueco(p->d.dias, N0_POMO_DIAS, (uint16_t)dia), &s);
     sumar(hueco(p->d.meses, N0_POMO_MESES, (uint16_t)n0_pomo_mes_de(dia)), &s);
     sumar(&p->d.total, &s);
+    if (p != n0_pomo()) return;  // los de las pruebas no son de nadie
+    n0_diario_sumar_en(dia, N0_DIARIO_ENFOQUE_S, s.conc_s > 0xFFFF ? 0xFFFF : (int32_t)s.conc_s);
+    n0_diario_sumar_en(dia, N0_DIARIO_SESIONES, s.bloques);
 }
 
 n0_pomo_suma_t n0_pomo_entre(const n0_pomo_t *p, int32_t desde, int32_t hasta) {

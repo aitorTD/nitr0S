@@ -42,10 +42,10 @@
      "novedades": "Caben cientos de libros en la tarjeta SD, ordenados por título.",
      "version": "0.9.25", "datos": "Tarjeta SD"},
     {"numero": 9, "id": "calendario", "nombre": "Calendario", "de_fabrica": true, "categoria": "Día a día",
-     "subtitulo": "El mes y sus eventos",
+     "subtitulo": "Eventos y recordatorios",
      "texto": "Un mes entero con los días que tienen algo, y debajo lo del día que elijas.",
-     "novedades": "El agente también puede apuntar eventos.",
-     "version": "0.9.5", "datos": "Panel web"},
+     "novedades": "Los recordatorios salen en su día, con un aro y una campana. Los diarios no.",
+     "version": "0.9.28", "datos": "Panel web"},
     {"numero": 11, "id": "tarjetas", "nombre": "Tarjetas", "de_fabrica": false, "categoria": "Estudio",
      "subtitulo": "Repaso a dos caras",
      "texto": "Lee el anverso, piensa la respuesta y dale la vuelta. Las que no sabías vuelven hasta que salen, y las demás te las trae el día que toca.",
@@ -55,6 +55,11 @@
      "subtitulo": "Tus notas, a mano",
      "texto": "Lee aquí las notas que escribes en el panel, apunta otras y añade renglones a las que ya tienes. Las últimas que tocas salen las primeras.",
      "novedades": "Renglones más largos y teclado rápido, que se elige en Ajustes.",
-     "version": "0.9.17", "datos": "Panel web y aparato"}
+     "version": "0.9.17", "datos": "Panel web y aparato"},
+    {"numero": 13, "id": "estadisticas", "nombre": "Estadísticas", "de_fabrica": true, "categoria": "Día a día",
+     "subtitulo": "Lo que lees y lo que haces",
+     "texto": "Cuánto lees al día, qué libros has terminado, y lo mismo con el Pomodoro, los test y lo demás.",
+     "novedades": "Es nueva. Cuenta desde que la instalas; del Pomodoro, el último mes.",
+     "version": "0.9.28", "datos": "Este aparato"}
   ]
 }

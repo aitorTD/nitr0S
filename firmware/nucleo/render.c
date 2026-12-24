@@ -3808,7 +3808,7 @@ static void titulo_ventana(n0_lienzo_t *l, const char *titulo) {
 }
 
 // La píldora de pestañas de arriba. Cada una ocupa lo que mide su nombre.
-static void pildora(n0_lienzo_t *l, const n0_maqueta_t *m, const char *const *nombres, int n, int sel) {
+static void pildora(n0_lienzo_t *l, const n0_maqueta_t *m, const char *app, const char *const *nombres, int n, int sel) {
     const n0_fuente_t *f = f_fuerte(m);
     const int16_t y = 34, alto = 50, w = (int16_t)(l->ancho - 2 * NOCHE_X);
     int16_t texto = 0;
@@ -3817,7 +3817,7 @@ static void pildora(n0_lienzo_t *l, const n0_maqueta_t *m, const char *const *no
     const int c = g_tema->cajas;
     const n0_rect_t caja = {NOCHE_X, y, w, alto};
     const bool ventana = c == N0_CAJA_BISEL || c == N0_CAJA_VENTANA;
-    if (ventana) titulo_ventana(l, "Pomodoro");
+    if (ventana) titulo_ventana(l, app);
     if (de_noche()) tarjeta_noche(l, caja, 25, false);
     else if (c == N0_CAJA_GRUPO) hilo_redondo(l, caja, 25, false);
     else if (c == N0_CAJA_CHAPA) {
@@ -3994,7 +3994,7 @@ static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
         n0_cielo_estrellas(l, (n0_rect_t){0, 80, l->ancho, 610}, 22, TIZA);
         disco(l, cx, cy, 220, PIZARRA);
     }
-    pildora(l, m, FASES, 3, n->sel);
+    pildora(l, m, "Pomodoro", FASES, 3, n->sel);
 
     const int32_t va = fin ? 0 : 1000 - n->pagina;
     const bool pausa = n->modo == N0_POMO_V_PAUSA;
@@ -4399,13 +4399,13 @@ static void pomo_datos(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
     const n0_fuente_t *fp = f_valor(m), *ff = f_fuerte(m);
     const int16_t x0 = NOCHE_X, w = (int16_t)(l->ancho - 2 * NOCHE_X), PAD = 20;
     n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, PIZARRA);
-    pildora(l, m, PERIODO, N0_POMO_PESTANAS, n->sel);
+    pildora(l, m, n->d ? n->d : "Pomodoro", PERIODO, N0_POMO_PESTANAS, n->sel);
 
     // La tarjeta del periodo: qué es, cuánto, y las cifras separadas por hilos.
     const n0_rect_t c = {x0, 104, w, 236};
     tarjeta_noche(l, c, 24, false);
     const int16_t xi = (int16_t)(c.x + PAD), wi = (int16_t)(w - 2 * PAD);
-    const char *tit = TITULO[n->sel < 0 || n->sel >= N0_POMO_PESTANAS ? 0 : n->sel];
+    const char *tit = n->c ? n->c : TITULO[n->sel < 0 || n->sel >= N0_POMO_PESTANAS ? 0 : n->sel];
     int16_t base = (int16_t)(c.y + 18 + ff->ascenso);
     n0_texto_pintar(l, ff, xi, base, tit, TIZA);
     if (n->b) n0_texto_pintar(l, fp, (int16_t)(xi + wi - n0_texto_ancho(fp, n->b)), base, n->b, TIZA);

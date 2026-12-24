@@ -116,6 +116,9 @@ uint64_t ajustes_marca(void);
 // Devuelve los bytes leídos, o 0.
 size_t ajustes_pomodoro(void *out, size_t cap);
 bool ajustes_fijar_pomodoro(const void *b, size_t n);
+// Y lo mismo con las cuentas de los últimos días: nucleo/diario.h.
+size_t ajustes_diario(void *out, size_t cap);
+bool ajustes_fijar_diario(const void *b, size_t n);
 
 bool ajustes_fijar_marca(uint64_t bytes);
 

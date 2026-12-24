@@ -95,5 +95,11 @@ $CURL -b "$TMP/ck" "http://127.0.0.1:$PUERTO/apps" | grep -q "Quitar Notas" ||
     { echo "FALLO: la consola no sabe que el aparato tiene Notas"; exit 1; }
 echo "   la consola sabe qué apps tenía puestas el aparato"
 
+$CURL -b "$TMP/ck" "http://127.0.0.1:$PUERTO/estadisticas?ver=anyo" > "$TMP/est"
+for t in "<b>13 min</b>" "<b>312</b>" "Los pazos de Ulloa" '<b class="cuanto">3</b>'; do
+    grep -qF "$t" "$TMP/est" || { echo "FALLO: las estadísticas de la consola no dicen: $t"; exit 1; }
+done
+echo "   la consola cuenta lo leído en el aparato"
+
 echo
 echo "camino completo correcto: consola -> servidor -> aparato -> servidor -> consola"

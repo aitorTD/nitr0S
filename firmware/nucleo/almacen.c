@@ -1,6 +1,7 @@
 #include "almacen.h"
 
 #include "calendario.h"
+#include "diario.h"
 #include "repetir.h"
 #include "sinc.h"
 
@@ -58,6 +59,8 @@
 // que solo escribe el aparato.
 #define TIPO_ESTANTE 91
 #define CAMPO_ESTANTE 1  // y los siguientes, uno por página
+// Lo que se hace cada día, una entidad por mes. Ver servidor/internal/diario.
+#define TIPO_DIARIO 92
 // Los ajustes que se cambian también desde el panel. Ver servidor/internal/ajustes.
 #define TIPO_AJUSTE 30
 #define CAMPO_VALOR 1
@@ -816,6 +819,38 @@ bool n0_almacen_estante(int pagina, const uint8_t *v, size_t n) {
     return fijar_sabida(id, TIPO_ESTANTE, campo, v, (uint16_t)n) == N0_OK;
 }
 
+// --- El diario ---
+
+const uint8_t *n0_almacen_diario(int32_t mes, uint16_t campo, uint16_t *n) {
+    const n0_ent_t *e = g_al ? n0_fusion_entidad(&g_al->fus, de_ajuste(N0_DIARIO_BASE + (uint64_t)mes)) : NULL;
+    *n = 0;
+    return e && e->tipo == TIPO_DIARIO ? n0_ent_valor(&g_al->fus, e, campo, n) : NULL;
+}
+
+int32_t n0_almacen_diario_primero(void) {
+    int32_t m = -1;
+    for (int i = 0; g_al && i < g_al->fus.n; i++) {
+        const n0_ent_t *e = &g_al->fus.ents[i];
+        if (e->tipo != TIPO_DIARIO || e->id.seq < N0_DIARIO_BASE) continue;
+        const int32_t este = (int32_t)(e->id.seq - N0_DIARIO_BASE);
+        if (m < 0 || este < m) m = este;
+    }
+    return m;
+}
+
+n0_err_t n0_almacen_diario_fijar(int32_t mes, uint16_t campo, const void *v, uint16_t n) {
+    if (!g_al) return N0_ERR_ESTADO;
+    uint16_t k = 0;
+    const uint8_t *hay = n0_almacen_diario(mes, campo, &k);
+    if (hay && k == n && memcmp(hay, v, n) == 0) return N0_OK;
+    return fijar_sabida(de_ajuste(N0_DIARIO_BASE + (uint64_t)mes), TIPO_DIARIO, campo, v, n);
+}
+
+int32_t n0_almacen_hoy(void) {
+    const int64_t t = g_ahora_s ? g_ahora_s() : 0;
+    return t > 0 ? (int32_t)((t + (g_desfase_s ? g_desfase_s(t) : 0)) / 86400) : 0;
+}
+
 // --- La tabla de servicios ---------------------------------------------------
 
 typedef struct {
@@ -1019,8 +1054,11 @@ static n0_err_t sv_marcar(n0_ctx_t *c, uint32_t ds, n0_id_t id, bool hecho) {
     uint8_t v = hecho ? 1 : 0;
     n0_entidad_t e = {id.creador, id.seq};
     n0_err_t r = N0_OK;
-    if (d.tipo == TIPO_RECORDATORIO && marcar_repetido(e, hecho, &r)) return r;
-    return n0_almacen_fijar(g_al, e, d.tipo, CAMPO_HECHO, &v, 1);
+    if (d.tipo != TIPO_RECORDATORIO || !marcar_repetido(e, hecho, &r))
+        r = n0_almacen_fijar(g_al, e, d.tipo, CAMPO_HECHO, &v, 1);
+    if (r == N0_OK && d.tipo == TIPO_RECORDATORIO) n0_diario_sumar(N0_DIARIO_RECORDATORIOS, hecho ? 1 : -1);
+    if (r == N0_OK && d.tipo == TIPO_ITEM) n0_diario_sumar(N0_DIARIO_COMPRA, hecho ? 1 : -1);
+    return r;
 }
 
 // Al tocar una nota se apunta cuándo, si hay hora. Que no la haya no impide guardarla.

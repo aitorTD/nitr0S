@@ -67,6 +67,7 @@ aparato que se haya quedado atrás para ponerse al día.
 | `banco`, `bancos`, `repasos` | Validar y publicar preguntas, y sus resultados |
 | `calendario`, `horario`, `repetir` | Lo que tiene fecha |
 | `libros` | Los EPUB y los textos que se suben, la lista de los que tiene que haber en la tarjeta y lo que el aparato dice de los que hay |
+| `diario` | Lo que se hace cada día con el aparato, para las estadísticas. Solo lo lee: lo cuenta él |
 | `noticias`, `notas`, `ajustes` | Lo de esas apps, y el tema, las apps puestas y cuándo se sincroniza solo |
 | `tiempo`, `parte` | Baja el tiempo de Open-Meteo y lo pasa al aparato |
 | `bateria`, `firmware`, `cambios`, `unica` | La gráfica de batería, las versiones, avisar de lo nuevo y publicar lo que es una sola cosa |

@@ -144,9 +144,11 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 			}
 			return m
 		},
-		"peso":   peso,
-		"cielos": func() []string { return dibujosCielo },
-		"letra":  func(i int) string { return string(rune('A' + i)) },
+		"peso":       peso,
+		"tiempo":     tiempoLargo,
+		"fechaCorta": func(f horario.Fecha) string { return fmt.Sprintf("%d %s", f.Time().Day(), mesCorto(f)) },
+		"cielos":     func() []string { return dibujosCielo },
+		"letra":      func(i int) string { return string(rune('A' + i)) },
 		"inicial": func(s string) string {
 			for _, r := range s {
 				return string(r)
@@ -216,6 +218,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /libros/quitar", c.proteger(c.quitarLibro))
 	mux.HandleFunc("GET /resultados", c.proteger(c.resultados))
 	mux.HandleFunc("GET /bateria", c.proteger(c.verBateria))
+	mux.HandleFunc("GET /estadisticas", c.proteger(c.verEstadisticas))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("POST /conflictos/recuperar", c.proteger(c.conflictoRecuperar))
@@ -342,25 +345,26 @@ func (c *Consola) logout(w http.ResponseWriter, r *http.Request) {
 // El título de cada página, en un sitio: lo usan la pestaña del navegador y la marca de
 // la navegación. La lista y los recordatorios comparten plantilla y ponen el suyo.
 var titulos = map[string]string{
-	"login.html":      "Entrar",
-	"panel.html":      "Inicio",
-	"conflictos.html": "Conflictos",
-	"bancos.html":     "Bancos",
-	"resultados.html": "Resultados",
-	"bateria.html":    "Batería",
-	"ajustes.html":    "Ajustes",
-	"horario.html":    "Horario",
-	"calendario.html": "Calendario",
-	"noticias.html":   "Noticias",
-	"libros.html":     "Libros",
-	"notas.html":      "Notas",
-	"agentes.html":    "Agentes",
-	"clima.html":      "Tiempo",
-	"buscar.html":     "Buscar",
-	"banco.html":      "Bancos",
-	"temas.html":      "Temas",
-	"apps.html":       "App Store",
-	"app.html":        "App Store",
+	"login.html":        "Entrar",
+	"panel.html":        "Inicio",
+	"conflictos.html":   "Conflictos",
+	"bancos.html":       "Bancos",
+	"resultados.html":   "Resultados",
+	"bateria.html":      "Batería",
+	"estadisticas.html": "Estadísticas",
+	"ajustes.html":      "Ajustes",
+	"horario.html":      "Horario",
+	"calendario.html":   "Calendario",
+	"noticias.html":     "Noticias",
+	"libros.html":       "Libros",
+	"notas.html":        "Notas",
+	"agentes.html":      "Agentes",
+	"clima.html":        "Tiempo",
+	"buscar.html":       "Buscar",
+	"banco.html":        "Bancos",
+	"temas.html":        "Temas",
+	"apps.html":         "App Store",
+	"app.html":          "App Store",
 }
 
 type enlace struct {
@@ -382,6 +386,7 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/clima", Rotulo: "Tiempo", Icono: "tiempo"},
 		{Ruta: "/noticias", Rotulo: "Noticias", Icono: "noticias"},
 		{Ruta: "/libros", Rotulo: "Libros", Icono: "libros"},
+		{Ruta: "/estadisticas", Rotulo: "Estadísticas", Icono: "estadisticas"},
 		{Ruta: "/bancos", Rotulo: "Bancos", Icono: "bancos", Grupo: "Estudio"},
 		{Ruta: "/resultados", Rotulo: "Resultados", Icono: "resultados"},
 		{Ruta: "/apps", Rotulo: "App Store", Icono: "tienda", Grupo: "Aparato"},

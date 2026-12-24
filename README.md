@@ -33,13 +33,13 @@ nitr0S se usa a diario y va por la versión 0.9: funciona entero, pero todavía 
 
 ### En el aparato
 
-Trece aplicaciones, siete botones y ninguna pantalla táctil.
+Catorce aplicaciones, siete botones y ninguna pantalla táctil.
 
 | | |
 | --- | --- |
 | **Compra** | La lista. Lo que marcas pasa a completados, con cinco segundos para arrepentirte |
-| **Recordatorios** | Los de hoy al abrir, y aparte los de los próximos días. Con hora, y repetidos cada día, semana o mes |
-| **Calendario** y **Horario** | El mes de un vistazo, y el día hora a hora con lo que toca ahora |
+| **Recordatorios** | Los de hoy al abrir, y aparte los de los próximos días. Se repiten cada día, semana o mes, y a su hora llenan la pantalla hasta que pulsas algo |
+| **Calendario** y **Horario** | El mes de un vistazo, con los eventos y los recordatorios, y el día hora a hora con lo que toca ahora |
 | **Test** | Preguntas que se corrigen al contestar o al final, como en un examen. Las que fallas vuelven antes |
 | **Tarjetas** | Mazos para repasar: ves el anverso, piensas y das la vuelta |
 | **Libros** | Los que subes al panel, y los EPUB que ya tuviera la tarjeta. Con su portada y por donde los dejaste |
@@ -47,6 +47,7 @@ Trece aplicaciones, siete botones y ninguna pantalla táctil.
 | **Notas** | Escritas en el panel, a mano en el aparato |
 | **Clima** | Ahora, por horas y la semana |
 | **Pomodoro** | Los minutos en grande |
+| **Estadísticas** | Cuánto lees al día y qué libros has terminado, y también test, tarjetas, Pomodoro y lo demás |
 | **App Store** | Pone y quita las demás. Van dentro del firmware: es al momento y sin wifi |
 | **Ajustes** | Temas, wifi, batería, botones, teclado y versión |
 
@@ -78,7 +79,7 @@ Cupertino, Windows 95, Outer Wilds, Abisal, Vinilo, Alhambra y Menhir.
 ### En el panel web
 
 Lo sirve la Raspberry Pi. Desde ahí escribes la compra, los recordatorios, las notas, el calendario y
-el horario, publicas preguntas y noticias, ves tus resultados y la batería, y pones y quitas
+el horario, publicas preguntas y noticias, ves tus resultados, las estadísticas y la batería, y pones y quitas
 aplicaciones. Lleva el mismo tema que el aparato y se maneja igual de bien desde el móvil.
 
 <p align="center">

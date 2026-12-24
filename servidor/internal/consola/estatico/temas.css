@@ -182,7 +182,7 @@
     .mandos button:hover { background: none; color: var(--tinta); }
     .lado .version { text-align: left; margin-top: 4px; }
     main { padding: 40px 48px 72px 40px; }
-    .cifras:has(> :nth-child(4)) { grid-template-columns: 1.9fr 1fr 1fr 1fr; }
+    .cifras:has(> :nth-child(4)) { grid-template-columns: 1.9fr 1fr 1fr 1fr; } .cifras:has(> :nth-child(5)) { grid-template-columns: 1.4fr repeat(4, 1fr); }
     .titulo { margin-bottom: 52px; } .cifras { margin-bottom: 56px; }
     .dos { gap: 48px 56px; } .pila { gap: 48px; }
     main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos { margin-top: 48px; }
@@ -413,7 +413,7 @@
   .lado nav a .ico { padding: 5px; width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(color-mix(in srgb, var(--c) 80%, #fff), var(--c)); color: #fff; stroke-width: 2.2; }
   .lado nav a { --c: #3a3f4c; }
   .lado nav a:is([href="/"], [href="/clima"]) { --c: #0a6fe0; }
-  .lado nav a:is([href="/listas"], [href="/resultados"]) { --c: #1e8f45; }
+  .lado nav a:is([href="/listas"], [href="/resultados"], [href="/estadisticas"]) { --c: #1e8f45; }
   .lado nav a:is([href="/recordatorios"], [href="/bancos"], [href="/libros"]) { --c: #d9620a; }
   .lado nav a:is([href="/calendario"], [href="/noticias"]) { --c: #d32638; }
   .lado nav a[href="/notas"] { --c: #b47d00; }
@@ -567,7 +567,7 @@
   .lado nav a .ico, .app-ico .ico { fill: var(--c, #ffff80); stroke: #000; stroke-width: 1.4; }
   .lado nav a:is([href="/"], [href="/bancos"], [href="/apps"]) { --c: #ffff80; }
   .lado nav a:is([href="/clima"], [href="/temas"]) { --c: #80e0ff; }
-  .lado nav a:is([href="/listas"], [href="/bateria"], [href="/resultados"], [href="/libros"]) { --c: #60d060; }
+  .lado nav a:is([href="/listas"], [href="/bateria"], [href="/resultados"], [href="/libros"], [href="/estadisticas"]) { --c: #60d060; }
   .lado nav a:is([href="/recordatorios"], [href="/conflictos"]) { --c: #ffcf40; }
   .titulo { color: #fff; }
   .titulo h1 { font-size: clamp(28px, 2.7vw, 38px); line-height: 1; letter-spacing: -.035em; }
@@ -642,7 +642,7 @@
     /* El escritorio. */
     .lado .logo { position: fixed; z-index: 2; left: 14px; top: 26px; padding: 0; font-size: 54px; color: #fff; text-shadow: var(--canto); }
     .lado nav { position: fixed; z-index: 2; left: 12px; top: 102px; bottom: 58px; width: 194px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c0c0c0 #0000; display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
-    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: relative; flex-direction: column; justify-content: start; gap: 5px; height: clamp(62px, calc((100dvh - 162px) / 8), 74px); padding: 2px 0; background: none; color: #fff; font-size: 13px; line-height: 1.25; font-weight: 400; }
+    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: relative; flex-direction: column; justify-content: start; gap: 5px; height: clamp(60px, calc((100dvh - 162px) / 9), 74px); padding: 2px 0; background: none; color: #fff; font-size: 13px; line-height: 1.25; font-weight: 400; }
     .lado nav a .ico { width: 38px; height: 38px; }
     .lado nav a:hover { text-decoration: underline; }
     .lado nav a[aria-current=page]::after { content: ''; position: absolute; z-index: -1; left: 3px; right: 3px; top: 42px; height: 21px; background: #000080; outline: 1px dotted #ffff80; outline-offset: -1px; }
@@ -742,16 +742,16 @@
   .presenta h1 { font-size: 30px; }
 }
 @media (min-width: 901px) {
-  :root[data-piel=hoguera] { --lado: 324px; --paso: clamp(28px, calc((100dvh - 288px) / 16), 38px); }
+  :root[data-piel=hoguera] { --lado: 324px; --paso: clamp(27px, calc((100dvh - 288px) / 17), 37px); }
   [data-piel=hoguera] {
     .lado { padding: 26px 0 18px 24px; background: none; overflow-x: hidden; }
     .lado .logo { font-size: 80px; padding: 0 0 24px; }
     .lado .busca { width: 248px; }
     /* La órbita: el centro queda fuera de la ventana. Cada página está donde le toca, y lo
        elegido arde. Si la ventana es baja, la órbita se aplasta. */
-    .lado nav { flex: none; position: relative; height: calc(var(--paso) * 16); margin: 10px 0; }
+    .lado nav { flex: none; position: relative; height: calc(var(--paso) * 17); margin: 10px 0; }
     .lado nav::before, .lado nav::after { content: ''; position: absolute; top: 50%; border-radius: 50%; pointer-events: none; }
-    .lado nav::before { left: -706px; width: 836px; height: calc(var(--paso) * 22); margin-top: calc(var(--paso) * -11); border: 2px dotted #7f8fb5; }
+    .lado nav::before { left: -706px; width: 836px; height: calc(var(--paso) * 23.4); margin-top: calc(var(--paso) * -11.7); border: 2px dotted #7f8fb5; }
     .lado nav::after { left: -92px; width: 132px; height: 132px; margin-top: -66px; background: radial-gradient(circle, #fff3d6 12%, #ffc878 34%, #ff9a3d 62%, #d85f1c); box-shadow: 0 0 70px 14px #ff9a3d4d; }
     .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: absolute; z-index: 1; left: var(--x); height: var(--paso); padding: 0; gap: 14px; background: none; color: var(--tinta); }
     .lado nav a .ico { width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--c, #8fa3b5); color: #080d1a; stroke-width: 2.4; box-shadow: 0 0 0 5px var(--papel); }
@@ -759,18 +759,18 @@
     .lado nav a[aria-current=page] { color: var(--fuego); }
     .lado nav a[aria-current=page] .ico { background: var(--fuego); box-shadow: 0 0 0 5px var(--papel), 0 0 0 7px var(--fuego); }
     .lado nav a .n, .lado a[aria-current=page] .n { margin: 0; background: var(--fuego); color: var(--sel-tinta); }
-    /* Las dieciséis páginas, en arco: con una más o una menos hay que rehacerlo. */
-    .lado nav a:nth-of-type(1) { --x: 7px; top: 0; --c: #f6ead2; }
-    .lado nav a:nth-of-type(2) { --x: 34px; top: calc(var(--paso) * 1); } .lado nav a:nth-of-type(3) { --x: 57px; top: calc(var(--paso) * 2); }
-    .lado nav a:nth-of-type(4) { --x: 77px; top: calc(var(--paso) * 3); } .lado nav a:nth-of-type(5) { --x: 92px; top: calc(var(--paso) * 4); }
-    .lado nav a:nth-of-type(6) { --x: 104px; top: calc(var(--paso) * 5); } .lado nav a:nth-of-type(7) { --x: 112px; top: calc(var(--paso) * 6); }
-    .lado nav a:nth-of-type(8) { --x: 116px; top: calc(var(--paso) * 7); } .lado nav a:nth-of-type(9) { --x: 116px; top: calc(var(--paso) * 8); }
-    .lado nav a:nth-of-type(10) { --x: 112px; top: calc(var(--paso) * 9); } .lado nav a:nth-of-type(11) { --x: 104px; top: calc(var(--paso) * 10); }
-    .lado nav a:nth-of-type(12) { --x: 92px; top: calc(var(--paso) * 11); } .lado nav a:nth-of-type(13) { --x: 77px; top: calc(var(--paso) * 12); }
-    .lado nav a:nth-of-type(14) { --x: 57px; top: calc(var(--paso) * 13); } .lado nav a:nth-of-type(15) { --x: 34px; top: calc(var(--paso) * 14); }
-    .lado nav a:nth-of-type(16) { --x: 7px; top: calc(var(--paso) * 15); }
-    .lado nav a:nth-of-type(n+2):nth-of-type(-n+9) { --c: #62b3a8; }
-    .lado nav a:nth-of-type(10), .lado nav a:nth-of-type(11) { --c: #c08fd6; }
+    /* Las diecisiete páginas, en arco: con una más o una menos hay que rehacerlo. */
+    .lado nav a:nth-of-type(1) { --x: 3px; top: 0; --c: #f6ead2; } .lado nav a:nth-of-type(2) { --x: 33px; top: calc(var(--paso) * 1); }
+    .lado nav a:nth-of-type(3) { --x: 57px; top: calc(var(--paso) * 2); } .lado nav a:nth-of-type(4) { --x: 76px; top: calc(var(--paso) * 3); }
+    .lado nav a:nth-of-type(5) { --x: 91px; top: calc(var(--paso) * 4); } .lado nav a:nth-of-type(6) { --x: 102px; top: calc(var(--paso) * 5); }
+    .lado nav a:nth-of-type(7) { --x: 110px; top: calc(var(--paso) * 6); } .lado nav a:nth-of-type(8) { --x: 114px; top: calc(var(--paso) * 7); }
+    .lado nav a:nth-of-type(9) { --x: 116px; top: calc(var(--paso) * 8); } .lado nav a:nth-of-type(10) { --x: 114px; top: calc(var(--paso) * 9); }
+    .lado nav a:nth-of-type(11) { --x: 110px; top: calc(var(--paso) * 10); } .lado nav a:nth-of-type(12) { --x: 102px; top: calc(var(--paso) * 11); }
+    .lado nav a:nth-of-type(13) { --x: 91px; top: calc(var(--paso) * 12); } .lado nav a:nth-of-type(14) { --x: 76px; top: calc(var(--paso) * 13); }
+    .lado nav a:nth-of-type(15) { --x: 57px; top: calc(var(--paso) * 14); } .lado nav a:nth-of-type(16) { --x: 33px; top: calc(var(--paso) * 15); }
+    .lado nav a:nth-of-type(17) { --x: 3px; top: calc(var(--paso) * 16); }
+    .lado nav a:nth-of-type(n+2):nth-of-type(-n+10) { --c: #62b3a8; }
+    .lado nav a:nth-of-type(11), .lado nav a:nth-of-type(12) { --c: #c08fd6; }
     .mandos { width: 130px; margin-top: auto; }
     .lado .version { text-align: left; margin: 10px 0 0 4px; }
     main { padding: 30px 36px 56px 20px; }
@@ -897,7 +897,7 @@
   }
 }
 @media (min-width: 901px) {
-  :root[data-piel=inmersion] { --lado: 252px; --agua: 118px; --paso: clamp(21px, calc((100dvh - 318px) / 16), 27px); }
+  :root[data-piel=inmersion] { --lado: 252px; --agua: 118px; --paso: clamp(20px, calc((100dvh - 318px) / 17), 27px); }
   [data-piel=inmersion] {
     .lado { display: contents; }
     .arriba { position: absolute; z-index: -2; left: 0; right: 0; top: 0; display: block; height: calc(var(--agua) - 2px); padding: 0; } .arriba > * { display: none; }
@@ -972,9 +972,9 @@
   &:has(.lado nav a:nth-of-type(7)[aria-current=page]) { --h: 150; --sitio: 6; --salto: 1; }
   &:has(.lado nav a:nth-of-type(8)[aria-current=page]) { --h: 172; --sitio: 7; --salto: 1; }
   &:has(.lado nav a:nth-of-type(9)[aria-current=page]) { --h: 194; --sitio: 8; --salto: 1; }
-  &:has(.lado nav a:nth-of-type(10)[aria-current=page]) { --h: 214; --sitio: 9; --salto: 2; }
+  &:has(.lado nav a:nth-of-type(10)[aria-current=page]) { --h: 214; --sitio: 9; --salto: 1; }
   &:has(.lado nav a:nth-of-type(11)[aria-current=page]) { --h: 234; --sitio: 10; --salto: 2; }
-  &:has(.lado nav a:nth-of-type(12)[aria-current=page]) { --h: 254; --sitio: 11; --salto: 3; }
+  &:has(.lado nav a:nth-of-type(12)[aria-current=page]) { --h: 254; --sitio: 11; --salto: 2; }
   &:has(.lado nav a:nth-of-type(13)[aria-current=page]) { --h: 276; --sitio: 12; --salto: 3; }
   &:has(.lado nav a:nth-of-type(14)[aria-current=page]) { --h: 298; --sitio: 13; --salto: 3; }
   &:has(.lado nav a:nth-of-type(15)[aria-current=page]) { --h: 320; --sitio: 14; --salto: 3; }
@@ -1227,7 +1227,7 @@
   }
 }
 @media (min-width: 901px) {
-  :root[data-piel=alhambra] { --lado: 264px; --paso: clamp(19px, calc((100dvh - 352px) / 17), 27px); }
+  :root[data-piel=alhambra] { --lado: 264px; --paso: clamp(19px, calc((100dvh - 352px) / 18.5), 27px); }
   [data-piel=alhambra] {
     .lado { z-index: 4; padding: 0 28px 14px 18px; image-rendering: pixelated; background: var(--zocalo) 0 100% / 264px 132px no-repeat, var(--pared) 0 0 / 264px 2200px no-repeat; }
     .lado .logo { height: 124px; padding: 0; margin: 0 0 44px; display: flex; align-items: flex-end; justify-content: center; font-size: 56px; }
@@ -1733,3 +1733,4 @@
   [data-piel=alhambra] .lado nav a.viaja::before { animation: viaja .34s cubic-bezier(.3, .8, .2, 1); }
   [data-piel=menhir] .lado nav a.viaja::before { animation: viaja .5s cubic-bezier(.4, 0, .15, 1); }
 }
+@media (max-width: 900px) { :is([data-piel=inmersion], [data-piel=vinilo]) .cifras { row-gap: 14px; } }

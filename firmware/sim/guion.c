@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "../nucleo/almacen.h"
+#include "../nucleo/diario.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
 #include "pbm.h"
@@ -34,7 +35,8 @@ void almacen_poner(uint32_t id, const char *texto, uint8_t marca);
 // segundos Unix a una hora que se lee. «hoy»/«mañana» en vez de la fecha
 // cuando cae cerca, porque en una pantalla que se mira de pasada «18 dic» hace
 // pensar y «mañana» no.
-static int64_t ahora_s_local(void) { return (int64_t)time(NULL); }
+static int64_t g_atras;  // para apuntar algo en otro día
+static int64_t ahora_s_local(void) { return (int64_t)time(NULL) - g_atras; }
 static int32_t desfase_local(int64_t s) {
     time_t t = (time_t)s;
     struct tm l;
@@ -305,6 +307,34 @@ static void sembrar_pomodoros(void) {
     p->sucio = false;
 }
 
+// Cinco meses de todo, y unos libros. El Pomodoro ya ha apuntado lo suyo.
+static void sembrar_diario(void) {
+    const int32_t hoy = n0_diario_hoy();
+    static const uint8_t MINUTOS[9] = {35, 52, 18, 0, 44, 61, 27, 73, 40}, TEST[5] = {20, 0, 35, 10, 0};
+    static const struct { int hace; const char *que; } L[] = {
+        {131, "El árbol de la ciencia"}, {104, "La isla del tesoro"}, {77, "Niebla"},
+        {52, "Los pazos de Ulloa"}, {29, "Veinte mil leguas de viaje submarino"}, {12, "La Regenta"}, {3, "Frankenstein"},
+    };
+    size_t k = 0;
+    for (int32_t d = hoy - 150; d <= hoy; d++) {
+        const int m = MINUTOS[d % 9] * (d % 7 == 3 ? 2 : 1), t = TEST[d % 5];
+        n0_diario_sumar_en(d, N0_DIARIO_LECTURA_S, m * 60);
+        n0_diario_sumar_en(d, N0_DIARIO_PAGINAS, m * 3 / 4);
+        n0_diario_sumar_en(d, N0_DIARIO_PREGUNTAS, t);
+        n0_diario_sumar_en(d, N0_DIARIO_ACIERTOS, t * (70 + d % 20) / 100);
+        n0_diario_sumar_en(d, N0_DIARIO_TARJETAS, t ? 0 : 12);
+        n0_diario_sumar_en(d, N0_DIARIO_RECORDATORIOS, d % 4);
+        n0_diario_sumar_en(d, N0_DIARIO_NOTICIAS, d % 3 * 2);
+        n0_diario_sumar_en(d, N0_DIARIO_COMPRA, d % 7 == 4 ? 14 : 0);
+        if (k < sizeof(L) / sizeof(L[0]) && hoy - L[k].hace == d) {
+            g_atras = (int64_t)L[k].hace * 86400;
+            n0_diario_terminado(L[k++].que);
+            g_atras = 0;
+        }
+    }
+    n0_diario_publicar();
+}
+
 typedef struct {
     const char *app;      // abrir esta app, o NULL para seguir
     n0_accion_t accion;
@@ -477,6 +507,7 @@ int guion_ejecutar(const char *dir, int tema) {
     sv.tablero_hora = hora_del_guion;
     sv.tests_plan = plan_del_guion;
     sembrar_pomodoros();
+    sembrar_diario();
     n0_lanzador_init(&l, &sv, ahora_us);
 
     // El árbitro es el único autorizado a dormir, y el lanzador le quita a
@@ -661,6 +692,17 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_IZQUIERDA, 4, 0, 0, "88-calendario-lleno"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "89-calendario-vuelve"},
         {NULL, N0_ACT_SIGUIENTE, 5, 0, 0, "90-calendario-otro-mes"},
+        {"estadisticas", 0, 0, 0, 0, "91-estadisticas"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "91b-lectura-semana"},
+        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, "91c-lectura-mes"},
+        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, "91d-lectura-todo"},
+        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, "91e-lectura-hoy"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "91f-test-hoy"},
+        {NULL, N0_ACT_ANTERIOR, 1, 0, 0, NULL},
+        {NULL, N0_ACT_DERECHA, 0, 0, 0, "91g-tarjetas-mes"},
+        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
+        {NULL, N0_ACT_IZQUIERDA, 2, 0, 0, NULL},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "91h-libros-leidos"},
         // La App Store: dos páginas, y Tarjetas se obtiene y se abre desde su ficha.
         {"tienda", 0, 0, 0, 0, "92-tienda"},
         {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "92b-tienda-2"},

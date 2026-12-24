@@ -7,6 +7,7 @@
 #include "../nucleo/lectura.h"
 #include "../nucleo/alarma.h"
 #include "../nucleo/almacen.h"
+#include "../nucleo/diario.h"
 #include "../nucleo/repetir.h"
 #include "../nucleo/panel.h"
 #include "../sim/muestras.h"
@@ -1421,10 +1422,10 @@ static void test_las_ocho_apps_del_diseno(void) {
     // tercera fila de la rejilla. El orden de esta lista es el orden de la
     // pantalla de inicio, y por eso se comprueba: mover una app de sitio le
     // cambia el botón a quien ya se lo sabe.
-    static const char *ESPERADAS[13] = {
+    static const char *ESPERADAS[14] = {
         "tests", "listas", "tareas", "noticias", "horario",
         "clima", "estado", "pomodoro", "libros", "calendario",
-        "tienda", "tarjetas", "notas",
+        "tienda", "tarjetas", "notas", "estadisticas",
     };
     const int N = (int)(sizeof(ESPERADAS) / sizeof(ESPERADAS[0]));
     n0_lanzador_t l;
@@ -4467,6 +4468,172 @@ static void test_avisos_y_alarma(void) {
         }
 }
 
+// EL DIARIO: apuntar, publicar y volver a leerlo.
+static int64_t g_diario_s;
+static int64_t hora_diario(void) { return g_diario_s; }
+static uint32_t g_ms;
+static uint32_t ms_falsos(n0_ctx_t *c) { (void)c; return g_ms; }
+
+static void test_diario(void) {
+    static n0_almacen_t a;
+    static uint8_t log[65536], valores[32768];
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&a);
+    n0_almacen_reloj(hora_diario, NULL);
+    const int32_t hoy = HORARIO_MIE;  // 30-12-2026
+    n0_diario_cargar(NULL, 0, NULL);
+
+    // Sin hora no se sabe a qué día va.
+    g_diario_s = 0;
+    n0_diario_sumar(N0_DIARIO_PAGINAS, 3);
+    n0_diario_terminado("Nada");
+    COMPRUEBA(!n0_diario_publicar() && n0_diario_total(N0_DIARIO_PAGINAS) == 0 && a.n == 0, "apunta sin hora");
+
+    g_diario_s = (int64_t)hoy * 86400 + 600;
+    n0_diario_sumar(N0_DIARIO_LECTURA_S, 600);
+    n0_diario_sumar(N0_DIARIO_LECTURA_S, 65000);
+    n0_diario_sumar(N0_DIARIO_COMPRA, 1);
+    n0_diario_sumar(N0_DIARIO_COMPRA, -3);
+    uint32_t v[7];
+    n0_diario_serie(N0_DIARIO_LECTURA_S, hoy - 6, 7, v);
+    COMPRUEBA(v[6] == 65535 && v[5] == 0, "no cuenta o da la vuelta: %u", (unsigned)v[6]);
+    COMPRUEBA(n0_diario_total(N0_DIARIO_COMPRA) == 0, "baja de cero");
+    COMPRUEBA(a.n == 0, "escribe en el registro antes de publicar");
+    COMPRUEBA(n0_diario_publicar() && !n0_diario_publicar(), "publica dos veces lo mismo");
+    const size_t antes = a.n;
+    n0_diario_sumar(N0_DIARIO_PAGINAS, 7);
+    n0_diario_publicar();
+    COMPRUEBA(a.n > antes && a.n - antes < 200, "un día ocupa %u", (unsigned)(a.n - antes));
+
+    // Los terminados: una vez cada uno, y dentro de tres meses otra.
+    n0_diario_terminado("Niebla");
+    n0_diario_terminado("Niebla");
+    n0_diario_publicar();
+    n0_diario_terminado("Niebla");
+    COMPRUEBA(n0_diario_total(N0_DIARIO_LIBROS) == 1, "el mismo libro cuenta %u veces", (unsigned)n0_diario_total(N0_DIARIO_LIBROS));
+    g_diario_s += 3 * 86400;  // ya es enero
+    n0_diario_terminado("Niebla");
+    n0_diario_terminado("La Regenta");
+    n0_terminado_t t[4];
+    COMPRUEBA(n0_diario_terminados(0, t, 4) == 2 && !strcmp(t[0].titulo, "La Regenta") && t[1].dia == hoy, "los terminados");
+    COMPRUEBA(n0_diario_terminados(1, t, 4) == 1 && !strcmp(t[0].titulo, "Niebla"), "saltándose uno");
+    g_diario_s += 90 * 86400;
+    n0_diario_terminado("Niebla");
+    COMPRUEBA(n0_diario_total(N0_DIARIO_LIBROS) == 3, "releer no cuenta");
+    // Más de los que caben por publicar.
+    for (int i = 0; i < 10; i++) {
+        char q[8];
+        snprintf(q, sizeof(q), "L%d", i);
+        n0_diario_terminado(q);
+    }
+    COMPRUEBA(n0_diario_total(N0_DIARIO_LIBROS) == 13, "se pierden libros: %u", (unsigned)n0_diario_total(N0_DIARIO_LIBROS));
+
+    // Si lo de aquí se pierde, sigue por lo publicado; y lo que vuelve de la NVS es lo mismo.
+    g_diario_s = (int64_t)hoy * 86400;
+    n0_diario_publicar();
+    static n0_diario_datos_t copia;
+    copia = n0_diario()->d;
+    n0_diario_cargar(NULL, 0, NULL);
+    n0_diario_sumar(N0_DIARIO_PAGINAS, 1);
+    COMPRUEBA(n0_diario_total(N0_DIARIO_PAGINAS) == 8 && n0_diario_total(N0_DIARIO_LECTURA_S) == 65535, "empieza de cero");
+    COMPRUEBA(n0_diario_cargar(&copia, sizeof(copia), NULL) && !n0_diario_cargar(&copia, sizeof(copia) - 1, NULL), "carga lo que no es");
+    copia.version = 9;
+    COMPRUEBA(!n0_diario_cargar(&copia, sizeof(copia), NULL), "carga otra versión");
+
+    // Más días que filas: los viejos se publican solos, y la racha llega a todos.
+    g_diario_s = (int64_t)(hoy + 200) * 86400;
+    for (int d = 100; d <= 200; d++) n0_diario_sumar_en(hoy + d, N0_DIARIO_NOTICIAS, 2);
+    COMPRUEBA(n0_diario_total(N0_DIARIO_NOTICIAS) == 202, "de 101 días quedan %u", (unsigned)n0_diario_total(N0_DIARIO_NOTICIAS));
+    COMPRUEBA(n0_diario_racha(N0_DIARIO_NOTICIAS) == 101 && n0_diario_racha(N0_DIARIO_TARJETAS) == 0, "la racha es de %d", n0_diario_racha(N0_DIARIO_NOTICIAS));
+    g_diario_s += 86400;
+    COMPRUEBA(n0_diario_racha(N0_DIARIO_NOTICIAS) == 101, "la racha se pierde por la mañana");
+    g_diario_s += 86400;
+    COMPRUEBA(n0_diario_racha(N0_DIARIO_NOTICIAS) == 0, "la racha no se pierde");
+
+    // Con lo del Pomodoro, la primera vez.
+    static n0_pomo_t p;
+    n0_pomo_init(&p);
+    p.d.dias[0] = (n0_pomo_suma_t){.conc_s = 3000, .dia = (uint16_t)(hoy + 201), .bloques = 2};
+    n0_diario_cargar(NULL, 0, &p);
+    COMPRUEBA(n0_diario_total(N0_DIARIO_ENFOQUE_S) == 3000 && n0_diario_total(N0_DIARIO_SESIONES) == 2, "no hereda el Pomodoro");
+    n0_diario_publicar();
+    n0_diario_cargar(NULL, 0, &p);
+    COMPRUEBA(n0_diario_total(N0_DIARIO_ENFOQUE_S) == 3000, "lo hereda dos veces");
+
+    // LEER UN LIBRO: el tiempo de cada página, y al final está terminado.
+    n0_diario_cargar(NULL, 0, NULL);
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    g_lee_total = hacer_libro();
+    g_lee_letra = 1;
+    g_lee_marca = 0;
+    n0_servicios_t sv = N0_SERVICIOS_ALMACEN;
+    sv.libros_n = lee_n;
+    sv.libros_info = lee_info;
+    sv.libros_texto = lee_texto;
+    sv.libros_marcar = lee_marcar;
+    sv.libros_letra = lee_letra;
+    sv.libros_portada = lee_portada;
+    sv.ahora_ms = ms_falsos;
+    n0_lanzador_t l;
+    n0_lanzador_init(&l, &sv, reloj_falso);
+    n0_registrar_apps(&l);
+    COMPRUEBA(n0_abrir(&l, "libros", true) == N0_OK, "no abre");
+    n0_apps_fijar_caja(&l, n0_tema(0), 480, 800);
+#define PULSA(ac) do { n0_evento_t e_ = {N0_EV_ACCION, (ac), 0, 0}; COMPRUEBA(n0_evento(&l, &e_) == N0_OK, "una tecla falla"); } while (0)
+    g_ms = 0xFFFFF000u;  // y que el contador dé la vuelta por medio
+    PULSA(N0_ACT_ELEGIR);
+    for (int i = 0; i < 4; i++) {
+        g_ms += 60000;
+        PULSA(N0_ACT_DERECHA);
+    }
+    g_ms += 1000;
+    PULSA(N0_ACT_DERECHA);  // buscando
+    g_ms += 3600000;
+    PULSA(N0_ACT_IZQUIERDA);  // se quedó abierto
+    COMPRUEBA(n0_diario_total(N0_DIARIO_LECTURA_S) == 300 && n0_diario_total(N0_DIARIO_PAGINAS) == 4, "lee %u s y %u páginas",
+              (unsigned)n0_diario_total(N0_DIARIO_LECTURA_S), (unsigned)n0_diario_total(N0_DIARIO_PAGINAS));
+    COMPRUEBA(n0_diario_total(N0_DIARIO_LIBROS) == 0, "terminado a la mitad");
+    for (int i = 0; i < 300; i++) PULSA(N0_ACT_DERECHA);
+    COMPRUEBA(n0_diario_total(N0_DIARIO_LIBROS) == 1, "no se termina");
+    PULSA(N0_ACT_ATRAS);
+
+    // LA APP, recorrida entera en todos los temas, con mucho y con nada.
+    for (int i = 0; i < 20; i++) {
+        char q[64];
+        snprintf(q, sizeof(q), "Un libro con un título larguísimo que no cabe %d", i);
+        n0_diario_terminado(q);
+        n0_diario_sumar(N0_DIARIO_LECTURA_S, 65535);
+        n0_diario_sumar(N0_DIARIO_PREGUNTAS, 9999);
+    }
+    static uint8_t bits[480 / 8 * 800];
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, bits, 480, 800);
+    for (int vez = 0; vez < 3; vez++) {
+        if (vez == 1) {
+            n0_diario_cargar(NULL, 0, NULL);
+            n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+        }
+        if (vez == 2) g_diario_s = 0;
+        n0_desenrollar(&l);
+        COMPRUEBA(n0_abrir(&l, "estadisticas", true) == N0_OK, "no abre las estadísticas");
+        n0_apps_fijar_fpp(&l, 9);
+        static const uint8_t TECLAS[] = {N0_ACT_ELEGIR, N0_ACT_SIGUIENTE, N0_ACT_SIGUIENTE, N0_ACT_SIGUIENTE, N0_ACT_DERECHA, N0_ACT_IZQUIERDA,
+                                         N0_ACT_ANTERIOR, N0_ACT_ELEGIR, N0_ACT_ATRAS, N0_ACT_IZQUIERDA, N0_ACT_ELEGIR, N0_ACT_DERECHA,
+                                         N0_ACT_SIGUIENTE, N0_ACT_SIGUIENTE, N0_ACT_IZQUIERDA};
+        for (size_t k = 0; k < sizeof(TECLAS); k++) {
+            for (int tema = 0; tema < N0_TEMAS; tema++) {
+                n0_pintar(&l, &lz, n0_tema(tema));
+                COMPRUEBA(n0_vista_validar(n0_ultima_vista()) == N0_VISTA_OK && n0_activa(&l) >= 0, "no se pinta tras %u teclas", (unsigned)k);
+            }
+            if (vez == 2) break;
+            PULSA(TECLAS[k]);
+        }
+    }
+#undef PULSA
+    n0_almacen_reloj(NULL, NULL);
+    n0_diario_cargar(NULL, 0, NULL);
+}
+
 static void test_calendario_app(void) {
     static n0_almacen_t a;
     static n0_lanzador_t l;
@@ -5281,7 +5448,7 @@ static void test_el_orden_de_las_apps(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     ir_a(&l, "Pantalla");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "11"), "no dice cuántas hay");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "12"), "no dice cuántas hay");
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
@@ -5313,7 +5480,7 @@ static void test_el_orden_de_las_apps(void) {
     for (int i = 0; i < 5; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     accion_de_prueba(&l, N0_ACT_ATRAS);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "10"), "no dice cuántas quedan");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "11"), "no dice cuántas quedan");
     accion_de_prueba(&l, N0_ACT_ATRAS);
     accion_de_prueba(&l, N0_ACT_ATRAS);
     // En el inicio: el cursor va con Ajustes a su sitio nuevo, y lo que se abre es lo que se ve.
@@ -5526,7 +5693,7 @@ static void test_la_app_store(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     n0_ctx_t suelto = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
     uint8_t o[N0_MAX_APPS];
-    COMPRUEBA(n0_inicio_leer(&suelto, o) == 12 && !strcmp(n0_apps_app(o[11])->id, "tarjetas"), "al obtenerla no sale la última");
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 13 && !strcmp(n0_apps_app(o[12])->id, "tarjetas"), "al obtenerla no sale la última");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     COMPRUEBA(!strcmp(l.apps[n0_activa(&l)].app->id, "tarjetas"), "Abrir no abre");
     accion_de_prueba(&l, N0_ACT_ATRAS);
@@ -5534,9 +5701,9 @@ static void test_la_app_store(void) {
     // Test se quita y vuelve: entonces es la última, y las demás no se han movido.
     for (int k = 0; k < 3; k++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
     accion_de_prueba(&l, N0_ACT_ELEGIR_LARGO);
-    COMPRUEBA(n0_inicio_leer(&suelto, o) == 11 && o[0] == 1, "Test no se quita");
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 12 && o[0] == 1, "Test no se quita");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(n0_inicio_leer(&suelto, o) == 12 && o[11] == 0 && o[0] == 1 && o[1] == 2 && o[10] == 11, "Test no vuelve al final");
+    COMPRUEBA(n0_inicio_leer(&suelto, o) == 13 && o[12] == 0 && o[0] == 1 && o[1] == 2 && o[11] == 11, "Test no vuelve al final");
 
     // Si la que se abre encima falla, se dice, y al pulsar se sigue en la tienda.
     l.apps[0].fallos_seguidos = 0;
@@ -5556,7 +5723,7 @@ static void test_la_app_store(void) {
     l.ctx[0].arena_n = cuanta;
     n0_desenrollar(&l);
 
-    // Con las trece, todo lo que lleva el inicio sigue cabiendo encima del pie.
+    // Con las catorce, todo lo que lleva el inicio sigue cabiendo encima del pie.
     g_ver_p[N0_GUSTO_APPS] = 3 << 11;
     for (int t = 0; t < N0_TEMAS; t++)
         for (int w = 0; w < 0x60; w++) {
@@ -7273,6 +7440,7 @@ int main(void) {
     test_calendario_formato();
     test_calendario_app();
     test_avisos_y_alarma();
+    test_diario();
     test_pomodoro_un_ciclo();
     test_pomodoro_saltar_y_olvidar();
     test_pomodoro_guardar();

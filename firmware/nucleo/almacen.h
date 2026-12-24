@@ -144,6 +144,18 @@ size_t n0_estante_libro(uint8_t v[N0_ESTANTE_LIBRO], const n0_libro_t *b, const 
 #define N0_ESTANTE_PAGINAS 4
 bool n0_almacen_estante(int pagina, const uint8_t *v, size_t n);
 
+// --- El diario, para las estadísticas --------------------------------------------
+//
+// Una entidad por mes, que solo escribe el aparato: ver diario.h y servidor/internal/diario.
+#define N0_DIARIO_BASE 10000u  // de N0_CREADOR_AJUSTES, más el mes (n0_mes_de)
+#define N0_DIARIO_CAMPO_DIAS 1
+#define N0_DIARIO_CAMPO_LIBROS 2
+const uint8_t *n0_almacen_diario(int32_t mes, uint16_t campo, uint16_t *n);  // NULL si no hay
+int32_t n0_almacen_diario_primero(void);  // el primer mes que hay, o -1
+n0_err_t n0_almacen_diario_fijar(int32_t mes, uint16_t campo, const void *v, uint16_t n);
+// Hoy, en días desde 1970 y hora de aquí; 0 si no hay hora de fiar.
+int32_t n0_almacen_hoy(void);
+
 // --- Los ajustes que se comparten con el panel ---------------------------------
 //
 // El tema y qué apps están puestas se cambian en el aparato o en la consola. Cada uno es una

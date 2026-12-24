@@ -31,6 +31,18 @@
     avisos();
   }
 
+  // Lo que dice cada barra de una gráfica, encima. Escucha desde fuera: la página de dentro cambia.
+  function barra(e) {
+    var b = e.target.closest && e.target.closest('.graf .barra');
+    d.querySelectorAll('.graf .barra').length && d.querySelectorAll('.graf output').forEach(function (o) { if (!b || !b.closest('.graf').contains(o)) o.hidden = true; });
+    if (!b) return;
+    var g = b.closest('.graf'), o = g.querySelector('output'), c = g.getBoundingClientRect(), r = b.getBoundingClientRect();
+    o.hidden = false; o.textContent = b.dataset.dice;
+    o.style.left = Math.max(0, Math.min(c.width - o.offsetWidth, r.left - c.left + r.width / 2 - o.offsetWidth / 2)) + 'px';
+  }
+  d.addEventListener('pointerover', barra);
+  d.addEventListener('focusin', barra);
+
   // Lo que apunta la dirección, abierto y a la vista.
   function senalar() {
     var e = location.hash.length > 1 && d.getElementById(decodeURIComponent(location.hash.slice(1)));

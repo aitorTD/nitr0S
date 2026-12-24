@@ -157,7 +157,6 @@ static void sembrar(void) {
     }
     e = n0_almacen_crear(&g_almacen, 80);
     n0_almacen_fijar(&g_almacen, e, 80, 1, cal, w);
-    sembrar_pomodoros();
 }
 
 EXPORTA("lienzo") uint8_t *lienzo(void) { return g_bits; }
@@ -177,6 +176,9 @@ EXPORTA("arrancar") int arrancar(int tema) {
     sv.avisar_en = avisar_en;
     sv.wifi_buscar = buscar;
     sv.wifi_conectar = conectar;
+    n0_diario_cargar(NULL, 0, NULL);  // al cambiar de tema se arranca otra vez
+    sembrar_pomodoros();
+    sembrar_diario();
     n0_lanzador_init(&g_l, &sv, ahora_us);
     memset(&g_contab, 0, sizeof(g_contab));
     n0_arbitro_init(&g_arbitro, &g_contab, ahora_us);

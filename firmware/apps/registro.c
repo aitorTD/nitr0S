@@ -9,7 +9,7 @@
 //
 //   Test         Compra     Recordatorios  Noticias
 //   Horario      Clima      Ajustes    Pomodoro
-//   Libros       Calendario App Store
+//   Libros       Calendario App Store   Estadísticas
 //
 // Tarjetas y Notas no salen hasta que se obtienen en la App Store: ver n0_ficha_t.
 //
@@ -28,6 +28,7 @@ extern const n0_app_t n0_app_calendario;
 extern const n0_app_t n0_app_tienda;
 extern const n0_app_t n0_app_tarjetas;
 extern const n0_app_t n0_app_notas;
+extern const n0_app_t n0_app_estadisticas;
 
 // Las arenas. El tamaño va junto a la app a propósito: así se ve de un vistazo qué cuesta
 // cada una.
@@ -48,6 +49,7 @@ static char arena_tienda[N0_ARENA_TIENDA];
 // La semana entera y los textos de una pantalla.
 #define ARENA_CLIMA 2048
 #define ARENA_POMODORO 1024
+#define ARENA_ESTADISTICAS 2048
 // Ocho días de veinticuatro bloques, con sus nombres enteros.
 #define ARENA_HORARIO 26624
 
@@ -55,7 +57,7 @@ static char arena_tienda[N0_ARENA_TIENDA];
 // RAM interna le quitan sitio a la radio y al TLS, y con la segunda ya ni enlazaba.
 #ifdef N0_ARENAS_DE_FUERA
 static char *arena_libros, *arena_noticias, *arena_clima, *arena_pomodoro, *arena_horario, *arena_tarjetas,
-    *arena_notas;
+    *arena_notas, *arena_estadisticas;
 void n0_apps_arenas(void *(*pedir)(size_t)) {
     // Si no hay sitio la app no se carga, y el lanzador lo dice.
     arena_libros = pedir(ARENA_LIBROS);
@@ -65,11 +67,12 @@ void n0_apps_arenas(void *(*pedir)(size_t)) {
     arena_horario = pedir(ARENA_HORARIO);
     arena_tarjetas = pedir(N0_ARENA_TARJETAS);
     arena_notas = pedir(N0_ARENA_NOTAS);
+    arena_estadisticas = pedir(ARENA_ESTADISTICAS);
 }
 #else
 static char arena_libros[ARENA_LIBROS], arena_noticias[ARENA_NOTICIAS], arena_clima[ARENA_CLIMA],
     arena_pomodoro[ARENA_POMODORO], arena_horario[ARENA_HORARIO], arena_tarjetas[N0_ARENA_TARJETAS],
-    arena_notas[N0_ARENA_NOTAS];
+    arena_notas[N0_ARENA_NOTAS], arena_estadisticas[ARENA_ESTADISTICAS];
 #endif
 
 typedef struct {
@@ -98,11 +101,12 @@ static entrada_t tabla(int i) {
         case 9: return (entrada_t){&n0_app_calendario, arena_calendario, ARENA_CALENDARIO};
         case 10: return (entrada_t){&n0_app_tienda, arena_tienda, N0_ARENA_TIENDA};
         case 11: return (entrada_t){&n0_app_tarjetas, arena_tarjetas, N0_ARENA_TARJETAS};
-        default: return (entrada_t){&n0_app_notas, arena_notas, N0_ARENA_NOTAS};
+        case 12: return (entrada_t){&n0_app_notas, arena_notas, N0_ARENA_NOTAS};
+        default: return (entrada_t){&n0_app_estadisticas, arena_estadisticas, ARENA_ESTADISTICAS};
     }
 }
 
-#define N_APPS 13
+#define N_APPS 14
 _Static_assert(N_APPS <= N0_MAX_APPS, "no caben en el lanzador");
 
 int n0_apps_n(void) { return N_APPS; }
@@ -210,6 +214,7 @@ void n0_estado_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tests_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_tarjetas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_notas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
+void n0_estadisticas_fijar_fpp(n0_ctx_t *c, int16_t fpp);
 void n0_notas_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 void n0_libros_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
 void n0_noticias_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, int16_t alto);
@@ -242,6 +247,8 @@ void n0_apps_fijar_fpp(n0_lanzador_t *l, int16_t fpp) {
         n0_tarjetas_fijar_fpp(&l->ctx[a], fpp);
     else if (app == &n0_app_notas)
         n0_notas_fijar_fpp(&l->ctx[a], fpp);
+    else if (app == &n0_app_estadisticas)
+        n0_estadisticas_fijar_fpp(&l->ctx[a], fpp);
 }
 
 // --- Mover la selección, igual en las tres listas ----------------------------

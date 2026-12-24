@@ -35,6 +35,7 @@
 #include <string.h>
 
 #include "../nucleo/app.h"
+#include "../nucleo/diario.h"
 #include "../nucleo/banco.h"
 #include "../nucleo/render.h"
 
@@ -348,6 +349,8 @@ static void anotar(n0_ctx_t *c) {
         .examen = g_gusto.examen,
         .primera = e->anotadas == 0,
     };
+    n0_diario_sumar(N0_DIARIO_PREGUNTAS, 1);
+    if (r.acierto) n0_diario_sumar(N0_DIARIO_ACIERTOS, 1);
     if (c->sv->test_respuesta && c->sv->test_respuesta(c, &r) == N0_OK) e->anotadas++;
     else e->perdidas++;
 }

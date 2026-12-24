@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "../nucleo/app.h"
+#include "../nucleo/diario.h"
 #include "../nucleo/edicion.h"
 #include "../nucleo/lectura.h"
 #include "../nucleo/render.h"
@@ -193,6 +194,7 @@ static n0_err_t apuntar(n0_ctx_t *c, int i, bool leida) {
         if (e->leida[j]) ids[n++] = e->ns[j].id;
     n0_err_t r = c->sv->noticias_leidas(c, ids, &n, true);
     if (r != N0_OK) e->leida[i] = !leida;  // no se guardó: que no lo parezca
+    else n0_diario_sumar(N0_DIARIO_NOTICIAS, leida ? 1 : -1);
     return r;
 }
 

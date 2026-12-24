@@ -1,3 +1,17 @@
+{{define "barras"}}{{with .G}}<div class="graf{{if lt .Ancho 900}} chica{{end}}">
+  <svg viewBox="0 0 {{.Ancho}} {{.Alto}}" role="group" aria-label="{{$.Que}}">
+    {{if .Dos}}<defs><pattern id="rayas" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="var(--tinta)" stroke-width="2"/></pattern></defs>{{end}}
+    {{$g := .}}{{range .Alturas}}<line x1="{{$g.Izq}}" x2="{{$g.Der}}" y1="{{.Pos}}" y2="{{.Pos}}" stroke="var(--raya)"/>
+    <text x="{{$g.Izq}}" dx="-8" y="{{.Pos}}" dy="4" text-anchor="end">{{.Texto}}</text>{{end}}
+    {{range .Dias}}<text x="{{printf "%.1f" .Pos}}" y="{{$g.Abajo}}" dy="24" text-anchor="middle">{{.Texto}}</text>{{end}}
+    {{range .Barras}}<g class="barra" tabindex="0" role="img" aria-label="{{.Dice}}" data-dice="{{.Dice}}">
+      <rect x="{{printf "%.1f" .X}}" y="12" width="{{printf "%.1f" .Ancho}}" height="{{$g.Abajo}}" fill="transparent"/>
+      {{if gt .AltoMal 0.0}}<rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YMal}}" width="{{printf "%.1f" .Ancho}}" height="{{printf "%.1f" .AltoMal}}" fill="url(#rayas)" stroke="var(--tinta)"/>{{end}}
+      {{if gt .AltoBien 0.0}}<rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YBien}}" width="{{printf "%.1f" .Ancho}}" height="{{printf "%.1f" .AltoBien}}" fill="var(--tinta)"/>{{end}}</g>{{end}}
+  </svg>
+  <output hidden></output>
+  {{if .Dos}}<p class="nota ley"><span><i class="lleno"></i>Bien</span><span><i class="rayado"></i>Mal</span></p>{{end}}
+</div>{{end}}{{end}}
 {{template "cabeza" .}}
 {{if not .R.Todo.Total}}
 <div class="titulo"><h1>Resultados</h1></div>
@@ -15,37 +29,9 @@
 <section class="marco">
   <header><h2>Preguntas de cada día</h2><span class="dato">Últimos {{$.NDias}} días</span></header>
   <div class="dentro">
-    <div class="graf">
-      <svg viewBox="0 0 900 240" role="img" aria-label="Preguntas contestadas cada día, bien y mal">
-        <defs><pattern id="rayas" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="var(--tinta)" stroke-width="2"/></pattern></defs>
-        {{range .Alturas}}<line x1="62" x2="890" y1="{{.Pos}}" y2="{{.Pos}}" stroke="var(--raya)"/>
-        <text x="54" y="{{.Pos}}" dy="4" text-anchor="end">{{.Texto}}</text>{{end}}
-        {{range .Dias}}<text x="{{printf "%.1f" .Pos}}" y="230" text-anchor="middle">{{.Texto}}</text>{{end}}
-        {{range .Barras}}<g class="barra" tabindex="0" role="img" aria-label="{{.Dice}}" data-dice="{{.Dice}}">
-          <rect x="{{printf "%.1f" .X}}" y="12" width="{{printf "%.1f" .Ancho}}" height="192" fill="transparent"/>
-          {{if gt .AltoMal 0.0}}<rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YMal}}" width="{{printf "%.1f" .Ancho}}" height="{{printf "%.1f" .AltoMal}}" fill="url(#rayas)" stroke="var(--tinta)"/>{{end}}
-          {{if gt .AltoBien 0.0}}<rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YBien}}" width="{{printf "%.1f" .Ancho}}" height="{{printf "%.1f" .AltoBien}}" fill="var(--tinta)"/>{{end}}</g>{{end}}
-      </svg>
-      <output hidden></output>
-      <p class="nota ley"><span><i class="lleno"></i>Bien</span><span><i class="rayado"></i>Mal</span></p>
-    </div>
+    {{template "barras" (con "G" . "Que" "Preguntas contestadas cada día, bien y mal")}}
   </div>
 </section>
-<script>
-(function () {
-  var g = document.querySelector('.graf'), o = g.querySelector('output');
-  var quita = function () { o.hidden = true; };
-  g.querySelectorAll('.barra').forEach(function (b) {
-    var pon = function () {
-      var c = g.getBoundingClientRect(), r = b.getBoundingClientRect();
-      o.hidden = false; o.textContent = b.dataset.dice;
-      o.style.left = Math.max(0, Math.min(c.width - o.offsetWidth, r.left - c.left + r.width / 2 - o.offsetWidth / 2)) + 'px';
-    };
-    b.addEventListener('pointerenter', pon); b.addEventListener('focus', pon);
-    b.addEventListener('pointerleave', quita); b.addEventListener('blur', quita);
-  });
-})();
-</script>
 {{end}}
 
 <div class="dos igual">

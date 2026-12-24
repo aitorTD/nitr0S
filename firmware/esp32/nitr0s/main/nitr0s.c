@@ -46,6 +46,7 @@
 #include "../../../nucleo/palabras.h"
 #include "../../../nucleo/agenda.h"
 #include "../../../nucleo/alarma.h"
+#include "../../../nucleo/diario.h"
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
 #include "../../../nucleo/portada.h"
@@ -599,6 +600,9 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         // radio encendida dando vueltas hasta vaciar la batería, y de los dos
         // males ese es el peor con diferencia.
         const int VUELTAS_MAX = 24;
+        // Lo que se ha hecho hoy, para el panel. Con la radio ya encendida y no antes, que sale
+        // en este mismo ciclo; y si el registro va lleno de lo que no ha podido salir, que espere.
+        if (S.al->n < GUARDADO_TAM / 4 * 3) n0_diario_publicar();
         n0_sinc_res_t r = N0_SINC_OK;
         int vueltas = 0;
         do {
@@ -1585,6 +1589,19 @@ static void pomodoro_guardar(void) {
         ESP_LOGE(ETQ, "no se pudo guardar el pomodoro");
 }
 
+// EL DIARIO, que es de donde salen las estadísticas. Se guarda al cerrar y al dormir, y si se
+// sigue despierto, cada cinco minutos: con cada página serían cientos de escrituras al día.
+#define DIARIO_CADA_US (5 * 60 * 1000000LL)
+static void diario_guardar(bool ya) {
+    static int64_t ultima;
+    n0_diario_t *d = n0_diario();
+    const int64_t t = esp_timer_get_time();
+    if (!d->sucio || (!ya && t - ultima < DIARIO_CADA_US)) return;
+    ultima = t;
+    d->sucio = false;
+    if (!ajustes_fijar_diario(&d->d, sizeof(d->d))) ESP_LOGE(ETQ, "no se pudo guardar el diario");
+}
+
 static void pomodoro_cargar(void) {
     static n0_pomo_datos_t d;
     size_t n = ajustes_pomodoro(&d, sizeof(d));
@@ -1852,6 +1869,7 @@ static void recoger(void) {
         n0_pomo_al_apagar(n0_pomo(), ahora, reloj_desfase_s(ahora));
         pomodoro_guardar();
     }
+    diario_guardar(true);
     guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n);
     libroteca_guardar();  // aquí, que más abajo se desmonta la tarjeta
 }
@@ -2526,7 +2544,14 @@ void app_main(void) {
 
     // El Pomodoro, por donde fuera. Si estaba contando es que esto es un reinicio, porque
     // al apagar se pausa: se vuelve a su pantalla como si no hubiera pasado nada.
-    pomodoro_cargar();
+    {
+        // El diario, primero: al cargar el Pomodoro se puede cerrar un bloque, y se apunta. Si
+        // no hay, al revés: empieza con lo que el Pomodoro tenía.
+        static n0_diario_datos_t d;
+        const bool hay = n0_diario_cargar(&d, ajustes_diario(&d, sizeof(d)), NULL);
+        pomodoro_cargar();
+        if (!hay) n0_diario_cargar(NULL, 0, n0_pomo());
+    }
     if (n0_pomo_contando(n0_pomo(), reloj_ahora_s())) n0_apps_pomodoro_delante(&S.lanz);
 
     // LA ALARMA, antes que nada. Hasta que sea la hora se espera despierto, que es menos de un
@@ -2765,6 +2790,7 @@ void app_main(void) {
         // Por dónde vas en el libro, con la página ya en el cristal: escribir en
         // la tarjeta antes de pintar se notaría en cada pase.
         libroteca_guardar();
+        diario_guardar(false);
 
         // LAS PORTADAS QUE FALTAN, de una en una y solo si llevas un momento sin
         // tocar nada: mientras se saca una, el aparato no atiende. Se repinta una
@@ -2971,6 +2997,7 @@ void app_main(void) {
         // Antes de dormir, la pila de apps se desenrolla y el panel se manda
         // dormir. La tinta retiene lo último que se pintó sin gastar nada.
         n0_desenrollar(&S.lanz);
+        diario_guardar(true);
         libroteca_guardar();
 
         // LA LIMPIEZA QUE SE DEBA, ANTES DE DORMIR. Y esto es un arreglo de un

@@ -56,6 +56,7 @@ var esquemaV1 = merge.MapSchema{
 	80: merge.OwnerServer, // calendario: igual que el horario
 	90: merge.OwnerShared, // libros: el hash de la lista de los que tiene que haber en la tarjeta
 	91: merge.OwnerDevice, // la estantería: los libros que hay en la tarjeta y por dónde va cada uno
+	92: merge.OwnerDevice, // el diario: lo que se hace cada día, una entidad por mes
 	50: merge.OwnerShared, // noticias: la edición la pone la Pi y las leídas el aparato, cada uno su campo
 }
 

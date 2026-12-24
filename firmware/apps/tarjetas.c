@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../nucleo/diario.h"
 #include "../nucleo/banco.h"
 #include "../nucleo/render.h"
 #include "estudio.h"
@@ -96,6 +97,7 @@ static void contestar(n0_ctx_t *c, bool la_sabia) {
     if (e->vistas < e->total) {  // la primera vez que sale
         e->vistas++;
         if (la_sabia) e->sabidas++;
+        n0_diario_sumar(N0_DIARIO_TARJETAS, 1);
         const n0_respuesta_t r = {
             .question_id = e->p.question_id,
             .bank_id = e->bank_id,

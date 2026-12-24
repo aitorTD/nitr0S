@@ -16,9 +16,11 @@ type barraDia struct {
 	Dice              string
 }
 
-type graficaDias struct {
-	Barras        []barraDia
-	Dias, Alturas []marcaGraf
+type grafBarras struct {
+	Ancho, Alto, Izq, Der, Abajo int
+	Barras                       []barraDia
+	Dias, Alturas                []marcaGraf
+	Dos                          bool // lo contestado y, abajo y macizo, lo acertado
 }
 
 // redondo es el primer número de los de contar —1, 2, 5, 10, 20, 50…— que llega a n.
@@ -32,7 +34,7 @@ func redondo(n int) int {
 	}
 }
 
-func (c *Consola) dibujarDias(ds []repasos.Cuenta) *graficaDias {
+func (c *Consola) dibujarDias(ds []repasos.Cuenta) *grafBarras {
 	tope := 0
 	for _, d := range ds {
 		tope = max(tope, d.Total)
@@ -41,7 +43,7 @@ func (c *Consola) dibujarDias(ds []repasos.Cuenta) *graficaDias {
 		return nil
 	}
 	tope = max(redondo(tope), 2)
-	g, hoy := &graficaDias{}, c.cfg.Now().Local()
+	g, hoy := &grafBarras{Ancho: grafAncho, Alto: grafAlto, Izq: grafIzq, Der: grafDer, Abajo: grafAbajo, Dos: true}, c.cfg.Now().Local()
 	paso := float64(grafDer-grafIzq) / float64(len(ds))
 	y := func(n int) float64 { return grafAbajo - float64(grafAbajo-grafArriba)*float64(n)/float64(tope) }
 	for i, d := range ds {

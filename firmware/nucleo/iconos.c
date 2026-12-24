@@ -97,6 +97,21 @@ static const pieza_t ico_horario[] = {
     FIN,
 };
 
+// Tres barras sobre su suelo: las estadísticas.
+static const pieza_t ico_estadisticas[] = {
+    L(5, 42, 43, 42),
+    CAJA(8, 26, 8, 16), CAJA(20, 6, 8, 36), CAJA(32, 16, 8, 26),
+    FIN,
+};
+
+// Un libro cerrado con su marca: leído.
+static const pieza_t ico_leido[] = {
+    CAJA(9, 5, 30, 38),
+    L(15, 5, 15, 43),
+    L(21, 23, 25, 27), L(25, 27, 33, 19),
+    FIN,
+};
+
 // Calendario.
 static const pieza_t ico_calendario[] = {
     CAJA(6, 8, 36, 34),
@@ -367,6 +382,8 @@ static const pieza_t *dibujo(const char *id) {
     if (mismo(id, "tienda")) return ico_tienda;
     if (mismo(id, "tarjetas")) return ico_tarjetas;
     if (mismo(id, "notas")) return ico_notas;
+    if (mismo(id, "estadisticas")) return ico_estadisticas;
+    if (mismo(id, "leido")) return ico_leido;
     // Los del parte del tiempo. Llevan prefijo para que nunca se crucen con el
     // identificador de una app: una app que se llamara «sol» se quedaría con
     // el dibujo del parte y nadie entendería por qué.

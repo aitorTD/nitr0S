@@ -333,6 +333,10 @@ textarea.nota-texto + .nota { margin: 6px 0 0; }
 .graf { position: relative; }
 .graf svg { display: block; width: 100%; height: auto; overflow: visible; }
 .graf text { font: 400 12px var(--mono); fill: var(--tenue); }
+.graf.chica text { font-size: 13px; }
+.barra:focus-visible { outline: 2px solid var(--tinta); outline-offset: 1px; }
+.cosas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; margin: 22px 0; }
+.cuanto { display: block; margin-bottom: 8px; font: 700 24px/1.2 var(--titulo); }
 .ley { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; }
 .ley span { display: inline-flex; align-items: center; gap: 7px; }
 .ley i { width: 18px; height: 12px; border: 1px solid var(--tinta); }

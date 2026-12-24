@@ -7,7 +7,7 @@ simulador ejecuta **el mismo código** que el aparato y saca cada pantalla a un 
 | Carpeta | Qué hay |
 | --- | --- |
 | `nucleo/` | Todo lo que no depende del aparato. C11 sin bibliotecas de fuera |
-| `apps/` | Las trece apps. La lista, y su orden, están en `registro.c` |
+| `apps/` | Las catorce apps. La lista, y su orden, están en `registro.c` |
 | `sim/` | El simulador: pantallas sueltas, un guion de pulsaciones y la sincronización de verdad |
 | `pruebas/` | Las pruebas y sus datos |
 | `esp32/` | Panel, botones, reloj, batería, wifi, tarjeta y sueño. Tiene [su propio documento](esp32/README.md) |

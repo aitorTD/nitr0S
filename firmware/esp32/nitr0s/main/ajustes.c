@@ -358,22 +358,27 @@ bool ajustes_fijar_teclas(const n0_teclas_t *t) {
     return ok;
 }
 
-size_t ajustes_pomodoro(void *out, size_t cap) {
+static size_t leer_bloque(const char *clave, void *out, size_t cap) {
     nvs_handle_t h;
     if (!con_nvs(false, &h)) return 0;
     size_t largo = cap;
-    bool ok = nvs_get_blob(h, "pomodoro", out, &largo) == ESP_OK;
+    bool ok = nvs_get_blob(h, clave, out, &largo) == ESP_OK;
     cerrar(h);
     return ok ? largo : 0;
 }
 
-bool ajustes_fijar_pomodoro(const void *b, size_t n) {
+static bool fijar_bloque(const char *clave, const void *b, size_t n) {
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
-    bool ok = nvs_set_blob(h, "pomodoro", b, n) == ESP_OK && nvs_commit(h) == ESP_OK;
+    bool ok = nvs_set_blob(h, clave, b, n) == ESP_OK && nvs_commit(h) == ESP_OK;
     cerrar(h);
     return ok;
 }
+
+size_t ajustes_pomodoro(void *out, size_t cap) { return leer_bloque("pomodoro", out, cap); }
+bool ajustes_fijar_pomodoro(const void *b, size_t n) { return fijar_bloque("pomodoro", b, n); }
+size_t ajustes_diario(void *out, size_t cap) { return leer_bloque("diario", out, cap); }
+bool ajustes_fijar_diario(const void *b, size_t n) { return fijar_bloque("diario", b, n); }
 
 bool ajustes_fijar_marca(uint64_t bytes) { return fijar_u64("marca", bytes); }
 bool ajustes_conciliado(void) { return leer_u64("concilia") == 1; }
