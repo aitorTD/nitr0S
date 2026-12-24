@@ -850,6 +850,10 @@ static n0_err_t ver_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     if (e->ver == VER_ORDEN) return orden_evento(c, e, ev);
     const int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1), n = ver_filas(c, e);
     int16_t *sel = e->ver == VER_MENU ? &e->vsel : &e->tsel;
+    if (e->fpp > 0 && n > e->fpp && (ev->accion == N0_ACT_ANTERIOR || ev->accion == N0_ACT_SIGUIENTE)) {
+        *sel = n0_mover_sel(*sel, n, e->fpp, ev->accion, paso);
+        return N0_OK;
+    }
     switch (ev->accion) {
         case N0_ACT_DERECHA:
         case N0_ACT_SIGUIENTE:
@@ -909,7 +913,9 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     static const char *const TITULO[] = {"", "Pantalla", "Temas", "Widgets", "Al apagar"};
     static const char *const ROTULO[] = {"", "Aspecto", "Aspecto", "Hasta dos", "Hasta tres"};
     int16_t p = n0_pantalla(v, TITULO[e->ver]);
-    int16_t l = n0_lista(v, p, e->ver == VER_MENU ? e->vsel : e->tsel, 0, 1, N0_LISTA_ABRE);
+    // Los temas ya no caben en una página.
+    const int16_t n = ver_filas(c, e), fpp = e->fpp > 0 ? e->fpp : n, sel = e->ver == VER_MENU ? e->vsel : e->tsel;
+    int16_t l = n0_lista(v, p, sel, (int16_t)(sel / fpp), (int16_t)((n + fpp - 1) / fpp), N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, ROTULO[e->ver]);
     const char *ok = "Elegir";
     if (e->ver == VER_MENU) {
@@ -933,12 +939,12 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     } else {
         const n0_gusto_t g = gusto_de(e);
         uint8_t q[N0_TROZOS_APAGADO];
-        const int n = n0_trozos_leer((uint32_t)c->sv->gusto(c, g, -1), q);
-        n0_fila(v, l, ninguno(g), n ? NULL : "En uso", N0_MARCA_NINGUNA);
+        const int hay = n0_trozos_leer((uint32_t)c->sv->gusto(c, g, -1), q);
+        n0_fila(v, l, ninguno(g), hay ? NULL : "En uso", N0_MARCA_NINGUNA);
         for (int i = 1; i < N0_TROZO__N; i++) {
             const char *donde = NULL;
-            for (int k = 0; k < n; k++)
-                if (q[k] == i) donde = SITIO[n][k];
+            for (int k = 0; k < hay; k++)
+                if (q[k] == i) donde = SITIO[hay][k];
             if (donde && i == e->tsel) ok = "Quitar";
             else if (i == e->tsel) ok = "Poner";
             n0_fila(v, l, n0_trozo_nombre((n0_trozo_que_t)i), donde, N0_MARCA_NINGUNA);
@@ -947,6 +953,10 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    if (n > fpp) {
+        n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
+        n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    }
     n0_accion(v, b, N0_ACT_ELEGIR, ok);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

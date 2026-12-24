@@ -5073,6 +5073,20 @@ static void test_los_temas(void) {
     COMPRUEBA(g_tema_p == N0_TEMAS - 1, "no da la vuelta");
     accion_de_prueba(&l, N0_ACT_ATRAS);
     COMPRUEBA(!strcmp(en_fila(&l, "Temas"), n0_tema(N0_TEMAS - 1)->nombre), "Atrás no vuelve al menú");
+    // Son más de los que caben: la página que se enseña es siempre la del elegido, y SIG la pasa.
+    const int16_t fpp = n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO);
+    n0_apps_fijar_fpp(&l, fpp);
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    for (int i = 0, sel = N0_TEMAS - 1; i <= N0_TEMAS; i++, sel = (sel + 1) % N0_TEMAS) {
+        pintar_la_de_arriba(&l);
+        const n0_vista_t *vt = n0_ultima_vista();
+        const n0_nodo_t *li = NULL;
+        for (int k = 0; k < vt->n && !li; k++)
+            if (vt->nodos[k].tipo == N0_NODO_LISTA) li = &vt->nodos[k];
+        COMPRUEBA(li && li->sel == sel && li->pagina == sel / fpp && li->paginas == (N0_TEMAS + fpp - 1) / fpp, "el tema %d no se ve", sel);
+        accion_de_prueba(&l, N0_ACT_DERECHA);
+    }
+    accion_de_prueba(&l, N0_ACT_ATRAS);
 
     // Los widgets: OK pone y quita, dos como mucho, y el tercero se queda el sitio del segundo.
     g_ver_p[N0_GUSTO_INICIO] = N0_TROZO_RECORDATORIOS;
