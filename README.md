@@ -260,6 +260,7 @@ La versión publicada aparece en *Ajustes › Versión* la próxima vez que el a
 | [`firmware/esp32/`](firmware/esp32/README.md) | Lo propio del aparato, y cómo grabarlo |
 | [`servidor/`](servidor/README.md) | El servidor y el panel web, en Go |
 | [`despliegue/`](despliegue/README.md) | Instalar en la Pi, abrirlo fuera de casa y copias de seguridad |
+| [`web/`](web/README.md) | La página del proyecto, con el firmware corriendo en el navegador |
 | `herramientas/` | Grabar, dar de alta, publicar, y generar letras y capturas |
 | `diseno/` | Las decisiones, con su porqué y lo que se midió |
 | `disenos/` | Las láminas con las que se diseñaron los temas |

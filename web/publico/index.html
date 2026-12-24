@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>nitr0S: sal de casa sin el móvil</title>
+<meta name="description" content="nitr0S es un sistema open source para un lector de tinta electrónica de bolsillo: la compra, las tareas, el horario, los apuntes y un libro, sin conexión. Pruébalo en el navegador.">
+<meta name="theme-color" content="#0d1110">
+<link rel="canonical" href="https://nitr0s.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:url" content="https://nitr0s.vercel.app/">
+<meta property="og:title" content="nitr0S: sal de casa sin el móvil">
+<meta property="og:description" content="Un sistema open source para un lector de tinta electrónica de bolsillo. Pruébalo en el navegador.">
+<meta property="og:image" content="https://nitr0s.vercel.app/img/tarjeta.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/icono.svg" type="image/svg+xml">
+<link rel="preload" href="/letra/FamiljenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/letra/GeistPixel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/nitr0s.css">
+<script src="/nitr0s.js" type="module"></script>
+</head>
+<body>
+
+<header class="cabeza">
+  <a class="logo" href="#mar" aria-label="nitr0S, al principio">nitr0<b>S</b></a>
+  <nav aria-label="Principal">
+    <a href="#lista">Qué hace</a>
+    <a href="#prueba">Pruébalo</a>
+    <a href="#casa">Cómo funciona</a>
+    <a href="https://github.com/aitorTD/nitr0S">GitHub<svg class="fuera-de-aqui" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.500 9.500 2.500M3.500 2.500h6v6"/></svg></a>
+  </nav>
+</header>
+
+<canvas id="cielo" aria-hidden="true"></canvas>
+<canvas id="lupa" aria-hidden="true"></canvas>
+
+<div id="aparato" role="group" aria-label="El dispositivo. Flechas para moverte, Intro para elegir, Escape para volver">
+  <div class="cuerpo">
+    <canvas id="cristal" width="480" height="800" role="img" aria-label="La pantalla del dispositivo"></canvas>
+    <button type="button" class="tecla enc" data-tecla="enc" aria-label="Encender o apagar" tabindex="-1"></button>
+    <button type="button" class="tecla lat1" data-tecla="0" aria-label="Lateral izquierdo: anterior" tabindex="-1"></button>
+    <button type="button" class="tecla lat2" data-tecla="1" aria-label="Lateral derecho: siguiente" tabindex="-1"></button>
+    <button type="button" class="tecla inf" data-tecla="2" aria-label="Atrás" tabindex="-1"></button>
+    <button type="button" class="tecla inf" data-tecla="3" aria-label="Elegir" tabindex="-1"></button>
+    <button type="button" class="tecla inf" data-tecla="4" aria-label="Página anterior" tabindex="-1"></button>
+    <button type="button" class="tecla inf" data-tecla="5" aria-label="Página siguiente" tabindex="-1"></button>
+  </div>
+</div>
+
+<main>
+  <section id="mar" class="tinta">
+    <div class="fijo">
+      <div class="portada ve">
+        <h1>Sal de casa sin el móvil</h1>
+        <div class="oferta">
+          <p>nitr0S convierte un lector de tinta electrónica en una libreta que se pone al día sola: la compra, las tareas, el horario, tus apuntes o un libro.</p>
+          <p class="botones">
+            <a class="boton" href="#prueba">Pruébalo aquí</a>
+            <a class="boton hueco" href="https://github.com/aitorTD/nitr0S">Ver el código</a>
+          </p>
+        </div>
+      </div>
+      <div class="revela">
+        <h2>Esa ballena cabe en el bolsillo.</h2>
+        <p>Era la pantalla de un Xteink X4 Classic, apagado: 480 × 800 puntos, blancos o negros. nitr0S cambia el sistema que lleva dentro. Es libre, en español y listo para usarlo a diario.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="lista" class="papel">
+    <div class="fijo">
+      <div class="columna">
+        <h2>Para qué sacas el móvil</h2>
+        <ol class="necesidades">
+          <li data-app="listas"><button type="button">Ver qué falta en casa</button><p><b>Compra.</b> Marcas lo que ya llevas y se quita para no molestar. Tienes cinco segundos para arrepentirte.</p></li>
+          <li data-app="tareas"><button type="button">Acordarte de algo</button><p><b>Recordatorios.</b> Con su fecha y hora, repetidos cada día, cada semana o cada mes.</p></li>
+          <li data-app="horario"><button type="button">Saber qué toca ahora</button><p><b>Horario y Calendario.</b> El día y la semana hora a hora, para saber lo que te toca en cada momento.</p></li>
+          <li data-app="clima"><button type="button">Mirar si va a llover</button><p><b>Clima.</b> Ahora, por horas y la semana. Con datos de <a href="https://open-meteo.com">Open-Meteo</a>.</p></li>
+          <li data-app="tests"><button type="button">Repasar para un examen</button><p><b>Test y Tarjetas.</b> Con repetición espaciada.</p></li>
+          <li data-app="libros"><button type="button">Leer un rato</button><p><b>Libros y Noticias.</b> Tus EPUB, por donde los dejaste, y las noticias que añadas para leer sin conexión.</p></li>
+          <li data-app="pomodoro"><button type="button">Concentrarte</button><p><b>Temporizador Pomodoro.</b> Diseño simple para que no te distraigas.</p></li>
+          <li data-app="notas"><button type="button">Apuntarlo ya</button><p><b>Notas.</b> Escritas en el panel, o desde el dispositivo.</p></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="prueba" class="tinta">
+    <div class="fijo">
+      <div class="izq">
+        <h2>Ahora, tócalo</h2>
+        <p>No es un vídeo. Es el mismo código en C que lleva el dispositivo, compilado para tu navegador, con datos de ejemplo. Haz clic en el dispositivo para poder manejarlo.</p>
+        <p class="ayuda">Pulsa sus botones, o la pantalla y sigue con el teclado.</p>
+        <dl class="teclas">
+          <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Ir de una en una</dd></div>
+          <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Saltar de fila o de página</dd></div>
+          <div><dt><kbd>Intro</kbd></dt><dd>Elegir</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Atrás. Desde el inicio, lo duerme</dd></div>
+        </dl>
+      </div>
+      <div class="der">
+        <p>Son trece aplicaciones. Las que van con un punto delante, como «·Añadir», se hacen manteniendo pulsado.</p>
+        <div class="atajos" role="group" aria-label="Abrir una aplicación">
+          <button type="button" data-abrir="listas">Compra</button>
+          <button type="button" data-abrir="calendario">Calendario</button>
+          <button type="button" data-abrir="noticias">Noticias</button>
+          <button type="button" data-abrir="tarjetas">Tarjetas</button>
+          <button type="button" data-abrir="tienda">App Store</button>
+          <button type="button" data-abrir="estado">Ajustes</button>
+          <button type="button" data-abrir="">Inicio</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="temas" class="papel">
+    <div class="fijo">
+      <div class="titular">
+        <h2>Ocho temas que cambian el diseño, no solo la letra</h2>
+        <div class="pestanas" role="group" aria-label="Qué pantalla enseñar en los ocho temas">
+          <button type="button" data-ver="" aria-pressed="true">Inicio</button>
+          <button type="button" data-ver="calendario" aria-pressed="false">Calendario</button>
+          <button type="button" data-ver="pomodoro" aria-pressed="false">Pomodoro</button>
+          <button type="button" data-ver="clima" aria-pressed="false">Clima</button>
+          <button type="button" data-ver="listas" aria-pressed="false">Compra</button>
+          <button type="button" data-ver="apagado" aria-pressed="false">Apagado</button>
+        </div>
+      </div>
+      <div class="tira" tabindex="0" role="group" aria-label="Los ocho temas"></div>
+    </div>
+  </section>
+
+  <section id="polvo" class="papel">
+    <div class="fijo">
+      <div class="paso ve" data-de="0" data-a=".17"><h2>Apagado, sigue enseñando lo que elijas.</h2><p>Aquí, la compra. Puede ser el horario, el tiempo o una ballena.</p></div>
+      <div class="paso" data-de=".42" data-a=".6"><h2>Porque cada punto es polvo.</h2><p>Blanco y negro, dentro de la pantalla. No hay ninguna luz encendida.</p></div>
+      <div class="paso" data-de=".66" data-a=".82"><h2>Un impulso eléctrico sube uno u otro.</h2><p>Después se quedan quietos, sin gastar batería, hasta el siguiente cambio.</p></div>
+      <div class="paso" data-de=".9" data-a="1.1"><h2>Muy de cerca, parece el cielo.</h2></div>
+    </div>
+  </section>
+
+  <section id="casa" class="papel">
+    <div class="cabecera">
+      <h2>El panel, en tu casa (o en el móvil)</h2>
+      <p>Una Raspberry Pi guarda tu copia y la abres en el navegador. Lo que apuntes ahí lo sincroniza el dispositivo la próxima vez que tenga wifi.</p>
+    </div>
+    <figure class="panel">
+      <div class="pantallas">
+        <img src="/img/panel.webp" width="1470" height="750" loading="lazy" decoding="async" alt="El panel web en un ordenador, con el tema Abysal: lo que queda de hoy, la compra y los recordatorios sobre un fondo de noche en el mar">
+        <div class="iphone">
+          <svg viewBox="-4 0 440 904" aria-hidden="true">
+            <path class="boton-lado" d="M-2 172h6v34h-6zM-2 238h6v64h-6zM-2 320h6v64h-6zM428 262h6v102h-6z"/>
+            <rect class="canto" x="1" y="1.500" width="430" height="901" rx="77"/><rect class="marco" x="6" y="6.500" width="420" height="891" rx="72"/>
+          </svg>
+          <img src="/img/panel-movil.webp" width="804" height="1748" loading="lazy" decoding="async" alt="El mismo panel en un iPhone 17: la lista de la compra, con siete cosas pendientes">
+          <svg class="encima" viewBox="0 0 402 874" aria-hidden="true">
+            <rect x="138.500" y="14" width="125" height="37" rx="18.500" fill="#000"/>
+            <text x="69" y="39" text-anchor="middle">21:41</text>
+            <path d="M306 34h3v5h-3zM311 31.500h3V39h-3zM316 29h3v10h-3zM321 26h3v13h-3z"/>
+            <path d="M338.500 29.200a11.500 11.500 0 0 1 16 0l-1.900 2a8.800 8.800 0 0 0-12.200 0zM342 32.900a6.600 6.600 0 0 1 9 0l-1.900 2a3.900 3.900 0 0 0-5.200 0zM346.500 39l-2.200-2.400a3.200 3.200 0 0 1 4.400 0z"/>
+            <rect x="361.500" y="26.500" width="23" height="12" rx="3.800" fill="none" stroke="#e2e7e2" stroke-opacity=".5"/><rect x="363.500" y="28.500" width="16" height="8" rx="2"/><path fill-opacity=".5" d="M386 30.500v4a2.200 2.200 0 0 0 0-4z"/>
+            <rect x="129" y="861" width="144" height="5" rx="2.500"/>
+          </svg>
+        </div>
+      </div>
+      <figcaption>El panel web, con el tema Abysal. El tema se sincroniza con el del dispositivo.</figcaption>
+    </figure>
+  </section>
+
+  <section id="no" class="tinta">
+    <h2>Lo que no hace</h2>
+    <dl>
+      <div><dt>No suena</dt><dd>Ni vibra. Enseña lo que toca cuando lo miras tú.</dd></div>
+      <div><dt>No brilla</dt><dd>Es tinta: se lee con la luz que haya.</dd></div>
+      <div><dt>No te sigue</dt><dd>Sin telemetría. Tus datos están en el dispositivo y en tu casa. Hacia fuera solo pregunta la hora y el tiempo.</dd></div>
+      <div><dt>No pide red</dt><dd>Funciona sin conexión. Enciende la wifi para ponerse al día y la apaga.</dd></div>
+      <div><dt>No se desliza</dt><dd>Siete botones y ninguna pantalla táctil.</dd></div>
+    </dl>
+  </section>
+
+  <section id="letras" class="papel">
+    <div class="fijo">
+      <div class="columna">
+        <h2>Cuatro botones y casi 33 000 palabras</h2>
+        <p>Una pulsación por letra. El diccionario adivina qué palabra querías y le pone la tilde.</p>
+        <label for="dicta">Escribe una frase y mira qué botones pulsa</label>
+        <input id="dicta" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="hoy salgo sin móvil">
+        <p class="cuenta" id="cuenta" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="mas" class="papel">
+    <div class="agente">
+      <div>
+        <h2>Un asistente de IA puede escribir en él</h2>
+        <p>Tu asistente de IA añade, modifica o borra cosas de la compra, los recordatorios o las notas con una petición. Cada uno lleva su propio token, todo lo que hace queda registrado y se le corta el paso al momento.</p>
+      </div>
+      <pre tabindex="0" aria-label="Ejemplo de petición"><code>POST /v1/agente/recordatorios
+Authorization: Bearer nitr0s_…
+
+{"texto": "Medicamento",
+ "cuando": "2026-12-24T09:00:00Z"}</code></pre>
+    </div>
+    <div class="dos">
+      <div><h3>Se actualiza sin cable</h3><p>Las versiones nuevas llegan por wifi y las instalas tú. Si una no arranca bien, vuelve sola a la anterior.</p></div>
+      <div><h3>El firmware de fábrica sigue ahí</h3><p>nitr0S ocupa la mitad libre de la memoria y no toca la otra. Volver al firmware original se puede hacer con 1 comando.</p></div>
+    </div>
+  </section>
+
+  <section id="yo" class="tinta">
+    <div class="fijo">
+      <div class="mio">
+        <h2>Así lo uso yo</h2>
+        <p class="firma">El caso de Aitor, quien hace nitr0S.</p>
+        <div class="relato">
+          <div class="ve" data-de="0" data-a=".16"><h3>En la muñeca, el Apple Watch.</h3><p>Estoy localizable, puedo seguir disfrutando de mi música y mis podcasts.</p></div>
+          <div data-de=".16" data-a=".38"><h3>En el bolsillo, nitr0S.</h3><p>Las aplicaciones adictivas ya no salen de casa.</p></div>
+          <div data-de=".38" data-a=".7"><h3>Lo que se me ocurre, lo añado por iMessage.</h3><p>Lo recibe <a href="https://instinct.com">Instinct</a>, mi asistente de IA, que añade, cambia o borra cosas en mi servidor a través de la API.</p></div>
+          <div data-de=".7" data-a="1.1"><h3>Y se sincroniza solo.</h3><p>Cuando el dispositivo encuentra una red WiFi que conoce, sube lo que he cambiado en él y baja lo que cambió Instinct.</p></div>
+        </div>
+        <div class="servidor" id="servidor"><p>En mi servidor</p><ul id="recados"></ul></div>
+      </div>
+      <div id="reloj" aria-hidden="true">
+        <svg viewBox="-20 -240 420 900" width="420" height="900">
+          <defs>
+            <linearGradient id="nervio" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-24" y2="-227.8"><stop offset="0.0000" stop-color="#0b0e0d"/><stop offset="0.0269" stop-color="#2a2f2d"/><stop offset="0.0612" stop-color="#4b514e"/><stop offset="0.0954" stop-color="#2a2f2d"/><stop offset="0.1224" stop-color="#0b0e0d"/><stop offset="0.1489" stop-color="#2a2f2d"/><stop offset="0.1826" stop-color="#4b514e"/><stop offset="0.2164" stop-color="#292e2c"/><stop offset="0.2429" stop-color="#0b0e0d"/><stop offset="0.2686" stop-color="#272c2a"/><stop offset="0.3014" stop-color="#434846"/><stop offset="0.3341" stop-color="#252a28"/><stop offset="0.3598" stop-color="#0b0f0e"/><stop offset="0.3844" stop-color="#242827"/><stop offset="0.4156" stop-color="#3b413e"/><stop offset="0.4469" stop-color="#222625"/><stop offset="0.4714" stop-color="#0c0f0e"/><stop offset="0.4944" stop-color="#202523"/><stop offset="0.5237" stop-color="#343937"/><stop offset="0.5530" stop-color="#1e2321"/><stop offset="0.5760" stop-color="#0c0f0e"/><stop offset="0.5971" stop-color="#1d2220"/><stop offset="0.6240" stop-color="#2d3230"/><stop offset="0.6509" stop-color="#1b201e"/><stop offset="0.6720" stop-color="#0c100f"/><stop offset="0.6909" stop-color="#1a1f1d"/><stop offset="0.7150" stop-color="#272c2a"/><stop offset="0.7391" stop-color="#191d1c"/><stop offset="0.7581" stop-color="#0c100f"/><stop offset="0.7745" stop-color="#171c1a"/><stop offset="0.7954" stop-color="#222725"/><stop offset="0.8164" stop-color="#161a19"/><stop offset="0.8328" stop-color="#0c100f"/><stop offset="0.8466" stop-color="#151a18"/><stop offset="0.8640" stop-color="#1d2220"/><stop offset="0.8815" stop-color="#141817"/><stop offset="0.8953" stop-color="#0d100f"/><stop offset="0.9061" stop-color="#131816"/><stop offset="0.9198" stop-color="#1a1e1d"/><stop offset="0.9336" stop-color="#131716"/><stop offset="0.9444" stop-color="#0d100f"/><stop offset="0.9521" stop-color="#121615"/><stop offset="0.9619" stop-color="#171b1a"/><stop offset="0.9717" stop-color="#111614"/><stop offset="0.9795" stop-color="#0d1110"/><stop offset="0.9840" stop-color="#111514"/><stop offset="0.9897" stop-color="#151918"/><stop offset="0.9955" stop-color="#111514"/><stop offset="1" stop-color="#0d1110"/></linearGradient>
+            <g id="correa">
+              <path fill="#2a2f2d" d="M48 40V14C62 6 82 -2 84.5 -24H264.5C267 -2 287 6 301 14V40Z"/><path fill="none" stroke="#6d726f" stroke-width="2" d="M48 14C62 6 82 -2 84.5 -24M301 14C287 6 267 -2 264.5 -24"/>
+              <path fill="url(#nervio)" d="M87.5 -24L84.5 -27.2V-45.7L87.7 -48.9L84.8 -52.1V-70.3L88.0 -73.5L85.0 -76.7V-94.1L88.2 -97.3L85.2 -100.5V-116.9L88.5 -120.1L85.5 -123.3V-138.2L88.7 -141.4L85.8 -144.6V-157.8L89.0 -161.0L86.0 -164.2V-175.3L89.2 -178.5L86.2 -181.7V-190.5L89.5 -193.7L86.5 -196.9V-203.3L89.7 -206.5L86.8 -209.5V-213.5L89.8 -216.5L87.0 -218.6V-221.5L89.1 -223.6L87.0 -224.9V-226.6L88.3 -227.8L260.7 -227.8L262.0 -226.6V-224.9L260.7 -223.6L259.9 -223.6L262.0 -221.5V-218.6L259.9 -216.5L259.2 -216.5L262.2 -213.5V-209.5L259.2 -206.5L259.3 -206.5L262.5 -203.3V-196.9L259.3 -193.7L259.6 -193.7L262.8 -190.5V-181.7L259.6 -178.5L259.8 -178.5L263.0 -175.3V-164.2L259.8 -161.0L260.1 -161.0L263.2 -157.8V-144.6L260.1 -141.4L260.3 -141.4L263.5 -138.2V-123.3L260.3 -120.1L260.6 -120.1L263.8 -116.9V-100.5L260.6 -97.3L260.8 -97.3L264.0 -94.1V-76.7L260.8 -73.5L261.1 -73.5L264.2 -70.3V-52.1L261.1 -48.9L261.3 -48.9L264.5 -45.7V-27.2L261.3 -24.0Z"/>
+            </g>
+          </defs>
+          <use href="#correa"/><use href="#correa" transform="matrix(1 0 0 -1 0 419)"/>
+          <rect class="naranja" x="-7" y="188" width="16" height="111" rx="6"/>
+          <rect class="gris" x="362" y="228" width="13" height="83" rx="5"/>
+          <path class="metal" d="M335 76Q347 95 368 95V324Q347 324 335 343Z"/>
+          <rect class="gris" x="351" y="118" width="25" height="76" rx="6"/><path class="raya" d="M352 127h23M352 135h23M352 143h23M352 151h23M352 159h23M352 167h23M352 175h23M352 183h23"/>
+          <rect class="metal" width="349" height="419" rx="108"/><rect class="labio" x="10" y="10" width="329" height="399" rx="98"/><rect class="cristal" x="19" y="19" width="311" height="381" rx="89"/>
+          <g class="hora">
+            <rect class="escala" x="42" y="42" width="265" height="335" rx="66"/><rect class="escala larga" x="42" y="42" width="265" height="335" rx="66"/>
+            <text class="dia" id="dia" x="174.5" y="110">JUE 24</text>
+            <text class="reloj" id="hora" x="174.5" y="194">10:10</text>
+            <path class="voz" d="M76 235v6M85 229v18M94 222v32M103 232v12M112 226v24M121 216v44M130 224v28M139 233v10M148 228v20M157 219v38M166 227v22M175 234v8M184 230v16M193 236v4M202 236v4M211 236v4M220 236v4M229 236v4M238 236v4M247 236v4M256 236v4M265 236v4M274 236v4"/><circle class="naranja" cx="188.5" cy="238" r="7"/>
+            <g class="circulos"><circle cx="103" cy="307" r="31"/><circle cx="174.5" cy="307" r="31"/><circle cx="246" cy="307" r="31"/></g>
+            <path class="lleno" d="M93 293c-4 3-4 10 3 18s15 9 18 5l3-4-8-6-4 4c-3-2-5-4-6-7l4-4-6-9Z"/>
+            <path class="lleno" d="M168 293l18-4v23a6 5 0 1 1-4-4.500V297l-10 2v17a6 5 0 1 1-4-4.500Z"/>
+            <path class="trazo" d="M237.500 317a14 14 0 1 1 17 0M241 310a7 7 0 1 1 10 0"/><path class="lleno" d="M243 306a3.500 3.500 0 1 1 6 0l-1 0 1.500 6-1.500 9h-4l-1.500-9 1.500-6Z"/>
+          </g>
+        </svg>
+        <div class="esfera chat"><i>Instinct</i><p class="mia" id="recado"></p><p class="suya">Hecho: tres cambios.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="codigo" class="tinta">
+    <div class="arriba">
+      <h2>Es tuyo</h2>
+      <p>Código abierto con licencia MIT. Clónalo, úsalo y cámbialo a tu gusto.</p>
+    </div>
+    <div class="orden">
+      <pre tabindex="0" aria-label="Órdenes para clonar y ver las pantallas"><code>git clone https://github.com/aitorTD/nitr0S.git
+cd nitr0S/firmware
+make sim
+mkdir -p /tmp/pantallas
+./nitr0sim /tmp/pantallas</code></pre>
+      <button type="button" class="boton hueco" id="copiar">Copiar</button>
+    </div>
+    <div class="caminos">
+      <div>
+        <h3>Para llevarlo encima</h3>
+        <ul>
+          <li>Un Xteink X4 Classic (ESP32-S3) y una microSD</li>
+          <li>Una Raspberry Pi: está probado en una Pi 3</li>
+          <li>Un ordenador con Go 1.24 y ESP-IDF 6.1</li>
+        </ul>
+        <p><a href="https://github.com/aitorTD/nitr0S#instalarlo">Guía para instalarlo</a></p>
+      </div>
+      <div>
+        <h3>Para cambiarlo</h3>
+        <p>El núcleo es C11 sin bibliotecas de fuera; el servidor, Go. Una aplicación dice qué hay en la pantalla y el tema decide cómo se dibuja.</p>
+        <p><a href="https://github.com/aitorTD/nitr0S/blob/main/firmware/README.md#añadir-una-app">Cómo añadir una aplicación</a></p>
+      </div>
+    </div>
+    <p class="ojo"><strong>Antes de hacer nada:</strong> cambia el firmware de un dispositivo comercial. Está probado en una sola unidad del X4 Classic y no vale para el X4 normal (ESP32-C3). Lo haces bajo tu responsabilidad.</p>
+  </section>
+
+  <section id="fin" class="tinta">
+    <canvas id="noche" width="480" height="300" aria-hidden="true"></canvas>
+    <div class="cierre">
+      <h2>Deja el móvil en casa</h2>
+      <p class="botones"><a class="boton" href="https://github.com/aitorTD/nitr0S">nitr0S en GitHub</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="tinta">
+  <a class="logo" href="#mar" aria-label="nitr0S, al principio">nitr0<b>S</b></a>
+  <p>Versión 0.9: se usa a diario y todavía puede cambiar. Proyecto independiente, sin relación con Xteink. Las marcas son de sus dueños.</p>
+  <p>Esta página no lleva cookies ni rastreadores.</p>
+</footer>
+</body>
+</html>

@@ -33,6 +33,15 @@ La OFL permite empotrarlas y redistribuirlas. Su obligación viva es la
 **cláusula de nombre reservado**: una versión modificada no puede seguir
 llamándose igual.
 
+## Tipografías de la página del proyecto
+
+`web/publico/letra/*.woff2`. Las sirve la propia página, no un CDN.
+
+| Fichero | Familia | Licencia |
+| --- | --- | --- |
+| `FamiljenGrotesk.woff2` | Familjen Grotesk | SIL Open Font License 1.1 (`OFL-FamiljenGrotesk.txt`) |
+| `GeistPixel.woff2` | Geist (variante de píxel), solo para el logotipo | SIL Open Font License 1.1 |
+
 ## Tipografías de mapa de bits del aparato
 
 `firmware/nucleo/fuente_pequena.c`, `fuente_cuerpo.c`, `fuente_titulo.c`,
