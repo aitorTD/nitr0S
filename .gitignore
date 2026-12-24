@@ -13,6 +13,7 @@ provision.json
 
 # Construcción del firmware
 /firmware/nitr0sim
+/firmware/*.dSYM/
 /firmware/nitr0test
 /firmware/nitr0cruzado
 /firmware/nitr0arbitro
