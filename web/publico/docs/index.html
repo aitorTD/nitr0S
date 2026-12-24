@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Docs de nitr0S: compra, instalación y desarrollo</title>
+<meta name="description" content="Documentación de nitr0S: qué dispositivo comprar, cómo probarlo sin él, instalación del servidor, grabación del firmware, arquitectura interna y tamaño.">
+<meta name="theme-color" content="#0d1110">
+<link rel="canonical" href="https://nitr0s.vercel.app/docs">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="es_ES">
+<meta property="og:url" content="https://nitr0s.vercel.app/docs">
+<meta property="og:title" content="Docs de nitr0S">
+<meta property="og:description" content="Compra, instalación, funcionamiento interno y desarrollo.">
+<meta property="og:image" content="https://nitr0s.vercel.app/img/tarjeta.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/img/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icono-apple.png">
+<link rel="preload" href="/letra/FamiljenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/nitr0s.css">
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" type="module"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Ir al contenido</a>
+<header class="barra">
+  <a class="logo" href="/" aria-label="nitr0S, a la portada">nitr0<b>S</b></a>
+  <nav aria-label="Principal">
+    <a href="/#prueba">Pruébalo</a>
+    <a href="/docs" aria-current="page">Docs</a>
+    <a href="https://github.com/aitorTD/nitr0S">GitHub<svg class="fuera-de-aqui" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.500 9.500 2.500M3.500 2.500h6v6"/></svg></a>
+  </nav>
+</header>
+
+<div class="hoja">
+<div class="indice">
+<details open>
+<summary><span>Contenido</span></summary>
+<nav aria-label="Contenido">
+<a href="#antes">Antes de empezar</a>
+<a href="#sin-dispositivo">Probar sin el Xteink</a>
+<a href="#comprar">Qué comprar y dónde</a>
+<a href="#servidor">Instalar el servidor</a>
+<a href="#grabar">Grabar el dispositivo</a>
+<a href="#despues">Actualizar y restaurar</a>
+<a href="#uso">Funcionalidades</a>
+<a href="#hardware">El dispositivo por dentro</a>
+<a href="#firmware">El firmware por dentro</a>
+<a href="#sincronizar">Sincronización</a>
+<a href="#peso">Tamaño</a>
+<a href="#api">API</a>
+<a href="#cambiar">Desarrollo</a>
+<a href="#fallos">Solución de problemas</a>
+<a href="#limites">Limitaciones y licencia</a>
+</nav>
+</details>
+</div>
+
+<main class="texto" id="contenido" tabindex="-1">
+<div class="apertura">
+<div>
+<h1>Docs</h1>
+<p class="entrada">Documentación completa para montar nitr0S por tu cuenta: qué comprar, cómo instalarlo, cómo funciona internamente y cómo modificarlo.</p>
+<ul class="rutas">
+<li><a href="#sin-dispositivo">Probarlo</a><span>En el navegador o en tu ordenador, sin necesidad del dispositivo</span></li>
+<li><a href="#comprar">Montarlo</a><span>El dispositivo, la Raspberry Pi y la grabación, paso a paso</span></li>
+<li><a href="#firmware">Entenderlo y modificarlo</a><span>El hardware, el firmware y tu primera aplicación</span></li>
+</ul>
+<p class="nota">Corresponde a la versión 0.9.28. Actualizado el 25 de diciembre de 2026.</p>
+</div>
+<figure class="portada-d"><svg class="aparato" viewBox="-64 -54 608 992" aria-hidden="true" aria-label="El dispositivo por delante, con el número de GPIO de cada tecla: 0 en el lado izquierdo; 3 y 7 en el derecho; 9, 8, 5 y 2 abajo.">
+<rect x="-61" y="181" width="20" height="132" rx="6"/><rect x="521" y="181" width="20" height="132" rx="6"/><rect x="521" y="37" width="20" height="60" rx="6"/>
+<rect class="plastico" x="-50" y="-51" width="581" height="985" rx="34"/>
+<image href="/docs/img/inicio.png" width="480" height="800"/>
+<rect class="tecla-d" x="54" y="872" width="84" height="30" rx="12"/><rect class="tecla-d" x="138" y="872" width="84" height="30" rx="12"/><rect class="tecla-d" x="258" y="872" width="84" height="30" rx="12"/><rect class="tecla-d" x="342" y="872" width="84" height="30" rx="12"/>
+</svg></figure>
+</div>
+
+<section id="antes" aria-labelledby="t-antes">
+<h2 id="t-antes">Antes de empezar</h2>
+<p>nitr0S consta de tres componentes: el firmware para el lector Xteink X4 Classic, un servidor en Go que se ejecuta en una Raspberry Pi y un panel web para gestionar el contenido desde el móvil o el ordenador. El dispositivo funciona sin conexión y se sincroniza cuando el servidor está disponible.</p>
+<p>Se recomienda tener experiencia con la terminal y SSH. No es necesario soldar ni abrir el dispositivo.</p>
+<table>
+<thead><tr><th>Objetivo</th><th>Requisitos</th></tr></thead>
+<tbody>
+<tr><th>Ver una demostración</th><td>Un navegador</td></tr>
+<tr><th>Ejecutar el código</th><td>Un compilador de C, <code>make</code>, Git y Go 1.24 o posterior</td></tr>
+<tr><th>Usar solo el panel</th><td>Lo anterior y, para mantenerlo siempre activo, una Raspberry Pi</td></tr>
+<tr><th>Usar el dispositivo</th><td>El dispositivo, una tarjeta microSD, la Raspberry Pi, ESP-IDF 6.1 y un ordenador con macOS o Linux para grabar el firmware</td></tr>
+</tbody></table>
+<div class="aviso"><p><strong>Importante antes de comprar.</strong> El proceso sustituye el firmware de un producto comercial.</p>
+<ul><li>Solo se ha probado en <strong>una unidad</strong> del X4 Classic.</li>
+<li>La garantía de Xteink no cubre los problemas causados por firmware no oficial.</li>
+<li>El modelo se fabrica con distintos controladores de pantalla y nitr0S solo es compatible con uno, el UC8279. <a href="#pantalla">Cómo identificar el tuyo</a>.</li></ul></div>
+</section>
+
+<section id="sin-dispositivo" aria-labelledby="t-sin-dispositivo">
+<h2 id="t-sin-dispositivo">Probar sin el Xteink</h2>
+<h3>En el navegador</h3>
+<p>La <a href="/#prueba">demo de la portada</a> ejecuta el mismo código C del dispositivo, compilado a WebAssembly. Se controla con el ratón, la pantalla táctil o las teclas de flecha, Intro y Escape.</p>
+<h3>El firmware, en un simulador</h3>
+<p>El simulador utiliza el mismo código de dibujo que el dispositivo y guarda cada pantalla en un archivo de 480 × 800 píxeles y 1 bit por píxel.</p>
+<div class="orden-doc"><pre><code>git clone https://github.com/aitorTD/nitr0S.git
+cd nitr0S/firmware
+make sim
+mkdir -p /tmp/pantallas
+./nitr0sim /tmp/pantallas</code></pre></div>
+<p>Se generan 132 pantallas: doce por cada uno de los once temas. Para convertirlas a PNG:</p>
+<div class="orden-doc"><pre><code>cd ../herramientas/pbm2png
+go run . -escala 1 /tmp/pantallas/*.pbm</code></pre></div>
+<p>Desde <code>firmware</code> también se puede simular un recorrido por todas las aplicaciones, en este ejemplo con el tema 6, o mostrar una pantalla como texto en la terminal:</p>
+<div class="orden-doc"><pre><code>./nitr0sim /tmp/pantallas -guion 6
+make consola M=tareas</code></pre></div>
+<h3>El panel web, en local</h3>
+<p>El primer comando de <code>nitr0sd</code> crea el usuario y solicita una contraseña de al menos diez caracteres. El segundo inicia el servidor.</p>
+<div class="orden-doc"><pre><code>cd nitr0S/servidor
+go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre
+go run ./cmd/nitr0sd -db /tmp/nitr0s.db</code></pre></div>
+<p>El panel queda disponible en <code>http://127.0.0.1:8080</code>. Los datos se almacenan en <code>/tmp/nitr0s.db</code>; elimina ese archivo para empezar de nuevo.</p>
+</section>
+
+<section id="comprar" aria-labelledby="t-comprar">
+<h2 id="t-comprar">Qué comprar y dónde</h2>
+<p>El modelo es el <strong>Xteink X4 Classic</strong>, comercializado también como <strong>X4 V2</strong>. Se recomienda comprarlo en la web oficial: Xteink garantiza que las unidades vendidas en ella no bloquean el firmware de terceros. En otras tiendas <a href="https://liliputing.com/xteink-blocks-installation-of-custom-firmware-on-some-ereaders-launches-a-new-android-powered-model/">se han vendido unidades bloqueadas</a>.</p>
+<table>
+<thead><tr><th>Región</th><th>Tienda oficial</th><th class="n">Precio</th></tr></thead>
+<tbody>
+<tr><th>UE y Reino Unido</th><td><a href="https://eu.xteink.com/products/xteink-x4-classic-pocket-ereader">eu.xteink.com</a></td><td class="n">59 € (habitual: 79 €)</td></tr>
+<tr><th>Resto del mundo</th><td><a href="https://www.xteink.com/products/xteink-x4-classic-pocket-ereader">xteink.com</a></td><td class="n">58 $ (habitual: 109 $)</td></tr>
+</tbody></table>
+<p class="nota">Precios en oferta consultados el 25 de diciembre de 2026, sin gastos de envío. El envío se realiza desde Hong Kong. nitr0S no tiene relación con Xteink ni recibe comisión por estos enlaces.</p>
+<p>La caja incluye el lector, una tarjeta microSD, un adaptador de carga magnético, un protector de pantalla y dos anillas metálicas.</p>
+<h3>Modelos no compatibles o sin probar</h3>
+<ul>
+<li><strong>X4 original:</strong> no es compatible. Utiliza un ESP32-C3, otra pantalla y otra disposición de botones. Se distingue por su puerto USB-C.</li>
+<li><strong>X4 Pro y X3:</strong> no se han probado.</li>
+</ul>
+<h3>Otros componentes</h3>
+<table>
+<thead><tr><th>Componente</th><th>Uso</th><th>Requisitos</th></tr></thead>
+<tbody>
+<tr><th>Raspberry Pi</th><td>El servidor y el panel</td><td>Probado en una Raspberry Pi 3 con Raspberry Pi OS Lite de 64 bits. También se puede compilar para 32 bits.</td></tr>
+<tr><th>microSD para la Raspberry Pi</th><td>Sistema operativo</td><td>Independiente de la incluida con el lector</td></tr>
+<tr><th>Ordenador</th><td>Compilar y grabar el firmware</td><td>macOS o Linux. Desde Windows solo se puede desplegar el servidor.</td></tr>
+<tr><th>Tailscale</th><td>Sincronizar fuera de la red local</td><td>Opcional. En una red local no hace falta.</td></tr>
+</tbody></table>
+</section>
+
+<section id="servidor" aria-labelledby="t-servidor">
+<h2 id="t-servidor">Instalar el servidor</h2>
+<p>Si la Raspberry Pi aún no está configurada, empieza por <a href="https://github.com/aitorTD/nitr0S/blob/main/despliegue/primera-vez.md">la guía de configuración inicial</a>. Los pasos siguientes requieren acceso por SSH.</p>
+<h3>1. Desplegar</h3>
+<p>Ejecuta este comando en tu ordenador, desde la raíz del repositorio. Compila el servidor, lo copia a la Raspberry Pi y lo configura como servicio. Para actualizarlo se utiliza el mismo comando.</p>
+<div class="orden-doc"><pre><code>./despliegue/desplegar.sh usuario@nitr0s.local</code></pre></div>
+<p>En Windows:</p>
+<div class="orden-doc"><pre><code>.\despliegue\desplegar.ps1 usuario@nitr0s.local</code></pre></div>
+<h3>2. Crear el usuario</h3>
+<p>En la Raspberry Pi:</p>
+<div class="orden-doc"><pre><code>sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user &lt;usuario&gt;</code></pre></div>
+<h3>3. Asignar una IP fija</h3>
+<p>Reserva una dirección IP fija para la Raspberry Pi en el router. En la red local, el dispositivo se conecta a ella por el puerto 9443 con un certificado propio, que deja de ser válido si la dirección cambia.</p>
+<h3>4. Configurar el acceso con Tailscale</h3>
+<p>El panel solo acepta conexiones locales de la propia Raspberry Pi. Este comando lo hace accesible para los dispositivos de tu red de Tailscale en <code>https://&lt;tu-nombre&gt;.ts.net</code>:</p>
+<div class="orden-doc"><pre><code>sudo tailscale serve --bg 8080</code></pre></div>
+<p>El lector no incluye un cliente de Tailscale. Para que sincronice fuera de la red local es necesario publicar en internet únicamente las rutas que utiliza:</p>
+<div class="orden-doc"><pre><code>sudo tailscale funnel --bg --https=8443 --set-path=/v1/sync/ops    http://127.0.0.1:8080/v1/sync/ops
+sudo tailscale funnel --bg --https=8443 --set-path=/v1/sync/events http://127.0.0.1:8080/v1/sync/events
+sudo tailscale funnel --bg --https=8443 --set-path=/v1/content     http://127.0.0.1:8080/v1/content
+sudo tailscale funnel --bg --https=8443 --set-path=/v1/agente      http://127.0.0.1:8080/v1/agente
+tailscale funnel status</code></pre></div>
+<p>La ruta debe repetirse en el destino: de lo contrario, Tailscale la elimina y el servidor no reconoce la petición. La última, <code>/v1/agente</code>, solo es necesaria para usar <a href="#api">la API</a> desde fuera de Tailscale.</p>
+<p class="nota">Más información, incluido el acceso al panel sin Tailscale, en <a href="https://github.com/aitorTD/nitr0S/blob/main/despliegue/README.md">la guía de despliegue</a>.</p>
+</section>
+
+<section id="grabar" aria-labelledby="t-grabar">
+<h2 id="t-grabar">Grabar el dispositivo</h2>
+<p>Sigue los pasos en el orden indicado. nitr0S se graba en una partición distinta de la del firmware de fábrica, que se conserva y puede restaurarse.</p>
+<div class="aviso"><p><strong>Operaciones que no debes realizar en ningún caso:</strong></p>
+<ul><li>Borrar toda la memoria con <code>erase_flash</code>: se perdería la calibración de radio de la unidad.</li>
+<li>Usar <code>idf.py flash</code> o modificar el gestor de arranque, la tabla de particiones o <code>app0</code>.</li>
+<li>Quemar eFuses: es una operación irreversible.</li></ul>
+<p>El script <code>herramientas/aparato.sh</code> evita estas operaciones. Úsalo en lugar de ejecutar los comandos de grabación manualmente.</p></div>
+
+<h3>1. Preparar el ordenador</h3>
+<p>Instala <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/index.html">ESP-IDF 6.1</a> y carga su entorno en cada sesión de terminal:</p>
+<div class="orden-doc"><pre><code>. ~/esp/esp-idf/export.sh</code></pre></div>
+<h3>2. Conectar y comprobar</h3>
+<p>Con el firmware de fábrica, el puerto serie solo está disponible unos instantes después de conectar el cable. Ejecuta primero el comando y conecta después el dispositivo. Si no lo detecta, conéctalo con la tecla lateral GPIO0 pulsada para iniciar el modo de grabación.</p>
+<div class="orden-doc"><pre><code>herramientas/aparato.sh estado
+espefuse --port &lt;puerto&gt; summary</code></pre></div>
+<p>El puerto suele ser <code>/dev/cu.usbmodem…</code> en macOS y <code>/dev/ttyACM…</code> en Linux. Si hay varios, antepón <code>PUERTO=&lt;puerto&gt;</code> al comando. El resultado debe ser el siguiente:</p>
+<table>
+<thead><tr><th>Dato</th><th>Valor</th></tr></thead><tbody>
+<tr><th>Chip y memoria</th><td>ESP32-S3, 16 MB</td></tr>
+<tr><th><code>SECURE_BOOT_EN</code></th><td><code>False</code></td></tr>
+<tr><th><code>DIS_DOWNLOAD_MODE</code></th><td><code>False</code></td></tr>
+<tr><th><code>ENABLE_SECURITY_DOWNLOAD</code></th><td><code>False</code></td></tr>
+<tr><th><code>SPI_BOOT_CRYPT_CNT</code></th><td><code>Disable</code></td></tr>
+</tbody></table>
+<p>Si algún valor no coincide, no continúes: la unidad puede estar bloqueada o ser de otro modelo.</p>
+
+<h3 id="pantalla">3. Identificar el controlador de pantalla</h3>
+<p>Esta placa puede incluir tres controladores: SSD1677, UC8179 o UC8279. nitr0S solo es compatible con el <strong>UC8279</strong> y no detecta cuál está instalado; con otro controlador, la pantalla puede quedarse en blanco.</p>
+<p>El firmware de fábrica guarda información orientativa en la tarjeta microSD, en <code>XTCache/ota_config.json</code>. En la unidad probada indica <code>ESP32S3_X4_CLA</code>, UC8279 y panel 104. Ese archivo también contiene la contraseña de la red wifi sin cifrar: no lo compartas.</p>
+
+<h3>4. Crear una copia de seguridad</h3>
+<div class="orden-doc"><pre><code>herramientas/aparato.sh respaldo</code></pre></div>
+<p>Guarda el contenido completo de la memoria en <code>~/Desktop/nitr0S-respaldo-flash</code> y lo verifica. Conserva la copia y no la publiques: contiene el firmware del fabricante y puede incluir la contraseña de tu red wifi.</p>
+
+<h3>5. Copiar el certificado de la Raspberry Pi</h3>
+<div class="orden-doc"><pre><code>scp usuario@nitr0s.local:/etc/nitr0s/ca.crt firmware/esp32/nitr0s/main/ca-de-casa.pem</code></pre></div>
+<h3>6. Compilar y grabar</h3>
+<div class="orden-doc"><pre><code>herramientas/aparato.sh nitr0s</code></pre></div>
+<h3>7. Registrar el dispositivo</h3>
+<p>Este comando genera un secreto en la Raspberry Pi y lo guarda en el dispositivo sin mostrarlo en pantalla:</p>
+<div class="orden-doc"><pre><code>python3 herramientas/aprovisionar.py usuario@nitr0s.local --device-id 1 --puerto &lt;puerto&gt;</code></pre></div>
+<h3>8. Configurar la red wifi y el servidor</h3>
+<div class="orden-doc"><pre><code>herramientas/aparato.sh consola</code></pre></div>
+<p>Reinicia el dispositivo y, durante los tres primeros segundos, pulsa cualquier tecla del ordenador seguida de Intro. Selecciona la opción 3, que solicita ambos datos. La dirección del servidor debe ser una de las siguientes:</p>
+<ul><li><code>https://&lt;tu-nombre&gt;.ts.net:8443</code>, si has publicado las rutas con Tailscale.</li>
+<li><code>https://&lt;ip-de-la-pi&gt;:9443</code>, para usarlo solo en la red local.</li></ul>
+<h3>9. Comprobar el funcionamiento</h3>
+<p>Pulsa simultáneamente las dos teclas laterales para limpiar la pantalla y sincronizar. El contenido añadido en el panel debe aparecer en el dispositivo.</p>
+<p class="nota">La explicación detallada de cada paso está en <a href="https://github.com/aitorTD/nitr0S/blob/main/firmware/esp32/README.md">la guía de grabación</a>.</p>
+</section>
+
+<section id="despues" aria-labelledby="t-despues">
+<h2 id="t-despues">Actualización, copias de seguridad y restauración</h2>
+<h3>Actualización inalámbrica</h3>
+<div class="orden-doc"><pre><code>herramientas/aparato.sh publicar usuario@nitr0s.local</code></pre></div>
+<p>Compila los cambios incluidos en un commit y publica la versión en la Raspberry Pi. El dispositivo la descarga al sincronizar y se instala desde <em>Ajustes › Versión</em>. Si la nueva versión falla en tres arranques consecutivos, en el cuarto se restaura la anterior.</p>
+<p>Si se interrumpe la alimentación durante la instalación, el dispositivo inicia el firmware de fábrica y es necesario volver a grabar nitr0S por cable.</p>
+<h3>Copia de seguridad diaria</h3>
+<p>Disponible en macOS. Se conservan en <code>~/nitr0S-copias</code> las 30 últimas copias y la primera de cada mes.</p>
+<div class="orden-doc"><pre><code>./despliegue/copia.sh --cada-dia usuario@nitr0s.local</code></pre></div>
+<p>No incluye los libros ni ningún secreto. Para restaurarla en otra Raspberry Pi, sigue <a href="https://github.com/aitorTD/nitr0S/blob/main/despliegue/README.md#restaurar-en-una-pi-nueva">estos pasos</a>.</p>
+<h3>Restaurar el firmware de fábrica</h3>
+<div class="orden-doc"><pre><code>herramientas/aparato.sh fabrica</code></pre></div>
+<p>Este comando solo cambia el firmware que se inicia. nitr0S permanece grabado en su partición.</p>
+</section>
+
+<section id="uso" aria-labelledby="t-uso">
+<h2 id="t-uso">Funcionalidades</h2>
+<h3>Los botones</h3>
+<p>El dispositivo tiene siete botones. La barra inferior de la pantalla indica la función de cada tecla de la fila inferior; las funciones precedidas por un punto se activan con una pulsación larga.</p>
+<table>
+<thead><tr><th>Tecla</th><th>Pulsar</th><th>Mantener</th></tr></thead><tbody>
+<tr><th>Laterales</th><td data-es="Pulsar">Izquierda y derecha</td><td data-es="Mantener">Ambas a la vez: limpiar la pantalla y sincronizar</td></tr>
+<tr><th>Inferior, primera</th><td data-es="Pulsar">Atrás</td><td data-es="Mantener">Función indicada en la barra</td></tr>
+<tr><th>Inferior, segunda</th><td data-es="Pulsar">Elegir</td><td data-es="Mantener">Función indicada en la barra</td></tr>
+<tr><th>Inferior, tercera y cuarta</th><td data-es="Pulsar">Anterior y siguiente</td><td></td></tr>
+<tr><th>Encendido</th><td></td><td data-es="Mantener">Apagar y encender</td></tr>
+</tbody></table>
+<p>La asignación de teclas se puede modificar en <em>Ajustes › Teclas</em>.</p>
+<h3>Catorce aplicaciones</h3>
+<p>Tarjetas y Notas no aparecen en la pantalla de inicio hasta que se añaden desde la App Store. Ajustes y la App Store no se pueden quitar.</p>
+<ul class="apps"><li><img src="/docs/img/test.png" width="480" height="800" loading="lazy" alt="Pantalla de Test"><h4>Test</h4><p>Preguntas tipo test de tus propios bancos, con corrección y repaso de errores.</p></li><li><img src="/docs/img/compra.png" width="480" height="800" loading="lazy" alt="Pantalla de Compra"><h4>Compra</h4><p>Lista de la compra. Los artículos marcados pasan a Hechos tras un margen para deshacer.</p></li><li><img src="/docs/img/recordatorios.png" width="480" height="800" loading="lazy" alt="Pantalla de Recordatorios"><h4>Recordatorios</h4><p>Con fecha, hora y repetición diaria, semanal o mensual. A la hora indicada, el aviso ocupa la pantalla hasta que se pulsa una tecla.</p></li><li><img src="/docs/img/noticias.png" width="480" height="800" loading="lazy" alt="Pantalla de Noticias"><h4>Noticias</h4><p>Hasta 40 artículos, añadidos desde el panel o mediante la API. No se obtienen automáticamente.</p></li><li><img src="/docs/img/horario.png" width="480" height="800" loading="lazy" alt="Pantalla de Horario"><h4>Horario</h4><p>Actividad actual, tiempo restante y vista semanal.</p></li><li><img src="/docs/img/clima.png" width="480" height="800" loading="lazy" alt="Pantalla de Clima"><h4>Clima</h4><p>Tiempo actual, previsión por horas y a siete días para una ubicación. Datos de Open-Meteo.</p></li><li><img src="/docs/img/calendario.png" width="480" height="800" loading="lazy" alt="Pantalla de Calendario"><h4>Calendario</h4><p>Vista mensual con los eventos y recordatorios de cada día.</p></li><li><img src="/docs/img/libros.png" width="480" height="800" loading="lazy" alt="Pantalla de Libros"><h4>Libros</h4><p>Hasta 300 libros en EPUB o TXT, sin DRM. Cuatro tamaños de letra.</p></li><li><img src="/docs/img/notas.png" width="480" height="800" loading="lazy" alt="Pantalla de Notas"><h4>Notas</h4><p>Hasta 60 notas, que se pueden leer y ampliar en el dispositivo o en el panel.</p></li><li><img src="/docs/img/tarjetas.png" width="480" height="800" loading="lazy" alt="Pantalla de Tarjetas"><h4>Tarjetas</h4><p>Tarjetas de estudio de dos caras, con registro de aciertos.</p></li><li><img src="/docs/img/pomodoro.png" width="480" height="800" loading="lazy" alt="Pantalla de Pomodoro"><h4>Pomodoro</h4><p>Periodos de concentración y descanso, con historial de 40 días y 12 meses.</p></li><li><img src="/docs/img/estadisticas.png" width="480" height="800" loading="lazy" alt="Pantalla de Estadísticas"><h4>Estadísticas</h4><p>Lectura, libros terminados, concentración, tests y uso del resto de aplicaciones.</p></li><li><img src="/docs/img/app-store.png" width="480" height="800" loading="lazy" alt="Pantalla de App Store"><h4>App Store</h4><p>Añade o quita aplicaciones de la pantalla de inicio. Todas están incluidas en el firmware.</p></li><li><img src="/docs/img/ajustes.png" width="480" height="800" loading="lazy" alt="Pantalla de Ajustes"><h4>Ajustes</h4><p>Wifi, sincronización, batería, pantalla, teclas, teclados y versión.</p></li></ul>
+<h3>Once temas</h3>
+<p>Modifican el aspecto del dispositivo y del panel. Se seleccionan en <em>Ajustes › Pantalla › Temas</em>.</p>
+<ul class="temas"><li><img src="/docs/img/tema-0.png" width="480" height="800" loading="lazy" alt=""><span>nitr0S</span></li><li><img src="/docs/img/tema-1.png" width="480" height="800" loading="lazy" alt=""><span>Limpio</span></li><li><img src="/docs/img/tema-2.png" width="480" height="800" loading="lazy" alt=""><span>Papel</span></li><li><img src="/docs/img/tema-3.png" width="480" height="800" loading="lazy" alt=""><span>Clásico</span></li><li><img src="/docs/img/tema-4.png" width="480" height="800" loading="lazy" alt=""><span>Cupertino</span></li><li><img src="/docs/img/tema-5.png" width="480" height="800" loading="lazy" alt=""><span>Windows 95</span></li><li><img src="/docs/img/tema-6.png" width="480" height="800" loading="lazy" alt=""><span>Outer Wilds</span></li><li><img src="/docs/img/tema-7.png" width="480" height="800" loading="lazy" alt=""><span>Abisal</span></li><li><img src="/docs/img/tema-8.png" width="480" height="800" loading="lazy" alt=""><span>Vinilo</span></li><li><img src="/docs/img/tema-9.png" width="480" height="800" loading="lazy" alt=""><span>Alhambra</span></li><li><img src="/docs/img/tema-10.png" width="480" height="800" loading="lazy" alt=""><span>Menhir</span></li></ul>
+<h3>Widgets</h3>
+<p>La pantalla de inicio admite dos widgets: recordatorios, horario, compra, calendario o clima. La pantalla de apagado admite tres y se mantiene visible sin consumir batería.</p>
+<h3>Teclado</h3>
+<p>El modo <strong>Letra a letra</strong> muestra una cuadrícula de caracteres. El modo <strong>Rápido</strong> distribuye el alfabeto entre las cuatro teclas inferiores y predice la palabra con un diccionario de 32 944 entradas; acierta en la primera sugerencia el 86 % de las veces, ponderado por frecuencia de uso. Las palabras desconocidas se introducen letra a letra y quedan guardadas en el dispositivo. Las contraseñas se introducen siempre letra a letra.</p>
+<h3>Wifi y batería</h3>
+<p>El dispositivo guarda hasta cuatro redes. El interruptor de la wifi funciona como modo avión. La sección <em>Batería</em> muestra una gráfica de catorce días y estima la autonomía restante a partir del consumo real, tras un descenso de al menos el 5 %.</p>
+<h3>El panel web</h3>
+<p>Funciona en móviles y ordenadores. Permite gestionar el contenido de las aplicaciones, subir libros y bancos de preguntas, elegir temas y aplicaciones, consultar los resultados y la batería, y resolver conflictos de sincronización.</p>
+<p class="nota">Descripción detallada y límites de cada aplicación en <a href="https://github.com/aitorTD/nitr0S/blob/main/diseno/las-ocho-apps.md">el documento de aplicaciones</a>.</p>
+</section>
+
+<section id="hardware" aria-labelledby="t-hardware">
+<h2 id="t-hardware">El dispositivo por dentro</h2>
+<div class="con-dibujo"><div>
+<table>
+<thead><tr><th>Componente</th><th>Descripción</th></tr></thead><tbody>
+<tr><th>Procesador</th><td>ESP32-S3 a 240 MHz, dos núcleos, wifi de 2,4 GHz</td></tr>
+<tr><th>Memoria</th><td>16 MB de flash y 8 MB de PSRAM</td></tr>
+<tr><th>Pantalla</th><td>Tinta electrónica de 4,28″, 480 × 800, 1 bit, controlador UC8279</td></tr>
+<tr><th>Tarjeta</th><td>microSD mediante SDMMC de 1 bit</td></tr>
+<tr><th>Batería</th><td>920 mAh, con medidor CW2017</td></tr>
+<tr><th>Reloj</th><td>BM8563, reloj en tiempo real</td></tr>
+<tr><th>Sensor de movimiento</th><td>QMI8658, sin uso actualmente</td></tr>
+<tr><th>Conexión</th><td>USB nativo del ESP32-S3 mediante contactos magnéticos</td></tr>
+<tr><th>Grosor y peso</th><td>4,9 mm y 68 g</td></tr>
+</tbody></table>
+</div><figure><svg class="aparato" viewBox="-112 -62 706 1068" role="img" aria-label="El dispositivo por delante, con el número de GPIO de cada tecla: 0 en el lado izquierdo; 3 y 7 en el derecho; 9, 8, 5 y 2 abajo.">
+<rect x="-61" y="181" width="20" height="132" rx="6"/><rect x="521" y="181" width="20" height="132" rx="6"/><rect x="521" y="37" width="20" height="60" rx="6"/>
+<rect class="plastico" x="-50" y="-51" width="581" height="985" rx="34"/>
+<image href="/docs/img/inicio.png" width="480" height="800"/>
+<rect class="tecla-d" x="54" y="872" width="84" height="30" rx="12"/><rect class="tecla-d" x="138" y="872" width="84" height="30" rx="12"/><rect class="tecla-d" x="258" y="872" width="84" height="30" rx="12"/><rect class="tecla-d" x="342" y="872" width="84" height="30" rx="12"/>
+<g text-anchor="middle"><text x="-87" y="262">0</text><text x="568" y="262">7</text><text x="568" y="82">3</text><text x="96" y="988">9</text><text x="180" y="988">8</text><text x="300" y="988">5</text><text x="384" y="988">2</text></g>
+</svg><figcaption>Los números indican el GPIO de cada tecla. Todas son activas a nivel bajo.</figcaption></figure></div>
+<h3>Asignación de pines</h3>
+<table>
+<thead><tr><th>Bus</th><th>GPIO</th></tr></thead><tbody>
+<tr><th>Pantalla, SPI a 10 MHz</th><td>SCK 12, MOSI 11, CS 13, DC 14, RST 10, BUSY 18, alimentación 1</td></tr>
+<tr><th>microSD</th><td>CLK 41, CMD 42, D0 40, alimentación 6 (activa a nivel bajo)</td></tr>
+<tr><th>I²C a 400 kHz</th><td>SDA 39, SCL 38. Batería en <code>0x63</code>, reloj en <code>0x51</code>, movimiento en <code>0x6B</code></td></tr>
+<tr><th>Estado de carga</th><td>21</td></tr>
+</tbody></table>
+<p class="nota">Los pines de las teclas se midieron en la unidad probada. Los demás proceden de FreeInk SDK (MIT) y se han validado con el uso. Más información en <a href="https://github.com/aitorTD/nitr0S/blob/main/diseno/dossier-hardware.md">el dossier de hardware</a>.</p>
+
+<h3>Distribución de la memoria flash</h3>
+<p>Se conserva la tabla de particiones de fábrica. nitr0S ocupa <code>app1</code>, dividida en tres espacios de 2,5 MB que permiten actualizar el firmware y restaurar la versión anterior.</p>
+<figure><div class="flash" role="img" aria-label="Los 16 MB a escala: la mitad es el firmware de fábrica; la otra, tres espacios de 2,5 MB para nitr0S y un tramo final menor.">
+<span class="fabrica" style="flex:0 0 49.6%"></span><span class="negro" style="flex:0 0 15.6%">En uso</span><span class="hueco" style="flex:0 0 15.6%">En espera</span><span class="hueco" style="flex:0 0 15.6%">Anterior</span><span class="libre" style="flex:1"></span></div>
+<figcaption>Los 16 MB, a escala. La zona rayada corresponde al firmware de fábrica. El tramo final incluye el espacio libre de <code>app1</code> y las particiones menores.</figcaption></figure>
+<table>
+<thead><tr><th>Partición</th><th>Dirección</th><th class="n">Tamaño</th><th>Uso</th></tr></thead><tbody>
+<tr><th><code>nvs</code></th><td><code>0x9000</code></td><td class="n">20 KB</td><td>Ajustes, wifi, secreto y calibración de radio</td></tr>
+<tr><th><code>otadata</code></th><td><code>0xe000</code></td><td class="n">8 KB</td><td>Selección del firmware de arranque</td></tr>
+<tr><th><code>app0</code></th><td><code>0x10000</code></td><td class="n">7,875 MB</td><td>El firmware de fábrica</td></tr>
+<tr><th><code>app1</code></th><td><code>0x7f0000</code></td><td class="n">7,875 MB</td><td>nitr0S</td></tr>
+<tr><th><code>spiffs</code></th><td><code>0xfd0000</code></td><td class="n">80 KB</td><td>Registro de cambios de nitr0S</td></tr>
+<tr><th><code>coredump</code></th><td><code>0xfe4000</code></td><td class="n">112 KB</td><td>Últimos datos recibidos de la Raspberry Pi</td></tr>
+</tbody></table>
+<h3>Refresco de la pantalla</h3>
+<p>Un refresco rápido tarda unos 607 ms y uno completo, 1339 ms. Generar la imagen requiere 14 ms; el resto corresponde al panel de tinta electrónica. Los refrescos rápidos dejan imagen residual, que se elimina al entrar en reposo o desde <em>Ajustes › Pantalla › Calibrar pantalla</em>, en 6,2 segundos.</p>
+<h3>Gestión de energía</h3>
+<p>Unos diez segundos después de la última pulsación, el dispositivo entra en suspensión ligera. A los 30 minutos pasa a suspensión profunda. La imagen permanece visible y cualquiera de las siete teclas lo reactiva.</p>
+<p>La autonomía total <strong>no se ha medido</strong>. Los «hasta 10 días» que anuncia Xteink corresponden a su propio firmware.</p>
+</section>
+
+<section id="firmware" aria-labelledby="t-firmware">
+<h2 id="t-firmware">El firmware por dentro</h2>
+<p>El núcleo está escrito en C11, sin bibliotecas externas, y es independiente de la plataforma. Por ello, el mismo código se ejecuta en el dispositivo, en el simulador y en la portada de esta web. El código específico del ESP32 se mantiene separado y utiliza ESP-IDF.</p>
+<dl class="arbol">
+<div><dt>Aplicación</dt><dd>Recibe acciones, como «elegir» o «atrás», y describe el contenido de la pantalla mediante un árbol de hasta 256 nodos. No dibuja ni accede directamente a archivos o a la red.</dd></div>
+<div><dt>Renderizador</dt><dd>Convierte el árbol en píxeles según el tema. Si el árbol no es válido, lo rechaza en lugar de dibujarlo parcialmente.</dd></div>
+<div><dt>Lanzador</dt><dd>Asigna a cada aplicación unos 50 ms por llamada. Tras dos fallos consecutivos la aísla, sin afectar al resto.</dd></div>
+<div><dt>Almacén</dt><dd>Registra cada cambio como una operación y lo fusiona con los datos recibidos de la Raspberry Pi. Admite hasta 512 elementos.</dd></div>
+<div><dt>Árbitro de energía</dt><dd>Es el único componente que puede suspender el dispositivo. Los demás solicitan bloqueos temporales para mantenerlo activo, y todos caducan.</dd></div>
+</dl>
+<h3>Procesamiento de una pulsación</h3>
+<ol>
+<li>Las teclas se leen cada 5 ms, con un filtro antirrebote de 30 ms. A partir de 600 ms se considera una pulsación larga.</li>
+<li>El mapa de teclas convierte la pulsación en una acción.</li>
+<li>El lanzador entrega la acción a la aplicación, que actualiza su estado y genera un nuevo árbol.</li>
+<li>El renderizador genera una imagen de 48 000 bytes, con un bit por píxel.</li>
+<li>La pantalla se actualiza y el árbitro determina cuándo suspender el dispositivo.</li>
+</ol>
+<p>Las pulsaciones recibidas durante el refresco se agrupan y se procesan conjuntamente.</p>
+<p class="nota">Más información en <a href="https://github.com/aitorTD/nitr0S/blob/main/firmware/README.md">el README del firmware</a> y <a href="https://github.com/aitorTD/nitr0S/blob/main/diseno/api-del-nucleo.md">la API del núcleo</a>.</p>
+</section>
+
+<section id="sincronizar" aria-labelledby="t-sincronizar">
+<h2 id="t-sincronizar">Sincronización</h2>
+<ol class="red">
+<li class="sitio"><strong>Navegador</strong>Panel web, en el móvil o el ordenador</li>
+<li class="via">HTTPS a través de Tailscale</li>
+<li class="sitio pi"><strong>Raspberry Pi</strong><code>nitr0sd</code>, servidor en Go con SQLite</li>
+<li class="via">Red local (puerto 9443) o internet (puerto 8443)</li>
+<li class="sitio"><strong>Dispositivo</strong>Datos almacenados para el uso sin conexión</li>
+</ol>
+<ul>
+<li><strong>Solo se transmiten los cambios.</strong> Cada uno incluye un reloj lógico y se fusiona campo a campo.</li>
+<li><strong>Si ambos modifican el mismo campo a la vez, prevalece el dispositivo.</strong> El valor descartado se conserva en la sección <em>Conflictos</em> del panel, desde donde se puede recuperar.</li>
+<li><strong>Las reglas de fusión están implementadas en C y en Go.</strong> Una prueba automática verifica que ambas producen resultados idénticos.</li>
+<li><strong>Los mensajes de sincronización están firmados.</strong> Se utiliza HMAC con un secreto compartido entre la Raspberry Pi y el dispositivo, y un contador que impide reutilizar mensajes anteriores.</li>
+</ul>
+<h3>Frecuencia de sincronización</h3>
+<p>De forma predeterminada, el dispositivo se sincroniza cada 30 minutos en la red local y cada 3 horas fuera de ella, además de a las 7:00 y al conectarlo a la corriente. Entre las 0:00 y las 7:00 no se activa automáticamente. Con menos del 20 % de batería, o del 10 % durante la carga, no sincroniza. Los intervalos y la hora diaria se configuran en <em>Ajustes › Sincronizar</em>.</p>
+<h3>Privacidad</h3>
+<p>nitr0S no incluye telemetría ni requiere una cuenta. Los únicos servicios externos que consulta por sí mismo son la hora y la previsión meteorológica de Open-Meteo.</p>
+<h3>Rutas del servidor</h3>
+<table>
+<thead><tr><th>Ruta</th><th>Cliente</th><th>Protección</th></tr></thead><tbody>
+<tr><th><code>/</code></th><td>Panel web</td><td>Usuario y contraseña, sin autenticación en dos pasos</td></tr>
+<tr><th><code>/v1/sync/…</code></th><td>El dispositivo</td><td>Firma HMAC</td></tr>
+<tr><th><code>/v1/content/{hash}</code></th><td>El dispositivo</td><td>Requiere conocer el hash del contenido</td></tr>
+<tr><th><code>/v1/agente/…</code></th><td>Aplicaciones externas</td><td>Token revocable</td></tr>
+</tbody></table>
+<p class="nota">Diseño completo en <a href="https://github.com/aitorTD/nitr0S/blob/main/diseno/registro-de-operaciones-y-sincronizacion.md">el registro de operaciones</a>.</p>
+</section>
+
+<section id="peso" aria-labelledby="t-peso">
+<h2 id="t-peso">Tamaño</h2>
+<p>El firmware completo ocupa <strong>2 417 760 bytes</strong>, unos 2,3 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 8 %. Algo más de la mitad corresponde al código y los datos de nitr0S; el resto, al sistema de Espressif.</p>
+<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>1 130 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:34.9%"></i></dd><dd>394 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:27.6%"></i></dd><dd>312 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:15.4%"></i></dd><dd>174 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:14.4%"></i></dd><dd>163 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:10.6%"></i></dd><dd>120 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:6.5%"></i></dd><dd>74 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:4.4%"></i></dd><dd>50 KB</dd></div></dl>
+<p class="nota">Versión 0.9.28. El desglose es aproximado y se ha calculado a partir de los objetos compilados. La barra rayada corresponde a código ajeno a nitr0S.</p>
+<table>
+<thead><tr><th>Otros datos</th><th class="n">Tamaño</th></tr></thead><tbody>
+<tr><th>RAM interna reservada al arrancar</th><td class="n">207 de 342 KB</td></tr>
+<tr><th>Una pantalla en memoria</th><td class="n">48 KB</td></tr>
+<tr><th>Aplicación de nitr0S compilada</th><td class="n">5 KB de media</td></tr>
+<tr><th>Servidor, en ARM de 64 bits</th><td class="n">15,5 MB</td></tr>
+<tr><th>Servidor, en ARM de 32 bits</th><td class="n">15,9 MB</td></tr>
+<tr><th>RAM del servidor tras iniciarse</th><td class="n">20 MB aprox., medidos en un Mac</td></tr>
+<tr><th>Límite de RAM del servicio en la Raspberry Pi</th><td class="n">256 MB</td></tr>
+<tr><th>Demo web</th><td class="n">1,14 MB; 460 KB comprimida</td></tr>
+<tr><th>Repositorio clonado</th><td class="n">67 MB aprox.</td></tr>
+</tbody></table>
+</section>
+
+<section id="api" aria-labelledby="t-api">
+<h2 id="t-api">API</h2>
+<p>La API permite que scripts, atajos del móvil o agentes de IA añadan y modifiquen contenido. El token se crea en el panel, en <em>Ajustes › Escritores de fuera</em>. Solo se muestra una vez y se puede revocar.</p>
+<div class="orden-doc"><pre><code>curl -X POST https://&lt;tu-nombre&gt;.ts.net:8443/v1/agente/recordatorios \
+  -H "Authorization: Bearer nitr0s_…" \
+  -H "Content-Type: application/json" \
+  -d '{"texto":"Medicamento","cuando":"2026-12-24T09:00:00Z"}'</code></pre></div>
+<p>Las rutas disponibles son <code>/items</code> (la compra), <code>/recordatorios</code>, <code>/notas</code>, <code>/noticias</code>, <code>/horario</code>, <code>/calendario</code>, <code>/bancos</code> y <code>/clima</code>. <code>GET /salud</code> comprueba la validez del token e indica sus permisos.</p>
+<h3>Formato de los bancos de preguntas</h3>
+<p>Los bancos se definen en JSON y se suben desde el panel o mediante <code>POST /bancos</code>. El campo <code>correcta</code> empieza a contar en 0. El tamaño máximo es de 96 KB; los bancos mayores deben dividirse.</p>
+<div class="orden-doc"><pre><code>{
+  "bank_id": 1001,
+  "nombre": "Redes",
+  "preguntas": [
+    {
+      "question_id": 1,
+      "bank_id": 1001,
+      "enunciado": "¿Qué puerto usa HTTPS?",
+      "opciones": ["80", "443", "8080"],
+      "correcta": 1
+    }
+  ]
+}</code></pre></div>
+<p>Un <code>question_id</code> no debe reutilizarse nunca, ni siquiera tras eliminar la pregunta, ya que vincula las respuestas guardadas con ella.</p>
+<p class="nota">Referencia completa de rutas, ejemplos y permisos en <a href="https://github.com/aitorTD/nitr0S/blob/main/diseno/api-del-agente.md">la documentación de la API</a>.</p>
+</section>
+
+<section id="cambiar" aria-labelledby="t-cambiar">
+<h2 id="t-cambiar">Desarrollo</h2>
+<table>
+<thead><tr><th>Carpeta</th><th>Contenido</th></tr></thead><tbody>
+<tr><th><code>firmware/</code></th><td>El núcleo y las aplicaciones en C, el simulador y las pruebas</td></tr>
+<tr><th><code>firmware/esp32/</code></th><td>Código específico del dispositivo</td></tr>
+<tr><th><code>servidor/</code></th><td>El servidor y el panel, en Go</td></tr>
+<tr><th><code>despliegue/</code></th><td>Instalación en la Raspberry Pi y copias de seguridad</td></tr>
+<tr><th><code>herramientas/</code></th><td>Grabación, registro y publicación; generación de tipografías y capturas</td></tr>
+<tr><th><code>diseno/</code></th><td>Decisiones de diseño, justificación y mediciones</td></tr>
+<tr><th><code>web/</code></th><td>Este sitio web</td></tr>
+</tbody></table>
+<h3>Crear una aplicación</h3>
+<p>El siguiente ejemplo es una aplicación completa. Guárdalo en <code>firmware/apps/hola.c</code>:</p>
+<div class="con-dibujo"><div><div class="orden-doc"><pre><code>#include "../nucleo/app.h"
+
+typedef struct { int veces; } hola_t;
+
+static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
+    (void)frio;
+    c-&gt;estado = n0_reservar(c, sizeof(hola_t));
+    return c-&gt;estado ? N0_OK : N0_ERR_CUOTA;
+}
+
+static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
+    hola_t *e = c-&gt;estado;
+    if (ev-&gt;tipo == N0_EV_ACCION &amp;&amp; ev-&gt;accion == N0_ACT_ELEGIR) e-&gt;veces += ev-&gt;repeat;
+    return N0_OK;
+}
+
+static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
+    const hola_t *e = c-&gt;estado;
+    const int16_t p = n0_pantalla(v, "Hola");
+    n0_texto(v, p, e-&gt;veces ? "Has pulsado OK." : "Pulsa OK.", 1, 1);
+    const int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_ELEGIR, "OK");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
+static const n0_ficha_t FICHA = {
+    .categoria = N0_CAT_DIA,
+    .subtitulo = "La app más corta",
+    .texto = "Cuenta si has pulsado OK.",
+    .novedades = "Es nueva.",
+    .version = "0.9.28",
+    .datos = "Este aparato",
+};
+
+const n0_app_t n0_app_hola = {
+    .ficha = &amp;FICHA,
+    .api_required = 1,
+    .id = "hola",
+    .nombre = "Hola",
+    .al_arrancar = arrancar,
+    .al_evento = evento,
+    .pintar = pintar,
+};</code></pre></div></div>
+<figure class="suelta"><img src="/docs/img/hola.png" width="480" height="800" loading="lazy" alt="La aplicación Hola después de pulsar OK"><figcaption>Resultado después de pulsar OK.</figcaption></figure></div>
+<p>A continuación, registra la aplicación:</p>
+<ol>
+<li>En <code>apps/registro.c</code>, declárala, reserva su memoria, añádela <strong>al final</strong> de la lista e incrementa <code>N_APPS</code>. Esa posición identifica la aplicación en el orden guardado por cada usuario.</li>
+<li>Añade el archivo a <code>firmware/Makefile</code> y a <code>firmware/esp32/nitr0s/main/CMakeLists.txt</code>.</li>
+<li>Desde la raíz del repositorio, genera su captura y actualiza el catálogo del panel:</li>
+</ol>
+<div class="orden-doc"><pre><code>python3 herramientas/capturas.py
+python3 herramientas/catalogo.py</code></pre></div>
+<h3>Ejecutar las pruebas</h3>
+<div class="orden-doc"><pre><code>cd firmware
+make
+make e2e
+cd ../servidor
+go vet ./... &amp;&amp; go test ./...</code></pre></div>
+<p><code>make</code> prueba el núcleo y verifica que la fusión en C y en Go coincidan. <code>make e2e</code> inicia el servidor y sincroniza con él un dispositivo simulado.</p>
+<p>El código, los comentarios y los commits se escriben en español. Las incidencias y contribuciones son bienvenidas en <a href="https://github.com/aitorTD/nitr0S/issues">GitHub</a>.</p>
+</section>
+
+<section id="fallos" aria-labelledby="t-fallos">
+<h2 id="t-fallos">Solución de problemas</h2>
+<table>
+<thead><tr><th>Problema</th><th>Solución</th></tr></thead><tbody>
+<tr><th>El ordenador no detecta el puerto serie</th><td>El firmware de fábrica lo desactiva enseguida para mostrar la tarjeta. Ejecuta el comando antes de conectar el dispositivo o conéctalo con la tecla GPIO0 pulsada.</td></tr>
+<tr><th>La pantalla se queda en blanco tras la grabación</th><td>Puede tener <a href="#pantalla">otro controlador</a>. Restaura el firmware de fábrica con <code>herramientas/aparato.sh fabrica</code>.</td></tr>
+<tr><th>Aparece «no autorizado» o el error 401</th><td>El servidor no reconoce el secreto del dispositivo. Repite <a href="#grabar">el registro</a> con <code>aprovisionar.py</code>.</td></tr>
+<tr><th>Sincroniza en la red local, pero no fuera de ella</th><td>Falta publicar alguna ruta en el puerto 8443 o la dirección configurada no incluye <code>:8443</code>.</td></tr>
+<tr><th>Ha dejado de sincronizar en la red local</th><td>Es posible que la IP de la Raspberry Pi haya cambiado y el certificado ya no sea válido. Restablece la dirección anterior.</td></tr>
+<tr><th>Safari no puede establecer una conexión segura</th><td>Comprueba que Tailscale esté activo en el móvil. Si lo está, desactiva la Retransmisión privada de iCloud para esa red wifi.</td></tr>
+<tr><th>Queda imagen residual en la pantalla</th><td>Pulsa simultáneamente las dos teclas laterales.</td></tr>
+</tbody></table>
+<p>Estos comandos, ejecutados en la Raspberry Pi, muestran el registro del servicio, si responde localmente y si está publicado:</p>
+<div class="orden-doc"><pre><code>journalctl -u nitr0sd -n 50
+curl -sS localhost:8080/hello
+tailscale funnel status</code></pre></div>
+<p>Si el servidor responde localmente, pero no desde el exterior, revisa la configuración de Tailscale. Si el problema continúa, <a href="https://github.com/aitorTD/nitr0S/issues">abre una incidencia</a> e indica la versión, los pasos realizados y el mensaje mostrado en pantalla.</p>
+</section>
+
+<section id="limites" aria-labelledby="t-limites">
+<h2 id="t-limites">Limitaciones y licencia</h2>
+<ul>
+<li>Solo está disponible en español.</li>
+<li>Está diseñado para un usuario y un dispositivo. No admite listas compartidas.</li>
+<li>No emite sonidos ni vibraciones. Los recordatorios solo se muestran en la pantalla.</li>
+<li>El panel no dispone de autenticación en dos pasos. Se recomienda limitar el acceso a la red de Tailscale.</li>
+<li>Open-Meteo solo es gratuito para uso no comercial.</li>
+</ul>
+<p>El código se distribuye con licencia MIT; las tipografías, con OFL 1.1; y la lista de palabras, con CC BY-SA 4.0. El detalle está en <a href="https://github.com/aitorTD/nitr0S/blob/main/TERCEROS.md">TERCEROS.md</a>. nitr0S es un proyecto independiente, sin relación con Xteink. Las marcas pertenecen a sus respectivos propietarios.</p>
+</section>
+
+</main>
+</div>
+
+<footer class="tinta">
+  <a class="logo" href="/" aria-label="nitr0S, a la portada">nitr0<b>S</b></a>
+  <p>Proyecto independiente, sin relación con Xteink. Código abierto con licencia MIT.</p>
+  <p>Esta página no utiliza cookies ni rastreadores.</p>
+</footer>
+</body>
+</html>

@@ -14,7 +14,9 @@
 <meta property="og:description" content="Un sistema open source para un lector de tinta electrónica de bolsillo. Pruébalo en el navegador.">
 <meta property="og:image" content="https://nitr0s.vercel.app/img/tarjeta.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/img/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icono-apple.png">
 <link rel="preload" href="/letra/FamiljenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/letra/GeistPixel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/nitr0s.css">
@@ -28,6 +30,7 @@
     <a href="#lista">Qué hace</a>
     <a href="#prueba">Pruébalo</a>
     <a href="#casa">Cómo funciona</a>
+    <a href="/docs">Docs</a>
     <a href="https://github.com/aitorTD/nitr0S">GitHub<svg class="fuera-de-aqui" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.500 9.500 2.500M3.500 2.500h6v6"/></svg></a>
   </nav>
 </header>
@@ -275,12 +278,12 @@ mkdir -p /tmp/pantallas
           <li>Una Raspberry Pi: está probado en una Pi 3</li>
           <li>Un ordenador con Go 1.24 y ESP-IDF 6.1</li>
         </ul>
-        <p><a href="https://github.com/aitorTD/nitr0S#instalarlo">Guía para instalarlo</a></p>
+        <p><a href="/docs#antes">Guía para instalarlo</a></p>
       </div>
       <div>
         <h3>Para cambiarlo</h3>
         <p>El núcleo es C11 sin bibliotecas de fuera; el servidor, Go. Una aplicación dice qué hay en la pantalla y el tema decide cómo se dibuja.</p>
-        <p><a href="https://github.com/aitorTD/nitr0S/blob/main/firmware/README.md#añadir-una-app">Cómo añadir una aplicación</a></p>
+        <p><a href="/docs#cambiar">Cómo añadir una aplicación</a></p>
       </div>
     </div>
     <p class="ojo"><strong>Antes de hacer nada:</strong> cambia el firmware de un dispositivo comercial. Está probado en una sola unidad del X4 Classic y no vale para el X4 normal (ESP32-C3). Lo haces bajo tu responsabilidad.</p>
@@ -290,7 +293,7 @@ mkdir -p /tmp/pantallas
     <canvas id="noche" width="480" height="320" aria-hidden="true"></canvas>
     <div class="cierre">
       <h2>Deja el móvil en casa</h2>
-      <p class="botones"><a class="boton" href="https://github.com/aitorTD/nitr0S">nitr0S en GitHub</a></p>
+      <p class="botones"><a class="boton" href="/docs">Montarlo en casa</a><a class="boton hueco" href="https://github.com/aitorTD/nitr0S">Ver el código</a></p>
     </div>
   </section>
 </main>

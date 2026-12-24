@@ -4,10 +4,12 @@ Es <https://nitr0s.vercel.app>. HTML, CSS y JavaScript a mano, sin dependencias 
 construcción. El aparato que se ve no es un vídeo: es el núcleo de `firmware/` compilado a
 WebAssembly, con datos de ejemplo, y corre entero en el navegador.
 
-| Carpeta | Qué es |
+| Ruta | Qué es |
 | --- | --- |
 | `publico/` | Lo que se publica, tal cual |
+| `publico/docs/` | La página de Docs: comprarlo, instalarlo y cómo es por dentro |
 | `aparato/` | Lo que convierte el firmware en `publico/nitr0s.wasm` |
+| `iconos.py` | Dibuja el icono de la pestaña y el del iPhone |
 
 ## Verla en local
 
@@ -26,6 +28,12 @@ web/aparato/construir.sh
 ```
 
 Los datos de ejemplo están en `aparato/puente.c`, junto con las funciones que llama la página.
+
+## Poner Docs al día
+
+`docs/index.html` se edita a mano. Lleva cifras que caducan: los precios, la versión, lo que pesa el
+firmware y cuántas aplicaciones y temas hay. Las pantallas de `docs/img` son las del simulador
+(`./nitr0sim <carpeta> -guion 0`), sin cambiar de tamaño y en PNG de 1 bit.
 
 ## Publicarla
 

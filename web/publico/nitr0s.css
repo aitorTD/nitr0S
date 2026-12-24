@@ -259,7 +259,7 @@ pre { overflow-x: auto; font: 500 16px/1.65 ui-monospace, Menlo, Consolas, monos
 /* --- Final: la misma noche, y el mismo sitio para el titular --- */
 #fin { height: 100vh; min-height: 560px; overflow: clip; }
 #noche { position: absolute; left: 50%; top: 0; width: max(100%, 160vh); transform: translateX(-50%); image-rendering: pixelated; }
-.cierre { position: absolute; left: var(--lado); top: clamp(96px, 7.6vw, 170px); display: grid; gap: 34px; }
+.cierre { position: absolute; left: var(--lado); right: var(--lado); top: clamp(96px, 7.6vw, 170px); display: grid; gap: 34px; }
 .cierre h2 { max-width: 6em; font-size: clamp(56px, 8.4vw, 150px); line-height: .88; letter-spacing: -.04em; }
 footer { background: var(--tinta); padding: 40px var(--lado) 48px; display: grid; grid-template-columns: auto 1fr 1fr; gap: 5vw; align-items: start; font-size: 16px; }
 footer p { max-width: 36em; }
@@ -268,7 +268,7 @@ footer p { max-width: 36em; }
 @media (max-width: 860px) and (min-height: 501px), (max-width: 560px) {
   body { font-size: 17px; }
   .cabeza { padding: 14px var(--lado); }
-  .cabeza nav a:not(:last-child) { display: none; }
+  .cabeza nav a:not(:nth-last-child(-n+2)) { display: none; }
   .logo { font-size: 28px; }
   .portada { display: flex; flex-direction: column; justify-content: space-between; padding: 96px var(--lado) 28px; gap: 0; }
   h1 { font-size: clamp(54px, 17.5vw, 96px); }
