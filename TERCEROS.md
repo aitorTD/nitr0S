@@ -25,10 +25,9 @@ un CDN.
 | `Jersey15.woff2` | Jersey 15 | SIL Open Font License 1.1 |
 | `AoboshiOne.woff2` | Aoboshi One | SIL Open Font License 1.1 |
 | `SpaceMono.woff2`, `SpaceMonoBold.woff2` | Space Mono | SIL Open Font License 1.1 |
-| `FamiljenGrotesk.woff2` | Familjen Grotesk | SIL Open Font License 1.1 |
 
-`Brocha.woff2`, la de los títulos de Mylo Xyloto, no es de nadie más: la dibuja
-`herramientas/brocha.py` y es MIT.
+`Calamo.woff2`, la de los títulos de Alhambra, no es de nadie más: la dibuja
+`herramientas/calamo.py` y es MIT.
 
 Las siete últimas son las de los temas: recortes al alfabeto latino de las de
 <https://github.com/google/fonts>. Windows 95 no trae ninguna: usa la Arial de quien mira.
@@ -43,7 +42,6 @@ llamándose igual.
 
 | Fichero | Familia | Licencia |
 | --- | --- | --- |
-| `FamiljenGrotesk.woff2` | Familjen Grotesk | SIL Open Font License 1.1 (`OFL-FamiljenGrotesk.txt`) |
 | `GeistPixel.woff2` | Geist (variante de píxel), solo para el logotipo | SIL Open Font License 1.1 |
 
 ## Tipografías de mapa de bits del aparato
@@ -81,12 +79,9 @@ Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 de **Geist Pixel**, **Literata**, **Inter** y **Jersey 15**; y `fuente_mar.c`, las de Abisal,
 de **Geist** (<https://github.com/vercel/geist-font>). También OFL 1.1.
 
-`firmware/nucleo/fuente_mylo.c`, las letras de Mylo Xyloto, la genera `herramientas/genmylo.py`:
-el texto, a partir de **Familjen Grotesk** (<https://github.com/Familjen/Familjen-Grotesk>),
-OFL 1.1; los títulos y los números grandes, de la brocha propia.
-
-El tema Mylo Xyloto está inspirado en el disco de Coldplay. No lleva su portada, su logotipo, sus
-letras ni ninguna de sus imágenes: todo lo pintado lo dibuja `herramientas/genmylo.py`.
+El tema Alhambra está inspirado en la de Granada. Los patios, los adornos y la letra de los
+títulos los dibujan `herramientas/alhambra.py` y `herramientas/calamo.py`, y no salen de ninguna
+foto, de ningún juego ni de ninguna inscripción. El texto va en Literata, como en Papel.
 
 Los temas Cupertino, Windows 95 y Outer Wilds imitan un estilo. No llevan gráficos,
 logotipos ni letras de Apple, Microsoft o Mobius Digital; las marcas son de sus dueños.

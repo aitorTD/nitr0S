@@ -1,4 +1,4 @@
-// maquetas — los nueve temas, cada uno en su tabla.
+// maquetas — los diez temas, cada uno en su tabla.
 //
 // Todos respetan lo que no es negociable (brief §12.1): 1 bit, sin grises, se pagina y no se
 // hace scroll, y el acuse de una pulsación cabe en la región más pequeña posible. Las medidas
@@ -257,12 +257,9 @@ static const n0_maqueta_t inmersion = {
     .f_resumen = &n0_fuente_mar_texto,
 };
 
-// Inspirado en Mylo Xyloto, el disco de Coldplay: una pared blanca pintada a brochazos, con
-// plantillas, espray y chorretones. Todo es dibujo propio.
-extern const n0_fuente_t n0_fuente_mylo, n0_fuente_mylo_texto, n0_fuente_mylo_dato, n0_fuente_mylo_titulo, n0_fuente_mylo_reloj,
-    n0_fuente_mylo_contador, n0_fuente_mylo_titular, n0_fuente_mylo_leida;
-static const n0_maqueta_t mylo = {
-    .nombre = "Mylo Xyloto",
+// Música: el disco como objeto, negro y con sus surcos. La letra es Inter, la de Limpio.
+static const n0_maqueta_t vinilo = {
+    .nombre = "Vinilo",
     .margen_x = 14,
     .margen_y = 0,
     .alto_cabecera = 60,
@@ -270,24 +267,50 @@ static const n0_maqueta_t mylo = {
     .alto_barra = 64,
     .alto_rotulo = 34,
     .sangria_marca = 44,
-    .fondo = N0_FONDO_MURO,
-    .cajas = N0_CAJA_BROCHA,
-    .cabeza = N0_CABEZA_BROCHA,
+    .fondo = N0_FONDO_DISCO,
+    .cajas = N0_CAJA_SURCO,
+    .cabeza = N0_CABEZA_SURCO,
     .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
-    .f_titulo = &n0_fuente_mylo_titulo,
-    .f_fuerte = &n0_fuente_mylo,
-    .f_cuerpo = &n0_fuente_mylo_texto,
-    .f_barra = &n0_fuente_mylo_dato,
-    .f_valor = &n0_fuente_mylo_dato,
-    .f_reloj = &n0_fuente_mylo_reloj,
-    .f_contador = &n0_fuente_mylo_contador,
-    .f_titular = &n0_fuente_mylo_titular,
-    .f_leida = &n0_fuente_mylo_leida,
-    .f_resumen = &n0_fuente_mylo_texto,
+    .f_titulo = &n0_fuente_limpia_titulo,
+    .f_fuerte = &n0_fuente_limpia,
+    .f_cuerpo = &n0_fuente_limpia_texto,
+    .f_barra = &n0_fuente_limpia_dato,
+    .f_valor = &n0_fuente_limpia_dato,
+    .f_reloj = &n0_fuente_cupertino_reloj,
+    .f_contador = &n0_fuente_limpia_contador,
+    .f_titular = &n0_fuente_limpia_titular,
+    .f_leida = &n0_fuente_limpia_leida,
+    .f_resumen = &n0_fuente_limpia_texto,
+};
+
+// La Alhambra de Granada: el patio con su estanque, cartelas, cenefas y estrellas de ocho. Los
+// títulos van con la letra de caña del tema y lo que se lee, con la de Papel.
+extern const n0_fuente_t n0_fuente_alhambra_titulo, n0_fuente_alhambra_reloj, n0_fuente_alhambra_contador;
+static const n0_maqueta_t alhambra = {
+    .nombre = "Alhambra",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .fondo = N0_FONDO_PATIO,
+    .cajas = N0_CAJA_CARTELA,
+    .cabeza = N0_CABEZA_CENEFA,
+    .etiqueta = N0_ETIQUETA_FRASE,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_alhambra_titulo,
+    .f_fuerte = &n0_fuente_papel,
+    .f_cuerpo = &n0_fuente_papel_texto,
+    .f_barra = &n0_fuente_papel_dato,
+    .f_valor = &n0_fuente_papel_dato,
+    .f_reloj = &n0_fuente_alhambra_reloj,
+    .f_contador = &n0_fuente_alhambra_contador,
 };
 
 const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico,
-                                                &cupertino, &ventanas, &outer_wilds, &inmersion, &mylo};
+                                                &cupertino, &ventanas, &outer_wilds, &inmersion, &vinilo, &alhambra};
 
 const n0_maqueta_t *n0_tema(int i) { return n0_temas[i >= 0 && i < N0_TEMAS ? i : 0]; }

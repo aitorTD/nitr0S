@@ -1,5 +1,5 @@
 {
-  "temas": ["nitr0S", "Limpio", "Papel", "Clásico", "Cupertino", "Windows 95", "Outer Wilds", "Abisal", "Mylo Xyloto"],
+  "temas": ["nitr0S", "Limpio", "Papel", "Clásico", "Cupertino", "Windows 95", "Outer Wilds", "Abisal", "Vinilo", "Alhambra"],
   "apps": [
     {"numero": 0, "id": "tests", "nombre": "Test", "de_fabrica": true, "categoria": "Estudio",
      "subtitulo": "Oposiciones y carrera",

@@ -117,7 +117,8 @@ enum {
     N0_CAJA_BISEL,       // un hilo y, por dentro, la sombra a cuadros
     N0_CAJA_CHAPA,       // esquinas romas y cuatro remaches
     N0_CAJA_MAR,         // sin caja: la separan el sitio y una línea que se apaga al bajar
-    N0_CAJA_BROCHA,      // a mano: lo lleno es un brochazo y lo hueco, cuatro rayas que se cruzan
+    N0_CAJA_SURCO,       // sin caja: lo que se elige es una pastilla, y las marcas, discos
+    N0_CAJA_CARTELA,     // las esquinas mordidas hacia dentro, y las marcas, estrellas de ocho
 };
 enum {
     N0_CABEZA_MARCA = 0, N0_CABEZA_LISA, N0_CABEZA_CENTRADA, N0_CABEZA_RAYAS,
@@ -125,7 +126,8 @@ enum {
     N0_CABEZA_BARRA,     // en negativo, con los botones de una ventana
     N0_CABEZA_PLANETA,
     N0_CABEZA_MAR,       // el título en grande, y debajo la línea del agua
-    N0_CABEZA_BROCHA,    // el título en blanco, sobre una pasada de brocha que se seca
+    N0_CABEZA_SURCO,     // el título en grande, y debajo tres hilos
+    N0_CABEZA_CENEFA,    // el título en grande, y debajo una cenefa de rombos
 };
 enum {
     N0_ETIQUETA_NEGATIVO = 0, N0_ETIQUETA_LISA, N0_ETIQUETA_RECUADRO,
@@ -138,13 +140,14 @@ enum {
     N0_FONDO_ESCRITORIO, // uno de cada ocho
     N0_FONDO_CIELO,      // ver cielo.h
     N0_FONDO_MAR,        // ver mar.h
-    N0_FONDO_MURO,       // ver muro.h
+    N0_FONDO_DISCO,      // ver surcos.h
+    N0_FONDO_PATIO,      // ver patio.h
 };
 
 // Los temas que se eligen en Ajustes. El 0 es el de fábrica. EL ORDEN SE GUARDA en el
 // aparato: los nuevos van al final, y si se quita uno hay que traducir lo guardado, que es
 // lo que hace ajustes_gusto().
-#define N0_TEMAS 9
+#define N0_TEMAS 10
 extern const n0_maqueta_t *const n0_temas[N0_TEMAS];
 // El que toca, o el de fábrica si el número no existe.
 const n0_maqueta_t *n0_tema(int i);

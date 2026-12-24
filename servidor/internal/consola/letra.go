@@ -32,7 +32,7 @@ func letra(w http.ResponseWriter, r *http.Request) {
 
 // Las hojas de estilo, sus dibujos y el guion. También van sin sesión: son iguales para todos.
 //
-//go:embed estatico/*.css estatico/*.js estatico/*.svg estatico/*.png
+//go:embed estatico/*.css estatico/*.js estatico/*.png
 var estaticos embed.FS
 
 // versionEstatica va en su dirección, y así el navegador los guarda para siempre y pide los

@@ -47,7 +47,7 @@ func TestElTemaSeCambiaYSeVeEnTodasPartes(t *testing.T) {
 	defer r.Body.Close()
 	b := make([]byte, 400)
 	n, _ := r.Body.Read(b)
-	if !strings.Contains(string(b[:n]), `data-piel="mylo"`) { // el último de la lista
+	if !strings.Contains(string(b[:n]), `data-piel="alhambra"`) { // el último de la lista
 		t.Errorf("la entrada: %s", b[:n])
 	}
 	for _, malo := range []string{strconv.Itoa(len(ajustes.Temas)), "-1", "", "x"} {
@@ -106,7 +106,7 @@ func TestLasCapturasPidenSesionYNoSalenDeSuCarpeta(t *testing.T) {
 	if r, b := f.get("/captura/inicio-6.png"); r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/png" || len(b) < 500 {
 		t.Errorf("captura: %d", r.StatusCode)
 	}
-	for _, x := range []string{"inicio-9.png", "..%2fcatalogo.json", "..%2f..%2fajustes.go"} {
+	for _, x := range []string{"inicio-99.png", "..%2fcatalogo.json", "..%2f..%2fajustes.go"} {
 		if r, _ := f.get("/captura/" + x); r.StatusCode != http.StatusNotFound {
 			t.Errorf("%s: %d", x, r.StatusCode)
 		}

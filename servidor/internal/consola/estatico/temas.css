@@ -1,4 +1,4 @@
-/* Los nueve temas, llevados a la consola. No son ocho juegos de colores: cada uno
+/* Los diez temas, llevados a la consola. No son diez juegos de colores: cada uno
    tiene su propia composición. Dónde están las páginas, qué es una caja, un título, un botón y
    lo elegido, y qué se hace con el logotipo, que siempre es la misma letra de puntos.
 
@@ -10,7 +10,8 @@
      Windows 95    iconos en el escritorio y barra de tareas
      Outer Wilds   las páginas son planetas, en órbita alrededor de una hoguera
      Abisal        una columna de agua: el cielo arriba, y el buceador en la página que se mira
-     Mylo Xyloto   un muro pintado, con las páginas en la lista de canciones; de noche, el estadio
+     Vinilo        el canto de un disco enorme, y la luz que se abre en sus surcos
+     Alhambra      un muro de yeso con su zócalo de azulejo, y fuera, la Alhambra y la sierra
 
    Los textos, el orden y lo que hace cada cosa no cambian nunca. En el teléfono las páginas
    están en el mismo sitio en todos: abajo, y detrás de «Más».
@@ -20,8 +21,7 @@
 @font-face { font-family: 'Jersey 15'; src: url(/letra/Jersey15.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Aoboshi One'; src: url(/letra/AoboshiOne.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Space Mono'; src: url(/letra/SpaceMono.woff2) format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: Brocha; src: url(/letra/Brocha.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Familjen Grotesk'; src: url(/letra/FamiljenGrotesk.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Calamo; src: url(/letra/Calamo.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Space Mono'; src: url(/letra/SpaceMonoBold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 
 /* --- Para los que sacan las páginas de la columna de la izquierda ------------------ */
@@ -34,7 +34,7 @@
 /* Los de columna ancha, en una ventana estrecha: cuatro cifras van de dos en dos, que de tres en
    tres dejan un hueco. */
 @media (min-width: 901px) and (max-width: 1060px) {
-  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion], [data-piel=mylo]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion], [data-piel=vinilo], [data-piel=alhambra]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
 }
 
 /* === nitr0S: un cartel ============================================================= */
@@ -944,163 +944,313 @@
   }
 }
 
-/* === Mylo Xyloto: un muro pintado =================================================== */
-/* Inspirado en el disco de Coldplay: su pared pintada y las pulseras de sus conciertos. De día,
-   yeso blanco y brochazos a toda altura, con las páginas escritas en la lista de canciones que
-   se pega con cinta al escenario. De noche se apagan las luces: la pintura sigue encendida y
-   abajo está el estadio, con alguien muy pequeño delante. Cada página tiene su color. */
-:root[data-piel=mylo] {
-  /* <pintura>: la escribe herramientas/genmylo.py */
-  --brochazo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 70' preserveAspectRatio='none'%3E%3Cpath d='M10,0 583.5,0 583.5,1.5 588.5,1.5 588.5,4 591,4 591,6.5 594.5,6.5 594.5,14 588.5,14 588.5,16.5 585,16.5 585,19 576.5,19 576.5,21.5 578,21.5 578,26.5 570,26.5 570,31.5 575,31.5 575,34 576.5,34 576.5,36.5 588.5,36.5 588.5,39 592,39 592,41.5 594.5,41.5 594.5,61.5 592,61.5 592,70 9,70 9,67 10,67 10,59 13.5,59 13.5,56.5 12.5,56.5 12.5,46.5 10,46.5 10,44 6,44 6,34 9,34 9,29 13.5,29 13.5,26.5 15,26.5 15,21.5 13.5,21.5 13.5,16.5 10,16.5 10,14 8,14 8,11.5 6,11.5 6,6.5 9,6.5 9,4 10,4z'/%3E%3C/svg%3E");
-  --toque: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 44' preserveAspectRatio='none'%3E%3Cpath d='M5,0 189,0 189,1.3 192,1.3 192,3 193.7,3 193.7,14.7 195,14.7 195,16.3 196,16.3 196,21.3 197.3,21.3 197.3,24.7 196,24.7 196,26.3 197.3,26.3 197.3,36.3 196,36.3 196,39.7 193.7,39.7 193.7,41 190.7,41.3 190.7,44 6.3,44 6.3,43 5,43 5,41.3 4,41.3 4,38 3,38 3,9.7 4,9.7z'/%3E%3C/svg%3E");
-  --raya-ancha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 14' preserveAspectRatio='none'%3E%3Cpath d='M8.3,0 410.3,0 410.3,3 416.3,3 416.3,9.7 415,9.7 415,11.3 413,11.3 413,13 410,13 406.3,13 406.3,14 7,14 7,9.7 8.3,9.7 8.3,8 11,8 11,6.3 12.3,6.3 12.3,4.7 11,4.7 11,3 8.3,3z'/%3E%3C/svg%3E");
-  --tiza: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 620 3'%3E%3Cpath d='M0,0.3h13v1.1h-13zM13,0.2h8v1.2h-8zM22,0.7h31v1.0h-31zM56,0.7h17v1.4h-17zM74,0.8h12v1.4h-12zM87,0.3h31v1.1h-31zM120,0.6h8v1.3h-8zM130,0.4h13v1.1h-13zM147,0.2h33v1.1h-33zM180,0.6h33v1.1h-33zM216,0.5h15v1.0h-15zM232,0.2h32v0.9h-32zM265,0.7h22v1.3h-22zM287,0.3h38v1.1h-38zM325,0.5h26v1.0h-26zM353,0.4h30v1.2h-30zM383,0.2h8v1.0h-8zM395,0.4h25v1.1h-25zM420,0.2h15v1.1h-15zM435,0.9h35v1.3h-35zM470,0.4h6v1.5h-6zM478,0.8h33v1.3h-33zM511,0.3h15v1.2h-15zM526,0.6h13v1.0h-13zM542,0.2h5v1.0h-5zM548,0.6h38v1.2h-38zM586,0.3h19v0.9h-19zM605,0.6h15v1.5h-15z'/%3E%3C/svg%3E");
-  --muro: url(/estatico/mylo-muro.svg?v=c86f5afa);
-  --mural: url(/estatico/mylo-mural.svg?v=bfc4b444);
-  --noche: url(/estatico/mylo-noche.png?v=ebf0a373);
-  /* </pintura> */
-  --rosa: #d6006d; --naranja: #ff6b1a; --sol: #ffd21f; --cielo: #12b3e6; --violeta: #6a2bb0; --lima: #9bd21d; --negro: #0c0b10;
-  --papel: #eceff1; --base: #fff; --pozo: #e6ebee; --raya: #c3ccd2; --tinta: var(--negro); --tenue: #4f5660; --linea: #8b959d;
-  --tono: var(--rosa); --sobre: #fff;
-  --sombra: none; --borde: 0 solid transparent; --filo: 2px solid var(--negro); --sel: var(--negro); --sel-tinta: #fff;
-  --mono: 'Familjen Grotesk', system-ui, sans-serif; --letra: 'Familjen Grotesk', system-ui, sans-serif; --titulo: Brocha, 'Familjen Grotesk', sans-serif;
+/* === Vinilo ======================================================================== */
+/* Música, con el disco como objeto. La columna es el canto de uno enorme y negro, con los surcos a
+   la vista y catorce pistas. No hay más color que la luz que se abre en los surcos, y la página en
+   la que se está toma el que tiene al lado. La letra es Inter: aquí lo raro es el disco. */
+@property --brilla { syntax: '<length>'; inherits: true; initial-value: 300px; }
+:root[data-piel=vinilo] {
+  --h: 18; --sitio: 0;
+  --papel: #f4f5f7; --base: #fff; --pozo: #eceef1; --raya: #dcdfe4; --tinta: #0a0a0c; --tenue: #5b5f68; --linea: #c6cad1;
+  --tono: oklch(.49 .18 var(--h)); --sobre: #fff; --vinilo: #0a0a0c; --luz: oklch(.82 .15 var(--h));
+  --sombra: none; --borde: 1px solid var(--raya); --filo: 1px solid var(--linea); --sel: var(--tinta); --sel-tinta: var(--base);
+  --mono: Inter, system-ui, sans-serif; --letra: Inter, system-ui, sans-serif; --titulo: Inter, system-ui, sans-serif;
 }
-:root[data-piel=mylo][data-tema=oscuro] {
-  --violeta: #b58bff; --papel: #08070c; --base: #15121d; --pozo: #262134; --raya: #3a3449; --tinta: #f6f3fa; --tenue: #b1aac0; --linea: #6d6580;
-  --filo: 2px solid #8d85a2; --sel: #f6f3fa; --sel-tinta: var(--negro);
+:root[data-piel=vinilo][data-tema=oscuro] {
+  --papel: #0f1013; --base: #17181c; --pozo: #23252b; --raya: #2b2d34; --tinta: #f3f4f6; --tenue: #a3a7b0; --linea: #43464f;
+  --tono: oklch(.8 .14 var(--h)); --sobre: #0a0a0c; --vinilo: #000;
 }
-/* El color de la página, por el sitio que ocupa en la lista. */
-:root[data-piel=mylo] {
-  &:has(.lado nav a:nth-of-type(6n+2)[aria-current=page]) { --tono: var(--cielo); --sobre: var(--negro); }
-  &:has(.lado nav a:nth-of-type(6n+3)[aria-current=page]) { --tono: var(--naranja); --sobre: var(--negro); }
-  &:has(.lado nav a:nth-of-type(6n+4)[aria-current=page]) { --tono: var(--lima); --sobre: var(--negro); }
-  &:has(.lado nav a:nth-of-type(6n+5)[aria-current=page]) { --tono: var(--violeta); }
-  &:has(.lado nav a:nth-of-type(6n)[aria-current=page]) { --tono: var(--sol); --sobre: var(--negro); }
-  &[data-tema=oscuro]:has(.lado nav a:nth-of-type(6n+5)[aria-current=page]) { --sobre: var(--negro); }
+:root[data-piel=vinilo] {
+  &:has(.lado nav a:nth-of-type(1)[aria-current=page]) { --h: 18; --sitio: 0; }
+  &:has(.lado nav a:nth-of-type(2)[aria-current=page]) { --h: 38; --sitio: 1; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(3)[aria-current=page]) { --h: 58; --sitio: 2; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(4)[aria-current=page]) { --h: 82; --sitio: 3; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(5)[aria-current=page]) { --h: 105; --sitio: 4; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(6)[aria-current=page]) { --h: 128; --sitio: 5; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(7)[aria-current=page]) { --h: 150; --sitio: 6; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(8)[aria-current=page]) { --h: 172; --sitio: 7; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(9)[aria-current=page]) { --h: 194; --sitio: 8; --salto: 1; }
+  &:has(.lado nav a:nth-of-type(10)[aria-current=page]) { --h: 214; --sitio: 9; --salto: 2; }
+  &:has(.lado nav a:nth-of-type(11)[aria-current=page]) { --h: 234; --sitio: 10; --salto: 2; }
+  &:has(.lado nav a:nth-of-type(12)[aria-current=page]) { --h: 254; --sitio: 11; --salto: 3; }
+  &:has(.lado nav a:nth-of-type(13)[aria-current=page]) { --h: 276; --sitio: 12; --salto: 3; }
+  &:has(.lado nav a:nth-of-type(14)[aria-current=page]) { --h: 298; --sitio: 13; --salto: 3; }
+  &:has(.lado nav a:nth-of-type(15)[aria-current=page]) { --h: 320; --sitio: 14; --salto: 3; }
+  &:has(.lado nav a:nth-of-type(16)[aria-current=page]) { --h: 340; --sitio: 15; --salto: 3; }
+  &:has(.lado nav a:nth-of-type(17)[aria-current=page]) { --h: 2; --sitio: 16; --salto: 3; }
 }
-[data-piel=mylo] {
+[data-piel=vinilo] {
   body { font-variant-numeric: tabular-nums; caret-color: var(--tono); }
-  ::selection { background: var(--sol); color: var(--negro); }
-  /* Una pasada detrás de algo: el color lo pone cada uno en --pinta. */
-  .logo, .titulo h1, .presenta h1, button.fuerte, .lado nav a[aria-current=page], .dia .ahora .que, .cifras .llena b, .pestanas a[aria-current] { position: relative; isolation: isolate; }
-  :is(.logo, .titulo h1, button.fuerte, .lado nav a[aria-current=page], .dia .ahora .que, .cifras .llena b, .pestanas a[aria-current])::before { content: ''; position: absolute; z-index: -1; pointer-events: none;
-    background: var(--pinta, var(--tono)); -webkit-mask: var(--pasada, var(--toque)) 0 0 / 100% 100% no-repeat; mask: var(--pasada, var(--toque)) 0 0 / 100% 100% no-repeat; }
-  /* El logotipo, en blanco sobre una pasada negra, como los títulos del aparato. */
-  .logo { --pinta: var(--negro); --pasada: var(--brochazo); color: #fff; }
-  .logo::before { inset: -.2em -.62em -.22em -.5em; }
-  .logo b { background: #fff; color: var(--negro); }
-  .arriba { background: var(--papel); border: 0; height: calc(64px + env(safe-area-inset-top)); overflow: hidden; }
-  .arriba .logo { font-size: 38px; margin-left: 4px; }
-  .arriba .sinc { background: none; }
-  .n, .lado .n, .abajo .n, .lado a[aria-current=page] .n { background: var(--sol); color: var(--negro); border-radius: 3px; }
-  .titulo h1 { display: inline-block; --pasada: var(--brochazo); padding: .2em 1.5em .22em .42em; margin-left: -.2em; color: var(--sobre); font-weight: 400; font-size: clamp(32px, 3.1vw, 44px); line-height: 1.02; letter-spacing: .012em; }
-  .titulo h1::before { inset: 0; }
-  .titulo h1 span { color: inherit; font-weight: 400; }
-  .clima b, .cifras b, .presenta h1, .horas-cielo b, .nota-de { font-weight: 400; letter-spacing: .015em; }
-  .ico { stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  ::selection { background: var(--tono); color: var(--sobre); }
+  .arriba { position: relative; z-index: 3; background: var(--vinilo); color: #fff; border: 0; border-radius: 0 0 50% 50% / 0 0 13px 13px; height: calc(66px + env(safe-area-inset-top)); padding-bottom: 8px; }
+  .arriba .logo { font-size: 38px; } .arriba .sinc { background: none; color: #c9ccd3; text-align: right; }
+  .arriba::before { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(90deg, oklch(.74 .17 18), oklch(.8 .15 58), oklch(.86 .16 105), oklch(.82 .17 150), oklch(.8 .13 194), oklch(.72 .15 245), oklch(.68 .19 298), oklch(.72 .2 350));
+    --aro: circle at 50% calc(100% - 1500px); -webkit-mask: radial-gradient(var(--aro), #0000 1486px, #000 0), repeating-radial-gradient(var(--aro), #0000 0 2.8px, #000 3.4px 4.2px, #0000 5px); -webkit-mask-composite: source-in; mask: radial-gradient(var(--aro), #0000 1486px, #000 0), repeating-radial-gradient(var(--aro), #0000 0 2.8px, #000 3.4px 4.2px, #0000 5px); mask-composite: intersect; }
+  .arriba .logo b, .lado .logo b { background: #fff; color: #000; }
+  .n, .lado .n, .abajo .n, .lado a[aria-current=page] .n { background: var(--luz); color: #000; border-radius: 10px; }
+  .titulo h1 { font-weight: 700; font-size: clamp(38px, 3.2vw, 48px); line-height: 1.08; letter-spacing: -.026em; color: var(--tono); margin-left: -.04em; }
+  .titulo h1 span { color: inherit; font-weight: 700; }
+  .clima b, .nota-de { font-weight: 600; letter-spacing: -.03em; }
+  .ico { stroke-linecap: round; stroke-linejoin: round; }
 
-  .cifras { background: none; box-shadow: none; gap: 0 26px; }
-  .cifras > * { padding: 0; background: none; } .cifras > a:hover { background: none; } .cifras > a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .cifras .llena, .cifras a.llena:hover { background: none; color: inherit; text-decoration: none; } .cifras .llena span { color: var(--tenue); }
-  .cifras .llena b { --pinta: var(--sol); width: fit-content; color: var(--negro); } .cifras .llena b::before { inset: -5px -13px -4px -9px; }
+  .cifras { background: none; box-shadow: none; border: 0; gap: 0 30px; }
+  .cifras > * { padding: 0; background: none; }
+  .cifras b { font-family: var(--letra); font-weight: 600; letter-spacing: -.022em; }
+  .cifras > a:hover { background: none; } .cifras > a:hover b { color: var(--tono); }
+  .cifras .llena, .cifras a.llena:hover { background: none; color: inherit; text-decoration: none; } .cifras .llena b { color: var(--tono); } .cifras .llena span { color: var(--tenue); }
 
-  /* Las hojas, y bajo cada nombre una pasada de un color. */
-  .marco { border-radius: 3px; --tinte: var(--tono); }
-  .dos > :nth-child(1) { --tinte: var(--sol); } .dos > :nth-child(2) { --tinte: var(--cielo); } .dos > :nth-child(3) { --tinte: var(--naranja); }
-  .marco > header, details.marco > summary { position: relative; border: 0 !important; }
-  .marco > header::before, details.marco > summary::before { content: ''; position: absolute; left: 12px; bottom: 0; width: 104px; height: 8px; background: var(--tinte); -webkit-mask: var(--raya-ancha) 0 0 / 100% 100% no-repeat; mask: var(--raya-ancha) 0 0 / 100% 100% no-repeat; }
-  .marco > header h2, .marco > header h1, details.marco > summary h2 { font-weight: 400; letter-spacing: .02em; }
-  .anadir, .paginas, .marco > .toques, .ir { border: 0; }
-  .ir { color: var(--tenue); } .ir:hover { background: none; color: var(--tinta); text-decoration: underline; }
-  ul.filas > li, .tienda li { position: relative; border: 0; }
-  :is(ul.filas > li, .tienda li):not(:last-child)::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: var(--linea); -webkit-mask: var(--tiza) 0 0 / 620px 3px repeat-x; mask: var(--tiza) 0 0 / 620px 3px repeat-x; pointer-events: none; }
-  ul.filas > li.grupo { padding: 14px 14px 4px; font-weight: 400; font-size: 15px; letter-spacing: .02em; } ul.filas > li.grupo::after { display: none; }
-  .tramo i { height: 8px; border-radius: 4px; } .tramo i b { background: var(--tono); border-radius: 4px; }
-  ul.filas > li.mira { box-shadow: none; } ul.filas > li.mira .nombre { text-decoration: underline; text-decoration-color: var(--tono); text-decoration-thickness: 4px; text-underline-offset: 4px; }
+  /* Las fundas: de cartón, cuadradas. Lo que se pulsa es redondo. */
+  .marco { border-radius: 0; }
+  .marco > header, details.marco[open] > summary { border-bottom: 1px solid var(--raya); }
+  .marco > header h2, .marco > header h1, details.marco > summary h2 { font-weight: 700; letter-spacing: -.005em; }
+  .ir { color: var(--tenue); } .ir:hover { background: none; color: var(--tono); }
+  ul.filas > li.grupo { font-weight: 700; }
+  ul.filas > li.mira { box-shadow: inset 3px 0 0 var(--tono); }
+  .tramo i { height: 6px; border-radius: 3px; } .tramo i b { background: var(--tono); border-radius: 3px; }
+  input, select, textarea { border-radius: 9px; }
+  button, .boton { border-radius: 99px; }
+  button:not(.casilla, .fuerte):hover, .boton:hover { border-color: var(--tono); }
+  button.fuerte { transition: background-color .16s ease-out, border-color .16s ease-out; }
+  button.fuerte:hover { opacity: 1; background: var(--tono); border-color: var(--tono); color: var(--sobre); }
 
-  input, select, textarea { border-radius: 3px; }
-  button, .boton { border-radius: 3px; }
-  button.fuerte { border-color: transparent; background: none; color: var(--sobre); } button.fuerte:hover { opacity: 1; background: none; }
-  button.fuerte::before { inset: -4px -6px; transition: scale .2s cubic-bezier(.2, .8, .3, 1); } button.fuerte:hover::before { scale: 1.05 1.08; }
+  /* La casilla es un disco: vacío, el hilo del borde; hecho, puesto y girando. */
+  button.casilla { background: none; border-radius: 50%; }
+  button.casilla i { position: relative; border: 1.5px solid var(--tinta); border-radius: 50%; background: none; color: #0000; transition: border-color .15s, background-color .15s; }
+  button.casilla:hover i { border-color: var(--tono); background-color: color-mix(in oklab, var(--tono) 18%, #0000); }
+  .hecho button.casilla i, button.casilla:disabled i { border-color: var(--tinta); color: #0000;
+    background: radial-gradient(circle, var(--tinta) 0 1.2px, var(--base) 1.6px 4.4px, #0000 4.8px), repeating-radial-gradient(circle, #0000 0 1.6px, color-mix(in oklab, var(--base) 34%, #0000) 1.9px 2.2px), var(--tinta); }
 
-  /* La casilla es una pulsera: cada una de un color, y al marcarla salta el confeti. */
-  ul.filas > li, .dia > li { --pulsera: var(--rosa); }
-  :is(ul.filas, .dia) > li:nth-child(5n+2) { --pulsera: var(--cielo); } :is(ul.filas, .dia) > li:nth-child(5n+3) { --pulsera: var(--sol); }
-  :is(ul.filas, .dia) > li:nth-child(5n+4) { --pulsera: var(--lima); } :is(ul.filas, .dia) > li:nth-child(5n) { --pulsera: var(--naranja); }
-  button.casilla { position: relative; background: none; }
-  button.casilla i { border: 4px solid var(--pulsera); border-radius: 50%; background: none; box-shadow: 0 0 0 1px var(--negro), inset 0 0 0 1px var(--negro); line-height: 13px; }
-  button.casilla:hover i { background: var(--pulsera); }
-  .hecho button.casilla i { background: var(--negro); color: #fff; }
-  &[data-tema=oscuro] button.casilla i { box-shadow: 0 0 9px -1px var(--pulsera); }
-  &[data-tema=oscuro] .hecho button.casilla i { box-shadow: none; opacity: .75; }
-
-  .dia .hilo::before { width: 3px; left: 10px; background: var(--raya); }
-  .dia .hilo::after { border-radius: 50%; } .dia .evento .hilo::after { background: var(--pulsera); }
-  .dia .ahora .que { background: none; color: var(--sobre); } .dia .ahora .que::before { inset: 0 -4px; }
+  .dia .hilo::before { background: var(--linea); }
+  .dia .hilo::after { border-radius: 50%; }
+  .dia .ahora .que { background: var(--tinta); color: var(--base); border-radius: 12px; } .dia .ahora .meta, .dia .ahora .meta b { color: inherit; }
   .pestanas a { border: 0; color: var(--tenue); } .pestanas a:hover { color: var(--tinta); }
-  .pestanas a[aria-current] { background: none; color: var(--sobre); } .pestanas a[aria-current]::before { inset: 4px 6px; }
-  .dias a[aria-current] { border-radius: 3px; }
-  .horas .col a, .horas .col a.semanal { border-radius: 2px; }
-  .cada, .opcion label span, .token, .graf output { border-radius: 3px; }
-  .barra-nota { border: 0; background: var(--raya); } .barra-nota i { background: var(--tono); }
-  .aviso { border: 0; outline: 0; border-radius: 3px; } .aviso button { border-color: currentColor; }
-  .problemas { border: 2px solid var(--tinta); border-radius: 3px; }
-  .temas button { border: 0; } .temas button:hover { background: var(--pozo); }
-  .temas [aria-pressed=true] { outline: 3px solid var(--tono); outline-offset: -3px; }
+  .pestanas a[aria-current] { background: none; color: var(--tinta); font-weight: 700; box-shadow: inset 0 -3px 0 var(--tono); }
+  .dias a[aria-current] { border-radius: 10px; }
+  .horas .col a, .horas .col a.semanal { border-radius: 5px; }
+  .cada, .opcion label span, .token, .graf output { border-radius: 8px; }
+  .barra-nota { border: 0; background: var(--raya); border-radius: 9px; overflow: hidden; } .barra-nota i { background: var(--tono); }
+  .aviso { border: 0; outline: 0; border-radius: 14px; } .aviso button { border-color: currentColor; }
+  .temas button { border: 0; border-radius: 0; } .temas button:hover { background: var(--pozo); }
+  .temas [aria-pressed=true] { outline: 2px solid var(--tono); outline-offset: -2px; }
   .temas img, .pantalla { border: 0; box-shadow: 0 0 0 1px var(--raya); }
-  .app-ico { border: 0; border-radius: 3px; background: var(--pozo); }
-  .abajo { background: var(--base); border-top: 0; box-shadow: 0 -1px 0 var(--raya); } .abajo a { color: var(--tenue); }
-  .abajo a[aria-current] { background: none; color: var(--tinta); position: relative; isolation: isolate; }
-  .abajo a[aria-current]::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 5px; width: 54px; height: 30px; margin-left: -27px; background: var(--tono); -webkit-mask: var(--toque) 0 0 / 100% 100% no-repeat; mask: var(--toque) 0 0 / 100% 100% no-repeat; }
-  .abajo a[aria-current] .ico { color: var(--sobre); }
+  .app-ico { border: 0; border-radius: 50%; background: var(--vinilo); color: #fff; box-shadow: inset 0 0 0 3px var(--vinilo), inset 0 0 0 4px #fff5; }
+  .abajo { background: var(--base); border-top: 1px solid var(--raya); } .abajo a { color: var(--tenue); }
+  .abajo a[aria-current] { background: none; color: var(--tono); }
 
-  /* De noche, el público: miles de pulseras y, delante, alguien. */
-  &[data-tema=oscuro] body::before { content: ''; position: fixed; z-index: -1; left: var(--lado); right: 0; bottom: 0; height: 190px; pointer-events: none;
-    background: var(--noche) 50% 100% / 900px auto repeat-x; -webkit-mask: linear-gradient(#0000, #000 55%); mask: linear-gradient(#0000, #000 55%); }
-
-  /* La entrada: el muro entero, o el estadio. */
-  .entrar main { position: relative; }
-  .portada { margin-bottom: clamp(44px, 8vh, 72px); } .portada .logo { display: inline-block; font-size: clamp(76px, 21vw, 150px); }
-  .entrar main > .nota { width: fit-content; padding: 2px 10px; background: var(--base); border-radius: 3px; }
-  &[data-tema=oscuro] body:not(.entrar) main > .nota { width: fit-content; padding: 1px 8px; margin-left: -8px; background: var(--papel); }
-  &[data-tema=claro] body.entrar::before { content: ''; position: fixed; z-index: -1; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; background: var(--mural) 50% 50% / cover no-repeat; }
-  &[data-tema=oscuro] .portada .logo::before { display: none; }
-  &[data-tema=oscuro] body.entrar::before { left: 0; height: 100vh; background-size: max(100vw, 178vh) auto; -webkit-mask: none; mask: none; }
+  /* La entrada: el disco entero, más grande que la ventana, y lo que hay que escribir, en la
+     galleta. La luz no se mueve del sitio: respira. */
+  body.entrar { --r: max(58vw, 82vh); --galleta: min(268px, 62vw); display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; overflow: hidden; background: var(--papel); }
+  body.entrar main { position: relative; margin: 0; padding: 0; width: min(330px, 84vw); }
+  body.entrar::before, body.entrar::after { content: ''; position: fixed; z-index: -1; left: 50%; top: 50%; width: calc(2 * var(--r)); height: calc(2 * var(--r)); margin: calc(-1 * var(--r)); border-radius: 50%; }
+  body.entrar::before { background: radial-gradient(circle, var(--base) var(--galleta), #0000 calc(var(--galleta) + 1px)),
+      radial-gradient(circle, #0000 calc(var(--galleta) - 11px), var(--linea) calc(var(--galleta) - 10px) calc(var(--galleta) - 9px), #0000 calc(var(--galleta) - 8px)),
+      repeating-radial-gradient(circle, #0000 0 3.4px, #ffffff12 4px 4.6px, #0000 5px), var(--vinilo); }
+  body.entrar::after { background: conic-gradient(from 14deg, oklch(.7 .17 5 / 0) 0deg, oklch(.74 .15 18 / 0.5) 8deg, oklch(.8 .13 58 / 0.85) 16deg, oklch(.88 .13 100 / 1) 24deg, oklch(.84 .15 145 / 1) 32deg, oklch(.82 .11 194 / 1) 40deg, oklch(.74 .13 250 / 0.85) 48deg, oklch(.68 .17 300 / 0.5) 56deg, oklch(.66 .18 330 / 0) 64deg, oklch(.66 .18 330 / 0) 180deg, oklch(.68 .17 300 / 0.5) 188deg, oklch(.74 .13 250 / 0.85) 196deg, oklch(.82 .11 194 / 1) 204deg, oklch(.84 .15 145 / 1) 212deg, oklch(.88 .13 100 / 1) 220deg, oklch(.8 .13 58 / 0.85) 228deg, oklch(.74 .15 18 / 0.5) 236deg, oklch(.7 .17 5 / 0) 244deg);
+    --pistas: radial-gradient(circle, #0000 calc(var(--galleta) + 14px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.0851), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.0851 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.1735), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.1735 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.1860), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.1860 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.2590), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.2590 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.3493), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.3493 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.4011), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.4011 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.4805), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.4805 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.5713), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.5713 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.5894), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.5894 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.6798), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.6798 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.7875), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.7875 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.8922), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.8922 + 3px), #000 0, #000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.9837), #0000 0, #0000 calc(var(--galleta) + 14px + (var(--r) - var(--galleta) - 20px) * 0.9837 + 3px), #000 0, #000 calc(var(--r) - 6px), #0000 0); -webkit-mask: var(--pistas), repeating-radial-gradient(circle, #0000 0 2.6px, #000 3.2px 4.4px, #0000 5px); -webkit-mask-composite: source-in; mask: var(--pistas), repeating-radial-gradient(circle, #0000 0 2.6px, #000 3.2px 4.4px, #0000 5px); mask-composite: intersect; }
+  .portada { margin: 0 0 20px; } .portada .logo { font-size: clamp(80px, 23vw, 104px); }
+  .entrar .marco { background: none; border: 0; } .entrar .marco > header { display: none; }
 }
 @media (max-width: 900px) {
-  :root[data-piel=mylo] { --lado: 0px; }
-  [data-piel=mylo] {
-    .lado nav a { font-family: var(--titulo); font-weight: 400; } .lado nav a[aria-current=page] { background: none; color: var(--sobre); } .lado nav a[aria-current=page]::before { inset: 3px 0; }
-    main { padding-top: 14px; } .cifras .llena b { margin-bottom: 9px; }
-    &[data-tema=oscuro] body:not(.entrar)::before { bottom: 56px; height: 120px; background-size: 620px auto; }
+  :root[data-piel=vinilo] { --lado: 0px; }
+  [data-piel=vinilo] {
+    .titulo h1 { font-size: clamp(30px, 8.6vw, 38px); }
+    .lado { background: var(--vinilo); color: #fff; --raya: #2b2d34; --tenue: #b4b8c0; }
+    .lado nav a:hover, .lado nav a[aria-current=page] { background: none; } .lado nav a[aria-current=page] { color: var(--luz); }
   }
 }
 @media (min-width: 901px) {
-  :root[data-piel=mylo] { --lado: 276px; --paso: clamp(20px, calc((100dvh - 300px) / 17), 27px); }
-  [data-piel=mylo] {
-    .lado { z-index: 4; padding: 30px 0 16px 22px; background: var(--muro) 0 0 / 100% 100% no-repeat; }
-    .lado .logo { align-self: flex-start; margin: 0 0 26px 6px; padding: 0; font-size: 58px; }
-    .lado .busca { width: 208px; margin: 0 0 20px; color: var(--tinta); }
-    /* La lista de canciones, con sus dos trozos de cinta. */
-    .lado nav { position: relative; flex: none; width: 208px; padding: 17px 10px 13px; background: var(--base); rotate: -.7deg; }
-    .lado nav::before, .lado nav::after { content: ''; position: absolute; z-index: 1; top: -9px; width: 54px; height: 18px; background: #1d1b22; clip-path: polygon(0 0, 4% 22%, 0 45%, 5% 68%, 1% 100%, 97% 100%, 100% 74%, 96% 52%, 100% 28%, 97% 0); }
-    .lado nav::before { left: -14px; rotate: -24deg; } .lado nav::after { right: -14px; rotate: 21deg; }
-    &[data-tema=oscuro] .lado nav::before, &[data-tema=oscuro] .lado nav::after { background: #3a3547; }
+  :root[data-piel=vinilo] { --lado: 292px; --paso: clamp(20px, calc((100dvh - 322px) / 17), 28px); --r: 250vh; --alto: calc(16.5 * var(--paso) + 24px); --brilla: calc(160px + var(--sitio) * var(--paso) + var(--salto, 0) * 8px); }
+  [data-piel=vinilo] {
+    /* El canto del disco. Todo sale del mismo círculo, con el centro muy a la izquierda. */
+    .lado { --centro: calc(var(--lado) - 4px - var(--r)) 50%; z-index: 4; padding: 26px 0 16px 26px; border: 0; color: #fff;
+      --tinta: #fff; --tenue: #a9adb6; --linea: #4a4d56; --raya: #34363d; --base: #0a0a0c; --pozo: #1d1e23;
+      background: radial-gradient(circle at var(--centro), var(--vinilo) calc(var(--r) - .5px), #0000 calc(var(--r) + .5px)); }
+    .lado::before { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+      background: radial-gradient(140px 84px at 82% var(--brilla), oklch(.97 .06 var(--h)), oklch(.86 .15 var(--h)) 45%, #0000), linear-gradient(#0a0a0c8c 0 0),
+        linear-gradient(oklch(.74 .17 18) 150px, oklch(.8 .15 58), oklch(.86 .16 105), oklch(.82 .17 150), oklch(.8 .13 194), oklch(.72 .15 245), oklch(.68 .19 298), oklch(.72 .2 350) calc(150px + var(--alto)));
+      --pistas: radial-gradient(circle at var(--centro), #0000 calc(var(--r) - 85px), #000 0, #000 calc(var(--r) - 80px), #0000 0, #0000 calc(var(--r) - 78px), #000 0, #000 calc(var(--r) - 73px), #0000 0, #0000 calc(var(--r) - 71px), #000 0, #000 calc(var(--r) - 72px), #0000 0, #0000 calc(var(--r) - 70px), #000 0, #000 calc(var(--r) - 66px), #0000 0, #0000 calc(var(--r) - 64px), #000 0, #000 calc(var(--r) - 58px), #0000 0, #0000 calc(var(--r) - 56px), #000 0, #000 calc(var(--r) - 54px), #0000 0, #0000 calc(var(--r) - 52px), #000 0, #000 calc(var(--r) - 48px), #0000 0, #0000 calc(var(--r) - 46px), #000 0, #000 calc(var(--r) - 40px), #0000 0, #0000 calc(var(--r) - 38px), #000 0, #000 calc(var(--r) - 39px), #0000 0, #0000 calc(var(--r) - 37px), #000 0, #000 calc(var(--r) - 31px), #0000 0, #0000 calc(var(--r) - 29px), #000 0, #000 calc(var(--r) - 22px), #0000 0, #0000 calc(var(--r) - 20px), #000 0, #000 calc(var(--r) - 14px), #0000 0, #0000 calc(var(--r) - 12px), #000 0, #000 calc(var(--r) - 6px), #0000 0, #0000 calc(var(--r) - 4px), #000 0, #000 calc(var(--r) - 3px), #0000 0);
+      -webkit-mask: var(--pistas), repeating-radial-gradient(circle at var(--centro), #0000 0 2.4px, #000 3.1px 3.9px, #0000 4.6px 5px); -webkit-mask-composite: source-in;
+      mask: var(--pistas), repeating-radial-gradient(circle at var(--centro), #0000 0 2.4px, #000 3.1px 3.9px, #0000 4.6px 5px); mask-composite: intersect; }
+    .lado .logo { align-self: flex-start; margin: 0 0 20px; padding: 0; font-size: 50px; }
+    .lado .busca { width: 170px; margin: 0 0 14px; }
+    .lado nav { flex: none; width: 184px; }
     .lado nav p { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-    .lado nav p + a { margin-top: 9px; }
-    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { height: var(--paso); padding: 0 8px; gap: 0; background: none; font: 400 15.5px/1 var(--titulo); letter-spacing: .03em; }
-    .lado nav a .ico { display: none; }
-    .lado nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-    .lado nav a[aria-current=page] { color: var(--sobre); text-decoration: none; } .lado nav a[aria-current=page]::before { inset: -2px -16px -2px -4px; }
+    .lado nav p + a { margin-top: 8px; }
+    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: relative; height: var(--paso); padding: 0; gap: 10px; background: none; font: 500 14px/1 var(--letra); color: #d5d8de; letter-spacing: -.006em; }
+    .lado nav a:hover { color: #fff; }
+    .lado nav a .ico { width: 16px; height: 16px; opacity: .8; }
+    .lado nav a[aria-current=page] { color: var(--luz); font-weight: 700; } .lado nav a[aria-current=page] .ico { opacity: 1; }
+    /* La aguja: el triángulo de lo que suena. */
+    .lado nav a[aria-current=page]::before { content: ''; position: absolute; left: -16px; top: 50%; margin-top: -5px; border: solid #0000; border-width: 5px 0 5px 8px; border-left-color: var(--luz); }
+    .lado .n { font: 700 11px/17px var(--letra); min-width: 18px; margin-left: 4px; }
+    .mandos { width: 170px; margin-top: auto; padding-top: 12px; }
+    .lado .version { width: 170px; text-align: left; margin: 8px 0 0; }
+    .lado :focus-visible { outline: 2px solid var(--luz); }
+    main { padding: 26px 40px 40px 34px; }
+    .titulo { margin-bottom: 20px; } .titulo p { margin-top: 4px; }
+    .cifras { margin-bottom: 22px; } .cifras b { font-size: 21px; margin-bottom: 1px; }
+    .dos, .pila, .semana { gap: 16px; }
+    main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos { margin-top: 16px; }
+  }
+}
+
+/* === Alhambra ===================================================================== */
+/* La columna es un muro por dentro: una ventana con su arco para el logotipo, yeso liso para las
+   páginas, un zócalo de alicatado y una columna de mármol a toda altura. A su derecha se está
+   fuera, y al fondo se ve la Alhambra con la sierra detrás. Todo lo pintado sale de
+   herramientas/genalhambra.py, a dos puntos de pantalla por punto dibujado. */
+:root[data-piel=alhambra] {
+  /* <patio>: lo escribe herramientas/genalhambra.py */
+  --pared-dia: url(/estatico/alhambra-pared-dia.png?v=dfc0f186);
+  --zocalo-dia: url(/estatico/alhambra-zocalo-dia.png?v=156460c9);
+  --lejos-dia: url(/estatico/alhambra-lejos-dia.png?v=b16e4c65);
+  --patio-dia: url(/estatico/alhambra-patio-dia.png?v=02df645c);
+  --agua-dia: url(/estatico/alhambra-agua-dia.png?v=0c0c4324);
+  --pared-noche: url(/estatico/alhambra-pared-noche.png?v=dc1a9ba6);
+  --zocalo-noche: url(/estatico/alhambra-zocalo-noche.png?v=d136d4ff);
+  --lejos-noche: url(/estatico/alhambra-lejos-noche.png?v=38d592da);
+  --patio-noche: url(/estatico/alhambra-patio-noche.png?v=e939342c);
+  --candiles: url(/estatico/alhambra-candiles.png?v=c6dc76de);
+  --agua-noche: url(/estatico/alhambra-agua-noche.png?v=35176652);
+  /* </patio> */
+  --estrella: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.0,0.6 15.3,3.9 20.1,3.9 20.1,8.7 23.4,12.0 20.1,15.3 20.1,20.1 15.3,20.1 12.0,23.4 8.7,20.1 3.9,20.1 3.9,15.3 0.6,12.0 3.9,8.7 3.9,3.9 8.7,3.9z'/%3E%3C/svg%3E");
+  --cartela: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 3px, calc(100% - 5px) 3px, calc(100% - 5px) 5px, calc(100% - 3px) 5px, calc(100% - 3px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 3px) calc(100% - 8px), calc(100% - 3px) calc(100% - 5px), calc(100% - 5px) calc(100% - 5px), calc(100% - 5px) calc(100% - 3px), calc(100% - 8px) calc(100% - 3px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 3px), 5px calc(100% - 3px), 5px calc(100% - 5px), 3px calc(100% - 5px), 3px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 3px 8px, 3px 5px, 5px 5px, 5px 3px, 8px 3px);
+  --caja: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath d='M12,1H36V5H38V8H40V10H43V12H47V36H43V38H40V40H38V43H36V47H12V43H10V40H8V38H5V36H1V12H5V10H8V8H10V5H12z' fill='%23fffefa' stroke='%23a9793f' stroke-width='2'/%3E%3C/svg%3E"); --hilo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M0,3h3v1h-3zM9,3h3v1h-3zM6,0.5L9,3.5 6,6.5 3,3.5z' fill='%23a9793f'/%3E%3C/svg%3E"); --marmol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='46' shape-rendering='crispEdges'%3E%3Cpath d='M0,0h12v2h-12zM1,3h10v4h-10zM2,8h8v2h-8zM2,42h8v2h-8zM0,44h12v2h-12z' fill='%23cfc8bb'/%3E%3Cpath d='M3,10h6v32h-6z' fill='%23cfc8bb'/%3E%3Cpath d='M4,10h2v32h-2zM1,0h6v1h-6zM3,3h2v4h-2z' fill='%23ffffff'/%3E%3Cpath d='M8,10h1v32h-1zM2,7h8v1h-8zM3,13h6v1h-6zM3,16h6v1h-6z' fill='%238d8579'/%3E%3C/svg%3E");
+  --pared: var(--pared-dia); --zocalo: var(--zocalo-dia); --lejos: var(--lejos-dia); --patio: var(--patio-dia); --agua: var(--agua-dia);
+  --yeso: #f6e6c0; --ocre: #dfa03a; --azul: #1e4f97; --verde: #1c6a4e;
+  --papel: #dcebee; --base: #fffefa; --pozo: #efeadc; --raya: #d5c9b0; --tinta: #1d1a33; --tenue: #575164; --linea: #9a8462;
+  --tono: var(--azul); --sobre: #fff;
+  --sombra: none; --borde: 0 solid transparent; --filo: 1px solid #a9793f; --sel: var(--azul); --sel-tinta: #fff;
+  --mono: Literata, Georgia, serif; --letra: Literata, Georgia, serif; --titulo: Calamo, Literata, Georgia, serif;
+}
+:root[data-piel=alhambra][data-tema=oscuro] {
+  --caja: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath d='M12,1H36V5H38V8H40V10H43V12H47V36H43V38H40V40H38V43H36V47H12V43H10V40H8V38H5V36H1V12H5V10H8V8H10V5H12z' fill='%23171a33' stroke='%236a5a63' stroke-width='2'/%3E%3C/svg%3E"); --hilo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M0,3h3v1h-3zM9,3h3v1h-3zM6,0.5L9,3.5 6,6.5 3,3.5z' fill='%23c98a35'/%3E%3C/svg%3E"); --marmol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='46' shape-rendering='crispEdges'%3E%3Cpath d='M0,0h12v2h-12zM1,3h10v4h-10zM2,8h8v2h-8zM2,42h8v2h-8zM0,44h12v2h-12z' fill='%236f7994'/%3E%3Cpath d='M3,10h6v32h-6z' fill='%236f7994'/%3E%3Cpath d='M4,10h2v32h-2zM1,0h6v1h-6zM3,3h2v4h-2z' fill='%23c3cbd9'/%3E%3Cpath d='M8,10h1v32h-1zM2,7h8v1h-8zM3,13h6v1h-6zM3,16h6v1h-6z' fill='%232c3248'/%3E%3C/svg%3E");
+  --pared: var(--pared-noche); --zocalo: var(--zocalo-noche); --lejos: var(--lejos-noche); --patio: var(--patio-noche); --agua: var(--agua-noche);
+  --yeso: #2a2537; --ocre: #f0a93c; --azul: #8fb4ec; --verde: #7cc3a0;
+  --papel: #0b1026; --base: #171a33; --pozo: #242843; --raya: #363a58; --tinta: #f3ead6; --tenue: #b3aec0; --linea: #7d7486;
+  --tono: var(--ocre); --sobre: #1a1226; --filo: 1px solid #7d7486; --sel: var(--ocre); --sel-tinta: #1a1226;
+}
+[data-piel=alhambra] {
+  body { font-variant-numeric: tabular-nums; caret-color: var(--tono); }
+  ::selection { background: var(--ocre); color: #1d1226; }
+  .logo { color: #fff; } .logo b { background: #fff; color: #12295a; }
+  .arriba { border: 0; background: #1e3f78; } .arriba .sinc { background: none; color: #fff; }
+  &[data-tema=oscuro] .arriba { background: #121833; }
+  .n, .lado .n, .abajo .n, .lado a[aria-current=page] .n { background: var(--ocre); color: #1d1226; border-radius: 0; clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px); }
+  .titulo h1 { font-weight: 400; font-size: clamp(38px, 3.7vw, 54px); line-height: 1; letter-spacing: 0; } .titulo h1 span { font-weight: 400; }
+  .clima b, .cifras b, .presenta h1, .horas-cielo b, .nota-de { font-weight: 400; }
+  .marco > header h2, .marco > header h1, details.marco > summary h2 { font-family: var(--titulo); font-weight: 400; font-size: 22px; line-height: 1.1; }
+
+  /* Entre dato y dato, una columnilla. */
+  .cifras { background: none; box-shadow: none; gap: 0; }
+  .cifras > * { position: relative; padding: 0 16px 0 30px; background: none; } .cifras > :first-child { padding-left: 0; }
+  .cifras > * + *::before { content: ''; position: absolute; left: 4px; top: 1px; width: 12px; height: 46px; background: var(--marmol); }
+  .cifras > a:hover { background: none; } .cifras > a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .cifras .llena, .cifras a.llena:hover { background: none; color: inherit; text-decoration: none; } .cifras .llena b { color: var(--tono); } .cifras .llena span { color: var(--tenue); }
+
+  /* Las cajas, con las esquinas comidas de las cartelas del yeso. */
+  .marco, .presenta, .problemas { background: none; border: 16px solid; border-width: 0; border-radius: 0; border-image: var(--caja) 16 fill / 16px / 0 stretch; }
+  .marco > header, details.marco > summary { position: relative; border: 0 !important; }
+  .marco > header::after, details.marco > summary::before { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 7px; background: var(--hilo) 0 0 / 12px 7px repeat-x; opacity: .75; pointer-events: none; }
+  details.marco:not([open]) > summary::before { display: none; }
+  body:not(.entrar) main > .nota { width: fit-content; padding: 1px 9px; margin-left: -9px; background: var(--papel); }
+  .marco:not(details:not([open])) { padding-bottom: 7px; }
+  .anadir, .paginas, .marco > .toques, .ir { border: 0; }
+  .ir { color: var(--tono); } .ir:hover { background: none; text-decoration: underline; }
+  ul.filas > li, .tienda li { border-color: var(--raya); }
+  ul.filas > li.grupo { font-family: var(--titulo); font-weight: 400; font-size: 17px; }
+  .tramo i { height: 8px; border-radius: 0; } .tramo i b { background: var(--tono); border-radius: 0; }
+  ul.filas > li.mira { box-shadow: none; } ul.filas > li.mira .nombre { text-decoration: underline; text-decoration-color: var(--ocre); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+
+  input, select, textarea { border-radius: 0; background-color: var(--base); }
+  button, .boton { border-radius: 0; }
+  button.fuerte { position: relative; isolation: isolate; border-color: transparent; background: none; color: var(--sobre); } button.fuerte:hover { opacity: 1; background: none; }
+  button.fuerte::before { content: ''; position: absolute; z-index: -1; inset: -1px; background: var(--tono); clip-path: var(--cartela); transition: background-color .15s; } button.fuerte:hover::before { background: color-mix(in oklab, var(--tono), var(--tinta) 22%); }
+
+  /* La casilla es una estrella de ocho puntas, y al marcarla se rellena. */
+  button.casilla { background: none; }
+  button.casilla i { position: relative; isolation: isolate; width: 25px; height: 25px; border: 0; background: none; font: 700 13px/25px system-ui, sans-serif; }
+  button.casilla i::before, button.casilla i::after { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--tono); -webkit-mask: var(--estrella) 0 0 / 100% 100% no-repeat; mask: var(--estrella) 0 0 / 100% 100% no-repeat; }
+  button.casilla i::after { inset: 2.4px; background: var(--base); transition: scale .22s cubic-bezier(.2, .8, .3, 1); }
+  button.casilla:hover i::after { scale: .55; }
+  .hecho button.casilla i { color: var(--sobre); } .hecho button.casilla i::after { scale: 0; }
+
+  .dia .hilo::before { background: var(--raya); }
+  .dia .hilo::after { border-radius: 0; rotate: 45deg; } .dia .evento .hilo::after { background: var(--ocre); }
+  .dia .ahora .que { background: none; color: var(--sobre); position: relative; isolation: isolate; } .dia .ahora .que::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--tono); clip-path: var(--cartela); }
+  .pestanas a { border: 0; color: var(--tenue); } .pestanas a:hover { color: var(--tinta); }
+  .pestanas { margin: 2px 14px 6px; } .pestanas a[aria-current] { background: var(--tono); color: var(--sobre); clip-path: var(--cartela); }
+  .dias a[aria-current] { border-radius: 0; }
+  .horas .col a, .horas .col a.semanal { border-radius: 0; }
+  .cada, .opcion label span, .token, .graf output { border-radius: 0; }
+  .barra-nota { border: 0; background: var(--raya); } .barra-nota i { background: var(--tono); }
+  .aviso { border: 0; outline: 0; border-radius: 0; clip-path: var(--cartela); } .aviso button { border-color: currentColor; }
+  .temas button { border: 0; } .temas button:hover { background: var(--pozo); }
+  .temas [aria-pressed=true] { outline: 3px solid var(--tono); outline-offset: -3px; }
+  .temas img, .pantalla { border: 0; box-shadow: 0 0 0 1px var(--raya); }
+  .app-ico { border: 0; border-radius: 0; background: var(--azul); color: #fff; clip-path: var(--cartela); } &[data-tema=oscuro] .app-ico { color: #101a3c; }
+
+  /* Fuera, al fondo, la Alhambra y Sierra Nevada. El cielo es la página. */
+  body:not(.entrar)::before { content: ''; position: fixed; z-index: -1; left: calc(var(--lado) - 4px); right: 0; bottom: 0; height: 208px; pointer-events: none; image-rendering: pixelated; background: var(--lejos) 62% 100% / 1280px 208px repeat-x; }
+  .abajo { background: var(--base); border-top: 0; box-shadow: 0 -1px 0 var(--linea); } .abajo a { color: var(--tenue); }
+  .abajo a[aria-current] { background: none; color: var(--tono); }
+
+  /* La entrada: el patio de los Leones, a un número entero de puntos por punto. */
+  &:has(.entrar) { --e: 2; --dx: 64vw; }
+  body.entrar::before, body.entrar::after, .entrar main::before { content: ''; position: fixed; z-index: -1; pointer-events: none; image-rendering: pixelated; }
+  body.entrar::before, body.entrar::after { inset: 0; background: var(--patio) calc(var(--dx) - 520px * var(--e)) 100% / calc(1040px * var(--e)) calc(375px * var(--e)) no-repeat; }
+  body.entrar::after { background-image: none; } &[data-tema=oscuro] body.entrar::after { background-image: var(--candiles); }
+  .entrar main::before { left: calc(var(--dx) - 100px * var(--e)); bottom: calc(13px * var(--e)); width: calc(200px * var(--e)); height: calc(100px * var(--e)); background: var(--agua) 0 0 / 400% 100% no-repeat; }
+  .portada .logo { display: inline-block; padding: .1em .16em .08em; background: #1e3f78; clip-path: var(--cartela); } &[data-tema=oscuro] .portada .logo { background: #121833; }
+  .entrar main > .nota { width: fit-content; padding: 2px 10px; background: var(--base); }
+}
+@media (min-width: 1540px) { [data-piel=alhambra] body:not(.entrar)::before { height: 312px; background-size: 1920px 312px; } }
+@media (min-width: 2180px) { [data-piel=alhambra] body:not(.entrar)::before { height: 416px; background-size: 2560px 416px; } }
+@media (min-width: 2820px) { [data-piel=alhambra] body:not(.entrar)::before { height: 624px; background-size: 3840px 624px; } }
+@media (min-width: 1500px), (min-height: 751px) { :root[data-piel=alhambra]:has(.entrar) { --e: 3; } }
+@media (min-width: 2300px), (min-height: 1126px) { :root[data-piel=alhambra]:has(.entrar) { --e: 4; } }
+@media (min-width: 3100px), (min-height: 1501px) { :root[data-piel=alhambra]:has(.entrar) { --e: 6; } }
+@media (max-width: 900px) {
+  :root[data-piel=alhambra] { --lado: 0px; }
+  :root[data-piel=alhambra]:has(.entrar) { --dx: 50vw; --e: 2; }
+  [data-piel=alhambra] {
+    .lado nav a { font-family: var(--titulo); font-weight: 400; } .lado nav a[aria-current=page] { background: none; color: var(--tono); }
+    /* En el teléfono, el logotipo en el cielo y la fuente a los pies. */
+    &:has(.entrar) { background: #8fbccb; } &[data-tema=oscuro]:has(.entrar) { background: #0b1026; } body.entrar { background: none; }
+    body.entrar main { margin-top: 0; padding-top: calc(clamp(16px, 4.5dvh, 44px) + env(safe-area-inset-top)); }
+    .portada { margin-bottom: 18px; } .portada .logo { font-size: clamp(64px, 21vw, 96px); }
+    .cifras { row-gap: 16px; } .cifras > * { padding: 0 0 0 26px; } .cifras > :nth-child(odd) { padding-left: 0; } .cifras > :nth-child(odd)::before { display: none; }
+    body:not(.entrar)::before { bottom: 56px; height: 104px; background-size: 640px 104px; }
+  }
+}
+@media (min-width: 901px) {
+  :root[data-piel=alhambra] { --lado: 264px; --paso: clamp(19px, calc((100dvh - 352px) / 17), 27px); }
+  [data-piel=alhambra] {
+    .lado { z-index: 4; padding: 0 28px 14px 18px; image-rendering: pixelated; background: var(--zocalo) 0 100% / 264px 132px no-repeat, var(--pared) 0 0 / 264px 2200px no-repeat; }
+    .lado .logo { height: 124px; padding: 0; margin: 0 0 44px; display: flex; align-items: flex-end; justify-content: center; font-size: 56px; }
+    .lado .busca { margin: 0 0 8px; } .lado .busca input { background: var(--base); }
+    .lado nav { flex: none; }
+    .lado nav p { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .lado nav p + a { margin-top: 8px; }
+    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: relative; isolation: isolate; height: var(--paso); padding: 0 10px; gap: 9px; background: none; font: 500 14.5px/1 var(--letra); color: var(--tinta); }
+    .lado nav a .ico { width: 16px; height: 16px; }
+    .lado nav a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+    .lado nav a[aria-current=page] { color: var(--sobre); font-weight: 600; text-decoration: none; }
+    .lado nav a[aria-current=page]::before { content: ''; position: absolute; z-index: -1; inset: -1px 0; background: var(--tono); clip-path: var(--cartela); }
     .lado .n { font: 700 11px/17px var(--letra); min-width: 18px; }
-    .mandos { width: 208px; margin-top: auto; padding-top: 14px; }
-    .lado .version { width: fit-content; margin: 8px 0 0; padding: 1px 8px; background: var(--base); border-radius: 3px; }
-    .lado :focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 4px #000; }
-    main { padding: 26px 38px 40px 26px; }
-    .titulo { margin-bottom: 20px; } .titulo p { margin-top: 9px; }
-    .cifras { margin-bottom: 22px; } .cifras b { font-size: 25px; margin-bottom: 2px; }
-    .dos, .pila, .semana { gap: 18px; }
-    main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos { margin-top: 18px; }
+    .mandos { margin-top: auto; } .mandos button { background: var(--base); }
+    .lado .version { width: fit-content; margin: 8px 0 0; padding: 1px 8px; background: var(--base); }
+    .lado :focus-visible { outline: 2px solid var(--tinta); box-shadow: 0 0 0 4px var(--base); }
+    main { padding: 26px 36px 40px 30px; }
+    .titulo { margin-bottom: 20px; } .titulo p { margin-top: 7px; }
+    .cifras { margin-bottom: 20px; } .cifras b { font-size: 27px; line-height: 1.05; margin-bottom: 2px; }
+    .dos, .pila, .semana { gap: 16px; }
+    main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos { margin-top: 16px; }
+    /* El formulario, a un lado: el sitio de en medio es de la fuente. */
+    body.entrar main { margin: auto auto auto clamp(40px, 7vw, 150px); padding: 0; width: 380px; }
+    .portada { margin-bottom: 26px; text-align: left; } .portada .logo { font-size: 116px; }
+    .entrar main > .nota { margin-left: 0 !important; }
   }
 }
 
@@ -1248,20 +1398,31 @@
     .marco, .problemas, .temas button, .presenta { border-radius: 13px; }
     .presenta h1 { font-size: 24px; }
   }
-  [data-piel=mylo] {
-    --resto: 300px;
-    .titulo h1 { font-size: clamp(30px, 2.7vw, 40px); } .titulo p { font-size: 13.5px; }
-    .clima b { font-size: 34px; } .clima .ico { width: 36px; height: 36px; }
-    .marco > header, details.marco > summary { padding: 10px 14px 9px; } .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 17px; }
+  [data-piel=vinilo] {
+    .titulo h1 { font-size: clamp(34px, 2.8vw, 42px); } .titulo p { font-size: 13.5px; }
+    .clima b { font-size: 38px; line-height: 1; } .clima .ico { width: 36px; height: 36px; }
+    .marco > header, details.marco > summary { padding: 9px 14px 8px; } .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 15px; }
     .nombre { font-size: 15px; }
-    button.casilla i { width: 21px; height: 21px; line-height: 13px; font-size: 13px; }
+    button.casilla i { width: 20px; height: 20px; line-height: 17px; font-size: 12px; }
     button:not(.casilla), .boton { padding-left: 14px; padding-right: 14px; }
     .lado .busca input, .mandos button { min-height: 31px; }
     .temas button { padding: 9px; }
     .semana-cielo .fila > summary { min-height: 33px; padding-top: 3px; padding-bottom: 3px; }
   }
+  [data-piel=alhambra] {
+    .titulo h1 { font-size: clamp(36px, 3.2vw, 48px); } .titulo p { font-size: 13.5px; }
+    .clima b { font-size: 36px; } .clima .ico { width: 36px; height: 36px; }
+    .marco > header, details.marco > summary { padding: 9px 14px 13px; } .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 20px; }
+    .nombre { font-size: 14.5px; }
+    button:not(.casilla), .boton { padding-left: 13px; padding-right: 13px; }
+    .lado .busca input, .mandos button { min-height: 31px; }
+    .temas button { padding: 9px; }
+    details.marco:not([open]) > summary { padding-bottom: 9px; }
+    .semana-cielo .fila > summary { min-height: 31px; padding-top: 2px; padding-bottom: 2px; }
+    main { padding-bottom: 30px; }
+  }
 }
-/* Con nueve temas, dos filas de capturas: los que gastan alto arriba o abajo las llevan más bajas. */
+/* Con diez temas, dos filas de capturas: los que gastan alto arriba o abajo las llevan más bajas. */
 @media (min-width: 1200px) {
   [data-piel=papel] .temas img { width: min(150px, 15.1vh); }
   [data-piel=clasico] .temas img { width: min(150px, 15.9vh); }
@@ -1289,9 +1450,9 @@
 }
 
 /* === El movimiento de cada uno ==================================================== */
-/* Lo que comparten está al final de consola.css. Solo tres temas tienen algo que no para, y
-   muy despacio: el fuego de Outer Wilds, el agua, la ballena y el cielo de Abisal, y las
-   pulseras de Mylo Xyloto. */
+/* Lo que comparten está al final de consola.css. Solo cuatro temas tienen algo que no para, y
+   muy despacio: el fuego de Outer Wilds, el agua, la ballena y el cielo de Abisal, las
+   luz del disco en la entrada de Vinilo, y en la entrada de Alhambra, los faroles y la fuente. */
 @media (prefers-reduced-motion: no-preference) {
   /* nitr0S: los rótulos se imprimen de izquierda a derecha y la barra negra corre por la columna. */
   [data-piel=nitro] { --entra: entra-nitro; --dura: .24s;
@@ -1355,19 +1516,22 @@
   @keyframes burbujas { 0% { transform: translateY(12px); opacity: 0; } 22% { opacity: .65; } 60%, 100% { transform: translateY(-13px); opacity: 0; } }
   @keyframes burbuja { from { transform: translateY(6px) scale(.5); } 60% { transform: translateY(-3px) scale(1.08); } }
 
-  /* Mylo Xyloto: todo se pinta de izquierda a derecha, y marcar algo suelta papelitos. */
-  [data-piel=mylo] { --entra: aparece; --dura: .3s; --ritmo: ease-out;
-    main.entra .titulo h1::before { animation: destapa .5s cubic-bezier(.3, .7, .1, 1) backwards; }
-    main.entra .marco > header::before, main.entra details.marco > summary::before { animation: destapa .45s cubic-bezier(.3, .7, .1, 1) calc(var(--d, 0s) + .12s) backwards; }
-    .portada .logo::before { animation: destapa .8s cubic-bezier(.3, .7, .1, 1) backwards; }
-    button.casilla:disabled i { background: var(--pulsera); animation: aprieta .45s cubic-bezier(.2, 1.4, .4, 1); }
-    button.casilla:disabled::after { content: ''; position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px; pointer-events: none; animation: confeti .6s cubic-bezier(.1, .7, .3, 1) forwards; background:
-      conic-gradient(var(--rosa) 0 0) 50% 2% / 5px 8px, conic-gradient(var(--sol) 0 0) 88% 16% / 7px 5px, conic-gradient(var(--cielo) 0 0) 98% 58% / 5px 7px, conic-gradient(var(--lima) 0 0) 74% 96% / 7px 5px,
-      conic-gradient(var(--naranja) 0 0) 28% 92% / 5px 8px, conic-gradient(var(--violeta) 0 0) 2% 64% / 7px 5px, conic-gradient(var(--cielo) 0 0) 10% 18% / 5px 7px; background-repeat: no-repeat; }
-    &[data-tema=oscuro] body::before { animation: pulseras 6s ease-in-out infinite alternate; } }
-  @keyframes aprieta { from { scale: .6; } }
-  @keyframes confeti { from { transform: scale(.15) rotate(-30deg); } 45% { opacity: 1; } to { transform: scale(1) rotate(12deg); opacity: 0; } }
-  @keyframes pulseras { from { opacity: .72; } to { opacity: 1; } }
+  /* Vinilo: al cambiar de página la luz corre por los surcos, y lo que se marca da una vuelta. */
+  [data-piel=vinilo] { --entra: aparece; --dura: .34s; --ritmo: cubic-bezier(.2, .7, .2, 1); transition: --brilla .6s cubic-bezier(.3, .7, .1, 1);
+    button.casilla:disabled i { animation: vuelta .6s cubic-bezier(.3, .1, .2, 1); }
+    body.entrar::after { animation: respira 9s ease-in-out infinite alternate; } }
+  @keyframes vuelta { from { rotate: -1turn; scale: .8; } }
+  @keyframes respira { from { rotate: -5deg; opacity: .72; } to { rotate: 5deg; opacity: 1; } }
+
+  /* Alhambra: lo dibujado se mueve a saltos, como en los juegos de entonces, y lo demás aparece. */
+  [data-piel=alhambra] { --entra: aparece; --dura: .36s; --ritmo: ease-out;
+    main.entra .marco > header::after, main.entra details.marco > summary::before { animation: destapa .5s steps(16) calc(var(--d, 0s) + .1s) backwards; }
+    button.casilla:disabled i::after { scale: 0; } button.casilla:disabled i { animation: gira-estrella .4s cubic-bezier(.2, .8, .3, 1); }
+    .entrar main::before { animation: mana .56s steps(4) infinite; }
+    &[data-tema=oscuro] body.entrar::after { animation: candil 3.4s linear infinite; } }
+  @keyframes gira-estrella { from { rotate: -45deg; scale: .7; } }
+  @keyframes mana { to { background-position-x: 133.333%; } }
+  @keyframes candil { 0%, 100% { opacity: 1; } 9% { opacity: .82; } 14% { opacity: .95; } 32% { opacity: .7; } 41% { opacity: .92; } 58% { opacity: .6; } 66% { opacity: .85; } 81% { opacity: .74; } 90% { opacity: .96; } }
 }
 @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
   [data-piel=nitro] .lado nav a.viaja::before { animation: viaja .26s cubic-bezier(.3, .8, .2, 1); }
@@ -1381,5 +1545,6 @@
     .lado nav a[aria-current=page]::after { animation: burbujas 5s ease-out 1s infinite backwards; }
     .lado nav a.viaja::before { animation: viaja .9s cubic-bezier(.4, 0, .15, 1); }
   }
-  [data-piel=mylo] .lado nav a.viaja::before { animation: destapa .38s cubic-bezier(.3, .7, .1, 1); }
+  [data-piel=vinilo] .lado nav a.viaja::before { animation: viaja .5s cubic-bezier(.3, .7, .1, 1); }
+  [data-piel=alhambra] .lado nav a.viaja::before { animation: viaja .34s cubic-bezier(.3, .8, .2, 1); }
 }

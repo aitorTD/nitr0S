@@ -74,7 +74,7 @@ siempre cuál viene. Al ponerle a uno otra fecha se va detrás de él, a la list
 
 ## Temas
 
-Hay nueve, en Ajustes › Pantalla › Temas del aparato y en **Temas** del panel web. Es una
+Hay diez, en Ajustes › Pantalla › Temas del aparato y en **Temas** del panel web. Es una
 sola elección para los dos: ver «El tema en el panel web».
 
 | Tema | Cómo es | Letra |
@@ -87,11 +87,12 @@ sola elección para los dos: ver «El tema en el panel web».
 | **Windows 95** | El ordenador de 1995: ventanas con el bisel a líneas, escritorio de puntos ralos y barra de tareas | Liberation Sans |
 | **Outer Wilds** | Una carta estelar impresa: tinta negra sobre blanco, órbitas de puntos en vez de cajas | Aoboshi One y Space Mono |
 | **Abisal** | Una columna de agua: arriba el cielo de fuera, debajo el mar. Las filas se separan con puntos que se abren al bajar | Inter y Geist |
-| **Mylo Xyloto** | Una pared blanca pintada: los títulos y lo elegido son brochazos, y las cajas, rayas a mano que se cruzan en las esquinas | Una brocha propia y Familjen Grotesk |
+| **Vinilo** | Música: un disco negro y sus surcos. Sin cajas; lo elegido es una pastilla, la casilla es un disco y las barras, una onda | Inter |
+| **Alhambra** | Yeso, alicatado y pixel art. Las cajas tienen las esquinas comidas de las cartelas; lo elegido y las casillas son estrellas de ocho puntas, y una cenefa separa el título | Un cálamo propio y Literata |
 
 Cupertino, Windows 95 y Outer Wilds son **a la manera de**: aquí no hay ni un dibujo, ni un logotipo ni una
-letra de Apple, de Microsoft o de Mobius Digital. Mylo Xyloto está inspirado en el disco de
-Coldplay, y tampoco lleva nada suyo.
+letra de Apple, de Microsoft o de Mobius Digital. Alhambra es la de Granada, dibujada aquí punto a
+punto.
 
 **El logotipo es el mismo en todos**, también en el panel: «nitr0S» en Geist Pixel con la S en
 su cuadro (`logo.c`). Se dibuja a escala entera, para que cada píxel salga cuadrado. Lo único
@@ -109,12 +110,18 @@ refresco de más, porque solo cambian cuando la pantalla ya iba a cambiar:
 apagado son de noche, con la Vía Láctea; en las demás hay un animal grande y un buceador
 diminuto, que da la escala. Van los últimos: si hay dos widgets o una lista larga, no salen.
 
-**Mylo Xyloto** tiene la pintura en `muro.c`, y sale solo del disco: en el aparato no hay nada de
-los conciertos. A un bit no hay colores, así que cada uno es una manera de llevar la pintura: la
-brocha llena, a medias o casi seca, el espray, la plantilla de puntos y el blanco. Entre una y
-otra queda un hilo de pared. Los trazos van cruzados y con las puntas secas; todos a una
-parecerían un mar. En el inicio, la hora va en una pasada negra que chorrea sobre lo pintado, y
-lo pintado es lo que cede el sitio a los widgets. Los dibujos los hace `herramientas/genmylo.py`.
+**Vinilo** tiene el disco en `surcos.c`. A un bit, un surco es un hilo blanco: hay uno entero entre
+pista y pista, y dentro de cada una solo se ven los que da la luz, que se abre en dos abanicos. En
+el inicio el disco cuelga de la cabecera y baja más o menos según lo que dejan los widgets; en las
+listas cortas asoma por una esquina. Lo raro es el disco, así que la letra es Inter, sin más.
+
+**Alhambra** tiene sus dibujos en `patio.c`. El inicio lleva solo adornos, sin ningún edificio: de
+la cabecera, negra como la noche, cuelga un fleco de arquillos de mocárabe y, si los widgets dejan
+sitio, cinco faroles calados. En las listas cortas sale la fuente de los Leones o media rueda de
+lacería. Es pixel art de verdad: se dibuja a la mitad y cada punto son dos por dos en la pantalla.
+Cada punto es un material y la luz que le da (`herramientas/alhambra.py`), y de ahí salen el
+aparato, a un bit, y el panel, en color. No lleva texto en árabe: lo que parezca una inscripción
+es geometría.
 
 **Las apps también cambian**, desde el 23-12-2026. El Calendario y el Pomodoro de nitr0S son
 los que eligió el autor; en los demás, cada uno los dibuja a su manera:
@@ -129,7 +136,8 @@ los que eligió el autor; en los demás, cada uno los dibuja a su manera:
 | **Windows 95** | Pestañas, visor y barra a bloques | Una ventana con su título | «El aparato está apagado.» |
 | **Outer Wilds** | La esfera, entre estrellas | Órbitas: el día elegido tiene su luna | El sistema solar |
 | **Abisal** | El aro se llena de agua, con el buceador dentro | Sin rayas, bajo la línea del agua | La Vía Láctea y una ballena |
-| **Mylo Xyloto** | Un círculo de una sola pasada, que se despinta | El día elegido, en un brochazo | La pared entera, con el logotipo en una pasada negra |
+| **Vinilo** | Un disco sonando: cada surco es un minuto y el brazo va por el que toca. Al acabar, el disco crece hasta comerse la pantalla | El día elegido, en un disco | El disco entero, con el logotipo en la galleta |
+| **Alhambra** | Un corro de veinticuatro estrellas que se vacían, con un farol dentro. Al acabar, la pantalla se alicata desde el centro | El día elegido, en una estrella | El patio de los Leones de noche, visto desde la galería |
 
 Cambian también los titulares, la barra de lo leído, la tapa de un libro que no trae, la
 nota de un test y los bloques de la semana. Lo que **no** cambia, para que se use igual en
@@ -146,7 +154,7 @@ Al cambiarlo, la pantalla se limpia entera: en tinta electrónica, pasar de blan
 negro con un refresco rápido deja la imagen anterior asomando.
 
 Para añadir uno: su tabla en `maquetas.c`, su sitio en `n0_temas[]` y, si trae letra,
-una línea en `herramientas/gentemas.py` (Mylo Xyloto tiene su propio `genmylo.py`). `./nitr0sim <carpeta> -guion N` saca todas las
+una línea en `herramientas/gentemas.py` (Alhambra tiene el suyo: `genalhambra.py`). `./nitr0sim <carpeta> -guion N` saca todas las
 pantallas en el tema N.
 
 ### El tema en el panel web
@@ -165,7 +173,8 @@ las páginas, qué es una caja, un título, un botón y lo elegido. Con color, q
 | **Windows 95** | Escritorio verde, biseles y campos hundidos | Iconos en el escritorio | Con canto, y en el botón de la barra de tareas |
 | **Outer Wilds** | Noche; las cifras son planetas | En órbita alrededor de una hoguera | El cero es el fuego |
 | **Abisal** | Una columna de agua: arriba el cielo de fuera, con su lluvia o sus estrellas; abajo, el mar y una ballena | Colgadas del cabo de una boya; el buceador está en la que se mira | A flote, en la línea del agua |
-| **Mylo Xyloto** | De día, yeso blanco y un muro pintado a toda altura; cada página tiene su color. De noche, un estadio con las pulseras encendidas y alguien muy pequeño delante | En la lista de canciones, pegada con cinta a la pared | En blanco, sobre una pasada negra |
+| **Vinilo** | El canto de un disco enorme, y toda la luz en sus surcos: cada página tiene su color. La entrada es el disco entero | En lo negro del disco; se enciende el surco de al lado de la que se mira | En blanco sobre el vinilo, y en la galleta al entrar |
+| **Alhambra** | Al fondo, la Alhambra y Sierra Nevada, de día o con las ventanas encendidas. La entrada es el patio de los Leones, con la fuente corriendo | En un muro de yeso, entre una ventana y un zócalo de azulejo | En la ventana, bajo su arco |
 
 **El logotipo es siempre el mismo dibujo:** Geist Pixel y la S en su cuadro (`.logo`, en
 `consola.css`). Un tema le cambia el tamaño, el sitio y el material. La letra, nunca.
@@ -187,12 +196,12 @@ en `@media (min-width: 901px) and (pointer: fine)`: con el dedo no se aplican.
 **El movimiento** es corto y solo cuando pasa algo: se llega a una página, se elige otra o se
 marca una cosa. Al ponerse al día sola, la página no se mueve. Cada tema dice cómo entran sus
 cajas (`--entra`, `--dura`, `--ritmo`), y lo elegido viaja desde donde estaba. Solo Outer Wilds,
-Abisal y Mylo Xyloto (de noche) tienen algo que no para, muy despacio. Todo va dentro de `prefers-reduced-motion:
-no-preference`.
+Abisal y las entradas de Vinilo y de Alhambra tienen algo que no para, muy despacio. Todo va
+dentro de `prefers-reduced-motion: no-preference`.
 
 **Un tema puede estar antes en el panel que en el aparato**, apuntado en `nuevos` (`ajustes.go`).
 Un aparato que no conoce su número sigue con el que lleva. En cuanto el firmware lo trae, el
-catálogo lo da por bueno solo. Los diseños de los nueve están en `disenos/`.
+catálogo lo da por bueno solo. Los diseños de los diez están en `disenos/`.
 
 Para añadir uno: su bloque en `estatico/temas.css`, su línea en `pieles` (`aparato_ajustes.go`)
 y `python3 herramientas/catalogo.py`, que saca del firmware los nombres, las fichas de las

@@ -47,7 +47,7 @@ func bien(t *testing.T, err error) {
 }
 
 func TestElCatalogoEstaEntero(t *testing.T) {
-	if len(Temas) != 9 || EnElAparato < 7 || EnElAparato > len(Temas) || len(Apps) < 11 {
+	if len(Temas) != 10 || EnElAparato < 7 || EnElAparato > len(Temas) || len(Apps) < 11 {
 		t.Fatalf("%d temas, %d en el aparato, y %d apps", len(Temas), EnElAparato, len(Apps))
 	}
 	mira := func(de string) {
