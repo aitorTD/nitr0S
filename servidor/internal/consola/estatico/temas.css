@@ -279,7 +279,7 @@
     .mandos { position: absolute; right: 40px; top: 62px; margin: 0; width: min(230px, 21vw); }
     .lado .version { position: absolute; right: 40px; top: 26px; margin: 0; font-size: 14px; }
     /* Las secciones, en una línea que se queda arriba al bajar. */
-    .lado nav { flex: none; position: sticky; top: 0; z-index: 12; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 clamp(8px, 1.05vw, 21px); margin: 0 40px; background: var(--papel); border-top: 1px solid var(--tinta); border-bottom: 3px double var(--tinta); }
+    .lado nav { flex: none; position: sticky; top: 0; z-index: 12; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 clamp(6px, .72vw, 21px); margin: 0 24px; background: var(--papel); border-top: 1px solid var(--tinta); border-bottom: 3px double var(--tinta); }
     .lado nav a { position: relative; padding: 9px 0; font-size: clamp(13px, 1.06vw, 16px); gap: 5px; }
     .lado nav a[aria-current=page]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--lacre); }
     main { max-width: 1280px; margin: 0 auto; padding: 38px 40px 64px; }
@@ -501,7 +501,7 @@
   body.entrar::before { content: ''; }
 }
 @media (min-width: 901px) {
-  :root[data-piel=cupertino] { --lado: 0px; --hueco: min(72px, calc((100vw - 64px) / 15)); }
+  :root[data-piel=cupertino] { --lado: 0px; --hueco: min(72px, calc((100vw - 40px) / 17)); }
   [data-piel=cupertino] {
     /* La barra de arriba: el nombre, buscar y cómo está el aparato. */
     .arriba { display: flex; align-items: center; justify-content: space-between; position: absolute; top: 0; left: 0; right: 0; height: 66px; padding: 0 30px; }
@@ -519,7 +519,8 @@
     .lado .version { position: absolute; top: 60px; right: 30px; margin: 0; color: #fff; }
     .lado nav { position: fixed; z-index: 14; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; padding: 9px 8px 7px; border-radius: 28px;
       background: color-mix(in srgb, var(--base) 68%, transparent); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: 0 14px 44px #00103038; }
-    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: relative; flex-direction: column; gap: 5px; width: var(--hueco); padding: 0; background: none; color: var(--tinta); font-size: 10.5px; font-weight: 500; letter-spacing: -.015em; line-height: 1.1; white-space: nowrap; }
+    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: relative; flex-direction: column; gap: 5px; width: var(--hueco); padding: 0; background: none; color: var(--tinta); font-size: min(10.5px, .82vw); font-weight: 500; letter-spacing: -.015em; line-height: 1.1; white-space: nowrap; }
+    .lado nav a[href="/bancos"] { letter-spacing: -.05em; }
     .lado nav a .ico { width: 46px; height: 46px; padding: 10px; border-radius: 13px; stroke-width: 1.9; transform-origin: 50% 100%; }
     .lado nav a:hover .ico { transform: scale(1.16); }
     .lado nav a[aria-current=page] { font-weight: 700; }
@@ -1502,7 +1503,7 @@
     .campo { margin-bottom: 7px; } input, select { min-height: 32px; } .opcion label span { min-height: 32px; }
     .arriba { height: 54px; } .arriba .logo { font-size: 40px; } .lado .busca, .mandos { top: 10px; } .lado .version { top: 47px; font-size: 11.5px; }
     .lado .busca input, .mandos button { min-height: 32px; }
-    .lado nav { bottom: 8px; padding: 6px 8px 5px; border-radius: 22px; } --hueco: min(66px, calc((100vw - 64px) / 15));
+    .lado nav { bottom: 8px; padding: 6px 8px 5px; border-radius: 22px; } --hueco: min(70px, calc((100vw - 40px) / 17));
     .lado nav a .ico { width: 36px; height: 36px; padding: 7px; border-radius: 10px; }
     .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { gap: 4px; }
     main { padding: 58px 24px 78px; }

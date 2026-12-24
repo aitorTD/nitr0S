@@ -199,7 +199,7 @@ Clásico, Windows 95 y Outer Wilds no tienen modo oscuro: son como son, y el bot
 
 **Que quepa de una vez.** Con ratón y ventana ancha, cada página se ve entera sin bajar en un
 portátil de 13 pulgadas (1470 × 750 útiles), salvo las listas largas. Por eso el Inicio, el
-Calendario y los Bancos van a tres columnas. Las medidas apretadas están al final de cada hoja,
+Calendario y las Preguntas tests van a tres columnas. Las medidas apretadas están al final de cada hoja,
 en `@media (min-width: 901px) and (pointer: fine)`: con el dedo no se aplican.
 
 **El movimiento** es corto y solo cuando pasa algo: se llega a una página, se elige otra o se

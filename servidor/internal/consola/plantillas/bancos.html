@@ -1,6 +1,6 @@
 {{template "cabeza" .}}
 {{$d := .}}
-<div class="titulo"><div><h1>Bancos</h1><p>{{if .Publicados}}{{cuenta (len .Publicados) "banco" "bancos"}} en el aparato. Entra en uno para ver y corregir lo que lleva.{{else}}Las preguntas salen en la app Test del aparato, y los mazos en la app Tarjetas.{{end}}</p></div></div>
+<div class="titulo"><div><h1>Preguntas tests</h1><p>{{if .Publicados}}{{cuenta (len .Publicados) "banco" "bancos"}} en el aparato. Entra en uno para ver y corregir lo que lleva.{{else}}Las preguntas salen en la app Test del aparato, y los mazos en la app Tarjetas.{{end}}</p></div></div>
 {{if .Errores}}
 <div class="problemas" role="alert">
   No se ha publicado. Hay que corregir:

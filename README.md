@@ -99,6 +99,9 @@ aplicaciones. Lleva el mismo tema que el aparato y se maneja igual de bien desde
   <img src="capturas/consola-tienda.png" width="49%" alt="La App Store en el panel">
 </p>
 <p align="center">
+  <img src="capturas/consola-estadisticas.png" width="70%" alt="Las estadísticas en el panel: lo leído, los libros terminados, el Pomodoro y los test">
+</p>
+<p align="center">
   <img src="capturas/consola-temas.png" width="70%" alt="Los temas en el panel">
 </p>
 <p align="center">
