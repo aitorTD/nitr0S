@@ -1,4 +1,4 @@
-/* Los diez temas, llevados a la consola. No son diez juegos de colores: cada uno
+/* Los once temas, llevados a la consola. No son once juegos de colores: cada uno
    tiene su propia composición. Dónde están las páginas, qué es una caja, un título, un botón y
    lo elegido, y qué se hace con el logotipo, que siempre es la misma letra de puntos.
 
@@ -12,6 +12,7 @@
      Abisal        una columna de agua: el cielo arriba, y el buceador en la página que se mira
      Vinilo        el canto de un disco enorme, y la luz que se abre en sus surcos
      Alhambra      un muro de yeso con su zócalo de azulejo, y fuera, la Alhambra y la sierra
+     Menhir        una piedra hincada con las páginas grabadas, y fuera, el prado y el corro
 
    Los textos, el orden y lo que hace cada cosa no cambian nunca. En el teléfono las páginas
    están en el mismo sitio en todos: abajo, y detrás de «Más».
@@ -21,6 +22,7 @@
 @font-face { font-family: 'Jersey 15'; src: url(/letra/Jersey15.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Aoboshi One'; src: url(/letra/AoboshiOne.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Space Mono'; src: url(/letra/SpaceMono.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Cantera; src: url(/letra/Cantera.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Calamo; src: url(/letra/Calamo.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Space Mono'; src: url(/letra/SpaceMonoBold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 
@@ -34,7 +36,7 @@
 /* Los de columna ancha, en una ventana estrecha: cuatro cifras van de dos en dos, que de tres en
    tres dejan un hueco. */
 @media (min-width: 901px) and (max-width: 1060px) {
-  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion], [data-piel=vinilo], [data-piel=alhambra]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion], [data-piel=vinilo], [data-piel=alhambra], [data-piel=menhir]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
 }
 
 /* === nitr0S: un cartel ============================================================= */
@@ -1254,6 +1256,167 @@
   }
 }
 
+/* === Menhir ======================================================================== */
+/* La columna es una piedra hincada, con las páginas grabadas al lado de un surco: donde se está,
+   el surco se abre en una cazoleta y da luz. A su derecha está el prado, con el corro al fondo.
+   Todo lo pintado sale de herramientas/genmenhir.py, a dos puntos de pantalla por punto. */
+:root[data-piel=menhir] {
+  /* <menhir>: lo escribe herramientas/genmenhir.py */
+  --pared-dia: url(/estatico/menhir-pared-dia.png?v=23f95260);
+  --matas-dia: url(/estatico/menhir-matas-dia.png?v=15baf736);
+  --loma-dia: url(/estatico/menhir-loma-dia.png?v=5c07fcbc);
+  --prado-dia: url(/estatico/menhir-prado-dia.png?v=352a17d1);
+  --viento-dia: url(/estatico/menhir-viento-dia.png?v=905e027c);
+  --pared-noche: url(/estatico/menhir-pared-noche.png?v=d45dbad6);
+  --matas-noche: url(/estatico/menhir-matas-noche.png?v=bd6c39a5);
+  --loma-noche: url(/estatico/menhir-loma-noche.png?v=290a8a8c);
+  --prado-noche: url(/estatico/menhir-prado-noche.png?v=5dd8e4dd);
+  --liquen-luz: url(/estatico/menhir-liquen.png?v=e724ca16);
+  --viento-noche: url(/estatico/menhir-viento-noche.png?v=0af628a9);
+  /* </menhir> */
+  --canto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8,.5 16.6,1.2 22.8,6.8 23.8,15.1 18.2,22.2 9.1,23.8 1.4,18.7 .5,8.4z'/%3E%3C/svg%3E");
+  --losa: polygon(9px 0, calc(100% - 5px) 0, 100% 9px, 100% calc(100% - 5px), calc(100% - 10px) 100%, 4px 100%, 0 calc(100% - 7px), 0 5px);
+  --caja: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' width='48' height='48'%3E%3Cpath d='M11,1L41,1 47,12 47,41 36,47 6,47 1,38 1,7z' fill='%23fbfdf8' stroke='%238d9c90' stroke-width='1.6'/%3E%3C/svg%3E"); --surco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='5' shape-rendering='crispEdges'%3E%3Cpath d='M0,2h96v1h-96zM3,1h13v1h-13zM29,1h8v1h-8zM58,1h17v1h-17zM11,3h15v1h-15zM41,3h22v1h-22zM80,3h9v1h-9z' fill='%237d8d80'/%3E%3C/svg%3E"); --piedra: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 46'%3E%3Cpath d='M2,8 8,1 14,3 16,14 17,46 1,46z' fill='%235b6864'/%3E%3Cpath d='M2,8 8,1 9,12 7,30 9,46 1,46z' fill='%23a3b0a4'/%3E%3Cpath d='M9,16a4,4 0 1 0 3.6,2.4M10,20l2,9' fill='none' stroke='%233d6120' stroke-width='1.5'/%3E%3C/svg%3E"); --cazoleta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e3f57c' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='1.6' fill='%23e3f57c'/%3E%3Cpath d='M12.6,16.2A5.4,5.4 0 1 0 8.6,15.8M14.6,20A9.7,9.7 0 1 0 8,20.2M11,11l2.6,12'/%3E%3C/svg%3E");
+  --pared: var(--pared-dia); --matas: var(--matas-dia); --loma: var(--loma-dia); --prado: var(--prado-dia); --viento: var(--viento-dia);
+  --papel: #e4ebe4; --base: #fbfdf8; --pozo: #dfe7dc; --raya: #cbd5c9; --tinta: #1b2524; --tenue: #4d5b55; --linea: #74847a;
+  --tono: #3d6120; --sobre: #fff; --liquen: #e3f57c;
+  --sombra: none; --borde: 0 solid transparent; --filo: 1px solid #74847a; --sel: var(--tono); --sel-tinta: #fff;
+  --mono: Geist, system-ui, sans-serif; --letra: Geist, system-ui, sans-serif; --titulo: Cantera, 'Space Grotesk', system-ui, sans-serif;
+}
+:root[data-piel=menhir][data-tema=oscuro] {
+  --caja: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' width='48' height='48'%3E%3Cpath d='M11,1L41,1 47,12 47,41 36,47 6,47 1,38 1,7z' fill='%23101c21' stroke='%2341575a' stroke-width='1.6'/%3E%3C/svg%3E"); --surco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='5' shape-rendering='crispEdges'%3E%3Cpath d='M0,2h96v1h-96zM3,1h13v1h-13zM29,1h8v1h-8zM58,1h17v1h-17zM11,3h15v1h-15zM41,3h22v1h-22zM80,3h9v1h-9z' fill='%234d6664'/%3E%3C/svg%3E"); --piedra: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 46'%3E%3Cpath d='M2,8 8,1 14,3 16,14 17,46 1,46z' fill='%231c2a2d'/%3E%3Cpath d='M2,8 8,1 9,12 7,30 9,46 1,46z' fill='%23566c69'/%3E%3Cpath d='M9,16a4,4 0 1 0 3.6,2.4M10,20l2,9' fill='none' stroke='%23cbe85a' stroke-width='1.5'/%3E%3C/svg%3E");
+  --pared: var(--pared-noche); --matas: var(--matas-noche); --loma: var(--loma-noche); --prado: var(--prado-noche); --viento: var(--viento-noche);
+  --papel: #0a1318; --base: #101c21; --pozo: #1a2a2f; --raya: #26383c; --tinta: #eaf1e4; --tenue: #9fb1a9; --linea: #64797a;
+  --tono: #cbe85a; --sobre: #14200a; --filo: 1px solid #64797a; --sel: var(--tono); --sel-tinta: #14200a;
+}
+[data-piel=menhir] {
+  body { font-variant-numeric: tabular-nums; caret-color: var(--tono); }
+  ::selection { background: var(--liquen); color: #14200a; }
+  .logo { color: #f3f7ea; } .logo b { background: #f3f7ea; color: #1b2524; }
+  .arriba { border: 0; background: #2c3736; } .arriba .sinc { background: none; color: #f3f7ea; }
+  &[data-tema=oscuro] .arriba { background: #0c1519; }
+  .n, .lado .n, .abajo .n, .lado a[aria-current=page] .n { background: var(--liquen); color: #14200a; border-radius: 0; clip-path: polygon(3px 0, calc(100% - 2px) 0, 100% 4px, 100% calc(100% - 3px), calc(100% - 4px) 100%, 2px 100%, 0 calc(100% - 4px), 0 3px); }
+  .titulo h1 { font-weight: 400; line-height: 1; letter-spacing: -.01em; } .titulo h1 span { font-weight: 400; }
+  .clima b, .cifras b, .presenta h1, .horas-cielo b, .nota-de { font-weight: 400; }
+  .marco > header h2, .marco > header h1, details.marco > summary h2 { font-family: var(--titulo); font-weight: 400; line-height: 1.15; }
+
+  /* Cada dato, al lado de su piedra, y no hay dos igual de altas. */
+  .cifras { background: none; box-shadow: none; gap: 0; }
+  .cifras > * { position: relative; padding: 0 16px 0 30px; background: none; }
+  .cifras > *::before { content: ''; position: absolute; left: 0; bottom: 1px; width: 18px; height: 46px; background: var(--piedra) 0 100% / 100% 100% no-repeat; }
+  .cifras > :nth-child(2)::before { height: 36px; } .cifras > :nth-child(3)::before { height: 41px; scale: -1 1; } .cifras > :nth-child(4)::before { height: 31px; }
+  .cifras > a:hover { background: none; } .cifras > a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .cifras .llena, .cifras a.llena:hover { background: none; color: inherit; text-decoration: none; } .cifras .llena b { color: var(--tono); } .cifras .llena span { color: var(--tenue); }
+
+  /* Las cajas son losas: cada esquina ha saltado de una manera. */
+  .marco, .presenta, .problemas { background: none; border: 0 solid; border-radius: 0; border-image: var(--caja) 14 fill / 14px / 0 stretch; }
+  .marco > header, details.marco > summary { position: relative; border: 0 !important; }
+  .marco > header::after, details.marco > summary::before { content: ''; position: absolute; left: 14px; right: 14px; bottom: 1px; height: 5px; background: var(--surco) 0 0 / 96px 5px repeat-x; pointer-events: none; }
+  details.marco:not([open]) > summary::before { display: none; }
+  body:not(.entrar) main > .nota { width: fit-content; padding: 1px 9px; margin-left: -9px; background: var(--papel); }
+  .marco:not(details:not([open])) { padding-bottom: 7px; }
+  .anadir, .paginas, .marco > .toques, .ir { border: 0; }
+  .ir { color: var(--tono); } .ir:hover { background: none; text-decoration: underline; }
+  ul.filas > li, .tienda li { border-color: var(--raya); }
+  ul.filas > li.grupo { font-family: var(--titulo); font-weight: 400; font-size: 15px; }
+  .tramo i { height: 10px; border-radius: 0; background: none; } .tramo i, .barra-nota { -webkit-mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 8px); mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 8px); }
+  .tramo i { background: var(--raya); } .tramo i b { background: var(--tono); border-radius: 0; }
+  .barra-nota { border: 0; background: var(--raya); } .barra-nota i { background: var(--tono); }
+  ul.filas > li.mira { box-shadow: none; } ul.filas > li.mira .nombre { text-decoration: underline; text-decoration-color: var(--tono); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+  input, select, textarea { border-radius: 0; background-color: var(--base); }
+  button, .boton { border-radius: 0; }
+  button.fuerte { position: relative; isolation: isolate; border-color: transparent; background: none; color: var(--sobre); } button.fuerte:hover { opacity: 1; background: none; }
+  button.fuerte::before { content: ''; position: absolute; z-index: -1; inset: -1px; background: var(--tono); clip-path: var(--losa); transition: background-color .15s; } button.fuerte:hover::before { background: color-mix(in oklab, var(--tono), var(--tinta) 22%); }
+
+  /* La casilla es un canto, y al marcarla se rellena. */
+  button.casilla { background: none; }
+  button.casilla i { position: relative; isolation: isolate; width: 23px; height: 23px; border: 0; background: none; font: 700 13px/23px system-ui, sans-serif; }
+  button.casilla i::before, button.casilla i::after { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--tono); -webkit-mask: var(--canto) 0 0 / 100% 100% no-repeat; mask: var(--canto) 0 0 / 100% 100% no-repeat; }
+  button.casilla i::after { inset: 2px; background: var(--base); transition: scale .22s cubic-bezier(.2, .8, .3, 1); }
+  button.casilla:hover i::after { scale: .55; }
+  .hecho button.casilla i { color: var(--sobre); } .hecho button.casilla i::after { scale: 0; }
+
+  .dia .hilo::before { background: var(--raya); }
+  .dia .hilo::after { border-radius: 0; -webkit-mask: var(--canto) 0 0 / 100% 100%; mask: var(--canto) 0 0 / 100% 100%; } .dia .evento .hilo::after { background: var(--tono); }
+  .dia .ahora .que { background: none; color: var(--sobre); position: relative; isolation: isolate; } .dia .ahora .que::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--tono); clip-path: var(--losa); }
+  .pestanas a { border: 0; color: var(--tenue); } .pestanas a:hover { color: var(--tinta); }
+  .pestanas { margin: 2px 14px 6px; } .pestanas a[aria-current] { background: var(--tono); color: var(--sobre); clip-path: var(--losa); }
+  .dias a[aria-current] { border-radius: 0; }
+  .horas .col a, .horas .col a.semanal { border-radius: 0; }
+  .cada, .opcion label span, .token, .graf output { border-radius: 0; }
+  .aviso { border: 0; outline: 0; border-radius: 0; clip-path: var(--losa); } .aviso button { border-color: currentColor; }
+  .temas button { border: 0; } .temas button:hover { background: var(--pozo); }
+  .temas [aria-pressed=true] { outline: 3px solid var(--tono); outline-offset: -3px; }
+  .temas img, .pantalla { border: 0; box-shadow: 0 0 0 1px var(--raya); }
+  .app-ico { border: 0; border-radius: 0; background: #2c3736; color: var(--liquen); clip-path: var(--losa); }
+
+  /* Al fondo, el prado y el corro. El cielo es la página. */
+  body:not(.entrar)::before { content: ''; position: fixed; z-index: -1; left: calc(var(--lado) - 20px); right: 0; bottom: 0; height: 208px; pointer-events: none; image-rendering: pixelated; background: var(--loma) 62% 100% / 1280px 208px repeat-x; }
+  .abajo { background: var(--base); border-top: 0; box-shadow: 0 -1px 0 var(--linea); } .abajo a { color: var(--tenue); }
+  .abajo a[aria-current] { background: none; color: var(--tono); }
+
+  /* La entrada: la luna que sale por el corro, y la hierba de delante, que se mueve. */
+  /* Entre la piedra de la izquierda y el formulario siempre queda aire. Lo que el cuadro no llega a
+     tapar por arriba es del color de su cielo. */
+  &:has(.entrar) { --e: 2; --dx: max(66vw, clamp(40px, 7vw, 150px) + 380px + 218px * var(--e)); background: #b7cbc6; } &[data-tema=oscuro]:has(.entrar) { background: #070d15; } body.entrar { background: none; }
+  body.entrar::before, body.entrar::after, .entrar main::before { content: ''; position: fixed; z-index: -1; pointer-events: none; image-rendering: pixelated; }
+  body.entrar::before, body.entrar::after { inset: 0; background: var(--prado) calc(var(--dx) - 520px * var(--e)) 100% / calc(1040px * var(--e)) calc(375px * var(--e)) no-repeat; }
+  body.entrar::after { background-image: none; } &[data-tema=oscuro] body.entrar::after { background-image: var(--liquen-luz); }
+  .entrar main::before { left: calc(var(--dx) - 520px * var(--e)); bottom: 0; width: calc(1040px * var(--e)); height: calc(74px * var(--e)); background: var(--viento) 0 0 / 100% 400% no-repeat; }
+  .portada .logo { color: var(--tinta); } .portada .logo b { background: var(--tinta); color: var(--papel); }
+  .entrar main > .nota { width: fit-content; padding: 2px 10px; background: var(--base); }
+}
+@media (min-width: 1540px) { [data-piel=menhir] body:not(.entrar)::before { height: 312px; background-size: 1920px 312px; } }
+@media (min-width: 2180px) { [data-piel=menhir] body:not(.entrar)::before { height: 416px; background-size: 2560px 416px; } }
+@media (min-width: 2820px) { [data-piel=menhir] body:not(.entrar)::before { height: 624px; background-size: 3840px 624px; } }
+@media (min-width: 1500px), (min-width: 1400px) and (min-height: 751px) { :root[data-piel=menhir]:has(.entrar) { --e: 3; } }
+@media (min-width: 2300px), (min-width: 1800px) and (min-height: 1126px) { :root[data-piel=menhir]:has(.entrar) { --e: 4; } }
+@media (min-width: 3100px), (min-width: 2560px) and (min-height: 1501px) { :root[data-piel=menhir]:has(.entrar) { --e: 6; } }
+@media (max-width: 900px) {
+  :root[data-piel=menhir] { --lado: 0px; }
+  :root[data-piel=menhir]:has(.entrar) { --dx: 50vw; --e: 2; }
+  [data-piel=menhir] {
+    .lado nav a { font-family: var(--titulo); font-weight: 400; } .lado nav a[aria-current=page] { background: none; color: var(--tono); }
+    .lado .logo { color: var(--tinta); } .lado .logo b { background: var(--tinta); color: var(--papel); }
+    body.entrar main { margin-top: 0; padding-top: calc(clamp(16px, 4.5dvh, 44px) + env(safe-area-inset-top)); }
+    .portada { margin-bottom: 18px; } .portada .logo { font-size: clamp(64px, 21vw, 96px); }
+    .cifras { row-gap: 16px; } .cifras > * { padding: 0 0 0 28px; }
+    body:not(.entrar)::before { left: 0; bottom: 56px; height: 104px; background-size: 640px 104px; }
+  }
+}
+@media (min-width: 901px) {
+  :root[data-piel=menhir] { --lado: 264px; --paso: clamp(19px, calc((100dvh - 322px) / 17), 28px); }
+  [data-piel=menhir] {
+    /* Lo que va sobre la piedra se lee en claro, de día y de noche. */
+    .lado { --tinta: #f3f7ea; --tenue: #c6d1c5; --base: #172021; --linea: #8a9a92; --filo: 1px solid #8a9a92; --tono: var(--liquen);
+      z-index: 4; padding: 0 30px 14px 16px; color: var(--tinta); image-rendering: pixelated; background: var(--matas) 0 100% / 264px 92px no-repeat, var(--pared) 0 0 / 264px 2200px no-repeat; }
+    .lado .logo { height: 104px; padding: 0; margin: 0 0 22px; display: flex; align-items: flex-end; justify-content: center; font-size: 60px; }
+    .lado .busca { margin: 0 0 8px 18px; } .lado .busca input { background: var(--base); color: var(--tinta); }
+    .lado nav { flex: none; }
+    .lado nav p { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .lado nav p + a { margin-top: 8px; }
+    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { position: relative; height: var(--paso); padding: 0 8px 0 24px; gap: 9px; background: none; font: 500 14.5px/1 var(--letra); color: var(--tinta); }
+    .lado nav a .ico { width: 16px; height: 16px; }
+    .lado nav a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+    .lado nav a[aria-current=page] { color: var(--liquen); font-weight: 650; text-decoration: none; }
+    .lado nav a[aria-current=page]::before { content: ''; position: absolute; left: -11px; top: 50%; margin-top: -13px; width: 28px; height: 28px; background: var(--cazoleta) 0 0 / 100% 100% no-repeat; }
+    .lado .n { font: 700 11px/17px var(--letra); min-width: 18px; }
+    .mandos { margin-top: auto; } .mandos button { background: var(--base); color: var(--tinta); }
+    .lado .version { width: fit-content; margin: 8px 0 0; padding: 1px 8px; background: var(--base); color: var(--tinta); }
+    .lado :focus-visible { outline: 2px solid var(--liquen); box-shadow: 0 0 0 4px var(--base); }
+    main { padding: 26px 36px 40px 26px; }
+    .titulo { margin-bottom: 20px; } .titulo p { margin-top: 7px; }
+    .cifras { margin-bottom: 20px; row-gap: 12px; } .cifras > * { padding: 0 8px 0 27px; } .cifras b { font-size: 20px; line-height: 1.2; margin-bottom: 2px; }
+    .dos, .pila, .semana { gap: 16px; }
+    main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos { margin-top: 16px; }
+    /* El formulario, a un lado: el sitio de en medio es de la luna. */
+    body.entrar main { margin: auto auto auto clamp(40px, 7vw, 150px); padding: 0; width: 360px; }
+    .portada { margin-bottom: 26px; text-align: left; } .portada .logo { font-size: 116px; }
+    .entrar main > .nota { margin-left: 0 !important; }
+  }
+}
+
 /* --- Que quepa de una vez: lo que cada tema aprieta por su cuenta ------------------
    Lo común está en consola.css, con el porqué. */
 @media (min-width: 901px) and (pointer: fine) {
@@ -1421,8 +1584,20 @@
     .semana-cielo .fila > summary { min-height: 31px; padding-top: 2px; padding-bottom: 2px; }
     main { padding-bottom: 30px; }
   }
+  [data-piel=menhir] {
+    .titulo h1 { font-size: clamp(32px, 2.7vw, 41px); } .titulo p { font-size: 13.5px; }
+    .clima b { font-size: 33px; } .clima .ico { width: 36px; height: 36px; }
+    .marco > header, details.marco > summary { padding: 9px 14px 11px; } .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 16.5px; }
+    .nombre { font-size: 14.5px; }
+    button:not(.casilla), .boton { padding-left: 13px; padding-right: 13px; }
+    .lado .busca input, .mandos button { min-height: 31px; }
+    .temas button { padding: 9px; }
+    details.marco:not([open]) > summary { padding-bottom: 9px; }
+    .semana-cielo .fila > summary { min-height: 31px; padding-top: 2px; padding-bottom: 2px; }
+    main { padding-bottom: 30px; }
+  }
 }
-/* Con diez temas, dos filas de capturas: los que gastan alto arriba o abajo las llevan más bajas. */
+/* Con once temas, dos filas de capturas: los que gastan alto arriba o abajo las llevan más bajas. */
 @media (min-width: 1200px) {
   [data-piel=papel] .temas img { width: min(150px, 15.1vh); }
   [data-piel=clasico] .temas img { width: min(150px, 15.9vh); }
@@ -1450,9 +1625,9 @@
 }
 
 /* === El movimiento de cada uno ==================================================== */
-/* Lo que comparten está al final de consola.css. Solo cuatro temas tienen algo que no para, y
+/* Lo que comparten está al final de consola.css. Solo cinco temas tienen algo que no para, y
    muy despacio: el fuego de Outer Wilds, el agua, la ballena y el cielo de Abisal, las
-   luz del disco en la entrada de Vinilo, y en la entrada de Alhambra, los faroles y la fuente. */
+   luz del disco en la entrada de Vinilo, y en la entrada de Alhambra, los faroles y la fuente; y en la de Menhir, la hierba y el liquen. */
 @media (prefers-reduced-motion: no-preference) {
   /* nitr0S: los rótulos se imprimen de izquierda a derecha y la barra negra corre por la columna. */
   [data-piel=nitro] { --entra: entra-nitro; --dura: .24s;
@@ -1529,6 +1704,15 @@
     button.casilla:disabled i::after { scale: 0; } button.casilla:disabled i { animation: gira-estrella .4s cubic-bezier(.2, .8, .3, 1); }
     .entrar main::before { animation: mana .56s steps(4) infinite; }
     &[data-tema=oscuro] body.entrar::after { animation: candil 3.4s linear infinite; } }
+  /* Menhir: la hierba va y viene con el viento, y el liquen de los surcos respira. */
+  [data-piel=menhir] { --entra: aparece; --dura: .4s; --ritmo: ease-out;
+    main.entra .marco > header::after, main.entra details.marco > summary::before { animation: destapa .55s cubic-bezier(.5, 0, .2, 1) calc(var(--d, 0s) + .1s) backwards; }
+    button.casilla:disabled i::after { scale: 0; } button.casilla:disabled i { animation: rueda .4s cubic-bezier(.2, .8, .3, 1); }
+    .entrar main::before { animation: sopla 2.8s steps(1) infinite; }
+    &[data-tema=oscuro] body.entrar::after { animation: liquen 6s ease-in-out infinite alternate; } }
+  @keyframes rueda { from { rotate: -70deg; translate: -4px 0; } }
+  @keyframes sopla { 0% { background-position-y: 0; } 25% { background-position-y: 33.333%; } 50% { background-position-y: 66.667%; } 75% { background-position-y: 100%; } }
+  @keyframes liquen { from { opacity: .35; } to { opacity: 1; } }
   @keyframes gira-estrella { from { rotate: -45deg; scale: .7; } }
   @keyframes mana { to { background-position-x: 133.333%; } }
   @keyframes candil { 0%, 100% { opacity: 1; } 9% { opacity: .82; } 14% { opacity: .95; } 32% { opacity: .7; } 41% { opacity: .92; } 58% { opacity: .6; } 66% { opacity: .85; } 81% { opacity: .74; } 90% { opacity: .96; } }
@@ -1547,4 +1731,5 @@
   }
   [data-piel=vinilo] .lado nav a.viaja::before { animation: viaja .5s cubic-bezier(.3, .7, .1, 1); }
   [data-piel=alhambra] .lado nav a.viaja::before { animation: viaja .34s cubic-bezier(.3, .8, .2, 1); }
+  [data-piel=menhir] .lado nav a.viaja::before { animation: viaja .5s cubic-bezier(.4, 0, .15, 1); }
 }

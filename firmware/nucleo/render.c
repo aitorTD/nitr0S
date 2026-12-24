@@ -3,6 +3,7 @@
 #include "mar.h"
 #include "surcos.h"
 #include "patio.h"
+#include "menhir.h"
 #include "iconos.h"
 #include "lectura.h"
 #include "logo.h"
@@ -131,12 +132,13 @@ static void agrisar(n0_lienzo_t *l, n0_rect_t r);
 static void linea_punteada(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, int16_t paso);
 
 // Los temas donde lo hecho se apaga en vez de ponerse en negativo.
-static bool suave(void) { return g_tema->cajas == N0_CAJA_GRUPO || g_tema->cajas == N0_CAJA_CHAPA || g_tema->cajas == N0_CAJA_MAR || g_tema->cajas == N0_CAJA_SURCO || g_tema->cajas == N0_CAJA_CARTELA; }
+static bool suave(void) { return g_tema->cajas == N0_CAJA_GRUPO || g_tema->cajas == N0_CAJA_CHAPA || g_tema->cajas == N0_CAJA_MAR || g_tema->cajas == N0_CAJA_SURCO || g_tema->cajas == N0_CAJA_CARTELA || g_tema->cajas == N0_CAJA_LOSA; }
 static bool marino(void) { return g_tema->cajas == N0_CAJA_MAR; }
 static bool vinilo(void) { return g_tema->cajas == N0_CAJA_SURCO; }
 // Los que reparten la pantalla igual: sin cajas y con el inicio de noche.
 static bool nazari(void) { return g_tema->cajas == N0_CAJA_CARTELA; }
-static bool suelto(void) { return marino() || vinilo() || nazari(); }
+static bool petreo(void) { return g_tema->cajas == N0_CAJA_LOSA; }
+static bool suelto(void) { return marino() || vinilo() || nazari() || petreo(); }
 // Los dos ordenadores: iconos a píxeles gordos y las filas dentro de una sola caja.
 static bool antiguo(void) { return g_tema->cajas == N0_CAJA_VENTANA || g_tema->cajas == N0_CAJA_BISEL; }
 
@@ -284,6 +286,14 @@ static void tarjeta(n0_lienzo_t *l, n0_rect_t r, bool negra) {
                 if (!grande && (r.w <= 400 || g_opcion)) n0_patio_marco(l, r, N0_TINTA);
             }
             return;
+        case N0_CAJA_LOSA:
+            if (!negra && grande && g_inicio) return;
+            if (negra) n0_menhir_losa(l, r, N0_TINTA);
+            else {
+                n0_rect_lleno(l, r, N0_PAPEL);
+                if (!grande && (r.w <= 400 || g_opcion)) n0_menhir_marco(l, r, N0_TINTA);
+            }
+            return;
         case N0_CAJA_BISEL:
             if (negra) n0_rect_lleno(l, r, N0_TINTA);
             else bisel(l, r, false);
@@ -316,6 +326,7 @@ static void tarjeta(n0_lienzo_t *l, n0_rect_t r, bool negra) {
 static void invertir_redonda(n0_lienzo_t *l, n0_rect_t r, int16_t radio) {
     if (vinilo()) radio = RADIO_SURCO(r);
     if (nazari()) { n0_patio_invertir(l, r); return; }
+    if (petreo()) { n0_menhir_invertir(l, r); return; }
     for (int16_t y = 0; y < r.h; y++) {
         const int16_t q = n0_quita_esquina(r, radio, y);
         n0_invertir(l, (n0_rect_t){(int16_t)(r.x + q), (int16_t)(r.y + y), (int16_t)(r.w - 2 * q), 1});
@@ -335,6 +346,10 @@ static void invertir_tarjeta(n0_lienzo_t *l, n0_rect_t r, int16_t alto) {
     }
     if (c == N0_CAJA_CARTELA) {
         n0_patio_invertir(l, (n0_rect_t){r.x, r.y, r.w, alto < r.h ? alto : r.h});
+        return;
+    }
+    if (c == N0_CAJA_LOSA) {
+        n0_menhir_invertir(l, (n0_rect_t){r.x, r.y, r.w, alto < r.h ? alto : r.h});
         return;
     }
     const int16_t radio = c == N0_CAJA_REDONDA ? 11 : c == N0_CAJA_GRUPO ? RADIO_GRUPO(r) : c == N0_CAJA_CHAPA ? 9 : c == N0_CAJA_MAR ? RADIO_MAR(r) : 0;
@@ -385,6 +400,7 @@ static void boton_de(n0_lienzo_t *l, n0_rect_t r) {
         case N0_CAJA_MAR:
         case N0_CAJA_SURCO:
         case N0_CAJA_CARTELA:
+        case N0_CAJA_LOSA:
         case N0_CAJA_REDONDA: return;  // solo la palabra
         case N0_CAJA_RAYA:             // y aquí, la raya con el de al lado
             if (r.x > 60) n0_vlinea(l, (int16_t)(r.x - 4), r.y, r.h, N0_TINTA);
@@ -455,6 +471,7 @@ static void barra_de(n0_lienzo_t *l, n0_rect_t r, int32_t mil) {
         }
         case N0_CAJA_SURCO: n0_surcos_onda(l, r, mil, N0_TINTA); return;
         case N0_CAJA_CARTELA: n0_patio_barra(l, r, mil, N0_TINTA); return;
+        case N0_CAJA_LOSA: n0_menhir_muescas(l, r, mil, N0_TINTA); return;
         case N0_CAJA_CHAPA: {
             // Una órbita, y el mundo por donde va.
             const int16_t radio = r.h < 12 ? 4 : 6, x = (int16_t)(r.x + radio + (r.w - 2 * radio) * mil / 1000);
@@ -490,6 +507,7 @@ static void separador(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w) {
         for (int16_t i = 0; i < w; i = (int16_t)(i + paso)) n0_punto(l, (int16_t)(x + i), y, N0_TINTA);
     }
     else if (nazari()) n0_patio_hilo(l, x, y, w, N0_TINTA);
+    else if (petreo()) n0_menhir_picado(l, x, y, w, N0_TINTA);
     else if (g_tema->cajas == N0_CAJA_CHAPA) {
         linea_punteada(l, x, y, w, 8);
         disco(l, x + w - 3, y, 3, N0_TINTA);
@@ -499,6 +517,7 @@ static void separador(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w) {
 // Una ficha pequeña —el día de hoy, la inicial de una cita— con la forma del tema.
 static void ficha(n0_lienzo_t *l, int16_t cx, int16_t cy, int16_t r, uint8_t tinta) {
     if (nazari()) { n0_patio_estrella(l, cx, cy, r + r / 5, 0, tinta); return; }
+    if (petreo()) { n0_menhir_canto(l, cx, cy, r + 1, tinta); return; }
     if (g_tema->cajas == N0_CAJA_SOMBRA || suave()) {
         disco(l, cx, cy, r, tinta);
         return;
@@ -511,6 +530,7 @@ static void ficha(n0_lienzo_t *l, int16_t cx, int16_t cy, int16_t r, uint8_t tin
 static void banda(n0_lienzo_t *l, n0_rect_t r) {
     if (vinilo()) { n0_rect_redondo(l, r, (int16_t)(r.h / 2), N0_TINTA); return; }
     if (nazari()) { n0_patio_cartela(l, r, N0_TINTA); return; }
+    if (petreo()) { n0_menhir_losa(l, r, N0_TINTA); return; }
     n0_rect_redondo(l, r, g_tema->cajas == N0_CAJA_REDONDA || g_tema->cajas == N0_CAJA_GRUPO || marino() ? 9 :
                           g_tema->cajas == N0_CAJA_CHAPA ? 5 : 0, N0_TINTA);
 }
@@ -529,6 +549,10 @@ static void regla(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w) {
     }
     if (nazari()) {
         n0_patio_cenefa(l, x, (int16_t)(y - 4), w, N0_TINTA);
+        return;
+    }
+    if (petreo()) {
+        n0_menhir_surco(l, x, y, w, N0_TINTA);
         return;
     }
     if (g_tema->cajas == N0_CAJA_RAYA) {  // corondel de periódico: gruesa y fina
@@ -561,6 +585,10 @@ static void casilla(n0_lienzo_t *l, int16_t x, int16_t y, bool marcada, bool neg
     if (nazari()) {
         n0_patio_estrella(l, x + 12, y + 12, 15, 0, N0_TINTA);
         if (!marcada) n0_patio_estrella(l, x + 12, y + 12, 12, 0, N0_PAPEL);
+        tinta = N0_PAPEL;
+    } else if (petreo()) {  // un canto
+        n0_menhir_canto(l, x + 12, y + 12, 13, N0_TINTA);
+        if (!marcada) n0_menhir_canto(l, x + 12, y + 12, 11, N0_PAPEL);
         tinta = N0_PAPEL;
     } else if (vinilo() && !negativo) {  // un disco: por poner, o puesto
         disco(l, x + 12, y + 12, 12, N0_TINTA);
@@ -742,6 +770,7 @@ static void acuse_seleccion(n0_lienzo_t *l, const n0_maqueta_t *m, n0_rect_t fil
         n0_rect_redondo(l, (n0_rect_t){(int16_t)(x + 1), (int16_t)(cy - 17), 6, 6}, 3, N0_TINTA);
     }
     else if (m->cajas == N0_CAJA_CARTELA) n0_patio_rombo(l, x + N0_ANCHO_CUNA / 2, cy, N0_ANCHO_CUNA / 2, 18, N0_TINTA);
+    else if (petreo()) n0_menhir_piedra(l, x, cy - 16, N0_ANCHO_CUNA, 32, N0_TINTA);
     else if (vinilo()) n0_surcos_toca(l, x, cy, N0_ANCHO_CUNA, 20, N0_TINTA);
     else if (m->cajas == N0_CAJA_VENTANA)
         for (int16_t k = 0; k < N0_ANCHO_CUNA; k = (int16_t)(k + 2)) n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + k), (int16_t)(cy - 12 + k * 6 / 5), 2, (int16_t)(24 - 2 * (k * 6 / 5))}, N0_TINTA);
@@ -1227,6 +1256,13 @@ static void tapa_inventada(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t t, co
             n0_hlinea(l, t.x, (int16_t)(y1 - 57), t.w, N0_TINTA);
             h = (int16_t)(h - 60);
             break;
+        case N0_CAJA_LOSA:  // cada tapa, su grabado
+            n0_recorte(l, (n0_rect_t){(int16_t)(t.x + 1), (int16_t)(t.y + 1), (int16_t)(t.w - 2), (int16_t)(t.h - 2)});
+            n0_menhir_cazoleta(l, suma % 2 ? x1 - 42 : t.x + 40, y1 - 36, 24 + (int32_t)(suma % 3) * 6, 6 + (int32_t)(suma % 2) * 2, 2, N0_TINTA);
+            n0_menhir_cazoleta(l, suma % 2 ? t.x + 22 : x1 - 22, y1 - 16 - (int32_t)(suma % 4) * 5, 8, 7, 2, N0_TINTA);
+            n0_sin_recorte(l);
+            h = (int16_t)(h - 60);
+            break;
         case N0_CAJA_CHAPA:  // cada uno, un mundo
             n0_cielo_astro(l, N0_ASTRO_GEMELOS + (int)(suma % 5), cx, y1 - 36, 22, N0_TINTA);
             h = (int16_t)(h - 52);
@@ -1368,6 +1404,8 @@ static void titulares(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m
                 n0_cielo_astro(l, N0_ASTRO_LUNA, x + 6, cy, 6, N0_TINTA);
             } else if (c == N0_CAJA_CARTELA) {
                 n0_patio_estrella(l, x + 5, cy, 7, 0, N0_TINTA);
+            } else if (c == N0_CAJA_LOSA) {
+                n0_menhir_canto(l, x + 6, cy, 6, N0_TINTA);
             } else if (c == N0_CAJA_REDONDA || c == N0_CAJA_GRUPO || c == N0_CAJA_MAR || c == N0_CAJA_SURCO) {
                 disco(l, x + 5, cy, 5, N0_TINTA);
             } else {
@@ -2206,7 +2244,7 @@ static int16_t panel(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
             if (f->marca == N0_MARCA_VENCIDO) {
                 // EN NEGATIVO, lo que llega tarde y lo que toca ahora mismo.
                 const int16_t h = (int16_t)(fd == fp ? 24 : fd->alto_linea + 2);
-                if (vinilo() || nazari()) banda(l, (n0_rect_t){(int16_t)(sx - 5), (int16_t)(cy - h / 2), (int16_t)(sw + 11), h});
+                if (vinilo() || nazari() || petreo()) banda(l, (n0_rect_t){(int16_t)(sx - 5), (int16_t)(cy - h / 2), (int16_t)(sw + 11), h});
                 else
                 n0_rect_redondo(l, (n0_rect_t){(int16_t)(sx - (suave() ? 9 : 5)), (int16_t)(cy - h / 2 + (g_tema->cajas == N0_CAJA_CHAPA ? 3 : 0)),
                                              (int16_t)(sw + (suave() ? 13 : 5)), h}, suave() ? 12 : 0, N0_TINTA);
@@ -2297,6 +2335,7 @@ static void celda_suelta(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t c, cons
         const int16_t cy = (int16_t)(c.y + 23);
         dibujo(l, n->d, (n0_rect_t){(int16_t)(cx - 18), (int16_t)(cy - 18), 36, 36}, N0_TINTA);
         if (elegida && nazari()) n0_patio_invertir_estrella(l, cx, (int16_t)(cy - 2), 27);
+        else if (elegida && petreo()) n0_menhir_invertir_canto(l, cx, (int16_t)(cy - 1), 27);
         else if (elegida) invertir_redonda(l, (n0_rect_t){(int16_t)(cx - 25), (int16_t)(cy - 25), 51, 51}, 25);
     } else if (g_tema->cajas == N0_CAJA_GRUPO) {
         // En hueco, y llena la elegida: así se la ve de lejos.
@@ -2398,7 +2437,7 @@ static void rejilla(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
     }
 }
 
-// En los temas del mar, del disco y de la Alhambra el inicio es de noche, como la pantalla de apagado.
+// En los temas del mar, del disco, de la Alhambra y de las piedras el inicio es de noche, como la pantalla de apagado.
 #define MAR_AGUA 152
 static const int8_t AIRE_X[8] = {-4, -3, 0, 3, 4, 3, 0, -3}, AIRE_Y[8] = {0, -3, -4, -3, 0, 3, 4, 3};
 
@@ -2587,6 +2626,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     if (m->cabeza == N0_CABEZA_MARCA) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, (int16_t)(y + GRUESO)});
     else if (m->cabeza == N0_CABEZA_SURCO) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, y});
     else if (m->cabeza == N0_CABEZA_CENEFA) n0_patio_cabecera(l, y);
+    else if (m->cabeza == N0_CABEZA_SURCO_ROTO) n0_menhir_cabecera(l, y);
     else if (m->fondo != N0_FONDO_CIELO && m->cabeza != N0_CABEZA_GRANDE && m->cabeza != N0_CABEZA_LISA) regla(l, 0, y, l->ancho);
     const int16_t y_pie = (int16_t)(l->alto - TAB_MARGEN - fp->alto_linea);
     if (m->fondo && m->fondo < N0_FONDO_CIELO) relieve(l, (int16_t)(y + GRUESO), (int16_t)(y_pie - 10));
@@ -2606,6 +2646,11 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         const int16_t desde = sitio_ballena(v, m, y, y_rej, N0_PATIO_CERCA, N0_PATIO_ENTERO);
         if (desde - y >= N0_PATIO_CERCA) n0_patio_toques(l, (int16_t)(y - 14), (int16_t)(desde - 6));
         else n0_patio_cenefa(l, 0, (int16_t)(y - 10), l->ancho, N0_TINTA);
+        y = desde;
+    } else if (m->fondo == N0_FONDO_PRADO) {
+        const int16_t desde = sitio_ballena(v, m, y, y_rej, N0_MENHIR_CERCA, N0_MENHIR_ENTERO);
+        if (desde - y >= N0_MENHIR_CERCA) n0_menhir_inicio(l, (int16_t)(y - 14), (int16_t)(desde - 2));
+        else n0_menhir_surco(l, 0, (int16_t)(y - 9), l->ancho, N0_TINTA);
         y = desde;
     }
 
@@ -2720,6 +2765,9 @@ static void clima(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, co
         if (nazari()) {  // un rombo, como los puntos de su letra
             n0_patio_rombo(l, g.x + 8, g.y + 7, 8, 8, N0_TINTA);
             n0_patio_rombo(l, g.x + 8, g.y + 7, 3, 3, N0_PAPEL);
+        } else if (petreo()) {  // tallado, como los números
+            n0_menhir_canto(l, g.x + 9, g.y + 4, 9, N0_TINTA);
+            n0_menhir_canto(l, g.x + 9, g.y + 4, 4, N0_PAPEL);
         } else if (vinilo()) {  // redondo, como el de Inter
             n0_surcos_llena(l, g.x + 8, yi + 4, 8, N0_TINTA);
             n0_surcos_llena(l, g.x + 8, yi + 4, 4, N0_PAPEL);
@@ -2931,6 +2979,7 @@ static void bloque(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *b, n0
             n0_rect_lleno(l, (n0_rect_t){(int16_t)(r.x + 1), r.y, 2, r.h}, N0_TINTA);
             n0_patio_rombo(l, r.x + 2, r.y + r.h / 2, 4, r.h > 30 ? 9 : 6, N0_TINTA);
         }
+        else if (petreo()) n0_menhir_piedra(l, r.x, r.y, 6, r.h, N0_TINTA);
         else n0_rect_lleno(l, (n0_rect_t){r.x, r.y, 4, r.h}, N0_TINTA);
         if (suelto()) n0_rect_lleno(l, (n0_rect_t){(int16_t)(r.x + r.w), r.y, 6, r.h}, N0_PAPEL);
     } else {
@@ -3096,6 +3145,10 @@ static void semana(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, c
                 n0_rect_lleno(l, r, N0_PAPEL);
                 if (es) n0_patio_cartela(l, r, N0_TINTA);
                 else n0_patio_marco(l, r, N0_TINTA);
+            } else if (cj == N0_CAJA_LOSA) {
+                n0_rect_lleno(l, r, N0_PAPEL);
+                if (es) n0_menhir_losa(l, r, N0_TINTA);
+                else n0_menhir_marco(l, r, N0_TINTA);
             } else if (cj == N0_CAJA_REDONDA || cj == N0_CAJA_GRUPO || cj == N0_CAJA_CHAPA || cj == N0_CAJA_MAR) {
                 hilo_redondo(l, r, 6, es);
             } else {
@@ -3459,11 +3512,12 @@ static void nota(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, con
         n0_texto_pintar(l, fr, x, base, n->a, N0_TINTA);
         n0_texto_pintar(l, fg, (int16_t)(x + a + 4), base, "%", N0_TINTA);
         n0_mar_vaso(l, cx, cy, RADIO - 5, n->sel * 10, false, false, -1, -1);
-    } else if (m->cajas == N0_CAJA_CARTELA) {
-        // Un corro de veinte estrellas: cada una, cinco puntos de la nota.
+    } else if (m->cajas == N0_CAJA_CARTELA || m->cajas == N0_CAJA_LOSA) {
+        // Un corro de veinte estrellas —o piedras—: cada una, cinco puntos de la nota.
         const int16_t a = n0_texto_ancho(fr, n->a), p = n0_texto_ancho(fg, "%");
         const int16_t x = (int16_t)(cx - (a + 4 + p) / 2), base = (int16_t)(cy + n0_texto_subida(fr, "0") / 2);
-        n0_patio_corona(l, cx, cy, RADIO - 14, 14, 20, n->sel * 10, false, N0_TINTA);
+        if (petreo()) n0_menhir_corro(l, cx, cy, RADIO - 14, 30, 20, n->sel * 10, false, N0_TINTA);
+        else n0_patio_corona(l, cx, cy, RADIO - 14, 14, 20, n->sel * 10, false, N0_TINTA);
         n0_texto_pintar(l, fr, x, base, n->a, N0_TINTA);
         n0_texto_pintar(l, fg, (int16_t)(x + a + 4), base, "%", N0_TINTA);
     } else if (m->cajas == N0_CAJA_SURCO) {
@@ -3759,6 +3813,8 @@ static void pildora(n0_lienzo_t *l, const n0_maqueta_t *m, const char *const *no
             mordida(l, (n0_rect_t){x, (int16_t)(y + 6), cw, (int16_t)(alto - 12)}, 4, TIZA);
         } else if (negra && c == N0_CAJA_CARTELA) {
             n0_patio_cartela(l, (n0_rect_t){x, (int16_t)(y + 6), cw, (int16_t)(alto - 12)}, N0_TINTA);
+        } else if (negra && c == N0_CAJA_LOSA) {
+            n0_menhir_losa(l, (n0_rect_t){x, (int16_t)(y + 6), cw, (int16_t)(alto - 12)}, N0_TINTA);
         } else if (negra) {
             n0_rect_redondo(l, (n0_rect_t){x, (int16_t)(y + 6), cw, (int16_t)(alto - 12)}, c == N0_CAJA_REDONDA ? 11 : 19, TIZA);
         }
@@ -3798,6 +3854,7 @@ static void botones_noche(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_
                 } else {
                     boton_de(l, b);
                     if (principal && nazari()) n0_patio_cartela(l, b, N0_TINTA);
+                    else if (principal && petreo()) n0_menhir_losa(l, b, N0_TINTA);
                     else if (principal) n0_rect_redondo(l, b, radio_boton(), N0_TINTA);
                 }
             }
@@ -3928,6 +3985,12 @@ static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
             n0_patio_corona(l, cx, cy, 184, 24, 24, 1000 - va, pausa, TIZA);
             n0_patio_farol(l, cx, (int16_t)(cy - 146), TIZA);
         }
+        else if (petreo()) {
+            // El corro, visto desde arriba: las piedras que siguen en pie son el tiempo que queda, y
+            // la luna le va dando la vuelta.
+            n0_menhir_corro(l, cx, cy, 172, 50, 24, 1000 - va, pausa, TIZA);
+            if (!fin) n0_menhir_luna(l, cx, cy, 212, 1000 - va, TIZA);
+        }
         else esfera(l, cx, cy, n->paginas > 0 ? n->paginas : 1, va, fin, pausa);
         const int16_t base = (int16_t)(cy + n0_texto_subida(fc, "0") / 2 - 16);
         const uint8_t dentro = m->cajas == N0_CAJA_GRUPO ? PIZARRA : TIZA;  // en Cupertino, sobre el sol
@@ -3952,6 +4015,12 @@ static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                 n0_patio_estrella(l, x, y, 11, 0, TIZA);
                 if (k >= q->sel) n0_patio_estrella(l, x, y, 8, 0, PIZARRA);
                 if (aqui) n0_patio_estrella(l, x, y, 4, 0, TIZA);
+                continue;
+            }
+            if (petreo()) {
+                n0_menhir_canto(l, x, y, 10, TIZA);
+                if (k >= q->sel) n0_menhir_canto(l, x, y, 8, PIZARRA);
+                if (aqui) n0_menhir_canto(l, x, y, 4, TIZA);
                 continue;
             }
             disco(l, x, y, 9, TIZA);
@@ -3997,6 +4066,17 @@ void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const c
             n0_patio_cartela(l, (n0_rect_t){(int16_t)(cx - 200), (int16_t)(cy - 80), 400, 160}, N0_TINTA);
             en_medio(l, m->f_titulo, (int16_t)(cy - 2), "¡Tiempo!", N0_PAPEL);
             en_medio(l, f_fuerte(m), (int16_t)(cy + 36), titulo, N0_PAPEL);
+        }
+        return;
+    }
+    if (m->cajas == N0_CAJA_LOSA) {  // una cazoleta que se abre, anillo a anillo, y se vuelve a cerrar
+        n0_menhir_cazoleta(l, cx, cy, R[k], 46, 20, N0_PAPEL);
+        if (k == 3) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
+        if (k == 2) {
+            n0_menhir_losa(l, (n0_rect_t){(int16_t)(cx - 212), (int16_t)(cy - 92), 424, 184}, N0_TINTA);
+            n0_menhir_losa(l, (n0_rect_t){(int16_t)(cx - 200), (int16_t)(cy - 80), 400, 160}, N0_PAPEL);
+            en_medio(l, m->f_titulo, (int16_t)(cy - 2), "¡Tiempo!", N0_TINTA);
+            en_medio(l, f_fuerte(m), (int16_t)(cy + 36), titulo, N0_TINTA);
         }
         return;
     }
@@ -4092,7 +4172,7 @@ static void pomo_datos(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
             const int16_t radio = (int16_t)(bw > 20 ? 8 : 3);
             if (h > 0) {
                 const bool esta = d->marca != N0_MARCA_NINGUNA;
-                if (nazari() && !esta) n0_rect_borde(l, r, N0_TINTA);
+                if ((nazari() || petreo()) && !esta) n0_rect_borde(l, r, N0_TINTA);
                 else tarjeta_noche(l, r, radio, esta);
                 if (!esta) a_cuadros(l, (n0_rect_t){(int16_t)(r.x + 3), (int16_t)(r.y + 3), (int16_t)(bw - 6), (int16_t)(h - 6)},
                                      g_tema->cajas == N0_CAJA_REDONDA || g_tema->cajas == N0_CAJA_GRUPO ? 9 : marino() || vinilo() ? 15 : 0);
@@ -4136,6 +4216,7 @@ static void lista_noche(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t 
 // La cruz del fallo, en el sitio y con el grueso del visto de casilla().
 static void casilla_mal(n0_lienzo_t *l, int16_t x, int16_t y) {
     if (nazari()) n0_patio_estrella(l, x + 12, y + 12, 15, 0, N0_TINTA);
+    else if (petreo()) n0_menhir_canto(l, x + 12, y + 12, 13, N0_TINTA);
     else if (suave()) disco(l, x + 12, y + 12, 12, N0_TINTA);
     else casilla(l, x, y, false, true);
     for (int16_t g = 0; g < 3; g++) {
@@ -4245,6 +4326,10 @@ static void insignia(n0_lienzo_t *l, int16_t x, int16_t y, int16_t lado, const c
             n0_patio_cartela(l, r, N0_TINTA);
             tinta = N0_PAPEL;
             break;
+        case N0_CAJA_LOSA:
+            n0_menhir_losa(l, r, N0_TINTA);
+            tinta = N0_PAPEL;
+            break;
         case N0_CAJA_REDONDA: hilo_redondo(l, r, (int16_t)(lado / 5), false); break;
         case N0_CAJA_RAYA: n0_rect_borde(l, r, N0_TINTA); break;
         default: tarjeta(l, (n0_rect_t){x, y, (int16_t)(lado - SOMBRA), (int16_t)(lado - SOMBRA)}, false);
@@ -4269,6 +4354,9 @@ static int16_t boton_app(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_
     } else if (nazari()) {
         if (puesta) n0_patio_marco(l, r, N0_TINTA);
         else n0_patio_cartela(l, r, N0_TINTA);
+    } else if (petreo()) {
+        if (puesta) n0_menhir_marco(l, r, N0_TINTA);
+        else n0_menhir_losa(l, r, N0_TINTA);
     } else {
         n0_rect_redondo(l, r, g_tema->cajas == N0_CAJA_CHAPA ? 6 : 0, N0_TINTA);
         if (puesta) n0_rect_redondo(l, (n0_rect_t){(int16_t)(r.x + 2), (int16_t)(r.y + 2), (int16_t)(w - 4), h - 4}, g_tema->cajas == N0_CAJA_CHAPA ? 4 : 0, N0_PAPEL);
@@ -4553,6 +4641,7 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
         }
         if (hueco && !ocupa && m->fondo == N0_FONDO_DISCO) n0_surcos_pie(l, y_barra, semilla, N0_TINTA);
         else if (hueco && !ocupa && m->fondo == N0_FONDO_PATIO) n0_patio_pie(l, y_barra, semilla, N0_TINTA);
+        else if (hueco && !ocupa && m->fondo == N0_FONDO_PRADO) n0_menhir_pie(l, y_barra, semilla, N0_TINTA);
         else if (hueco && !ocupa) n0_mar_animal(l, (int)(semilla % N0_MAR__N), y_barra, semilla, N0_TINTA);
     } else if (m->fondo && !leer) {
         relieve(l, (int16_t)(y_cuerpo - 8), y_barra);

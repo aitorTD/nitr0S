@@ -6898,6 +6898,12 @@ static void test_los_tres_recordatorios_mas_proximos(void) {
     n0_almacen_formato_instante(NULL);
 }
 
+// Una función y no una macro: dos números en la misma lista no pueden tocar `z` a la vez.
+static int16_t azar_de(uint32_t *z, int n) {
+    *z = *z * 1103515245u + 12345u;
+    return (int16_t)((int16_t)(*z >> 16) % n);
+}
+
 // El relleno por bytes contra el obvio, punto a punto: rectángulos al azar,
 // también los que se salen, con y sin recorte.
 static void test_rellenos_por_bytes(void) {
@@ -6908,7 +6914,7 @@ static void test_rellenos_por_bytes(void) {
     n0_lienzo_init(&lb, b, AN, AL);
     uint32_t z = 12345;
     int malos = 0;
-#define AZAR(n) ((int16_t)((z = z * 1103515245u + 12345u) >> 16) % (n))
+#define AZAR(n) azar_de(&z, n)
     for (int i = 0; i < 20000; i++) {
         n0_rect_t r = {AZAR(100), AZAR(60), AZAR(90), AZAR(50)};
         if (i % 3 == 0) {
@@ -6966,7 +6972,7 @@ static void test_los_paneles_llenan_el_sitio(void) {
                     // Dónde acaba la última caja. Los temas que no las dibujan se miden con una
                     // prestada: el reparto del sitio es el suyo, que depende de sus letras.
                     n0_maqueta_t con_caja = *n0_tema(tema);
-                    if (con_caja.cajas == N0_CAJA_REDONDA || con_caja.cajas == N0_CAJA_MAR || con_caja.cajas == N0_CAJA_SURCO || con_caja.cajas == N0_CAJA_CARTELA) con_caja.cajas = N0_CAJA_GRUPO;
+                    if (con_caja.cajas == N0_CAJA_REDONDA || con_caja.cajas == N0_CAJA_MAR || con_caja.cajas == N0_CAJA_SURCO || con_caja.cajas == N0_CAJA_CARTELA || con_caja.cajas == N0_CAJA_LOSA) con_caja.cajas = N0_CAJA_GRUPO;
                     n0_lienzo_init(&lz, a, N0_PANEL_ANCHO, N0_PANEL_ALTO);
                     // `v` se quedó con la última fila cambiada, que aquí da igual.
                     n0_render_hoja(&lz, &v, &con_caja);

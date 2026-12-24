@@ -14,6 +14,7 @@ solo se le había cambiado la forma de pintar.
   «antes», porque no existía.
 - `9-vinilo/`: el noveno, hecho después y ya en `firmware/`: 18 pantallas y `_lamina.png`.
 - `10-alhambra/`: el décimo, también en `firmware/`: 18 pantallas y `_lamina.png`.
+- `11-menhir/`: el undécimo, también en `firmware/`: 18 pantallas y `_lamina.png`.
 - `panel/`: los temas en el panel web.
 
 ## Qué le pasaba al diseño anterior

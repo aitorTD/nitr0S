@@ -1,4 +1,4 @@
-// maquetas — los diez temas, cada uno en su tabla.
+// maquetas — los once temas, cada uno en su tabla.
 //
 // Todos respetan lo que no es negociable (brief §12.1): 1 bit, sin grises, se pagina y no se
 // hace scroll, y el acuse de una pulsación cabe en la región más pequeña posible. Las medidas
@@ -310,7 +310,36 @@ static const n0_maqueta_t alhambra = {
     .f_contador = &n0_fuente_alhambra_contador,
 };
 
+// Un corro de piedras hincadas en un prado, y la luna detrás. Los títulos van con la letra tallada
+// del tema y lo que se lee, con la de Abisal.
+extern const n0_fuente_t n0_fuente_menhir_titulo, n0_fuente_menhir_reloj, n0_fuente_menhir_contador;
+static const n0_maqueta_t menhir = {
+    .nombre = "Menhir",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .fondo = N0_FONDO_PRADO,
+    .cajas = N0_CAJA_LOSA,
+    .cabeza = N0_CABEZA_SURCO_ROTO,
+    .etiqueta = N0_ETIQUETA_FRASE,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_menhir_titulo,
+    .f_fuerte = &n0_fuente_mar,
+    .f_cuerpo = &n0_fuente_mar_texto,
+    .f_barra = &n0_fuente_mar_dato,
+    .f_valor = &n0_fuente_mar_dato,
+    .f_reloj = &n0_fuente_menhir_reloj,
+    .f_contador = &n0_fuente_menhir_contador,
+    .f_titular = &n0_fuente_mar_titular,
+    .f_leida = &n0_fuente_mar_leida,
+    .f_resumen = &n0_fuente_mar_texto,
+};
+
 const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico,
-                                                &cupertino, &ventanas, &outer_wilds, &inmersion, &vinilo, &alhambra};
+                                                &cupertino, &ventanas, &outer_wilds, &inmersion, &vinilo, &alhambra, &menhir};
 
 const n0_maqueta_t *n0_tema(int i) { return n0_temas[i >= 0 && i < N0_TEMAS ? i : 0]; }

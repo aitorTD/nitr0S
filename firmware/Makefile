@@ -18,7 +18,8 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c nucleo/elegir.c nucleo/palabras.c nucleo/palabras_datos.c \
            nucleo/banco.c nucleo/edicion.c nucleo/clima.c nucleo/horario.c nucleo/repetir.c nucleo/calendario.c nucleo/trozos.c nucleo/pomodoro.c \
            nucleo/fuente_contador.c nucleo/fuente_propuesta.c nucleo/logo.c nucleo/mar.c nucleo/fuente_mar.c \
-           nucleo/surcos.c nucleo/patio.c nucleo/fuente_alhambra.c
+           nucleo/surcos.c nucleo/patio.c nucleo/fuente_alhambra.c \
+           nucleo/menhir.c nucleo/fuente_menhir.c
 APPS    := apps/listas.c apps/tareas.c apps/tests.c apps/noticias.c apps/clima.c apps/pomodoro.c apps/estado.c \
            apps/horario.c apps/calendario.c apps/libros.c apps/estudio.c apps/tarjetas.c apps/notas.c apps/tienda.c apps/capturas.c apps/registro.c apps/completar.c
 SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \

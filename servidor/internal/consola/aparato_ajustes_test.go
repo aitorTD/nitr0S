@@ -21,7 +21,7 @@ func TestElTemaSeCambiaYSeVeEnTodasPartes(t *testing.T) {
 	}
 	vistas := map[string]bool{}
 	for i, nombre := range ajustes.Temas {
-		f.post("/temas", url.Values{"tema": {string(rune('0' + i))}})
+		f.post("/temas", url.Values{"tema": {strconv.Itoa(i)}})
 		_, html := f.get("/temas")
 		m := regexp.MustCompile(`<html lang="es" data-piel="(\w+)"`).FindStringSubmatch(html)
 		if m == nil || vistas[m[1]] {
@@ -47,7 +47,7 @@ func TestElTemaSeCambiaYSeVeEnTodasPartes(t *testing.T) {
 	defer r.Body.Close()
 	b := make([]byte, 400)
 	n, _ := r.Body.Read(b)
-	if !strings.Contains(string(b[:n]), `data-piel="alhambra"`) { // el último de la lista
+	if !strings.Contains(string(b[:n]), `data-piel="menhir"`) { // el último de la lista
 		t.Errorf("la entrada: %s", b[:n])
 	}
 	for _, malo := range []string{strconv.Itoa(len(ajustes.Temas)), "-1", "", "x"} {

@@ -74,7 +74,7 @@ siempre cuál viene. Al ponerle a uno otra fecha se va detrás de él, a la list
 
 ## Temas
 
-Hay diez, en Ajustes › Pantalla › Temas del aparato y en **Temas** del panel web. Es una
+Hay once, en Ajustes › Pantalla › Temas del aparato y en **Temas** del panel web. Es una
 sola elección para los dos: ver «El tema en el panel web».
 
 | Tema | Cómo es | Letra |
@@ -89,10 +89,12 @@ sola elección para los dos: ver «El tema en el panel web».
 | **Abisal** | Una columna de agua: arriba el cielo de fuera, debajo el mar. Las filas se separan con puntos que se abren al bajar | Inter y Geist |
 | **Vinilo** | Música: un disco negro y sus surcos. Sin cajas; lo elegido es una pastilla, la casilla es un disco y las barras, una onda | Inter |
 | **Alhambra** | Yeso, alicatado y pixel art. Las cajas tienen las esquinas comidas de las cartelas; lo elegido y las casillas son estrellas de ocho puntas, y una cenefa separa el título | Un cálamo propio y Literata |
+| **Menhir** | Piedra antigua en un prado de noche. Las cajas son losas con cada esquina saltada de una manera; la casilla es un canto, el título va sobre un surco picado y las barras son muescas | Cantera (Space Grotesk tallada) y Geist |
 
 Cupertino, Windows 95 y Outer Wilds son **a la manera de**: aquí no hay ni un dibujo, ni un logotipo ni una
 letra de Apple, de Microsoft o de Mobius Digital. Alhambra es la de Granada, dibujada aquí punto a
-punto.
+punto. Menhir toma el aire de Breath of the Wild, pero sus piedras, sus signos y sus colores son
+propios: nada de Nintendo.
 
 **El logotipo es el mismo en todos**, también en el panel: «nitr0S» en Geist Pixel con la S en
 su cuadro (`logo.c`). Se dibuja a escala entera, para que cada píxel salga cuadrado. Lo único
@@ -123,6 +125,11 @@ Cada punto es un material y la luz que le da (`herramientas/alhambra.py`), y de 
 aparato, a un bit, y el panel, en color. No lleva texto en árabe: lo que parezca una inscripción
 es geometría.
 
+**Menhir** tiene los suyos en `menhir.c`, y también es pixel art a la mitad. El inicio es un prado de
+noche: la luna, un corro de piedras y una persona diminuta, que da la escala. El paisaje se elige
+según el sitio que dejan los widgets, y si no queda, solo sale la loma. Los signos grabados son
+cazoletas con anillos. `herramientas/menhir.py` dibuja lo de los dos sitios, como en Alhambra.
+
 **Las apps también cambian**, desde el 23-12-2026. El Calendario y el Pomodoro de nitr0S son
 los que eligió el autor; en los demás, cada uno los dibuja a su manera:
 
@@ -138,6 +145,7 @@ los que eligió el autor; en los demás, cada uno los dibuja a su manera:
 | **Abisal** | El aro se llena de agua, con el buceador dentro | Sin rayas, bajo la línea del agua | La Vía Láctea y una ballena |
 | **Vinilo** | Un disco sonando: cada surco es un minuto y el brazo va por el que toca. Al acabar, el disco crece hasta comerse la pantalla | El día elegido, en un disco | El disco entero, con el logotipo en la galleta |
 | **Alhambra** | Un corro de veinticuatro estrellas que se vacían, con un farol dentro. Al acabar, la pantalla se alicata desde el centro | El día elegido, en una estrella | El patio de los Leones de noche, visto desde la galería |
+| **Menhir** | Un corro de piedras que se van encendiendo. Al acabar, los anillos llenan la pantalla | El día elegido, en un canto | Dos piedras grabadas y, entre ellas, la luna saliendo por el corro |
 
 Cambian también los titulares, la barra de lo leído, la tapa de un libro que no trae, la
 nota de un test y los bloques de la semana. Lo que **no** cambia, para que se use igual en
@@ -154,7 +162,7 @@ Al cambiarlo, la pantalla se limpia entera: en tinta electrónica, pasar de blan
 negro con un refresco rápido deja la imagen anterior asomando.
 
 Para añadir uno: su tabla en `maquetas.c`, su sitio en `n0_temas[]` y, si trae letra,
-una línea en `herramientas/gentemas.py` (Alhambra tiene el suyo: `genalhambra.py`). `./nitr0sim <carpeta> -guion N` saca todas las
+una línea en `herramientas/gentemas.py` (Alhambra y Menhir tienen el suyo: `genalhambra.py` y `genmenhir.py`). `./nitr0sim <carpeta> -guion N` saca todas las
 pantallas en el tema N.
 
 ### El tema en el panel web
@@ -175,6 +183,7 @@ las páginas, qué es una caja, un título, un botón y lo elegido. Con color, q
 | **Abisal** | Una columna de agua: arriba el cielo de fuera, con su lluvia o sus estrellas; abajo, el mar y una ballena | Colgadas del cabo de una boya; el buceador está en la que se mira | A flote, en la línea del agua |
 | **Vinilo** | El canto de un disco enorme, y toda la luz en sus surcos: cada página tiene su color. La entrada es el disco entero | En lo negro del disco; se enciende el surco de al lado de la que se mira | En blanco sobre el vinilo, y en la galleta al entrar |
 | **Alhambra** | Al fondo, la Alhambra y Sierra Nevada, de día o con las ventanas encendidas. La entrada es el patio de los Leones, con la fuente corriendo | En un muro de yeso, entre una ventana y un zócalo de azulejo | En la ventana, bajo su arco |
+| **Menhir** | Un prado con niebla de día, y de noche el liquen da luz en los surcos. Las cifras están cada una junto a su piedra. La entrada es la luna saliendo por el corro, con la hierba al viento | Grabadas en una piedra hincada, junto a un surco que se abre en una cazoleta en la que se mira | En lo alto de la piedra |
 
 **El logotipo es siempre el mismo dibujo:** Geist Pixel y la S en su cuadro (`.logo`, en
 `consola.css`). Un tema le cambia el tamaño, el sitio y el material. La letra, nunca.
@@ -196,12 +205,12 @@ en `@media (min-width: 901px) and (pointer: fine)`: con el dedo no se aplican.
 **El movimiento** es corto y solo cuando pasa algo: se llega a una página, se elige otra o se
 marca una cosa. Al ponerse al día sola, la página no se mueve. Cada tema dice cómo entran sus
 cajas (`--entra`, `--dura`, `--ritmo`), y lo elegido viaja desde donde estaba. Solo Outer Wilds,
-Abisal y las entradas de Vinilo y de Alhambra tienen algo que no para, muy despacio. Todo va
+Abisal y las entradas de Vinilo, de Alhambra y de Menhir tienen algo que no para, muy despacio. Todo va
 dentro de `prefers-reduced-motion: no-preference`.
 
 **Un tema puede estar antes en el panel que en el aparato**, apuntado en `nuevos` (`ajustes.go`).
 Un aparato que no conoce su número sigue con el que lleva. En cuanto el firmware lo trae, el
-catálogo lo da por bueno solo. Los diseños de los diez están en `disenos/`.
+catálogo lo da por bueno solo. Los diseños de los once están en `disenos/`.
 
 Para añadir uno: su bloque en `estatico/temas.css`, su línea en `pieles` (`aparato_ajustes.go`)
 y `python3 herramientas/catalogo.py`, que saca del firmware los nombres, las fichas de las

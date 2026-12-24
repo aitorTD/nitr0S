@@ -4,6 +4,7 @@
 #include "mar.h"
 #include "surcos.h"
 #include "patio.h"
+#include "menhir.h"
 #include "logo.h"
 
 #include <string.h>
@@ -143,6 +144,14 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
             logo_en(l, cx, 719, 2, N0_LOGO_CUADRO, N0_PAPEL);
             en_medio(l, t->f_cuerpo, 746, dice, N0_PAPEL);
             break;
+        case N0_CAJA_LOSA:  // la luna entre dos piedras grabadas, y el corro al fondo
+            n0_menhir_noche(l);
+            tinta = N0_PAPEL;
+            logo_en(l, cx, 750, 2, N0_LOGO_CUADRO, N0_PAPEL);
+            strncat(dice, " \xc2\xb7 ", sizeof(dice) - strlen(dice) - 1);
+            strncat(dice, version, sizeof(dice) - strlen(dice) - 1);
+            en_medio(l, fp, 780, dice, N0_PAPEL);
+            return;
         case N0_CAJA_BISEL: {
             n0_rect_lleno(l, (n0_rect_t){0, 0, w, h}, N0_TINTA);
             tinta = N0_PAPEL;
