@@ -1,4 +1,4 @@
-/* La consola: lo que tienen en común los ocho temas. Qué hace cada cosa y cuánto mide lo que
+/* La consola: lo que tienen en común los nueve temas. Qué hace cada cosa y cuánto mide lo que
    se toca está aquí; cómo es cada tema, en temas.css. Las letras las sirve la propia Pi, y de
    ningún CDN. */
 @font-face { font-family: 'Geist Pixel'; src: url(/letra/GeistPixel.woff2) format('woff2');
@@ -597,7 +597,10 @@ html:not([data-modo]) .mandos { grid-template-columns: 1fr; }
 }
 /* Ya con sitio, en tres columnas lo que en dos obligaba a bajar. */
 @media (min-width: 1200px) {
-  .temas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .temas { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .temas button { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: center; text-align: center; row-gap: 1px; }
+  .temas img { grid-row: 1; width: min(150px, 17.2vh); }
+  .temas .nombre { grid-area: 2 / 1; margin-top: 8px; } .temas .meta { grid-area: 3 / 1; }
   .dos.columnas { grid-template-columns: minmax(0, 1.08fr) minmax(0, .9fr) minmax(0, 1.08fr); grid-template-rows: none; }
   .columnas > :nth-child(2) { grid-area: auto; }
   .del-mes { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -635,7 +638,7 @@ html:not([data-modo]) .mandos { grid-template-columns: 1fr; }
   main.entra { .cifras { --d: 40ms; } .marco, .dos { --d: 80ms; }
     :is(.dos, .pila) > :nth-child(2), main.entra > .marco ~ .marco { --d: 120ms; } :is(.dos, .pila) > :nth-child(n+3) { --d: 160ms; }
     .temas > :nth-child(2) { --d: 30ms; } .temas > :nth-child(3) { --d: 60ms; } .temas > :nth-child(4) { --d: 90ms; } .temas > :nth-child(5) { --d: 120ms; }
-    .temas > :nth-child(6) { --d: 150ms; } .temas > :nth-child(7) { --d: 180ms; } .temas > :nth-child(n+8) { --d: 210ms; }
+    .temas > :nth-child(6) { --d: 150ms; } .temas > :nth-child(7) { --d: 180ms; } .temas > :nth-child(8) { --d: 210ms; } .temas > :nth-child(n+9) { --d: 240ms; }
     .barra-nota i, .tramo i b { animation: crece .55s cubic-bezier(.2, .7, .3, 1) .16s backwards; transform-origin: 0 50%; }
     .graf .barra rect:not([fill=transparent]) { animation: levanta .5s cubic-bezier(.2, .7, .3, 1) .16s backwards; transform-box: fill-box; transform-origin: 50% 100%; } }
   @keyframes crece { from { transform: scaleX(0); } }

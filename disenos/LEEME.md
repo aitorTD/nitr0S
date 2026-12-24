@@ -12,7 +12,8 @@ solo se le había cambiado la forma de pintar.
   `_antes-y-despues.png` con el diseño anterior arriba y la propuesta debajo.
 - `8-inmersion/`: el tema nuevo, 29 pantallas y `_lamina.png` con las principales juntas. No tiene
   «antes», porque no existía.
-- `panel/`: los ocho temas en el panel web.
+- `9-mylo-xyloto/`: el noveno, hecho después y ya en `firmware/`: 18 pantallas y `_lamina.png`.
+- `panel/`: los temas en el panel web.
 
 ## Qué le pasaba al diseño anterior
 

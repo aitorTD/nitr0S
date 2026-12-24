@@ -2,6 +2,7 @@
 #include "portada.h"
 #include "cielo.h"
 #include "mar.h"
+#include "muro.h"
 #include "logo.h"
 
 #include <string.h>
@@ -126,6 +127,19 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
             logo_en(l, cx, 704, 2, N0_LOGO_DISCO, N0_PAPEL);
             en_medio(l, t->f_cuerpo, 738, dice, N0_PAPEL);
             break;
+        case N0_CAJA_BROCHA: {  // la pared entera, y el nombre en una pasada negra
+            n0_muro_entero(l, N0_TINTA);
+            const int16_t dw = (int16_t)(n0_texto_ancho(t->f_cuerpo, dice) + 56), vw = (int16_t)(n0_texto_ancho(fp, version) + 44);
+            const n0_rect_t P[3] = {{18, 312, (int16_t)(w - 36), 146}, {(int16_t)(cx - dw / 2), 472, dw, 40}, {(int16_t)(cx - vw / 2), (int16_t)(pie - 25), vw, 34}};
+            for (int k = 0; k < 3; k++) {
+                n0_muro_brochazo(l, (n0_rect_t){(int16_t)(P[k].x - 6), (int16_t)(P[k].y - 6), (int16_t)(P[k].w + 12), (int16_t)(P[k].h + 12)}, 11 + (uint32_t)k, false, N0_PAPEL);
+                n0_muro_brochazo(l, P[k], 11 + (uint32_t)k, false, N0_TINTA);
+            }
+            tinta = N0_PAPEL;
+            logo_en(l, cx, 423, 4, N0_LOGO_CUADRO, N0_PAPEL);
+            en_medio(l, t->f_cuerpo, 499, dice, N0_PAPEL);
+            break;
+        }
         case N0_CAJA_BISEL: {
             n0_rect_lleno(l, (n0_rect_t){0, 0, w, h}, N0_TINTA);
             tinta = N0_PAPEL;

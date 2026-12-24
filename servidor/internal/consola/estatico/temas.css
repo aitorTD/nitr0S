@@ -1,4 +1,4 @@
-/* Los ocho temas, llevados a la consola. No son ocho juegos de colores: cada uno
+/* Los nueve temas, llevados a la consola. No son ocho juegos de colores: cada uno
    tiene su propia composición. Dónde están las páginas, qué es una caja, un título, un botón y
    lo elegido, y qué se hace con el logotipo, que siempre es la misma letra de puntos.
 
@@ -9,7 +9,8 @@
      Cupertino     un fondo de pantalla, tarjetas de cristal y las páginas en el Dock
      Windows 95    iconos en el escritorio y barra de tareas
      Outer Wilds   las páginas son planetas, en órbita alrededor de una hoguera
-     Abisal     una columna de agua: el cielo arriba, y el buceador en la página que se mira
+     Abisal        una columna de agua: el cielo arriba, y el buceador en la página que se mira
+     Mylo Xyloto   un muro pintado, con las páginas en la lista de canciones; de noche, el estadio
 
    Los textos, el orden y lo que hace cada cosa no cambian nunca. En el teléfono las páginas
    están en el mismo sitio en todos: abajo, y detrás de «Más».
@@ -19,6 +20,8 @@
 @font-face { font-family: 'Jersey 15'; src: url(/letra/Jersey15.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Aoboshi One'; src: url(/letra/AoboshiOne.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Space Mono'; src: url(/letra/SpaceMono.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Brocha; src: url(/letra/Brocha.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Familjen Grotesk'; src: url(/letra/FamiljenGrotesk.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: 'Space Mono'; src: url(/letra/SpaceMonoBold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 
 /* --- Para los que sacan las páginas de la columna de la izquierda ------------------ */
@@ -31,7 +34,7 @@
 /* Los de columna ancha, en una ventana estrecha: cuatro cifras van de dos en dos, que de tres en
    tres dejan un hueco. */
 @media (min-width: 901px) and (max-width: 1060px) {
-  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion], [data-piel=mylo]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
 }
 
 /* === nitr0S: un cartel ============================================================= */
@@ -941,6 +944,166 @@
   }
 }
 
+/* === Mylo Xyloto: un muro pintado =================================================== */
+/* Inspirado en el disco de Coldplay: su pared pintada y las pulseras de sus conciertos. De día,
+   yeso blanco y brochazos a toda altura, con las páginas escritas en la lista de canciones que
+   se pega con cinta al escenario. De noche se apagan las luces: la pintura sigue encendida y
+   abajo está el estadio, con alguien muy pequeño delante. Cada página tiene su color. */
+:root[data-piel=mylo] {
+  /* <pintura>: la escribe herramientas/genmylo.py */
+  --brochazo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 70' preserveAspectRatio='none'%3E%3Cpath d='M10,0 583.5,0 583.5,1.5 588.5,1.5 588.5,4 591,4 591,6.5 594.5,6.5 594.5,14 588.5,14 588.5,16.5 585,16.5 585,19 576.5,19 576.5,21.5 578,21.5 578,26.5 570,26.5 570,31.5 575,31.5 575,34 576.5,34 576.5,36.5 588.5,36.5 588.5,39 592,39 592,41.5 594.5,41.5 594.5,61.5 592,61.5 592,70 9,70 9,67 10,67 10,59 13.5,59 13.5,56.5 12.5,56.5 12.5,46.5 10,46.5 10,44 6,44 6,34 9,34 9,29 13.5,29 13.5,26.5 15,26.5 15,21.5 13.5,21.5 13.5,16.5 10,16.5 10,14 8,14 8,11.5 6,11.5 6,6.5 9,6.5 9,4 10,4z'/%3E%3C/svg%3E");
+  --toque: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 44' preserveAspectRatio='none'%3E%3Cpath d='M5,0 189,0 189,1.3 192,1.3 192,3 193.7,3 193.7,14.7 195,14.7 195,16.3 196,16.3 196,21.3 197.3,21.3 197.3,24.7 196,24.7 196,26.3 197.3,26.3 197.3,36.3 196,36.3 196,39.7 193.7,39.7 193.7,41 190.7,41.3 190.7,44 6.3,44 6.3,43 5,43 5,41.3 4,41.3 4,38 3,38 3,9.7 4,9.7z'/%3E%3C/svg%3E");
+  --raya-ancha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 14' preserveAspectRatio='none'%3E%3Cpath d='M8.3,0 410.3,0 410.3,3 416.3,3 416.3,9.7 415,9.7 415,11.3 413,11.3 413,13 410,13 406.3,13 406.3,14 7,14 7,9.7 8.3,9.7 8.3,8 11,8 11,6.3 12.3,6.3 12.3,4.7 11,4.7 11,3 8.3,3z'/%3E%3C/svg%3E");
+  --tiza: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 620 3'%3E%3Cpath d='M0,0.3h13v1.1h-13zM13,0.2h8v1.2h-8zM22,0.7h31v1.0h-31zM56,0.7h17v1.4h-17zM74,0.8h12v1.4h-12zM87,0.3h31v1.1h-31zM120,0.6h8v1.3h-8zM130,0.4h13v1.1h-13zM147,0.2h33v1.1h-33zM180,0.6h33v1.1h-33zM216,0.5h15v1.0h-15zM232,0.2h32v0.9h-32zM265,0.7h22v1.3h-22zM287,0.3h38v1.1h-38zM325,0.5h26v1.0h-26zM353,0.4h30v1.2h-30zM383,0.2h8v1.0h-8zM395,0.4h25v1.1h-25zM420,0.2h15v1.1h-15zM435,0.9h35v1.3h-35zM470,0.4h6v1.5h-6zM478,0.8h33v1.3h-33zM511,0.3h15v1.2h-15zM526,0.6h13v1.0h-13zM542,0.2h5v1.0h-5zM548,0.6h38v1.2h-38zM586,0.3h19v0.9h-19zM605,0.6h15v1.5h-15z'/%3E%3C/svg%3E");
+  --muro: url(/estatico/mylo-muro.svg?v=c86f5afa);
+  --mural: url(/estatico/mylo-mural.svg?v=bfc4b444);
+  --noche: url(/estatico/mylo-noche.png?v=ebf0a373);
+  /* </pintura> */
+  --rosa: #d6006d; --naranja: #ff6b1a; --sol: #ffd21f; --cielo: #12b3e6; --violeta: #6a2bb0; --lima: #9bd21d; --negro: #0c0b10;
+  --papel: #eceff1; --base: #fff; --pozo: #e6ebee; --raya: #c3ccd2; --tinta: var(--negro); --tenue: #4f5660; --linea: #8b959d;
+  --tono: var(--rosa); --sobre: #fff;
+  --sombra: none; --borde: 0 solid transparent; --filo: 2px solid var(--negro); --sel: var(--negro); --sel-tinta: #fff;
+  --mono: 'Familjen Grotesk', system-ui, sans-serif; --letra: 'Familjen Grotesk', system-ui, sans-serif; --titulo: Brocha, 'Familjen Grotesk', sans-serif;
+}
+:root[data-piel=mylo][data-tema=oscuro] {
+  --violeta: #b58bff; --papel: #08070c; --base: #15121d; --pozo: #262134; --raya: #3a3449; --tinta: #f6f3fa; --tenue: #b1aac0; --linea: #6d6580;
+  --filo: 2px solid #8d85a2; --sel: #f6f3fa; --sel-tinta: var(--negro);
+}
+/* El color de la página, por el sitio que ocupa en la lista. */
+:root[data-piel=mylo] {
+  &:has(.lado nav a:nth-of-type(6n+2)[aria-current=page]) { --tono: var(--cielo); --sobre: var(--negro); }
+  &:has(.lado nav a:nth-of-type(6n+3)[aria-current=page]) { --tono: var(--naranja); --sobre: var(--negro); }
+  &:has(.lado nav a:nth-of-type(6n+4)[aria-current=page]) { --tono: var(--lima); --sobre: var(--negro); }
+  &:has(.lado nav a:nth-of-type(6n+5)[aria-current=page]) { --tono: var(--violeta); }
+  &:has(.lado nav a:nth-of-type(6n)[aria-current=page]) { --tono: var(--sol); --sobre: var(--negro); }
+  &[data-tema=oscuro]:has(.lado nav a:nth-of-type(6n+5)[aria-current=page]) { --sobre: var(--negro); }
+}
+[data-piel=mylo] {
+  body { font-variant-numeric: tabular-nums; caret-color: var(--tono); }
+  ::selection { background: var(--sol); color: var(--negro); }
+  /* Una pasada detrás de algo: el color lo pone cada uno en --pinta. */
+  .logo, .titulo h1, .presenta h1, button.fuerte, .lado nav a[aria-current=page], .dia .ahora .que, .cifras .llena b, .pestanas a[aria-current] { position: relative; isolation: isolate; }
+  :is(.logo, .titulo h1, button.fuerte, .lado nav a[aria-current=page], .dia .ahora .que, .cifras .llena b, .pestanas a[aria-current])::before { content: ''; position: absolute; z-index: -1; pointer-events: none;
+    background: var(--pinta, var(--tono)); -webkit-mask: var(--pasada, var(--toque)) 0 0 / 100% 100% no-repeat; mask: var(--pasada, var(--toque)) 0 0 / 100% 100% no-repeat; }
+  /* El logotipo, en blanco sobre una pasada negra, como los títulos del aparato. */
+  .logo { --pinta: var(--negro); --pasada: var(--brochazo); color: #fff; }
+  .logo::before { inset: -.2em -.62em -.22em -.5em; }
+  .logo b { background: #fff; color: var(--negro); }
+  .arriba { background: var(--papel); border: 0; height: calc(64px + env(safe-area-inset-top)); overflow: hidden; }
+  .arriba .logo { font-size: 38px; margin-left: 4px; }
+  .arriba .sinc { background: none; }
+  .n, .lado .n, .abajo .n, .lado a[aria-current=page] .n { background: var(--sol); color: var(--negro); border-radius: 3px; }
+  .titulo h1 { display: inline-block; --pasada: var(--brochazo); padding: .2em 1.5em .22em .42em; margin-left: -.2em; color: var(--sobre); font-weight: 400; font-size: clamp(32px, 3.1vw, 44px); line-height: 1.02; letter-spacing: .012em; }
+  .titulo h1::before { inset: 0; }
+  .titulo h1 span { color: inherit; font-weight: 400; }
+  .clima b, .cifras b, .presenta h1, .horas-cielo b, .nota-de { font-weight: 400; letter-spacing: .015em; }
+  .ico { stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+
+  .cifras { background: none; box-shadow: none; gap: 0 26px; }
+  .cifras > * { padding: 0; background: none; } .cifras > a:hover { background: none; } .cifras > a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .cifras .llena, .cifras a.llena:hover { background: none; color: inherit; text-decoration: none; } .cifras .llena span { color: var(--tenue); }
+  .cifras .llena b { --pinta: var(--sol); width: fit-content; color: var(--negro); } .cifras .llena b::before { inset: -5px -13px -4px -9px; }
+
+  /* Las hojas, y bajo cada nombre una pasada de un color. */
+  .marco { border-radius: 3px; --tinte: var(--tono); }
+  .dos > :nth-child(1) { --tinte: var(--sol); } .dos > :nth-child(2) { --tinte: var(--cielo); } .dos > :nth-child(3) { --tinte: var(--naranja); }
+  .marco > header, details.marco > summary { position: relative; border: 0 !important; }
+  .marco > header::before, details.marco > summary::before { content: ''; position: absolute; left: 12px; bottom: 0; width: 104px; height: 8px; background: var(--tinte); -webkit-mask: var(--raya-ancha) 0 0 / 100% 100% no-repeat; mask: var(--raya-ancha) 0 0 / 100% 100% no-repeat; }
+  .marco > header h2, .marco > header h1, details.marco > summary h2 { font-weight: 400; letter-spacing: .02em; }
+  .anadir, .paginas, .marco > .toques, .ir { border: 0; }
+  .ir { color: var(--tenue); } .ir:hover { background: none; color: var(--tinta); text-decoration: underline; }
+  ul.filas > li, .tienda li { position: relative; border: 0; }
+  :is(ul.filas > li, .tienda li):not(:last-child)::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: var(--linea); -webkit-mask: var(--tiza) 0 0 / 620px 3px repeat-x; mask: var(--tiza) 0 0 / 620px 3px repeat-x; pointer-events: none; }
+  ul.filas > li.grupo { padding: 14px 14px 4px; font-weight: 400; font-size: 15px; letter-spacing: .02em; } ul.filas > li.grupo::after { display: none; }
+  .tramo i { height: 8px; border-radius: 4px; } .tramo i b { background: var(--tono); border-radius: 4px; }
+  ul.filas > li.mira { box-shadow: none; } ul.filas > li.mira .nombre { text-decoration: underline; text-decoration-color: var(--tono); text-decoration-thickness: 4px; text-underline-offset: 4px; }
+
+  input, select, textarea { border-radius: 3px; }
+  button, .boton { border-radius: 3px; }
+  button.fuerte { border-color: transparent; background: none; color: var(--sobre); } button.fuerte:hover { opacity: 1; background: none; }
+  button.fuerte::before { inset: -4px -6px; transition: scale .2s cubic-bezier(.2, .8, .3, 1); } button.fuerte:hover::before { scale: 1.05 1.08; }
+
+  /* La casilla es una pulsera: cada una de un color, y al marcarla salta el confeti. */
+  ul.filas > li, .dia > li { --pulsera: var(--rosa); }
+  :is(ul.filas, .dia) > li:nth-child(5n+2) { --pulsera: var(--cielo); } :is(ul.filas, .dia) > li:nth-child(5n+3) { --pulsera: var(--sol); }
+  :is(ul.filas, .dia) > li:nth-child(5n+4) { --pulsera: var(--lima); } :is(ul.filas, .dia) > li:nth-child(5n) { --pulsera: var(--naranja); }
+  button.casilla { position: relative; background: none; }
+  button.casilla i { border: 4px solid var(--pulsera); border-radius: 50%; background: none; box-shadow: 0 0 0 1px var(--negro), inset 0 0 0 1px var(--negro); line-height: 13px; }
+  button.casilla:hover i { background: var(--pulsera); }
+  .hecho button.casilla i { background: var(--negro); color: #fff; }
+  &[data-tema=oscuro] button.casilla i { box-shadow: 0 0 9px -1px var(--pulsera); }
+  &[data-tema=oscuro] .hecho button.casilla i { box-shadow: none; opacity: .75; }
+
+  .dia .hilo::before { width: 3px; left: 10px; background: var(--raya); }
+  .dia .hilo::after { border-radius: 50%; } .dia .evento .hilo::after { background: var(--pulsera); }
+  .dia .ahora .que { background: none; color: var(--sobre); } .dia .ahora .que::before { inset: 0 -4px; }
+  .pestanas a { border: 0; color: var(--tenue); } .pestanas a:hover { color: var(--tinta); }
+  .pestanas a[aria-current] { background: none; color: var(--sobre); } .pestanas a[aria-current]::before { inset: 4px 6px; }
+  .dias a[aria-current] { border-radius: 3px; }
+  .horas .col a, .horas .col a.semanal { border-radius: 2px; }
+  .cada, .opcion label span, .token, .graf output { border-radius: 3px; }
+  .barra-nota { border: 0; background: var(--raya); } .barra-nota i { background: var(--tono); }
+  .aviso { border: 0; outline: 0; border-radius: 3px; } .aviso button { border-color: currentColor; }
+  .problemas { border: 2px solid var(--tinta); border-radius: 3px; }
+  .temas button { border: 0; } .temas button:hover { background: var(--pozo); }
+  .temas [aria-pressed=true] { outline: 3px solid var(--tono); outline-offset: -3px; }
+  .temas img, .pantalla { border: 0; box-shadow: 0 0 0 1px var(--raya); }
+  .app-ico { border: 0; border-radius: 3px; background: var(--pozo); }
+  .abajo { background: var(--base); border-top: 0; box-shadow: 0 -1px 0 var(--raya); } .abajo a { color: var(--tenue); }
+  .abajo a[aria-current] { background: none; color: var(--tinta); position: relative; isolation: isolate; }
+  .abajo a[aria-current]::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 5px; width: 54px; height: 30px; margin-left: -27px; background: var(--tono); -webkit-mask: var(--toque) 0 0 / 100% 100% no-repeat; mask: var(--toque) 0 0 / 100% 100% no-repeat; }
+  .abajo a[aria-current] .ico { color: var(--sobre); }
+
+  /* De noche, el público: miles de pulseras y, delante, alguien. */
+  &[data-tema=oscuro] body::before { content: ''; position: fixed; z-index: -1; left: var(--lado); right: 0; bottom: 0; height: 190px; pointer-events: none;
+    background: var(--noche) 50% 100% / 900px auto repeat-x; -webkit-mask: linear-gradient(#0000, #000 55%); mask: linear-gradient(#0000, #000 55%); }
+
+  /* La entrada: el muro entero, o el estadio. */
+  .entrar main { position: relative; }
+  .portada { margin-bottom: clamp(44px, 8vh, 72px); } .portada .logo { display: inline-block; font-size: clamp(76px, 21vw, 150px); }
+  .entrar main > .nota { width: fit-content; padding: 2px 10px; background: var(--base); border-radius: 3px; }
+  &[data-tema=oscuro] body:not(.entrar) main > .nota { width: fit-content; padding: 1px 8px; margin-left: -8px; background: var(--papel); }
+  &[data-tema=claro] body.entrar::before { content: ''; position: fixed; z-index: -1; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; background: var(--mural) 50% 50% / cover no-repeat; }
+  &[data-tema=oscuro] .portada .logo::before { display: none; }
+  &[data-tema=oscuro] body.entrar::before { left: 0; height: 100vh; background-size: max(100vw, 178vh) auto; -webkit-mask: none; mask: none; }
+}
+@media (max-width: 900px) {
+  :root[data-piel=mylo] { --lado: 0px; }
+  [data-piel=mylo] {
+    .lado nav a { font-family: var(--titulo); font-weight: 400; } .lado nav a[aria-current=page] { background: none; color: var(--sobre); } .lado nav a[aria-current=page]::before { inset: 3px 0; }
+    main { padding-top: 14px; } .cifras .llena b { margin-bottom: 9px; }
+    &[data-tema=oscuro] body:not(.entrar)::before { bottom: 56px; height: 120px; background-size: 620px auto; }
+  }
+}
+@media (min-width: 901px) {
+  :root[data-piel=mylo] { --lado: 276px; --paso: clamp(20px, calc((100dvh - 300px) / 17), 27px); }
+  [data-piel=mylo] {
+    .lado { z-index: 4; padding: 30px 0 16px 22px; background: var(--muro) 0 0 / 100% 100% no-repeat; }
+    .lado .logo { align-self: flex-start; margin: 0 0 26px 6px; padding: 0; font-size: 58px; }
+    .lado .busca { width: 208px; margin: 0 0 20px; color: var(--tinta); }
+    /* La lista de canciones, con sus dos trozos de cinta. */
+    .lado nav { position: relative; flex: none; width: 208px; padding: 17px 10px 13px; background: var(--base); rotate: -.7deg; }
+    .lado nav::before, .lado nav::after { content: ''; position: absolute; z-index: 1; top: -9px; width: 54px; height: 18px; background: #1d1b22; clip-path: polygon(0 0, 4% 22%, 0 45%, 5% 68%, 1% 100%, 97% 100%, 100% 74%, 96% 52%, 100% 28%, 97% 0); }
+    .lado nav::before { left: -14px; rotate: -24deg; } .lado nav::after { right: -14px; rotate: 21deg; }
+    &[data-tema=oscuro] .lado nav::before, &[data-tema=oscuro] .lado nav::after { background: #3a3547; }
+    .lado nav p { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .lado nav p + a { margin-top: 9px; }
+    .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { height: var(--paso); padding: 0 8px; gap: 0; background: none; font: 400 15.5px/1 var(--titulo); letter-spacing: .03em; }
+    .lado nav a .ico { display: none; }
+    .lado nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+    .lado nav a[aria-current=page] { color: var(--sobre); text-decoration: none; } .lado nav a[aria-current=page]::before { inset: -2px -16px -2px -4px; }
+    .lado .n { font: 700 11px/17px var(--letra); min-width: 18px; }
+    .mandos { width: 208px; margin-top: auto; padding-top: 14px; }
+    .lado .version { width: fit-content; margin: 8px 0 0; padding: 1px 8px; background: var(--base); border-radius: 3px; }
+    .lado :focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 4px #000; }
+    main { padding: 26px 38px 40px 26px; }
+    .titulo { margin-bottom: 20px; } .titulo p { margin-top: 9px; }
+    .cifras { margin-bottom: 22px; } .cifras b { font-size: 25px; margin-bottom: 2px; }
+    .dos, .pila, .semana { gap: 18px; }
+    main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos { margin-top: 18px; }
+  }
+}
+
 /* --- Que quepa de una vez: lo que cada tema aprieta por su cuenta ------------------
    Lo común está en consola.css, con el porqué. */
 @media (min-width: 901px) and (pointer: fine) {
@@ -1085,6 +1248,24 @@
     .marco, .problemas, .temas button, .presenta { border-radius: 13px; }
     .presenta h1 { font-size: 24px; }
   }
+  [data-piel=mylo] {
+    --resto: 300px;
+    .titulo h1 { font-size: clamp(30px, 2.7vw, 40px); } .titulo p { font-size: 13.5px; }
+    .clima b { font-size: 34px; } .clima .ico { width: 36px; height: 36px; }
+    .marco > header, details.marco > summary { padding: 10px 14px 9px; } .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 17px; }
+    .nombre { font-size: 15px; }
+    button.casilla i { width: 21px; height: 21px; line-height: 13px; font-size: 13px; }
+    button:not(.casilla), .boton { padding-left: 14px; padding-right: 14px; }
+    .lado .busca input, .mandos button { min-height: 31px; }
+    .temas button { padding: 9px; }
+    .semana-cielo .fila > summary { min-height: 33px; padding-top: 3px; padding-bottom: 3px; }
+  }
+}
+/* Con nueve temas, dos filas de capturas: los que gastan alto arriba o abajo las llevan más bajas. */
+@media (min-width: 1200px) {
+  [data-piel=papel] .temas img { width: min(150px, 15.1vh); }
+  [data-piel=clasico] .temas img { width: min(150px, 15.9vh); }
+  [data-piel=cupertino] .temas img { width: min(150px, 14.6vh); }
 }
 /* Las tres columnas de la portada del diario, con sus dos filetes. */
 @media (min-width: 1200px) {
@@ -1108,8 +1289,9 @@
 }
 
 /* === El movimiento de cada uno ==================================================== */
-/* Lo que comparten está al final de consola.css. Solo dos temas tienen algo que no para, y
-   muy despacio: el fuego de Outer Wilds, y el agua, la ballena y el cielo de Abisal. */
+/* Lo que comparten está al final de consola.css. Solo tres temas tienen algo que no para, y
+   muy despacio: el fuego de Outer Wilds, el agua, la ballena y el cielo de Abisal, y las
+   pulseras de Mylo Xyloto. */
 @media (prefers-reduced-motion: no-preference) {
   /* nitr0S: los rótulos se imprimen de izquierda a derecha y la barra negra corre por la columna. */
   [data-piel=nitro] { --entra: entra-nitro; --dura: .24s;
@@ -1172,6 +1354,20 @@
   @keyframes llueve { to { transform: translateY(72px); } }
   @keyframes burbujas { 0% { transform: translateY(12px); opacity: 0; } 22% { opacity: .65; } 60%, 100% { transform: translateY(-13px); opacity: 0; } }
   @keyframes burbuja { from { transform: translateY(6px) scale(.5); } 60% { transform: translateY(-3px) scale(1.08); } }
+
+  /* Mylo Xyloto: todo se pinta de izquierda a derecha, y marcar algo suelta papelitos. */
+  [data-piel=mylo] { --entra: aparece; --dura: .3s; --ritmo: ease-out;
+    main.entra .titulo h1::before { animation: destapa .5s cubic-bezier(.3, .7, .1, 1) backwards; }
+    main.entra .marco > header::before, main.entra details.marco > summary::before { animation: destapa .45s cubic-bezier(.3, .7, .1, 1) calc(var(--d, 0s) + .12s) backwards; }
+    .portada .logo::before { animation: destapa .8s cubic-bezier(.3, .7, .1, 1) backwards; }
+    button.casilla:disabled i { background: var(--pulsera); animation: aprieta .45s cubic-bezier(.2, 1.4, .4, 1); }
+    button.casilla:disabled::after { content: ''; position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px; pointer-events: none; animation: confeti .6s cubic-bezier(.1, .7, .3, 1) forwards; background:
+      conic-gradient(var(--rosa) 0 0) 50% 2% / 5px 8px, conic-gradient(var(--sol) 0 0) 88% 16% / 7px 5px, conic-gradient(var(--cielo) 0 0) 98% 58% / 5px 7px, conic-gradient(var(--lima) 0 0) 74% 96% / 7px 5px,
+      conic-gradient(var(--naranja) 0 0) 28% 92% / 5px 8px, conic-gradient(var(--violeta) 0 0) 2% 64% / 7px 5px, conic-gradient(var(--cielo) 0 0) 10% 18% / 5px 7px; background-repeat: no-repeat; }
+    &[data-tema=oscuro] body::before { animation: pulseras 6s ease-in-out infinite alternate; } }
+  @keyframes aprieta { from { scale: .6; } }
+  @keyframes confeti { from { transform: scale(.15) rotate(-30deg); } 45% { opacity: 1; } to { transform: scale(1) rotate(12deg); opacity: 0; } }
+  @keyframes pulseras { from { opacity: .72; } to { opacity: 1; } }
 }
 @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
   [data-piel=nitro] .lado nav a.viaja::before { animation: viaja .26s cubic-bezier(.3, .8, .2, 1); }
@@ -1185,4 +1381,5 @@
     .lado nav a[aria-current=page]::after { animation: burbujas 5s ease-out 1s infinite backwards; }
     .lado nav a.viaja::before { animation: viaja .9s cubic-bezier(.4, 0, .15, 1); }
   }
+  [data-piel=mylo] .lado nav a.viaja::before { animation: destapa .38s cubic-bezier(.3, .7, .1, 1); }
 }

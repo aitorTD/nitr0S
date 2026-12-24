@@ -6891,7 +6891,7 @@ static void test_los_paneles_llenan_el_sitio(void) {
                     // Dónde acaba la última caja. Los temas que no las dibujan se miden con una
                     // prestada: el reparto del sitio es el suyo, que depende de sus letras.
                     n0_maqueta_t con_caja = *n0_tema(tema);
-                    if (con_caja.cajas == N0_CAJA_REDONDA || con_caja.cajas == N0_CAJA_MAR) con_caja.cajas = N0_CAJA_GRUPO;
+                    if (con_caja.cajas == N0_CAJA_REDONDA || con_caja.cajas == N0_CAJA_MAR || con_caja.cajas == N0_CAJA_BROCHA) con_caja.cajas = N0_CAJA_GRUPO;
                     n0_lienzo_init(&lz, a, N0_PANEL_ANCHO, N0_PANEL_ALTO);
                     // `v` se quedó con la última fila cambiada, que aquí da igual.
                     n0_render_hoja(&lz, &v, &con_caja);

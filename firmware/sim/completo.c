@@ -5,7 +5,7 @@
 // Las piezas estaban todas, pero «el simulador ejecuta las tres apps de v1 de
 // extremo a extremo CONTRA EL SERVIDOR REAL», que es lo que pide la Puerta 1,
 // exige que sea el mismo recorrido. Esto es esa costura.
-#define _POSIX_C_SOURCE 199309L
+#define _POSIX_C_SOURCE 200112L
 
 #include <stdio.h>
 #include <stdlib.h>

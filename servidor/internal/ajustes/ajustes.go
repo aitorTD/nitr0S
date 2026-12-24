@@ -58,7 +58,7 @@ var Capturas embed.FS
 // nuevos son los temas que el panel ya sabe vestir y el firmware todavía no. Van detrás de los
 // suyos, con el número que tendrán. Si se elige uno, el aparato no conoce ese número y sigue con
 // el que lleva. El día que catalogo.json lo traiga, de aquí no hay que quitar nada.
-var nuevos = []string{"Abisal"}
+var nuevos = []string{"Abisal", "Mylo Xyloto"}
 
 // Temas, por su número, y Apps, en el orden del firmware. EnElAparato son cuántos de esos temas
 // tiene ya el firmware.

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -46,10 +47,10 @@ func TestElTemaSeCambiaYSeVeEnTodasPartes(t *testing.T) {
 	defer r.Body.Close()
 	b := make([]byte, 400)
 	n, _ := r.Body.Read(b)
-	if !strings.Contains(string(b[:n]), `data-piel="inmersion"`) {
+	if !strings.Contains(string(b[:n]), `data-piel="mylo"`) { // el último de la lista
 		t.Errorf("la entrada: %s", b[:n])
 	}
-	for _, malo := range []string{"8", "-1", "", "x"} {
+	for _, malo := range []string{strconv.Itoa(len(ajustes.Temas)), "-1", "", "x"} {
 		if _, html := f.post("/temas", url.Values{"tema": {malo}}); !strings.Contains(html, "Ese tema no existe") {
 			t.Errorf("tema %q: no lo rechaza", malo)
 		}

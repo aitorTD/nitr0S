@@ -69,6 +69,8 @@ idf_component_register(
          "${NUCLEO}/logo.c"
          "${NUCLEO}/fuente_mar.c"
          "${NUCLEO}/mar.c"
+         "${NUCLEO}/fuente_mylo.c"
+         "${NUCLEO}/muro.c"
          "${NUCLEO}/fuente_fuerte.c"
          "${NUCLEO}/fuente_lectura.c"
          "${NUCLEO}/lectura.c"

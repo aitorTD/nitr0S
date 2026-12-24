@@ -1,4 +1,4 @@
-// maquetas — los ocho temas, cada uno en su tabla.
+// maquetas — los nueve temas, cada uno en su tabla.
 //
 // Todos respetan lo que no es negociable (brief §12.1): 1 bit, sin grises, se pagina y no se
 // hace scroll, y el acuse de una pulsación cabe en la región más pequeña posible. Las medidas
@@ -257,7 +257,37 @@ static const n0_maqueta_t inmersion = {
     .f_resumen = &n0_fuente_mar_texto,
 };
 
+// Inspirado en Mylo Xyloto, el disco de Coldplay: una pared blanca pintada a brochazos, con
+// plantillas, espray y chorretones. Todo es dibujo propio.
+extern const n0_fuente_t n0_fuente_mylo, n0_fuente_mylo_texto, n0_fuente_mylo_dato, n0_fuente_mylo_titulo, n0_fuente_mylo_reloj,
+    n0_fuente_mylo_contador, n0_fuente_mylo_titular, n0_fuente_mylo_leida;
+static const n0_maqueta_t mylo = {
+    .nombre = "Mylo Xyloto",
+    .margen_x = 14,
+    .margen_y = 0,
+    .alto_cabecera = 60,
+    .alto_fila = 64,
+    .alto_barra = 64,
+    .alto_rotulo = 34,
+    .sangria_marca = 44,
+    .fondo = N0_FONDO_MURO,
+    .cajas = N0_CAJA_BROCHA,
+    .cabeza = N0_CABEZA_BROCHA,
+    .etiqueta = N0_ETIQUETA_FRASE,
+    .minusculas = true,
+    .f_titulo = &n0_fuente_mylo_titulo,
+    .f_fuerte = &n0_fuente_mylo,
+    .f_cuerpo = &n0_fuente_mylo_texto,
+    .f_barra = &n0_fuente_mylo_dato,
+    .f_valor = &n0_fuente_mylo_dato,
+    .f_reloj = &n0_fuente_mylo_reloj,
+    .f_contador = &n0_fuente_mylo_contador,
+    .f_titular = &n0_fuente_mylo_titular,
+    .f_leida = &n0_fuente_mylo_leida,
+    .f_resumen = &n0_fuente_mylo_texto,
+};
+
 const n0_maqueta_t *const n0_temas[N0_TEMAS] = {&n0_maqueta_densa, &limpio, &papel, &clasico,
-                                                &cupertino, &ventanas, &outer_wilds, &inmersion};
+                                                &cupertino, &ventanas, &outer_wilds, &inmersion, &mylo};
 
 const n0_maqueta_t *n0_tema(int i) { return n0_temas[i >= 0 && i < N0_TEMAS ? i : 0]; }

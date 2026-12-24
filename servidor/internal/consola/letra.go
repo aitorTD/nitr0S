@@ -30,9 +30,9 @@ func letra(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(datos)
 }
 
-// Las hojas de estilo y el guion. También van sin sesión: son iguales para todos.
+// Las hojas de estilo, sus dibujos y el guion. También van sin sesión: son iguales para todos.
 //
-//go:embed estatico/*.css estatico/*.js
+//go:embed estatico/*.css estatico/*.js estatico/*.svg estatico/*.png
 var estaticos embed.FS
 
 // versionEstatica va en su dirección, y así el navegador los guarda para siempre y pide los
@@ -57,8 +57,13 @@ func estatico(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tipo := "text/css; charset=utf-8"
-	if path.Ext(n) == ".js" {
+	switch path.Ext(n) {
+	case ".js":
 		tipo = "text/javascript; charset=utf-8"
+	case ".svg":
+		tipo = "image/svg+xml"
+	case ".png":
+		tipo = "image/png"
 	}
 	w.Header().Set("Content-Type", tipo)
 	w.Header().Set("X-Content-Type-Options", "nosniff")

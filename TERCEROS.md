@@ -25,8 +25,12 @@ un CDN.
 | `Jersey15.woff2` | Jersey 15 | SIL Open Font License 1.1 |
 | `AoboshiOne.woff2` | Aoboshi One | SIL Open Font License 1.1 |
 | `SpaceMono.woff2`, `SpaceMonoBold.woff2` | Space Mono | SIL Open Font License 1.1 |
+| `FamiljenGrotesk.woff2` | Familjen Grotesk | SIL Open Font License 1.1 |
 
-Las seis últimas son las de los temas: recortes al alfabeto latino de las de
+`Brocha.woff2`, la de los títulos de Mylo Xyloto, no es de nadie más: la dibuja
+`herramientas/brocha.py` y es MIT.
+
+Las siete últimas son las de los temas: recortes al alfabeto latino de las de
 <https://github.com/google/fonts>. Windows 95 no trae ninguna: usa la Arial de quien mira.
 
 La OFL permite empotrarlas y redistribuirlas. Su obligación viva es la
@@ -76,6 +80,13 @@ Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 `firmware/nucleo/fuente_propuesta.c`, el logotipo y las letras del rediseño de los temas, sale
 de **Geist Pixel**, **Literata**, **Inter** y **Jersey 15**; y `fuente_mar.c`, las de Abisal,
 de **Geist** (<https://github.com/vercel/geist-font>). También OFL 1.1.
+
+`firmware/nucleo/fuente_mylo.c`, las letras de Mylo Xyloto, la genera `herramientas/genmylo.py`:
+el texto, a partir de **Familjen Grotesk** (<https://github.com/Familjen/Familjen-Grotesk>),
+OFL 1.1; los títulos y los números grandes, de la brocha propia.
+
+El tema Mylo Xyloto está inspirado en el disco de Coldplay. No lleva su portada, su logotipo, sus
+letras ni ninguna de sus imágenes: todo lo pintado lo dibuja `herramientas/genmylo.py`.
 
 Los temas Cupertino, Windows 95 y Outer Wilds imitan un estilo. No llevan gráficos,
 logotipos ni letras de Apple, Microsoft o Mobius Digital; las marcas son de sus dueños.
