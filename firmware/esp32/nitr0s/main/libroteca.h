@@ -8,11 +8,9 @@
 
 #include "../../../nucleo/app.h"
 
-// Tope de libros que se listan. No es el tope de la tarjeta: es el de la
-// estantería, y pasarse de aquí significa que los de más no se ven. Dieciséis
-// son cuatro páginas de estantería, que ya es más de lo que nadie recorre con
-// cuatro botones.
-#define LIBROTECA_MAX 16
+// Tope de libros que se listan: el de la estantería, no el de la tarjeta. Los de más no se
+// ven. Caben los que se pueden subir al panel y unos pocos de los que ya hubiera.
+#define LIBROTECA_MAX 32
 
 n0_err_t libroteca_n(n0_ctx_t *c, int *n);
 n0_err_t libroteca_info(n0_ctx_t *c, int i, n0_libro_t *out);
@@ -27,6 +25,13 @@ n0_err_t libroteca_letra(n0_ctx_t *c, int *letra, bool poner);
 // Lleva a la tarjeta lo que haya cambiado: por dónde vas y el tamaño de letra.
 // Cuando no hay nada, no cuesta nada. Se llama después de pintar y antes de dormir.
 void libroteca_guardar(void);
+
+// Los libros que manda la Pi (librospi.c). Poner uno lo mueve desde `de` a la estantería con
+// ese nombre; quitarlo se lleva también su conversión, su portada y por dónde ibas. Al acabar
+// se llama a libroteca_releer(), que vuelve a mirar qué hay.
+bool libroteca_poner(const char *de, const char *nombre, const char *titulo, const char *autor);
+bool libroteca_quitar(const char *nombre);
+void libroteca_releer(void);
 
 // Explora la tarjeta y trae a memoria las portadas ya hechas. Tarda; una vez, al
 // arrancar.

@@ -51,7 +51,7 @@
     a.style.setProperty('--dy', y + 'px');
     a.classList.add('viaja');
   }
-  // En Inmersión llueve cuando llueve fuera, y de noche las nubes tapan las estrellas.
+  // En Abisal llueve cuando llueve fuera, y de noche las nubes tapan las estrellas.
   function cielo() {
     if (d.documentElement.dataset.piel !== 'inmersion') return;
     fetch('/tiempo', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); })
@@ -143,9 +143,34 @@
     ir(u.href);
   });
 
+  // Un fichero tarda: no pasa por la cola, y el botón dice por dónde va.
+  function subir(f, b) {
+    if (f.dataset.enviado) return;
+    f.dataset.enviado = 1;
+    var x = new XMLHttpRequest(), dice = b && b.textContent, casa = location.pathname;
+    var fin = function (mal) {
+      ocupado--;
+      delete f.dataset.enviado;
+      if (b) { b.disabled = false; b.textContent = dice; }
+      if (mal) decir(mal);
+    };
+    ocupado++;
+    if (b) b.disabled = true;
+    x.upload.onprogress = function (e) { if (b && e.lengthComputable) b.textContent = e.loaded < e.total ? 'Subiendo, ' + Math.floor(e.loaded / e.total * 100) + ' %' : 'Guardando…'; };
+    x.onload = function () {
+      var html = /^text\/html/.test(x.getResponseHeader('Content-Type') || '');
+      fin(html ? '' : x.responseText.trim() || 'No se ha podido subir.');
+      if (html && location.pathname === casa) pintar(x.responseText, x.responseURL, { envio: true });
+    };
+    x.onerror = function () { fin('Se ha cortado la conexión con la Pi: no se ha subido.'); };
+    x.open('POST', f.getAttribute('action'));
+    x.send(new FormData(f));
+  }
+
   d.addEventListener('submit', function (e) {
     var f = e.target, b = e.submitter;
     if (e.defaultPrevented) return;
+    if (f.enctype === 'multipart/form-data') { e.preventDefault(); subir(f, b); return; }
     var datos = new URLSearchParams();
     new FormData(f).forEach(function (v, k) { if (typeof v === 'string') datos.append(k, v); });
     if (b && b.name) datos.append(b.name, b.value);

@@ -1,4 +1,4 @@
-// App Tareas: los recordatorios, en el aparato.
+// App Recordatorios, en el aparato. Por dentro sigue siendo «tareas», que es como se llamaba.
 //
 // La primera «app prevista» que pasa a ser real, y la que cierra un círculo
 // que llevaba abierto: los recordatorios se escriben desde la consola y desde
@@ -396,14 +396,14 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     return N0_OK;
 }
 
-// «■ TAREAS                [PENDIENTES: 6/7]». Lo que está en su margen de
+// «■ POR HACER             [PENDIENTES: 6/7]». Lo que está en su margen de
 // cinco segundos ya cuenta como hecho: el número dice lo que hay guardado.
 static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
     if (e->comp.mirando_hechos)
         snprintf(e->contador, sizeof(e->contador), "HECHOS: %d/%d", e->total - e->quedan, e->total);
     else
         snprintf(e->contador, sizeof(e->contador), "PENDIENTES: %d/%d", e->quedan, e->total);
-    n0_lista_rotulo(v, l, "Tareas");
+    n0_lista_rotulo(v, l, "Por hacer");
     n0_lista_contador(v, l, e->contador);
 }
 
@@ -557,7 +557,7 @@ const n0_app_t n0_app_tareas = {
     .ficha = &FICHA,
     .api_required = 1,
     .id = "tareas",
-    .nombre = "Tareas",
+    .nombre = "Recordatorios",
     .capacidades = N0_CAP_STORE,
     .al_arrancar = arrancar,
     .al_evento = evento,

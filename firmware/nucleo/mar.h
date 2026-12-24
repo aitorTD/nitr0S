@@ -1,4 +1,4 @@
-// mar — el paisaje del tema Inmersión. Arriba, el cielo: estrellas, o lluvia si llueve de
+// mar — el paisaje del tema Abisal. Arriba, el cielo: estrellas, o lluvia si llueve de
 // verdad. Debajo de la línea del agua, casi nada: un animal grande y un buceador pequeño.
 #ifndef NITR0S_MAR_H
 #define NITR0S_MAR_H

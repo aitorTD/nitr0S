@@ -24,7 +24,7 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c sim/catalogo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo catalogo botones sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub
+.PHONY: todo catalogo botones sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub librospi
 todo: sim pruebas botones arbitro transponer bm8563 tapa epub cruzado catalogo
 
 sim: $(NUCLEO) $(APPS) $(SIM)
@@ -68,6 +68,14 @@ epub: esp32/nitr0s/main/epub.c esp32/nitr0s/main/tapa.c pruebas/test_epub.c
 		esp32/nitr0s/main/epub.c esp32/nitr0s/main/tapa.c pruebas/test_epub.c -lm
 	./nitr0epub
 
+# Los libros del panel, a la tarjeta: aquí es una carpeta.
+LIBROSPI := $(addprefix esp32/nitr0s/main/,librospi.c libroteca.c epub.c tapa.c) pruebas/test_librospi.c
+librospi: $(NUCLEO) $(LIBROSPI)
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -g -Iesp32/cabeceras-de-mentira -DTARJETA_RAIZ='"tarjeta-de-prueba"' \
+		-o nitr0librospi $(NUCLEO) $(LIBROSPI) -lm
+	./nitr0librospi
+	rm -rf tarjeta-de-prueba
+
 # Fusiona el mismo registro que el servidor y compara el estado. El material lo
 # genera el servidor con:
 #   NITR0S_FIXTURE=$(PWD)/pruebas/datos go test ../servidor/internal/merge/ -run Fixture
@@ -93,4 +101,4 @@ e2e: sim
 	./pruebas/e2e.sh
 
 limpiar:
-	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0tapa nitr0epub nitr0botones nitr0mirar *.pbm
+	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0tapa nitr0epub nitr0librospi nitr0botones nitr0mirar *.pbm

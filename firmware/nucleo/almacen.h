@@ -111,6 +111,26 @@ typedef struct {
 // Falso si no hay ninguna o el anuncio no está entero.
 bool n0_almacen_firmware(n0_firmware_t *out);
 
+// --- Los libros que hay subidos al panel ---------------------------------------
+//
+// La lista de los que tiene que haber en la tarjeta (servidor/internal/libros). Los bytes se
+// bajan aparte, por su hash.
+#define N0_LIBROS_PI_MAX 24
+typedef struct {
+    char hash[65];
+    uint8_t corto[8];  // el principio del hash, que es como se le dice a la Pi cuáles hay
+    char titulo[N0_LIBRO_TITULO];
+    char autor[N0_LIBRO_AUTOR];
+    uint32_t tamano;
+    bool epub;  // si no, texto
+} n0_libro_pi_t;
+// ¿Ha llegado la lista? Vacía también es una lista: es que se han quitado todos.
+bool n0_almacen_libros_pi_hay(void);
+// El número `i`. Falso cuando no hay más.
+bool n0_almacen_libro_pi(int i, n0_libro_pi_t *out);
+// Los `n` que hay en la tarjeta, ocho bytes cada uno. Verdadero si es algo nuevo que decir.
+bool n0_almacen_libros_pi_tengo(const uint8_t *cortos, int n);
+
 // --- Los ajustes que se comparten con el panel ---------------------------------
 //
 // El tema y qué apps están puestas se cambian en el aparato o en la consola. Cada uno es una

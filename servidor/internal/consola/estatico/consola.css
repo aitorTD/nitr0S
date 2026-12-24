@@ -10,7 +10,7 @@
 @font-face { font-family: 'JetBrains Mono'; src: url(/letra/JetBrainsMono.woff2) format('woff2');
              font-weight: 400 700; font-display: swap; }
 
-/* Los colores de partida, los de Nitro. Claro y oscuro, UNA definición: lo que cambia es de
+/* Los colores de partida, los de nitr0S. Claro y oscuro, UNA definición: lo que cambia es de
    qué lado está la tinta. */
 :root[data-tema=claro] {
   color-scheme: light;

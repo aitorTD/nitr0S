@@ -156,6 +156,8 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("no hay ningún contenido con el hash %s", hash))
 		return
 	}
+	// Un libro de muchos megas por una wifi floja no baja en el minuto que tienen los demás.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-nitr0S-Tipo", tipo)
 	// El contenido es inmutable: su nombre ES su resumen, así que puede

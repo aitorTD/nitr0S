@@ -17,7 +17,9 @@
 #include <stdbool.h>
 
 // Dónde queda montada. Todo lo que lea de la tarjeta cuelga de aquí.
+#ifndef TARJETA_RAIZ
 #define TARJETA_RAIZ "/sd"
+#endif
 
 // Monta. Devuelve false si no hay tarjeta, si no es FAT o si no se deja leer;
 // en los tres casos el aparato sigue funcionando sin ella, porque nada de lo

@@ -139,6 +139,7 @@ por donde se empieza si la placa es otra.
 | `guardado.c` | El registro de operaciones en flash. No depende de la tarjeta |
 | `tarjeta.c`, `repasos_sd.c` | La microSD y las respuestas de los tests |
 | `libroteca.c`, `epub.c`, `tapa.c` | Los libros: de EPUB a texto, y la portada a 1 bit |
+| `librospi.c` | Los que se suben al panel: bajarlos a la tarjeta y quitar los que ya no estén |
 | `actualiza.c`, `relevo.c` | Bajar una versión nueva y cambiarse por ella |
 | `selector.c` | Volver a la fábrica con una tecla |
 | `consolapantalla.c` | La pantalla por el puerto serie, si el panel no contesta |

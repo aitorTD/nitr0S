@@ -10,6 +10,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
+	"github.com/aitorTD/nitr0S/servidor/internal/libros"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/notas"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
@@ -80,6 +81,7 @@ func porEntregar(set *merge.Set, acked uint64) (total int, clases []espera) {
 		{horario.Tipo, espera{Uno: "horario", Varios: "horarios"}},
 		{calendario.Tipo, espera{Uno: "calendario", Varios: "calendarios"}},
 		{noticias.Tipo, espera{Uno: "edición de noticias", Varios: "ediciones de noticias"}},
+		{libros.Tipo, espera{Uno: "lista de libros", Varios: "listas de libros"}},
 		{bancos.Tipo, espera{Uno: "banco de preguntas", Varios: "bancos de preguntas"}},
 		{ajustes.Tipo, espera{Uno: "ajuste", Varios: "ajustes"}},
 		{firmware.Tipo, espera{Uno: "versión de nitr0S", Varios: "versiones de nitr0S"}},

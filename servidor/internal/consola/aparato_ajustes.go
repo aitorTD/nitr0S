@@ -72,7 +72,7 @@ func (c *Consola) ponerTema(w http.ResponseWriter, r *http.Request) {
 var deApp = map[string]struct{ Icono, Ruta string }{
 	"tests": {"tests", "/bancos"}, "listas": {"compra", "/listas"}, "tareas": {"recordatorios", "/recordatorios"},
 	"noticias": {"noticias", "/noticias"}, "horario": {"horario", "/horario"}, "clima": {"tiempo", "/clima"},
-	"pomodoro": {"pomodoro", ""}, "libros": {"libros", ""}, "calendario": {"calendario", "/calendario"},
+	"pomodoro": {"pomodoro", ""}, "libros": {"libros", "/libros"}, "calendario": {"calendario", "/calendario"},
 	"tarjetas": {"tarjetas", "/bancos"}, "notas": {"notas", "/notas"},
 }
 

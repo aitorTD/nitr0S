@@ -2,14 +2,14 @@
    tiene su propia composición. Dónde están las páginas, qué es una caja, un título, un botón y
    lo elegido, y qué se hace con el logotipo, que siempre es la misma letra de puntos.
 
-     Nitro         un cartel: campo pistacho y el logotipo de canto, a toda altura
+     nitr0S         un cartel: campo pistacho y el logotipo de canto, a toda altura
      Limpio        una sala vacía: ni cajas ni iconos, y un punto negro para lo elegido
      Papel         un diario salmón: cabecera, secciones en una línea, columnas con filete
      Clásico       el escritorio de 1984, con las páginas en una ventana de iconos
      Cupertino     un fondo de pantalla, tarjetas de cristal y las páginas en el Dock
      Windows 95    iconos en el escritorio y barra de tareas
      Outer Wilds   las páginas son planetas, en órbita alrededor de una hoguera
-     Inmersión     una columna de agua: el cielo arriba, y el buceador en la página que se mira
+     Abisal     una columna de agua: el cielo arriba, y el buceador en la página que se mira
 
    Los textos, el orden y lo que hace cada cosa no cambian nunca. En el teléfono las páginas
    están en el mismo sitio en todos: abajo, y detrás de «Más».
@@ -34,7 +34,7 @@
   :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
 }
 
-/* === Nitro: un cartel ============================================================= */
+/* === nitr0S: un cartel ============================================================= */
 :root[data-piel=nitro] {
   --pistacho: #93c572; --papel: #f1f1f0; --sombra: none;
   --prieta: 3px 3px 0 var(--tinta);
@@ -274,8 +274,8 @@
     .mandos { position: absolute; right: 40px; top: 62px; margin: 0; width: min(230px, 21vw); }
     .lado .version { position: absolute; right: 40px; top: 26px; margin: 0; font-size: 14px; }
     /* Las secciones, en una línea que se queda arriba al bajar. */
-    .lado nav { flex: none; position: sticky; top: 0; z-index: 12; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 clamp(11px, 1.25vw, 21px); margin: 0 40px; background: var(--papel); border-top: 1px solid var(--tinta); border-bottom: 3px double var(--tinta); }
-    .lado nav a { position: relative; padding: 9px 0; font-size: clamp(13.5px, 1.12vw, 16px); gap: 5px; }
+    .lado nav { flex: none; position: sticky; top: 0; z-index: 12; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 clamp(8px, 1.05vw, 21px); margin: 0 40px; background: var(--papel); border-top: 1px solid var(--tinta); border-bottom: 3px double var(--tinta); }
+    .lado nav a { position: relative; padding: 9px 0; font-size: clamp(13px, 1.06vw, 16px); gap: 5px; }
     .lado nav a[aria-current=page]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--lacre); }
     main { max-width: 1280px; margin: 0 auto; padding: 38px 40px 64px; }
     .cifras { margin-bottom: 34px; }
@@ -409,7 +409,7 @@
   .lado nav a { --c: #3a3f4c; }
   .lado nav a:is([href="/"], [href="/clima"]) { --c: #0a6fe0; }
   .lado nav a:is([href="/listas"], [href="/resultados"]) { --c: #1e8f45; }
-  .lado nav a:is([href="/recordatorios"], [href="/bancos"]) { --c: #d9620a; }
+  .lado nav a:is([href="/recordatorios"], [href="/bancos"], [href="/libros"]) { --c: #d9620a; }
   .lado nav a:is([href="/calendario"], [href="/noticias"]) { --c: #d32638; }
   .lado nav a[href="/notas"] { --c: #b47d00; }
   .lado nav a[href="/apps"] { --c: #0a5bd0; }
@@ -562,7 +562,7 @@
   .lado nav a .ico, .app-ico .ico { fill: var(--c, #ffff80); stroke: #000; stroke-width: 1.4; }
   .lado nav a:is([href="/"], [href="/bancos"], [href="/apps"]) { --c: #ffff80; }
   .lado nav a:is([href="/clima"], [href="/temas"]) { --c: #80e0ff; }
-  .lado nav a:is([href="/listas"], [href="/bateria"], [href="/resultados"]) { --c: #60d060; }
+  .lado nav a:is([href="/listas"], [href="/bateria"], [href="/resultados"], [href="/libros"]) { --c: #60d060; }
   .lado nav a:is([href="/recordatorios"], [href="/conflictos"]) { --c: #ffcf40; }
   .titulo { color: #fff; }
   .titulo h1 { font-size: clamp(28px, 2.7vw, 38px); line-height: 1; letter-spacing: -.035em; }
@@ -737,14 +737,14 @@
   .presenta h1 { font-size: 30px; }
 }
 @media (min-width: 901px) {
-  :root[data-piel=hoguera] { --lado: 324px; --paso: clamp(30px, calc((100dvh - 288px) / 15), 38px); }
+  :root[data-piel=hoguera] { --lado: 324px; --paso: clamp(28px, calc((100dvh - 288px) / 16), 38px); }
   [data-piel=hoguera] {
     .lado { padding: 26px 0 18px 24px; background: none; overflow-x: hidden; }
     .lado .logo { font-size: 80px; padding: 0 0 24px; }
     .lado .busca { width: 248px; }
     /* La órbita: el centro queda fuera de la ventana. Cada página está donde le toca, y lo
        elegido arde. Si la ventana es baja, la órbita se aplasta. */
-    .lado nav { flex: none; position: relative; height: calc(var(--paso) * 15); margin: 10px 0; }
+    .lado nav { flex: none; position: relative; height: calc(var(--paso) * 16); margin: 10px 0; }
     .lado nav::before, .lado nav::after { content: ''; position: absolute; top: 50%; border-radius: 50%; pointer-events: none; }
     .lado nav::before { left: -706px; width: 836px; height: calc(var(--paso) * 22); margin-top: calc(var(--paso) * -11); border: 2px dotted #7f8fb5; }
     .lado nav::after { left: -92px; width: 132px; height: 132px; margin-top: -66px; background: radial-gradient(circle, #fff3d6 12%, #ffc878 34%, #ff9a3d 62%, #d85f1c); box-shadow: 0 0 70px 14px #ff9a3d4d; }
@@ -754,16 +754,18 @@
     .lado nav a[aria-current=page] { color: var(--fuego); }
     .lado nav a[aria-current=page] .ico { background: var(--fuego); box-shadow: 0 0 0 5px var(--papel), 0 0 0 7px var(--fuego); }
     .lado nav a .n, .lado a[aria-current=page] .n { margin: 0; background: var(--fuego); color: var(--sel-tinta); }
-    .lado nav a:nth-of-type(1) { --x: 21px; top: 0; --c: #f6ead2; }
-    .lado nav a:nth-of-type(2) { --x: 49px; top: calc(var(--paso) * 1); } .lado nav a:nth-of-type(3) { --x: 71px; top: calc(var(--paso) * 2); }
-    .lado nav a:nth-of-type(4) { --x: 88px; top: calc(var(--paso) * 3); } .lado nav a:nth-of-type(5) { --x: 100px; top: calc(var(--paso) * 4); }
-    .lado nav a:nth-of-type(6) { --x: 109px; top: calc(var(--paso) * 5); } .lado nav a:nth-of-type(7) { --x: 114px; top: calc(var(--paso) * 6); }
-    .lado nav a:nth-of-type(8) { --x: 116px; top: calc(var(--paso) * 7); } .lado nav a:nth-of-type(9) { --x: 114px; top: calc(var(--paso) * 8); }
-    .lado nav a:nth-of-type(10) { --x: 109px; top: calc(var(--paso) * 9); } .lado nav a:nth-of-type(11) { --x: 100px; top: calc(var(--paso) * 10); }
-    .lado nav a:nth-of-type(12) { --x: 88px; top: calc(var(--paso) * 11); } .lado nav a:nth-of-type(13) { --x: 71px; top: calc(var(--paso) * 12); }
-    .lado nav a:nth-of-type(14) { --x: 49px; top: calc(var(--paso) * 13); } .lado nav a:nth-of-type(15) { --x: 21px; top: calc(var(--paso) * 14); }
-    .lado nav a:nth-of-type(n+2):nth-of-type(-n+8) { --c: #62b3a8; }
-    .lado nav a:nth-of-type(9), .lado nav a:nth-of-type(10) { --c: #c08fd6; }
+    /* Las dieciséis páginas, en arco: con una más o una menos hay que rehacerlo. */
+    .lado nav a:nth-of-type(1) { --x: 7px; top: 0; --c: #f6ead2; }
+    .lado nav a:nth-of-type(2) { --x: 34px; top: calc(var(--paso) * 1); } .lado nav a:nth-of-type(3) { --x: 57px; top: calc(var(--paso) * 2); }
+    .lado nav a:nth-of-type(4) { --x: 77px; top: calc(var(--paso) * 3); } .lado nav a:nth-of-type(5) { --x: 92px; top: calc(var(--paso) * 4); }
+    .lado nav a:nth-of-type(6) { --x: 104px; top: calc(var(--paso) * 5); } .lado nav a:nth-of-type(7) { --x: 112px; top: calc(var(--paso) * 6); }
+    .lado nav a:nth-of-type(8) { --x: 116px; top: calc(var(--paso) * 7); } .lado nav a:nth-of-type(9) { --x: 116px; top: calc(var(--paso) * 8); }
+    .lado nav a:nth-of-type(10) { --x: 112px; top: calc(var(--paso) * 9); } .lado nav a:nth-of-type(11) { --x: 104px; top: calc(var(--paso) * 10); }
+    .lado nav a:nth-of-type(12) { --x: 92px; top: calc(var(--paso) * 11); } .lado nav a:nth-of-type(13) { --x: 77px; top: calc(var(--paso) * 12); }
+    .lado nav a:nth-of-type(14) { --x: 57px; top: calc(var(--paso) * 13); } .lado nav a:nth-of-type(15) { --x: 34px; top: calc(var(--paso) * 14); }
+    .lado nav a:nth-of-type(16) { --x: 7px; top: calc(var(--paso) * 15); }
+    .lado nav a:nth-of-type(n+2):nth-of-type(-n+9) { --c: #62b3a8; }
+    .lado nav a:nth-of-type(10), .lado nav a:nth-of-type(11) { --c: #c08fd6; }
     .mandos { width: 130px; margin-top: auto; }
     .lado .version { text-align: left; margin: 10px 0 0 4px; }
     main { padding: 30px 36px 56px 20px; }
@@ -771,7 +773,7 @@
   }
 }
 
-/* === Inmersión: una columna de agua =============================================== */
+/* === Abisal: una columna de agua =============================================== */
 /* Arriba, el cielo de fuera; abajo, el mar, casi vacío, más hondo cuanto más se baja. De la boya
    cuelga el cabo con las páginas, y el buceador está en la que se mira. La ballena da la escala.
    Las curvas de los animales son las mismas que las del aparato. */
@@ -890,7 +892,7 @@
   }
 }
 @media (min-width: 901px) {
-  :root[data-piel=inmersion] { --lado: 252px; --agua: 118px; --paso: clamp(21px, calc((100dvh - 318px) / 15), 27px); }
+  :root[data-piel=inmersion] { --lado: 252px; --agua: 118px; --paso: clamp(21px, calc((100dvh - 318px) / 16), 27px); }
   [data-piel=inmersion] {
     .lado { display: contents; }
     .arriba { position: absolute; z-index: -2; left: 0; right: 0; top: 0; display: block; height: calc(var(--agua) - 2px); padding: 0; } .arriba > * { display: none; }
@@ -1068,7 +1070,7 @@
   }
   [data-piel=hoguera] {
     .lado { padding: 20px 0 14px 22px; } .lado .logo { font-size: 66px; padding-bottom: 16px; }
-    --paso: clamp(26px, calc((100dvh - 250px) / 15), 34px);
+    --paso: clamp(26px, calc((100dvh - 250px) / 16), 34px);
     .lado nav a, .lado nav a:hover, .lado nav a[aria-current=page] { padding: 0; font-size: 14px; } .lado nav a .ico { width: 25px; height: 25px; }
     main { padding: 22px 30px 26px 14px; }
     .titulo { margin-bottom: 12px; } .titulo p { margin-top: 6px; font-size: 12.5px; }
@@ -1107,9 +1109,9 @@
 
 /* === El movimiento de cada uno ==================================================== */
 /* Lo que comparten está al final de consola.css. Solo dos temas tienen algo que no para, y
-   muy despacio: el fuego de Outer Wilds, y el agua, la ballena y el cielo de Inmersión. */
+   muy despacio: el fuego de Outer Wilds, y el agua, la ballena y el cielo de Abisal. */
 @media (prefers-reduced-motion: no-preference) {
-  /* Nitro: los rótulos se imprimen de izquierda a derecha y la barra negra corre por la columna. */
+  /* nitr0S: los rótulos se imprimen de izquierda a derecha y la barra negra corre por la columna. */
   [data-piel=nitro] { --entra: entra-nitro; --dura: .24s;
     main.entra .marco > header :is(h1, h2), main.entra details.marco > summary h2 { animation: destapa .26s cubic-bezier(.6, 0, .2, 1) calc(var(--d, 0s) + 60ms) backwards; }
     .logo b { transition: background-color .12s, color .12s; } a.logo:hover b { background: #fff; color: #000; } }
@@ -1154,7 +1156,7 @@
   @keyframes arde { from { opacity: .86; scale: .985; } to { opacity: 1; scale: 1.02; } }
   @keyframes prende { from { scale: .55; } }
 
-  /* Inmersión: lo de abajo sube despacio, como una burbuja. */
+  /* Abisal: lo de abajo sube despacio, como una burbuja. */
   [data-piel=inmersion] { --entra: emerge; --dura: .62s; --ritmo: cubic-bezier(.16, .7, .3, 1);
     body::after { will-change: transform; animation: olea 13s linear infinite; }
     .portada .logo { display: inline-block; animation: flota 7s ease-in-out infinite alternate; }

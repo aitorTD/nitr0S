@@ -49,4 +49,6 @@ __pycache__/
 firmware/nitr0bm8563
 firmware/nitr0tapa
 firmware/nitr0epub
+firmware/nitr0librospi
+firmware/tarjeta-de-prueba/
 firmware/nitr0botones

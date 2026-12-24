@@ -41,6 +41,7 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/calendario"
 	"github.com/aitorTD/nitr0S/servidor/internal/cambios"
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
+	"github.com/aitorTD/nitr0S/servidor/internal/libros"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/noticias"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
@@ -115,6 +116,7 @@ type Consola struct {
 	tmpl           *template.Template
 	noticias       *noticias.Servicio
 	bancos         *bancos.Servicio
+	libros         *libros.Servicio
 	horario        *horario.Servicio
 	calendario     *calendario.Servicio
 	ajustesAparato *ajustes.Servicio
@@ -142,6 +144,7 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 			}
 			return m
 		},
+		"peso":   peso,
 		"cielos": func() []string { return dibujosCielo },
 		"letra":  func(i int) string { return string(rune('A' + i)) },
 		"inicial": func(s string) string {
@@ -163,6 +166,7 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	return &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
 		noticias:       noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		bancos:         bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
+		libros:         libros.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		horario:        horario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		calendario:     calendario.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		ajustesAparato: ajustes.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now)}, nil
@@ -206,6 +210,9 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /noticias/crear", c.proteger(c.crearNoticia))
 	mux.HandleFunc("POST /noticias/editar", c.proteger(c.editarNoticia))
 	mux.HandleFunc("POST /noticias/borrar", c.proteger(c.borrarNoticias))
+	mux.HandleFunc("GET /libros", c.proteger(c.verLibros))
+	mux.HandleFunc("POST /libros/subir", c.proteger(c.subirLibros))
+	mux.HandleFunc("POST /libros/quitar", c.proteger(c.quitarLibro))
 	mux.HandleFunc("GET /resultados", c.proteger(c.resultados))
 	mux.HandleFunc("GET /bateria", c.proteger(c.verBateria))
 	mux.HandleFunc("GET /conflictos", c.proteger(c.conflictos))
@@ -344,6 +351,7 @@ var titulos = map[string]string{
 	"horario.html":    "Horario",
 	"calendario.html": "Calendario",
 	"noticias.html":   "Noticias",
+	"libros.html":     "Libros",
 	"notas.html":      "Notas",
 	"agentes.html":    "Agentes",
 	"clima.html":      "Tiempo",
@@ -372,6 +380,7 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/notas", Rotulo: "Notas", Icono: "notas"},
 		{Ruta: "/clima", Rotulo: "Tiempo", Icono: "tiempo"},
 		{Ruta: "/noticias", Rotulo: "Noticias", Icono: "noticias"},
+		{Ruta: "/libros", Rotulo: "Libros", Icono: "libros"},
 		{Ruta: "/bancos", Rotulo: "Bancos", Icono: "bancos", Grupo: "Estudio"},
 		{Ruta: "/resultados", Rotulo: "Resultados", Icono: "resultados"},
 		{Ruta: "/apps", Rotulo: "App Store", Icono: "tienda", Grupo: "Aparato"},

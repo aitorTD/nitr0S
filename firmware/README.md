@@ -29,8 +29,8 @@ cd ../herramientas/pbm2png
 go run . -escala 2 /tmp/pantallas/*.pbm      # a PNG, para mirarlas
 ```
 
-Los temas, por su número: 0 Nitro, 1 Limpio, 2 Papel, 3 Clásico, 4 Cupertino, 5 Windows 95,
-6 Outer Wilds y 7 Inmersión.
+Los temas, por su número: 0 nitr0S, 1 Limpio, 2 Papel, 3 Clásico, 4 Cupertino, 5 Windows 95,
+6 Outer Wilds y 7 Abisal.
 
 ## Cómo está hecho
 
@@ -42,7 +42,7 @@ eso ninguna app sabe qué tema hay puesto. El conjunto de nodos es cerrado y est
 | --- | --- |
 | `vista.c`, `render.c`, `gfx.c` | El árbol, su validación y el dibujo en un lienzo de 1 bit |
 | `maquetas.c` | Los ocho temas, como tablas de datos |
-| `cielo.c`, `mar.c`, `logo.c` | Los paisajes de Outer Wilds e Inmersión, y el logotipo |
+| `cielo.c`, `mar.c`, `logo.c` | Los paisajes de Outer Wilds y Abisal, y el logotipo |
 | `lanzador.c` | La pila de pantallas, los plazos de cada app y la cuarentena |
 | `almacen.c`, `opfmt.c`, `fusion.c` | Los datos: se guardan operaciones y se fusionan por campo |
 | `sinc.c`, `sha256.c` | El sobre firmado y el ciclo de sincronización |

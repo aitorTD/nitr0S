@@ -875,7 +875,7 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, 
         n0_invertir(l, (n0_rect_t){3, (int16_t)(y0 + 3), (int16_t)(l->ancho - 6), (int16_t)(alto - 8)});
         botones_ventana(l, (int16_t)(l->ancho - 8), cy, 3);
     }
-    // La de Nitro, entera en negro: es el campo de color del panel web.
+    // La de nitr0S, entera en negro: es el campo de color del panel web.
     if (m->cabeza == N0_CABEZA_MARCA) n0_invertir(l, (n0_rect_t){0, y0, l->ancho, (int16_t)(alto - GRUESO)});
 }
 
@@ -1705,39 +1705,52 @@ static int16_t rotulo(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y
     return (int16_t)(y + alto + 2 + GRUESO);
 }
 
+// Cuánto sitio tiene el nombre de una app: con caja, lo de dentro; suelto, hasta el de al lado.
+extern const n0_fuente_t n0_fuente_ventanas_dato;
+static int16_t sitio_nombre(n0_rect_t celda) {
+    return (int16_t)(suave() || antiguo() ? celda.w + SOMBRA + TAB_CELDA_HUECO - 1 : celda.w - 4);
+}
+
+// Un nombre de una sola palabra que quepa entero. Si no cabe por poco se aprietan las letras un
+// punto, y si no, va en la letra más estrecha que hay. Devuelve lo que ocupa.
+static int16_t nombre_app(const n0_fuente_t **f, const char *nom, int16_t sitio, int16_t *aprieta) {
+    int letras = 0;
+    for (int i = 0; nom[i]; i++) letras += (nom[i] & 0xC0) != 0x80;
+    int16_t w = n0_texto_ancho(*f, nom);
+    *aprieta = 0;
+    if (w <= sitio - 2) return w;
+    if (w - letras + 1 > sitio) w = n0_texto_ancho(*f = &n0_fuente_ventanas_dato, nom);
+    if (w <= sitio) return w;
+    *aprieta = 1;
+    return (int16_t)(w - letras + 1);
+}
+static void nombre_pintar(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t base, const char *nom, int16_t aprieta, uint8_t c) {
+    for (int i = 0; nom[i];) {
+        uint32_t cp = 0;
+        const int k = n0_utf8(nom + i, &cp);
+        n0_texto_pintar_n(l, f, x, base, nom + i, k, c);
+        x = (int16_t)(x + n0_texto_ancho_n(f, nom + i, k) - aprieta);
+        i += k;
+    }
+}
+
 // El rótulo de una celda de la rejilla, centrado abajo. Si no cabe en una
 // línea se parte por el último espacio que quepa y se pinta en dos: "Tests
 // UNED" cabe partido y no cabe entero, y un "Tests UN…" no dice qué app es.
 static void rotulo_celda(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t celda,
                          const char *nom) {
     int16_t disp = (int16_t)(celda.w - 6);
-    int16_t aw = n0_texto_ancho(f, nom);
-    if (aw <= disp) {
-        n0_texto_pintar(l, f, (int16_t)(celda.x + (celda.w - aw) / 2),
-                        (int16_t)(celda.y + celda.h - 9), nom, N0_TINTA);
-        return;
-    }
     int corte = 0;
-    for (int i = 0; nom[i]; i++)
-        if (nom[i] == ' ' && n0_texto_ancho_n(f, nom, i) <= disp) corte = i;
+    if (n0_texto_ancho(f, nom) > disp)
+        for (int i = 0; nom[i]; i++)
+            if (nom[i] == ' ' && n0_texto_ancho_n(f, nom, i) <= disp) corte = i;
     if (corte == 0) {
-        // Una sola palabra que no cabe. Si es por poco, se aprietan las letras un punto.
-        int letras = 0;
-        for (int i = 0; nom[i]; i++) letras += (nom[i] & 0xC0) != 0x80;
-        if (aw - letras <= disp) {
-            int16_t x = (int16_t)(celda.x + (celda.w - (aw - letras)) / 2);
-            for (int i = 0; nom[i];) {
-                uint32_t cp = 0;
-                const int k = n0_utf8(nom + i, &cp);
-                n0_texto_pintar_n(l, f, x, (int16_t)(celda.y + celda.h - 9), nom + i, k, N0_TINTA);
-                x = (int16_t)(x + n0_texto_ancho_n(f, nom + i, k) - 1);
-                i += k;
-            }
-            return;
-        }
-        // Si no, se recorta, que es lo único que queda.
-        n0_texto_pintar_ancho(l, f, (int16_t)(celda.x + 3),
-                              (int16_t)(celda.y + celda.h - 9), nom, disp, N0_TINTA);
+        int16_t aprieta;
+        const int16_t sitio = sitio_nombre(celda), w = nombre_app(&f, nom, sitio, &aprieta), base = (int16_t)(celda.y + celda.h - 9);
+        const int16_t x = (int16_t)(celda.x + (celda.w - w) / 2);
+        if (w <= sitio) nombre_pintar(l, f, x, base, nom, aprieta, N0_TINTA);
+        // Si ni así, se recorta, que es lo único que queda.
+        else n0_texto_pintar_ancho(l, f, (int16_t)(celda.x + 3), base, nom, disp, N0_TINTA);
         return;
     }
     int16_t y2 = (int16_t)(celda.y + celda.h - 7);
@@ -2212,16 +2225,19 @@ static void celda_suelta(n0_lienzo_t *l, const n0_fuente_t *f, n0_rect_t c, cons
         hilo_redondo(l, r, 18, elegida);
         dibujo(l, n->d, (n0_rect_t){(int16_t)(cx - 18), (int16_t)(c.y + 10), 36, 36}, elegida ? N0_PAPEL : N0_TINTA);
         if (elegida) {
-            const int16_t tw = n0_texto_ancho(f, nom), h = (int16_t)(f->ascenso + 7);
+            int16_t aprieta;
+            const int16_t tw = nombre_app(&f, nom, sitio_nombre(c), &aprieta), h = (int16_t)(f->ascenso + 7);
             n0_rect_redondo(l, (n0_rect_t){(int16_t)(cx - tw / 2 - 8), (int16_t)(c.y + c.h - 9 - f->ascenso - 3), (int16_t)(tw + 16), h}, 10, N0_TINTA);
-            n0_texto_pintar(l, f, (int16_t)(cx - tw / 2), (int16_t)(c.y + c.h - 9), nom, N0_PAPEL);
+            nombre_pintar(l, f, (int16_t)(cx - tw / 2), (int16_t)(c.y + c.h - 9), nom, aprieta, N0_PAPEL);
             return;
         }
     } else {
         dibujo(l, n->d, (n0_rect_t){(int16_t)(cx - 20), (int16_t)(c.y + 12), 40, 40}, N0_TINTA);
         if (elegida) {
             n0_invertir(l, (n0_rect_t){(int16_t)(cx - 24), (int16_t)(c.y + 8), 48, 48});
-            const int16_t w = (int16_t)(n0_texto_ancho(f, nom) + 6);
+            const n0_fuente_t *g = f;
+            int16_t aprieta;
+            const int16_t w = (int16_t)(nombre_app(&g, nom, sitio_nombre(c), &aprieta) + 6);
             const n0_rect_t b = {(int16_t)(cx - w / 2), (int16_t)(c.y + c.h - 9 - f->ascenso - 1), w, (int16_t)(f->ascenso + 6)};
             rotulo_celda(l, f, c, nom);
             n0_invertir(l, b);
@@ -3025,7 +3041,7 @@ static void semana(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, c
 // pidió el autor (23-12-2026): sin cajas ni sombras, una raya fina entre semanas, el fin de
 // semana en gris, hoy en un círculo negro y un punto bajo los días que tienen algo.
 //
-// ASÍ ES EN NITRO Y EN CUPERTINO. Los demás temas cambian las rayas, la ficha del día y las
+// ASÍ ES EN NITR0S Y EN CUPERTINO. Los demás temas cambian las rayas, la ficha del día y las
 // letras, y no dónde está cada cosa: hoy es siempre lo macizo y el elegido lo que lleva cerco.
 
 // Gris con lo que hay: se quita un punto de cada dos.
@@ -3430,7 +3446,7 @@ static void lectura(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
 // fondo negro, una esfera con una marca por minuto, un aro con su bolita, y todo en
 // píldoras y tarjetas redondeadas. Allí lo apagado va en gris; aquí no hay gris, así que
 // lo gastado se dice adelgazando: aro de un hilo y marcas cortas. Las otras dos pantallas
-// de la app van igual. ESO ES NITRO, y Outer Wilds le pone el cielo.
+// de la app van igual. ESO ES NITR0S, y Outer Wilds le pone el cielo.
 #define NOCHE_X 16       // margen
 #define NOCHE_BARRA 86   // lo que se guarda abajo para los botones
 #define ESFERA_CY 330
@@ -3491,7 +3507,7 @@ static void tarjeta_noche(n0_lienzo_t *l, n0_rect_t r, int16_t radio, bool maciz
         else tarjeta(l, r, maciza);
         return;
     }
-    if (g_tema->cajas == N0_CAJA_SOMBRA) {  // con la esquina mordida, como todo en Nitro
+    if (g_tema->cajas == N0_CAJA_SOMBRA) {  // con la esquina mordida, como todo en nitr0S
         const int16_t q = r.h < 12 || r.w < 12 ? 1 : radio > 14 ? 6 : 4;
         mordida(l, r, q, TIZA);
         if (!maciza) mordida(l, (n0_rect_t){(int16_t)(r.x + 2), (int16_t)(r.y + 2), (int16_t)(r.w - 4), (int16_t)(r.h - 4)}, q, PIZARRA);

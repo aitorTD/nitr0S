@@ -67,7 +67,7 @@ total, también los lejanos, así que nada desaparece sin que se note. Si el rel
 da nada por vencido ni por lejano y van todos por fecha. Es `n0_almacen_proximos()`.
 
 Lo de dentro de un mes no sale hasta que le falte una semana. Lo pidió el autor: el
-inicio dice qué toca, no todo lo apuntado. En Tareas están todos.
+inicio dice qué toca, no todo lo apuntado. En Recordatorios están todos.
 
 ## Temas
 
@@ -76,14 +76,14 @@ sola elección para los dos: ver «El tema en el panel web».
 
 | Tema | Cómo es | Letra |
 | --- | --- | --- |
-| **Nitro** | El de fábrica: el píxel del logotipo en todo. Banda negra arriba, esquinas mordidas, sombra dura y relieve de fondo | JetBrains Mono y Space Grotesk |
+| **nitr0S** | El de fábrica: el píxel del logotipo en todo. Banda negra arriba, esquinas mordidas, sombra dura y relieve de fondo | JetBrains Mono y Space Grotesk |
 | **Limpio** | Sin cajas ni rayas. Títulos grandes, y una marca corta encima de cada tecla | Inter |
 | **Papel** | Un periódico: filetes dobles, y columnas con una raya fina en vez de cajas | Literata |
 | **Clásico** | Los ordenadores de 1984: esquinas redondeadas, ventanas con rayas en el título e iconos a píxel gordo. Sin trama de fondo, que dejaba fantasma | Jersey 10 y 15 |
 | **Cupertino** | El teléfono: listas en una caja redonda, iconos huecos y lleno el elegido, y las teclas en una cápsula negra | Inter |
 | **Windows 95** | El ordenador de 1995: ventanas con el bisel a líneas, escritorio de puntos ralos y barra de tareas | Liberation Sans |
 | **Outer Wilds** | Una carta estelar impresa: tinta negra sobre blanco, órbitas de puntos en vez de cajas | Aoboshi One y Space Mono |
-| **Inmersión** | Una columna de agua: arriba el cielo de fuera, debajo el mar. Las filas se separan con puntos que se abren al bajar | Inter y Geist |
+| **Abisal** | Una columna de agua: arriba el cielo de fuera, debajo el mar. Las filas se separan con puntos que se abren al bajar | Inter y Geist |
 
 Cupertino, Windows 95 y Outer Wilds son **a la manera de**: aquí no hay ni un dibujo, ni un logotipo ni una
 letra de Apple, de Microsoft o de Mobius Digital.
@@ -100,23 +100,23 @@ refresco de más, porque solo cambian cuando la pantalla ya iba a cambiar:
 * la luna que se ve detrás de las listas está en un sitio distinto en cada pantalla;
 * al apagar, el logotipo ocupa el lugar del sol. Cada tema tiene su pantalla de apagado.
 
-**Inmersión** tiene el suyo en `mar.c`. En el cielo llueve si llueve fuera. El inicio y el
+**Abisal** tiene el suyo en `mar.c`. En el cielo llueve si llueve fuera. El inicio y el
 apagado son de noche, con la Vía Láctea; en las demás hay un animal grande y un buceador
 diminuto, que da la escala. Van los últimos: si hay dos widgets o una lista larga, no salen.
 
-**Las apps también cambian**, desde el 23-12-2026. El Calendario y el Pomodoro de Nitro son
+**Las apps también cambian**, desde el 23-12-2026. El Calendario y el Pomodoro de nitr0S son
 los que eligió el autor; en los demás, cada uno los dibuja a su manera:
 
 | Tema | Pomodoro | Calendario | Apagado |
 | --- | --- | --- | --- |
-| **Nitro** | Esfera de marcas, en negro | Como el del iPhone | El logotipo, en negro |
+| **nitr0S** | Esfera de marcas, en negro | Como el del iPhone | El logotipo, en negro |
 | **Limpio** | Un aro fino con su bolita | Sin rayas, fichas redondeadas | El logotipo en blanco |
 | **Papel** | Un reloj de bolsillo, con su aguja | Filetes, como un almanaque | La primera página de un libro |
 | **Clásico** | Visor y barra, en una ventana | Una cuadrícula | Un aviso, con el aparato dormido |
 | **Cupertino** | Un sol que se pone dentro del aro | Como el del iPhone | La S, como un icono, en una pantalla negra |
 | **Windows 95** | Pestañas, visor y barra a bloques | Una ventana con su título | «El aparato está apagado.» |
 | **Outer Wilds** | La esfera, entre estrellas | Órbitas: el día elegido tiene su luna | El sistema solar |
-| **Inmersión** | El aro se llena de agua, con el buceador dentro | Sin rayas, bajo la línea del agua | La Vía Láctea y una ballena |
+| **Abisal** | El aro se llena de agua, con el buceador dentro | Sin rayas, bajo la línea del agua | La Vía Láctea y una ballena |
 
 Cambian también los titulares, la barra de lo leído, la tapa de un libro que no trae, la
 nota de un test y los bloques de la semana. Lo que **no** cambia, para que se use igual en
@@ -144,14 +144,14 @@ las páginas, qué es una caja, un título, un botón y lo elegido. Con color, q
 
 | Tema | En el panel | Las páginas | El logotipo |
 | --- | --- | --- | --- |
-| **Nitro** | Un cartel: campo pistacho, rótulos en negativo; solo hace sombra lo que se pulsa | En el campo pistacho | De canto, a lo alto de la ventana |
+| **nitr0S** | Un cartel: campo pistacho, rótulos en negativo; solo hace sombra lo que se pulsa | En el campo pistacho | De canto, a lo alto de la ventana |
 | **Limpio** | Una sala vacía: sin cajas ni iconos | Una lista; lo elegido lleva un punto negro | Solo, con aire |
 | **Papel** | Un diario salmón, con columnas y filetes | En una línea que se queda arriba al bajar | La cabecera del diario, con la S en lacre |
 | **Clásico** | Escritorio tramado, ventanas de título a rayas, el botón de borde doble | Una ventana de iconos | Se funde en trama |
 | **Cupertino** | Un amanecer a franjas y tarjetas de cristal | En el Dock | La S es un icono, y el nombre está en el fondo |
 | **Windows 95** | Escritorio verde, biseles y campos hundidos | Iconos en el escritorio | Con canto, y en el botón de la barra de tareas |
 | **Outer Wilds** | Noche; las cifras son planetas | En órbita alrededor de una hoguera | El cero es el fuego |
-| **Inmersión** | Una columna de agua: arriba el cielo de fuera, con su lluvia o sus estrellas; abajo, el mar y una ballena | Colgadas del cabo de una boya; el buceador está en la que se mira | A flote, en la línea del agua |
+| **Abisal** | Una columna de agua: arriba el cielo de fuera, con su lluvia o sus estrellas; abajo, el mar y una ballena | Colgadas del cabo de una boya; el buceador está en la que se mira | A flote, en la línea del agua |
 
 **El logotipo es siempre el mismo dibujo:** Geist Pixel y la S en su cuadro (`.logo`, en
 `consola.css`). Un tema le cambia el tamaño, el sitio y el material. La letra, nunca.
@@ -173,7 +173,7 @@ en `@media (min-width: 901px) and (pointer: fine)`: con el dedo no se aplican.
 **El movimiento** es corto y solo cuando pasa algo: se llega a una página, se elige otra o se
 marca una cosa. Al ponerse al día sola, la página no se mueve. Cada tema dice cómo entran sus
 cajas (`--entra`, `--dura`, `--ritmo`), y lo elegido viaja desde donde estaba. Solo Outer Wilds e
-Inmersión tienen algo que no para, muy despacio. Todo va dentro de `prefers-reduced-motion:
+Abisal tienen algo que no para, muy despacio. Todo va dentro de `prefers-reduced-motion:
 no-preference`.
 
 **Un tema puede estar antes en el panel que en el aparato**, apuntado en `nuevos` (`ajustes.go`).
@@ -196,8 +196,8 @@ acabar en la primera página sería perderse, ni el tamaño de letra, que tiene 
 ## Los textos
 
 Cortos, como los de un sistema operativo. Un aviso es **qué pasa** en dos o tres
-palabras y, si hay algo que hacer, **una frase** que lo dice: «Sin libros · Copia
-archivos .epub en la carpeta Pushed Books de la tarjeta». Sin explicar por qué está
+palabras y, si hay algo que hacer, **una frase** que lo dice: «Sin libros ·
+Súbelos en el panel web y sincroniza». Sin explicar por qué está
 hecho así, sin pedir perdón y sin contar lo que el aparato hace por dentro.
 
 En Ajustes, cada fila es un icono, un nombre y **cómo está**: «Batería · 62 %».

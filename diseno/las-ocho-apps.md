@@ -7,7 +7,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | - | --- | ----- | ------ |
 | 1 | **Test** | birrete | Existe (`apps/tests.c`), con dos puertas: Test TAI y Test Psicología |
 | 2 | **Compra** | carrito | Existe (`apps/listas.c`, id `listas`) |
-| 3 | **Tareas** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
+| 3 | **Recordatorios** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
 | 4 | **Noticias** | periódico | Existe (`apps/noticias.c`, id `noticias`) |
 | 5 | **Horario** | el día por horas | Existe (`apps/horario.c`, id `horario`): el día hora a hora y la semana |
 | 6 | **Clima** | sol tras nube | Existe (`apps/clima.c`, id `clima`): la semana que baja la Pi |
@@ -124,7 +124,7 @@ luego lo más lejano, y ni el aparato ni el panel hacen como que ese tramo está
 Viven en `firmware/nucleo/iconos.c`, como mapas de un bit. Una app nombra el suyo y el
 renderizador lo busca; si no existe, la baldosa sale solo con el nombre.
 
-## Completados: Compra y Tareas se miran por los dos lados
+## Completados: Compra y Recordatorios se miran por los dos lados
 
 Lo marcado como hecho deja de salir en la lista y sale en **Completados**, que
 se abre manteniendo «Atrás». No es una lista nueva ni un conjunto de datos

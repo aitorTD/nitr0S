@@ -1307,7 +1307,7 @@ static void test_el_texto_no_se_sale(void) {
                 int16_t corrida = 0;
                 while (corrida < N0_PANEL_ANCHO && n0_leer(&l, corrida, y)) corrida++;
                 if (corrida == N0_PANEL_ANCHO) continue;
-                // La cabecera de Nitro es una banda negra a sangre: ahí lo que se sale es blanco.
+                // La cabecera de nitr0S es una banda negra a sangre: ahí lo que se sale es blanco.
                 // Y la sombra de sus cajas grandes asoma 2 px por la derecha, que no es texto.
                 const int16_t cab = m->margen_y;
                 const bool nitro = m->cabeza == N0_CABEZA_MARCA;
@@ -4629,7 +4629,7 @@ static int tinta_de_la_pila(int16_t nivel) {
     n0_lienzo_t l;
     n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     if (n0_render(&l, &v, n0_tema(0)) != N0_VISTA_OK) return -1;
-    // La esquina de arriba a la derecha, donde va la caja de la pila. En Nitro va en blanco
+    // La esquina de arriba a la derecha, donde va la caja de la pila. En nitr0S va en blanco
     // sobre la banda negra, así que lo dibujado es lo que no es del color del fondo.
     const int fondo = n0_leer(&l, (int16_t)(l.ancho - 1), 0);
     int tinta = 0;
@@ -6244,6 +6244,62 @@ static n0_entidad_t rec_nuevo(n0_almacen_t *al, const char *t, int64_t cuando) {
     return e;
 }
 
+// Los mismos bytes que escribe servidor/internal/libros/libros_test.go.
+static uint64_t g_pi_lam;
+static void de_la_pi(n0_almacen_t *al, n0_op_kind_t que, const uint8_t *v, uint16_t n) {
+    static n0_op_t op;
+    static uint8_t buf[2048];
+    memset(&op, 0, sizeof(op));
+    op.schema = N0_OP_SCHEMA;
+    op.kind = que;
+    op.autor = 1;
+    op.autor_tipo = N0_AUTOR_CONSOLA;
+    op.lamport = ++g_pi_lam;
+    op.version_campo = que == N0_OP_FIJAR ? g_pi_lam : 0;
+    op.tipo_entidad = 90;
+    op.entidad = (n0_entidad_t){0, 90};
+    op.campo = que == N0_OP_FIJAR ? 1 : 0;
+    op.n_valor = n;
+    if (n) memcpy(op.valor, v, n);
+    n0_almacen_recibir(al, buf, n0_op_codificar(buf, sizeof(buf), &op));
+}
+static void test_libros_de_la_pi(void) {
+    static uint8_t log[8192], valores[8192];
+    static n0_almacen_t al;
+    n0_almacen_init(&al, log, sizeof(log), 0xD1, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&al);
+    n0_libro_pi_t b;
+    const uint8_t uno[8] = {0xa1, 0xa1, 0xa1, 0xa1, 0xa1, 0xa1, 0xa1, 0xa1};
+    COMPRUEBA(!n0_almacen_libros_pi_hay() && !n0_almacen_libro_pi(0, &b) && !n0_almacen_libros_pi_tengo(uno, 1), "hay libros sin lista");
+    uint8_t v[128];
+    size_t n = 0;
+    const uint8_t a[] = {1, 1, 0, 1, 0x11, 0x70}, at[] = {5, 'A', 0xc3, 0xb1, 'i', 'l', 2, 'Y', 'o', 2, 0, 0, 0, 3}, z[] = {1, 'T', 0};
+    memcpy(v, a, sizeof(a)), n += sizeof(a);
+    memset(v + n, 0xa1, 32), n += 32;
+    memcpy(v + n, at, sizeof(at)), n += sizeof(at);
+    memset(v + n, 0x0f, 32), n += 32;
+    memcpy(v + n, z, sizeof(z)), n += sizeof(z);
+    de_la_pi(&al, N0_OP_CREAR, NULL, 0);
+    COMPRUEBA(!n0_almacen_libros_pi_hay(), "la entidad sin su lista no es una lista vacía: se borraría todo");
+    de_la_pi(&al, N0_OP_FIJAR, v, (uint16_t)n);
+    COMPRUEBA(n0_almacen_libros_pi_hay() && n0_almacen_libro_pi(0, &b), "no está el primero");
+    COMPRUEBA(!strcmp(b.titulo, "Añil") && !strcmp(b.autor, "Yo") && b.tamano == 70000 && b.epub && !strncmp(b.hash, "a1a1", 4) && strlen(b.hash) == 64, "el primero es %s", b.titulo);
+    COMPRUEBA(n0_almacen_libro_pi(1, &b) && !strcmp(b.titulo, "T") && !b.autor[0] && b.tamano == 3 && !b.epub && b.corto[7] == 0x0f, "el segundo es %s", b.titulo);
+    COMPRUEBA(!n0_almacen_libro_pi(2, &b) && !n0_almacen_libro_pi(-1, &b), "hay un tercero");
+    COMPRUEBA(n0_almacen_libros_pi_tengo(uno, 1), "no lo apunta");
+    const size_t antes = al.n;
+    COMPRUEBA(!n0_almacen_libros_pi_tengo(uno, 1) && al.n == antes, "lo apunta dos veces");
+    COMPRUEBA(n0_almacen_libros_pi_tengo(uno, 0) && !n0_almacen_libros_pi_tengo(uno, 0), "no apunta que ya no hay ninguno");
+    // Cortada por donde sea, ni se sale ni se inventa nada.
+    for (size_t k = 1; k < n; k++) {
+        de_la_pi(&al, N0_OP_FIJAR, v, (uint16_t)k);
+        COMPRUEBA(n0_almacen_libro_pi(0, &b) == (k >= 47) && !n0_almacen_libro_pi(1, &b), "cortada en %zu", k);
+    }
+    v[0] = 9;
+    de_la_pi(&al, N0_OP_FIJAR, v, (uint16_t)n);
+    COMPRUEBA(!n0_almacen_libros_pi_hay(), "entiende una versión que no conoce");
+}
+
 static void test_recordatorios_con_fecha(void) {
     static uint8_t log[16384], valores[16384];
     static n0_almacen_t al;
@@ -6949,6 +7005,7 @@ int main(void) {
     test_pomodoro_app();
     test_tareas_no_ensena_la_compra();
     test_recordatorios_con_fecha();
+    test_libros_de_la_pi();
     test_los_bancos_salen_por_su_puerta();
     test_edicion();
     test_noticias_se_leen_y_se_marcan();

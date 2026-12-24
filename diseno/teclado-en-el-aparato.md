@@ -266,7 +266,7 @@ evento con contador y UN repintado.
 
 ### Cómo se abre
 
-Manteniendo **«elegir»**: en Compra añade un artículo y en Tareas apunta un
+Manteniendo **«elegir»**: en Compra añade un artículo y en Recordatorios apunta un
 recordatorio. Es la única pulsación larga que quedaba libre en una lista, y
 por eso es esa.
 

@@ -49,6 +49,7 @@
 #include "../../../nucleo/lanzador.h"
 #include "../../../nucleo/portada.h"
 #include "energia.h"
+#include "librospi.h"
 #include "libroteca.h"
 #include "tarjeta.h"
 #include "../../../nucleo/sinc.h"
@@ -532,6 +533,7 @@ static void icono_radio(bool encendida) {
 
 // Cuándo toca sin que nadie lo pida. En la RTC: tiene que acordarse dormido.
 static RTC_DATA_ATTR n0_agenda_t g_agenda;
+static bool g_estante_cambiado;  // han llegado libros, y la app Libros puede estar abierta
 static bool g_fue_en_casa;  // la última sincronización encontró a la Pi en la misma red
 
 typedef enum {
@@ -663,6 +665,19 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         // lo que ya está en la cache no se vuelve a pedir.
         if (ok && !(prisa && prisa())) contenido_bajar_pendientes();
         if (ok && !(prisa && prisa())) repasos_subir(&S.sinc, red_transporte(), prisa);
+        // Los libros que se hayan subido al panel: son megas, y una tecla los deja para luego.
+        // Al encender no, que hay alguien esperando.
+        if (ok && motivo != SINC_AL_ENCENDER && !tecla()) {
+            red_cortar_si(tecla);
+            const int libros = librospi_poner_al_dia(tecla);
+            if (libros & LIBROSPI_ESTANTE) g_estante_cambiado = true;
+            // Que el panel sepa ya cuáles han llegado, y no en la próxima.
+            if (libros & LIBROSPI_DICHO) {
+                guardado_anadir(GUARDADO_SALIDA, S.al->log, S.al->n);
+                if (!tecla() && n0_sinc_ciclo(&S.sinc, S.al, red_transporte()) == N0_SINC_OK)
+                    ajustes_fijar_marca(S.sinc.enviado_bytes);
+            }
+        }
         // Una versión nueva son un par de megas. Al encender no, que hay alguien esperando;
         // y pedida a mano, una tecla también la deja para luego.
         if (ok && motivo != SINC_AL_ENCENDER && !tecla()) {
@@ -2624,6 +2639,10 @@ void app_main(void) {
             static int64_t quieto_desde;
             int act = n0_activa(&S.lanz);
             bool en_libros = act >= 0 && strcmp(S.lanz.apps[act].app->id, "libros") == 0;
+            if (g_estante_cambiado) {
+                g_estante_cambiado = false;
+                if (en_libros) avisar_de_datos();
+            }
             if (repintar || !en_libros || botones_alguno_pulsado()) {
                 quieto_desde = esp_timer_get_time();
             } else if (libroteca_tapa_pendiente() &&

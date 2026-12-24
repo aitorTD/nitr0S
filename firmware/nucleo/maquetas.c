@@ -25,7 +25,7 @@ extern const n0_fuente_t n0_fuente_cupertino_contador, n0_fuente_ventanas_contad
 extern const n0_fuente_t n0_fuente_hoguera_titular, n0_fuente_hoguera_contador;
 extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_texto, n0_fuente_limpia_titulo, n0_fuente_clasica_titulo;
 
-// Nitro, el de fábrica, con la línea de diseño que eligió el autor el 22-12-2026
+// nitr0S, el de fábrica, con la línea de diseño que eligió el autor el 22-12-2026
 // (diseno/linea-de-diseno.md): tarjetas de borde de 2 px con sombra dura, cabecera y pie a
 // sangre, lo hecho en negativo. Las medidas salen de su maqueta: tarjeta de 54 px, una cada
 // 64, a 14 del borde. `margen_y` es 0 porque las dos franjas tocan el borde del cristal.
@@ -42,7 +42,7 @@ extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_texto, n0_fuente_limp
 // pedía que «el acuse de una pulsación quepa en la región más pequeña
 // posible», que es exactamente esto.
 const n0_maqueta_t n0_maqueta_densa = {
-    .nombre = "Nitro",
+    .nombre = "nitr0S",
     .margen_x = 14,
     .margen_y = 0,
     .alto_cabecera = 60,
@@ -63,7 +63,7 @@ const n0_maqueta_t n0_maqueta_densa = {
 // --- LOS TEMAS ------------------------------------------------------------------
 //
 // Los pidió el autor el 23-12-2026: «añadir diferentes estilos visuales del firmware».
-// Cambian la letra, las cajas y el fondo; las medidas NO, que son las de Nitro.
+// Cambian la letra, las cajas y el fondo; las medidas NO, que son las de nitr0S.
 // Están explicados en diseno/linea-de-diseno.md.
 
 // Aire: sin fondo, un hilo y esquinas redondas. Letra Inter.
@@ -232,7 +232,7 @@ static const n0_maqueta_t outer_wilds = {
 extern const n0_fuente_t n0_fuente_mar, n0_fuente_mar_texto, n0_fuente_mar_dato, n0_fuente_mar_titulo, n0_fuente_mar_reloj,
     n0_fuente_mar_contador, n0_fuente_mar_titular, n0_fuente_mar_leida;
 static const n0_maqueta_t inmersion = {
-    .nombre = "Inmersión",
+    .nombre = "Abisal",
     .margen_x = 14,
     .margen_y = 0,
     .alto_cabecera = 60,

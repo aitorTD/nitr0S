@@ -38,11 +38,11 @@ Trece aplicaciones, siete botones y ninguna pantalla táctil.
 | | |
 | --- | --- |
 | **Compra** | La lista. Lo que marcas pasa a completados, con cinco segundos para arrepentirte |
-| **Tareas** | Recordatorios con fecha, y los que se repiten cada día, semana o mes |
+| **Recordatorios** | Con día y hora, lo más próximo arriba, y los que se repiten cada día, semana o mes |
 | **Calendario** y **Horario** | El mes de un vistazo, y el día hora a hora con lo que toca ahora |
 | **Test** | Preguntas que se corrigen al contestar o al final, como en un examen. Las que fallas vuelven antes |
 | **Tarjetas** | Mazos para repasar: ves el anverso, piensas y das la vuelta |
-| **Libros** | Los EPUB de la tarjeta microSD, con su portada y por donde los dejaste |
+| **Libros** | Los que subes al panel, y los EPUB que ya tuviera la tarjeta. Con su portada y por donde los dejaste |
 | **Noticias** | La edición que le mandes, para leer entera sin conexión |
 | **Notas** | Escritas en el panel, a mano en el aparato |
 | **Clima** | Ahora, por horas y la semana |
@@ -68,8 +68,8 @@ al apagarlo. La tinta no gasta por estar quieta, así que apagado puede seguir e
 
 ### Ocho temas
 
-No cambian solo la letra: cambian cómo se dibuja cada pantalla. Nitro, Limpio, Papel, Clásico,
-Cupertino, Windows 95, Outer Wilds e Inmersión.
+No cambian solo la letra: cambian cómo se dibuja cada pantalla. nitr0S, Limpio, Papel, Clásico,
+Cupertino, Windows 95, Outer Wilds y Abisal.
 
 <p align="center">
   <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los ocho temas">
@@ -224,8 +224,9 @@ herramientas/aparato.sh nitr0s           # compila y graba en la mitad libre
 python3 herramientas/aprovisionar.py usuario@nitr0s.local --device-id 1 --puerto <puerto>
 ```
 
-Los libros van en la carpeta `Pushed Books` de la tarjeta, la misma que usa el firmware de fábrica.
-nitr0S solo los lee.
+Los libros se suben en el panel, en *Libros* (`.epub` o `.txt`), y el aparato los descarga en la
+tarjeta microSD al sincronizar. También lee los que haya en `Pushed Books`, la carpeta del firmware de
+fábrica, y ahí no escribe ni borra nada.
 
 ### 3. Después
 

@@ -1,6 +1,6 @@
 // completar — marcar algo como hecho, con margen para arrepentirse.
 //
-// Lo comparten Compra y Tareas porque son la misma pantalla con otros datos, y
+// Lo comparten Compra y Recordatorios porque son la misma pantalla con otros datos, y
 // esto es lo que de verdad decide qué fila sale en cuál: dos listas, la de lo
 // que queda y la de lo hecho, sacadas del MISMO conjunto de datos filtrando
 // por la marca.

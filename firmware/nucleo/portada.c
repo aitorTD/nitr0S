@@ -157,7 +157,7 @@ void n0_portada(n0_lienzo_t *l, const char *version, const char *estado, const n
     }
     const n0_fuente_t *pie = tema->f_valor;
 
-    // Nitro va en negro y Outer Wilds en claro, como una carta del cielo.
+    // nitr0S va en negro y Outer Wilds en claro, como una carta del cielo.
     const uint8_t luz = cielo ? N0_TINTA : N0_PAPEL;
     if (!cielo) n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
 

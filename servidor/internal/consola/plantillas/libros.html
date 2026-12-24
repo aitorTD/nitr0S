@@ -1,0 +1,28 @@
+{{template "cabeza" .}}
+<div class="titulo"><div><h1>Libros</h1><p>{{if not .Libros}}Sube los tuyos y léelos en la app Libros del aparato.{{else}}{{cuenta (len .Libros) "libro" "libros"}}{{if .Faltan}}, {{if eq .Faltan (len .Libros)}}por descargar en el aparato{{else}}{{.Faltan}} por descargar{{end}}{{else}} en el aparato{{end}}.{{end}}</p></div></div>
+<div class="dos">
+<div class="marco">
+  {{if .Libros}}
+  <ul class="filas">{{range .Libros}}
+    <li><div class="fila fija"><span class="cuerpo">
+      <span class="nombre">{{.Titulo}}</span>
+      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{peso .Tamano}} · {{if .EnSitio}}En el aparato{{else}}<b>Se descarga al sincronizar</b>{{end}}</span></span>
+      <form method="post" action="/libros/quitar" onsubmit="return confirm('¿Quitar este libro? Al sincronizar se borra también del aparato.')">
+        <input type="hidden" name="hash" value="{{.Hash}}">
+        <button type="submit" aria-label="Quitar {{.Titulo}}">Quitar</button>
+      </form></div></li>{{end}}
+  </ul>
+  {{else}}<p class="vacio">Todavía no hay ninguno.</p>{{end}}
+</div>
+
+<section class="marco">
+  <header><h2>Subir libros</h2></header>
+  <form class="dentro" method="post" action="/libros/subir" enctype="multipart/form-data">
+    <div class="campo"><label for="libro">Archivos .epub o .txt</label>
+      <input id="libro" name="libro" type="file" accept=".epub,.txt,application/epub+zip,text/plain" multiple required></div>
+    <button class="fuerte" type="submit">Subir</button>
+    <p class="nota" style="margin-top:12px">Hasta {{.MaxMB}} MB cada uno y {{.Max}} en total. Los libros con protección anticopia no se pueden abrir.</p>
+  </form>
+</section>
+</div>
+{{template "pie" .}}

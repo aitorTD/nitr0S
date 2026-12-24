@@ -50,6 +50,11 @@
 #define CAMPO_FW_VERSION 2
 #define CAMPO_FW_FECHA 3
 #define CAMPO_FW_TAMANO 4
+// Los libros que se suben al panel: una entidad con la lista, que la escribe el servidor, y
+// los que hay en la tarjeta, que los dice el aparato. Ver servidor/internal/libros.
+#define TIPO_LIBROS 90
+#define CAMPO_LISTA 1
+#define CAMPO_TIENE 2
 // Los ajustes que se cambian también desde el panel. Ver servidor/internal/ajustes.
 #define TIPO_AJUSTE 30
 #define CAMPO_VALOR 1
@@ -379,6 +384,67 @@ bool n0_almacen_firmware(n0_firmware_t *out) {
     return false;
 }
 
+// El corte, entre caracteres: medio carácter UTF-8 no se pinta.
+static void copiar_texto(char *dst, size_t cap, const uint8_t *t, uint16_t n) {
+    uint16_t m = n < cap ? n : (uint16_t)(cap - 1);
+    while (m < n && m > 0 && (t[m] & 0xC0u) == 0x80u) m--;
+    memcpy(dst, t, m);
+    dst[m] = 0;
+}
+
+static const n0_ent_t *los_libros(const uint8_t **v, uint16_t *n) {
+    for (int i = 0; g_al && i < g_al->fus.n; i++) {
+        const n0_ent_t *e = &g_al->fus.ents[i];
+        if (e->tipo != TIPO_LIBROS || !n0_ent_viva(&g_al->fus, e)) continue;
+        *v = n0_ent_valor(&g_al->fus, e, CAMPO_LISTA, n);
+        return *v && *n && (*v)[0] == 1 ? e : NULL;
+    }
+    return NULL;
+}
+
+bool n0_almacen_libros_pi_hay(void) {
+    const uint8_t *v = NULL;
+    uint16_t n = 0;
+    return los_libros(&v, &n) != NULL;
+}
+
+// Por libro: 1 si es EPUB o 2 si es texto, el tamaño en cuatro bytes, el hash en 32, y el
+// título y el autor con su largo delante. Lo escribe servidor/internal/libros.
+bool n0_almacen_libro_pi(int i, n0_libro_pi_t *out) {
+    const uint8_t *v = NULL;
+    uint16_t total = 0;
+    if (i < 0 || i >= N0_LIBROS_PI_MAX || !los_libros(&v, &total)) return false;
+    const uint8_t *fin = v + total;
+    v++;
+    for (;; i--) {
+        if (fin - v < 39) return false;
+        const uint8_t *t = v + 37, *a = t + 1 + t[0];
+        if (a >= fin || fin - a < 1 + a[0]) return false;
+        if (i > 0) {
+            v = a + 1 + a[0];
+            continue;
+        }
+        out->epub = v[0] == 1;
+        out->tamano = (uint32_t)v[1] << 24 | (uint32_t)v[2] << 16 | (uint32_t)v[3] << 8 | v[4];
+        for (int k = 0; k < 32; k++) snprintf(out->hash + 2 * k, 3, "%02x", v[5 + k]);
+        memcpy(out->corto, v + 5, sizeof(out->corto));
+        copiar_texto(out->titulo, sizeof(out->titulo), t + 1, t[0]);
+        copiar_texto(out->autor, sizeof(out->autor), a + 1, a[0]);
+        return true;
+    }
+}
+
+bool n0_almacen_libros_pi_tengo(const uint8_t *cortos, int n) {
+    const uint8_t *v = NULL;
+    uint16_t k = 0;
+    const n0_ent_t *e = los_libros(&v, &k);
+    if (!e || n < 0 || n > N0_LIBROS_PI_MAX) return false;
+    k = 0;
+    v = n0_ent_valor(&g_al->fus, e, CAMPO_TIENE, &k);
+    if (k == n * 8 && (n == 0 || (v && memcmp(v, cortos, k) == 0))) return false;
+    return n0_almacen_fijar(g_al, e->id, TIPO_LIBROS, CAMPO_TIENE, cortos, (uint16_t)(n * 8)) == N0_OK;
+}
+
 // ¿Va `a` antes que `b`? Tres montones —por venir, vencidos, sin hora— y
 // dentro de cada uno el más cercano a ahora.
 static bool toca_antes(int64_t a, int64_t b, int64_t ahora) {
@@ -386,14 +452,6 @@ static bool toca_antes(int64_t a, int64_t b, int64_t ahora) {
     int mb = b == 0 ? 2 : (ahora > 0 && b < ahora) ? 1 : 0;
     if (ma != mb) return ma < mb;
     return ma == 1 ? a > b : a < b;
-}
-
-// El corte, entre caracteres: medio carácter UTF-8 no se pinta.
-static void copiar_texto(char *dst, size_t cap, const uint8_t *t, uint16_t n) {
-    uint16_t m = n < cap ? n : (uint16_t)(cap - 1);
-    while (m < n && m > 0 && (t[m] & 0xC0u) == 0x80u) m--;
-    memcpy(dst, t, m);
-    dst[m] = 0;
 }
 
 int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes) {

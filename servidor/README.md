@@ -66,6 +66,7 @@ aparato que se haya quedado atrás para ponerse al día.
 | `agente` | La API de los agentes |
 | `banco`, `bancos`, `repasos` | Validar y publicar preguntas, y sus resultados |
 | `calendario`, `horario`, `repetir` | Lo que tiene fecha |
+| `libros` | Los EPUB y los textos que se suben, y la lista de los que tiene que haber en la tarjeta |
 | `noticias`, `notas`, `ajustes` | Lo de esas apps, y el tema, las apps puestas y cuándo se sincroniza solo |
 | `tiempo`, `parte` | Baja el tiempo de Open-Meteo y lo pasa al aparato |
 | `bateria`, `firmware`, `cambios`, `unica` | La gráfica de batería, las versiones, avisar de lo nuevo y publicar lo que es una sola cosa |

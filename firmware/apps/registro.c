@@ -7,7 +7,7 @@
 // cada icono en la pantalla principal. Lo que se elige en Ajustes se guarda por el NÚMERO de
 // esta tabla: una app nueva va al final, y ninguna cambia de número.
 //
-//   Test         Compra     Tareas     Noticias
+//   Test         Compra     Recordatorios  Noticias
 //   Horario      Clima      Ajustes    Pomodoro
 //   Libros       Calendario App Store
 //
@@ -40,9 +40,9 @@ static char arena_estado[N0_ARENA_APP];
 static char arena_calendario[ARENA_CALENDARIO];
 static char arena_tienda[N0_ARENA_TIENDA];
 // Libros necesita más que las demás: tres portadas de 128×176 son 8,3 KB, las
-// fichas de los libros 3,6 y el trozo de texto otros 3. Es la app más cara del
+// fichas de los libros 7 y el trozo de texto otros 3. Es la app más cara del
 // aparato y se ve aquí, que es donde hay que verlo.
-#define ARENA_LIBROS 16384
+#define ARENA_LIBROS 20480
 // Una página de texto, la de titulares que se ve y el índice de los cuarenta.
 #define ARENA_NOTICIAS 8192
 // La semana entera y los textos de una pantalla.
@@ -51,7 +51,7 @@ static char arena_tienda[N0_ARENA_TIENDA];
 // Ocho días de veinticuatro bloques, con sus nombres enteros.
 #define ARENA_HORARIO 26624
 
-// Estas juntas son 70 KB. En el aparato las pone la plataforma en la PSRAM: en la
+// Estas juntas son 74 KB. En el aparato las pone la plataforma en la PSRAM: en la
 // RAM interna le quitan sitio a la radio y al TLS, y con la segunda ya ni enlazaba.
 #ifdef N0_ARENAS_DE_FUERA
 static char *arena_libros, *arena_noticias, *arena_clima, *arena_pomodoro, *arena_horario, *arena_tarjetas,

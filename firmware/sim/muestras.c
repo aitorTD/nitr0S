@@ -56,7 +56,7 @@ static void pantalla_tareas(n0_vista_t *v) {
     int16_t p = n0_pantalla(v, "Recordatorios");
     n0_pantalla_bateria(v, "62%", 62, false);
     int16_t l = n0_lista(v, p, 1, 0, 1, N0_LISTA_MARCA);
-    n0_lista_rotulo(v, l, "Tareas");
+    n0_lista_rotulo(v, l, "Por hacer");
     n0_lista_contador(v, l, "PENDIENTES: 4/5");
     n0_fila(v, l, "Llamar al médico", "hoy 09:00", N0_MARCA_HECHO);
     n0_fila(v, l, "Sacar la basura", "hoy 21:30", N0_MARCA_NINGUNA);
@@ -172,7 +172,7 @@ static void pantalla_estado(n0_vista_t *v) {
 static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *contador) {
     static const char *const ids[] = {"tests", "listas", "tareas", "noticias",
                                       "horario", "clima", "estado", "pomodoro", "libros", "calendario", "tienda"};
-    static const char *const nom[] = {"Test", "Compra", "Tareas", "Noticias",
+    static const char *const nom[] = {"Test", "Compra", "Recordatorios", "Noticias",
                                       "Horario", "Clima", "Ajustes", "Pomodoro", "Libros", "Calendario", "App Store"};
     int16_t r = n0_rejilla(v, t, "APLICACIONES", contador, sel);
     for (int i = 0; i < 11; i++)

@@ -8,7 +8,8 @@
 // LO QUE HAY EN LA TARJETA:
 //
 //   /Pushed Books/Moby Dick.epub    un libro. Solo se lee
-//   /nitr0s/libros/Moby Dick.txt    un libro en texto plano, UTF-8
+//   /nitr0s/libros/Moby Dick.txt    un libro en texto plano, UTF-8, o un .epub
+//   /nitr0s/libros/Moby ~1f2e3d4c.epub   uno que ha mandado la Pi, con su hash en el nombre
 //   (al lado) Moby Dick.pbm         portada puesta a mano, PBM binario (P4)
 //
 //   /nitr0s/cache/<id>.lec          el .epub ya convertido
@@ -38,15 +39,15 @@ static const char *ETQ = "libros";
 
 // DE DÓNDE SALEN LOS LIBROS, Y DÓNDE SE ESCRIBE.
 //
-// Dos sitios, y la diferencia importa:
+// Tres sitios, y la diferencia importa:
 //
 //   PUSHED  es la carpeta donde el aparato original deja los libros, en .epub.
 //           Es DE QUIEN USA EL APARATO: aquí solo se lee. Ni se escribe, ni se
 //           renombra, ni se borra nada.
-//   PROPIO  es la carpeta de quien quiera dejar un .txt a mano. También de
-//           lectura.
-//   CACHE   es la nuestra, y es la única donde se escribe: ahí van los .epub
-//           convertidos a texto y las marcas de por dónde ibas.
+//   PROPIO  es donde van los que manda la Pi, y donde quien quiera puede dejar los
+//           suyos. Se escriben y se borran los de la Pi; los demás no se tocan.
+//   CACHE   es la nuestra: ahí van los .epub convertidos a texto y las marcas de por
+//           dónde ibas.
 #define PUSHED TARJETA_RAIZ "/Pushed Books"
 #define PROPIO TARJETA_RAIZ "/nitr0s/libros"
 #define CACHE TARJETA_RAIZ "/nitr0s/cache"
@@ -66,8 +67,8 @@ typedef struct {
     bool marca_sucia;    // por dónde vas ha cambiado y no está en la tarjeta
 } fuente_t;
 
-static n0_libro_t g_libros[LIBROTECA_MAX];
-static fuente_t g_fuente[LIBROTECA_MAX];
+static n0_libro_t *g_libros;  // LIBROTECA_MAX de cada, en la PSRAM
+static fuente_t *g_fuente;
 static int g_n;
 static bool g_leido;
 static void (*g_avisar)(int pct);
@@ -135,6 +136,9 @@ static void titulo_de(const char *nombre, size_t quitar, char *dst, size_t tope)
     size_t n = 0;
     for (size_t i = 0; i < fin && n + 1 < tope; i++)
         dst[n++] = (nombre[i] == '_') ? ' ' : nombre[i];
+    dst[n] = 0;
+    // El « ~1f2e3d4c» de los que manda la Pi no es parte del título.
+    if (n > 9 && dst[n - 9] == '~' && strspn(dst + n - 8, "0123456789abcdef") == 8) n -= 9;
     while (n && dst[n - 1] == ' ') n--;
     dst[n] = 0;
 }
@@ -198,6 +202,13 @@ static void renglon(FILE *f, char *dst, size_t tope) {
     }
     memcpy(dst, l, n);
     dst[n] = 0;
+}
+
+static void escribir_ficha(const char *r, const char *titulo, const char *autor) {
+    FILE *f = fopen(r, "wb");
+    if (!f) return;
+    fprintf(f, "%s\n%s\n", titulo, autor);
+    fclose(f);
 }
 
 // El título y el autor que dijo el libro, si ya se miraron.
@@ -289,9 +300,18 @@ static void explorar(void) {
     g_n = 0;
     g_leido = true;
     if (!tarjeta_montada()) return;
+    if (!g_libros) {
+        const size_t n = LIBROTECA_MAX * (sizeof(*g_libros) + sizeof(*g_fuente));
+        g_libros = heap_caps_calloc(1, n, MALLOC_CAP_SPIRAM);
+        if (!g_libros) g_libros = calloc(1, n);
+        if (!g_libros) return;
+        g_fuente = (fuente_t *)(void *)(g_libros + LIBROTECA_MAX);
+    }
     asegurar_cache();
-    explorar_carpeta(PUSHED, true);
+    // Los propios, delante: si no caben todos, que no falte el que se acaba de mandar.
+    explorar_carpeta(PROPIO, true);
     explorar_carpeta(PROPIO, false);
+    explorar_carpeta(PUSHED, true);
     ESP_LOGI(ETQ, "%d libro(s) en la tarjeta", g_n);
 }
 
@@ -608,12 +628,8 @@ void libroteca_tapa_sacar(void) {
     free(ficha.imagen);
 
     if (leido && ficha.titulo[0] && ruta(r, sizeof(r), b->id, ".tit")) {
-        f = fopen(r, "wb");
-        if (f) {
-            fprintf(f, "%s\n%s\n", ficha.titulo, ficha.autor);
-            fclose(f);
-            ficha_guardada(b);
-        }
+        escribir_ficha(r, ficha.titulo, ficha.autor);
+        ficha_guardada(b);
     }
 }
 
@@ -714,4 +730,43 @@ n0_err_t libroteca_portada(n0_ctx_t *c, const char *id, uint8_t *bits, int16_t a
     if (g_fuente[i].sin_tapa) return N0_ERR_NO_ENCONTRADO;
     g_fuente[i].tapa_pedida = true;
     return N0_ERR_ESTADO;
+}
+
+// --- Los que manda la Pi ----------------------------------------------------------------
+
+static size_t extension(const char *nombre) { return epub_es(nombre) ? 5 : 4; }
+
+bool libroteca_poner(const char *de, const char *nombre, const char *titulo, const char *autor) {
+    char r[224], id[N0_LIBRO_ID];
+    if (snprintf(r, sizeof(r), "%s/%s", PROPIO, nombre) >= (int)sizeof(r) || !id_de(nombre, extension(nombre), id)) return false;
+    remove(r);  // uno a medias, de otra vez: FAT no renombra encima
+    if (rename(de, r) != 0) {
+        ESP_LOGE(ETQ, "no se pudo dejar «%s» en su sitio", nombre);
+        return false;
+    }
+    if (ruta(r, sizeof(r), id, ".tit")) escribir_ficha(r, titulo, autor);
+    return true;
+}
+
+bool libroteca_quitar(const char *nombre) {
+    static const char *const SUYOS[] = {".lec", ".tp1", ".tit", ".pos", ".tmp", ".tap", ".txt"};
+    char r[224], id[N0_LIBRO_ID];
+    if (snprintf(r, sizeof(r), "%s/%s", PROPIO, nombre) >= (int)sizeof(r) || remove(r) != 0) return false;
+    if (!id_de(nombre, extension(nombre), id)) return true;
+    const int i = indice_de(id);
+    if (i >= 0) g_fuente[i].marca_sucia = false;  // que no la vuelva a escribir libroteca_guardar()
+    for (size_t i = 0; i < sizeof(SUYOS) / sizeof(SUYOS[0]); i++)
+        if (ruta(r, sizeof(r), id, SUYOS[i])) remove(r);
+    return true;
+}
+
+void libroteca_releer(void) {
+    libroteca_guardar();
+    for (int i = 0; i < LIBROTECA_MAX; i++) {
+        free(g_tapas[i]);
+        g_tapas[i] = NULL;
+    }
+    g_n = 0;
+    g_leido = false;
+    libroteca_calentar();
 }

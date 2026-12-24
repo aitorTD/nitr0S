@@ -70,7 +70,7 @@ los iconos eran de poca calidad, que había texto que se cortaba y que las
 tipografías elegidas no salían. Las cuatro están hechas. Queda escrito aquí lo
 que se decidió, no solo lo que se cambió.
 
-### La tipografía de Nitro es JetBrains Mono
+### La tipografía de nitr0S es JetBrains Mono
 
 Esto es de cuando había un solo tema. Hoy cada uno trae sus letras: ver
 [la línea de diseño](linea-de-diseno.md).
@@ -120,7 +120,7 @@ maqueta.
 «GRANADA · ESTACIÓN CENTRAL» ya no existe: es «GRANADA», que es lo que el autor
 dijo que bastaba.
 
-Queda texto que se recorta con elipsis en las filas largas de Tareas y Tests
+Queda texto que se recorta con elipsis en las filas largas de Recordatorios y Tests
 —«Entregar la práctica…»—, y **eso se queda así**. El reparto de la fila ya le
 da a la etiqueta todo el ancho que el valor de la derecha no usa; el título
 simplemente no cabe. Una elipsis es la respuesta correcta a eso, no un defecto

@@ -144,6 +144,9 @@ Quedan en `~/nitr0S-copias`: las 30 últimas y la primera de cada mes. Si el Mac
 a la Pi, lo vuelve a intentar cada tres horas, y a la semana sin una copia buena sale un
 aviso.
 
+**No llevan los libros**, que son lo que más pesa y tienes el fichero del que salieron. Al restaurar,
+vuelve a subirlos.
+
 **No llevan secretos.** Ni los de los aparatos, ni la contraseña de la consola, ni los
 tokens, ni las claves de los certificados, que no salen de la Pi. Por eso restaurar
 acaba con un alta.

@@ -104,6 +104,12 @@ func (d *DB) CambiarNoticias(poner []Noticia, quitar []uint64) ([]uint64, error)
 	return ids, tx.Commit()
 }
 
+// BorrarContenido tira uno.
+func (d *DB) BorrarContenido(tipo, hash string) error {
+	_, err := d.sql.Exec(`DELETE FROM contenido WHERE tipo=? AND hash=?`, tipo, hash)
+	return err
+}
+
 // PodarContenido tira los objetos de un tipo que ya no apunta nadie. `salvo` es el
 // vigente. Los de después de `antes` se quedan: un aparato puede estar en mitad de
 // una sincronización con el puntero anterior en la mano.

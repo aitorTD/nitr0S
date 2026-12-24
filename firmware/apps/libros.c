@@ -30,7 +30,7 @@
 #include "../nucleo/vista.h"
 #include "registro.h"
 
-#define LIBROS_MAX 16
+#define LIBROS_MAX 32
 // Cuánto texto se tiene en memoria de una vez. Con la letra pequeña una página
 // llena no llega a 1,5 KB, así que en 3 KB cabe una y el principio de la
 // siguiente, que es lo que hace falta para no cortar una palabra por la mitad.
@@ -70,7 +70,7 @@ typedef struct {
 
     // Las portadas de los libros que se están viendo. Es lo más caro de la
     // app con diferencia, y por eso son solo las de una página de estantería:
-    // cargar las dieciséis costaría 45 KB para enseñar tres.
+    // cargarlas todas costaría 90 KB para enseñar tres.
     uint8_t portadas[N0_LIBROS_POR_PAGINA][N0_PORTADA_BYTES];
     bool portada_hay[N0_LIBROS_POR_PAGINA];
     int16_t portadas_de_pagina;  // de qué página son las que hay cargadas
@@ -455,7 +455,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     if (e->n == 0) {
         n0_vacio(v, p, "Sin libros",
-                 "Copia archivos .epub en la carpeta Pushed Books de la tarjeta.");
+                 "Súbelos en el panel web y sincroniza.");
         int16_t b0 = n0_barra(v, p);
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -518,7 +518,13 @@ static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
     (void)dataset;
     estado_t *e = est(c);
     if (e->leyendo || e->preparando) return N0_OK;
+    // El cursor, en el que estaba: pueden haber llegado otros por delante.
+    n0_libro_t era = {.id = ""};
+    if (e->n > 0) era = e->libros[e->sel];
     n0_err_t r = releer(c);
+    for (int i = 0; i < e->n; i++)
+        if (strcmp(e->libros[i].id, era.id) == 0) e->sel = (int16_t)i;
+    if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
     if (r == N0_OK) dejar_listo(c);
     return r;
 }
@@ -526,10 +532,10 @@ static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_LECTURA,
     .subtitulo = "Los libros de tu tarjeta",
-    .texto = "Lee los EPUB y TXT de la tarjeta SD, con sus portadas y cuatro tamaños de letra. Se abre "
-             "por donde lo dejaste.",
-    .novedades = "La barra de lo leído cambia con el tema que elijas.",
-    .version = "0.9.12",
+    .texto = "Lee los EPUB y TXT que subas al panel web o que tengas en la tarjeta SD, con sus portadas "
+             "y cuatro tamaños de letra. Se abre por donde lo dejaste.",
+    .novedades = "Sube libros desde el panel web: llegan al sincronizar.",
+    .version = "0.9.23",
     .datos = "Tarjeta SD",
 };
 

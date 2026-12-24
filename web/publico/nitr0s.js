@@ -92,7 +92,7 @@ async function cargar() {
   }
   n0 = e;
 }
-const NOMBRES = { listas: 'Compra', tareas: 'Tareas', horario: 'Horario', clima: 'Clima', tests: 'Test', libros: 'Libros', pomodoro: 'Pomodoro', notas: 'Notas', calendario: 'Calendario', noticias: 'Noticias', tarjetas: 'Tarjetas', tienda: 'App Store', estado: 'Ajustes' };
+const NOMBRES = { listas: 'Compra', tareas: 'Recordatorios', horario: 'Horario', clima: 'Clima', tests: 'Test', libros: 'Libros', pomodoro: 'Pomodoro', notas: 'Notas', calendario: 'Calendario', noticias: 'Noticias', tarjetas: 'Tarjetas', tienda: 'App Store', estado: 'Ajustes' };
 const aparato = $('#aparato'), lienzo = $('#cristal');
 const cristal = new Cristal(lienzo);
 function ver(modo) {
@@ -403,7 +403,7 @@ function tic(ahora) {
 function despertar() { sucio = true; if (!corriendo) { corriendo = true; requestAnimationFrame(tic); } }
 
 // --- Los ocho temas ----------------------------------------------------------
-const TEMAS = ['nitr0S', 'Clean', 'Papel', 'Clásico', 'Cupertino', 'Windows 95', 'Outer Wilds', 'Abysal'];
+const TEMAS = ['nitr0S', 'Clean', 'Papel', 'Clásico', 'Cupertino', 'Windows 95', 'Outer Wilds', 'Abisal'];
 const tira = $('.tira');
 let tiras = [], viendo = '', vista = false;
 function montarTira() {

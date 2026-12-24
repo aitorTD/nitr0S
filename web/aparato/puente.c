@@ -287,7 +287,7 @@ EXPORTA("pomodoro") int pomodoro(void) {
 
 // --- La noche, en movimiento -------------------------------------------------
 //
-// La pantalla de apagado de Inmersión con el agua viva. Los dibujos son los del aparato; aquí solo
+// La pantalla de apagado de Abisal con el agua viva. Los dibujos son los del aparato; aquí solo
 // se mueven. `t` son décimas de segundo.
 static uint8_t g_noche[sizeof(g_bits)], g_cielo[sizeof(g_bits)];
 static int32_t sen(int32_t g) {  // de grados a -1000…1000, sin tabla

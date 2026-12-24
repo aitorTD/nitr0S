@@ -24,7 +24,7 @@ quitarle la marca, no moverlo de sitio. Y la consola, el agente y la
 sincronización siguen viendo exactamente lo que veían: una lista con sus
 marcas.
 
-Vale igual para Compra y para Tareas, y por eso la lógica vive en un sitio
+Vale igual para Compra y para Recordatorios, y por eso la lógica vive en un sitio
 solo, `apps/completar.c`, y las dos apps la usan.
 
 ## El margen: lo que se retrasa no es la escritura
