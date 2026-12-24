@@ -82,8 +82,6 @@ typedef enum {
     N0_CARGA_SIN_PINTAR,
 } n0_carga_t;
 
-const char *n0_carga_str(n0_carga_t c);
-
 void n0_lanzador_init(n0_lanzador_t *l, const n0_servicios_t *sv, uint64_t (*ahora_us)(void));
 
 // Conecta el árbitro. A partir de aquí, abandonar una app le quita sus

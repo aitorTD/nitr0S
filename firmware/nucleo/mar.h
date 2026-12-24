@@ -15,7 +15,6 @@ void n0_mar_burbujas(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v);
 // pinta antes. En calma (`pausa`) el agua es a rayas y deja libre el centro. De `t0` a
 // `t1` hay un renglón pequeño, que la superficie no parte.
 void n0_mar_vaso(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t mil, bool pausa, bool buzo, int32_t t0, int32_t t1);
-void n0_mar_buceador(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v);
 // El cielo de noche, de arriba a `alto`: estrellas sueltas y la Vía Láctea, que entra por la
 // izquierda a la altura de `eje`.
 void n0_mar_via_lactea(n0_lienzo_t *l, int16_t alto, int32_t eje, uint8_t v);

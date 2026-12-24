@@ -237,9 +237,6 @@ typedef enum {
     // botones; para la app es el mismo evento.
     N0_EV_FILA,
     N0_EV_DATOS_CAMBIADOS,  // un conjunto de datos suyo cambió
-    N0_EV_BATERIA,
-    N0_EV_RELOJ,
-    N0_EV_SYNC,
     // UNA PULSACIÓN EN CRUDO, sin pasar por el mapa. Es la excepción a «el
     // núcleo nunca ve botones», y existe por una razón concreta: el editor de
     // teclas tiene que poder decir CUÁL ES CUÁL, y en un aparato cuyas teclas

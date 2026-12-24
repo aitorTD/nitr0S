@@ -119,7 +119,7 @@ static bool hay_ca_de_casa(void) {
 // ¿El servidor configurado es el de casa, o uno público?
 //
 // La diferencia no es de confianza: es de QUIÉN PUEDE FIRMARLO. Una CA pública
-// no firma, ni debe firmar, un certificado para 192.168.0.36 ni para un
+// no firma, ni debe firmar, un certificado para 192.168.1.50 ni para un
 // nombre .local, porque nadie puede demostrar que esa dirección sea suya. Así
 // que un servidor que se llama así solo puede ir con certificado propio, y uno
 // que se llama nitros.example.com solo puede ir con el paquete público.
@@ -190,8 +190,6 @@ bool red_init(void) {
     }
     return true;
 }
-
-bool red_conectada(void) { return g_encendida; }
 
 static bool g_habia;
 static bool (*g_prisa)(void);

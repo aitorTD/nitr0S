@@ -485,7 +485,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 `
 
-// PeerAcked es la marca de agua que el par dice tener DEL FLUJO DEL SERVIDOR.
+// SetPeerAcked guarda la marca de agua que el par dice tener DEL FLUJO DEL SERVIDOR.
 // Es lo que permite distinguir "guardado en la Pi" de "entregado al aparato",
 // que el brief exige mostrar como dos estados distintos.
 func (d *DB) SetPeerAcked(peerID, acked uint64) error {
@@ -506,16 +506,7 @@ func (d *DB) PeerAcked(peerID uint64) (uint64, error) {
 	return uint64(v), err
 }
 
-func (d *DB) PeerLastSeen(peerID uint64) (int64, error) {
-	var v int64
-	err := d.sql.QueryRow(`SELECT last_seen FROM peers WHERE peer_id=?`, int64(peerID)).Scan(&v)
-	if err == sql.ErrNoRows {
-		return 0, nil
-	}
-	return v, err
-}
-
-// Par es alguien que sincroniza: el aparato, o un móvil con la app web.
+// Par es alguien que sincroniza.
 type Par struct {
 	ID    uint64
 	Acked uint64 // hasta dónde dice tener lo que escribe el servidor

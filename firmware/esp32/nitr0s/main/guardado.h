@@ -83,9 +83,6 @@ typedef struct guardado_region guardado_region_t;
 extern guardado_region_t *const GUARDADO_SALIDA;
 extern guardado_region_t *const GUARDADO_ENTRADA;
 
-// Cuánto mide la región, para saber qué buffer hace falta.
-size_t guardado_tam(const guardado_region_t *r);
-
 // Abre la partición y vuelca lo guardado en `log`. Devuelve los bytes leídos,
 // que son TODOS los de la región: quien llama se los pasa a
 // n0_almacen_cargar(), que ya sabe parar donde el último marco deje de cuadrar.

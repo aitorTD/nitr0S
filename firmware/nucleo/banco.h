@@ -36,7 +36,6 @@
 #define N0_BANCO_MAX_ENUNCIADO 320
 #define N0_BANCO_MAX_OPCION 128
 #define N0_BANCO_MAX_OPCIONES 6
-#define N0_BANCO_MAX_NOMBRE 64
 // Un banco de TARJETAS es el mismo documento con una sola opción por pregunta: el enunciado
 // es el anverso y la opción, el reverso. Como no hay más, ocupa el sitio de las seis.
 #define N0_BANCO_MAX_REVERSO (N0_BANCO_MAX_OPCIONES * N0_BANCO_MAX_OPCION)
@@ -53,10 +52,6 @@ typedef struct {
     char opciones[N0_BANCO_MAX_OPCIONES][N0_BANCO_MAX_OPCION];
 } n0_banco_pregunta_t;
 
-// Cuántas preguntas tiene el banco. 0 si el JSON no se entiende, que es lo
-// mismo que un banco vacío desde el punto de vista de quien lo va a usar.
-int n0_banco_cuantas(const char *json, size_t n);
-
 // La pregunta `i`, contando desde 0. Devuelve false si no está o si no se
 // entiende, y entonces `out` queda sin tocar.
 //
@@ -70,9 +65,6 @@ bool n0_banco_pregunta(const char *json, size_t n, int i, n0_banco_pregunta_t *o
 // Todas, de una pasada, y devuelve cuántas. Lo que recibe `ver` vale mientras dura la llamada.
 int n0_banco_recorrer(const char *json, size_t n,
                       void (*ver)(void *ctx, int i, const n0_banco_pregunta_t *p), void *ctx);
-
-// El nombre del banco, por si hace falta sin mirar la entidad que lo apunta.
-bool n0_banco_nombre(const char *json, size_t n, char *out, size_t cap);
 
 // Su bank_id, o 0 si no lo trae.
 uint32_t n0_banco_id(const char *json, size_t n);

@@ -25,7 +25,6 @@ typedef enum {
     N0_NODO_VACIO,
     N0_NODO_OCUPADO,
     N0_NODO_ERROR,
-    N0_NODO_INSIGNIA,
     N0_NODO_BARRA,   // barra de acciones; su forma es decisión visual
     N0_NODO_ACCION,
     // La pantalla de inicio. NO encaja en el esquema cabecera/cuerpo/barra del
@@ -278,7 +277,6 @@ void n0_pregunta_veredicto(n0_vista_t *v, int16_t pregunta, n0_marca_t m, const 
 int16_t n0_vacio(n0_vista_t *v, int16_t padre, const char *que_falta, const char *que_hacer);
 int16_t n0_ocupado(n0_vista_t *v, int16_t padre, const char *haciendo, int16_t paso, int16_t total);
 int16_t n0_error(n0_vista_t *v, int16_t padre, const char *codigo, const char *frase, const char *que_hacer);
-int16_t n0_insignia(n0_vista_t *v, int16_t padre, n0_marca_t m);
 // Un campo que se está escribiendo. `etiqueta` es de qué campo se trata,
 // `texto` lo que lleva escrito, `celda` dónde está el cursor en la rejilla
 // —un número que solo entiende el renderizador del aparato—, y `usados` y

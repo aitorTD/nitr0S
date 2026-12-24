@@ -13,7 +13,7 @@ NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/maquetas.c nucleo/lanzador.c nucleo/opfmt.c nucleo/fusion.c \
            nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/repasos.c nucleo/planificador.c nucleo/autonomia.c nucleo/novedad.c nucleo/arbitro.c nucleo/agenda.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \
-           nucleo/fuente_reloj.c nucleo/fuente_logo.c nucleo/fuente_pila.c nucleo/fuente_marca.c nucleo/fuente_mes.c nucleo/fuente_mes_titulo.c nucleo/fuente_temas.c nucleo/cielo.c \
+           nucleo/fuente_reloj.c nucleo/fuente_pila.c nucleo/fuente_mes.c nucleo/fuente_mes_titulo.c nucleo/fuente_temas.c nucleo/cielo.c \
            nucleo/fuente_fuerte.c nucleo/fuente_lectura.c nucleo/lectura.c \
            nucleo/iconos.c nucleo/teclas.c nucleo/portada.c nucleo/teclado.c nucleo/palabras.c nucleo/palabras_datos.c \
            nucleo/banco.c nucleo/edicion.c nucleo/clima.c nucleo/horario.c nucleo/repetir.c nucleo/calendario.c nucleo/trozos.c nucleo/pomodoro.c \
@@ -79,10 +79,8 @@ arbitro: nucleo/arbitro.c nucleo/agenda.c pruebas/test_arbitro.c
 	$(CC) $(CFLAGS) -o nitr0arbitro nucleo/arbitro.c nucleo/agenda.c pruebas/test_arbitro.c
 	./nitr0arbitro
 
-# Lo que el APARATO va a sacar por el puerto serie mientras no haya mapa de
-# patas del panel: el mismo volcador, con las pantallas de muestra. Sirve para
-# juzgar si se lee ANTES de grabar nada, que si no la primera sesión con el
-# aparato se gasta entera en descubrir que no.
+# Lo que el aparato saca por el puerto serie cuando el panel no contesta: el mismo
+# volcador, con las pantallas de muestra.
 #   make consola            todas
 #   make consola M=tareas   una
 MIRAR := esp32/nitr0s/main/consolapantalla.c esp32/nitr0s/pruebas/mirar.c

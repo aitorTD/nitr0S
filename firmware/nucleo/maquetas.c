@@ -1,16 +1,8 @@
-// maquetas — propuestas de disposición para la fase visual.
+// maquetas — los ocho temas, cada uno en su tabla.
 //
-// NINGUNA ESTÁ APROBADA. Son material para que el autor compare, que es
-// exactamente lo que pide §12.3 del brief.
-//
-// Reajustadas el 28-11-2026 al panel REAL: 480 x 800 VERTICAL a 217 PPI, no
-// 800 x 480 apaisado como se había supuesto. Un panel vertical cabe menos
-// texto por línea y muchas más filas, así que los números cambian enteros.
-//
-// Todas respetan las restricciones FUNCIONALES de §12.1, que no son
-// negociables: 1 bit, sin grises, sin trazos finos para nada importante, se
-// pagina y no se hace scroll, y el acuse de una pulsación cabe en la región
-// más pequeña posible.
+// Todos respetan lo que no es negociable (brief §12.1): 1 bit, sin grises, se pagina y no se
+// hace scroll, y el acuse de una pulsación cabe en la región más pequeña posible. Las medidas
+// son las del panel real, 480 x 800 vertical a 217 PPI, y las MISMAS en todos.
 #include "render.h"
 
 extern const n0_fuente_t n0_fuente_cuerpo;
@@ -19,7 +11,6 @@ extern const n0_fuente_t n0_fuente_fuerte;
 extern const n0_fuente_t n0_fuente_pequena;
 extern const n0_fuente_t n0_fuente_reloj;
 extern const n0_fuente_t n0_fuente_contador;
-extern const n0_fuente_t n0_fuente_logo;
 extern const n0_fuente_t n0_fuente_papel_reloj, n0_fuente_limpia_reloj, n0_fuente_clasica_reloj;
 extern const n0_fuente_t n0_fuente_papel, n0_fuente_papel_dato;
 extern const n0_fuente_t n0_fuente_limpia, n0_fuente_limpia_dato, n0_fuente_limpia_texto;
@@ -28,20 +19,19 @@ extern const n0_fuente_t n0_fuente_cupertino_reloj;
 extern const n0_fuente_t n0_fuente_ventanas, n0_fuente_ventanas_titulo, n0_fuente_ventanas_dato, n0_fuente_ventanas_reloj;
 extern const n0_fuente_t n0_fuente_hoguera, n0_fuente_hoguera_titulo, n0_fuente_hoguera_dato, n0_fuente_hoguera_texto,
     n0_fuente_hoguera_reloj;
-extern const n0_fuente_t n0_fuente_limpia_titular, n0_fuente_limpia_leida, n0_fuente_limpia_contador, n0_fuente_limpia_marca;
-extern const n0_fuente_t n0_fuente_papel_contador, n0_fuente_papel_marca, n0_fuente_clasica_contador, n0_fuente_clasica_marca;
-extern const n0_fuente_t n0_fuente_cupertino_contador, n0_fuente_ventanas_contador, n0_fuente_ventanas_marca;
-extern const n0_fuente_t n0_fuente_hoguera_titular, n0_fuente_hoguera_contador, n0_fuente_hoguera_marca;
+extern const n0_fuente_t n0_fuente_limpia_titular, n0_fuente_limpia_leida, n0_fuente_limpia_contador;
+extern const n0_fuente_t n0_fuente_papel_contador, n0_fuente_clasica_contador;
+extern const n0_fuente_t n0_fuente_cupertino_contador, n0_fuente_ventanas_contador;
+extern const n0_fuente_t n0_fuente_hoguera_titular, n0_fuente_hoguera_contador;
 extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_texto, n0_fuente_limpia_titulo, n0_fuente_clasica_titulo;
 
-// A — densa. LA DEL APARATO, y desde el 22-12-2026 la que lleva la línea de
-// diseño que eligió el autor (diseno/linea-de-diseno.md): tarjetas de borde de
-// 2 px con sombra dura, cabecera y pie a sangre, lo hecho en negativo. Las
-// medidas salen de su maqueta: tarjeta de 54 px, una cada 64, a 14 del borde.
-// `margen_y` es 0 porque las dos franjas tocan el borde del cristal.
+// Nitro, el de fábrica, con la línea de diseño que eligió el autor el 22-12-2026
+// (diseno/linea-de-diseno.md): tarjetas de borde de 2 px con sombra dura, cabecera y pie a
+// sangre, lo hecho en negativo. Las medidas salen de su maqueta: tarjeta de 54 px, una cada
+// 64, a 14 del borde. `margen_y` es 0 porque las dos franjas tocan el borde del cristal.
 //
 // LA SELECCIÓN DEJÓ DE SER UNA BARRA INVERTIDA el 20-12-2026, y no por gusto.
-// Es la maqueta que usa el aparato, y en este cristal el coste de un refresco
+// En este cristal el coste de un refresco
 // escala con el ANCHO de lo que cambia, porque va montado girado y el barrido
 // recorre columnas del lienzo. Una fila invertida cambia las 480 columnas, así
 // que bajar una fila costaba un refresco entero —607 ms medidos— en cada
@@ -53,7 +43,6 @@ extern const n0_fuente_t n0_fuente_cabeza, n0_fuente_papel_texto, n0_fuente_limp
 // posible», que es exactamente esto.
 const n0_maqueta_t n0_maqueta_densa = {
     .nombre = "Nitro",
-    .descripcion = "tarjetas de la línea de diseño, selección por cuña",
     .margen_x = 14,
     .margen_y = 0,
     .alto_cabecera = 60,
@@ -62,8 +51,6 @@ const n0_maqueta_t n0_maqueta_densa = {
     .alto_rotulo = 34,
     .sangria_marca = 44,
     .fondo = N0_FONDO_RELIEVE,
-    .sel_invertida = 0,
-    .barra_arriba = 0,
     .f_titulo = &n0_fuente_titulo,
     .f_fuerte = &n0_fuente_fuerte,
     .f_cuerpo = &n0_fuente_cuerpo,
@@ -71,77 +58,12 @@ const n0_maqueta_t n0_maqueta_densa = {
     .f_valor = &n0_fuente_pequena,
     .f_reloj = &n0_fuente_reloj,
     .f_contador = &n0_fuente_contador,
-    .f_logo = &n0_fuente_logo,
 };
-
-// B — holgada. Menos filas, más aire, sin reglas. Pensada para leerse de un
-// vistazo con el aparato en la mano y con poca luz, que es la restricción real
-// de este panel: sin luz frontal, el contraste y el tamaño son todo.
-const n0_maqueta_t n0_maqueta_holgada = {
-    .nombre = "holgada",
-    .descripcion = "menos tarjetas, más aire, selección invertida",
-    .margen_x = 22,
-    .margen_y = 0,
-    .alto_cabecera = 70,
-    .alto_fila = 76,
-    .alto_barra = 70,
-    .alto_rotulo = 38,
-    .sangria_marca = 48,
-    .fondo = N0_FONDO_RELIEVE,
-    .sel_invertida = 1,
-    .barra_arriba = 0,
-    .f_titulo = &n0_fuente_titulo,
-    .f_fuerte = &n0_fuente_fuerte,
-    .f_cuerpo = &n0_fuente_cuerpo,
-    .f_barra = &n0_fuente_pequena,
-    .f_valor = &n0_fuente_pequena,
-    .f_reloj = &n0_fuente_reloj,
-    .f_contador = &n0_fuente_contador,
-    .f_logo = &n0_fuente_logo,
-};
-
-// C — cuña arriba. Como la densa en lo de la cuña, y se diferencia ya solo en
-// que pone la barra de etiquetas ARRIBA y da más aire a cada fila.
-//
-// Nació para poner a prueba una pregunta concreta —si invertir una fila entera
-// deja más fantasma que pintar una cuña— y la pregunta se contestó por otro
-// lado: la fila invertida no solo ensucia más, cuesta un refresco de pantalla
-// entera por pulsación. La densa se quedó con la cuña, así que esta ya no es
-// la alternativa a nada: es otra disposición.
-const n0_maqueta_t n0_maqueta_cuna = {
-    .nombre = "cuna",
-    .descripcion = "barra de etiquetas arriba, selección por cuña lateral",
-    .margen_x = 18,
-    .margen_y = 0,
-    .alto_cabecera = 62,
-    .alto_fila = 68,
-    .alto_barra = 64,
-    .alto_rotulo = 34,
-    .sangria_marca = 46,
-    .fondo = N0_FONDO_RELIEVE,
-    .sel_invertida = 0,
-    .barra_arriba = 1,
-    .f_titulo = &n0_fuente_titulo,
-    .f_fuerte = &n0_fuente_fuerte,
-    .f_cuerpo = &n0_fuente_cuerpo,
-    .f_barra = &n0_fuente_pequena,
-    .f_valor = &n0_fuente_pequena,
-    .f_reloj = &n0_fuente_reloj,
-    .f_contador = &n0_fuente_contador,
-    .f_logo = &n0_fuente_logo,
-};
-
-const n0_maqueta_t *const n0_maquetas[] = {
-    &n0_maqueta_densa,
-    &n0_maqueta_holgada,
-    &n0_maqueta_cuna,
-};
-const int n0_n_maquetas = 3;
 
 // --- LOS TEMAS ------------------------------------------------------------------
 //
 // Los pidió el autor el 23-12-2026: «añadir diferentes estilos visuales del firmware».
-// Cambian la letra, las cajas y el fondo; las medidas NO, que son las de la densa.
+// Cambian la letra, las cajas y el fondo; las medidas NO, que son las de Nitro.
 // Están explicados en diseno/linea-de-diseno.md.
 
 // Aire: sin fondo, un hilo y esquinas redondas. Letra Inter.
@@ -165,8 +87,6 @@ static const n0_maqueta_t limpio = {
     .f_valor = &n0_fuente_limpia_dato,
     .f_reloj = &n0_fuente_limpia_reloj,
     .f_contador = &n0_fuente_limpia_contador,
-    .f_logo = &n0_fuente_logo,
-    .f_marca = &n0_fuente_limpia_marca,
     .f_titular = &n0_fuente_limpia_titular,
     .f_leida = &n0_fuente_limpia_leida,
     .f_resumen = &n0_fuente_limpia_texto,
@@ -193,8 +113,6 @@ static const n0_maqueta_t papel = {
     .f_valor = &n0_fuente_papel_dato,
     .f_reloj = &n0_fuente_papel_reloj,
     .f_contador = &n0_fuente_papel_contador,
-    .f_logo = &n0_fuente_logo,
-    .f_marca = &n0_fuente_papel_marca,
 };
 
 // Los ordenadores de 1984, que también eran de un bit: rayas en el título, ventanas y letra
@@ -220,8 +138,6 @@ static const n0_maqueta_t clasico = {
     .f_valor = &n0_fuente_clasica_dato,
     .f_reloj = &n0_fuente_clasica_reloj,
     .f_contador = &n0_fuente_clasica_contador,
-    .f_logo = &n0_fuente_logo,
-    .f_marca = &n0_fuente_clasica_marca,
     .f_titular = &n0_fuente_clasica_titulo,
     .f_leida = &n0_fuente_clasica,
     .f_resumen = &n0_fuente_clasica_dato,
@@ -251,8 +167,6 @@ static const n0_maqueta_t cupertino = {
     .f_valor = &n0_fuente_limpia_dato,
     .f_reloj = &n0_fuente_cupertino_reloj,
     .f_contador = &n0_fuente_cupertino_contador,
-    .f_logo = &n0_fuente_logo,
-    .f_marca = &n0_fuente_limpia_marca,
     .f_titular = &n0_fuente_limpia_titular,
     .f_leida = &n0_fuente_limpia_leida,
     .f_resumen = &n0_fuente_limpia_texto,
@@ -280,8 +194,6 @@ static const n0_maqueta_t ventanas = {
     .f_valor = &n0_fuente_ventanas_dato,
     .f_reloj = &n0_fuente_ventanas_reloj,
     .f_contador = &n0_fuente_ventanas_contador,
-    .f_logo = &n0_fuente_logo,
-    .f_marca = &n0_fuente_ventanas_marca,
     .f_titular = &n0_fuente_ventanas_titulo,
     .f_leida = &n0_fuente_ventanas,
     .f_resumen = &n0_fuente_ventanas,
@@ -310,8 +222,6 @@ static const n0_maqueta_t outer_wilds = {
     .f_valor = &n0_fuente_hoguera_dato,
     .f_reloj = &n0_fuente_hoguera_reloj,
     .f_contador = &n0_fuente_hoguera_contador,
-    .f_logo = &n0_fuente_logo,
-    .f_marca = &n0_fuente_hoguera_marca,
     .f_titular = &n0_fuente_hoguera_titular,
     .f_leida = &n0_fuente_hoguera,
     .f_resumen = &n0_fuente_hoguera_texto,
@@ -342,8 +252,6 @@ static const n0_maqueta_t inmersion = {
     .f_valor = &n0_fuente_mar_dato,
     .f_reloj = &n0_fuente_mar_reloj,
     .f_contador = &n0_fuente_mar_contador,
-    .f_logo = &n0_fuente_logo,
-    .f_marca = &n0_fuente_limpia_marca,
     .f_titular = &n0_fuente_mar_titular,
     .f_leida = &n0_fuente_mar_leida,
     .f_resumen = &n0_fuente_mar_texto,

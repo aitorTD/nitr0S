@@ -52,7 +52,7 @@ func abrirEn(t *testing.T, path string) *fixture {
 		ServerID: serverID, DatasetID: datasetID,
 		Schema: merge.MapSchema{typeItem: merge.OwnerShared},
 		Now:    func() time.Time { return time.Unix(1764300000, 0) },
-		EnCasa: func() string { return "192.168.0.36:9443" },
+		EnCasa: func() string { return "192.168.1.50:9443" },
 	})
 	srv := httptest.NewServer(h.Routes())
 	t.Cleanup(func() { srv.Close(); db.Close() })
@@ -526,7 +526,7 @@ func TestElAparatoDiceCuantoLeCabe(t *testing.T) {
 	if todas != 120 {
 		t.Errorf("con sitio de sobra vienen %d de 120", todas)
 	}
-	if h := resp.Header.Get("X-nitr0S-En-Casa"); h != "192.168.0.36:9443" {
+	if h := resp.Header.Get("X-nitr0S-En-Casa"); h != "192.168.1.50:9443" {
 		t.Errorf("en casa: %q", h)
 	}
 	_, _, resp = pide("/v1/sync/ops", []byte("otro secreto que no es el de este aparato"))

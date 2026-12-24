@@ -82,7 +82,6 @@ bool botones_init(void);
 // Lo que haya pulsado en el botón de encendido AHORA no cuenta como orden de
 // apagar: hay que soltarlo antes. Es el dedo que acaba de encender el aparato.
 void botones_encendido_perdonar(void);
-void botones_cerrar(void);
 
 // La lectura cruda: un mapa de bits con una posición por botón, 1 = pulsado.
 // -1 si las patas no están abiertas. Es lo que enseña el diagnóstico y lo
@@ -106,12 +105,6 @@ void botones_escuchar(void);
 // ninguna app y hay que pulsar dos veces. Pide el mapa de teclas cargado, o
 // sea que va DESPUÉS de botones_init().
 void botones_encolar_despertar(uint64_t patas);
-
-// Ya no hace nada: el muestreo va en su propio temporizador de 5 ms desde que
-// se midió que el bucle, bloqueado 600 ms pintando, se comía las pulsaciones
-// cortas. Se deja declarada y vacía para que quien la llame no crea que hace
-// falta.
-void botones_tic(uint64_t ahora_us);
 
 // Saca el siguiente evento, si lo hay. Devuelve false cuando no queda nada.
 bool botones_siguiente(n0_evento_t *ev);
@@ -145,11 +138,6 @@ bool botones_alguno_pulsado(void);
 // true UNA vez por pulsación y se rearma al soltar, así que quien lo consulta
 // en un bucle no apaga dos veces.
 bool botones_apagado_pedido(void);
-
-// ¿Está el botón de encendido pulsado AHORA? Lo pregunta el arranque para
-// confirmar que quien despertó al aparato lo mantuvo pulsado de verdad, y no
-// que se lo rozó el bolsillo.
-bool botones_encendido_pulsado(void);
 
 // ¿Se mantiene pulsado durante `ms` seguidos? Bloquea ese tiempo y devuelve
 // false en cuanto se suelte.

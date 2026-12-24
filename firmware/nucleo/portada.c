@@ -146,20 +146,18 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
     en_medio(l, fp, pie, version, tinta);
 }
 
-void n0_portada(n0_lienzo_t *l, const n0_fuente_t *marca, const n0_fuente_t *pie,
-                const char *version, const char *estado, const n0_maqueta_t *tema) {
-    if (!l || !marca || !pie) return;
+void n0_portada(n0_lienzo_t *l, const char *version, const char *estado, const n0_maqueta_t *tema) {
+    if (!l) return;
+    if (!tema) tema = n0_tema(0);
     n0_limpiar(l);
-    if (tema && tema->f_marca) {
-        if (tema->fondo != N0_FONDO_CIELO) {
-            vestida(l, version ? version : "", estado ? estado : "", tema);
-            return;
-        }
-        pie = tema->f_valor;
+    const bool cielo = tema->fondo == N0_FONDO_CIELO;
+    if (!cielo && tema != n0_tema(0)) {
+        vestida(l, version ? version : "", estado ? estado : "", tema);
+        return;
     }
+    const n0_fuente_t *pie = tema->f_valor;
 
     // Nitro va en negro y Outer Wilds en claro, como una carta del cielo.
-    const bool cielo = tema && tema->fondo == N0_FONDO_CIELO;
     const uint8_t luz = cielo ? N0_TINTA : N0_PAPEL;
     if (!cielo) n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
 

@@ -39,11 +39,4 @@ i2c_master_bus_handle_t energia_bus(void);
 // la tensión—, y en ese caso `out->cargando` sigue valiendo.
 bool energia_leer(energia_t *out);
 
-// Para la consola de diagnóstico: los cuatro registros crudos del medidor, tal
-// y como vienen. Si no hay medidor devuelve false. Esto existe porque la hoja
-// de datos del CW2017 circula en copias de terceros y la forma de comprobar
-// que se está interpretando bien es mirar los bytes con la batería medida con
-// un polímetro al lado.
-bool energia_crudo(uint8_t out[4]);
-
 #endif

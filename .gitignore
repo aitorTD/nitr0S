@@ -4,6 +4,9 @@ provision.json
 *.db-wal
 *.db-shm
 
+# Lo que deja macOS
+.DS_Store
+
 # Binarios compilados
 /servidor/nitr0sd
 /servidor/nitr0sd-*

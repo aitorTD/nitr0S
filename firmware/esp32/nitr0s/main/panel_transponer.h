@@ -66,8 +66,6 @@ bool panel_transponer(const uint8_t *bits, bool invertir,
 // No es código muerto ni una versión vieja que se quedó: es la DEFINICIÓN de
 // lo que hay que hacer, y la rápida vale exactamente mientras dé lo mismo que
 // ella. La prueba compara las dos.
-bool panel_transponer_lento(const uint8_t *bits, bool invertir,
-                            panel_emitir_fn emitir, void *ctx);
 // Con los espejos como argumento, para poder probar las cuatro orientaciones
 // sin recompilar.
 bool panel_transponer_con(const uint8_t *bits, bool invertir, int espejo_fuente,

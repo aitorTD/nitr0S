@@ -178,9 +178,7 @@ compila_app() {
     # sitios que no parecen tener nada que ver con el target: en el ESP32
     # original no existe ESP_EXT1_WAKEUP_ANY_LOW, por ejemplo. Pasó la primera
     # vez que se grabó esto de verdad, y costó dos compilaciones enteras
-    # averiguarlo. CUANDO-LLEGUES.md decía «idf.py set-target esp32s3» antes
-    # de compilar; eso sirve si lo hace una persona leyendo, no si hay un
-    # comando que promete hacerlo todo.
+    # averiguarlo.
     #
     # Se comprueba antes de llamar porque `set-target` hace un fullclean: si
     # el target ya está bien, tirarlo sería tirar la compilación entera.
@@ -452,8 +450,8 @@ case "${1:-}" in
     botones)     cmd_botones ;;
     ayuda|-h|--help|"")
         sed -n '/^# Uso:/,/^# *RESPALDO=/p' "$0" | sed 's/^# \{0,1\}//'
-        printf '\nEl guion de la sesión entera está en\n'
-        printf '  firmware/esp32/CUANDO-LLEGUES.md\n'
+        printf '\nCómo se graba, qué no se hace nunca y qué hacer si algo va mal:\n'
+        printf '  firmware/esp32/README.md\n'
         [ -z "${1:-}" ] && exit 2
         exit 0
         ;;

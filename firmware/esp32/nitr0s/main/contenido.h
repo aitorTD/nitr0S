@@ -46,10 +46,6 @@ bool contenido_init(void);
 // es cuando la radio ya está encendida de todas formas.
 const char *contenido_abrir(const char *hash64, size_t *n);
 
-// Suelta el buffer. Se llama al salir de la app: son 96 KB de PSRAM que no
-// tienen por qué seguir reservados mientras se mira el tablero.
-void contenido_cerrar(void);
-
 // Baja a la cache los bancos apuntados en el registro que todavía no estén.
 // SE LLAMA DESDE DENTRO DEL CICLO DE SINCRONIZACIÓN, con la radio ya
 // encendida y el cerrojo del árbitro pedido. Devuelve cuántos bajó.

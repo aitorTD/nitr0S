@@ -18,10 +18,10 @@ una lista de comandos obliga a que el secreto pase por donde se lea.
 
 USO:
 
-    python3 herramientas/aprovisionar.py aitor@192.168.0.36
+    python3 herramientas/aprovisionar.py usuario@192.168.1.50
 
-    python3 herramientas/aprovisionar.py aitor@192.168.0.36 \\
-        --url https://192.168.0.36:9443 --puerto /dev/cu.usbmodem101
+    python3 herramientas/aprovisionar.py usuario@192.168.1.50 \\
+        --url https://192.168.1.50:9443 --puerto /dev/cu.usbmodem101
 
 Hace falta el entorno de ESP-IDF cargado, porque el `python` del sistema no
 trae pyserial:
@@ -238,7 +238,7 @@ def meter_identidad(c, device_id, secreto, ya_pidiendo=False):
 
 def main():
     p = argparse.ArgumentParser(description="da de alta el aparato y le mete el secreto")
-    p.add_argument("ssh", help="usuario@servidor, p. ej. aitor@192.168.0.36")
+    p.add_argument("ssh", help="usuario@servidor, p. ej. usuario@192.168.1.50")
     p.add_argument("--puerto", default="/dev/cu.usbmodem101", help="puerto serie del aparato")
     p.add_argument("--url", default=None, help="URL que va en el provision.json del servidor")
     p.add_argument("--device-id", type=int, default=None,

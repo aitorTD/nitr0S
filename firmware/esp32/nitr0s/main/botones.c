@@ -205,8 +205,6 @@ bool botones_init(void) {
     return true;
 }
 
-void botones_cerrar(void) { g_abierto = false; }
-
 void botones_mapa(n0_teclas_t *out) {
     portENTER_CRITICAL(&g_cerrojo);
     *out = g_mapa;
@@ -557,8 +555,6 @@ bool botones_apagado_pedido(void) {
     return p;
 }
 
-bool botones_encendido_pulsado(void) { return enc_pulsado(); }
-
 void botones_encendido_perdonar(void) { g_enc_perdonado = true; }
 
 bool botones_encendido_mantenido(uint32_t ms) {
@@ -640,8 +636,6 @@ void botones_encolar_despertar(uint64_t patas) {
     int t = sola(m);
     if (t >= 0) encolar(g_mapa.corta[t], ahora_us);
 }
-
-void botones_tic(uint64_t ahora_us) { (void)ahora_us; }
 
 bool botones_siguiente(n0_evento_t *ev) {
     bool hay = false;

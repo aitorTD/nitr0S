@@ -124,8 +124,6 @@ bool energia_init(void) {
     return false;
 }
 
-bool energia_crudo(uint8_t out[4]) { return leer_reg(CW_REG_VCELL_H, out, 4); }
-
 bool energia_leer(energia_t *out) {
     if (!out) return false;
     out->pct = 0;

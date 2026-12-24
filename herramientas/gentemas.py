@@ -19,8 +19,8 @@ import freetype as ft2
 SIGNOS = sorted(set(list(range(32, 127)) + [ord(c) for c in
     "¡ª«°·º»¿ÁÉÍÑÓÚÜáéíñóúü—…€ÀÈÌÒÙàèìòùÇçÄËÏÖäëïöâêîôû–‘’“”"]))
 CIFRAS = sorted(ord(c) for c in " 0123456789:-—%°")
-# Las muy grandes llevan solo lo que dicen: los minutos del Pomodoro y el logotipo.
-MINUTOS, MARCA = sorted(map(ord, "0123456789+")), sorted(map(ord, "nitr0S"))
+# Las muy grandes llevan solo lo que dicen: los minutos del Pomodoro.
+MINUTOS = sorted(map(ord, "0123456789+"))
 # nombre, fichero, ejes, px, umbral, qué es. El umbral dice cómo se pasa a un bit: un número,
 # ese gris; 0, sin suavizar (las de píxel), y -1, lo que digan las instrucciones de la fuente.
 LETRAS = [
@@ -55,11 +55,6 @@ LETRAS = [
     ("cupertino_contador", "Inter.ttf", dict(opsz=32, wght=300), 140, 128, "tema Cupertino, los minutos"),
     ("ventanas_contador", "LiberationSans-Bold.ttf", None, 144, 128, "tema Windows 95, los minutos"),
     ("hoguera_contador", "AoboshiOne-Regular.ttf", None, 140, 128, "tema Outer Wilds, los minutos"),
-    ("limpia_marca", "Inter.ttf", dict(opsz=32, wght=600), 84, 128, "temas Limpio y Cupertino, el logotipo"),
-    ("papel_marca", "Literata.ttf", dict(opsz=72, wght=600), 92, 128, "tema Papel, el logotipo"),
-    ("clasica_marca", "Jersey10.ttf", None, 100, 0, "tema Clásico, el logotipo"),
-    ("ventanas_marca", "LiberationSans-Bold.ttf", None, 88, 128, "tema Windows 95, el logotipo"),
-    ("hoguera_marca", "AoboshiOne-Regular.ttf", None, 80, 128, "tema Outer Wilds, el logotipo"),
 ]
 
 def glifo(cara, cp, umbral):
@@ -84,17 +79,6 @@ def glifo(cara, cp, umbral):
     avance = round(g.advance.x / 64)
     return filas, x0, y0, avance
 
-def tachar(filas, u):
-    """El 0 del logotipo va tachado, y ninguna de estas fuentes lo trae: una raya de abajo a
-    la izquierda a arriba a la derecha, solo por el hueco, en puntos de `u` píxeles."""
-    h, w = len(filas), len(filas[0])
-    t = max(u, w * 0.2)
-    for y, f in enumerate(filas):
-        dentro = [x for x, v in enumerate(f) if v]
-        cy = (y // u + .5) * u
-        for x in range(dentro[0], dentro[-1]):
-            if abs((x // u + .5) * u - w * (1 - cy / h)) <= t / 2: f[x] = True
-
 def main():
     o = ["// GENERADO POR herramientas/gentemas.py. No editar a mano.", "//",
          "// Procedencia: Literata, Inter, Jersey 10 y 15, Liberation Sans, Aoboshi One y Space Mono. OFL 1.1.", "",
@@ -111,11 +95,9 @@ def main():
         cara = ft2.Face(tmp.name)
         cara.set_pixel_sizes(0, px)
         bits, gl = bytearray(), []
-        for cp in (CIFRAS if nombre.endswith("_reloj") else MINUTOS if nombre.endswith("_contador") else
-                   MARCA if nombre.endswith("_marca") else SIGNOS):
+        for cp in (CIFRAS if nombre.endswith("_reloj") else MINUTOS if nombre.endswith("_contador") else SIGNOS):
             if cp not in mapa: sys.exit(f"{fichero}: falta U+{cp:04X}")
             filas, ox, oy, avance = glifo(cara, cp, umbral)
-            if nombre.endswith("_marca") and cp == ord("0"): tachar(filas, 1 if umbral else 10)
             w, h = (len(filas[0]) if filas else 0), len(filas)
             gl.append((cp, w, h, ox, oy, avance, len(bits)))
             for fl in filas:

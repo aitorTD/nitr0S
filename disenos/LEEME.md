@@ -9,13 +9,12 @@ solo se le había cambiado la forma de pintar.
 
 - `todos-los-temas.png`: inicio, lista y Pomodoro de los ocho temas, juntos.
 - `1-nitro/` … `7-outer-wilds/`: 23 pantallas de cada tema a tamaño real, y
-  `_antes-y-despues.png` con el diseño de hoy arriba y la propuesta debajo.
+  `_antes-y-despues.png` con el diseño anterior arriba y la propuesta debajo.
 - `8-inmersion/`: el tema nuevo, 29 pantallas y `_lamina.png` con las principales juntas. No tiene
   «antes», porque no existía.
-- `propuesta.patch`: el cambio completo de los ocho temas, ya aplicado.
-- `primer-intento/`: el borrador anterior, que movía cosas de sitio. Se puede borrar.
+- `panel/`: los ocho temas en el panel web.
 
-## Qué le pasa al diseño de hoy
+## Qué le pasaba al diseño anterior
 
 1. Casi todos los temas comparten la misma rejilla de cajas y se distinguen poco de lejos.
 2. El logotipo cambia de letra en cada tema y nunca es el pixelado.
@@ -59,22 +58,8 @@ entera, así que cada píxel sale cuadrado. Lo único que cambia es la forma del
   caben algunos renglones más que en Limpio. El horario enseña además el aula, que Limpio no pone.
 - **Los otros siete temas salen iguales** con Inmersión y sin él, salvo la lista de temas, que tiene
   uno más.
-- **El parche se aplica limpio** sobre la versión actual, compila y da las mismas imágenes.
 
-## Lo que falta si decides aplicarlo
+## Lo que queda por mirar
 
-- **No se ha visto en el aparato real.** El fantasma que dejan la banda negra de Nitro, la cápsula
-  de Cupertino y el inicio de Inmersión, que es negro entero, y lo que tardan en refrescar, hay que mirarlos en la tinta.
-- **Tres pruebas habrá que adaptarlas.** Son 96 fallos de 72.233 comprobaciones. Miden la tinta del
-  diseño de hoy:
-  - `test_el_texto_no_se_sale` cuenta como fallo la banda negra de Nitro, que llega hasta el borde;
-  - `test_la_pila_dibuja_lo_que_queda` espera la batería en negro sobre blanco, y en Nitro va al revés;
-  - la que mide dónde acaba la hoja de apagado busca la raya del pie, que Limpio ya no tiene
-    e Inmersión tampoco.
-- **El panel ya tiene Inmersión.** Al aplicar el parche hay que pasar `python3 herramientas/catalogo.py`,
-  y el panel deja de decir que solo se ve en él.
-- **El firmware crece unos 110 KB**, casi todo dibujos y letra de Inmersión. Sobra sitio.
-- **No se ha compilado para el ESP32.** El parche añade los ficheros nuevos a su `CMakeLists.txt`,
-  pero solo se ha construido el simulador.
-- En el simulador de este Mac, `make sim` y `make pruebas` no compilan tal cual, tampoco sin el
-  parche. Hace falta `CC="cc -include stdio.h -Wno-unsequenced"`.
+**En el aparato real:** el fantasma que dejan la banda negra de Nitro, la cápsula de Cupertino y el
+inicio de Inmersión, que es negro entero, y lo que tardan en refrescar.

@@ -37,17 +37,6 @@ const char *n0_err_codigo(n0_err_t e) {
     return "SYS-01";
 }
 
-const char *n0_carga_str(n0_carga_t c) {
-    switch (c) {
-        case N0_CARGA_OK: return "ok";
-        case N0_CARGA_SIN_SITIO: return "no caben más apps";
-        case N0_CARGA_API_FUERA_DE_RANGO: return "api_required fuera del rango del núcleo";
-        case N0_CARGA_CAP_DESCONOCIDA: return "pide una capacidad que no existe";
-        case N0_CARGA_SIN_PINTAR: return "no tiene función de pintar";
-    }
-    return "?";
-}
-
 void *n0_reservar(n0_ctx_t *c, size_t n) {
     n = (n + 7u) & ~(size_t)7u;  // alineado a 8
     if (c->arena_usada + n > c->arena_n) return NULL;

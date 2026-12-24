@@ -18,9 +18,6 @@
 #define ANCHO N0_PANEL_ANCHO
 #define ALTO N0_PANEL_ALTO
 
-extern const n0_maqueta_t *const n0_maquetas[];
-extern const int n0_n_maquetas;
-
 static uint8_t g_bits[((ANCHO + 7) / 8) * ALTO];
 
 #include "muestras.h"
@@ -45,55 +42,32 @@ int main(int argc, char **argv) {
     char ruta[512];
     int fallos = 0;
 
-    for (int mi = 0; mi < n0_n_maquetas; mi++) {
-        const n0_maqueta_t *m = n0_maquetas[mi];
-        printf("maqueta %-8s  %2d filas por página  %s\n", m->nombre,
-               n0_filas_por_pagina(m, ALTO), m->descripcion);
-        for (int si = 0; si < n0_n_muestras; si++) {
-            n0_muestras[si].construir(&v);
+    int escritas = 0;
+    for (int t = 0; t < N0_TEMAS; t++) {
+        for (int si = 0; si <= n0_n_muestras; si++) {
             n0_lienzo_init(&l, g_bits, ANCHO, ALTO);
-            n0_vista_err_t e = n0_render(&l, &v, m);
-            if (e != N0_VISTA_OK) {
-                fprintf(stderr, "  %s/%s RECHAZADA: %s\n", m->nombre, n0_muestras[si].nombre,
-                        n0_vista_err_str(e));
+            const char *nombre = si < n0_n_muestras ? n0_muestras[si].nombre : "apagado";
+            if (si == n0_n_muestras) {  // la portada no es un árbol de vista
+                n0_portada(&l, NITR0S_VERSION, "APAGADO", n0_tema(t));
+            } else {
+                n0_muestras[si].construir(&v);
+                n0_vista_err_t e = n0_render(&l, &v, n0_tema(t));
+                if (e != N0_VISTA_OK) {
+                    fprintf(stderr, "  %d-%s RECHAZADA: %s\n", t, nombre, n0_vista_err_str(e));
+                    fallos++;
+                    continue;
+                }
+            }
+            snprintf(ruta, sizeof(ruta), "%s/%d-%s.pbm", dir, t, nombre);
+            if (n0_pbm_escribir(&l, ruta) != 0) {
+                fprintf(stderr, "  no se pudo escribir %s\n", ruta);
                 fallos++;
                 continue;
             }
-            snprintf(ruta, sizeof(ruta), "%s/%s-%s.pbm", dir, m->nombre, n0_muestras[si].nombre);
-            if (n0_pbm_escribir(&l, ruta) != 0) {
-                fprintf(stderr, "  no se pudo escribir %s\n", ruta);
-                fallos++;
-            }
-        }
-    }
-    // La portada va aparte del bucle de maquetas: no es un árbol de vista. Una por tema.
-    {
-        extern const n0_fuente_t n0_fuente_marca, n0_fuente_pequena;
-        static const struct { const char *sufijo, *estado; int tema; } PORTADAS[] = {
-            {"apagado", "APAGADO", 0},
-            {"iniciando", "INICIANDO SISTEMA", 0},
-            {"apagado-limpio", "APAGADO", 1},
-            {"apagado-papel", "APAGADO", 2},
-            {"apagado-clasico", "APAGADO", 3},
-            {"apagado-cupertino", "APAGADO", 4},
-            {"apagado-ventanas", "APAGADO", 5},
-            {"encendiendo-ventanas", "ENCENDIENDO", 5},
-            {"apagado-outer-wilds", "APAGADO", 6},
-            {"apagado-inmersion", "APAGADO", 7},
-        };
-        for (size_t i = 0; i < sizeof(PORTADAS) / sizeof(PORTADAS[0]); i++) {
-            n0_lienzo_init(&l, g_bits, ANCHO, ALTO);
-            n0_portada(&l, &n0_fuente_marca, &n0_fuente_pequena,
-                       NITR0S_VERSION, PORTADAS[i].estado, n0_tema(PORTADAS[i].tema));
-            snprintf(ruta, sizeof(ruta), "%s/portada-%s.pbm", dir, PORTADAS[i].sufijo);
-            if (n0_pbm_escribir(&l, ruta) != 0) {
-                fprintf(stderr, "  no se pudo escribir %s\n", ruta);
-                fallos++;
-            }
+            escritas++;
         }
     }
 
-    printf("%d pantallas escritas en %s\n",
-           n0_n_maquetas * n0_n_muestras + 10 - fallos, dir);
+    printf("%d pantallas escritas en %s, una por tema\n", escritas, dir);
     return fallos == 0 ? 0 : 1;
 }

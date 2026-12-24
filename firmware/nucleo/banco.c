@@ -302,8 +302,6 @@ int n0_banco_recorrer(const char *json, size_t n,
     return k;
 }
 
-int n0_banco_cuantas(const char *json, size_t n) { return n0_banco_recorrer(json, n, NULL, NULL); }
-
 bool n0_banco_pregunta(const char *json, size_t n, int i, n0_banco_pregunta_t *out) {
     if (!json || n == 0 || i < 0 || !out) return false;
     lec_t l = {json, json + n};
@@ -312,20 +310,6 @@ bool n0_banco_pregunta(const char *json, size_t n, int i, n0_banco_pregunta_t *o
     for (int k = 0;; k++) {
         if (k == i) return una_pregunta(&l, out);
         if (!una_pregunta(&l, NULL)) return false;
-        if (!come(&l, ',')) return false;
-    }
-}
-
-bool n0_banco_nombre(const char *json, size_t n, char *out, size_t cap) {
-    if (!json || n == 0 || !out || cap == 0) return false;
-    lec_t l = {json, json + n};
-    if (!come(&l, '{')) return false;
-    for (;;) {
-        char clave[32];
-        if (!cadena(&l, clave, sizeof(clave), NULL)) return false;
-        if (!come(&l, ':')) return false;
-        if (strcmp(clave, "nombre") == 0) return cadena(&l, out, cap, NULL);
-        if (!salta_valor(&l)) return false;
         if (!come(&l, ',')) return false;
     }
 }

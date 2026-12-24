@@ -31,15 +31,16 @@ int n0_etiqueta_cabe(const n0_maqueta_t *m, int16_t ancho_lienzo, int n_acciones
                      const char *etiqueta) {
     const n0_fuente_t *fb = m->f_barra ? m->f_barra : m->f_cuerpo;
     int16_t hueco = n0_hueco_barra(m, ancho_lienzo, n_acciones);
-    // Dentro del botón y sin tocar su borde. Se mide en versales, que es como
-    // se pinta la etiqueta de la pulsación corta.
+    // Dentro del botón y sin tocar su borde, y medida como se pinta: en versales, menos
+    // en los temas que las dejan tal cual.
     char txt[48];
-    n0_mayusculas(txt, (int)sizeof(txt), etiqueta);
+    if (m->minusculas) snprintf(txt, sizeof(txt), "%s", etiqueta);
+    else n0_mayusculas(txt, (int)sizeof(txt), etiqueta);
     return n0_texto_ancho(fb, txt) <= hueco - BOTON_AIRE - 4;
 }
 
 int16_t n0_cuerpo_y(const n0_maqueta_t *m) {
-    int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + m->alto_barra) : m->margen_y;
+    int16_t y_cab = m->margen_y;
     return (int16_t)(y_cab + m->alto_cabecera);
 }
 
@@ -667,10 +668,6 @@ static void relieve(n0_lienzo_t *l, int16_t y0, int16_t y1) {
 // Y de paso cae en las columnas de byte 0 y 1, que son las que menos cuestan
 // de describir como ventana.
 static void acuse_seleccion(n0_lienzo_t *l, const n0_maqueta_t *m, n0_rect_t fila) {
-    if (m->sel_invertida) {
-        n0_invertir(l, fila);
-        return;
-    }
     int16_t x = (int16_t)((m->margen_x - N0_ANCHO_CUNA) / 2);
     if (x < 1) x = 1;
     const n0_rect_t c = {x, fila.y, N0_ANCHO_CUNA, fila.h};
@@ -913,7 +910,7 @@ static void barra_acciones(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta
     // Franja blanca a sangre, con la regla en el lado que toca el cuerpo.
     n0_rect_lleno(l, (n0_rect_t){0, y0, l->ancho, m->alto_barra}, N0_PAPEL);
     const bool capsula = m->cajas == N0_CAJA_GRUPO, mar = m->cajas == N0_CAJA_MAR, sin_caja = m->cajas == N0_CAJA_REDONDA || mar;
-    if (!capsula && !sin_caja) regla(l, 0, m->barra_arriba ? (int16_t)(y0 + m->alto_barra - GRUESO) : y0, l->ancho);
+    if (!capsula && !sin_caja) regla(l, 0, y0, l->ancho);
 
     // DOS ALTURAS Y SIEMPRE LAS MISMAS: arriba el botón, con lo que hace
     // pulsarlo; debajo, sin caja, lo que hace MANTENERLO. Los botones no se
@@ -2340,18 +2337,16 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
     const n0_fuente_t *fp = m->f_valor ? m->f_valor : m->f_cuerpo;
     const n0_fuente_t *ft = m->f_titulo ? m->f_titulo : m->f_cuerpo;
     const n0_fuente_t *fr = m->f_reloj ? m->f_reloj : ft;
-    const n0_fuente_t *fl = m->f_logo ? m->f_logo : fp;
     const n0_nodo_t *t = &v->nodos[0];
     const int16_t x0 = TAB_MARGEN;
     const int16_t w = (int16_t)(l->ancho - 2 * TAB_MARGEN);
     int16_t y = TAB_MARGEN;
 
     // 1. Franja de estado: marca y estado a la izquierda, batería a la derecha.
-    // La marca va en su propia fuente y manda ella en dónde cae la línea
-    // base: es la pieza más alta de la franja, y apoyar el resto en la suya
-    // es lo que hace que «nitr0S · OK» se lea como una sola cosa.
-    int16_t alto_franja = fl->alto_linea > fp->alto_linea ? fl->alto_linea : fp->alto_linea;
-    int16_t base = (int16_t)(y + (fl->ascenso > fp->ascenso ? fl->ascenso : fp->ascenso));
+    // Manda el logotipo en dónde cae la línea base: es la pieza más alta de la franja, y
+    // apoyar el resto en la suya hace que «nitr0S · OK» se lea como una sola cosa.
+    int16_t alto_franja = fp->alto_linea > 27 ? fp->alto_linea : 27;
+    int16_t base = (int16_t)(y + (fp->ascenso > 21 ? fp->ascenso : 21));
     int16_t cx = x0;
     const bool ventana = m->cabeza == N0_CABEZA_BARRA;
     if (m->fondo == N0_FONDO_CIELO) {
@@ -4284,16 +4279,12 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
         return N0_VISTA_OK;
     }
 
-    int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + m->alto_barra) : m->margen_y;
-    int16_t y_barra = m->barra_arriba ? m->margen_y : (int16_t)(l->alto - m->margen_y - m->alto_barra);
+    int16_t y_cab = m->margen_y;
+    int16_t y_barra = (int16_t)(l->alto - m->margen_y - m->alto_barra);
     int16_t y_cuerpo = (int16_t)(y_cab + m->alto_cabecera);
-    // La barra ocupa UNA franja, arriba o abajo, no las dos. Restarla siempre
-    // del alto del cuerpo le robaba una fila a la maqueta de barra arriba.
-    int16_t fin_cuerpo = m->barra_arriba ? (int16_t)(l->alto - m->margen_y) : y_barra;
-    int16_t alto_cuerpo = (int16_t)(fin_cuerpo - y_cuerpo);
+    int16_t alto_cuerpo = (int16_t)(y_barra - y_cuerpo);
 
-    // La barra de una maqueta con la barra abajo empieza donde acaba el cuerpo;
-    // el relieve va en el cuerpo y nada más. Y NO va detrás de lo que se lee
+    // El relieve va en el cuerpo y nada más. Y NO va detrás de lo que se lee
     // seguido —una página de un libro, el enunciado de una pregunta—: ahí cada
     // punto suelto es una coma que no está.
     bool leer = false, tiene_lista = false;
@@ -4315,8 +4306,8 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
         bool lleno = false;  // el clima y las tarjetas ocupan la pantalla: detrás, solo estrellas
         for (int16_t i = p->hijo; i >= 0; i = v->nodos[i].hermano)
             if (v->nodos[i].tipo == N0_NODO_CLIMA || v->nodos[i].tipo == N0_NODO_TARJETA) lleno = true;
-        if (lleno) n0_cielo_estrellas(l, (n0_rect_t){0, (int16_t)(y_cuerpo - 8), l->ancho, (int16_t)(fin_cuerpo - y_cuerpo + 8)}, semilla, N0_TINTA);
-        else n0_cielo_campamento(l, (int16_t)(y_cuerpo - 8), fin_cuerpo, semilla, N0_TINTA);
+        if (lleno) n0_cielo_estrellas(l, (n0_rect_t){0, (int16_t)(y_cuerpo - 8), l->ancho, (int16_t)(y_barra - y_cuerpo + 8)}, semilla, N0_TINTA);
+        else n0_cielo_campamento(l, (int16_t)(y_cuerpo - 8), y_barra, semilla, N0_TINTA);
     } else if (m->fondo == N0_FONDO_MAR) {
         // Un animal por pantalla, según su nombre. Solo donde hay una lista o un aviso: el
         // clima, las tarjetas, el teclado y lo que se lee se quedan en blanco.
@@ -4327,11 +4318,11 @@ static n0_vista_err_t componer(n0_lienzo_t *l, const n0_vista_t *v, const n0_maq
             const uint8_t t = v->nodos[i].tipo;
             if (t == N0_NODO_LISTA && v->nodos[i].modo == N0_LISTA_APPS) ocupa = true;
             if (t == N0_NODO_LISTA || t == N0_NODO_VACIO || t == N0_NODO_OCUPADO || t == N0_NODO_ERROR) hueco = true;
-            else if (t != N0_NODO_BARRA && t != N0_NODO_INSIGNIA && t != N0_NODO_ACCION) ocupa = true;
+            else if (t != N0_NODO_BARRA && t != N0_NODO_ACCION) ocupa = true;
         }
-        if (hueco && !ocupa) n0_mar_animal(l, (int)(semilla % N0_MAR__N), fin_cuerpo, semilla, N0_TINTA);
+        if (hueco && !ocupa) n0_mar_animal(l, (int)(semilla % N0_MAR__N), y_barra, semilla, N0_TINTA);
     } else if (m->fondo && !leer) {
-        relieve(l, (int16_t)(y_cuerpo - 8), fin_cuerpo);
+        relieve(l, (int16_t)(y_cuerpo - 8), y_barra);
     }
 
     int16_t pagina = 0, paginas = 0;

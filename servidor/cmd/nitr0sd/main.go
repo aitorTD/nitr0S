@@ -215,7 +215,7 @@ func run(o opciones) error {
 	// Así que se abre una segunda, en la red local y con TLS propio. No es el
 	// mismo TLS: el certificado lo firma una CA que vive en la Pi y que va
 	// clavada en el firmware, porque una CA pública no firma —ni debe firmar—
-	// un certificado para 192.168.0.36. Que sea nuestra no lo hace más débil:
+	// un certificado para 192.168.1.50. Que sea nuestra no lo hace más débil:
 	// lo hace más estrecho. Solo ese certificado vale, y no los cientos que
 	// trae el paquete público.
 	//

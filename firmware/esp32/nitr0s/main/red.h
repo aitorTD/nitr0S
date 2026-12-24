@@ -24,11 +24,6 @@
 // el reintento siguiente.
 #define RED_ESPERA_MS 12000
 
-// Tope de la respuesta del servidor en un ciclo. Es también el tope de lo que
-// se puede bajar de una vez: si el servidor tuviera más, lo manda en el ciclo
-// siguiente, que para eso hay marcas de agua.
-#define RED_MAX_RESPUESTA (16 * 1024)
-
 bool red_init(void);
 
 // Enciende la radio y espera IP. Devuelve false si no la hubo.
@@ -49,8 +44,6 @@ void red_apagar(void);
 
 // Milisegundos con la radio encendida desde que hubo corriente.
 uint32_t red_ms_total(void);
-
-bool red_conectada(void);
 
 // ¿Se está hablando con la Pi directamente, dentro de la red de casa?
 bool red_por_casa(void);

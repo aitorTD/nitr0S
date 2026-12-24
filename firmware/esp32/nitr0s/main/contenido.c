@@ -117,15 +117,6 @@ static bool esta_en_cache(const char *h) {
     return stat(ruta, &st) == 0 && st.st_size > 0;
 }
 
-void contenido_cerrar(void) {
-    if (g_buf) {
-        heap_caps_free(g_buf);
-        g_buf = NULL;
-    }
-    g_buf_n = 0;
-    g_cargado[0] = 0;
-}
-
 const char *contenido_abrir(const char *hash64, size_t *n) {
     if (!hash_valido(hash64)) {
         porque("Sincroniza para descargarlo.");

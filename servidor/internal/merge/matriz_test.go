@@ -11,10 +11,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/aitorTD/nitr0S/servidor/internal/card"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/opfmt"
-	"github.com/aitorTD/nitr0S/servidor/internal/proposal"
 	"github.com/aitorTD/nitr0S/servidor/internal/wire"
 )
 
@@ -249,22 +247,6 @@ func TestCaso09_ReenvioDuplicadoNoHaceNada(t *testing.T) {
 	}
 }
 
-// --- Caso 10: tarjeta ajena insertada ----------------------------------------
-func TestCaso10_TarjetaAjena(t *testing.T) {
-	yo := card.Marker{DeviceID: devID, CardUUID: "AAAA-1111"}
-	ajena := &card.Marker{DeviceID: 0xBEEF, CardUUID: "BBBB-2222"}
-	d, err := card.Check(yo, ajena)
-	if d != card.Adopt || !errors.Is(err, card.ErrForeign) {
-		t.Fatal("una tarjeta ajena no se fusiona: se ofrece adopción explícita")
-	}
-	if d, err := card.Check(yo, nil); d != card.Adopt || !errors.Is(err, card.ErrMissing) {
-		t.Fatal("sin marcador tampoco se fusiona")
-	}
-	if d, err := card.Check(yo, &yo); d != card.Mount || err != nil {
-		t.Fatal("la tarjeta propia debe montarse")
-	}
-}
-
 // --- Caso 11: ítem escrito por el asistente ----------------------------------
 func TestCaso11_ItemDelAsistenteSobrevive(t *testing.T) {
 	delAgente := ent(agentID, 1)
@@ -283,27 +265,6 @@ func TestCaso11_ItemDelAsistenteSobrevive(t *testing.T) {
 	}
 	if got := mustField(t, s, delAgente, fText); !bytes.Equal(got, []byte("leche")) {
 		t.Fatalf("salió %q", got)
-	}
-}
-
-// --- Caso 12: propuesta no aprobada ------------------------------------------
-func TestCaso12_PropuestaNoAprobadaNoAparece(t *testing.T) {
-	e := ent(agentID, 9)
-	ps := proposal.NewStore()
-	id := ps.Add(opSet(agentID, opfmt.AuthorAgent, 1, e, fText, 1, []byte("pan")))
-
-	s := newSet()
-	s.ApplyAll(ps.Ops()) // nada aprobado todavía
-	if _, ok := s.Entity(e); ok {
-		t.Fatal("una propuesta sin aprobar no debe entrar en el registro de operaciones")
-	}
-	op, err := ps.Approve(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.Apply(op)
-	if _, ok := s.Entity(e); !ok {
-		t.Fatal("al aprobarla sí se emite la operación")
 	}
 }
 

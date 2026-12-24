@@ -42,9 +42,7 @@ static int hechas = 0;
     } while (0)
 
 extern const n0_fuente_t n0_fuente_cuerpo;
-extern const n0_maqueta_t *const n0_maquetas[];
 extern const n0_maqueta_t n0_maqueta_densa;
-extern const int n0_n_maquetas;
 
 // --- El árbol de vista exige lo que la sección 13 del brief pide -------------
 
@@ -169,17 +167,16 @@ static void test_maquetas(void) {
     n0_lienzo_t l;
     n0_vista_t v;
 
-    for (int i = 0; i < n0_n_maquetas; i++) {
-        const n0_maqueta_t *m = n0_maquetas[i];
+    for (int i = 0; i < N0_TEMAS; i++) {
+        const n0_maqueta_t *m = n0_tema(i);
         int16_t fpp = n0_filas_por_pagina(m, N0_PANEL_ALTO);
         COMPRUEBA(fpp > 0, "la maqueta %s no deja ni una fila", m->nombre);
 
         // Lo que la maqueta dice que cabe tiene que caber de verdad: el cuerpo
         // no puede desbordar por debajo de la barra de acciones.
-        int16_t y_cab = m->barra_arriba ? (int16_t)(m->margen_y + m->alto_barra) : m->margen_y;
+        int16_t y_cab = m->margen_y;
         int16_t y_cuerpo = (int16_t)(y_cab + m->alto_cabecera);
-        int16_t fin = m->barra_arriba ? (int16_t)(N0_PANEL_ALTO - m->margen_y)
-                                      : (int16_t)(N0_PANEL_ALTO - m->margen_y - m->alto_barra);
+        int16_t fin = (int16_t)(N0_PANEL_ALTO - m->margen_y - m->alto_barra);
         COMPRUEBA(y_cuerpo + m->alto_rotulo + fpp * m->alto_fila <= fin,
                   "la maqueta %s dice %d filas pero se sale (%d > %d)",
                   m->nombre, fpp, y_cuerpo + m->alto_rotulo + fpp * m->alto_fila, fin);
@@ -251,12 +248,8 @@ static void test_mover_el_cursor_cambia_poca_anchura(void) {
     static uint8_t antes[COLS_BYTE_LIENZO * N0_PANEL_ALTO];
     static uint8_t despues[COLS_BYTE_LIENZO * N0_PANEL_ALTO];
 
-    for (int i = 0; i < n0_n_maquetas; i++) {
-        const n0_maqueta_t *m = n0_maquetas[i];
-        // Solo se le exige a las maquetas del APARATO, que son las que no
-        // invierten la fila. Una pantalla normal refresca gratis y ahí la
-        // barra invertida se lee mejor; no hay nada que sostener.
-        if (m->sel_invertida) continue;
+    for (int i = 0; i < N0_TEMAS; i++) {
+        const n0_maqueta_t *m = n0_tema(i);
         pintar_lista_con_sel(antes, m, 1);
         pintar_lista_con_sel(despues, m, 2);
         int n = columnas_distintas(antes, despues);
@@ -390,7 +383,7 @@ static void test_siempre_se_pinta_algo(void) {
     n0_abrir(&l, "malarbol", true);
 
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     // Un árbol inválido no deja la pantalla en blanco: se pinta el error.
     int tinta = 0;
     for (int16_t y = 0; y < N0_PANEL_ALTO && tinta == 0; y++)
@@ -401,7 +394,7 @@ static void test_siempre_se_pinta_algo(void) {
 
     // Con la pila vacía también se pinta algo.
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     tinta = 0;
     for (int16_t y = 0; y < N0_PANEL_ALTO && tinta == 0; y++)
         for (int16_t x = 0; x < N0_PANEL_ANCHO; x++)
@@ -1002,13 +995,13 @@ static void test_leer_un_libro(void) {
     n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, reloj_falso);
     n0_registrar_apps(&l);
-    n0_apps_fijar_caja(&l, n0_maquetas[0], 480, 800);
+    n0_apps_fijar_caja(&l, n0_tema(0), 480, 800);
     static uint8_t bits[480 / 8 * 800];
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, 480, 800);
 #define TECLA(a) do { n0_evento_t e_ = {N0_EV_ACCION, (a), 0, 0}; \
         COMPRUEBA(n0_evento(&l, &e_) == N0_OK, "una tecla falla leyendo"); \
-        g_lee_pintando = true; n0_pintar(&l, &lz, n0_maquetas[0]); g_lee_pintando = false; } while (0)
+        g_lee_pintando = true; n0_pintar(&l, &lz, n0_tema(0)); g_lee_pintando = false; } while (0)
 
     // Adelante hasta el final y atrás hasta el principio, por los mismos sitios.
     g_lee_marca = 0;
@@ -1277,11 +1270,13 @@ static void test_el_texto_no_se_sale(void) {
     static const char *SOLO_TEXTO[] = {"vacia", "error", "sin-reloj"};
     n0_lienzo_t l;
     n0_vista_t v;
-    for (int mi = 0; mi < n0_n_maquetas; mi++) {
+    for (int mi = 0; mi < N0_TEMAS; mi++) {
         // Sin relieve: aquí cualquier punto en el margen es un fallo.
-        n0_maqueta_t lisa = *n0_maquetas[mi];
+        n0_maqueta_t lisa = *n0_tema(mi);
         lisa.fondo = 0;
         const n0_maqueta_t *m = &lisa;
+        // Los que dibujan un marco o una estampa en el margen no se pueden mirar así.
+        if (m->cajas >= N0_CAJA_BISEL || m->cajas == N0_CAJA_VENTANA) continue;
         for (int si = 0; si < n0_n_muestras; si++) {
             int interesa = 0;
             for (size_t k = 0; k < sizeof(SOLO_TEXTO) / sizeof(SOLO_TEXTO[0]); k++)
@@ -1300,7 +1295,7 @@ static void test_el_texto_no_se_sale(void) {
                 if (corrida == N0_PANEL_ANCHO) continue;
                 // La cabecera de Nitro es una banda negra a sangre: ahí lo que se sale es blanco.
                 // Y la sombra de sus cajas grandes asoma 2 px por la derecha, que no es texto.
-                const int16_t cab = (int16_t)(m->margen_y + (m->barra_arriba ? m->alto_barra : 0));
+                const int16_t cab = m->margen_y;
                 const bool nitro = m->cabeza == N0_CABEZA_MARCA;
                 const int fondo = nitro && y >= cab && y < cab + m->alto_cabecera - 8;
                 for (int16_t x = 0; x < m->margen_x; x++) {
@@ -1327,8 +1322,8 @@ static void test_el_texto_no_se_sale(void) {
 // de cuatro, así que medirlas todas contra el peor caso daría falsos fallos.
 static void test_etiquetas_caben(void) {
     n0_vista_t v;
-    for (int mi = 0; mi < n0_n_maquetas; mi++) {
-        const n0_maqueta_t *m = n0_maquetas[mi];
+    for (int mi = 0; mi < N0_TEMAS; mi++) {
+        const n0_maqueta_t *m = n0_tema(mi);
         for (int si = 0; si < n0_n_muestras; si++) {
             n0_muestras[si].construir(&v);
             // Cada barra se mide con las acciones que ella tiene: primero se
@@ -1597,7 +1592,7 @@ static void test_pomodoro_app(void) {
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     g_ahora_s = 0;
     COMPRUEBA(n0_abrir(&l, "pomodoro", true) == N0_OK, "no abre");
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     COMPRUEBA(!l.error_pendiente, "sin hora falla");
     n0_evento_t elegir = {N0_EV_ACCION, N0_ACT_ELEGIR, 0, 0}, atras = {N0_EV_ACCION, N0_ACT_ATRAS, 0, 0};
     n0_evento(&l, &elegir);
@@ -1608,7 +1603,7 @@ static void test_pomodoro_app(void) {
     COMPRUEBA(n0_pomo()->d.estado == N0_POMO_CORRIENDO, "elegir empieza");
     n0_evento(&l, &atras);
     COMPRUEBA(n0_activa(&l) < 0 && n0_pomo()->d.estado == N0_POMO_CORRIENDO, "salir no lo para");
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     bool dice = false;
     for (int i = 0; i < n0_ultima_vista()->n; i++) {
         const char *a = n0_ultima_vista()->nodos[i].a;
@@ -1620,7 +1615,7 @@ static void test_pomodoro_app(void) {
     g_ahora_s += 1510;
     n0_abrir(&l, "clima", true);
     COMPRUEBA(n0_apps_pomodoro_delante(&l) && n0_apps_pomodoro_activo(&l), "no se puso delante");
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     n0_evento(&l, &atras);
     COMPRUEBA(n0_apps_pomodoro_activo(&l), "con el tiempo cumplido, atrás es un botón más");
     COMPRUEBA(n0_pomo()->d.fase == N0_POMO_CORTO && n0_pomo()->d.estado == N0_POMO_LISTO, "y pasa al descanso");
@@ -1638,11 +1633,11 @@ static void test_pomodoro_app(void) {
         for (size_t i = 0; i < sizeof(PASOS); i++) {
             n0_evento_t ev = {N0_EV_ACCION, PASOS[i], 1, 0};
             n0_evento(&l, &ev);
-            for (int k = 0; k < 3; k++) n0_pintar(&l, &lz, n0_maquetas[k]);
+            for (int k = 0; k < N0_TEMAS; k++) n0_pintar(&l, &lz, n0_tema(k));
             COMPRUEBA(!l.error_pendiente && n0_apps_pomodoro_activo(&l), "falló en el paso %d", (int)i);
         }
     }
-    for (int k = 0; k < N0_POMO_CUADROS; k++) n0_pomo_destello(&lz, n0_maquetas[0], k, "CONCENTRACIÓN");
+    for (int k = 0; k < N0_POMO_CUADROS; k++) n0_pomo_destello(&lz, n0_tema(0), k, "CONCENTRACIÓN");
     n0_desenrollar(&l);
     n0_pomo_init(n0_pomo());
 }
@@ -1663,7 +1658,7 @@ static void pintar_la_de_arriba(n0_lanzador_t *l) {
     static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_pintar(l, &lz, n0_maquetas[0]);
+    n0_pintar(l, &lz, n0_tema(0));
 }
 
 // Busca una fila por su texto principal y devuelve su secundario, o una marca
@@ -1817,6 +1812,8 @@ static void test_los_bancos_salen_por_su_puerta(void) {
               "renombrar un banco tenia que fallar, dio %s", n0_err_codigo(e));
 }
 
+static int banco_cuantas(const char *j, size_t n) { return n0_banco_recorrer(j, n, NULL, NULL); }
+
 // --- El lector del JSON del banco -------------------------------------------
 //
 // Este lector no es un lector de JSON: es el que entiende EXACTAMENTE la forma
@@ -1837,12 +1834,8 @@ static void test_el_lector_del_banco_lee_un_banco(void) {
         "]}";
     size_t n = sizeof(j) - 1;
 
-    COMPRUEBA(n0_banco_cuantas(j, n) == 2, "tenian que salir 2 preguntas, salieron %d",
-              n0_banco_cuantas(j, n));
-
-    char nombre[N0_BANCO_MAX_NOMBRE];
-    COMPRUEBA(n0_banco_nombre(j, n, nombre, sizeof(nombre)), "el nombre no se leyo");
-    COMPRUEBA(strcmp(nombre, "Constitucion, titulo I") == 0, "nombre leido: «%s»", nombre);
+    COMPRUEBA(banco_cuantas(j, n) == 2, "tenian que salir 2 preguntas, salieron %d",
+              banco_cuantas(j, n));
 
     n0_banco_pregunta_t p;
     COMPRUEBA(n0_banco_pregunta(j, n, 0, &p), "la pregunta 0 no se leyo");
@@ -1897,8 +1890,8 @@ static void test_una_llave_en_el_enunciado_no_descuadra_el_banco(void) {
         "]}";
     size_t n = sizeof(j) - 1;
 
-    COMPRUEBA(n0_banco_cuantas(j, n) == 1, "con llaves dentro salieron %d preguntas",
-              n0_banco_cuantas(j, n));
+    COMPRUEBA(banco_cuantas(j, n) == 1, "con llaves dentro salieron %d preguntas",
+              banco_cuantas(j, n));
     n0_banco_pregunta_t p;
     COMPRUEBA(n0_banco_pregunta(j, n, 0, &p), "no se leyo la pregunta con llaves");
     COMPRUEBA(strcmp(p.enunciado, "Que imprime printf(\"{%d}\", 1)") == 0,
@@ -1955,7 +1948,7 @@ static void test_un_banco_roto_no_da_preguntas_a_medias(void) {
         {"{\"preguntas\":[{\"correcta\":1.5}]}", "numero con decimales"},
     };
     for (size_t k = 0; k < sizeof(rotos) / sizeof(rotos[0]); k++) {
-        int c = n0_banco_cuantas(rotos[k].j, strlen(rotos[k].j));
+        int c = banco_cuantas(rotos[k].j, strlen(rotos[k].j));
         COMPRUEBA(c == 0, "«%s» tenia que dar 0 preguntas, dio %d", rotos[k].que, c);
         n0_banco_pregunta_t p;
         COMPRUEBA(!n0_banco_pregunta(rotos[k].j, strlen(rotos[k].j), 0, &p),
@@ -2204,7 +2197,7 @@ static void test_noticias_se_leen_y_se_marcan(void) {
     n0_entidad_t e = n0_almacen_crear(&al, 50);
     n0_almacen_fijar(&al, e, 50, 1, H, 64);
     COMPRUEBA(n0_abrir(&l, "noticias", true) == N0_OK, "no se abre con noticias");
-    n0_apps_fijar_caja(&l, n0_maquetas[0], N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    n0_apps_fijar_caja(&l, n0_tema(0), N0_PANEL_ANCHO, N0_PANEL_ALTO);
     pintar_la_de_arriba(&l);
     const n0_vista_t *v = n0_ultima_vista();
     const n0_nodo_t *f = fila_con_texto(v, "Larga");
@@ -3334,7 +3327,7 @@ static void test_una_lista_pinta_su_rotulo(void) {
         int16_t b = n0_barra(&v, p);
         n0_accion(&v, b, N0_ACT_ATRAS, "Atrás");
         n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        COMPRUEBA(n0_render(&lz, &v, n0_maquetas[0]) == N0_VISTA_OK,
+        COMPRUEBA(n0_render(&lz, &v, n0_tema(0)) == N0_VISTA_OK,
                   "la lista con rotulo no se pudo pintar");
         long tinta = 0;
         for (size_t i = 0; i < sizeof(bits); i++)
@@ -3727,7 +3720,7 @@ static void test_la_barra_ensena_lo_que_hace_mantener(void) {
     static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
     n0_lienzo_t l;
     n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    COMPRUEBA(n0_render(&l, &v, n0_maquetas[0]) == N0_VISTA_OK, "no se pintó la barra");
+    COMPRUEBA(n0_render(&l, &v, n0_tema(0)) == N0_VISTA_OK, "no se pintó la barra");
 
     // El hueco de la tecla que elige. Se saca del mapa y no de un número
     // escrito a mano: esta prueba ya se rompió una vez porque la tecla de
@@ -3737,9 +3730,9 @@ static void test_la_barra_ensena_lo_que_hace_mantener(void) {
     int hueco = n0_tecla_de_accion(&mapa, N0_ACT_ELEGIR) - (int)N0_TECLA_INF_1;
     COMPRUEBA(hueco >= 0 && hueco < N0_BARRA_HUECOS, "elegir no está en la fila de abajo");
     // Se cuenta la tinta de su mitad de abajo: con una sola línea estaría vacía.
-    int16_t ancho = (int16_t)((l.ancho - 2 * n0_maquetas[0]->margen_x) / N0_BARRA_HUECOS);
-    int16_t x0 = (int16_t)(n0_maquetas[0]->margen_x + hueco * ancho);
-    int16_t y0 = (int16_t)(l.alto - n0_maquetas[0]->margen_y - n0_maquetas[0]->alto_barra / 2);
+    int16_t ancho = (int16_t)((l.ancho - 2 * n0_tema(0)->margen_x) / N0_BARRA_HUECOS);
+    int16_t x0 = (int16_t)(n0_tema(0)->margen_x + hueco * ancho);
+    int16_t y0 = (int16_t)(l.alto - n0_tema(0)->margen_y - n0_tema(0)->alto_barra / 2);
     int tinta = 0;
     for (int16_t y = y0; y < l.alto; y++)
         for (int16_t x = x0; x < x0 + ancho; x++)
@@ -3791,7 +3784,7 @@ static void test_la_rejilla_de_inicio_se_mueve_en_cruz(void) {
     n0_lienzo_t lz;
     static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     const n0_vista_t *v = n0_ultima_vista();
     for (int d = 0; d < 4; d++) {
         bool hay = false;
@@ -4462,7 +4455,7 @@ static void test_el_tablero_dice_el_tiempo(void) {
     memset(&g_hora_falsa, 0, sizeof(g_hora_falsa));
     g_hora_falsa.sinc_min = -1;
     g_hora_falsa.ahora_s = MEDIDO + 2 * 3600;
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     const n0_nodo_t *w = tiempo_de(n0_ultima_vista());
     COMPRUEBA(w && w->a && strcmp(w->a, "7°") == 0,
               "la temperatura pone \"%s\"", (w && w->a) ? w->a : "(nada)");
@@ -4479,7 +4472,7 @@ static void test_el_tablero_dice_el_tiempo(void) {
     // A las OCHO sí: la Pi pide el clima cada pocos minutos, así que un parte
     // de más de seis horas no es «un poco viejo», es que no hay red.
     g_hora_falsa.ahora_s = MEDIDO + 8 * 3600;
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     w = tiempo_de(n0_ultima_vista());
     COMPRUEBA(w && w->b && strstr(w->b, "NUBES") && strstr(w->b, "HACE 8 H"),
               "con ocho horas pone \"%s\" y tenía que avisar de que es viejo",
@@ -4489,7 +4482,7 @@ static void test_el_tablero_dice_el_tiempo(void) {
     // un reloj dudoso sería un número con pinta de cierto, y el aparato declara
     // su reloj dudoso cada vez que se va la corriente.
     g_hora_falsa.ahora_s = 0;
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     w = tiempo_de(n0_ultima_vista());
     COMPRUEBA(w && w->a && strcmp(w->a, "7°") == 0, "sin reloj la temperatura sigue");
     COMPRUEBA(w && w->b && strcmp(w->b, "NUBES") == 0,
@@ -4497,7 +4490,7 @@ static void test_el_tablero_dice_el_tiempo(void) {
 
     // Una medida EN EL FUTURO es un reloj mal puesto, no una profecía.
     g_hora_falsa.ahora_s = MEDIDO - 3600;
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     w = tiempo_de(n0_ultima_vista());
     COMPRUEBA(w && w->b && strcmp(w->b, "NUBES") == 0,
               "con la medida en el futuro pone \"%s\" y no tenía que decir ninguna edad",
@@ -4512,7 +4505,7 @@ static void test_el_tablero_dice_el_tiempo(void) {
     for (int i = 0; i < 3; i++) {
         const uint8_t uno_cielo[1] = {cielos[i].v};
         mete_campo_tiempo(&a, buf, sizeof(buf), e, (uint64_t)(10 + i), 1, uno_cielo, 1);
-        n0_pintar(&l, &lz, n0_maquetas[0]);
+        n0_pintar(&l, &lz, n0_tema(0));
         w = tiempo_de(n0_ultima_vista());
         COMPRUEBA(w && w->c && strcmp(w->c, cielos[i].ico) == 0,
                   "el cielo %d trae el icono \"%s\" y tenía que ser \"%s\"",
@@ -4550,7 +4543,7 @@ static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
     snprintf(g_hora_falsa.fecha, sizeof(g_hora_falsa.fecha), "Sábado, 20 dic 2026");
     g_hora_falsa.sinc_min = 3;
     g_sync_falso = N0_SYNC_AL_DIA;
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     const n0_nodo_t *reloj = NULL;
     const n0_nodo_t *t = tablero_de(n0_ultima_vista(), &reloj);
     COMPRUEBA(t && reloj, "el inicio no trae tablero y reloj");
@@ -4566,7 +4559,7 @@ static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
     //    estado dice NUNCA. El pie se queda en el hueco marcado y NO inventa
     //    un «al día» que nadie ha afirmado.
     g_sync_falso = N0_SYNC_NUNCA;
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     t = tablero_de(n0_ultima_vista(), NULL);
     COMPRUEBA(t && t->d == NULL, "con NUNCA el pie tenía que quedar vacío y pone \"%s\"",
               (t && t->d) ? t->d : "(nada)");
@@ -4574,7 +4567,7 @@ static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
     // 3. Fallando: se dice que falla y NO se añade el «hace cuánto», que
     //    hablaría de la última buena y se leería como si acabara de ir bien.
     g_sync_falso = N0_SYNC_FALLANDO;
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     t = tablero_de(n0_ultima_vista(), NULL);
     COMPRUEBA(t && t->d && strstr(t->d, "ERROR") && !strstr(t->d, "HACE"),
               "fallando el pie pone \"%s\"", (t && t->d) ? t->d : "(nada)");
@@ -4588,7 +4581,7 @@ static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
     };
     for (size_t i = 0; i < sizeof(CASOS) / sizeof(CASOS[0]); i++) {
         g_hora_falsa.sinc_min = CASOS[i].min;
-        n0_pintar(&l, &lz, n0_maquetas[0]);
+        n0_pintar(&l, &lz, n0_tema(0));
         t = tablero_de(n0_ultima_vista(), NULL);
         COMPRUEBA(t && t->d && strstr(t->d, CASOS[i].dice),
                   "con %d min el pie pone \"%s\" y esperaba \"%s\"", (int)CASOS[i].min,
@@ -4599,7 +4592,7 @@ static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
     //    navegador, que no tiene reloj de aparato, y tiene que seguir pintando.
     memset(&sv, 0, sizeof(sv));
     n0_lanzador_init(&l, &sv, reloj_falso);
-    n0_pintar(&l, &lz, n0_maquetas[0]);
+    n0_pintar(&l, &lz, n0_tema(0));
     t = tablero_de(n0_ultima_vista(), &reloj);
     COMPRUEBA(t && reloj && reloj->a == NULL && t->d == NULL,
               "sin servicio el tablero tenía que quedarse sin hora y sin pie");
@@ -4621,7 +4614,7 @@ static int tinta_de_la_pila(int16_t nivel) {
     static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
     n0_lienzo_t l;
     n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    if (n0_render(&l, &v, n0_maquetas[0]) != N0_VISTA_OK) return -1;
+    if (n0_render(&l, &v, n0_tema(0)) != N0_VISTA_OK) return -1;
     // La esquina de arriba a la derecha, donde va la caja de la pila. En Nitro va en blanco
     // sobre la banda negra, así que lo dibujado es lo que no es del color del fondo.
     const int fondo = n0_leer(&l, (int16_t)(l.ancho - 1), 0);
@@ -4980,7 +4973,7 @@ static void test_los_temas(void) {
                       m->alto_rotulo == a->alto_rotulo && m->sangria_marca == a->sangria_marca,
                   "%s no mide lo mismo que %s", m->nombre, a->nombre);
         COMPRUEBA(m->f_titulo && m->f_fuerte && m->f_cuerpo && m->f_barra && m->f_valor && m->f_reloj &&
-                      m->f_contador && m->f_logo, "a %s le falta una letra", m->nombre);
+                      m->f_contador, "a %s le falta una letra", m->nombre);
         for (int k = 0; k < i; k++) COMPRUEBA(strcmp(m->nombre, n0_tema(k)->nombre), "dos temas se llaman igual");
         n0_lienzo_t lz;
         static uint8_t bits[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8];
@@ -4996,22 +4989,22 @@ static void test_los_temas(void) {
     static uint8_t p0[N0_PANEL_ANCHO * N0_PANEL_ALTO / 8], p1[sizeof(p0)], todas[N0_TEMAS][sizeof(p0)];
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, p0, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", NULL);
+    n0_portada(&lz, "1.0", "ENCENDIENDO", NULL);
     for (int i = 0; i < N0_TEMAS; i++) {
         n0_lienzo_init(&lz, p1, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", n0_tema(i));
+        n0_portada(&lz, "1.0", "ENCENDIENDO", n0_tema(i));
         COMPRUEBA((memcmp(p0, p1, sizeof(p0)) == 0) == (i == 0), "la portada de %s", n0_tema(i)->nombre);
         memcpy(todas[i], p1, sizeof(p1));
         for (int k = 0; k < i; k++)
             COMPRUEBA(memcmp(todas[k], p1, sizeof(p1)), "%s y %s tienen la misma portada", n0_tema(i)->nombre, n0_tema(k)->nombre);
         static uint8_t otra[sizeof(p0)];
         n0_lienzo_init(&lz, otra, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "ENCENDIENDO", n0_tema(i));
+        n0_portada(&lz, "1.0", "ENCENDIENDO", n0_tema(i));
         COMPRUEBA(!memcmp(p1, otra, sizeof(otra)), "la portada de %s no sale dos veces igual", n0_tema(i)->nombre);
         n0_lienzo_init(&lz, otra, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_portada(&lz, a->f_logo, a->f_valor, "1.0", "APAGADO", n0_tema(i));
+        n0_portada(&lz, "1.0", "APAGADO", n0_tema(i));
         COMPRUEBA(memcmp(p1, otra, sizeof(otra)), "en %s no se sabe si está apagado", n0_tema(i)->nombre);
-        n0_portada(&lz, a->f_logo, a->f_valor, NULL, NULL, n0_tema(i));  // sin nada que decir, no se cae
+        n0_portada(&lz, NULL, NULL, n0_tema(i));  // sin nada que decir, no se cae
     }
     // Y las apps también cambian: el mismo árbol, un dibujo por tema.
     static n0_vista_t v7;
@@ -6282,7 +6275,7 @@ static void test_mayusculas(void) {
 // se mira de lejos, y es la razón de que el cursor no pueda ser una inversión.
 static void test_lo_hecho_va_en_negativo(void) {
     static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
-    const n0_maqueta_t *m = n0_maquetas[0];
+    const n0_maqueta_t *m = n0_tema(0);
     n0_vista_t v;
     n0_vista_init(&v);
     int16_t p = n0_pantalla(&v, "Lista");
@@ -6305,8 +6298,8 @@ static void test_lo_hecho_va_en_negativo(void) {
 // fallo de contar las filas en un sitio y reservar la etiqueta en otro.
 static void test_la_ultima_tarjeta_cabe(void) {
     static uint8_t bits[((N0_PANEL_ANCHO + 7) / 8) * N0_PANEL_ALTO];
-    for (int i = 0; i < n0_n_maquetas; i++) {
-        const n0_maqueta_t *m = n0_maquetas[i];
+    for (int i = 0; i < N0_TEMAS; i++) {
+        const n0_maqueta_t *m = n0_tema(i);
         int16_t fpp = n0_filas_por_pagina(m, N0_PANEL_ALTO);
         n0_vista_t v;
         n0_vista_init(&v);
@@ -6314,14 +6307,17 @@ static void test_la_ultima_tarjeta_cabe(void) {
         int16_t li = n0_lista(&v, p, 0, 0, 1, N0_LISTA_MARCA);
         n0_lista_rotulo(&v, li, "Cosas");
         n0_lista_contador(&v, li, "PENDIENTES: 24/24");
-        for (int k = 0; k < fpp; k++) n0_fila(&v, li, "cosa", NULL, N0_MARCA_HECHO);
+        for (int k = 0; k < fpp; k++) n0_fila(&v, li, k < fpp - 1 ? "cosa" : "última", NULL, N0_MARCA_HECHO);
         barra_minima(&v, p);
         n0_lienzo_t l;
         n0_lienzo_init(&l, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         n0_render(&l, &v, m);
-        int16_t y = (int16_t)(n0_cuerpo_y(m) + m->alto_rotulo + (fpp - 1) * m->alto_fila + 27);
-        COMPRUEBA(n0_leer(&l, 300, y) == N0_TINTA, "en %s falta la tarjeta %d de %d",
-                  m->nombre, fpp, fpp);
+        // Cada tema pinta lo hecho a su manera, pero en su sitio tiene que haber algo escrito.
+        const int16_t y = (int16_t)(n0_cuerpo_y(m) + m->alto_rotulo + (fpp - 1) * m->alto_fila);
+        int tinta = 0;
+        for (int16_t dy = 14; dy < 44; dy++)
+            for (int16_t x = 60; x < 420; x++) tinta += n0_leer(&l, x, (int16_t)(y + dy)) ? 1 : 0;
+        COMPRUEBA(tinta > 100, "en %s falta la tarjeta %d de %d", m->nombre, fpp, fpp);
     }
 }
 

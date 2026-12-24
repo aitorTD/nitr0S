@@ -423,12 +423,6 @@ int16_t n0_error(n0_vista_t *v, int16_t padre, const char *codigo, const char *f
     return i;
 }
 
-int16_t n0_insignia(n0_vista_t *v, int16_t padre, n0_marca_t m) {
-    int16_t i = nuevo(v, padre, N0_NODO_INSIGNIA);
-    if (i >= 0) v->nodos[i].marca = (uint8_t)m;
-    return i;
-}
-
 int16_t n0_barra(n0_vista_t *v, int16_t padre) {
     return nuevo(v, padre, N0_NODO_BARRA);
 }

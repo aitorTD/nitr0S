@@ -43,7 +43,7 @@ fi
 # El aparato no puede entrar en el tailnet, así que para él Tailscale no existe
 # y hacía falta una puerta en la red local. Esa puerta va con TLS, y el
 # certificado tiene que ser PROPIO: una CA pública no firma —ni debe firmar— un
-# certificado para 192.168.0.36.
+# certificado para 192.168.1.50.
 #
 # Se genera aquí, en la Pi, UNA SOLA VEZ. La clave privada no sale de este
 # disco nunca; lo que viaja al firmware es solo ca.crt, que es público por
@@ -63,7 +63,7 @@ else
     # Las direcciones de esta Pi, tal y como las tiene ahora mismo. Van al
     # certificado como IP y TAMBIÉN como nombre: mbedTLS compara el host de la
     # URL con los nombres del certificado como texto, y el host de una URL con
-    # IP es el texto «192.168.0.36». Poner una IP de nombre es impropio contra
+    # IP es el texto «192.168.1.50». Poner una IP de nombre es impropio contra
     # una CA pública; contra la nuestra es lo que hace que funcione.
     SANS="DNS:$(hostname),DNS:$(hostname).local,DNS:localhost,IP:127.0.0.1"
     for ip in $(ip -4 -br addr show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1); do

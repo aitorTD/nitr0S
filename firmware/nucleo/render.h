@@ -15,11 +15,8 @@
 #include "gfx.h"
 #include "vista.h"
 
-// Ancho de la cuña de selección, cuando la maqueta no invierte la fila.
-//
-// ERA 5 Y SE SUBE A 10 porque la cuña ha dejado de ser una alternativa a la
-// barra invertida para pasar a ser EL acuse de selección del aparato (ver
-// n0_maqueta_densa). Siendo lo único que dice dónde está el cursor, 5 px a
+// Ancho de la cuña de selección, que es el acuse del aparato (ver
+// n0_maqueta_densa). Era 5. Siendo lo único que dice dónde está el cursor, 5 px a
 // 217 PPI son medio milímetro: se ve, pero hay que buscarlo. A 10 px se lee
 // de reojo, que es como se lee esto.
 //
@@ -45,7 +42,6 @@
 
 typedef struct {
     const char *nombre;
-    const char *descripcion;
 
     int16_t margen_x;       // margen lateral
     int16_t margen_y;       // margen superior e inferior
@@ -69,8 +65,6 @@ typedef struct {
     uint8_t etiqueta;    // el nombre de una sección: N0_ETIQUETA_*
     bool minusculas;     // nombres y títulos tal cual, en vez de en versales
     bool noche;          // todo del revés
-    int sel_invertida;   // 1 = barra invertida; 0 = cuña a la izquierda
-    int barra_arriba;    // 1 = barra de acciones arriba; 0 = abajo
 
     const n0_fuente_t *f_titulo;
     // Título de la cabecera y nombre de cada tarjeta. Negrita y de palo seco:
@@ -96,14 +90,7 @@ typedef struct {
     const n0_fuente_t *f_reloj;
     // Los minutos del Pomodoro, y nada más: solo tiene cifras y el «+».
     const n0_fuente_t *f_contador;
-    // Fuente del LOGOTIPO, y solo de él: la palabra «nitr0S» de la franja de
-    // estado del tablero. Existe porque la marca es lo único de la pantalla
-    // que no es texto corriente, y en la maqueta va en un peso que no se usa
-    // en ningún otro sitio. También tiene COBERTURA REDUCIDA: seis glifos.
-    // Si es nula se usa la del valor, y la marca deja de distinguirse.
-    const n0_fuente_t *f_logo;
     // Lo que sigue puede ser nulo, y entonces se queda lo de fábrica.
-    const n0_fuente_t *f_marca;    // el logotipo de la portada: solo «nitr0S»
     const n0_fuente_t *f_titular;  // Noticias: un titular sin leer,
     const n0_fuente_t *f_leida;    // uno leído
     const n0_fuente_t *f_resumen;  // y cómo empieza

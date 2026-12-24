@@ -63,9 +63,6 @@ func nivel(a Ambito) int {
 	return -1
 }
 
-// AmbitoValido dice si el texto es uno de los tres.
-func AmbitoValido(s string) bool { return nivel(Ambito(s)) >= 0 }
-
 // AmbitoCompleto es el ámbito que lo incluye todo —leer, añadir, editar y
 // borrar—, y es el que se da cuando no se dice otra cosa.
 //

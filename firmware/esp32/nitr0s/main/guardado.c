@@ -41,7 +41,6 @@ guardado_region_t *const GUARDADO_ENTRADA = &g_entrada;
 
 bool guardado_hay(const guardado_region_t *r) { return r && r->part != NULL; }
 size_t guardado_escrito(const guardado_region_t *r) { return r ? r->escrito : 0; }
-size_t guardado_tam(const guardado_region_t *r) { return r ? r->tam : 0; }
 
 size_t guardado_abrir(guardado_region_t *r, uint8_t *log, size_t cap) {
     if (!r) return 0;

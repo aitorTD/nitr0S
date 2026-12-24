@@ -20,7 +20,7 @@ func TestEnCasa(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &x509.Certificate{SerialNumber: big.NewInt(1), IPAddresses: []net.IP{
-		net.ParseIP("127.0.0.1"), net.ParseIP("192.168.0.36"), net.ParseIP("100.102.24.55"),
+		net.ParseIP("127.0.0.1"), net.ParseIP("192.168.1.50"), net.ParseIP("100.64.0.5"),
 		net.ParseIP("192.168.0.37"), net.ParseIP("10.0.0.4"), net.ParseIP("8.8.8.8"),
 	}}
 	der, err := x509.CreateCertificate(rand.Reader, m, m, &k.PublicKey, k)
@@ -33,7 +33,7 @@ func TestEnCasa(t *testing.T) {
 	}
 	// La .37 está en el certificado y ya no es de esta máquina.
 	mia := func(a netip.Addr) bool { return a.String() != "192.168.0.37" }
-	if s := enCasa(f, "0.0.0.0:9443", mia); s != "192.168.0.36:9443,10.0.0.4:9443" {
+	if s := enCasa(f, "0.0.0.0:9443", mia); s != "192.168.1.50:9443,10.0.0.4:9443" {
 		t.Errorf("sale %q", s)
 	}
 	for _, mal := range []struct{ cert, escucha string }{{f, ""}, {"no-existe", "0.0.0.0:9443"}, {f, "sinpuerto"}} {

@@ -129,8 +129,3 @@ bool panel_transponer(const uint8_t *bits, bool invertir,
                                 PANEL_ESPEJO_PUERTA, emitir, ctx);
 }
 
-bool panel_transponer_lento(const uint8_t *bits, bool invertir,
-                            panel_emitir_fn emitir, void *ctx) {
-    return panel_transponer_lento_con(bits, invertir, PANEL_ESPEJO_FUENTE,
-                                      PANEL_ESPEJO_PUERTA, emitir, ctx);
-}

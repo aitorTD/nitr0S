@@ -140,7 +140,3 @@ void n0_mar_noche(n0_lienzo_t *l) {
     n0_mar_burbujas(l, 52, 517, luz);
 }
 
-void n0_mar_buceador(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
-    estampa(l, &n0_estampa_buceador, x, y, v);
-    n0_mar_burbujas(l, x + 6, y - 7, v);
-}

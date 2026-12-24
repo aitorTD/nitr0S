@@ -210,7 +210,7 @@ El presupuesto pertenece a este documento y su aplicación al árbitro de sueño
 Con el aparato en Jaén y la Pi en casa, la sincronización fallaba así:
 
 ```
-E (423156) red: no se abrió la conexión con https://192.168.0.36:9443/v1/sync/ops: ESP_ERR_HTTP_CONNECT
+E (423156) red: no se abrió la conexión con https://192.168.1.50:9443/v1/sync/ops: ESP_ERR_HTTP_CONNECT
 I (423166) nitr0s: sincronización: sin red (HTTP 0), 63 entidades, 1 viaje(s)
 ```
 
