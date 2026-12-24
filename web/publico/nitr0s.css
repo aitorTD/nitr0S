@@ -34,7 +34,8 @@ section.papel { background: var(--papel); }
   content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 24px;
   background: var(--fondo); -webkit-mask: url(/img/ola.svg) repeat-x 0 100%; mask: url(/img/ola.svg) repeat-x 0 100%;
 }
-#casa::before { z-index: 4; }
+/* El papel sube por encima de la lupa, y con él su ola. */
+#casa { z-index: 4; }
 #no, #codigo { background: var(--tinta); }
 
 
@@ -62,7 +63,8 @@ section.papel { background: var(--papel); }
 /* --- Lo que va fijo detrás del texto --- */
 #cielo, #lupa { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #cielo { z-index: -1; height: 112%; image-rendering: pixelated; }
-#lupa { z-index: 3; display: none; }
+/* Tan alta como la ventana sin la barra del navegador, que en el teléfono sube y baja. */
+#lupa { z-index: 3; display: none; height: 100vh; height: 100lvh; }
 #aparato { position: fixed; z-index: 2; left: 0; top: 0; width: 480px; height: 800px; transform-origin: 0 0; visibility: hidden; }
 #cristal { position: absolute; inset: 0; width: 480px; height: 800px; background: var(--tinta); outline: 2px solid rgb(226 231 226 / .28); }
 #aparato.cerca #cristal { image-rendering: pixelated; }
@@ -277,8 +279,8 @@ footer p { max-width: 36em; }
   .revela h2 { max-width: none; font-size: 34px; }
   .columna, #letras .columna { left: var(--lado); right: var(--lado); width: auto; justify-content: flex-start; padding-top: 76px; }
   .necesidades { padding-bottom: 0; }
-  .necesidades button { font-size: min(7.4vw, 3.9vh); padding-block: .06em .12em; }
-  .necesidades p { top: calc(100% + 10px); height: auto; font-size: 16px; line-height: 1.35; }
+  .necesidades button { font-size: min(6.4vw, 3.4vh); font-size: min(6.4vw, 3.4svh); padding-block: .06em .12em; }
+  .necesidades p { top: calc(100% + 10px); bottom: auto; height: auto; font-size: 16px; line-height: 1.35; }
   #prueba { height: 150vh; scroll-margin-top: 0; }
   .izq, .der { width: auto; left: var(--lado); right: var(--lado); }
   .izq { justify-content: flex-start; padding-top: 72px; gap: 8px; }
@@ -289,11 +291,13 @@ footer p { max-width: 36em; }
   .atajos { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 2 * var(--lado)); margin-inline: calc(-1 * var(--lado)); padding: 4px var(--lado); scrollbar-width: none; }
   .atajos button { flex: none; }
   .titular { align-items: start; }
-  .tira canvas { height: 46vh; }
+  .tira canvas { height: 46vh; height: min(46svh, 100svh - 400px); min-height: 170px; }
   .paso { left: 12px; right: 12px; margin: 0; bottom: 20px; }
   #polvo .paso:first-child { top: 72px; transform: none; padding: 0 8px; }
   #casa .cabecera { padding-top: 80px; }
   #casa h2, #letras h2 { font-size: 32px; }
+  /* Con la barra del navegador encogida, se ve más abajo de lo fijo: que no corte el reloj. */
+  #yo .fijo { overflow: visible; }
   #yo .mio { right: var(--lado); width: auto; justify-content: flex-start; padding-top: 72px; }
   .mio h2 { font-size: 34px; }
   .firma { margin-top: 6px; font-size: 15px; }
@@ -310,9 +314,15 @@ footer p { max-width: 36em; }
   #no dl div { grid-template-columns: 1fr; gap: 4px; padding: 12px 0; }
   #no dt { font-size: 13.4vw; }
   .agente, .dos, .arriba, .caminos, footer { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  #mas { padding-block: 270px 100px; gap: 60px; }
+  /* Por arriba, #mas y #codigo dejan sitio a lo que asoma del aparato: lo pone nitr0s.js. */
+  #mas { padding-block: 72px 100px; gap: 60px; }
   .agente pre { padding: 22px; font-size: 14px; }
-  #codigo { padding-block: 100px 60px; }
+  #codigo { padding-block: 72px 60px; }
+  /* El titular, y debajo el mar con la ballena de lado a lado. */
+  #fin { display: flex; flex-direction: column-reverse; height: auto; min-height: 0; padding-top: 40px; }
+  .cierre { position: static; padding: 0 var(--lado) 36px; gap: 26px; }
+  #noche { position: static; width: 100%; transform: none; }
+  .cierre h2 { background: var(--tinta); box-shadow: 0 0 0 8px var(--tinta); }
   .orden { margin: 40px 0; }
   .orden pre { padding: 0 0 64px; font-size: min(3.1vw, 14px); }
   .orden .boton { top: auto; bottom: 24px; right: auto; left: 0; }

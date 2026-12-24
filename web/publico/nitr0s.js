@@ -120,31 +120,51 @@ function pulsar(k, larga = false) {
 // --- El recorrido ------------------------------------------------------------
 // Cada parada dice dónde está el punto (fx, fy) de la pantalla del aparato y a qué tamaño.
 const sec = Object.fromEntries($$('main > section').map(s => [s.id, s]));
-let vw, vh, movil, paradas = [], tope = {}, reposo, revelado, quietud, suyo, sueltaLetras;
+let vw, vh, movil, paradas = [], tope = {}, reposo, revelado, quietud, suyo, sueltaLetras, altoLupa, finServidor, finMuneca;
 const cielo = $('#cielo'), lupa = $('#lupa'), cl = lupa.getContext('2d');
+
+// Dónde empieza y acaba algo dentro de su `.fijo`, sin contar lo que lo mueva una transición.
+function arriba(x) { let y = 0; for (; x && !x.classList.contains('fijo'); x = x.offsetParent) y += x.offsetTop; return y; }
+const abajoDe = x => arriba(x) + x.offsetHeight;
+// En el teléfono el aparato va donde lo deja el texto. Con la carcasa mide 998 de alto, y 57 van por encima de la pantalla.
+const encaja = (a, b, s) => { s = Math.min(s, (b - a - 24) / 998); return { s, X: vw / 2, Y: (a + b) / 2, fx: 240, fy: 442 }; };
+const debajo = (a, s, X = vw / 2) => ({ s, X, Y: a + 16 + 57 * s, fx: 240, fy: 0 });
 
 function medir() {
   vw = document.documentElement.clientWidth;
   vh = $('#mar .fijo').offsetHeight;
   movil = matchMedia('(max-width: 860px) and (min-height: 501px), (max-width: 560px)').matches;
+  let bajoLista, bajoLetras;
+  if (movil) {
+    const s = Math.min(.7, (vw - 40) / 604), n = $('.necesidades');
+    bajoLista = debajo(abajoDe(n) + 10 + Math.max(...$$('p', n).map(p => p.offsetHeight)), s);
+    bajoLetras = debajo(abajoDe($('#cuenta')), s);
+    finServidor = abajoDe(servidor);
+    finMuneca = abajoDe(tramos[0].lastElementChild);
+    suyo = debajo(finServidor, s * .8, vw * .6);
+    // Lo que asoma por debajo de su sección lo deja libre la siguiente.
+    const cuelga = d => `${Math.round(Math.max(0, d.Y + 941 * d.s - vh) + 72)}px`;
+    sec.mas.style.paddingTop = cuelga(bajoLetras);
+    sec.codigo.style.paddingTop = cuelga(suyo);
+  } else sec.mas.style.paddingTop = sec.codigo.style.paddingTop = '';
   for (const k in sec) tope[k] = { y: sec[k].offsetTop, h: sec[k].offsetHeight };
   const fin = k => tope[k].y + tope[k].h - vh, en = (k, p) => mezcla(tope[k].y, fin(k), p);
   const cabe = Math.min(1, (vh - (movil ? 270 : vh < 501 ? 30 : 104)) / 984, (movil ? vw - 40 : vw * .335) / 604);
   reposo = { s: cabe, X: vw / 2, Y: vh / 2 + (movil ? 62 : 12), fx: 240, fy: 442 };
-  revelado = movil ? { ...reposo, s: cabe * .86, Y: vh / 2 + 10 } : reposo;
-  quietud = movil ? { ...reposo, s: cabe * .92, Y: vh / 2 + 76 } : reposo;
-  const toca = movil ? { ...reposo, s: cabe * .93, Y: vh / 2 + 76 } : reposo;
+  revelado = movil ? encaja(abajoDe($('h2', revela)), arriba($('p', revela)), cabe) : reposo;
+  quietud = movil ? encaja(abajoDe(pasos[0]), vh, cabe) : reposo;
+  const toca = movil ? encaja(abajoDe($('p', izq)), arriba($('.atajos')), cabe) : reposo;
   const grande = Math.max(vw / W, vh / (movil ? 430 : 330));
   const mar = { s: grande, X: vw / 2, Y: vh / 2, fx: movil ? 168 : 240, fy: movil ? 446 : 268 + vh / grande / 2 - 32 };
-  const lado = movil ? { s: Math.min(.7, (vw - 40) / 604), X: vw / 2, Y: vh * .6, fx: 240, fy: 0 } : { ...reposo, X: vw * .765 };
-  const izq = movil ? lado : { ...reposo, X: vw * .25 };
+  const lado = movil ? bajoLista : { ...reposo, X: vw * .765 };
+  const letras = movil ? bajoLetras : { ...reposo, X: vw * .25 };
   const fuera = (d, k) => ({ ...d, Y: d.Y + k * vh * 1.25 });
   // Entra y sale pegado a su sección, a su mismo paso. Entre que sale y la parada siguiente no se ve.
   const llega = (d, a) => [a - vh, { ...d, llega: a }];
   const seVa = (d, desde, hasta = Infinity) => [Math.min(desde + d.Y + (934 - d.fy) * d.s + 40, hasta), { ...d, sale: desde }];
   // Mi caso: el reloj y el aparato, a la misma escala.
-  suyo = movil ? { ...lado, s: lado.s * .8, X: vw * .6, Y: vh * .52 } : { ...reposo, X: vw * .81 };
-  const saleLetras = seVa(izq, fin('letras'), tope.yo.y - 2);
+  if (!movil) suyo = { ...reposo, X: vw * .81 };
+  const saleLetras = seVa(letras, fin('letras'), tope.yo.y - 2);
   sueltaLetras = saleLetras[0];
   paradas = [
     [0, mar], [en('mar', .07), mar], [en('mar', .6), revelado],
@@ -153,12 +173,14 @@ function medir() {
     [tope.lista.y, lado], ...(movil ? [[fin('lista') + vh * .1, lado], [tope.prueba.y, toca]] : [[tope.prueba.y, lado], [en('prueba', .45), toca]]),
     [fin('prueba'), toca], seVa(toca, fin('prueba')),
     llega(quietud, tope.polvo.y), [tope.polvo.y, quietud], [fin('polvo'), quietud], seVa(quietud, fin('polvo')),
-    llega(izq, tope.letras.y), [tope.letras.y, izq], [fin('letras'), izq], saleLetras,
+    llega(letras, tope.letras.y), [tope.letras.y, letras], [fin('letras'), letras], saleLetras,
     [en('yo', .14), fuera(suyo, 1)], [en('yo', .27), suyo], [fin('yo'), suyo], seVa(suyo, fin('yo')),
   ];
   pintarCielo();
   const d = Math.min(devicePixelRatio || 1, 2);
-  lupa.width = vw * d; lupa.height = vh * d;
+  lupa.style.display = 'block';
+  altoLupa = lupa.offsetHeight;
+  lupa.width = vw * d; lupa.height = altoLupa * d;
   cl.setTransform(d, 0, 0, d, 0, 0);
 }
 function sitio(y) {
@@ -235,8 +257,8 @@ function pintarLupa(s, p) {
   const c = cl, X = vw / 2, Y = vh / 2, forma = tramo(s, 16, 27), apaga = tramo(p, .8, .97);
   c.globalAlpha = 1;
   c.fillStyle = css(TINTA);
-  c.fillRect(0, 0, vw, vh);
-  const x0 = Math.floor(foco.x - X / s), x1 = Math.ceil(foco.x + X / s), y0 = Math.floor(foco.y - Y / s), y1 = Math.ceil(foco.y + Y / s);
+  c.fillRect(0, 0, vw, altoLupa);
+  const x0 = Math.floor(foco.x - X / s), x1 = Math.ceil(foco.x + X / s), y0 = Math.floor(foco.y - Y / s), y1 = Math.ceil(foco.y + (altoLupa - Y) / s);
   const blanco = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : bitsLupa[y * 60 + (x >> 3)] >> (7 - (x & 7)) & 1 ^ 1;
   const claro = new Path2D(), oscuro = new Path2D(), aro = new Path2D(), lleno = new Path2D(), estrella = new Path2D();
   const vuelta = tramo(p, .62, .8), r = mezcla(.5, .46, forma) * s;
@@ -328,7 +350,7 @@ function montar(ahora) {
   const y = scrollY, m = vh * .5;
   // La escena manda mientras su sección tenga el aparato.
   const cual = y < tope.lista.y - m ? 'mar' : y < tope.prueba.y - m ? 'lista' : y < tope.prueba.y + tope.prueba.h - m ? 'prueba'
-    : y < tope.polvo.y - vh ? 'temas' : y < tope.polvo.y + tope.polvo.h - vh ? 'polvo'
+    : y < tope.polvo.y - vh ? 'temas' : y < tope.casa.y ? 'polvo'
       : y < tope.letras.y - vh * 1.05 ? 'nada' : y <= sueltaLetras ? 'letras' : y < tope.yo.y + tope.yo.h ? 'yo' : 'nada';
   if (cual !== escena) cambiarEscena(cual);
 
@@ -359,7 +381,6 @@ function montar(ahora) {
   if (dentro) {
     if (pp < 1 || !lupa.dibujada) pintarLupa(s, pp);
     lupa.dibujada = pp === 1;
-    lupa.style.clipPath = bajo < vh ? `inset(0 0 ${vh - bajo}px 0)` : 'none';
   } else lupa.dibujada = false;
 
   // Al entrar y al irse va pegado a la página y lo mueve el navegador: si lo moviera esto, bailaría con lo de al lado.
@@ -386,11 +407,35 @@ function montar(ahora) {
     pintado = ahora;
     const b = leer(n0.noche(ahora / 100 | 0));
     if (escena === 'mar' && visto) cristal.poner(b, 'directo');
-    if (finVisto) marFinal.poner(b, 'directo', 240);
+    if (finVisto) ponerFinal(b, ahora / 100 | 0);
   }
   return (escena === 'mar' || finVisto) && !quieto && n0;
 }
-let marFinal, corriendo = false, sucio = true;
+// El mar del final. En el ordenador la ballena se sale, como en el aparato. En el teléfono va entera: el
+// lienzo es más ancho y lo que falta de ella (herramientas/gencola.py) nada al mismo paso que en puente.c.
+const final = $('#noche'), ENTERA = 744, COLA = 34 + 446;
+let marFinal, cola = null;
+const sen = g => { g = (g % 360 + 360) % 360; const x = g % 180, q = x * (180 - x); return (g >= 180 ? -1 : 1) * 4000 * q / (40500 - q) | 0; };
+function ponerFinal(b, t) {
+  const ancho = movil && cola ? ENTERA : W, h = final.height;
+  if (final.width !== ancho) final.width = ancho;
+  if (ancho === W) return marFinal.poner(b, 'directo', 240);
+  const c = marFinal.c, im = c.createImageData(ancho, h), p = new Uint32Array(im.data.buffer);
+  for (let y = 0; y < h; y++) for (let x = 0; x < ancho; x++)
+    p[y * ancho + x] = RAMPA[x < W && !(b[(y + 240) * 60 + (x >> 3)] >> (7 - (x & 7)) & 1) ? 255 : 0];
+  const luz = (x, y) => { if (y >= 0 && y < h) p[y * ancho + x] = RAMPA[255]; };
+  for (let x = W; x < ancho; x++) {
+    const y = 28 + ((sen(x * 2 + t * 5) * 3 + sen(x * 5 - t * 7) * 2) / 1000 | 0);
+    luz(x, y); luz(x, y + 1);
+  }
+  const sube = sen(t * 3) * 3 / 1000 | 0;
+  for (let x = 0; x < cola.width; x++) {
+    const X = 446 + x, lomo = sen(t * 6 - (X * 2 / 5 | 0)) * (X * 9 / 446 | 0) / 1000 | 0;
+    for (let y = 0; y < cola.height; y++) if (cola.data[(y * cola.width + x) * 4]) luz(COLA + x, 52 + y + sube + lomo);
+  }
+  c.putImageData(im, 0, 0);
+}
+let corriendo = false, sucio = true;
 const vivos = new Set();
 function tic(ahora) {
   const sigue = montar(ahora);
@@ -507,11 +552,13 @@ function cruzar(n) {
 function llenarServidor(n) {
   if (recados.dataset.n === String(n)) return;
   recados.dataset.n = n;
-  recados.replaceChildren(...[...CAMBIOS.map(c => c[0]), ...(n > CAMBIOS.length ? ['Leche entera'] : [])].map((t, i) => {
+  // El que sube guarda su sitio desde el principio: así nada se mueve cuando llega.
+  recados.replaceChildren(...[...CAMBIOS.map(c => c[0]), 'Leche entera'].map((t, i) => {
     const li = document.createElement('li');
     li.textContent = t;
     li.classList.toggle('dado', i < n);
     li.classList.toggle('hecho', i === CAMBIOS.length);
+    if (i === CAMBIOS.length && i >= n) li.style.visibility = 'hidden';
     return li;
   }));
 }
@@ -519,8 +566,8 @@ function yo(p) {
   for (const x of tramos) mostrar(x, (+x.dataset.de === 0 || p >= +x.dataset.de) && p < +x.dataset.a);
   // El reloj: primero solo y grande, luego al lado del aparato. En el móvil se aparta al final, que tapa la lista.
   const e = quieto ? +(p > .16) : suave(tramo(p, .12, .26)), va = !movil ? 0 : quieto ? +(p > .7) : suave(tramo(p, .67, .73));
-  const lejos = movil ? { s: suyo.s * 1.25, X: vw / 2, Y: vh * .7 } : { s: suyo.s * 1.5, X: vw * .68, Y: vh / 2 };
-  const cerca = movil ? { s: suyo.s, X: vw * .22, Y: vh * .82 } : { s: suyo.s, X: vw * .53, Y: vh / 2 };
+  const lejos = movil ? { s: suyo.s * 1.25, X: vw / 2, Y: Math.max(vh * .7, finMuneca + 16 + 438 * suyo.s * 1.25) } : { s: suyo.s * 1.5, X: vw * .68, Y: vh / 2 };
+  const cerca = movil ? { s: suyo.s, X: vw * .22, Y: Math.max(vh * .8, finServidor - 26 + 438 * suyo.s) } : { s: suyo.s, X: vw * .53, Y: vh / 2 };
   const s = mezcla(lejos.s, cerca.s, e), X = mezcla(lejos.X, cerca.X, e), Y = mezcla(lejos.Y, cerca.Y, e) + va * vh * .7;
   reloj.style.visibility = va < 1 ? 'visible' : 'hidden';
   reloj.style.transform = `translate(${X - 174 * s}px, ${Y - 210 * s}px) scale(${s})`;
@@ -643,6 +690,7 @@ async function titular() {
 
 // --- En marcha ---------------------------------------------------------------
 montarTira();
+llenarServidor(0);
 marFinal = new Cristal($('#noche'));
 medir();
 {
@@ -650,6 +698,16 @@ medir();
   const im = new Image();
   im.onload = () => { if (!n0 && escena === 'mar') lienzo.getContext('2d').drawImage(im, 0, 0); };
   im.src = '/img/noche.png';
+  const co = new Image();
+  co.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = co.width; c.height = co.height;
+    const x = c.getContext('2d');
+    x.drawImage(co, 0, 0);
+    cola = x.getImageData(0, 0, c.width, c.height);
+    if (n0 && quieto) ponerFinal(leer(n0.noche(15)), 15);
+  };
+  co.src = '/img/cola.png';
 }
 despertar();
 document.fonts.ready.then(() => {
@@ -663,7 +721,9 @@ document.fonts.ready.then(() => {
 });
 addEventListener('scroll', despertar, { passive: true });
 let ancho = innerWidth, alto = innerHeight;
-new ResizeObserver(() => { medir(); lupa.dibujada = false; despertar(); }).observe(document.body);
+const mide = new ResizeObserver(() => { medir(); lupa.dibujada = false; if (n0 && quieto) ponerFinal(leer(n0.noche(15)), 15); despertar(); });
+mide.observe(document.body);
+mide.observe(cuenta);
 addEventListener('resize', () => {
   // En el teléfono la barra del navegador sube y baja: eso no es otro tamaño.
   if (innerWidth === ancho && Math.abs(innerHeight - alto) < 120 && movil) return;
@@ -672,7 +732,7 @@ addEventListener('resize', () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) despertar(); });
 cargar().then(() => {
-  if (quieto) { const b = leer(n0.noche(15)); cristal.poner(b, 'directo'); marFinal.poner(b, 'directo', 240); }
+  if (quieto) { const b = leer(n0.noche(15)); cristal.poner(b, 'directo'); ponerFinal(b, 15); }
   escena = '';
   despertar();
   // El reloj y el Pomodoro: una mirada por segundo, y solo se repinta si algo ha cambiado.
