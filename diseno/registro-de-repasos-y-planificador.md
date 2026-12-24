@@ -2,7 +2,7 @@
 
 * **Autor:** aitorTD
 * **Fecha:** 2026-11-27
-* **Estado:** especificación de diseño, no implementación. Nada de aquí se ha ejecutado ni medido.
+* **Estado:** hecho en su mayor parte; justo debajo está qué y en qué se aparta.
 * **Origen:** paso 4 de la cola de arranque de `concepts_brief.md`, desbloqueado al resolver T1 y T2 el 27-11-2026.
 * **Alcance:** fija el formato del registro de repasos, la forma del estado derivado y la interfaz del planificador. Se absorberá en D3 (especificación de apps) y D4 (protocolo de replicación) cuando esos documentos existan.
 

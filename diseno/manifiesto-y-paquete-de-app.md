@@ -2,7 +2,7 @@
 
 * **Autor:** aitorTD
 * **Fecha:** 2026-11-27
-* **Estado:** especificación de diseño, no implementación. Nada de aquí se ha ejecutado ni medido.
+* **Estado:** **no está hecho, y de momento no se va a hacer.** Las apps van compiladas en el firmware y su ficha está en `firmware/apps/registro.c`; la App Store pone y quita apps que ya están dentro. De aquí sí se usan las capacidades, los `field_id` y quién manda en cada tipo (`owner`).
 * **Origen:** paso 4a de la cola de arranque de `concepts_brief.md`.
 * **Alcance:** disposición del paquete, instalación atómica, manifiesto campo a campo, reglas de `id`, capacidades, declaración de esquemas y reglas de rechazo. Se absorberá en D3 cuando exista.
 * **Hermanos:** `registro-de-operaciones-y-sincronizacion.md` (4b, de donde salen `field_id`, `owner` y `dataset_id`) y `registro-de-repasos-y-planificador.md`.

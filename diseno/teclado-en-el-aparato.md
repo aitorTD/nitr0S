@@ -145,10 +145,10 @@ escribiendo y un cursor de bloque. El resto de la pantalla sigue siendo la
 lista, que no se tapa: ves lo que estás añadiendo y dónde.
 
 ```
-  a b c d e f g h i j        caras largas:  a→á  e→é  i→í
-  k l m n o p q r s t                       n→ñ  o→ó  u→ú
-  u v w x y z . , - ?                       .→:  ,→;  -→/  ?→¿
-  0 1 2 3 4 5 6 7 8 9                       % + = # * & @ _ ( )
+  a b c d e f g h i j        manteniendo, la mayúscula:  a→A  b→B  …
+  k l m n o p q r s t
+  u v w x y z . , - ?        los signos dan otro:        ?→ñ
+  0 1 2 3 4 5 6 7 8 9        los números, un símbolo de contraseña
   ␣ ␣ ␣ ␣ ␣ ␣ ␣ ␣ ⌫ ✓
 ```
 
@@ -322,36 +322,12 @@ y elegir. Lo prueba `test_teclado_rapido_escribe`; en la mano está por ver.
 
 ### Lo que queda
 
-1. **Probarlo en el aparato.** Nada de esto ha visto el panel.
-2. **Medir la ventana estrecha.** `panel_pintar_parcial` sigue sin
-   comprobarse en el aparato: se esperan unos 180 ms frente a los 607 del
-   rápido entero, y de ese número depende que escribir se sienta fluido o
-   no. El firmware ya registra lo que tardó cada ventana.
-3. **El renderizador del móvil**: un `<input>` con el mismo tope. El nodo ya
-   está; el armazón web todavía no lo pinta.
-4. **El catálogo como atajo**: enseñar encima del teclado hasta tres
-   sugerencias del catálogo de artículos frecuentes (`owner: device`, ya en
-   el esquema). Elegir «Leche» de una lista son dos pulsaciones y teclearlo
-   son veinticinco; el teclado sigue siendo el último recurso, no el primero.
+**El catálogo como atajo**: enseñar encima del teclado hasta tres sugerencias de los artículos
+frecuentes. Elegir «Leche» de una lista son dos pulsaciones y teclearlo, bastantes más. El teclado
+sigue siendo el último recurso, no el primero.
 
-### El plan de construcción, tal como se escribió
-
-1. **`N0_NODO_ENTRADA`.** Describe *qué se está editando, con qué tope y qué
-   lleva escrito*; **no** describe la rejilla. (Acabó siendo el nodo
-   diecisiete, no el trece: el tablero de inicio había traído cinco.) La rejilla es cosa del renderizador del aparato, porque en el móvil
-   esto es un `<input>` y el teclado lo pone el sistema.
-2. **El renderizador del aparato**: rejilla, cursor, línea de edición, y la
-   barra con sus cuatro etiquetas.
-3. **Las ventanas parciales**, usando `panel_pintar_parcial`, que está escrito
-   y **sin comprobar en el aparato**. Hasta que no se compruebe, el teclado va
-   a parecer lento aunque esté bien: el primer paso de verdad es medir ese
-   refresco.
-4. **El renderizador del móvil**: un `<input>` con el mismo tope.
-5. **Después, y solo después, el catálogo como atajo**: enseñar encima del
-   teclado hasta tres sugerencias del catálogo de artículos frecuentes
-   (`owner: device`, ya en el esquema). Elegir «Leche» de una lista son dos
-   pulsaciones y teclearlo son veinticinco; el teclado sigue siendo el último
-   recurso, no el primero.
+Lo que tarda el cristal en repintar una tecla está medido en
+[fantasmas y refresco](fantasmas-y-refresco.md#medido-en-el-cristal-la-cuenta-de-arriba-estaba-mal-20-12-2026-por-la-noche).
 
 ### Lo que no cambia
 

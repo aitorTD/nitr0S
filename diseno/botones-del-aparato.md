@@ -201,9 +201,9 @@ algo que no se debe repetir —mantener «sincronizar» encendería la radio cad
 600 ms—.
 
 El núcleo solo ve acciones: no sabe que hay siete botones ni cómo están
-cableados. La lista está **cerrada** y son quince: `SIGUIENTE`, `ANTERIOR`,
+cableados. La lista está **cerrada** y son dieciséis: `SIGUIENTE`, `ANTERIOR`,
 `ELEGIR`, `ATRAS`, `MENU`, `1`, `2`, `3`, `4`, `ELEGIR_LARGO`, `ATRAS_LARGO`,
-`SINCRONIZAR`, `IZQUIERDA`, `DERECHA`, `APAGAR`. `MENU` y las cuatro numeradas
+`SINCRONIZAR`, `IZQUIERDA`, `DERECHA`, `APAGAR`, `PONER_A_PUNTO`. `MENU` y las cuatro numeradas
 existen en el núcleo y **hoy no las produce ninguna tecla de fábrica**: son
 exactamente los huecos a los que puede ir a parar una tecla o una combinación.
 
@@ -385,7 +385,8 @@ Dos cosas pasan antes de que el firmware tenga nada que decir:
   fábrica**. Lo mira `selector.c` nada más arrancar, tres veces con 20 ms de
   separación para no confundir un rebote del enchufe con una intención. Es el
   camino de vuelta y por eso se mira lo primero, antes de que corra código que
-  pueda fallar. *Escrito y grabado, nunca probado.*
+  pueda fallar. Está escrito y sin probar; por el cable, en cambio, la vuelta
+  a la fábrica sí se ha hecho.
 * **Despertar del sueño profundo** lo hacen **las siete patas** por `ext1`,
   cualquiera a nivel bajo. El de encendido entra en la máscara del sueño normal
   porque si no, mantenerlo con el aparato dormido no haría nada y parecería
@@ -398,20 +399,3 @@ Y una advertencia que está en el código y conviene no perder: **GPIO0 es el
 botón BOOT**. Leerlo como entrada es lo que hace el firmware de fábrica y no
 afecta al arranque; lo que no se puede es escribirlo ni tenerlo a masa en el
 instante del reinicio.
-
-## Lo que viene
-
-El editor está escrito y compila; **falta probarlo en el aparato**, y falta lo
-único que no se puede hacer desde aquí:
-
-1. ~~Cerrar el mapa físico~~ **hecho el 16-12-2026**: las siete teclas
-   responden y la fila de abajo iba del revés. Queda grabarlo y comprobar en el
-   cristal que cada etiqueta de la barra cae ya encima de su botón.
-2. ~~Añadir GPIO5 y GPIO2 a la máscara de `ext1`~~ **hecho**: despiertan las
-   siete.
-3. ~~Comprobar si se lee GPIO3~~ **se lee**. Falta la única prueba que queda de
-   verdad: mantenerlo en el aparato y ver si apaga, y volverlo a mantener y ver
-   si enciende.
-4. Probar el editor de teclas con el mapa ya correcto, y el selector de
-   firmware de fábrica (mantener Atrás —ahora GPIO9, que sigue siendo la misma
-   tecla— al enchufar).

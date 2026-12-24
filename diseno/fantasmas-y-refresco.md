@@ -3,6 +3,10 @@
 El aparato deja restos de lo que había antes. Es la pregunta del autor el
 16-12-2026: **¿se puede quitar sin afectar al rendimiento?**
 
+> **Cómo está hoy.** Se limpia al ir a dormir y en las cabezadas, no con un reloj. Los tiempos que
+> valen son los de [Medido en el cristal](#medido-en-el-cristal-la-cuenta-de-arriba-estaba-mal-20-12-2026-por-la-noche):
+> las cuentas de las secciones de antes salieron optimistas y se quedan como el camino que se siguió.
+
 Respuesta corta: **sí, pero no limpiando más a menudo.** Limpiando solo el
 trozo que cambió.
 
@@ -38,9 +42,9 @@ una dirección trae la otra queja.
 sirven salieron del firmware de fábrica y no se pueden publicar con licencia
 MIT (TERCEROS.md). Este driver usa la que el propio panel trae grabada.
 
-## Lo que hay hoy, que es un parche bueno
+## El primer parche (16-12-2026)
 
-El barrido de limpieza espera a que dejes de pulsar. Dos condiciones:
+El barrido de limpieza esperaba a que dejaras de pulsar. Dos condiciones:
 
 * al menos **4 refrescos rápidos** desde la última limpieza, y
 * **6 segundos** sin tocar nada.

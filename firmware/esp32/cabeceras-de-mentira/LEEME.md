@@ -1,19 +1,11 @@
 # Cabeceras de mentira
 
-Lo justo de ESP-IDF para que `cc -fsyntax-only` lea `diagnostico.c` sin tener
-ESP-IDF instalado.
+Lo justo de ESP-IDF para leer el firmware con un compilador normal, sin tener ESP-IDF. Se usan en
+dos sitios:
 
-**No sirven para compilar nada que funcione**, y no lo pretenden. Sirven para
-una cosa concreta: que una errata no llegue al aparato.
+- `../comprobar-sintaxis.sh`, que mira si cada fichero es C válido y si las llamadas cuadran.
+- `make botones` y `make epub`, que compilan esos dos módulos de verdad para probarlos en el
+  ordenador.
 
-El diagnóstico solo se compila de verdad en el Mac del autor, con el entorno
-de ESP-IDF cargado. El resto del trabajo pasa en un contenedor sin ESP-IDF, y
-sin esto cualquier cambio en el diagnóstico salía de ahí sin que nadie lo
-hubiera leído más que con los ojos. El 15 de diciembre eso costó dos viajes al
-aparato por cosas que un compilador caza en un segundo.
-
-Las firmas se copiaron de las cabeceras de ESP-IDF v6.1. Si alguna se queda
-vieja, la comprobación fallará con un error raro: eso es ruido, no un hallazgo
-sobre el aparato. Lo que SÍ caza es lo que tiene que cazar: puntos y comas,
-llaves, nombres de variable, tipos que no cuadran, parámetros de más o de
-menos.
+**No sirven para grabar nada.** Las firmas están copiadas de ESP-IDF v6.1. Si alguna se queda vieja,
+la comprobación fallará con un error raro que no dice nada del aparato: se corrige aquí.

@@ -176,7 +176,7 @@ parejas que «encontraban» algo decían las dos `0x08` —la primera dirección
 se sondea— y una de ellas incluía GPIO5, que es el ADC de los botones. No era
 un chip. Queda anotado para que nadie lo apunte como hallazgo.
 
-**F-33. Los botones son GPIO digitales.** Seis teclas, cada una con su pata,
+**F-33. Los botones son GPIO digitales.** Siete teclas, cada una con su pata,
 activas en bajo y con resistencia de subida interna:
 
 | Tecla | Pata | Sitio |
@@ -185,12 +185,12 @@ activas en bajo y con resistencia de subida interna:
 | Abajo | GPIO7 | lateral, la de abajo |
 | OK | GPIO8 | inferior |
 | Atrás | GPIO9 | inferior |
-| *(sin asignar)* | GPIO5 | inferior |
-| *(sin asignar)* | GPIO2 | inferior |
+| Página anterior | GPIO5 | inferior |
+| Página siguiente | GPIO2 | inferior |
 | Encendido | GPIO3 | — |
 
-Dos quedan sin asignar a propósito: el núcleo tiene cuatro acciones y no hay
-nada que darles todavía. Y GPIO5, que F-29 declaraba «el ADC de los botones»,
+El mapa completo, medido tecla a tecla, está en
+[los botones del aparato](botones-del-aparato.md). GPIO5, que F-29 declaraba «el ADC de los botones»,
 resulta ser una tecla más, digital como las demás.
 
 > **La lección, que es lo que más vale de este hecho.** El fallo no fue medir
@@ -422,16 +422,9 @@ use. Dos cosas que se siguen de aquí:
 
 ## Lo que sigue sin saberse
 
-* **Cuánto tarda cada refresco**, el completo y el rápido, en milisegundos
-  medidos. El firmware ya los escribe por consola (`refresco completo en N ms`,
-  `refresco rápido en N ms`); falta leerlos. Que **hay** parcial ya no es duda:
-  está implementado (F-38).
-* **Cada cuántos rápidos hace falta un completo de verdad.** Ahora mismo son
-  ocho, y ocho es un número elegido, no medido. Se mide mirando la pantalla.
 * **Las tres corrientes de sueño**, incluido el raíl de la tinta.
-* **Las dos teclas inferiores sin asignar** (GPIO5 y GPIO2 de F-33): qué serán
-  cuando el núcleo tenga más de cuatro acciones.
-* **Confirmar F-34 en esta unidad.** El mapa de patas funciona, que es la mejor
-  prueba práctica que hay, pero sigue siendo DE FUERA y no MEDIDO. Lo que está
-  en marcha es el mapa de **botones**, con `botones_vigilar()`.
-* **Las otras dos copias del volcado**, en la Pi y fuera de casa.
+* **Confirmar F-34 con instrumento.** El mapa de patas funciona a diario, que es la mejor prueba
+  práctica que hay, pero solo el de los botones está medido en esta unidad.
+
+Lo que tarda cada refresco ya está medido: 1 339 ms el completo y unos 607 el rápido. El detalle, en
+[fantasmas y refresco](fantasmas-y-refresco.md).

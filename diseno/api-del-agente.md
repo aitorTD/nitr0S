@@ -1,10 +1,9 @@
 # La API del agente
 
-Por aquí escriben los **escritores de fuera**. Hoy, Instinct: el asistente que
-el autor ya lleva en el reloj.
+Por aquí escriben los **escritores de fuera**: un asistente, un script, lo que tenga un token. En los
+ejemplos se llama Instinct.
 
-El brief lo fija en una línea que marca los dos límites: «puede escribir por la
-misma API, **como cliente más y nunca como dependencia**».
+Entra **como un cliente más y nunca como dependencia**:
 
 * **Cliente más**: entra por donde entra todo el mundo —el registro de
   operaciones— y no tiene ningún privilegio. En la lista de la compra manda el
@@ -85,15 +84,12 @@ apunta los patrones en vez de servirlos y compara las dos listas, porque esa
 grieta ya se abrió una vez —los bancos se registraron a mano y se quedaron
 fuera de lo que `salud` contaba, así que se podían publicar y nadie lo decía.
 
-## Por qué la API del agente es la única parte pública
+## Por dónde se entra
 
-La consola y la app del móvil se sirven **solo en la tailnet** (Serve, puerto
-443). La API del agente se sirve además **en internet** (Funnel, puerto 8443,
-y solo la ruta `/v1/agente`).
-
-No es una asimetría caprichosa: el agente entra desde fuera —vive en un reloj,
-no en la tailnet— así que su puerta tiene que ser pública. Lo que no tiene que
-serlo es todo lo demás, y por eso se publica la ruta y no el servidor.
+El agente entra desde fuera, así que su puerta tiene que ser pública. Lo que no tiene que serlo es lo
+demás, y por eso en internet se publican rutas sueltas y no el servidor: esta y las del aparato, por
+el puerto 8443. El panel va por el 443, y abrirlo o no a internet se decide aparte. Los comandos, en
+[el documento de despliegue](../despliegue/README.md#3-abrirlo-con-tailscale).
 
 Para el agente, la URL base es entonces:
 
@@ -101,7 +97,7 @@ Para el agente, la URL base es entonces:
 https://<tu-nombre>.ts.net:8443/v1/agente
 ```
 
-El puerto importa: en el 443 esa ruta no se llega desde fuera.
+El puerto importa: si el 443 es solo para tus dispositivos, por ahí no se llega desde fuera.
 
 ## El token
 
@@ -410,7 +406,6 @@ no pasó nada.
 | | |
 | --- | --- |
 | Escribir ajustes del aparato | El tema y las apps puestas los elige una persona, en el aparato o en el panel. Los demás ni se sincronizan. |
-| Ver los recordatorios en el aparato | Se escriben desde el agente y desde la consola, y se ven en la consola, pero el aparato todavía no sabe pintarlos: la tarjeta de la portada está hecha y su app no existe. Mientras tanto el «hecho» también se marca desde la web, porque si no nadie podría completar lo que dicte un agente. |
 | Crear listas | El tipo de entidad «lista» está en la tabla de propiedad pero no lo usa nadie todavía; hoy un artículo lleva el nombre de su lista en un campo. |
 
 ---

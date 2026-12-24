@@ -2,7 +2,9 @@
 
 * **Autor:** aitorTD
 * **Fecha:** 20-12-2026
-* **Estado:** escrito, probado y **compilado**. Pendiente de verse en el cristal.
+* **Estado:** en uso. Dos cosas han cambiado después y mandan sobre lo de abajo: entre pulsaciones el
+  aparato da cabezadas con la app abierta ([respuesta y sueño](respuesta-y-sueno.md)), y la hora la
+  lleva el chip de reloj de la placa, el BM8563.
 
 Tres informes de uso, el mismo día, que resultaron ser **el mismo fallo**:
 
@@ -303,14 +305,8 @@ firmware viejo se tragaba sin enterarse.
 
 ## Lo que falta
 
-* **Verlo en el aparato.** Hay que grabar con cable y probar sin cable, porque
-  con el cable puesto el aparato no duerme a propósito (la ventana del puerto
-  serie desaparece al dormirse).
 * **Pasados los cinco minutos del techo absoluto, con un campo abierto, se
   duerme igual y el borrador se pierde.** Es el único agujero que queda y es
   deliberado: el techo absoluto es lo que sostiene el invariante, así que no se
   negocia. Taparlo del todo es guardar el borrador en memoria RTC y restaurarlo
   al despertar, que es trabajo de otro día.
-* **Pasados los cinco minutos del techo absoluto** se duerme en medio de lo que
-  estuvieras haciendo, con la app cerrada. Es el caso raro, pero existe y es el
-  mismo agujero que el anterior.

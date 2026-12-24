@@ -2,7 +2,7 @@
 
 * **Autor:** aitorTD
 * **Fecha:** 20-12-2026
-* **Estado:** escrito y probado en el ordenador. **Sin ver en el aparato.**
+* **Estado:** en uso en el aparato.
 
 Pedido así: *«cuando marque algo como hecho debería irse a otra lista que sea
 completados, que se acceda manteniendo pulsado algún botón, así cuando quito
@@ -129,7 +129,6 @@ margen cumplido, Completados y la vuelta.
 
 ## Lo que falta
 
-* **Verlo en el aparato.** Nada de esto se ha visto en el cristal.
 * **Completados no se pagina más allá de 24 filas**, que es el tope de filas
   que una de estas apps tiene en memoria. Con el tiempo esa lista crece y la
   de pendientes no: cuando empiece a notarse hará falta una poda, y la poda

@@ -207,8 +207,7 @@ if command -v tailscale >/dev/null 2>&1; then
     case "$FUNNEL" in
         *"No serve config"*|*"no serve config"*|*"Funnel off"*|*"off"*)
             echo "AVISO: Funnel NO está sirviendo, así que desde fuera de la tailnet"
-            echo "       no se llega. Se enciende con:"
-            echo "         tailscale funnel --bg 8080"
+            echo "       no se llega. Los comandos están en despliegue/README.md, paso 3."
             ;;
         *)
             echo "Funnel:"
@@ -219,7 +218,6 @@ else
     echo "AVISO: no hay tailscale en esta Pi; desde fuera no se llega."
 fi
 echo
-echo "Siguiente: crear el usuario de la consola y dar de alta el aparato."
-echo "  sudo -u nitr0s /usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user aitor"
-echo "  sudo -u nitr0s /usr/local/bin/nitr0sd -db /var/lib/nitr0s/nitr0s.db \\"
-echo "       -provision 1 -provision-out /var/lib/nitr0s -provision-url https://<tu-nombre>.ts.net"
+echo "Si es la primera vez, crea tu usuario del panel:"
+echo "  sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user <usuario>"
+echo "y sigue en el paso 3 de despliegue/README.md."

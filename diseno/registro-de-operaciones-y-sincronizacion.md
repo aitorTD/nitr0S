@@ -2,7 +2,7 @@
 
 * **Autor:** aitorTD
 * **Fecha:** 2026-11-27
-* **Estado:** especificación de diseño, no implementación. Nada de aquí se ha ejecutado ni medido.
+* **Estado:** hecho y en uso. En el servidor, `internal/{opfmt,merge,wire,api}`; en el aparato, `nucleo/{opfmt,fusion,sinc}.c`. Se escribió antes que el código, y donde el código acabó de otra forma hay una nota.
 * **Origen:** paso 4b de la cola de arranque de `concepts_brief.md`.
 * **Alcance:** fija el modelo de datos, el formato de los registros, el algoritmo de fusión, el sobre y el protocolo. Se absorberá en D4 cuando exista.
 * **Hermano:** `registro-de-repasos-y-planificador.md` cubre la tercera clase de sincronización para la app de tests. Este documento cubre las tres clases y es el que manda en el sobre y en la autenticación.
@@ -83,6 +83,10 @@ El mismo marco que el resto del aparato, de la sección B3 del brief:
          ^-- crc32 cubre len y carga ---------^
 ```
 
+> **Como quedó:** los dos registros del aparato van en la flash interna, en crudo, y no en la tarjeta
+> (`guardado.c`). Lo que se dice abajo de la tarjeta extraída o cambiada ya no aplica: sin ella se
+> sigue apuntando y sincronizando, y no hace falta reconocerla.
+
 * `/nitr0s/sync/out.log` — **el registro de salida propio**, solo se añade.
 * Al arrancar, pasada de recuperación: validar `len` y `crc32` y **truncar hasta el último registro válido**.
 * Cualquier escritura que no sea un añadido va por fichero temporal en el mismo directorio → `fsync` → renombrado.
@@ -149,6 +153,9 @@ Estado final: **el ítem sigue borrado**, y la edición del aparato se conserva 
 **E6 — Reenvío de un lote duplicado.** Deduplicado por `op_id = (author_id, lamport)`. Idempotente, sin efecto.
 
 ### 4.4. Propuestas del asistente: no son operaciones
+
+> **No está.** Se construyó y se quitó: quien tiene un token escribe directamente, y lo que se puede
+> hacer es auditarlo y revocarlo ([la API del agente](api-del-agente.md)).
 
 De la corrección del brief: las peticiones explícitas del autor producen cambios efectivos, y solo lo que el asistente origina por iniciativa propia entra como **propuesta**.
 
@@ -276,8 +283,8 @@ dieran derivas distintas, el problema no sería el reloj. Los 0 ppm de ahí no m
 —SNTP acababa de poner la hora cinco segundos antes—, y la medida de verdad llegará tras unas
 horas dormido.
 
-**Y lo que sigue sin estar hecho:** el aparato no sincroniza solo. Esto le quita la excusa de la
-red, no la de que haya que pulsar dos botones.
+Desde el 22-12-2026 el aparato además sincroniza solo: al ponerlo a cargar, a las siete y cuando
+encuentra una red conocida. Lo decide `nucleo/agenda.c`.
 
 ---
 
@@ -337,7 +344,7 @@ en cada parte y si fue por casa o por fuera. Es lo que hay que mirar antes de to
 
 ## 7. La matriz de conflictos, como prueba ejecutable
 
-Es el criterio de aceptación «corrección de la sincronización» del brief, que se puede ejecutar **hoy, sin hardware y sin aparato**, contra el servidor real y un aparato falso. Cada caso con su estado final esperado.
+Es el criterio de aceptación «corrección de la sincronización» del brief, que se ejecuta sin hardware (`internal/merge/matriz_test.go`). Los casos 10 y 12 ya no se prueban: el registro no vive en la tarjeta y las propuestas se quitaron.
 
 | # | Caso | Estado final esperado |
 | --- | --- | --- |

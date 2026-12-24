@@ -7,7 +7,7 @@ contraseña y conectarse a esa red».
 
 ## El problema que resuelve
 
-Hasta ahora la red de casa solo se podía poner **por la consola USB**, con el
+Antes la red de casa solo se podía poner **por la consola USB**, con el
 aparato enchufado a un ordenador y con el ESP-IDF cargado
 (`ajustes_pedir_por_consola`). Llevarse el aparato a otro sitio —a casa de
 alguien, a la biblioteca— significaba llevarse el portátil y el cable, o
@@ -108,10 +108,8 @@ que lo arregla. Ahora lo exige `post`, que es donde la URL hace falta.
 
 ## Lo que falta
 
-* **Olvidar una red.** Hoy se cambia de red entrando en otra, que es lo que se
-  quiere el 99 % de las veces. Borrar la apuntada sin poner otra no tiene
-  pantalla.
-* **Redes ocultas y WPA3-only.** El suelo que se exige es WPA2; una red solo
-  WPA3 no entraría. No se ha probado contra ninguna.
+* **Redes ocultas.** No salen en la búsqueda, así que no se pueden elegir.
+* **Las que son solo WPA3.** El mínimo que se exige es WPA2 y el aparato sabe WPA3, pero no se ha
+  probado con ninguna.
 * **Empresariales (WPA2-Enterprise).** No, y no se va a: piden usuario,
   certificado y un formulario que no cabe aquí.

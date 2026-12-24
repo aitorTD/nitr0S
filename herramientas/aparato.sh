@@ -277,8 +277,7 @@ con_reintentos() {
 
 graba_en_app1() {
     titulo "escribiendo en app1"
-    gris "app1 está vacía. Este paso NO cambia lo que arranca: después de él"
-    gris "el aparato sigue arrancando el firmware de fábrica."
+    gris "app1 es la ranura de nitr0S. La de fábrica, app0, no se toca."
     con_reintentos "$ESPTOOL" --port "$1" write-flash "$APP1_OFF" "$BIN"
     titulo "y ahora el interruptor"
     tmp=$(mktemp)
@@ -304,12 +303,10 @@ cmd_nitr0s() {
     compila_app "$NITROS" nitr0s.bin "nitr0S"
     graba_en_app1 "$P"
     titulo "qué esperar"
-    gris "La primera vez pide por la consola el device_id, el secreto, el wifi"
-    gris "y la URL del servidor. Eso va a NVS, no a la tarjeta, y no se vuelve"
-    gris "a preguntar."
-    gris "La pantalla se pinta en el panel. El primer refresco es completo y"
-    gris "tarda cerca de un segundo; navegando usa el rápido, y cada ocho"
-    gris "rápidos mete uno completo para limpiar fantasmas."
+    gris "Si es la primera vez, falta darlo de alta en el servidor:"
+    gris "  herramientas/aprovisionar.py usuario@pi --device-id 1 --puerto $P"
+    gris "y luego decirle el wifi y la dirección del servidor: $0 consola"
+    gris "Eso va a la NVS, no a la tarjeta, y no se vuelve a preguntar."
     gris "Si el panel no arranca, las pantallas salen por la consola en"
     gris "bloques y en base64. Para verlas como imagen: $0 pantallas"
 }

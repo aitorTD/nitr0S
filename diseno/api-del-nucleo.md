@@ -2,7 +2,7 @@
 
 * **Autor:** aitorTD
 * **Fecha:** 2026-11-28
-* **Estado:** especificación de diseño, no implementación. Nada de aquí se ha compilado, ejecutado ni medido; los presupuestos de reloj y los tamaños son objetivos de diseño, no mediciones.
+* **Estado:** hecho, y con más cosas de las que dice aquí. Lo que manda es `firmware/nucleo/app.h` y `vista.h`: los nombres acabaron en español, los nodos pasan de los diez de este documento a unos cuarenta, las acciones son dieciséis y las apps, trece. Se conserva porque explica por qué la costura es así.
 * **Origen:** paso 4c de la cola de arranque de `concepts_brief.md`, y respuesta a B9, que exigía esta cabecera **antes de la primera app**.
 * **Hermanos:** `manifiesto-y-paquete-de-app.md` (4a), `registro-de-operaciones-y-sincronizacion.md` (4b), `registro-de-repasos-y-planificador.md`.
 

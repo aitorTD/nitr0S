@@ -121,6 +121,9 @@ spacing:
   space-xl: 3rem
 ---
 
+> **Histórico.** Es el primer sistema de diseño, en inglés, de antes de que hubiera aparato. El que
+> vale hoy es [la línea de diseño](linea-de-diseno.md).
+
 > **Desde el 22-12-2026, en el aparato manda [`linea-de-diseno.md`](linea-de-diseno.md)**
 > allí donde contradiga a este documento (sombras duras, tipografía de los
 > nombres, tarjetas).

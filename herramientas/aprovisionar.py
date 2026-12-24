@@ -205,6 +205,8 @@ def meter_identidad(c, device_id, secreto, ya_pidiendo=False):
 
     Si el aparato ya está sin identidad no hay ventana que abrir ni opción que
     elegir: la pregunta sale sola en cada arranque.
+
+    Devuelve False si, puesta la identidad, el aparato pide también el wifi o el servidor.
     """
     print("--- metiendo la identidad en el aparato ---")
     c.reiniciar()
@@ -229,11 +231,17 @@ def meter_identidad(c, device_id, secreto, ya_pidiendo=False):
     # eco justo antes de mandarlo no depende de eso.
     c.decir(secreto, eco="<64 caracteres hexadecimales, no se enseñan>")
     c.ver = False
-    if c.esperar("Aprovisionado", 20):
-        print("    el aparato dice: Aprovisionado. Reiniciando con la identidad nueva.")
-    else:
-        print("    OJO: el aparato no dijo «Aprovisionado». Mira la consola a mano.")
-    c.esperar(None, 15)
+    # La identidad ya está guardada. En un aparato recién grabado lo siguiente que
+    # pregunta es el wifi, y eso lo escribe una persona.
+    for _ in range(10):
+        if c.esperar("Aprovisionado", 2):
+            print("    el aparato dice: Aprovisionado. Reiniciando con la identidad nueva.")
+            c.esperar(None, 15)
+            return True
+        if "SSID del wifi" in c.buf or "URL del servidor" in c.buf:
+            return False
+    print("    OJO: el aparato no dijo «Aprovisionado». Mira la consola a mano.")
+    return True
 
 
 def main():
@@ -256,15 +264,20 @@ def main():
         print("    Si esto se corta a medias, hace falta para reanudar.")
         print()
         secreto = dar_de_alta(a.ssh, device_id, url)
-        meter_identidad(c, device_id, secreto, pidiendo)
+        completo = meter_identidad(c, device_id, secreto, pidiendo)
     finally:
         secreto = None
         c.cerrar()
 
     print()
+    if not completo:
+        print("La identidad está puesta. Faltan el wifi y el servidor:")
+        print("  herramientas/aparato.sh consola")
+        print("Reinícialo, pulsa una tecla y Enter cuando lo ofrezca, y elige 3.")
+        return
     print("Listo. El aparato se reinicia con la identidad nueva.")
-    print("Para probarlo: pulsa a la vez las dos teclas de la DERECHA de la fila")
-    print("de abajo (las de pasar página). Eso sincroniza y calibra la pantalla.")
+    print("Para probarlo: pulsa a la vez las dos teclas del canto. Eso sincroniza y")
+    print("calibra la pantalla.")
 
 
 if __name__ == "__main__":

@@ -1,27 +1,23 @@
 # La pantalla de inicio
 
 El tablero que ve el aparato al despertar. El árbol de vista y el renderizador
-están escritos (`nucleo/render.c`, función `tablero`); lo que falta es casi
-todo lo demás.
+están en `nucleo/render.c` (función `tablero`) y lo dibuja distinto cada tema.
 
 ## Qué hay hoy
 
-Franja de estado, reloj grande, tiempo y fecha, panel de recordatorios con
-borde discontinuo, rejilla de ocho aplicaciones con icono y rótulo, y pie. Lo
-que no se sabe se pinta como **hueco marcado** —una raya— y nunca como un valor
-de ejemplo.
+Franja de estado con el logotipo y la batería, los widgets que se hayan elegido, la rejilla de
+aplicaciones con icono y rótulo, y pie. Lo que no se sabe se pinta como **hueco marcado** —una
+raya— y nunca como un valor de ejemplo.
 
-El tablero tiene maqueta propia: no pasa por cabecera/cuerpo/barra como el
-resto de pantallas, y de la maqueta solo coge las fuentes. Por eso sale igual
-con `densa`, `holgada` y `cuna`.
+El tablero tiene maqueta propia: no pasa por cabecera/cuerpo/barra como el resto de pantallas.
 
-Para verlo sin aparato:
+Para verlo sin aparato, desde `firmware/`:
 
-    make sim && ./nitr0sim /tmp/pant
-    cd ../herramientas/pbm2png && go run . /tmp/pant/densa-inicio.pbm
+    make sim && mkdir -p /tmp/pant && ./nitr0sim /tmp/pant
+    cd ../herramientas/pbm2png && go run . /tmp/pant/0-inicio*.pbm
 
-Hay dos muestras: `inicio` (como está hoy) e `inicio-lleno` (con datos de
-mentira, solo para juzgar la maqueta).
+Hay dos muestras: `inicio`, sin datos, e `inicio-lleno`, con datos de mentira. El número de delante
+es el del tema.
 
 ## Los widgets y la pantalla de apagado
 
@@ -74,7 +70,10 @@ los iconos eran de poca calidad, que había texto que se cortaba y que las
 tipografías elegidas no salían. Las cuatro están hechas. Queda escrito aquí lo
 que se decidió, no solo lo que se cambió.
 
-### La tipografía del aparato es JetBrains Mono, entera
+### La tipografía de Nitro es JetBrains Mono
+
+Esto es de cuando había un solo tema. Hoy cada uno trae sus letras: ver
+[la línea de diseño](linea-de-diseno.md).
 
 La tabla que había aquí antes —Geist Pixel para el logo, Michroma para
 títulos, Cantata One para el resto, JetBrains Mono para los datos— era del
@@ -93,10 +92,8 @@ las usa.
 Michroma se probó para los titulares y se descartó con una medida: «Teclas y
 combinaciones» a 34 px ocupa 512 px y el panel tiene 480.
 
-El logotipo lleva fuente propia —`fuente_logo.c`, seis glifos— pero **no es
-Geist Pixel**. La razón está en `firmware/README.md`: su rejilla solo cae en
-píxeles enteros a 26 px y múltiplos, y su cero lleva barra mientras que el del
-resto de la pantalla lleva punto. Es el mismo palo, un peso por encima.
+El logotipo no sale de esa letra: es Geist Pixel, dibujado por `nucleo/logo.c` a escala entera para
+que cada píxel caiga cuadrado. Es el mismo en todos los temas.
 
 De paso: pasar de DejaVu a JetBrains Mono **ahorra** 3,7 KB de flash, y el
 texto de las filas bajó de 26 px a 22 px sin perder legibilidad, porque una
@@ -130,15 +127,6 @@ simplemente no cabe. Una elipsis es la respuesta correcta a eso, no un defecto
 de acabado. El defecto sería recortar algo que sí cabía, y de eso hay una
 prueba (`n0_etiqueta_cabe`).
 
-### Lo único de la maqueta que falta a propósito
-
-La maqueta pone un dibujo de nube a la izquierda de «13°C». No está, y no por
-olvido: el nodo `N0_NODO_TIEMPO` solo lleva dos cadenas, temperatura y cielo, y
-no hay nada que diga qué hay en el cielo de forma que un dibujo pueda elegirse
-sin adivinar. Pintar siempre una nube sería inventarse el dato, que es
-justo lo que esta pantalla no hace. Entra el día que haya cadena de tiempo de
-verdad, con su código, junto con la fila «Tiempo» de la tabla de abajo.
-
 ## Decisiones ya tomadas que conviene no deshacer sin pensarlo
 
 - **Lo que no hay se marca.** Un 100 % de batería inventado es exactamente lo
@@ -149,15 +137,3 @@ verdad, con su código, junto con la fila «Tiempo» de la tabla de abajo.
   etiquetas de los botones; las acciones siguen declaradas en el árbol, para la
   consola web y para el validador, pero en el aparato ya no se ven. Es una
   deuda, no un descuido: hay que decidir si el inicio las necesita.
-
-## Los datos que el tablero todavía no tiene
-
-| Dato          | Dónde está        | Qué falta                                      |
-|---------------|-------------------|------------------------------------------------|
-| Batería       | CW2017 en I2C 0x63| El driver. Las patas ya se conocen (F-34).     |
-| Hora          | En el aparato     | `reloj_estado` dice si es fiable, no qué hora. |
-| Tiempo        | En ninguna parte  | La cadena entera: servidor, sincronía y campo. |
-| Recordatorios | Los tres más próximos | Nada: resuelto el 22-12-2026, ver `linea-de-diseno.md`. |
-| Sincronía     | `sync_estado`     | Solo el cable: el lanzador no tiene contexto.  |
-
-La última es la más barata con diferencia.

@@ -5,8 +5,7 @@ lo que hay en el repositorio y **no** es del autor, con los términos que lleva
 cada cosa.
 
 Está aquí porque un `LICENSE` que diga «MIT» a secas sobre un árbol que lleva
-tipografías de otros afirma algo que no es verdad. El brief ya dejó dicho que
-esta cuestión se acota y se inventaría, no se reparte por el árbol (§14).
+tipografías de otros afirma algo que no es verdad.
 
 ---
 
@@ -37,7 +36,7 @@ llamándose igual.
 ## Tipografías de mapa de bits del aparato
 
 `firmware/nucleo/fuente_pequena.c`, `fuente_cuerpo.c`, `fuente_titulo.c`,
-`fuente_reloj.c` y `fuente_logo.c`.
+`fuente_reloj.c` y `fuente_pila.c`.
 
 Son tablas de glifos de 1 bit generadas por `herramientas/genfuente` a partir
 de **JetBrains Mono** —la misma `JetBrainsMono.woff2` de la tabla de arriba, en
@@ -50,6 +49,9 @@ herramienta no lo es: es código del autor y es MIT.
 
 `firmware/nucleo/fuente_mes.c` y `fuente_mes_titulo.c`, los números y el mes del
 Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
+
+`firmware/nucleo/fuente_contador.c`, los minutos del Pomodoro, sale de **Big Shoulders**
+(<https://github.com/xotypeco/big_shoulders>), OFL 1.1.
 
 `firmware/nucleo/fuente_lectura.c`, la letra de los libros, la genera
 `herramientas/genlectura.py` a partir de **Literata**
@@ -68,9 +70,6 @@ de **Geist** (<https://github.com/vercel/geist-font>). También OFL 1.1.
 
 Los temas Cupertino, Windows 95 y Outer Wilds imitan un estilo. No llevan gráficos,
 logotipos ni letras de Apple, Microsoft o Mobius Digital; las marcas son de sus dueños.
-
-Hasta el 16-12-2026 salían de **DejaVu Sans**, como marcadores de posición.
-Ya no: la familia del aparato está decidida y es la de la maqueta.
 
 ## Abrir imágenes en el aparato
 
@@ -103,22 +102,12 @@ cubre el MIT de este proyecto.
 
 ---
 
-## Lo que todavía no está aquí, y lo estará
+## Lo que no está, y por qué
 
-Cuando llegue el aparato y haya firmware para el ESP32-S3, entra en el
-repositorio una cosa que **el MIT no puede cubrir**:
+**Las tablas de forma de onda del panel.** Las que circulan para esta pantalla están sacadas del
+firmware de fábrica por ingeniería inversa. Quien las publica no tiene derechos que ceder sobre
+ellas, así que ninguna licencia MIT las cubre, tampoco la de este proyecto. nitr0S usa la que el
+panel trae grabada: es más lenta y no hay que copiar nada de nadie.
 
-**Las tablas de forma de onda del panel.** Las del X4 y las del Classic están
-extraídas del firmware de fábrica por ingeniería inversa —hay direcciones DROM
-y nombres de Ghidra en los comentarios del SDK de donde vienen—. Quien las
-publica no tiene derechos que ceder sobre ellas, así que **ningún MIT las
-cubre**, ni el suyo ni el de este proyecto.
-
-Eso no es un problema que se resuelva escribiendo mejor el `LICENSE`. Se
-resuelve confinándolas: el brief fija que el código prestado viva en la capa de
-abstracción de hardware (L0) y en ningún otro sitio, precisamente para que esta
-cuestión esté **acotada en vez de repartida**. Cuando entren, entran ahí, con su
-propia entrada en este fichero diciendo lo que son.
-
-Está escrito ahora, antes de que existan, porque la hora de decidir dónde va
-algo que no se puede licenciar es antes de tenerlo dentro.
+**El firmware del fabricante.** Se queda en tu aparato y en tu copia de seguridad. No lo subas a
+ningún sitio.

@@ -1,223 +1,110 @@
-# Desplegar nitr0sd en la Raspberry Pi
+# El servidor en una Raspberry Pi
 
-> **Probado de verdad el 28-11-2026**: Raspberry Pi 3 con Raspberry Pi OS Lite
-> de 64 bits (`aarch64`), desplegado desde Windows con `desplegar.ps1`.
-> El servicio arrancó a la primera y la consola respondió por un túnel SSH.
+Probado en una **Raspberry Pi 3 con Raspberry Pi OS Lite de 64 bits**. También se compila para las
+de 32.
 
-> **¿Tarjeta en blanco?** Ve a [primera-vez.md](primera-vez.md): el camino
-> completo en orden, de grabar la tarjeta a tener la consola abierta, con una
-> comprobación por paso.
+> **¿Tarjeta en blanco?** Empieza por [primera-vez.md](primera-vez.md): de grabar la tarjeta a tener
+> el panel abierto, con una comprobación en cada paso.
 
-La Pi arranca de una microSD que puedes meter en tu ordenador, así que todo lo
-que sigue se hace desde ahí. No hace falta tener consola en la Pi.
+## 1. Desplegar
 
-## 1. Saber si la imagen es de 64 o de 32 bits, sin arrancar nada
+Hacen falta Go 1.24 en tu ordenador y entrar por SSH en la Pi con un usuario que pueda usar `sudo`.
+Desde la raíz del repositorio:
 
-Esto responde a **Q12** del brief, y se ve en la **partición de arranque**, que
-es la única que tu ordenador lee sin herramientas raras (es FAT; la otra
-partición es ext4 y Windows y macOS no la montan de serie).
-
-Al meter la tarjeta aparece un volumen llamado **`bootfs`** (en versiones más
-antiguas, `boot`). Dentro:
-
-| Lo que ves | Qué significa | Qué binario necesitas |
-| --- | --- | --- |
-| `kernel8.img` | imagen de **64 bits** | `nitr0sd-arm64` |
-| `arm_64bit=1` en `config.txt` | imagen de **64 bits** | `nitr0sd-arm64` |
-| `kernel7.img` o `kernel7l.img` y **no** `kernel8.img` | imagen de **32 bits** | `nitr0sd-armv7` |
-
-Una Pi 3 admite las dos. Si la tarjeta está sin grabar, elige la de **64 bits**:
-el binario sale igual de pequeño y es lo que se mantiene mejor.
-
-> Si prefieres no mirar: `desplegar.sh` detecta la arquitectura por SSH y
-> compila la que toca, así que la pregunta se resuelve sola en cuanto la Pi
-> esté en red.
-
-## 2. Que la Pi arranque con SSH y WiFi, sin teclado ni pantalla
-
-**Esto es lo único que no he podido verificar**: la documentación oficial de
-Raspberry Pi está detrás de un desafío de Cloudflare que bloquea la lectura
-automática, así que no la he leído y no te la copio de memoria como si lo
-hubiera hecho.
-
-Lo que sí es seguro: **Raspberry Pi Imager lo hace por ti**. Al grabar la
-tarjeta, en los ajustes (el engranaje, o «Editar ajustes») puedes fijar nombre
-de equipo, usuario y contraseña, activar SSH y meter la red WiFi con su país.
-Si grabas la tarjeta así, el paso 2 está hecho y no hay que escribir ningún
-fichero a mano.
-
-Si la tarjeta **ya está grabada** y no sabes si lleva SSH activado, dímelo y lo
-vemos: hay formas de comprobarlo mirando la partición de arranque, pero
-prefiero confirmarte la sintaxis exacta antes de que escribas nada en la
-tarjeta.
-
-## 3. Desplegar
-
-Con la Pi encendida y en red, desde tu ordenador y en la raíz del repositorio:
+```sh
+./despliegue/desplegar.sh usuario@nitr0s.local      # macOS o Linux
+```
 
 ```powershell
-.\despliegue\desplegar.ps1 pi@nitr0s.local   # Windows
+.\despliegue\desplegar.ps1 usuario@nitr0s.local     # Windows
 ```
 
+Mira qué Pi es, compila para ella, copia el programa (unos 14 MB, sin nada más que instalar) y lo
+deja como servicio. **Para actualizar, el mismo comando.** Al terminar comprueba que la versión que
+responde es la que acaba de copiar.
+
+## 2. Crear tu usuario
+
+En la Pi:
+
 ```sh
-./despliegue/desplegar.sh pi@nitr0s.local     # macOS o Linux
+sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user <usuario>
 ```
 
-Detecta la arquitectura, compila cruzado con `CGO_ENABLED=0`, copia el binario
-y lo instala como servicio de systemd. Son unos 5,7 MB estáticos, sin
-dependencias en la Pi: no hace falta instalar Go ni nada ahí.
+Pide la contraseña por la entrada estándar, así que no queda en el historial. Diez caracteres como
+mínimo. Con el mismo nombre se cambia, y cambiarla cierra las sesiones abiertas.
 
-Para actualizar, el mismo comando. Es idempotente.
+## 3. Abrirlo con Tailscale
 
-## 4. Primera vez: usuario y aparato
+El servicio no está en internet: quien lo publica, con su certificado, es
+[Tailscale](https://tailscale.com). Hay dos puertas y conviene no mezclarlas:
 
-```sh
-sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user aitor
-sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db \
-     -provision 1 -provision-out /var/lib/nitr0s \
-     -provision-url https://<tu-nombre>.ts.net:8443
-```
+| Puerta | Qué se ve | Quién llega |
+| --- | --- | --- |
+| **443** | El panel | Solo tus dispositivos con Tailscale, o todo internet si tú lo abres |
+| **8443** | Las rutas del aparato y de los agentes, y nada más | Todo internet |
 
-El primero pide la contraseña por la entrada estándar, así que no queda en el
-historial. El segundo da de alta el aparato y escribe `provision.json` con
-permisos 0600, que es el fichero que va a la **tarjeta del aparato** —esa es la
-otra tarjeta, la del Xteink, que todavía no sirve de nada porque no hay
-firmware.
-
-## 5. Exponerlo con Tailscale
-
-El servicio escucha **solo en loopback** a propósito. Quien pone el TLS es
-Tailscale, y el autenticador es el HMAC y no el TLS, porque el TLS termina
-fuera de la Pi.
-
-Y hay **tres puertas distintas**, que es lo que conviene tener claro antes de
-tocar nada:
-
-| | Puerto | Qué expone | Quién llega |
-| --- | --- | --- | --- |
-| **Serve** o **Funnel** | 443 | `/` — la consola | Con Serve, **solo la tailnet**; con Funnel, **todo internet** |
-| **Funnel** | 8443 | `/v1/agente` | **Todo internet** |
-| **Funnel** | 8443 | `/v1/sync/ops` | **Todo internet** |
-| **Funnel** | 8443 | `/v1/content` | **Todo internet** |
+La segunda tiene que ser pública: ni el aparato ni un asistente de fuera pueden entrar en tu red de
+Tailscale.
 
 ```sh
-tailscale serve  --bg 8080
-tailscale funnel --bg --https=8443 --set-path=/v1/agente http://127.0.0.1:8080/v1/agente
-tailscale funnel --bg --https=8443 --set-path=/v1/sync/ops http://127.0.0.1:8080/v1/sync/ops
-tailscale funnel --bg --https=8443 --set-path=/v1/content http://127.0.0.1:8080/v1/content
+sudo tailscale serve  --bg 8080
+sudo tailscale funnel --bg --https=8443 --set-path=/v1/sync/ops    http://127.0.0.1:8080/v1/sync/ops
+sudo tailscale funnel --bg --https=8443 --set-path=/v1/sync/events http://127.0.0.1:8080/v1/sync/events
+sudo tailscale funnel --bg --https=8443 --set-path=/v1/content     http://127.0.0.1:8080/v1/content
+sudo tailscale funnel --bg --https=8443 --set-path=/v1/agente      http://127.0.0.1:8080/v1/agente
 tailscale funnel status
 ```
 
-El reparto es deliberado: **el agente y el aparato entran desde fuera**
-—Instinct vive en un reloj y el Xteink es un ESP32, y ninguno de los dos puede
-estar en la tailnet— así que sus dos APIs tienen que ser públicas, y se publican
-**solo ellas**. La consola se abre aparte, y solo si se quiere entrar sin
-Tailscale: ver [«Si lo quieres abierto sin Tailscale»](#si-lo-quieres-abierto-sin-tailscale).
+El panel queda en `https://<tu-nombre>.ts.net`, y la dirección para el aparato y los agentes es
+`https://<tu-nombre>.ts.net:8443`. Si no usas agentes, sáltate la última ruta.
 
-### Dos cosas de esos comandos que no son opcionales
+* **La ruta va también en el destino.** Tailscale quita el punto de montaje antes de reenviar: sin
+  repetirla, desde fuera todo da 404
+  ([tailscale#12413](https://github.com/tailscale/tailscale/issues/12413)).
+* **`--https=8443` no se puede quitar.** Sin él se publica en el 443, que es el del panel.
 
-**La ruta va TAMBIÉN en el destino**, y es el error que más caro sale.
-`--set-path=/v1/sync 8080` **no** sirve: Tailscale **quita el punto de montaje**
-antes de reenviar, así que una petición a `/v1/sync/ops` le llega al servidor
-como `/ops`, y el servidor registra `/v1/sync/ops`. Resultado: 404 en todo,
-desde fuera y solo desde fuera, que es la clase de fallo que cuesta una tarde.
-Es comportamiento a propósito de Tailscale, no un fallo
-([tailscale#12413](https://github.com/tailscale/tailscale/issues/12413)), y la
-forma de convivir con él es repetir la ruta en el destino, que es lo que hacen
-los comandos de arriba.
+### Qué protege cada ruta pública
 
-**`--https=8443` tampoco es opcional.** Sin él, Funnel publica en el 443, y el
-443 es el de Serve: la consola entera acabaría en internet sin que nadie lo
-pidiera. Funnel solo admite 443, 8443 y 10000.
+* `/v1/sync/…` comprueba la firma con el secreto de ese aparato antes de mirar nada más, y no
+  acepta dos veces el mismo sobre.
+* `/v1/agente` pide un token, que se crea y se revoca en *Ajustes* del panel.
+* `/v1/content/<hash>` **no lleva firma**. Son los bancos de preguntas, las noticias y las versiones
+  del aparato, y para pedir algo hay que saber su SHA-256. No pongas ahí nada secreto.
 
-### El aparato no está en la tailnet, y nunca va a estarlo
-
-Es la consecuencia que faltaba escribir aquí, y por no estarlo se perdió una
-sesión entera persiguiendo un error de TLS.
-
-El Xteink es un ESP32: no corre WireGuard y no va a ser un nodo de la tailnet
-jamás. Para él el servidor es **un sitio de internet**, exactamente igual que
-para el reloj del agente. Si se le da la URL del 443 —que es lo que hacía el
-ejemplo de `-provision-url` de la sección anterior— pasa esto:
-
-1. El nombre `ts.net` **sí resuelve** públicamente, a las IPs del ingress de
-   Funnel.
-2. El aparato abre el TCP contra ese ingress, que es compartido y encamina por
-   SNI.
-3. En el 443 de ese nodo no hay nada público, así que el ingress **cierra**.
-4. El aparato dice `mbedtls_ssl_handshake returned -0x7280`, que es
-   `MBEDTLS_ERR_SSL_CONN_EOF`: «el otro lado colgó a mitad del saludo».
-
-No hay nada que arreglar en el firmware, y ningún ajuste de TLS lo iba a
-arreglar. Lo que hay que hacer es darle **la puerta pública y con su puerto**:
+### Entrar en el panel sin Tailscale
 
 ```sh
--provision-url https://<tu-nombre>.ts.net:8443
+sudo tailscale funnel --bg 8080     # lo abre a internet
+sudo tailscale serve  --bg 8080     # lo vuelve a cerrar: la misma dirección, solo tus dispositivos
 ```
 
-**Y publicar `/v1/sync` es seguro**, que es la pregunta que toca hacerse antes
-de abrir nada. `/v1/sync/ops` comprueba el HMAC del sobre con el secreto de 32
-bytes de ESE aparato antes de mirar nada más, y lleva antirreplay por
-`envelope_seq`. Quien no tiene el secreto no pasa de la primera comprobación.
-Es, de hecho, una puerta más dura que la consola, que lo único que tiene es una
-contraseña.
+Abierto, lo único que lo protege es la contraseña. A los cinco fallos hay que esperar un cuarto de
+hora, y si se juntan cuarenta se cierra una hora para internet; en casa y con Tailscale se sigue
+entrando. **No hay segundo factor**: que sea larga y que no la uses en otro sitio.
 
-**`/v1/content` va sin firma, y es a propósito.** Lo decidió el autor el
-22-12-2026: todo lo que el aparato necesita de la Pi se tiene que poder bajar
-fuera de casa. Solo sirve `GET /v1/content/<hash>`: no hay forma de pedir una
-lista, y el nombre es un SHA-256 que solo se conoce por el registro firmado. Pero
-quien tenga el hash tiene el banco, así que **ahí no va nada secreto**.
+## 4. Dar de alta el aparato
 
-### Consecuencia: sin Funnel en el 443, el teléfono necesita Tailscale
+Se hace por el cable, desde tu ordenador. Los pasos están en
+[nitr0S en el aparato](../firmware/esp32/README.md#grabarlo). De la Pi necesita dos cosas: el
+certificado, que `instalar.sh` deja en `/etc/nitr0s/ca.crt`, y `nitr0s-alta`, que crea el secreto.
 
-Para abrir la consola desde el navegador del teléfono con el 443 cerrado a internet
-hay que tener Tailscale encendido en él. Si no, sale «Safari no puede establecer una
-conexión segura»: el nombre resuelve, pero en el 443 público no hay nada.
+En casa el aparato habla directamente con la Pi por el puerto 9443, sin salir a internet. Si la Pi
+cambia de dirección, el certificado deja de valer para la nueva: resérvale una fija en el router.
 
-Con Tailscale encendido y el mismo error, es la **Retransmisión privada** de iCloud,
-que se salta MagicDNS. Se apaga por red: Ajustes › Wi-Fi › la (i) de tu red ›
-**Limitar seguimiento de la dirección IP**, y lo mismo en Datos móviles › Opciones.
+## Qué queda instalado
 
-### Si lo quieres abierto sin Tailscale
-
-```sh
-sudo tailscale funnel --bg 8080     # abrir: https://<tu-nombre>.ts.net
-sudo tailscale serve  --bg 8080     # volver a cerrarlo: la misma dirección, solo tailnet
-```
-
-El número es el puerto del servidor en la Pi, no el público: el público es el 443
-si no se dice otro. El 8443 del aparato y del agente no se toca.
-
-Lo que hay delante de la consola entonces (`servidor/internal/consola/puerta.go`):
-
-* **Contraseña con tope.** Cinco fallos desde una dirección y espera un cuarto de
-  hora; cuarenta entre todo internet y se cierra una hora **para internet**. Desde
-  casa o con Tailscale se sigue entrando, y quien ya tenía la sesión abierta no se
-  entera. Los fallos quedan en `journalctl -u nitr0sd`.
-* **La cookie es `Secure`** cuando se entra por HTTPS, y **los formularios de otra
-  página se rechazan**.
-* **Cambiar la contraseña cierra las sesiones abiertas.** Es el mismo `-add-user`
-  de siempre, con el mismo nombre.
-
-Lo que no hay es segundo factor: que la contraseña sea larga y no se use en otro
-sitio es la mitad del trabajo.
-
-Piénsalo antes: eso publica **la consola entera** en internet, y entonces lo
-único que la protege es la contraseña. Mientras sea solo para tu móvil, la
-tailnet es mejor puerta —no hay nada que adivinar desde fuera.
-
-## Qué hace el servicio
-
-* Escucha en `127.0.0.1:8080`: API y consola en el mismo puerto.
-* Corre como usuario `nitr0s`, sin privilegios, con `ProtectSystem=strict` y
-  acceso de escritura solo a `/var/lib/nitr0s`.
-* `MemoryMax=256M`: una Pi 3 tiene 1 GB, así que si algo se desmadra lo paga el
-  servicio y no el sistema.
-* Se reinicia solo si falla, con 5 segundos de espera.
+* El servicio `nitr0sd`, con su propio usuario y sin privilegios. Solo puede escribir en
+  `/var/lib/nitr0s` y no puede pasar de 256 MB. Si falla, se reinicia.
+* Escucha en `127.0.0.1:8080` y, con su propio certificado, en `0.0.0.0:9443`. La clave no sale de
+  la Pi.
+* Tres comandos que quien desplegó puede usar sin contraseña: `nitr0s-alta` (dar de alta un
+  aparato), `nitr0s-copia` (una copia sin secretos) y `nitr0s-firmware` (publicar una versión). Para
+  quitarlos, borra `/etc/sudoers.d/nitr0s-*`.
 
 ## El esquema de la base se pone al día solo
 
-Al abrir el almacén, el servicio compara la forma que tiene la base con la que
+Al abrir la base, el servicio compara la forma que tiene la base con la que
 declara el código y **añade las columnas que falten**. Hace falta porque
 `CREATE TABLE IF NOT EXISTS` no toca una tabla que ya existe: sin esto, una
 columna nueva la tienen las bases recién creadas y no la de la Pi, y el fallo
@@ -245,7 +132,7 @@ Lo que **no** hace solo, y hay que escribir a mano cuando toque:
 ## La copia de seguridad
 
 La Pi guarda en una microSD la única copia de las listas, los bancos de preguntas y las
-respuestas. En el Mac:
+respuestas. Desde un Mac:
 
 ```sh
 ./despliegue/copia.sh --cada-dia usuario@pi    # una ahora, y luego una al día
@@ -274,105 +161,36 @@ acaba con un alta.
    sudo systemctl start nitr0sd
    ```
 
-3. Crea el usuario de la consola y los tokens que uses.
-4. El aparato, por cable: la Pi nueva tiene otra CA, así que hay que copiar su `ca.crt`
-   al firmware, grabar, y darlo de alta con `herramientas/aprovisionar.py`.
+3. Crea el usuario del panel y los tokens que uses.
+4. El aparato, por cable: la Pi nueva tiene otro certificado, así que hay que copiar su
+   `ca.crt` al firmware, grabar y darlo de alta con `herramientas/aprovisionar.py`. Los pasos,
+   en [su documento](../firmware/esp32/README.md).
 
 La copia lleva los contadores adelantados, así que el aparato no toma por repetido lo
 que la Pi escriba a partir de ahí. **Lo que el aparato subió entre la copia y la avería
 sigue en el aparato, pero no vuelve a subir solo** hasta que se cambie.
 
-## La app del móvil ya no está
-
-Se quitó el 23-12-2026: nitr0S es el aparato y la Pi. La consola se abre desde el
-navegador del teléfono como desde cualquier otro, y `/aparato/` lleva a ella.
-
-Un teléfono que tuviera la app instalada guarda una copia. Al abrirla con la Pi al
-alcance se borra sola y acaba en la consola. El icono se quita a mano. `instalar.sh`
-borra de la Pi los ficheros que servía.
-
-### Si Funnel no sirve y hay prisa: servir en la LAN
-
-**Cuándo.** Cuando el aparato no consigue sincronizar y el fallo es de TLS
-—`mbedtls_ssl_handshake returned -0x7280`— y desde el ordenador pasa lo mismo
-contra la IP pública del Funnel. Entonces el problema no son los datos del
-aparato ni su identidad: la petición se muere en el apretón de manos, antes de
-que viaje un solo byte de la aplicación. **El Funnel no está sirviendo**, y eso
-no se arregla desde el aparato.
-
-**Qué cambia.** En `nitr0sd.service`, la dirección de escucha:
-
-```
--listen 127.0.0.1:8080   →   -listen 0.0.0.0:8080
-```
+## Si algo no va
 
 ```sh
-sudo systemctl daemon-reload && sudo systemctl restart nitr0sd
-curl -sS http://<ip-de-la-pi>:8080/hello   # desde OTRO equipo de la red
+journalctl -u nitr0sd -n 50        # qué dice el servicio
+curl -sS localhost:8080/hello      # ¿contesta por dentro?
+tailscale funnel status            # ¿está publicado?
 ```
 
-Y en el aparato, la URL: `http://<ip-de-la-pi>:8080`. **Se cambia desde el
-propio aparato**, sin reflashear, en la ventana de tres segundos que se abre
-por consola en el arranque en frío.
+Si contesta por dentro y no desde fuera, el servidor está bien y el problema es Tailscale. A veces
+se apaga solo, por un reinicio o una sesión que caduca.
 
-**No hace falta tocar el firmware.** Comprobado en el código de ESP-IDF, no
-supuesto: `esp_http_client` elige el transporte por el esquema de la URL, y el
-paquete de certificados que le pasamos solo se aplica a la rama SSL, así que
-con `http://` sobra sin estorbar. Y `ajustes.c` no valida el esquema: acepta la
-URL tal cual se escriba.
+| Qué pasa | Qué es |
+| --- | --- |
+| «Safari no puede establecer una conexión segura» | No hay nada publicado en el 443, o tienes Tailscale apagado en el teléfono |
+| Lo mismo, con Tailscale encendido | La Retransmisión privada de iCloud. *Ajustes › Wi-Fi › (i) › Limitar seguimiento de la dirección IP*, apagado |
+| El panel va y el aparato no sincroniza fuera de casa | Falta alguna ruta del 8443, o su dirección no lleva `:8443` |
+| El aparato dice «no autorizado» | El servidor no conoce su secreto: `herramientas/aprovisionar.py` le pone otro |
 
-**Lo que se pierde, dicho claro.** Esto deja la consola accesible a cualquiera
-que esté en el WiFi, detrás de su login, y **el tráfico de sincronización en
-claro**. El sobre con HMAC sigue garantizando que un mensaje es del aparato y
-que nadie lo ha tocado por el camino —autenticidad e integridad— pero **no
-confidencialidad**: quien esté en la red puede leer las notas. En una red de
-casa puede ser un cambio razonable durante un rato; como estado permanente no
-lo es. Lo correcto sigue siendo arreglar el Funnel, o poner TLS delante.
-
-> Mientras esto esté puesto, la contraseña del WiFi importa el doble. Y está
-> en claro en `XTCache/ota_config.json` de la tarjeta de fábrica (dossier
-> F-19), así que conviene haberla cambiado antes.
-
-### «Safari no puede establecer una conexión segura»
-
-Esto **no es la app**: es que no se llega al servidor. El servicio escucha solo
-en `127.0.0.1:8080` a propósito, y quien lo expone con TLS es **Funnel**. Si
-Funnel no está sirviendo, el nombre `ts.net` resuelve pero el TLS no se
-completa, y eso es exactamente lo que dice ese mensaje.
-
-Se apaga solo más de lo que parece: un reinicio de la Pi, una sesión de
-Tailscale que caduca.
-
-**Partir el problema en dos**, que es lo primero:
-
-* ¿El ordenador tampoco entra? Entonces es la Pi, y es Funnel.
-* ¿El ordenador sí y el móvil no? Entonces es el móvil: casi siempre la app de
-  Tailscale instalada ahí, que resuelve el nombre a la IP de la tailnet
-  (`100.x`) en vez de a la pública. Apagar Tailscale en el móvil y probar.
-
-Y la prueba que de verdad reproduce lo que ve el aparato: **apagar Tailscale en
-el ordenador** y probar desde ahí. Con Tailscale apagado el ordenador es un
-cliente de internet cualquiera, igual que el ESP32 y que el reloj del agente.
-Si así falla, falla para ellos, y no hay que tocar ningún firmware:
+Para ver lo mismo que ve el aparato, apaga Tailscale en tu ordenador y prueba. Un 401 es buena señal:
+ha llegado y pide el token.
 
 ```sh
-tailscale down
 curl -sS -o /dev/null -w '%{http_code}\n' https://<tu-nombre>.ts.net:8443/v1/agente/salud
-tailscale up
 ```
-
-En la Pi:
-
-```sh
-tailscale funnel status     # qué está sirviendo, si es que sirve algo
-tailscale funnel --bg 8080  # encenderlo otra vez
-curl -sS localhost:8080/hello   # el servidor, por dentro: esto es otra cosa
-```
-
-Si `localhost:8080/hello` contesta y desde fuera no se llega, el servidor está
-bien y el problema es Funnel. Son dos capas distintas y conviene no mezclarlas.
-
-Desde `c5c778b` el propio despliegue lo comprueba y avisa al terminar, en vez
-de decir «hecho» sobre algo a lo que no se puede llegar. Y comprueba también
-que la versión que sirve el servicio es la que se acaba de copiar: el servicio
-puede reiniciar con el binario de antes y el despliegue no enterarse.

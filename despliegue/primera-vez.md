@@ -12,10 +12,8 @@ que convierte una tarde en un fin de semana.
 
 **Imagen: Raspberry Pi OS Lite, 64 bits.**
 
-* **Lite**, sin escritorio: la Pi no tiene pantalla y el presupuesto de recursos
-  del brief cuenta con Lite (80-150 MB), no con el escritorio.
-* **64 bits**: la Pi 3 lo admite, y el binario del servidor sale igual de
-  pequeño. Así además queda fijado `nitr0sd-arm64` y Q12 deja de estar abierta.
+* **Lite**, sin escritorio: la Pi no va a tener pantalla.
+* **64 bits**: una Pi 3 lo admite, y es lo que está probado.
 
 En **Raspberry Pi Imager**, antes de grabar, entra en los ajustes (el engranaje,
 o el botón que pregunta si quieres personalizar) y deja configurado:
@@ -51,10 +49,8 @@ cat ~/.ssh/id_ed25519.pub          # ¿ya tienes una?
 ssh-keygen -t ed25519 -C "nitr0s"  # si no
 ```
 
-**No he podido verificar esta pantalla contra la documentación oficial**, porque
-el sitio de Raspberry Pi bloquea la lectura automática. Los nombres de los
-campos pueden variar entre versiones de Imager; lo que no varía es la lista de
-cosas que tienen que quedar configuradas.
+Los nombres de los campos cambian un poco entre versiones de Imager. Lo que no
+cambia es la lista de cosas que tienen que quedar puestas.
 
 **Comprobación:** al terminar, saca y vuelve a meter la tarjeta. Tiene que
 aparecer un volumen `bootfs`, y dentro un `config.txt`. Si además ves
@@ -93,9 +89,7 @@ sudo systemctl disable --now triggerhappy 2>/dev/null || true
 
 ### La swap: mirar antes de tocar
 
-El objetivo es **reducir escrituras en la microSD**, que es lo que mata a las
-Pi, y sale del punto **B11** del brief: ninguno de los dos lados tiene copia de
-seguridad, y el lado con el almacenamiento más débil es el que manda.
+El objetivo es **escribir menos en la microSD**, que es lo que mata a las Pi.
 
 Pero eso solo aplica si la swap vive **en la tarjeta**. Mira primero qué tienes:
 
@@ -178,7 +172,7 @@ Tiene que decir algo así:
 
 ```sh
 ssh <usuario>@nitr0s.local
-sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user aitor
+sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user <usuario>
 ```
 
 > Los pasos 3, 4, 6 y 7 se ejecutan **dentro de la Pi**, así que son los mismos
@@ -198,25 +192,19 @@ entrar, y pasar al panel con el usuario que acabas de crear.
 
 ---
 
-## 7. Funnel, cuando quieras llegar desde fuera
+## 7. Abrirlo con Tailscale
 
-```sh
-sudo tailscale funnel --bg 8080
-tailscale funnel status
-```
+Sigue [el paso 3 del documento de despliegue](README.md#3-abrirlo-con-tailscale). El panel queda
+para tus dispositivos en `https://<tu-nombre>.ts.net`, y las rutas del aparato, en el puerto 8443.
+**Apunta ese nombre**: el aparato lo necesita para sincronizar fuera de casa.
 
-De ahí sale el nombre `https://algo.ts.net`. **Apúntalo**: va en
-`-provision-url` cuando des de alta el aparato, y es el nombre que el firmware
-llevará dentro.
-
-> El plan B del brief, DuckDNS, garantiza que ese nombre cambie al menos una
-> vez. Por eso el reaprovisionamiento por tarjeta tiene que funcionar, y por eso
-> el aparato guarda el nombre en NVS y no compilado dentro.
+**Comprobación:** `https://<tu-nombre>.ts.net` abre el panel desde el teléfono, con Tailscale
+encendido en él.
 
 ---
 
-## Lo que NO toca hacer todavía
+## 8. El aparato y las copias
 
-Dar de alta el aparato con `-provision` y escribir `provision.json`. Esa es la
-tarjeta **del Xteink**, no la de la Pi, y no sirve de nada hasta que exista
-firmware. Cuando llegue el aparato, ese será el primer paso.
+- [Grabarlo y darlo de alta](../firmware/esp32/README.md#grabarlo), con el cable.
+- [Una copia de seguridad al día](README.md#la-copia-de-seguridad). Hasta entonces, la microSD de la
+  Pi es el único sitio donde está todo.

@@ -4,6 +4,10 @@
 * **Fecha:** 2026-11-26 (última revisión: 2026-11-27)
 * **Estado:** definición del proyecto, no implementación. Concepto revisado por siete lentes Goldfish. El aparato todavía no ha llegado: **ninguna característica del hardware está comprobada y toda cifra de este documento es una estimación salvo donde diga explícitamente que está medida.** Las afirmaciones de la comunidad sobre el aparato son hipótesis con su experimento de confirmación asociado, no hechos.
 
+> **Este documento es historia.** Es la definición con la que empezó el proyecto, antes de que llegara
+> el aparato, y se conserva porque el código y `diseno/` citan sus secciones. Parte de lo que dice se
+> hizo de otra forma. Cómo es nitr0S hoy está en el [README](README.md).
+
 ---
 
 ## Resumen
