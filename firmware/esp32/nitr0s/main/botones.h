@@ -147,6 +147,9 @@ bool botones_apagado_pedido(void);
 // encendido iba en serio. Es el mismo patrón que selector_piden_fabrica().
 bool botones_encendido_mantenido(uint32_t ms);
 
+// ¿Hay un dedo en el de encendido ahora mismo?
+bool botones_encendido_pulsado(void);
+
 // Registra por consola CUÁL de las siete patas de la placa está pulsada, y
 // solo cuando cambia. Existe para medir el mapa en ESTE aparato en vez de
 // heredarlo: pulsas una tecla, miras la consola, y sabes qué pata es.

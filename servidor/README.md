@@ -66,12 +66,13 @@ aparato que se haya quedado atrás para ponerse al día.
 | `agente` | La API de los agentes |
 | `banco`, `bancos`, `repasos` | Validar y publicar preguntas, y sus resultados |
 | `calendario`, `horario`, `repetir` | Lo que tiene fecha |
-| `noticias`, `notas`, `ajustes` | Lo de esas apps, y el tema y las apps puestas |
+| `noticias`, `notas`, `ajustes` | Lo de esas apps, y el tema, las apps puestas y cuándo se sincroniza solo |
 | `tiempo`, `parte` | Baja el tiempo de Open-Meteo y lo pasa al aparato |
 | `bateria`, `firmware`, `cambios`, `unica` | La gráfica de batería, las versiones, avisar de lo nuevo y publicar lo que es una sola cosa |
 
-**La ciudad del tiempo está escrita en el código.** Se cambia en `internal/tiempo/tiempo.go`: `Lat`,
-`Lon` y `Ciudad`.
+**El lugar del tiempo se elige en el panel** (*Tiempo › Ubicación*) o por la API de los agentes. Se
+guarda en la base de datos y, mientras nadie lo cambie, es Granada. Los nombres los busca Open-Meteo:
+allí van el nombre que se escribe y las coordenadas, redondeadas a un kilómetro.
 
 ### Lo que hace a propósito
 

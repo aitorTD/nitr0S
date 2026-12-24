@@ -183,7 +183,7 @@ bool ajustes_fijar_tests(uint32_t v) {
     return ok;
 }
 
-static const char *const GUSTOS[N0_GUSTO__N] = {"aspecto", "inicio", "apagado", "orden", "ocultas", "orden2", "teclado"};
+static const char *const GUSTOS[N0_GUSTO__N] = {"aspecto", "inicio", "apagado", "orden", "ocultas", "orden2", "teclado", "sinc"};
 
 uint32_t ajustes_gusto(n0_gusto_t cual, uint32_t si_no) {
     nvs_handle_t h;

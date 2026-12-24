@@ -184,7 +184,7 @@ func delDia(codigo int, horas []*int, dia int) byte {
 
 // componer junta la previsión. La semana llega hasta el primer día al que le falte la
 // temperatura o el cielo: lo demás se puede no saber, eso no.
-func componer(d respDiaria, h respHoraria, desfase int) (*Prevision, error) {
+func componer(d respDiaria, h respHoraria, desfase int, ciudad string) (*Prevision, error) {
 	if len(d.Time) == 0 {
 		return nil, fmt.Errorf("tiempo: el origen no trae previsión")
 	}
@@ -192,7 +192,7 @@ func componer(d respDiaria, h respHoraria, desfase int) (*Prevision, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tiempo: primer día ilegible: %w", err)
 	}
-	p := &Prevision{Desfase: desfase, Primer: primer, Ciudad: Ciudad}
+	p := &Prevision{Desfase: desfase, Primer: primer, Ciudad: corto(ciudad)}
 	for i := range d.Time {
 		cod, a := dame(d.Codigo, i)
 		max, b := dame(d.Max, i)

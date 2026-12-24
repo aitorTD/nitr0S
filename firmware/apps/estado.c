@@ -114,6 +114,11 @@ typedef struct {
     int16_t tecsel;
     char tecder[24];
 
+    // --- cuándo se sincroniza ---
+    bool sinc;
+    int16_t sincsel;
+    char sincder[N0_SINC__N][20];
+
     bool editando;
     n0_teclas_t borrador;
 
@@ -994,6 +999,60 @@ static n0_err_t pintar_teclados(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     return N0_OK;
 }
 
+// --- Cuándo se sincroniza ---------------------------------------------------------
+//
+// OK pasa al valor siguiente, que son listas cortas. Lo mismo se cambia en el panel. Qué
+// quiere decir cada cosa, en agenda.h.
+static int16_t sinc_filas(n0_ctx_t *c) {
+    return n0_sinc_valor((uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1), N0_SINC_SOLA) ? 1 + N0_SINC__N : 2;
+}
+
+// Que no haya red no es que Ajustes se haya roto: a la segunda lo bloqueaba.
+static n0_err_t sincronizar(n0_ctx_t *c, estado_t *e) {
+    if (!c->sv->sync_forzar) return N0_OK;
+    const n0_err_t r = c->sv->sync_forzar(c);
+    releer(c, e);
+    return r == N0_ERR_ESTADO ? N0_OK : r;
+}
+
+static n0_err_t sinc_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
+    const int16_t n = sinc_filas(c), paso = (int16_t)((ev->repeat > 0 ? ev->repeat : 1) % n);
+    switch (ev->accion) {
+        case N0_ACT_DERECHA:
+        case N0_ACT_SIGUIENTE: e->sincsel = (int16_t)((e->sincsel + paso) % n); break;
+        case N0_ACT_IZQUIERDA:
+        case N0_ACT_ANTERIOR: e->sincsel = (int16_t)((e->sincsel - paso + n) % n); break;
+        case N0_ACT_ATRAS: e->sinc = false; break;
+        case N0_ACT_ELEGIR: {
+            if (e->sincsel == 0) return sincronizar(c, e);
+            const n0_sinc_campo_t cual = (n0_sinc_campo_t)(e->sincsel - 1);
+            n0_sinc_fijar(c, cual, n0_sinc_otro(cual, n0_sinc_valor((uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1), cual)));
+            break;
+        }
+        default: break;
+    }
+    return N0_OK;
+}
+
+static n0_err_t pintar_sinc(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    static const char *const NOMBRE[N0_SINC__N] = {"Automática", "En casa", "Fuera de casa", "Por la mañana"};
+    const uint32_t plan = (uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1);
+    const int16_t p = n0_pantalla(v, "Sincronizar"), l = n0_lista(v, p, e->sincsel, 0, 1, N0_LISTA_ABRE);
+    n0_lista_rotulo(v, l, "Con la Pi");
+    n0_fila(v, l, "Sincronizar ahora", e->sync, N0_MARCA_NINGUNA);
+    for (int k = 0; k + 1 < sinc_filas(c); k++) {
+        const n0_sinc_campo_t cual = (n0_sinc_campo_t)k;
+        n0_sinc_dice(e->sincder[k], sizeof(e->sincder[k]), cual, n0_sinc_valor(plan, cual));
+        n0_fila(v, l, NOMBRE[k], e->sincder[k], N0_MARCA_NINGUNA);
+    }
+    const int16_t b = n0_barra(v, p);
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
+    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion(v, b, N0_ACT_ELEGIR, e->sincsel ? "Cambiar" : "Ahora");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    return N0_OK;
+}
+
 // Atrás es de esta app mientras haya algo abierto que la necesite: el teclado
 // de la contraseña, donde atrás borra una letra y mantener atrás conecta, y el
 // editor de teclas, donde atrás GUARDA el borrador. Antes las dos cosas
@@ -1003,7 +1062,7 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     const estado_t *e = (const estado_t *)c->estado;
     if (!e) return false;
     // En Wifi, la corta vuelve a Ajustes; la larga sigue saliendo del todo.
-    if ((e->wifi || e->bat || e->fw || e->ver || e->tec) && a == N0_ACT_ATRAS) return true;
+    if ((e->wifi || e->bat || e->fw || e->ver || e->tec || e->sinc) && a == N0_ACT_ATRAS) return true;
     return e->escribiendo || e->editando;
 }
 
@@ -1025,6 +1084,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     if (e->fw) return fw_evento(c, e, ev);
     if (e->ver) return ver_evento(c, e, ev);
     if (e->tec) return tec_evento(c, e, ev);
+    if (e->sinc) return sinc_evento(c, e, ev);
     if (e->bat) {
         if (ev->accion == N0_ACT_ATRAS) e->bat = false;
         return N0_OK;
@@ -1118,13 +1178,11 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             // Entrar es pedir ver las redes. Con el wifi apagado no se busca: encender la
             // radio por abrir una pantalla es justo lo que este aparato no hace.
             return e->west != N0_WIFI_APAGADO ? pedir_buscar(c, e) : N0_OK;
-        case F_SINCRONIZAR: {
-            if (!c->sv->sync_forzar) return N0_OK;
-            // Que no haya red no es que Ajustes se haya roto: a la segunda lo bloqueaba.
-            const n0_err_t r = c->sv->sync_forzar(c);
-            releer(c, e);
-            return r == N0_ERR_ESTADO ? N0_OK : r;
-        }
+        case F_SINCRONIZAR:
+            if (!c->sv->gusto) return sincronizar(c, e);
+            e->sinc = true;
+            e->sincsel = 0;
+            return N0_OK;
         case F_BATERIA:
             if (c->sv->bateria_historia) e->bat = true;
             return N0_OK;
@@ -1311,6 +1369,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->fw) return pintar_version(c, v, e);
     if (e->ver) return pintar_ver(c, v, e);
     if (e->tec) return pintar_teclados(c, v, e);
+    if (e->sinc) return pintar_sinc(c, v, e);
 
     int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);

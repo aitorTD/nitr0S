@@ -161,6 +161,12 @@ void n0_tema_poner(n0_ctx_t *c, int tema) {
     (void)n0_almacen_ajuste_fijar(N0_AJUSTE_TEMA, (uint8_t)tema);
 }
 
+void n0_sinc_fijar(n0_ctx_t *c, n0_sinc_campo_t cual, uint8_t v) {
+    if (!c->sv->gusto || !n0_sinc_vale(cual, v)) return;
+    c->sv->gusto(c, N0_GUSTO_SINC, (int)n0_sinc_con((uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1), cual, v));
+    (void)n0_almacen_ajuste_fijar(N0_AJUSTE_SINC + (unsigned)cual, v);
+}
+
 bool n0_compartidos_al_dia(n0_lanzador_t *l) {
     n0_ctx_t *c = &l->propio;
     if (!c->sv || !c->sv->gusto) return false;
@@ -172,6 +178,12 @@ bool n0_compartidos_al_dia(n0_lanzador_t *l) {
             cambia = true;
         }
     } else if (dicho < 0 && tema != 0) (void)n0_almacen_ajuste_fijar(N0_AJUSTE_TEMA, (uint8_t)tema);
+    for (int k = 0; k < N0_SINC__N; k++) {
+        const n0_sinc_campo_t cual = (n0_sinc_campo_t)k;
+        const int d = n0_almacen_ajuste(N0_AJUSTE_SINC + (unsigned)k);
+        const uint8_t v = n0_sinc_valor((uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1), cual);
+        if (d >= 0 ? d != v : v != n0_sinc_valor(N0_SINC_DE_FABRICA, cual)) n0_sinc_fijar(c, cual, d >= 0 ? (uint8_t)d : v);
+    }
     for (int i = 0; i < N_APPS; i++) {
         const n0_app_t *app = tabla(i).app;
         if (!n0_app_quitable(app)) continue;

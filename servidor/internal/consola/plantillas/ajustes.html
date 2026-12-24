@@ -62,6 +62,18 @@
     </section>
 
     <section class="marco">
+      <header><h2>Sincronización</h2>{{if .SincEspera}}<span class="dato">Llega al sincronizar</span>{{end}}</header>
+      <form class="dentro" method="post" action="/ajustes/sincronizar">
+        <div class="sinc">{{range .Sinc}}{{$v := .Puesto}}
+          <div class="campo"><label for="s-{{.Clave}}">{{.Nombre}}</label>
+            <select id="s-{{.Clave}}" name="{{.Clave}}">{{range .Opciones}}<option value="{{.Valor}}"{{if eq .Valor $v}} selected{{end}}>{{.Texto}}</option>{{end}}</select></div>{{end}}
+        </div>
+        <div class="botones"><button class="fuerte" type="submit">Guardar</button></div>
+        <p class="nota">«En casa» es la red de la Pi. Por la mañana se pone al día también apagado. Cuanto más a menudo, más batería.</p>
+      </form>
+    </section>
+
+    <section class="marco">
       <header><h2>Servidor</h2></header>
       <div class="dentro">
         <dl class="pares">

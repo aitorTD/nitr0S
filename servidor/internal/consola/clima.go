@@ -1,8 +1,11 @@
 package consola
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
 	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
@@ -65,6 +68,11 @@ func por(b byte) string {
 func (c *Consola) verClima(w http.ResponseWriter, r *http.Request) {
 	datos := map[string]any{}
 	if c.cfg.Tiempo != nil {
+		datos["Lugar"] = c.cfg.Tiempo.Lugar()
+		if q := limpio(r.FormValue("q")); q != "" {
+			lugares, err := c.cfg.Tiempo.Buscar(r.Context(), q)
+			datos["Q"], datos["Lugares"], datos["SinBuscar"] = q, lugares, err != nil
+		}
 		if d, err := c.cfg.Tiempo.Actual(r.Context()); err == nil {
 			datos["Ahora"], datos["Nombre"], datos["Cielo"] = d, nombreCielo(d.Cielo), d.Cielo
 			if d.Prevision != nil {
@@ -73,6 +81,34 @@ func (c *Consola) verClima(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	c.render(w, r, "clima.html", datos)
+}
+
+func (c *Consola) ponerLugar(w http.ResponseWriter, r *http.Request) {
+	if c.cfg.Tiempo == nil {
+		http.NotFound(w, r)
+		return
+	}
+	lat, err := grados(r.FormValue("lat"))
+	lon, err2 := grados(r.FormValue("lon"))
+	if err != nil || err2 != nil {
+		c.ir(w, r, "/clima", "La latitud y la longitud son números, como 37,18 y -3,60.")
+		return
+	}
+	_, err = c.cfg.Tiempo.Poner(tiempo.Lugar{Nombre: limpio(r.FormValue("nombre")), Region: limpio(r.FormValue("region")), Lat: lat, Lon: lon})
+	if errors.Is(err, tiempo.ErrLugar) {
+		c.ir(w, r, "/clima", strings.ToUpper(err.Error()[:1])+err.Error()[1:]+".")
+		return
+	}
+	if err != nil {
+		c.fallo(w, err)
+		return
+	}
+	c.ir(w, r, "/clima", "")
+}
+
+// grados admite la coma, que es como se escribe aquí.
+func grados(s string) (float64, error) {
+	return strconv.ParseFloat(strings.Replace(strings.TrimSpace(s), ",", ".", 1), 64)
 }
 
 func prevision(p *tiempo.Prevision, hoy horario.Fecha, minuto int) []diaVisto {

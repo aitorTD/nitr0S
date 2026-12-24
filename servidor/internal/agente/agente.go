@@ -64,6 +64,7 @@ type Config struct {
 	Schema   merge.Schema
 	ServerID uint64 // de quién son las entidades del servidor, como los bancos
 	Now      func() time.Time
+	Clima    Clima // sin él, sus rutas dicen que no hay
 }
 
 type Servidor struct {
@@ -119,6 +120,7 @@ func (s *Servidor) Rutas(mux Enrutador) {
 	s.rutasNoticias(mux)
 	s.rutasHorario(mux)
 	s.rutasCalendario(mux)
+	s.rutasClima(mux)
 }
 
 // --- Entrada ------------------------------------------------------------------
@@ -196,7 +198,7 @@ func (s *Servidor) salud(w http.ResponseWriter, r *http.Request, a ctxAgente) {
 		"puedo":               s.rutasDe(a),
 		"no_puedo_por_ambito": s.rutasVedadas(a),
 		"no_puedo": map[string]string{
-			"ajustes del aparato": "el tema, las apps puestas y lo demás los elige una persona, en el aparato o en el panel",
+			"ajustes del aparato": "el tema, las apps puestas, cuándo se sincroniza y lo demás los elige una persona, en el aparato o en el panel",
 		},
 		"ojo": "lo que escribas vive en la Pi hasta que el aparato sincronice. " +
 			"En la lista de la compra manda el aparato: si los dos tocáis el mismo " +
@@ -250,7 +252,7 @@ var tablaRutas = func() []entradaRuta {
 		entradaRuta{"GET    /v1/agente/bancos", store.AmbitoLeer},
 		entradaRuta{"POST   /v1/agente/bancos", store.AmbitoEscribir},
 	)
-	return append(append(append(t, tablaNoticias...), tablaHorario...), tablaCalendario...)
+	return append(append(append(append(t, tablaNoticias...), tablaHorario...), tablaCalendario...), tablaClima...)
 }()
 
 // deRuta saca el recurso de la URL. Las rutas se montan desde la misma tabla,

@@ -1,5 +1,5 @@
-// Package tiempo baja el clima de Granada y lo guarda para que el aparato y
-// el móvil lo enseñen.
+// Package tiempo baja el clima del lugar elegido (lugar.go) y lo guarda para que
+// el aparato y el panel lo enseñen.
 //
 // Por qué vive en la Pi y no en el aparato: el Xteink solo habla con la Pi.
 // No tiene DNS propio, ni certificados, ni sitio donde guardar una clave de
@@ -13,10 +13,10 @@
 //     tiene que poder decir «hace 6 h», y sin la hora de medida esa regla no
 //     se puede cumplir: solo se sabría cuándo se preguntó, no de cuándo es el
 //     dato.
-//  2. **La condición es un conjunto CERRADO de tres.** El aparato tiene tres
-//     iconos dibujados —sol, nube, lluvia— y un panel de un bit no admite
-//     inventarse un cuarto en caliente. Los 29 códigos WMO del origen se
-//     reducen aquí, en un sitio, y no en cada renderizador.
+//  2. **La condición es un conjunto CERRADO.** El aparato tiene unos dibujos
+//     y no puede inventarse otro en caliente. Los 29 códigos WMO del origen se
+//     reducen aquí, en un sitio, y no en cada renderizador: a tres para el
+//     parte de siempre, y a nueve en prevision.go.
 //  3. **Un fallo de red no borra lo que había.** Un clima viejo con su edad a
 //     la vista es más útil que un hueco, y la pantalla ya sabe decir la edad.
 package tiempo
@@ -26,21 +26,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"sync"
 	"time"
-)
-
-// Granada, estación central. Fijas a propósito: este aparato es de una
-// persona y de una ciudad, y una preferencia de ubicación sería una pantalla
-// de ajustes, un dato más que sincronizar y un fallo más que tratar, a cambio
-// de nada que este usuario necesite.
-const (
-	Lat    = 37.1773
-	Lon    = -3.5986
-	Ciudad = "Granada"
 )
 
 // Cada cuánto se vuelve a preguntar. El clima de verdad no cambia más rápido,
@@ -48,9 +37,8 @@ const (
 // solo gastaría la cuota del origen.
 const Frescura = 30 * time.Minute
 
-// Cuánto se espera al origen. Corto a propósito: si la Pi tarda, el móvil se
-// queda esperando a pintar la pantalla de inicio, y una pantalla de inicio
-// lenta es peor que un clima viejo.
+// Cuánto se espera al origen. Corto a propósito: si la Pi tarda, el panel se
+// queda esperando a pintar la página, y una página lenta es peor que un clima viejo.
 const Espera = 6 * time.Second
 
 // Las tres condiciones que el aparato sabe dibujar. El nombre es el que se
@@ -61,7 +49,7 @@ const (
 	Lluvia = "lluvia"
 )
 
-// Dato es lo que ven el aparato y el móvil.
+// Dato es lo que ven el aparato y el panel.
 type Dato struct {
 	Grados    int    `json:"grados"`
 	Condicion string `json:"condicion"` // «Despejado», «Nublado», «Lluvia»
@@ -73,6 +61,7 @@ type Dato struct {
 	// La semana, o nil si el origen no la trajo entera. Un fallo aquí no se lleva por
 	// delante la medida, que es la que enseña la portada.
 	Prevision *Prevision `json:"-"`
+	Lugar     Lugar      `json:"-"` // de dónde es
 }
 
 // Edad del dato en el momento `ahora`.
@@ -87,11 +76,15 @@ var ErrSinDato = errors.New("tiempo: todavía no hay ninguna medida")
 
 // Servicio guarda la última medida buena y sabe cuándo toca pedir otra.
 type Servicio struct {
-	cliente *http.Client
-	origen  string
-	ahora   func() time.Time
+	cliente  *http.Client
+	origen   string
+	buscador string
+	ahora    func() time.Time
+	memoria  Memoria
+	cambio   chan struct{}
 
 	mu       sync.Mutex
+	lugar    Lugar
 	ultimo   Dato
 	hayDato  bool
 	pedidoEn time.Time
@@ -103,52 +96,78 @@ type Servicio struct {
 // clave —no hay un secreto más que guardar, rotar y perder—, y su licencia
 // permite el uso no comercial sin registro. Si algún día hace falta cambiar
 // de origen, lo único que hay que reescribir es `leer`.
-func Nuevo() *Servicio {
-	return &Servicio{
-		cliente: &http.Client{Timeout: Espera},
-		origen: fmt.Sprintf(
-			"https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"+
-				"&current=temperature_2m,relative_humidity_2m,weather_code"+
-				"&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code"+
-				"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"+
-				"precipitation_sum,wind_speed_10m_max,sunrise,sunset"+
-				// Un día más de los que se enseñan: así un aparato que sincronizó ayer
-				// sigue teniendo una semana entera.
-				"&forecast_days=8&timezone=Europe%%2FMadrid",
-			Lat, Lon),
-		ahora: time.Now,
+//
+// Sin memoria, el lugar es el de fábrica y no se recuerda si se cambia.
+func Nuevo(m Memoria) *Servicio {
+	s := &Servicio{
+		cliente:  &http.Client{Timeout: Espera},
+		origen:   "https://api.open-meteo.com/v1/forecast",
+		buscador: "https://geocoding-api.open-meteo.com/v1/search",
+		ahora:    time.Now, memoria: m, cambio: make(chan struct{}, 1), lugar: DeFabrica,
 	}
+	if m == nil {
+		return s
+	}
+	v, err := m.Apunte(claveLugar)
+	if err != nil {
+		log.Printf("tiempo: no se ha podido leer el lugar, sigue %s: %v", DeFabrica.Nombre, err)
+	} else if v != "" {
+		var l Lugar
+		if err := json.Unmarshal([]byte(v), &l); err == nil {
+			if l, err = l.arreglar(); err == nil {
+				s.lugar = l
+			}
+		}
+	}
+	return s
+}
+
+func (s *Servicio) direccion(l Lugar) string {
+	return fmt.Sprintf(
+		"%s?latitude=%.2f&longitude=%.2f"+
+			"&current=temperature_2m,relative_humidity_2m,weather_code"+
+			"&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code"+
+			"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"+
+			"precipitation_sum,wind_speed_10m_max,sunrise,sunset"+
+			// Un día más de los que se enseñan: así un aparato que sincronizó ayer
+			// sigue teniendo una semana entera. Y la hora, la de ese sitio.
+			"&forecast_days=8&timezone=auto", s.origen, l.Lat, l.Lon)
 }
 
 // Actual devuelve la última medida, pidiendo otra si la que hay ya no es
 // fresca. Si el origen falla y hay una medida vieja, devuelve la vieja: un
 // clima de hace seis horas con su edad escrita es más útil que un hueco.
 func (s *Servicio) Actual(ctx context.Context) (Dato, error) {
-	s.mu.Lock()
-	dato, hay, pedido := s.ultimo, s.hayDato, s.pedidoEn
-	s.mu.Unlock()
+	for {
+		s.mu.Lock()
+		dato, hay, pedido, lugar := s.ultimo, s.hayDato, s.pedidoEn, s.lugar
+		s.mu.Unlock()
 
-	if hay && s.ahora().Sub(pedido) < Frescura {
-		return dato, nil
-	}
-
-	nuevo, err := s.leer(ctx)
-	if err != nil {
-		if hay {
+		if hay && s.ahora().Sub(pedido) < Frescura {
 			return dato, nil
 		}
-		return Dato{}, err
-	}
 
-	s.mu.Lock()
-	s.ultimo, s.hayDato, s.pedidoEn = nuevo, true, s.ahora()
-	s.mu.Unlock()
-	return nuevo, nil
+		nuevo, err := s.leer(ctx, lugar)
+
+		s.mu.Lock()
+		if s.lugar != lugar {
+			s.mu.Unlock()
+			continue // han cambiado de lugar mientras llegaba
+		}
+		if err == nil {
+			s.ultimo, s.hayDato, s.pedidoEn = nuevo, true, s.ahora()
+		}
+		s.mu.Unlock()
+		if err != nil && hay {
+			return dato, nil
+		}
+		return nuevo, err
+	}
 }
 
 type respuesta struct {
-	// Las horas llegan en la de Madrid: los días de la previsión van de medianoche a
-	// medianoche de aquí, no de Greenwich.
+	// Las horas llegan en la del lugar: los días de la previsión van de medianoche a
+	// medianoche de allí, no de Greenwich.
 	Desfase int         `json:"utc_offset_seconds"`
 	Daily   respDiaria  `json:"daily"`
 	Hourly  respHoraria `json:"hourly"`
@@ -160,33 +179,10 @@ type respuesta struct {
 	} `json:"current"`
 }
 
-func (s *Servicio) leer(ctx context.Context) (Dato, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.origen, nil)
-	if err != nil {
-		return Dato{}, err
-	}
-	// Un agente genérico: este extremo no lleva nada del usuario, y no hay
-	// motivo para que un tercero sepa de quién es la Pi.
-	req.Header.Set("User-Agent", "nitr0S/1.0")
-
-	resp, err := s.cliente.Do(req)
-	if err != nil {
-		return Dato{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return Dato{}, fmt.Errorf("tiempo: el origen respondió %d", resp.StatusCode)
-	}
-
-	// Tope de lectura: un origen que se vuelva loco no se lleva por delante la
-	// memoria de una Raspberry Pi.
-	cuerpo, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	if err != nil {
-		return Dato{}, err
-	}
+func (s *Servicio) leer(ctx context.Context, lugar Lugar) (Dato, error) {
 	var r respuesta
-	if err := json.Unmarshal(cuerpo, &r); err != nil {
-		return Dato{}, fmt.Errorf("tiempo: respuesta ilegible: %w", err)
+	if err := s.pedir(ctx, s.direccion(lugar), &r); err != nil {
+		return Dato{}, err
 	}
 
 	medido, err := time.Parse("2006-01-02T15:04", r.Current.Time)
@@ -194,7 +190,7 @@ func (s *Servicio) leer(ctx context.Context) (Dato, error) {
 		return Dato{}, fmt.Errorf("tiempo: hora de medida ilegible %q: %w", r.Current.Time, err)
 	}
 
-	prev, err := componer(r.Daily, r.Hourly, r.Desfase)
+	prev, err := componer(r.Daily, r.Hourly, r.Desfase, lugar.Nombre)
 	if err != nil {
 		log.Print(err)
 	}
@@ -204,7 +200,8 @@ func (s *Servicio) leer(ctx context.Context) (Dato, error) {
 		Condicion: nombre,
 		Humedad:   redondear(r.Current.Humidity),
 		Icono:     icono,
-		Ciudad:    Ciudad,
+		Ciudad:    lugar.Nombre,
+		Lugar:     lugar,
 		MedidoEn:  medido.Unix() - int64(r.Desfase),
 		Cielo:     Fino(r.Current.Code),
 		Prevision: prev,

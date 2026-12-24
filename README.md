@@ -118,8 +118,9 @@ aplicaciones. Lleva el mismo tema que el aparato y se maneja igual de bien desde
 
 * **Funciona sin conexión.** Los datos están en el aparato. La wifi se enciende para sincronizar y se
   apaga.
-* **Se pone al día solo**: al cargarlo, a las siete de la mañana y cuando encuentra una wifi que
-  conoce. Si quieres forzarlo, son dos teclas a la vez.
+* **Se pone al día solo**: al cargarlo, por la mañana aunque esté apagado, y cuando encuentra una
+  wifi que conoce, más a menudo si es la de casa. Tú eliges la hora y cada cuánto. Si quieres
+  forzarlo, son dos teclas a la vez.
 * **Nada se pierde en silencio.** Si cambias lo mismo en los dos sitios, uno gana según de qué se
   trate y el otro queda apuntado en *Conflictos*.
 * **Es tuyo de punta a punta.** El servidor está en tu casa y no hay telemetría. Hacia fuera solo se
@@ -239,9 +240,8 @@ La versión publicada aparece en *Ajustes › Versión* la próxima vez que el a
 ## Limitaciones
 
 * **Solo está en español**, el aparato y el panel.
-* **La ciudad del tiempo está en el código**: es Granada. Se cambia en
-  [`servidor/internal/tiempo/tiempo.go`](servidor/internal/tiempo/tiempo.go), en `Lat`, `Lon` y
-  `Ciudad`.
+* **El tiempo es de un solo lugar**, el que elijas en *Tiempo › Ubicación*. Sale de modelos
+  meteorológicos, no de una estación, y Open-Meteo es gratis solo para uso no comercial.
 * **Es para una persona y un aparato.** No hay cuentas separadas ni listas compartidas.
 * **Las noticias no se buscan solas.** Las escribes en el panel o las manda un agente.
 * **No avisa.** No suena ni vibra: enseña lo que toca cuando lo miras.

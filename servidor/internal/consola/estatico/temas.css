@@ -301,7 +301,7 @@
   /* La trama del 50 % del escritorio, punto sí y punto no. */
   body { font-size: 20px; line-height: 1.2; -webkit-font-smoothing: auto; background: var(--trama); }
   .nombre { font-size: 21px; }
-  .meta, .nota, .tenue, .marco > header .dato, dl.pares dt, .cifras span, .lado nav p, .titulo p, label, legend, table, th, .paginas, .ir, .migas,
+  .meta, .nota, .tenue, .marco > :is(header, summary) .dato, dl.pares dt, .cifras span, .lado nav p, .titulo p, label, legend, table, th, .paginas, .ir, .migas,
   .clima span, .arriba .sinc, .pestanas a { font-size: 18px; }
   .meta b, .nombre, dl.pares dd, button, .boton, label, legend, .lado nav a, .cifras b, h1, h2 { font-weight: 400 !important; }
   input, select, textarea, button, .boton, input[type=datetime-local], .toques button, .toques a, .corregir > summary { font-size: 19px; }
@@ -317,7 +317,7 @@
   /* La barra de la ventana: rayas, y el rótulo en su hueco. */
   .marco > header, details.marco > summary { padding: 4px 10px; align-items: center; background: linear-gradient(#fff, #fff) 0 0 / 100% 5px no-repeat, linear-gradient(#fff, #fff) 0 100% / 100% 5px no-repeat, var(--rayas); }
   .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 21px; line-height: 1.1; background: #fff; padding: 0 9px; margin-left: 14px; }
-  .marco > header .dato, .marco > header a { background: #fff; padding: 0 8px; }
+  .marco > :is(header, summary) .dato, .marco > header a { background: #fff; padding: 0 8px; }
   .marco > header > :only-child, details.marco > summary > h2 { margin: 0 auto; }
   details.marco > summary::after { margin: 0; width: 24px; height: 17px; border: 0; transform: none; background:
     linear-gradient(45deg, #0000 50%, #000 50%) 5px 5px / 7px 7px no-repeat, linear-gradient(135deg, #000 50%, #0000 50%) 12px 5px / 7px 7px no-repeat, #fff; }
@@ -571,7 +571,7 @@
   .marco { padding: 3px; }
   .marco > header, details.marco > summary { padding: 5px 5px 5px 8px; align-items: center; background: linear-gradient(90deg, #000080, #1070b8); color: #fff; border: 0 !important; }
   .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 15px; }
-  .marco > header .dato, .marco > header a { color: #fff; }
+  .marco > :is(header, summary) .dato, .marco > header a { color: #fff; }
   /* Los botones de la ventana. En las que se pliegan, funciona. */
   details.marco > summary::after { content: '\25a1'; transform: none !important; margin: 0 0 0 auto !important; width: 20px; height: 18px; border: 0; background: #c0c0c0; box-shadow: var(--alto);
                                    color: #000; font: 700 13px/17px var(--letra); text-align: center; }
@@ -683,7 +683,7 @@
   .lado nav a { border-radius: 24px; font-weight: 400; }
   .lado nav a[aria-current=page] { font-weight: 400; }
   .n { border-radius: 10px; }
-  .meta, .nota, .tenue, .titulo p, .marco > header .dato, dl.pares dt, .cifras span, .arriba .sinc { font-family: var(--mono); letter-spacing: -.02em; }
+  .meta, .nota, .tenue, .titulo p, .marco > :is(header, summary) .dato, dl.pares dt, .cifras span, .arriba .sinc { font-family: var(--mono); letter-spacing: -.02em; }
   h1, h2, .nombre, button, .boton, label, legend, dl.pares dd, .cifras b, .meta b, .clima b { font-weight: 400 !important; }
   .titulo h1 { font-size: clamp(32px, 3.2vw, 46px); line-height: 1.02; letter-spacing: -.02em; }
   .titulo p { margin-top: 12px; }
@@ -999,7 +999,7 @@
     /* Jersey 15 es estrecha y baja: a 17 se lee como otra a 13. */
     body { font-size: 17.5px; line-height: 1.15; }
     .nombre { font-size: 18px; }
-    .meta, .nota, .tenue, .marco > header .dato, dl.pares dt, .cifras span, .titulo p, label, legend, table, th, .paginas, .ir, .migas,
+    .meta, .nota, .tenue, .marco > :is(header, summary) .dato, dl.pares dt, .cifras span, .titulo p, label, legend, table, th, .paginas, .ir, .migas,
     .clima span, .arriba .sinc, .pestanas a { font-size: 16.5px; }
     input, select, textarea, button, .boton, input[type=datetime-local], .toques button, .toques a, .corregir > summary { font-size: 17px; }
     body { padding-top: 28px; } .arriba { height: 28px; } .arriba .logo { font-size: 22px; }

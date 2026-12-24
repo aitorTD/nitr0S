@@ -1,12 +1,43 @@
 {{define "horas-cielo"}}<div class="horas-cielo">{{range .}}
   <div{{if .Pasado}} class="pasado"{{end}}><span>{{.De}}</span><svg class="ico" role="img" aria-label="{{.Nombre}}"><use href="#i-cielo{{.Cielo}}"/></svg><b>{{.Grados}}°</b><span>{{.Prob}}</span></div>{{end}}
 </div>{{end}}
+{{define "elegir-lugar"}}
+<details class="marco" id="lugar" style="margin-bottom:22px"{{if .Q}} open{{end}}>
+  <summary><h2>Ubicación</h2><span class="dato">{{.Lugar.Nombre}}{{with .Lugar.Region}}, {{.}}{{end}}</span></summary>
+  <form class="anadir" action="/clima#lugar">
+    <input type="search" name="q" value="{{.Q}}" required minlength="2" maxlength="60" autocomplete="off" enterkeyhint="search" placeholder="Pueblo o ciudad" aria-label="Pueblo o ciudad">
+    <button class="fuerte" type="submit">Buscar</button>
+  </form>
+  <ul class="filas">{{if .SinBuscar}}
+    <li class="vacio">No se ha podido buscar. Prueba otra vez en un momento.</li>{{else if .Lugares}}{{range .Lugares}}
+    <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Nombre}}</span>{{with .Region}}<span class="meta">{{.}}</span>{{end}}</span>
+      <form method="post" action="/clima/lugar">
+        <input type="hidden" name="nombre" value="{{.Nombre}}"><input type="hidden" name="region" value="{{.Region}}">
+        <input type="hidden" name="lat" value="{{.Lat}}"><input type="hidden" name="lon" value="{{.Lon}}">
+        <button type="submit" aria-label="Usar {{.Nombre}}, {{.Region}}">Usar</button>
+      </form></div></li>{{end}}{{else if .Q}}
+    <li class="vacio">No hay ningún sitio que se llame «{{.Q}}».</li>{{end}}
+    <li><details class="fila">
+      <summary><span class="nombre">Poner las coordenadas</span></summary>
+      <form class="dentro" method="post" action="/clima/lugar">
+        <div class="campo"><label for="ln">Nombre</label><input id="ln" name="nombre" required maxlength="60" autocomplete="off"></div>
+        <div class="campo de-a">
+          <div><label for="la">Latitud</label><input id="la" name="lat" required autocomplete="off" placeholder="37,18"></div>
+          <div><label for="lo">Longitud</label><input id="lo" name="lon" required autocomplete="off" placeholder="-3,60"></div>
+        </div>
+        <button class="fuerte" type="submit">Usar</button>
+      </form>
+    </details></li>
+  </ul>
+</details>
+{{end}}
 {{template "cabeza" .}}
 {{if .Ahora}}
 <div class="titulo">
   <div><h1>{{.Ahora.Ciudad}}</h1><p>Medido {{hace .Ahora.MedidoEn}}. Es la misma previsión que se lleva el aparato.</p></div>
   <div class="clima"><svg class="ico" aria-hidden="true"><use href="#i-cielo{{.Cielo}}"/></svg><b>{{.Ahora.Grados}}°</b><span>{{.Nombre}}, humedad {{.Ahora.Humedad}}%</span></div>
 </div>
+{{template "elegir-lugar" .}}
 {{range $i, $x := .Dias}}{{if eq $i 0}}
 <section class="marco">
   <header><h2 class="frase">{{.Rotulo}}, cada tres horas</h2><span class="dato">{{if .Amanece}}Sol de {{.Amanece}} a {{.Oculta}}{{end}}</span></header>
@@ -27,8 +58,10 @@
   </ul>
 </section>
 {{else}}<p class="nota">No ha llegado la previsión de los próximos días.</p>{{end}}
+<p class="nota" style="margin-top:14px">Previsión de <a href="https://open-meteo.com/">Open-Meteo</a>, con los modelos de los servicios meteorológicos. No es la medida de una estación.</p>
 {{else}}
 <div class="titulo"><h1>Tiempo</h1></div>
+{{if .Lugar}}{{template "elegir-lugar" .}}{{end}}
 <div class="marco estrecha"><p class="vacio">Todavía no se ha podido bajar. La Pi lo intenta cada vez que se abre esta página.</p></div>
 {{end}}
 {{template "pie" .}}

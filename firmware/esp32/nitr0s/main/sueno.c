@@ -7,6 +7,7 @@
 #include "driver/rtc_io.h"
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_rtc_time.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -328,12 +329,24 @@ static void armar_solo_encendido(void) {
                       "el aparato se va a apagar y habrá que darle al reset");
 }
 
-void sueno_apagar(void) {
+// A qué hora del reloj del RTC toca despertarse solo, o 0. Ese reloj sigue contando dormido, y
+// se guarda la hora y no el plazo porque un roce del botón despierta el chip a medias.
+static RTC_DATA_ATTR uint64_t g_alarma_us;
+
+static void apagado_dormir(void) {
+    // Un arranque que no llegó a dormir deja la alarma en el pasado: hasta mañana.
+    const uint64_t ahora = esp_rtc_get_time_us();
+    while (g_alarma_us && g_alarma_us <= ahora) g_alarma_us += 86400ull * 1000000u;
+    if (g_alarma_us) esp_sleep_enable_timer_wakeup(g_alarma_us - ahora);
+    armar_solo_encendido();
+    esp_deep_sleep_start();
+}
+
+void sueno_apagar(int64_t despertar_s) {
     g_apagado = APAGADO_SI;
-    ESP_LOGI(ETQ, "apagando: solo el botón de encendido despierta");
-    // El temporizador se desarma explícitamente. Si quedara armado de un
-    // sueño anterior, el aparato se encendería solo al cabo de un rato, que
-    // es exactamente lo que un apagado no puede hacer.
+    g_alarma_us = despertar_s >= 0 ? esp_rtc_get_time_us() + ((uint64_t)despertar_s + 60) * 1000000u : 0;
+    ESP_LOGI(ETQ, "apagando: solo el botón de encendido despierta, y yo solo en %lld s", (long long)despertar_s);
+    // Lo que quedara armado de un sueño anterior no vale aquí.
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
 
     // SE ESPERA A QUE SUELTE EL BOTÓN. Quien apaga mantiene hasta que ve
@@ -346,14 +359,12 @@ void sueno_apagar(void) {
         altas = gpio_get_level(PATA_BOTON_ENCENDIDO) ? altas + 1 : 0;
         vTaskDelay(pdMS_TO_TICKS(10));
     }
-    armar_solo_encendido();
-    esp_deep_sleep_start();
+    apagado_dormir();
 }
 
 void sueno_seguir_apagado(void) {
     // g_apagado ya vale APAGADO_SI: no se toca, porque el siguiente despertar
     // tiene que volver a pasar por la misma puerta.
-    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
-    armar_solo_encendido();
-    esp_deep_sleep_start();
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    apagado_dormir();
 }

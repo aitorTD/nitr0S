@@ -283,8 +283,21 @@ dieran derivas distintas, el problema no sería el reloj. Los 0 ppm de ahí no m
 —SNTP acababa de poner la hora cinco segundos antes—, y la medida de verdad llegará tras unas
 horas dormido.
 
-Desde el 22-12-2026 el aparato además sincroniza solo: al ponerlo a cargar, a las siete y cuando
+Desde el 22-12-2026 el aparato además sincroniza solo: al ponerlo a cargar, por la mañana y cuando
 encuentra una red conocida. Lo decide `nucleo/agenda.c`.
+
+Desde el 24-12-2026 se elige cuándo, en *Ajustes › Sincronizar* del aparato o en *Ajustes* del panel:
+
+| Ajuste | De fábrica | Qué hace |
+| --- | --- | --- |
+| Automática | Activada | Desactivada, solo sincroniza cuando se le pide |
+| En casa | Cada 30 min | Mientras la última vez encontrara la Pi en su misma red |
+| Fuera de casa | Cada 3 horas | Con cualquier otra red conocida |
+| Por la mañana | A las 7:00 | De 5:00 a 11:00, o no. **También apagado**: despierta sin encenderse, sincroniza, rehace la pantalla de apagado si ha cambiado y vuelve a apagarse |
+
+Son los ajustes compartidos 10 a 13, un octeto cada uno. Las listas de valores están en
+`nucleo/agenda.c` y en `servidor/internal/ajustes/sinc.go`, y una prueba mira que digan lo mismo.
+Apagado, si la primera vez no lo consigue insiste cada media hora durante dos. De noche no despierta.
 
 ---
 

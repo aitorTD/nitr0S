@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../nucleo/agenda.h"
 #include "../nucleo/app.h"
 
 #define MAX_ITEMS 24
@@ -124,7 +125,7 @@ static n0_err_t bateria(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
     return N0_OK;
 }
 
-int g_gustos_falsos[N0_GUSTO__N] = {[N0_GUSTO_INICIO] = 1};  // con ellos pinta el guion
+int g_gustos_falsos[N0_GUSTO__N] = {[N0_GUSTO_INICIO] = 1, [N0_GUSTO_SINC] = N0_SINC_DE_FABRICA};  // con ellos pinta el guion
 static int gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     (void)c;
     if (poner >= 0) g_gustos_falsos[cual] = poner;

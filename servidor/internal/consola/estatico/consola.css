@@ -119,7 +119,8 @@ main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos, .semana > .d
 .marco > header, details.marco[open] > summary { border-bottom: var(--borde); }
 .marco > header h2, .marco > header h1, details.marco > summary h2 {
   margin: 0; font-family: var(--titulo); font-size: 16px; font-weight: 700; line-height: 1.3; }
-.marco > header .dato { font-size: 13px; color: var(--tenue); }
+details.marco > summary > .dato { flex: 1 1 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.marco > :is(header, summary) .dato { font-size: 13px; color: var(--tenue); }
 .dentro { padding: 14px; }
 .dentro > :last-child { margin-bottom: 0; }
 .vacio { padding: 26px 14px; text-align: center; color: var(--tenue); margin: 0; }
@@ -151,6 +152,8 @@ input[type=datetime-local] { font-family: var(--mono); font-size: 14px; }
 input[type=file] { padding: 7px; font-size: 13px; border-style: dashed; }
 .campo { margin-bottom: 14px; }
 .campo .nota { margin: 6px 0 0; }
+.botones + .nota { margin: 12px 0 0; }
+.sinc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 14px; }
 
 button, .boton { display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   font: 600 14px/1.2 var(--letra); padding: 10px 14px; cursor: pointer; background: var(--base);
@@ -515,7 +518,7 @@ html:not([data-modo]) .mandos { grid-template-columns: 1fr; }
   main > .marco ~ .marco, main > .dos ~ .marco, main > .marco ~ .dos, .semana > .dos { margin-top: 16px; }
   .marco > header, details.marco > summary { padding: 7px 12px; }
   .marco > header h2, .marco > header h1, details.marco > summary h2 { font-size: 14.5px; }
-  .marco > header .dato { font-size: 12.5px; }
+  .marco > :is(header, summary) .dato { font-size: 12.5px; }
   .dentro { padding: 11px 12px; }
   .vacio { padding: 18px 12px; }
   dl.pares > div { padding: 6px 0; }

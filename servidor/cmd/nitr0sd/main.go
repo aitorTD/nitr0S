@@ -159,7 +159,7 @@ func run(o opciones) error {
 		Version: version,
 		EnCasa:  func() string { return enCasa(o.tlsCert, o.listenTLS, esMia) },
 	}).Routes()
-	clima, aviso := tiempo.Nuevo(), cambios.Nuevo()
+	clima, aviso := tiempo.Nuevo(h), cambios.Nuevo()
 	cons, err := consola.New(h, consola.Config{
 		Version: version, DBPath: o.dbPath,
 		ServerID: o.serverID, Schema: esquemaV1, DeviceID: o.deviceID,
@@ -172,7 +172,7 @@ func run(o opciones) error {
 	// La puerta de los escritores de fuera: Instinct, hoy. Va aparte del
 	// protocolo del aparato a propósito —token en vez de HMAC— y no es una
 	// dependencia de nada: si no se monta, todo lo demás sigue igual.
-	agente.New(h, agente.Config{Schema: esquemaV1, ServerID: o.serverID}).Rutas(mux)
+	agente.New(h, agente.Config{Schema: esquemaV1, ServerID: o.serverID, Clima: clima}).Rutas(mux)
 
 	srv := &http.Server{
 		Addr:    o.listen,
@@ -196,7 +196,7 @@ func run(o opciones) error {
 	// Va en su propia hebra y no para nada si falla: el clima es adorno del
 	// tablero, y un aparato sin clima funciona entero.
 	go parte.Nuevo(h, clima, parte.Config{
-		ServerID: o.serverID, Esquema: esquemaV1, Cada: 10 * time.Minute,
+		ServerID: o.serverID, Esquema: esquemaV1, Cada: 10 * time.Minute, Cambio: clima.Cambio(),
 	}).Bucle(ctx)
 
 	// El horario y el calendario se publican al escribirlos; esto es para que los días vayan

@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/aitorTD/nitr0S/servidor/internal/ajustes"
 	"github.com/aitorTD/nitr0S/servidor/internal/firmware"
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
 	"github.com/aitorTD/nitr0S/servidor/internal/notas"
@@ -38,12 +39,42 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		"TamanoDB": c.tamanoDB(), "Agentes": agentes, "Operaciones": ops, "Eventos": ev,
 		"Arch": runtime.GOOS + "/" + runtime.GOARCH,
 	}
+	var sinc []sincVista
+	for k, s := range ajustes.Sinc {
+		sinc = append(sinc, sincVista{s, ajustes.ValorSinc(set, k)})
+	}
+	acked := c.aparato().Acked
+	datos["Sinc"], datos["SincEspera"] = sinc, ajustes.EsperaSinc(set, func(e *merge.Entity) bool { return pendiente(e, acked) })
 	for _, e := range set.Entities() {
 		if v, ok := e.Field(firmware.CampoVersion); ok && e.Type == firmware.Tipo && !e.Deleted() {
 			datos["Firmware"] = string(v)
 		}
 	}
 	c.render(w, r, "ajustes.html", datos)
+}
+
+type sincVista struct {
+	ajustes.Sincro
+	Puesto int
+}
+
+// ponerSinc guarda cuándo se sincroniza solo el aparato. Lo que no venga se queda como está.
+func (c *Consola) ponerSinc(w http.ResponseWriter, r *http.Request) {
+	for k, s := range ajustes.Sinc {
+		txt := r.FormValue(s.Clave)
+		if txt == "" {
+			continue
+		}
+		v, err := strconv.Atoi(txt)
+		if err == nil {
+			err = c.ajustesAparato.PonerSinc(k, v)
+		}
+		if err != nil {
+			c.ir(w, r, "/ajustes", s.Nombre+": no se ha podido guardar.")
+			return
+		}
+	}
+	c.ir(w, r, "/ajustes", "")
 }
 
 // tamanoDB es el registro en disco. Si no se puede medir se dice, en vez de

@@ -1,6 +1,7 @@
 package parte_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"path/filepath"
@@ -251,6 +252,39 @@ func TestLaPrevisionNoSeMandaConCadaMedida(t *testing.T) {
 	for _, e := range estado(t, db).Entities() {
 		if v, _ := e.Field(parte.CampoCieloFino); len(v) != 1 || v[0] != tiempo.CieloIntervalos {
 			t.Errorf("cielo fino %v", v)
+		}
+	}
+}
+
+// Al cambiar de lugar va todo en el acto, aunque la medida sea de la misma hora y la previsión
+// acabe de mandarse.
+func TestAlCambiarDeLugarSePublicaYa(t *testing.T) {
+	db := abrir(t)
+	dia := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	dato := func(ciudad string) tiempo.Dato {
+		return tiempo.Dato{Icono: tiempo.Sol, MedidoEn: 1797740000, Ciudad: ciudad, Lugar: tiempo.Lugar{Nombre: ciudad},
+			Prevision: &tiempo.Prevision{Primer: dia, Dias: []tiempo.Dia{{Max: 9}}, Ciudad: ciudad}}
+	}
+	f := &fuenteFalsa{d: dato("Granada")}
+	cambio := make(chan struct{}, 1)
+	p := parte.Nuevo(db, f, parte.Config{Esquema: esquema, Cambio: cambio, Cada: time.Hour})
+	if err := p.Publicar(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.d = dato("Jaén")
+	ctx, parar := context.WithCancel(context.Background())
+	acabado := make(chan struct{})
+	go func() { p.Bucle(ctx); close(acabado) }()
+	cambio <- struct{}{}
+	defer func() { parar(); <-acabado }()
+	for limite := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		for _, e := range estado(t, db).Entities() {
+			if v, _ := e.Field(parte.CampoPrevision); bytes.Contains(v, []byte("Jaén")) {
+				return
+			}
+		}
+		if time.Now().After(limite) {
+			t.Fatal("la previsión sigue siendo la de antes")
 		}
 	}
 }

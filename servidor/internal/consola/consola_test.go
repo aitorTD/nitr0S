@@ -45,7 +45,7 @@ func conTiempo(t *testing.T, cielo consola.Cielo) *fix {
 	}
 	c, err := consola.New(db, consola.Config{
 		ServerID: serverID, DeviceID: devID,
-		Schema: merge.MapSchema{consola.TipoItem: merge.OwnerShared},
+		Schema: merge.MapSchema{consola.TipoItem: merge.OwnerShared, 30: merge.OwnerShared},
 		Now:    func() time.Time { return time.Unix(1764300000, 0) }, Tiempo: cielo,
 	})
 	if err != nil {
@@ -290,7 +290,7 @@ func TestLosConflictosSeVenYSePuedenMarcar(t *testing.T) {
 	if _, err := f.db.PutOps(ops); err != nil {
 		t.Fatal(err)
 	}
-	set := merge.New(merge.MapSchema{consola.TipoItem: merge.OwnerShared})
+	set := merge.New(merge.MapSchema{consola.TipoItem: merge.OwnerShared, 30: merge.OwnerShared})
 	set.ApplyAll(ops)
 	if err := f.db.PutConflicts(set.Conflicts); err != nil {
 		t.Fatal(err)
@@ -537,6 +537,7 @@ func TestLaPaginaNoOfreceElegirPermisos(t *testing.T) {
 	f.post("/agentes/crear", url.Values{"nombre": {"Instinct"}})
 
 	_, body := f.get("/ajustes")
+	body = body[strings.Index(body, "<h2>Agentes"):strings.Index(body, "<h2>Aparato")]
 	for _, rastro := range []string{`name="ambito"`, "<select", "details class=\"ambitos\""} {
 		if strings.Contains(body, rastro) {
 			t.Errorf("la página sigue ofreciendo elegir el alcance: aparece %q", rastro)

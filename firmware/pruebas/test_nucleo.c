@@ -5239,6 +5239,7 @@ static void test_lo_que_se_cambia_en_el_panel(void) {
     sv = N0_SERVICIOS_ALMACEN;
     sv.gusto = ver_p;
     memset(g_ver_p, 0, sizeof(g_ver_p));
+    g_ver_p[N0_GUSTO_SINC] = N0_SINC_DE_FABRICA;
     n0_lanzador_init(&l, &sv, NULL);
     COMPRUEBA(n0_registrar_apps(&l) == n0_apps_n(), "no cargan las apps");
     n0_ctx_t *c = &l.propio;
@@ -5278,6 +5279,14 @@ static void test_lo_que_se_cambia_en_el_panel(void) {
     pon_desde_el_panel(&al, N0_AJUSTE_APP + 6, 0);
     pon_desde_el_panel(&al, N0_AJUSTE_APP + 60, 1);
     COMPRUEBA(!n0_compartidos_al_dia(&l) && g_ver_p[N0_GUSTO_TEMA] == 2 && n0_inicio_tiene(c, 6), "se pone lo que no se conoce");
+
+    // Cuándo se sincroniza solo, de uno en uno; y lo que no vale se queda como estaba.
+    pon_desde_el_panel(&al, N0_AJUSTE_SINC + N0_SINC_CASA, 0);
+    pon_desde_el_panel(&al, N0_AJUSTE_SINC + N0_SINC_MANANA, 3);
+    n0_compartidos_al_dia(&l);
+    COMPRUEBA((uint32_t)g_ver_p[N0_GUSTO_SINC] == n0_sinc_con(N0_SINC_DE_FABRICA, N0_SINC_CASA, 0), "el plan es %x", g_ver_p[N0_GUSTO_SINC]);
+    n0_sinc_fijar(c, N0_SINC_SOLA, 0);
+    COMPRUEBA(n0_almacen_ajuste(N0_AJUSTE_SINC + N0_SINC_SOLA) == 0, "no se le cuenta al panel");
     memset(g_ver_p, 0, sizeof(g_ver_p));
     n0_almacen_activar(NULL);
 }
@@ -6191,6 +6200,50 @@ static void test_teclado_rapido_no_se_rompe(void) {
     n0_pal_propias_poner("");
 }
 
+static uint32_t sa_plan;
+static int sa_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
+    (void)c;
+    if (cual != N0_GUSTO_SINC) return 0;
+    if (poner >= 0) sa_plan = (uint32_t)poner;
+    return (int)sa_plan;
+}
+
+static void test_ajustes_sincronizar(void) {
+    static uint8_t log[8192], val[4096];
+    static n0_almacen_t al;
+    static n0_lanzador_t l;
+    static n0_servicios_t sv;
+    wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
+    n0_cerrar(&l);
+    sv.gusto = sa_gusto;
+    sv.sync_forzar = sin_red;
+    sa_plan = N0_SINC_DE_FABRICA;
+    sin_red_n = 0;
+    n0_abrir(&l, "estado", true);
+    ir_a(&l, "Sincronizar");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(sin_red_n == 0, "entrar no es sincronizar");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(sin_red_n == 1, "la primera fila no sincroniza");
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "En casa")->b, "Cada 30 min") &&
+                  !strcmp(fila_con_texto(n0_ultima_vista(), "Fuera de casa")->b, "Cada 3 horas") &&
+                  !strcmp(fila_con_texto(n0_ultima_vista(), "Por la mañana")->b, "A las 7:00"),
+              "no dice lo de fábrica");
+    wf_accion(&l, N0_ACT_DERECHA, 2);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(n0_sinc_valor(sa_plan, N0_SINC_CASA) == 2 && n0_almacen_ajuste(N0_AJUSTE_SINC + N0_SINC_CASA) == 2, "no cambia lo de casa");
+    // Quitada, lo demás no pinta nada y no sale.
+    wf_accion(&l, N0_ACT_IZQUIERDA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Automática")->b, "Desactivada") &&
+                  !fila_con_texto(n0_ultima_vista(), "En casa"), "no se quita");
+    wf_accion(&l, N0_ACT_ATRAS, 1);
+    COMPRUEBA(n0_activa(&l) >= 0, "Atrás se sale de Ajustes");
+    n0_almacen_activar(NULL);
+}
+
 static void test_ajustes_teclados(void) {
     static uint8_t log[8192], val[4096];
     static n0_almacen_t al;
@@ -6734,6 +6787,7 @@ int main(void) {
     test_teclado_rapido_escribe();
     test_teclado_rapido_aprende();
     test_teclado_rapido_no_se_rompe();
+    test_ajustes_sincronizar();
     test_ajustes_teclados();
     test_la_barra_ensena_lo_que_hace_mantener();
     test_la_rejilla_de_inicio_se_mueve_en_cruz();

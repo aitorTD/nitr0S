@@ -366,6 +366,11 @@ encendido**, y solo si se mantiene. La marca de «estoy apagado» vive en
 `RTC_DATA_ATTR`, que es la única memoria que sobrevive al sueño profundo, y un
 sueño normal la borra.
 
+Con una excepción desde el 24-12-2026: apagado también despierta un momento **por la
+mañana** para sincronizar, si así está puesto en *Ajustes › Sincronizar*. No se enciende:
+la pantalla de apagado solo se rehace si algo ha cambiado, y las teclas siguen sin hacer nada
+salvo la de encendido.
+
 El botón de encendido está **fuera del mapa configurable** a propósito, y no es
 una excepción caprichosa: tiene que seguir funcionando con el aparato apagado,
 y apagado no hay mapa que leer porque no hay firmware corriendo. Lo mira

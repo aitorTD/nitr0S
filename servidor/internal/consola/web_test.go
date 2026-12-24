@@ -183,7 +183,56 @@ func TestCorregirUnBancoPregunta(t *testing.T) {
 
 type cieloFijo struct{ tiempo.Dato }
 
-func (c cieloFijo) Actual(context.Context) (tiempo.Dato, error) { return c.Dato, nil }
+func (c *cieloFijo) Actual(context.Context) (tiempo.Dato, error) { return c.Dato, nil }
+func (c *cieloFijo) Lugar() tiempo.Lugar                         { return c.Dato.Lugar }
+func (c *cieloFijo) Poner(l tiempo.Lugar) (tiempo.Lugar, error) {
+	if l.Lat > 90 {
+		return l, tiempo.ErrLugar
+	}
+	c.Dato.Lugar, c.Ciudad = l, l.Nombre
+	return l, nil
+}
+func (c *cieloFijo) Buscar(_ context.Context, q string) ([]tiempo.Lugar, error) {
+	if q == "Nada" {
+		return nil, nil
+	}
+	return []tiempo.Lugar{{Nombre: q, Region: "Región <b>", Lat: 1.5, Lon: -2}}, nil
+}
+
+func TestCambiarElLugar(t *testing.T) {
+	c := &cieloFijo{tiempo.Dato{Ciudad: "Granada", MedidoEn: 1764300000, Lugar: tiempo.DeFabrica}}
+	f := conTiempo(t, c)
+	f.entrar()
+	_, h := f.get("/clima")
+	debe(t, h, "Granada, Andalucía, España", "Open-Meteo")
+	noDebe(t, h, `aria-label="Usar`)
+	_, h = f.get("/clima?q=Ja%C3%A9n")
+	debe(t, h, `name="nombre" value="Jaén"`, `name="lat" value="1.5"`, `name="lon" value="-2"`, "Región &lt;b&gt;")
+	if _, h = f.get("/clima?q=Nada"); !strings.Contains(h, "ningún sitio que se llame «Nada»") {
+		t.Error("no dice que no lo encuentra")
+	}
+	_, h = f.post("/clima/lugar", url.Values{"nombre": {"Jaén"}, "region": {"España"}, "lat": {"37,77"}, "lon": {"-3.79"}})
+	debe(t, h, "<h1>Jaén</h1>", "Jaén, España")
+	if c.Dato.Lugar != (tiempo.Lugar{Nombre: "Jaén", Region: "España", Lat: 37.77, Lon: -3.79}) {
+		t.Errorf("queda %+v", c.Dato.Lugar)
+	}
+	_, h = f.post("/clima/lugar", url.Values{"nombre": {"x"}, "lat": {"norte"}, "lon": {"1"}})
+	debe(t, h, "son números", "<h1>Jaén</h1>")
+	_, h = f.post("/clima/lugar", url.Values{"nombre": {"x"}, "lat": {"95"}, "lon": {"1"}})
+	debe(t, h, "Ese lugar no vale.", "<h1>Jaén</h1>")
+}
+
+func TestCuandoSeSincroniza(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	_, h := f.get("/ajustes")
+	debe(t, h, `<option value="1" selected>Cada 30 min`, `<option value="7" selected>A las 7:00`)
+	noDebe(t, h, "Llega al sincronizar")
+	_, h = f.post("/ajustes/sincronizar", url.Values{"sola": {"1"}, "casa": {"0"}, "fuera": {"5"}, "manana": {"6"}})
+	debe(t, h, `<option value="0" selected>Cada 15 min`, `<option value="5" selected>Una vez al día`, `<option value="6" selected>A las 6:00`, "Llega al sincronizar")
+	_, h = f.post("/ajustes/sincronizar", url.Values{"manana": {"4"}})
+	debe(t, h, "no se ha podido guardar", `<option value="6" selected>`)
+}
 
 func TestElTiempo(t *testing.T) {
 	f := nuevo(t)
@@ -196,7 +245,7 @@ func TestElTiempo(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		p.Dias = append(p.Dias, tiempo.Dia{Cielo: byte(6 + i), Max: int8(10 + i), Min: int8(-i), Prob: tiempo.SinDato, Litros: 25})
 	}
-	f = conTiempo(t, cieloFijo{tiempo.Dato{Grados: 7, Ciudad: "Granada", MedidoEn: 1764300000, Cielo: tiempo.CieloNieve, Prevision: p}})
+	f = conTiempo(t, &cieloFijo{tiempo.Dato{Grados: 7, Ciudad: "Granada", MedidoEn: 1764300000, Cielo: tiempo.CieloNieve, Prevision: p}})
 	f.entrar()
 	_, h = f.get("/clima")
 	debe(t, h, "Granada", "Nieve", ">hoy<", ">mañana<", "2,5 mm")

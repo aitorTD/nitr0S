@@ -14,7 +14,7 @@
 //	· se guarda solo. Cae en el registro de entrada del aparato con la compra y
 //	  los recordatorios, y sobrevive al apagón sin una línea extra.
 //	· se sincroniza solo, con su reloj de Lamport y su idempotencia.
-//	· lo ve también la consola y el móvil, sin un segundo camino.
+//	· lo ve también la consola, sin un segundo camino.
 //
 // LO QUE CUESTA, dicho claro: cada parte nuevo son operaciones nuevas en el
 // registro, y el registro solo crece. A un parte por hora son unas pocas
@@ -99,6 +99,8 @@ type Config struct {
 	// su propia frescura, así que mirar más a menudo no pide más a internet:
 	// solo comprueba si lo que hay ya se publicó.
 	Cada time.Duration
+	// Cambio avisa de que se ha elegido otro lugar, y entonces se publica sin esperar.
+	Cambio <-chan struct{}
 }
 
 type Publicador struct {
@@ -112,6 +114,8 @@ type Publicador struct {
 	prev    []byte    // la última previsión publicada
 	prevDia time.Time // su primer día
 	prevEn  time.Time // y cuándo
+
+	lugar tiempo.Lugar // y de dónde
 }
 
 func Nuevo(db *store.DB, srv Fuente, cfg Config) *Publicador {
@@ -144,6 +148,7 @@ func (p *Publicador) Bucle(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		case <-p.cfg.Cambio:
 		}
 	}
 }
@@ -170,7 +175,11 @@ func (p *Publicador) Publicar(ctx context.Context) error {
 	// cuatro operaciones idénticas en el registro y el aparato se bajaría otra
 	// vez lo que ya tiene. La comparación es por la hora de la MEDIDA, que es
 	// lo que de verdad identifica un parte: dos lecturas del mismo instante son
-	// el mismo parte aunque se hayan pedido con horas de diferencia.
+	// el mismo parte aunque se hayan pedido con horas de diferencia. Salvo que sean
+	// de dos sitios.
+	if p.lugar != d.Lugar {
+		p.lugar, p.ult, p.prev, p.prevDia = d.Lugar, 0, nil, time.Time{}
+	}
 	if p.hay && d.MedidoEn == p.ult {
 		return nil
 	}

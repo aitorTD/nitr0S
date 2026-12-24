@@ -336,6 +336,7 @@ typedef enum {
     N0_GUSTO_APPS,      // y cuáles no están como vinieron: ver n0_app_puesta
     N0_GUSTO_ORDEN2,    // el orden de la trece en adelante
     N0_GUSTO_TECLADO,   // 0, la rejilla; 1, el rápido: ver teclado.h
+    N0_GUSTO_SINC,      // cuándo se sincroniza solo: ver agenda.h
     N0_GUSTO__N,
 } n0_gusto_t;
 

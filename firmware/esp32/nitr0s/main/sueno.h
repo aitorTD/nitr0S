@@ -64,8 +64,12 @@ void sueno_cabezadas(uint32_t *n, uint32_t *por_boton, uint32_t *fallos);
 // La diferencia con dormir, que es la que se nota: de dormir se vuelve con
 // CUALQUIER tecla, y de apagado solo manteniendo el botón de encendido.
 //
+// UNA EXCEPCIÓN, desde el 24-12-2026: por la mañana se despierta solo para sincronizar, con
+// `despertar_s` segundos por delante o -1 si no hay para qué. No es encenderse: el cristal
+// sigue diciendo que está apagado, no atiende a las teclas, y al acabar se vuelve a apagar.
+//
 // NO VUELVE.
-void sueno_apagar(void);
+void sueno_apagar(int64_t despertar_s);
 
 // ¿Venimos de un apagado, y no de un sueño normal? Lo pregunta el arranque
 // para exigir que el botón de encendido siga pulsado: despertar es barato de
@@ -99,7 +103,7 @@ uint64_t sueno_patas_que_despertaron(void);
 
 // Volver al apagado sin pintar nada, porque el despertar no estaba pedido de
 // verdad. La pantalla de apagado ya está puesta desde antes: la tinta no se
-// ha movido. NO VUELVE.
+// ha movido. El despertador se queda como estaba. NO VUELVE.
 void sueno_seguir_apagado(void);
 
 #endif

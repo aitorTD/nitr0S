@@ -215,6 +215,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     n0_evento_t baja = {N0_EV_ACCION, N0_ACT_DERECHA, 1, 0};
     n0_evento(&l, &baja);
     n0_evento_t ev = {N0_EV_ACCION, N0_ACT_ELEGIR, 1, 0};
+    n0_evento(&l, &ev);  // y dentro, «Sincronizar ahora» es la primera
     if (n0_evento(&l, &ev) != N0_OK) {
         printf("    FALLO: la sincronización desde la app no funcionó\n");
         return 1;
@@ -259,6 +260,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     printf("\n[5] Estado, se sincroniza otra vez y sube la marca\n");
     n0_abrir(&l, "estado", true);
     n0_evento(&l, &baja);
+    n0_evento(&l, &ev);
     if (n0_evento(&l, &ev) != N0_OK) {
         printf("    FALLO: el segundo ciclo no funcionó\n");
         return 1;

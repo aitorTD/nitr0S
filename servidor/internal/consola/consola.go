@@ -104,6 +104,9 @@ type Config struct {
 // Cielo es de dónde sale el tiempo: *tiempo.Servicio, menos en los tests.
 type Cielo interface {
 	Actual(context.Context) (tiempo.Dato, error)
+	Lugar() tiempo.Lugar
+	Poner(tiempo.Lugar) (tiempo.Lugar, error)
+	Buscar(context.Context, string) ([]tiempo.Lugar, error)
 }
 
 type Consola struct {
@@ -174,6 +177,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /estatico/{fichero}", estatico)
 	mux.HandleFunc("GET /cambios", c.proteger(c.escuchar))
 	mux.HandleFunc("GET /clima", c.proteger(c.verClima))
+	mux.HandleFunc("POST /clima/lugar", c.proteger(c.ponerLugar))
 	mux.HandleFunc("GET /buscar", c.proteger(c.buscarTodo))
 	mux.HandleFunc("GET /bancos/ver", c.proteger(c.verBanco))
 	mux.HandleFunc("POST /bancos/nuevo", c.proteger(c.bancoNuevo))
@@ -208,6 +212,7 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("POST /conflictos/visto", c.proteger(c.conflictoVisto))
 	mux.HandleFunc("POST /conflictos/recuperar", c.proteger(c.conflictoRecuperar))
 	mux.HandleFunc("GET /ajustes", c.proteger(c.ajustes))
+	mux.HandleFunc("POST /ajustes/sincronizar", c.proteger(c.ponerSinc))
 	mux.HandleFunc("GET /temas", c.proteger(c.verTemas))
 	mux.HandleFunc("POST /temas", c.proteger(c.ponerTema))
 	mux.HandleFunc("GET /apps", c.proteger(c.verApps))

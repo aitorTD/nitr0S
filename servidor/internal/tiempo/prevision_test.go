@@ -53,12 +53,12 @@ func TestPrevision(t *testing.T) {
 		w.Write([]byte(semana()))
 	})
 	// La dirección de verdad, contra el servidor de mentira.
-	s.origen = srv.URL + strings.TrimPrefix(Nuevo().origen, "https://api.open-meteo.com")
+	s.origen = srv.URL
 	d, err := s.Actual(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(pedido, "timezone=Europe%2FMadrid") {
+	if !strings.Contains(pedido, "timezone=auto") || !strings.Contains(pedido, "latitude=37.18&longitude=-3.60") {
 		t.Errorf("la consulta salió mal escrita: %s", pedido)
 	}
 	if q := time.Date(2026, 12, 22, 20, 45, 0, 0, time.UTC).Unix(); d.MedidoEn != q {
@@ -78,7 +78,7 @@ func TestPrevision(t *testing.T) {
 		t.Errorf("tramo de las 3 %+v, quería %+v", p.Tramos[1], q)
 	}
 	b := p.Bytes()
-	if len(b) != 7+len(Ciudad)+2*12+16*3 {
+	if len(b) != 7+len("Granada")+2*12+16*3 {
 		t.Errorf("ocupa %d bytes", len(b))
 	}
 	if !bytes.HasPrefix(b, []byte{1, 4, 0x51, 0x49, 2, 16, 7}) {

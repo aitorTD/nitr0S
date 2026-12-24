@@ -15,7 +15,7 @@ func servicioContra(t *testing.T, h http.HandlerFunc) (*Servicio, *httptest.Serv
 	t.Helper()
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	s := Nuevo()
+	s := Nuevo(nil)
 	s.origen = srv.URL
 	return s, srv
 }

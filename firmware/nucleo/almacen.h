@@ -121,6 +121,7 @@ bool n0_almacen_firmware(n0_firmware_t *out);
 // Los números son los de servidor/internal/ajustes, y no se cambian.
 #define N0_CREADOR_AJUSTES 0x03000000u
 #define N0_AJUSTE_TEMA 1u
+#define N0_AJUSTE_SINC 10u  // más n0_sinc_campo_t: cuándo se sincroniza solo
 #define N0_AJUSTE_APP 100u  // más el número de la app en el registro
 // Lo que vale, o -1 si nadie lo ha escrito.
 int n0_almacen_ajuste(uint64_t cual);

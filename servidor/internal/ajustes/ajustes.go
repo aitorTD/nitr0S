@@ -1,5 +1,5 @@
-// Package ajustes es lo que se cambia en el aparato y también en la consola: el tema y qué
-// aplicaciones están puestas.
+// Package ajustes es lo que se cambia en el aparato y también en la consola: el tema, qué
+// aplicaciones están puestas y cuándo se sincroniza solo (sinc.go).
 //
 // CÓMO SE GUARDA. Cada ajuste es una entidad del registro con un octeto, y su identificador
 // se sabe de antemano (Creador y un número): la escribe primero quien antes la cambie, sin

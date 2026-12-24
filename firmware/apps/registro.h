@@ -8,6 +8,7 @@
 #ifndef NITR0S_REGISTRO_H
 #define NITR0S_REGISTRO_H
 
+#include "../nucleo/agenda.h"
 #include "../nucleo/lanzador.h"
 #include "../nucleo/render.h"
 
@@ -41,8 +42,11 @@ void n0_inicio_poner(n0_ctx_t *c, int i, bool puesta);
 
 // El tema, y que lo sepa el panel.
 void n0_tema_poner(n0_ctx_t *c, int tema);
+// Y cuándo se sincroniza solo.
+void n0_sinc_fijar(n0_ctx_t *c, n0_sinc_campo_t cual, uint8_t v);
 
-// LO QUE TAMBIÉN SE CAMBIA EN EL PANEL: el tema y qué apps están puestas (almacen.h). Al
+// LO QUE TAMBIÉN SE CAMBIA EN EL PANEL: el tema, qué apps están puestas y cuándo se
+// sincroniza solo (almacen.h). Al
 // arrancar y después de cada sincronización: pone lo que haya llegado, y cuenta lo que se
 // cambió aquí antes de que el panel supiera de esto. Devuelve si algo ha cambiado en pantalla.
 bool n0_compartidos_al_dia(n0_lanzador_t *l);

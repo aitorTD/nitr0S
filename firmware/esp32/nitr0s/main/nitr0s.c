@@ -532,11 +532,13 @@ static void icono_radio(bool encendida) {
 
 // Cuándo toca sin que nadie lo pida. En la RTC: tiene que acordarse dormido.
 static RTC_DATA_ATTR n0_agenda_t g_agenda;
+static bool g_fue_en_casa;  // la última sincronización encontró a la Pi en la misma red
 
 typedef enum {
     SINC_A_MANO,      // los dos botones, o la fila de Ajustes
     SINC_AL_ENCENDER, // detrás de la portada
     SINC_SOLA,        // la agenda: sin cartel, solo el icono
+    SINC_APAGADO,     // la de la mañana, apagado: ni cartel ni icono
 } motivo_t;
 
 // Un ciclo entero: enciende la radio, sincroniza, la apaga. SIEMPRE la apaga,
@@ -568,8 +570,10 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         if (calibra) fondo_lanzar(fondo_calibrar);
         else if (g_aviso_puesto) fondo_lanzar(aviso_pintar);
     }
-    // Si no lo ha pedido nadie, una tecla manda más: se deja y se la atiende.
-    bool (*prisa)(void) = motivo == SINC_A_MANO ? NULL : botones_en_cola;
+    // Si no lo ha pedido nadie, una tecla manda más: se deja y se la atiende. Apagado, solo la
+    // de encender: las demás no hacen nada.
+    bool (*const tecla)(void) = motivo == SINC_APAGADO ? botones_encendido_pulsado : botones_en_cola;
+    bool (*const prisa)(void) = motivo == SINC_A_MANO ? NULL : tecla;
     red_cortar_si(prisa);
     int64_t t_red = 0, t_ops = 0;
     if (red_encender()) {
@@ -661,12 +665,12 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         if (ok && !(prisa && prisa())) repasos_subir(&S.sinc, red_transporte(), prisa);
         // Una versión nueva son un par de megas. Al encender no, que hay alguien esperando;
         // y pedida a mano, una tecla también la deja para luego.
-        if (ok && motivo != SINC_AL_ENCENDER && !botones_en_cola()) {
-            red_cortar_si(botones_en_cola);
-            actualiza_bajar(botones_en_cola);
+        if (ok && motivo != SINC_AL_ENCENDER && !tecla()) {
+            red_cortar_si(tecla);
+            actualiza_bajar(tecla);
         }
     }
-    const bool por_casa = red_por_casa();
+    const bool por_casa = g_fue_en_casa = red_por_casa();
     red_apagar();
     red_cortar_si(NULL);
     g_red_acabada = true;
@@ -695,14 +699,14 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
 static bool sincronizar_ahora(motivo_t motivo) {
     const n0_intento_t como = ciclo_de_sincronizacion(motivo);
     fondo_esperar();  // la portada, si no se ha llegado ni a encender la radio
-    n0_agenda_hecho(&g_agenda, reloj_ahora_s(), como);
+    n0_agenda_hecho(&g_agenda, reloj_ahora_s(), como, g_fue_en_casa);
     return como == N0_INTENTO_BIEN;
 }
 
 static n0_agenda_ahora_t para_la_agenda(void) {
     const int64_t s = reloj_ahora_s();
     return (n0_agenda_ahora_t){s, reloj_desfase_s(s), sueno_contabilidad()->ultima_sinc_s,
-                               S.sinc.enviado_bytes < S.al->n};
+                               S.sinc.enviado_bytes < S.al->n, g_trozos[N0_GUSTO_SINC]};
 }
 
 static RTC_DATA_ATTR n0_autonomia_t g_autonomia;
@@ -779,7 +783,7 @@ static bool sincronizar_si_toca(void) {
     if (!n0_agenda_toca(&g_agenda, &h)) return false;
     // Con poca batería ni se busca, y se vuelve a mirar cuando toque otra vez.
     if (!n0_arbitro_bateria_da(&S.arb)) {
-        n0_agenda_hecho(&g_agenda, h.ahora_s, N0_INTENTO_FALLO);
+        n0_agenda_hecho(&g_agenda, h.ahora_s, N0_INTENTO_FALLO, false);
         return false;
     }
     ESP_LOGI(ETQ, "busco red yo solo: %s", g_agenda.por_carga ? "se ha enchufado" : "ya toca");
@@ -1666,6 +1670,23 @@ static void portada_al_cristal(void) {
     g_portada_bien = true;
 }
 
+// La portada, en el lienzo. Al apagar, lo que se haya elegido en Ajustes; lo demás es siempre
+// el logotipo. Falso si no hay lienzo.
+static bool dibujar_portada(const char *rotulo) {
+    if (!g_lienzo) reservar_lienzo();
+    if (!g_lienzo) return false;
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+    bool hoja = false;
+    if (!strcmp(rotulo, "APAGADO")) {
+        n0_trozo_fila_t *filas = pedir_psram(sizeof(*filas) * N0_HOJA_FILAS_TOTAL);
+        hoja = n0_pintar_apagado(&S.lanz, &lz, n0_tema(g_tema), NITR0S_VERSION, filas);
+        free(filas);
+    }
+    if (!hoja) n0_portada(&lz, NITR0S_VERSION, rotulo, n0_tema(g_tema));
+    return true;
+}
+
 // La portada con un rótulo abajo. Se pinta en DOS momentos y por eso es una
 // función: al apagar, diciendo cómo se vuelve a encender, y al encender con el
 // botón, diciendo que ya se puede soltar.
@@ -1690,15 +1711,7 @@ static bool pintar_portada(const char *rotulo, const char *antes, bool a_la_vez)
         firmas_col(g_lienzo, f);
         sembrada = memcmp(f, g_col, sizeof(f)) == 0 && panel_sembrar(g_lienzo) == PANEL_OK;
     }
-    n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-    // Al apagar, lo que se haya elegido en Ajustes. Lo demás es siempre el logotipo.
-    bool hoja = false;
-    if (!strcmp(rotulo, "APAGADO")) {
-        n0_trozo_fila_t *filas = pedir_psram(sizeof(*filas) * N0_HOJA_FILAS_TOTAL);
-        hoja = n0_pintar_apagado(&S.lanz, &lz, n0_tema(g_tema), NITR0S_VERSION, filas);
-        free(filas);
-    }
-    if (!hoja) n0_portada(&lz, NITR0S_VERSION, rotulo, n0_tema(g_tema));
+    dibujar_portada(rotulo);
     if (!panel_listo()) {
         consola_pantalla(g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         return false;
@@ -1732,6 +1745,14 @@ static void recoger(void) {
     libroteca_guardar();  // aquí, que más abajo se desmonta la tarjeta
 }
 
+// Cuánto falta para la sincronización de la mañana con el aparato apagado, o -1.
+static int64_t faltan_apagado_s(void) {
+    if (!S.hay_red || !ajustes_wifi_permitido()) return -1;
+    const n0_agenda_ahora_t h = para_la_agenda();
+    return n0_agenda_apagado_s(&g_agenda, &h);
+}
+
+static void dejar_apagado(void);
 static void apagar_de_verdad(void) {
     ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
     recoger();
@@ -1753,7 +1774,11 @@ static void apagar_de_verdad(void) {
     // Quien coge el relevo es el arranque, en 1·0·1, que pinta «ENCENDIENDO».
     if (!pintar_portada("APAGADO", NULL, false))
         ESP_LOGW(ETQ, "la pantalla de apagado no llegó al cristal: apago igual");
+    dejar_apagado();
+}
 
+// Con las apps ya recogidas y la pantalla de apagado puesta.
+static void dejar_apagado(void) {
     // La tarjeta, desmontada. Una FAT a medio escribir es una FAT rota, y la
     // tarjeta es de quien usa el aparato: lleva sus libros y los escribió
     // desde un ordenador. De aquí abajo ya no se vuelve.
@@ -1763,7 +1788,29 @@ static void apagar_de_verdad(void) {
     // junto, y el aparato no va a volver a mirarla.
     red_apagar();
     panel_dormir();
-    sueno_apagar();  // no vuelve
+    sueno_apagar(faltan_apagado_s());  // no vuelve
+}
+
+// LA DE LA MAÑANA, APAGADO. Se despierta sola, se pone al día y se vuelve a apagar, y desde
+// fuera no se nota: el cristal solo cambia si lo que enseña la pantalla de apagado —el
+// horario, la compra— ya no es lo mismo. Vuelve solo si mientras tanto alguien mantiene el
+// botón de encendido.
+static void ponerse_al_dia_apagado(void) {
+    ESP_LOGI(ETQ, "apagado, y es la hora de sincronizar");
+    const bool ok = sincronizar_ahora(SINC_APAGADO);
+    if (botones_encendido_pulsado() && botones_encendido_mantenido(BOTONES_ENCENDER_MS)) return;
+    ESP_LOGI(ETQ, "sincronizado: %s; me vuelvo a apagar", ok ? "sí" : "no");
+    recoger();
+    if (panel_listo()) {
+        uint32_t f[COLS_BYTE];
+        if (!dibujar_portada("APAGADO")) dejar_apagado();
+        firmas_col(g_lienzo, f);
+        if (g_col_firma != FIRMA_COL || memcmp(f, g_col, sizeof(f)) != 0) {
+            g_portada_sembrada = false;
+            portada_al_cristal();
+        }
+    }
+    dejar_apagado();
 }
 
 // Cambiar de versión lo hace el bucle: son unos veinte segundos.
@@ -1952,7 +1999,11 @@ void app_main(void) {
     //
     // Cuesta los 1200 ms de comprobación a unos pocos miliamperios, una vez
     // por roce. Pagar eso es lo que compra que el aparato no se encienda solo.
-    if (sueno_vengo_de_apagado()) {
+    //
+    // Salvo que se haya despertado él, para la sincronización de la mañana: ver
+    // ponerse_al_dia_apagado.
+    bool de_manana = sueno_vengo_de_apagado() && causa == N0_DESPERTAR_TEMPORIZADOR;
+    if (sueno_vengo_de_apagado() && !de_manana) {
         if (!botones_encendido_mantenido(BOTONES_ENCENDER_MS)) {
             ESP_LOGI(ETQ, "roce en el botón de encendido: sigo apagado");
             sueno_seguir_apagado();  // no vuelve
@@ -2255,7 +2306,8 @@ void app_main(void) {
     g_tema = (int)ajustes_gusto(N0_GUSTO_TEMA, 0);
     if (g_tema >= N0_TEMAS) g_tema = 0;
     g_trozos[N0_GUSTO_INICIO] = ajustes_gusto(N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA);
-    for (int g = N0_GUSTO_APAGADO; g < N0_GUSTO__N; g++) g_trozos[g] = ajustes_gusto((n0_gusto_t)g, 0);
+    for (int g = N0_GUSTO_APAGADO; g < N0_GUSTO_SINC; g++) g_trozos[g] = ajustes_gusto((n0_gusto_t)g, 0);
+    g_trozos[N0_GUSTO_SINC] = ajustes_gusto(N0_GUSTO_SINC, N0_SINC_DE_FABRICA);
     S.sv.fw_estado = actualiza_estado;
     S.sv.fw_poner = sv_fw_poner;
     S.sv.bateria_historia = sv_bateria_historia;
@@ -2313,6 +2365,22 @@ void app_main(void) {
     int cargadas = n0_registrar_apps(&S.lanz);
     ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
     n0_compartidos_al_dia(&S.lanz);
+
+    if (de_manana) {
+        // El oscilador del sueño se adelanta en una noche entera: lo que falte, dormido.
+        const n0_agenda_ahora_t h = para_la_agenda();
+        if (n0_agenda_pronto_s(&h) > 0) {
+            ESP_LOGI(ETQ, "aún no es la hora: sigo apagado");
+            sueno_apagar(faltan_apagado_s());  // no vuelve
+        }
+        ponerse_al_dia_apagado();
+        // Han mantenido el botón: es encender, como siempre.
+        vengo_de_apagado = true;
+        causa = N0_DESPERTAR_ARRANQUE;
+        botones_encendido_perdonar();
+        (void)botones_apagado_pedido();  // lo que llevara mantenido hasta aquí
+        pintar_portada("ENCENDIENDO", "APAGADO", false);
+    }
 
     n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
     n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);

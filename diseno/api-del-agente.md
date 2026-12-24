@@ -149,7 +149,7 @@ Lo primero que debería llamar un asistente. Dice quién es, qué puede hacer y
   "author_id": 167772160,
   "puedo": ["GET    /v1/agente/items", "POST   /v1/agente/items", "…"],
   "no_puedo": {
-    "ajustes del aparato": "el tema, las apps puestas y lo demás los elige una persona, en el aparato o en el panel"
+    "ajustes del aparato": "el tema, las apps puestas, cuándo se sincroniza y lo demás los elige una persona, en el aparato o en el panel"
   },
   "ojo": "lo que escribas vive en la Pi hasta que el aparato sincronice…"
 }
@@ -383,6 +383,30 @@ recibió es lo que pidió.
 
 ---
 
+## El tiempo
+
+| Ruta | |
+| --- | --- |
+| `GET /clima` | De qué sitio es y el tiempo que hace ahora |
+| `GET /clima/lugares?q=Jaén` | Los sitios que se llaman así, hasta ocho |
+| `PUT /clima/lugar` | Cambia de sitio. Necesita el permiso de escribir |
+
+```json
+{"nombre": "Jaén"}
+```
+
+Con solo el nombre busca y se queda con el primero, el más conocido; los demás vuelven en
+`otros_con_ese_nombre` por si no era ese. Con `latitud` y `longitud` pone justo ese punto y no busca:
+
+```json
+{"nombre": "El cortijo", "latitud": 37.77, "longitud": -3.79}
+```
+
+Hay un solo lugar para el aparato y el panel. El aparato lo enseña en su siguiente sincronización.
+En su pantalla caben 23 octetos de nombre; uno más largo sale recortado.
+
+---
+
 ## Lo que hay que entender para no llevarse sorpresas
 
 **Lo que escribas vive en la Pi hasta que el aparato sincronice.** No hay forma
@@ -405,7 +429,7 @@ no pasó nada.
 
 | | |
 | --- | --- |
-| Escribir ajustes del aparato | El tema y las apps puestas los elige una persona, en el aparato o en el panel. Los demás ni se sincronizan. |
+| Escribir ajustes del aparato | El tema, las apps puestas y cuándo se sincroniza los elige una persona, en el aparato o en el panel. Los demás ni salen del aparato. El lugar del tiempo sí se puede: es del servidor. |
 | Crear listas | El tipo de entidad «lista» está en la tabla de propiedad pero no lo usa nadie todavía; hoy un artículo lleva el nombre de su lista en un campo. |
 
 ---

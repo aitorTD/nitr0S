@@ -662,5 +662,7 @@ bool botones_en_cola(void) {
 // dormir con el dedo encima, y como esa pata estaba baja se quedaba fuera de las
 // que despiertan. A partir de ahí el botón de encendido no hacía nada.
 bool botones_alguno_pulsado(void) {
-    return E.teclas != 0 || E.candidato != 0 || (g_abierto && enc_pulsado());
+    return E.teclas != 0 || E.candidato != 0 || botones_encendido_pulsado();
 }
+
+bool botones_encendido_pulsado(void) { return g_abierto && enc_pulsado(); }
