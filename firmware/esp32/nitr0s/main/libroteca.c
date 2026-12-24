@@ -403,6 +403,8 @@ n0_err_t libroteca_info(n0_ctx_t *c, int i, n0_libro_t *out) {
     return N0_OK;
 }
 
+const char *libroteca_origen(int i) { return i >= 0 && i < g_n ? g_fuente[i].origen : NULL; }
+
 // DEJAR UN LIBRO LEGIBLE, QUE TARDA. Esto es lo que convierte un .epub, y por
 // eso no lo llama ningún manejador de evento: lo llama el bucle del aparato
 // cuando la app lo ha pedido con el servicio libros_preparar. Ver app.h.

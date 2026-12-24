@@ -209,5 +209,33 @@ int librospi_poner_al_dia(bool (*prisa)(void)) {
     }
     if (n0_almacen_libros_pi_tengo(tiene, n)) que |= LIBROSPI_DICHO;
     if (que & LIBROSPI_ESTANTE) libroteca_releer();
+    if (librospi_contar()) que |= LIBROSPI_DICHO;
     return que;
+}
+
+_Static_assert(1 + LIBROTECA_MAX * (N0_ESTANTE_LIBRO - 2) <= N0_MAX_VALOR, "la estantería no cabe en un valor");
+
+bool librospi_contar(void) {
+    if (!tarjeta_montada()) return false;
+    int cuantos = 0;
+    if (libroteca_n(NULL, &cuantos) != N0_OK) return false;
+    uint8_t *v = malloc(1 + (size_t)cuantos * N0_ESTANTE_LIBRO);
+    if (!v) return false;
+    size_t n = 0;
+    v[n++] = 1;
+    n0_libro_t b;
+    for (int i = 0; i < cuantos && libroteca_info(NULL, i, &b) == N0_OK; i++) {
+        // De los de la Pi, además, cuál es: el panel lo junta con el que se subió.
+        uint8_t hash[4] = {0};
+        const char *de = libroteca_origen(i);
+        char corto[9];
+        if (de && !strncmp(de, PROPIO "/", sizeof(PROPIO)) && nuestro(de + sizeof(PROPIO), corto)) {
+            const unsigned long h = strtoul(corto, NULL, 16);
+            for (int k = 0; k < 4; k++) hash[k] = (uint8_t)(h >> (24 - 8 * k));
+        }
+        n += n0_estante_libro(v + n, &b, hash);
+    }
+    const bool nuevo = n0_almacen_estante(v, n);
+    free(v);
+    return nuevo;
 }

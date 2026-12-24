@@ -466,13 +466,36 @@ static void hace_cuanto(char *out, size_t n, int32_t min) {
 
 static void colgar_trozo(n0_vista_t *v, int16_t t, const n0_trozo_t *z) {
     const int16_t p = n0_panel(v, t, z->titulo, z->cuenta[0] ? z->cuenta : NULL, NULL);
-    n0_panel_vacio(v, p, z->vacio);
     if (!z->casillas) n0_panel_sin_casillas(v, p);
     for (int k = 0; k < z->n; k++) {
         const n0_trozo_fila_t *f = &z->f[k];
         const int16_t i = n0_fila_icono(v, p, f->icono, f->texto, f->dato[0] ? f->dato : NULL);
         if (i >= 0) v->nodos[i].marca = f->marca;
     }
+}
+
+// Los trozos elegidos QUE TIENEN ALGO QUE ENSEÑAR, y cuántos son. El que no tiene nada no
+// sale, y su sitio se lo quedan los demás: por eso al caerse uno se vuelve a empezar, con más
+// filas para cada uno.
+static int colgar_trozos(n0_vista_t *v, int16_t t, uint32_t elegidos, int max, const n0_tablero_hora_t *h,
+                         n0_trozo_fila_t *filas, int hay) {
+    static n0_trozo_t trozo[N0_TROZOS_APAGADO];
+    uint8_t cuales[N0_TROZOS_APAGADO];
+    int n = n0_trozos_leer(elegidos, cuales);
+    if (n > max) n = max;
+    for (int k = 0; k < n;) {
+        const int caben = hay / n < N0_HOJA_FILAS ? hay / n : N0_HOJA_FILAS;
+        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h->ahora_s, h->desfase_s, filas + k * caben, caben, n == 1);
+        if (trozo[k].n > 0) {
+            k++;
+            continue;
+        }
+        n--;
+        memmove(cuales + k, cuales + k + 1, (size_t)(n - k));
+        k = 0;
+    }
+    for (int k = 0; k < n; k++) colgar_trozo(v, t, &trozo[k]);
+    return n;
 }
 
 static uint32_t gusto(n0_lanzador_t *l, n0_gusto_t cual, uint32_t si_no) {
@@ -628,15 +651,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
 
     // LOS TROZOS que se hayan elegido en Ajustes. De fábrica, los recordatorios.
     static n0_trozo_fila_t filas[FILAS_INICIO];
-    static n0_trozo_t trozo[N0_TROZOS_INICIO];
-    uint8_t cuales[N0_TROZOS_APAGADO];
-    int trozos = n0_trozos_leer(gusto(l, N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA), cuales);
-    if (trozos > N0_TROZOS_INICIO) trozos = N0_TROZOS_INICIO;
-    for (int k = 0; k < trozos; k++) {
-        const int caben = FILAS_INICIO / trozos;
-        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas + k * caben, caben, trozos == 1);
-        colgar_trozo(v, t, &trozo[k]);
-    }
+    colgar_trozos(v, t, gusto(l, N0_GUSTO_INICIO, N0_TROZOS_DE_FABRICA), N0_TROZOS_INICIO, &h, filas, FILAS_INICIO);
 
     uint8_t cual[N0_MAX_APPS];
     const int n = inicio_apps(l, cual);
@@ -680,11 +695,9 @@ const n0_vista_t *n0_ultima_vista(void) { return &g_ultima; }
 
 bool n0_pintar_apagado(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m, const char *version,
                        n0_trozo_fila_t *filas) {
-    uint8_t cuales[N0_TROZOS_APAGADO];
-    const int n = n0_trozos_leer(gusto(l, N0_GUSTO_APAGADO, 0), cuales);
-    if (n == 0 || !filas) return false;
+    const uint32_t elegidos = gusto(l, N0_GUSTO_APAGADO, 0);
+    if (elegidos == 0 || !filas) return false;
     static n0_tablero_hora_t h;
-    static n0_trozo_t trozo[N0_TROZOS_APAGADO];
     static char pie[64];
     memset(&h, 0, sizeof(h));
     if (!l->sv->tablero_hora || l->sv->tablero_hora(&l->propio, &h) != N0_OK) memset(&h, 0, sizeof(h));
@@ -695,11 +708,7 @@ bool n0_pintar_apagado(n0_lanzador_t *l, n0_lienzo_t *lz, const n0_maqueta_t *m,
     n0_vista_init(v);
     const int16_t t = n0_tablero(v, "nitr0S", "APAGADO", NULL, pie);
     n0_reloj_vista(v, t, NULL, NULL, h.fecha[0] ? h.fecha : NULL);
-    for (int k = 0; k < n; k++) {
-        n0_trozo(&trozo[k], (n0_trozo_que_t)cuales[k], h.ahora_s, h.desfase_s, filas + k * N0_HOJA_FILAS, N0_HOJA_FILAS,
-                 n == 1);
-        colgar_trozo(v, t, &trozo[k]);
-    }
+    if (colgar_trozos(v, t, elegidos, N0_TROZOS_APAGADO, &h, filas, N0_HOJA_FILAS_TOTAL) == 0) return false;
     n0_accion(v, n0_barra(v, t), N0_ACT_ATRAS, "Encender");
     return n0_render_hoja(lz, v, m) == N0_VISTA_OK;
 }

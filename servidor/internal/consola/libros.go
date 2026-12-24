@@ -13,12 +13,13 @@ import (
 
 // --- Libros ---------------------------------------------------------------------------
 //
-// Se suben aquí y el aparato se los baja a la tarjeta al sincronizar. Ver internal/libros.
+// Se suben aquí y el aparato se los baja a la tarjeta al sincronizar. Salen todos los que hay
+// en ella, también los que no se han subido aquí. Ver internal/libros.
 
 const topeSubida = 4 * libros.MaxBytes // de una vez, entre todos los que se elijan
 
 func (c *Consola) verLibros(w http.ResponseWriter, r *http.Request) {
-	ls, err := c.libros.Lista()
+	ls, ajenos, err := c.libros.Lista()
 	if err != nil {
 		c.fallo(w, err)
 		return
@@ -29,7 +30,7 @@ func (c *Consola) verLibros(w http.ResponseWriter, r *http.Request) {
 			faltan++
 		}
 	}
-	c.render(w, r, "libros.html", map[string]any{"Libros": ls, "Faltan": faltan, "Max": libros.Max, "MaxMB": libros.MaxBytes >> 20})
+	c.render(w, r, "libros.html", map[string]any{"Libros": ls, "Ajenos": ajenos, "Total": len(ls) + len(ajenos), "Faltan": faltan, "Max": libros.Max, "MaxMB": libros.MaxBytes >> 20})
 }
 
 func (c *Consola) subirLibros(w http.ResponseWriter, r *http.Request) {

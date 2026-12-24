@@ -32,6 +32,8 @@ void libroteca_guardar(void);
 bool libroteca_poner(const char *de, const char *nombre, const char *titulo, const char *autor);
 bool libroteca_quitar(const char *nombre);
 void libroteca_releer(void);
+// El fichero del que sale el libro `i`, con su ruta entera, o NULL.
+const char *libroteca_origen(int i);
 
 // Explora la tarjeta y trae a memoria las portadas ya hechas. Tarda; una vez, al
 // arrancar.

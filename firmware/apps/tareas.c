@@ -11,6 +11,9 @@
 // se marcan— y cuando dos pantallas quieren lo mismo, conviene que se parezcan
 // de verdad. Lo que cambia es el conjunto de datos y que aquí hay una HORA.
 //
+// SALE LO DE HOY: lo que se pasó de hora, lo que toca hoy y lo que no tiene fecha. Lo de otros
+// días está en Próximos, y lo marcado en Completados; mantener Atrás pasa de una a otra.
+//
 // Mantener OK abre lo demás: apuntar uno, cambiar el elegido o borrarlo. Cambiarlo es una
 // ficha con su texto, el día, la hora y cada cuánto se repite; el día y la hora se eligen en
 // un calendario y en un reloj (elegir.h). Salir de la ficha la guarda.
@@ -38,7 +41,11 @@
 typedef enum { FICHA_TEXTO = 0, FICHA_DIA, FICHA_HORA, FICHA_REPETIR, FICHA__N } ficha_fila_t;
 typedef enum { MENU_NUEVO = 0, MENU_CAMBIAR, MENU_BORRAR, MENU__N } menu_fila_t;
 
+typedef enum { V_HOY = 0, V_PROXIMOS, V_HECHOS } ver_t;
+
 typedef struct {
+    ver_t ver;
+    ver_t margen_en;  // en cuál se marcó lo que está en su margen: ahí se queda hasta que acabe
     int16_t sel;
     int16_t pagina;
     int16_t fpp;
@@ -61,10 +68,9 @@ typedef struct {
     char dia[32], hora[8];
     // Lo hecho y lo que queda, igual que en Compra: ver completar.h.
     n0_completar_t comp;
-    int16_t otros;
-    // Para la etiqueta de sección: cuánto queda y cuánto hay, contando TODO el
-    // conjunto y no solo las filas que caben en ids[].
-    int16_t quedan, total;
+    // Cuántos hay en cada lista, contando TODOS y no solo las filas que caben en ids[].
+    int16_t cuantos[V_HECHOS + 1];
+    bool sin_hora;  // no se sabe qué día es: no hay hoy ni próximos, van todos juntos
     char contador[28];
 } estado_t;
 _Static_assert(sizeof(estado_t) <= N0_ARENA_APP, "no cabe en su arena");
@@ -76,15 +82,36 @@ _Static_assert(sizeof(estado_t) <= N0_ARENA_APP, "no cabe en su arena");
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 
+#define DIA_S 86400
+static int32_t dia_de(int64_t s) { return (int32_t)(s / DIA_S); }
+
+// ¿Es de otro día, más adelante?
+static bool de_otro_dia(n0_ctx_t *c, n0_id_t id) {
+    n0_cuando_t q;
+    if (!c->sv->recordatorio || c->sv->recordatorio(c, id, &q, false) != N0_OK) return false;
+    return q.ahora_s > 0 && q.toca_s > 0 && dia_de(q.toca_s) > dia_de(q.ahora_s);
+}
+
+static void mirar(estado_t *e, ver_t cual) {
+    e->ver = cual;
+    e->comp.mirando_hechos = cual == V_HECHOS;
+}
+
+static ver_t siguiente(const estado_t *e) {
+    if (e->ver == V_HOY && e->sin_hora) return V_HECHOS;
+    return e->ver == V_HECHOS ? V_HOY : (ver_t)(e->ver + 1);
+}
+
 static n0_err_t releer(n0_ctx_t *c) {
     estado_t *e = est(c);
+    n0_cuando_t q = {0, 0, 0};
+    e->sin_hora = !c->sv->recordatorio || c->sv->recordatorio(c, (n0_id_t){0, 0}, &q, false) != N0_OK || q.ahora_s <= 0;
+    if (e->sin_hora && e->ver == V_PROXIMOS) mirar(e, V_HOY);
     void *it = NULL;
     n0_err_t r = c->sv->lista_abrir(c, DS_RECORDATORIOS, &it);
     if (r != N0_OK) return r;
     e->n = 0;
-    e->otros = 0;
-    e->quedan = 0;
-    e->total = 0;
+    memset(e->cuantos, 0, sizeof(e->cuantos));
     for (;;) {
         const char *t = NULL, *cuando = NULL;
         n0_id_t id = {0, 0};
@@ -92,15 +119,14 @@ static n0_err_t releer(n0_ctx_t *c) {
         if (c->sv->lista_siguiente(c, it, &t, &cuando, &id, &m) != N0_OK) break;
         // Lo que se repite no se queda hecho, pasa a la vez siguiente. En su margen se
         // enseña marcado igual, y con la hora nueva.
-        if (e->comp.hay_margen && n0_completar_misma(e->comp.margen, id)) m = N0_MARCA_HECHO;
-        // Se recorre todo y se filtra: lo que no sale aquí sale en la otra
-        // lista, y hay que contarlo para poder decir cuánto hay allí.
-        e->total++;
-        if (m != N0_MARCA_HECHO) e->quedan++;
-        if (!n0_completar_visible(&e->comp, id, m)) {
-            e->otros++;
-            continue;
-        }
+        const bool en_margen = e->comp.hay_margen && n0_completar_misma(e->comp.margen, id);
+        if (en_margen) m = N0_MARCA_HECHO;
+        // Se recorre todo y se filtra: lo que no sale aquí sale en otra lista, y hay que
+        // contarlo para poder decir que está allí. Lo que está en su margen ya cuenta como
+        // hecho: el número dice lo que hay guardado.
+        const ver_t suya = en_margen ? e->margen_en : m == N0_MARCA_HECHO ? V_HECHOS : de_otro_dia(c, id) ? V_PROXIMOS : V_HOY;
+        e->cuantos[m == N0_MARCA_HECHO ? V_HECHOS : suya]++;
+        if (suya != e->ver) continue;
         if (e->n >= MAX_VISIBLES) continue;
         e->ids[e->n] = id;
         // Copia propia: el almacén reutiliza sus dos buffers en cada llamada, y
@@ -173,9 +199,10 @@ static n0_err_t guardar_ficha(n0_ctx_t *c) {
     estado_t *e = est(c);
     n0_err_t r = N0_OK;
     e->ficha = false;
+    // Se va a la lista donde cae: apuntado para el jueves, no está en la de hoy.
+    if (e->nueva) mirar(e, V_HOY);
     if (e->nueva) {
         r = c->sv->crear ? c->sv->crear(c, DS_RECORDATORIOS, e->texto, &e->cual) : N0_ERR_ESTADO;
-        e->comp.mirando_hechos = false;
     } else if (e->texto_nuevo) {
         r = c->sv->texto_fijar ? c->sv->texto_fijar(c, DS_RECORDATORIOS, e->cual, e->texto) : N0_ERR_ESTADO;
     }
@@ -183,6 +210,7 @@ static n0_err_t guardar_ficha(n0_ctx_t *c) {
     const bool otra = e->q.toca_s != e->era.toca_s || e->q.repite != e->era.repite;
     if (r == N0_OK && otra && c->sv->recordatorio) r = c->sv->recordatorio(c, e->cual, &e->q, true);
     if (r != N0_OK) return r;
+    if (e->ver != V_HECHOS) mirar(e, de_otro_dia(c, e->cual) ? V_PROXIMOS : V_HOY);
     r = releer(c);
     ir_a(e, e->cual);
     return r;
@@ -203,8 +231,6 @@ static n0_err_t cerrar_teclado(n0_ctx_t *c) {
     return N0_OK;
 }
 
-#define DIA_S 86400
-static int32_t dia_de(int64_t s) { return (int32_t)(s / DIA_S); }
 static int min_de(int64_t s) { return (int)(s % DIA_S / 60); }
 
 // Lo que se propone al ponerle fecha: a las nueve, y si es para hoy, la próxima en punto.
@@ -306,7 +332,7 @@ static bool retiene_atras(n0_ctx_t *c, n0_accion_t a) {
     estado_t *e = est(c);
     if (e->editando || e->ficha) return true;
     if (e->menu && a == N0_ACT_ATRAS) return true;
-    // Solo la larga, que es la que alterna entre pendientes y completados. La
+    // Solo la larga, que es la que pasa de una lista a otra. La
     // corta NUNCA: es la salida, y la salida no se toca.
     return a == N0_ACT_ATRAS_LARGO;
 }
@@ -341,12 +367,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     }
     if (ev->tipo != N0_EV_ACCION) return N0_OK;
 
-    // Mantener atrás ALTERNA entre las dos listas; atrás a secas sale de la
-    // app desde las dos. Ver el comentario gemelo en listas.c: que atrás no
+    // Mantener atrás PASA A LA LISTA SIGUIENTE —hoy, próximos, completados—; atrás a secas
+    // sale de la app desde las tres. Ver el comentario gemelo en listas.c: que atrás no
     // vuelva a la otra lista es lo que mantiene cierto el invariante de que
     // atrás siempre saca de aquí.
     if (ev->accion == N0_ACT_ATRAS_LARGO) {
-        e->comp.mirando_hechos = !e->comp.mirando_hechos;
+        mirar(e, siguiente(e));
         e->sel = 0;
         e->pagina = 0;
         return releer(c);
@@ -385,6 +411,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             const n0_id_t objetivo = e->ids[e->sel];
             n0_err_t r = n0_completar_elegir(c, &e->comp, DS_RECORDATORIOS, objetivo);
             if (r != N0_OK) return r;
+            e->margen_en = e->ver;
             r = releer(c);
             if (r == N0_OK) ir_a(e, objetivo);
             return r;
@@ -396,14 +423,11 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     return N0_OK;
 }
 
-// «■ POR HACER             [PENDIENTES: 6/7]». Lo que está en su margen de
-// cinco segundos ya cuenta como hecho: el número dice lo que hay guardado.
+// «■ HOY                    [PENDIENTES: 6]»
 static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
-    if (e->comp.mirando_hechos)
-        snprintf(e->contador, sizeof(e->contador), "HECHOS: %d/%d", e->total - e->quedan, e->total);
-    else
-        snprintf(e->contador, sizeof(e->contador), "PENDIENTES: %d/%d", e->quedan, e->total);
-    n0_lista_rotulo(v, l, "Por hacer");
+    static const char *const ROTULO[] = {"Hoy", "Próximos días", "Hechos"};
+    snprintf(e->contador, sizeof(e->contador), "%s: %d", e->ver == V_HECHOS ? "HECHOS" : "PENDIENTES", e->cuantos[e->ver]);
+    n0_lista_rotulo(v, l, e->ver == V_HOY && e->sin_hora ? "Por hacer" : ROTULO[e->ver]);
     n0_lista_contador(v, l, e->contador);
 }
 
@@ -457,7 +481,11 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
     if (!e->editando && e->ficha) return pintar_ficha(v, e);
     if (!e->editando && e->menu) return pintar_menu(v, e);
-    const char *titulo = e->comp.mirando_hechos ? "Completados" : "Recordatorios";
+    static const char *const TITULO[] = {"Recordatorios", "Próximos", "Completados"};
+    // «Hechos» y no «Completados» porque la barra son cuatro huecos en 480 px y la palabra
+    // larga sale cortada. La pantalla a la que lleva sí lo dice entero.
+    static const char *const ETIQUETA[] = {"Hoy", "Próximos", "Hechos"};
+    const char *titulo = TITULO[e->ver], *otra = siguiente(e) == V_HOY && e->sin_hora ? "Volver" : ETIQUETA[siguiente(e)];
     int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : titulo);
 
     if (e->editando) {
@@ -480,21 +508,24 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // núcleo rechaza el árbol. Y nombra los DOS sitios desde los que se
         // escriben, porque los dos existen.
         int16_t b0;
-        if (e->comp.mirando_hechos) {
+        if (e->ver == V_HECHOS) {
             n0_vacio(v, p, "Sin completados",
                      "Lo que marques aparecerá aquí.");
             b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
+            n0_accion(v, b0, N0_ACT_ATRAS_LARGO, otra);
             return N0_OK;
         }
-        n0_vacio(v, p,
-                 e->otros > 0 ? "Todo hecho" : "Sin recordatorios", "Mantén OK para añadir.");
+        const int luego = e->cuantos[V_PROXIMOS];
+        if (e->ver == V_PROXIMOS) n0_vacio(v, p, "Sin próximos", "Mantén OK para añadir.");
+        else if (luego > 0) n0_vacio(v, p, "Nada para hoy", "Mantén Atrás para ver los próximos días.");
+        else n0_vacio(v, p, e->cuantos[V_HECHOS] > 0 ? "Todo hecho" : "Sin recordatorios", "Mantén OK para añadir.");
         b0 = n0_barra(v, p);
         // La barra del estado vacío declara lo de mantener: es la única
         // acción que hay aquí y tiene que verse, no solo leerse en la frase.
         n0_accion(v, b0, N0_ACT_ELEGIR_LARGO, "Apuntar");
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
-        if (e->otros > 0) n0_accion(v, b0, N0_ACT_ATRAS_LARGO, "Hechos");
+        if (e->ver == V_PROXIMOS || luego > 0 || e->cuantos[V_HECHOS] > 0) n0_accion(v, b0, N0_ACT_ATRAS_LARGO, otra);
         return N0_OK;
     }
 
@@ -524,17 +555,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_ELEGIR,
               n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
-    if (e->comp.mirando_hechos) {
-        n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Más");
-        n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Volver");
-        return N0_OK;
-    }
     n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Más");
-    // «Hechos» y no «Completados» porque la barra son cuatro huecos en 480 px
-    // y la palabra larga sale cortada, que es peor que una corta: una etiqueta
-    // a medias no dice qué hace el botón. La pantalla a la que lleva sí se
-    // llama Completados, que es donde hay sitio para decirlo entero.
-    n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Hechos");
+    n0_accion(v, b, N0_ACT_ATRAS_LARGO, otra);
     return N0_OK;
 }
 
@@ -546,10 +568,10 @@ static n0_err_t parar(n0_ctx_t *c) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "Recordatorios con su hora",
-    .texto = "Lo que tienes pendiente, lo más próximo arriba. Los que se repiten vuelven solos el día que "
-             "toca.",
-    .novedades = "Mantén OK para ponerles día, hora y cada cuánto se repiten, o para borrarlos.",
-    .version = "0.9.23",
+    .texto = "Lo que tienes para hoy, y lo de otros días en Próximos. Los que se repiten vuelven solos el día "
+             "que toca.",
+    .novedades = "Al abrirla sale solo lo de hoy. Mantén Atrás para ver los próximos días.",
+    .version = "0.9.24",
     .datos = "Panel web y aparato",
 };
 

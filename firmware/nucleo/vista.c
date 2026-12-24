@@ -126,11 +126,6 @@ int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
     return i;
 }
 
-void n0_panel_vacio(n0_vista_t *v, int16_t panel, const char *texto) {
-    if (panel >= 0 && panel < v->n && v->nodos[panel].tipo == N0_NODO_PANEL)
-        v->nodos[panel].d = texto;
-}
-
 void n0_panel_sin_casillas(n0_vista_t *v, int16_t panel) {
     if (panel >= 0 && panel < v->n && v->nodos[panel].tipo == N0_NODO_PANEL) v->nodos[panel].modo = 1;
 }

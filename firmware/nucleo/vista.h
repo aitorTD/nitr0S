@@ -322,9 +322,6 @@ int16_t n0_tiempo(n0_vista_t *v, int16_t padre, const char *temp, const char *ci
                   const char *icono);
 int16_t n0_panel(n0_vista_t *v, int16_t padre, const char *titulo,
                  const char *contador, const char *pie);
-// Qué decir cuando el panel SÍ tiene de dónde leer y no hay nada que enseñar.
-// Sin esto un panel sin filas dice «sin datos todavía», que es otra cosa.
-void n0_panel_vacio(n0_vista_t *v, int16_t panel, const char *texto);
 // Las filas de este panel no se marcan: van sin casilla, y con su dibujo si lo tienen.
 void n0_panel_sin_casillas(n0_vista_t *v, int16_t panel);
 // CUÁNTAS COLUMNAS TIENE LA REJILLA. Está aquí y no en el renderizador porque

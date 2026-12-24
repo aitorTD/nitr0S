@@ -16,4 +16,9 @@ enum {
 // carpeta que esté.
 int librospi_poner_al_dia(bool (*prisa)(void));
 
+// Apunta en el registro TODOS los libros que hay en la tarjeta y por dónde va cada uno, para
+// que salgan en el panel. Solo escribe si algo ha cambiado, y entonces devuelve verdadero. No
+// necesita la radio: se llama antes de encenderla.
+bool librospi_contar(void);
+
 #endif

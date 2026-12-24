@@ -1,4 +1,5 @@
 #include "lectura.h"
+#include "app.h"
 
 #include <stdbool.h>
 #include <string.h>
@@ -377,4 +378,16 @@ uint32_t n0_lectura_pagina_en(n0_lienzo_t *l, int letra, int16_t y0, int16_t anc
         }
         nuevo = false;
     }
+}
+
+// Lo que se guarda es dónde EMPIEZA la página, así que un libro acabado se queda a
+// una página del final. Con menos de esto por delante se da por terminado.
+#define CASI_NADA 700
+
+int16_t n0_libro_pct(const n0_libro_t *b) {
+    if (b->bytes == 0 || b->leido == 0) return 0;
+    if (b->bytes > 4 * CASI_NADA && b->leido + CASI_NADA >= b->bytes) return 100;
+    const uint32_t p = (uint32_t)((uint64_t)b->leido * 100 / b->bytes);
+    // Empezado es empezado, aunque sea la segunda página.
+    return (int16_t)(p > 99 ? 99 : p < 1 ? 1 : p);
 }

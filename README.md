@@ -38,7 +38,7 @@ Trece aplicaciones, siete botones y ninguna pantalla táctil.
 | | |
 | --- | --- |
 | **Compra** | La lista. Lo que marcas pasa a completados, con cinco segundos para arrepentirte |
-| **Recordatorios** | Con día y hora, lo más próximo arriba, y los que se repiten cada día, semana o mes |
+| **Recordatorios** | Los de hoy al abrir, y aparte los de los próximos días. Con hora, y repetidos cada día, semana o mes |
 | **Calendario** y **Horario** | El mes de un vistazo, y el día hora a hora con lo que toca ahora |
 | **Test** | Preguntas que se corrigen al contestar o al final, como en un examen. Las que fallas vuelven antes |
 | **Tarjetas** | Mazos para repasar: ves el anverso, piensas y das la vuelta |
@@ -226,7 +226,7 @@ python3 herramientas/aprovisionar.py usuario@nitr0s.local --device-id 1 --puerto
 
 Los libros se suben en el panel, en *Libros* (`.epub` o `.txt`), y el aparato los descarga en la
 tarjeta microSD al sincronizar. También lee los que haya en `Pushed Books`, la carpeta del firmware de
-fábrica, y ahí no escribe ni borra nada.
+fábrica, y ahí no escribe ni borra nada. En el panel salen todos, con lo que llevas leído de cada uno.
 
 ### 3. Después
 

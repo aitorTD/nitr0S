@@ -572,6 +572,8 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         if (calibra) fondo_lanzar(fondo_calibrar);
         else if (g_aviso_puesto) fondo_lanzar(aviso_pintar);
     }
+    // Qué libros hay y por dónde va cada uno: antes de la radio, y sale en este mismo ciclo.
+    librospi_contar();
     // Si no lo ha pedido nadie, una tecla manda más: se deja y se la atiende. Apagado, solo la
     // de encender: las demás no hacen nada.
     bool (*const tecla)(void) = motivo == SINC_APAGADO ? botones_encendido_pulsado : botones_en_cola;

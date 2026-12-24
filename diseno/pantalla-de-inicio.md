@@ -32,15 +32,16 @@ entre 28 y 84 px:
 - si no cabe todo, se aprietan, y las listas sin nada a la derecha —la compra— van en dos
   columnas;
 - si sobra, se sueltan. Desde 46 px la letra crece, y lo que no cabe en un renglón va en dos;
-- el que no tiene nada se queda en un renglón: una tarjeta enorme para decir «nada» le
-  quitaría el sitio a los otros;
+- **el que no tiene nada que enseñar no sale**, y su sitio es para los otros. Vuelve solo en
+  cuanto lo tenga: sigue elegido en Ajustes;
 - el horario, si está solo, sigue con lo de mañana.
 
-Los recordatorios de dentro de más de siete días no salen aunque sobre sitio, como siempre.
+Los recordatorios son los de hoy: ver [la línea de diseño](linea-de-diseno.md).
 
 Al apagar se puede dejar puesta una hoja con hasta tres de ellos, en *Pantalla de
-apagado*. Sin ninguno sale el logotipo, como siempre. La hoja es **la del momento de
-apagar**: no cambia hasta que se enciende. Por eso lleva el día, y el horario enseña el de
+apagado*. Sin ninguno elegido, o si ninguno de los elegidos tiene nada que enseñar, sale la
+portada del tema. La hoja es **la del momento de
+apagar**, y solo cambia si se sincroniza apagado, por la mañana. Por eso lleva el día, y el horario enseña el de
 mañana cuando hoy ya no queda nada.
 
 Cada uno es un `n0_trozo_t` de `nucleo/trozos.c`: título, cuenta y filas. El renderizador

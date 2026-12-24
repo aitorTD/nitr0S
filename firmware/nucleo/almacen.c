@@ -55,6 +55,10 @@
 #define TIPO_LIBROS 90
 #define CAMPO_LISTA 1
 #define CAMPO_TIENE 2
+// Todos los que hay en la tarjeta, sean de quien sean, y por dónde va cada uno. Una entidad
+// que solo escribe el aparato.
+#define TIPO_ESTANTE 91
+#define CAMPO_ESTANTE 1
 // Los ajustes que se cambian también desde el panel. Ver servidor/internal/ajustes.
 #define TIPO_AJUSTE 30
 #define CAMPO_VALOR 1
@@ -454,6 +458,8 @@ static bool toca_antes(int64_t a, int64_t b, int64_t ahora) {
     return ma == 1 ? a > b : a < b;
 }
 
+static int64_t dia_de_aqui(int64_t s) { return (s + (g_desfase_s ? g_desfase_s(s) : 0)) / 86400; }
+
 int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes) {
     if (pendientes) *pendientes = 0;
     if (!out || max <= 0 || !g_al) return 0;
@@ -467,11 +473,10 @@ int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendie
         if (!t || nt == 0) continue;
         const uint8_t *h = n0_ent_valor(f, e, CAMPO_HECHO, &nh);
         if (h && nh > 0 && h[0] == 1) continue;
-        if (pendientes) (*pendientes)++;
-
         int64_t cuando = 0;
         if (!leer_i64(f, e, CAMPO_CUANDO, &cuando) || cuando < 0) cuando = 0;
-        if (ahora_s > 0 && cuando > ahora_s + N0_PROXIMOS_DIAS * 86400) continue;
+        if (ahora_s > 0 && cuando > 0 && dia_de_aqui(cuando) > dia_de_aqui(ahora_s)) continue;
+        if (pendientes) (*pendientes)++;
 
         // Inserción ordenada en un hueco de `max`. A igualdad se queda delante
         // el que ya estaba: el orden del almacén es estable y el panel no
@@ -787,17 +792,47 @@ int n0_almacen_ajuste(uint64_t cual) {
     return v && n == 1 ? v[0] : -1;
 }
 
+// La crea quien la escribe primero, sea el aparato o la Pi: la segunda creación no hace nada.
+static n0_err_t fijar_sabida(n0_entidad_t id, uint16_t tipo, uint16_t campo, const void *v, uint16_t n) {
+    const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, id);
+    if (!e || !e->creada) {
+        const n0_err_t r = emitir(g_al, N0_OP_CREAR, id, tipo, 0, NULL, 0);
+        if (r != N0_OK) return r;
+    }
+    return emitir(g_al, N0_OP_FIJAR, id, tipo, campo, v, n);
+}
+
 n0_err_t n0_almacen_ajuste_fijar(uint64_t cual, uint8_t valor) {
     if (!g_al) return N0_ERR_ESTADO;
     if (n0_almacen_ajuste(cual) == valor) return N0_OK;
-    const n0_entidad_t id = de_ajuste(cual);
-    const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, id);
-    // La crea quien la escribe primero, sea el aparato o la Pi: la segunda creación no hace nada.
-    if (!e || !e->creada) {
-        const n0_err_t r = emitir(g_al, N0_OP_CREAR, id, TIPO_AJUSTE, 0, NULL, 0);
-        if (r != N0_OK) return r;
+    return fijar_sabida(de_ajuste(cual), TIPO_AJUSTE, CAMPO_VALOR, &valor, 1);
+}
+
+// --- La estantería ---
+
+size_t n0_estante_libro(uint8_t v[N0_ESTANTE_LIBRO], const n0_libro_t *b, const uint8_t hash[4]) {
+    size_t n = 0;
+    v[n++] = (uint8_t)n0_libro_pct(b);
+    memcpy(v + n, hash, 4);
+    n += 4;
+    const char *const t[] = {b->titulo, b->autor};
+    for (int i = 0; i < 2; i++) {
+        const size_t k = strlen(t[i]);
+        v[n++] = (uint8_t)k;
+        memcpy(v + n, t[i], k);
+        n += k;
     }
-    return emitir(g_al, N0_OP_FIJAR, id, TIPO_AJUSTE, CAMPO_VALOR, &valor, 1);
+    return n;
+}
+
+bool n0_almacen_estante(const uint8_t *v, size_t n) {
+    if (!g_al || n == 0 || n > N0_MAX_VALOR) return false;
+    const n0_entidad_t id = {N0_CREADOR_AJUSTES, N0_ESTANTE};
+    const n0_ent_t *e = n0_fusion_entidad(&g_al->fus, id);
+    uint16_t k = 0;
+    const uint8_t *hay = e ? n0_ent_valor(&g_al->fus, e, CAMPO_ESTANTE, &k) : NULL;
+    if (hay ? k == n && memcmp(hay, v, n) == 0 : n == 1) return false;  // sin nada que decir, ni se crea
+    return fijar_sabida(id, TIPO_ESTANTE, CAMPO_ESTANTE, v, (uint16_t)n) == N0_OK;
 }
 
 // --- La tabla de servicios ---------------------------------------------------

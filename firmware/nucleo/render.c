@@ -2071,10 +2071,7 @@ static int16_t panel(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
                                ? rotulo(l, fp, (int16_t)(caja.x + 4), (int16_t)(y + 8), (int16_t)(caja.w - 9), n->a, n->b) + 8
                                : rotulo(l, fp, xt, (int16_t)(y + 10), wt, n->a, n->b) + 6);
     if (filas == 0) {
-        // Dos ausencias distintas: no haber de dónde leer —HUECO MARCADO—
-        // y haber mirado y no quedar nada, que es una buena noticia.
-        n0_texto_pintar_ancho(l, fc, xt, (int16_t)(yi + 23),
-                              n->d ? n->d : TAB_SIN_DATO "  sin datos todavía", wt, N0_TINTA);
+        n0_texto_pintar_ancho(l, fc, xt, (int16_t)(yi + 23), TAB_SIN_DATO "  sin datos todavía", wt, N0_TINTA);
     }
     const int16_t wi = (int16_t)((wt - (cols - 1) * 16) / cols);
     char txt[128];

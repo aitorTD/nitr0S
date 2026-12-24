@@ -157,6 +157,24 @@ static int dichos(void) {
     return n / 8;
 }
 
+// Lo que se le ha dicho al panel de un libro: su porcentaje, o -1 si no está. En `hash`, si es
+// de la Pi.
+static int contado(const char *titulo, bool *de_la_pi) {
+    uint16_t n = 0;
+    const n0_ent_t *e = n0_fusion_entidad(&g_al.fus, (n0_entidad_t){N0_CREADOR_AJUSTES, N0_ESTANTE});
+    const uint8_t *v = e ? n0_ent_valor(&g_al.fus, e, 1, &n) : NULL;
+    for (size_t o = 1; v && o + 6 < n;) {
+        const uint8_t *b = v + o;
+        if (b[5] == strlen(titulo) && !memcmp(b + 6, titulo, b[5])) {
+            *de_la_pi = b[1] || b[2] || b[3] || b[4];
+            return b[0];
+        }
+        o += 6 + (size_t)b[5];
+        o += 1 + (size_t)v[o];
+    }
+    return -1;
+}
+
 static n0_dueno_t dueno_de_todos(uint16_t t) {
     (void)t;
     return N0_DUENO_COMPARTIDO;
@@ -174,6 +192,11 @@ int main(void) {
     escribe(TARJETA_RAIZ "/nitr0s/libros/Raro ~nohexahe.txt", "hola", 4);
 
     COMPRUEBA(librospi_poner_al_dia(NULL) == 0 && g_peticiones == 0, "sin lista hace algo");
+    // Al panel se le dicen todos aunque no se le haya subido nunca ninguno, y una sola vez.
+    bool suyo = true;
+    COMPRUEBA(librospi_contar() && contado("A mano", &suyo) == 0 && !suyo && contado("De fabrica", &suyo) == 0 && contado("Raro ~nohexahe", &suyo) == 0 && !suyo,
+              "no se cuentan los que ya había");
+    COMPRUEBA(!librospi_contar(), "se cuenta lo mismo dos veces");
     op_de_la_pi(N0_OP_CREAR, 0, NULL, 0);
     COMPRUEBA(librospi_poner_al_dia(NULL) == 0, "con la entidad a medias hace algo");
 
@@ -209,8 +232,11 @@ int main(void) {
     g_peticiones = 0;
     COMPRUEBA(librospi_poner_al_dia(NULL) == 0 && g_peticiones == 0 && g_al.n == antes, "vuelve a hacer lo hecho");
 
+    // Por dónde se va leyendo, de los suyos y de los demás.
+    COMPRUEBA(contado("Largo", &suyo) == 0 && suyo && contado("¿Qué?: A/B \"C\" 日本", &suyo) == 0 && suyo, "los de la Pi no se cuentan como suyos");
+    COMPRUEBA(hay("Largo", &b) >= 0 && libroteca_marcar(NULL, b.id, sizeof(texto) / 2) == N0_OK && librospi_contar() && contado("Largo", &suyo) == 50, "va por el %d", contado("Largo", &suyo));
+
     // Una tecla a medias: se deja, y la vez siguiente sigue por donde iba.
-    COMPRUEBA(hay("Largo", &b) >= 0, "largo");
     libroteca_marcar(NULL, b.id, 1234);
     static uint8_t otro[500000];
     memset(otro, 'z', sizeof(otro));
@@ -257,6 +283,7 @@ int main(void) {
     libroteca_n(NULL, &k);
     COMPRUEBA(k == 3 && hay("A mano", &b) >= 0 && hay("De fabrica", &b) >= 0 && hay("Raro ~nohexahe", &b) >= 0, "quedan %d", k);
     COMPRUEBA(system("test -z \"$(ls " TARJETA_RAIZ "/nitr0s/cache)\"") == 0, "queda algo suyo en la caché");
+    COMPRUEBA(contado("Largo", &suyo) == -1 && contado("El niño", &suyo) == -1 && contado("A mano", &suyo) == 0, "se siguen contando los quitados");
 
     printf("%d comprobaciones, %d fallos\n", comprobaciones, fallos);
     return fallos ? 1 : 0;

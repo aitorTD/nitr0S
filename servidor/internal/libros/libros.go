@@ -6,7 +6,8 @@
 // y no una entidad por libro, quitar uno no deja nada detrás.
 //
 // Lo que se quita aquí se borra de la tarjeta, pero solo lo que se mandó desde aquí: los que
-// haya puesto otro no son nuestros.
+// haya puesto otro no son nuestros. Esos solo se enseñan: el aparato dice en otra entidad, la
+// ESTANTERÍA, todos los que tiene, vengan de donde vengan, y por dónde va cada uno.
 package libros
 
 import (
@@ -31,6 +32,9 @@ const (
 	Tipo       uint16 = 90
 	CampoLista uint16 = 1
 	CampoTiene uint16 = 2 // los 8 primeros bytes de cada hash; solo lo escribe el aparato
+
+	TipoEstante  uint16 = 91
+	CampoEstante uint16 = 1
 )
 
 const (
@@ -57,6 +61,16 @@ type Libro struct {
 	Tamano  int
 	EPUB    bool
 	EnSitio bool // el aparato ya lo tiene
+	Contado bool // y ha dicho cuánto se lleva leído
+	Leido   int  // de 0 a 100
+}
+
+// Ajeno es uno que está en la tarjeta y no en la lista: lo ha puesto otro, o SeBorra porque
+// se acaba de quitar de aquí.
+type Ajeno struct {
+	Titulo, Autor string
+	Leido         int
+	SeBorra       bool
 }
 
 type Servicio struct {
@@ -78,9 +92,22 @@ func Nuevo(db *store.DB, esquema merge.Schema, serverID uint64, ahora func() tim
 
 var cerrojo sync.Mutex
 
-func (s *Servicio) Lista() ([]Libro, error) {
-	_, ls, err := s.leer()
-	return ls, err
+// Lista son los que se han subido aquí, y ajenos los demás que hay en la tarjeta.
+func (s *Servicio) Lista() (ls []Libro, ajenos []Ajeno, err error) {
+	_, ls, estante, err := s.leer()
+	for _, e := range estante {
+		mio := false
+		for i := range ls {
+			if e.hash != "" && strings.HasPrefix(ls[i].Hash, e.hash) {
+				ls[i].Contado, ls[i].Leido, mio = true, e.Leido, true
+			}
+		}
+		if !mio {
+			e.SeBorra = e.hash != ""
+			ajenos = append(ajenos, e.Ajeno)
+		}
+	}
+	return ls, ajenos, err
 }
 
 // Anadir guarda un libro y lo pone el primero de la lista. Uno que ya está no se repite.
@@ -91,7 +118,7 @@ func (s *Servicio) Anadir(fichero string, datos []byte) (Libro, error) {
 	}
 	cerrojo.Lock()
 	defer cerrojo.Unlock()
-	id, ls, err := s.leer()
+	id, ls, _, err := s.leer()
 	if err != nil {
 		return l, err
 	}
@@ -114,7 +141,7 @@ func (s *Servicio) Anadir(fichero string, datos []byte) (Libro, error) {
 func (s *Servicio) Quitar(hash string) (Libro, bool, error) {
 	cerrojo.Lock()
 	defer cerrojo.Unlock()
-	id, ls, err := s.leer()
+	id, ls, _, err := s.leer()
 	if err != nil {
 		return Libro{}, false, err
 	}
@@ -130,15 +157,19 @@ func (s *Servicio) Quitar(hash string) (Libro, bool, error) {
 	return Libro{}, false, nil
 }
 
-func (s *Servicio) leer() (id opfmt.EntityID, ls []Libro, err error) {
+func (s *Servicio) leer() (id opfmt.EntityID, ls []Libro, estante []enEstante, err error) {
 	ops, err := s.db.Ops()
 	if err != nil {
-		return id, nil, err
+		return id, nil, nil, err
 	}
 	set := merge.New(s.esquema)
 	set.ApplyAll(ops)
 	for _, e := range set.Entities() {
-		if e.Type != Tipo || e.Deleted() {
+		if e.Type == TipoEstante {
+			v, _ := e.Field(CampoEstante)
+			estante = deEstante(v)
+		}
+		if e.Type != Tipo || e.Deleted() || id.CreatorSeq != 0 {
 			continue
 		}
 		id = e.ID
@@ -150,9 +181,8 @@ func (s *Servicio) leer() (id opfmt.EntityID, ls []Libro, err error) {
 				ls[i].EnSitio = ls[i].EnSitio || strings.HasPrefix(ls[i].Hash, hex.EncodeToString(t[:8]))
 			}
 		}
-		break
 	}
-	return id, ls, nil
+	return id, ls, estante, nil
 }
 
 func (s *Servicio) escribir(id opfmt.EntityID, ls []Libro) error {
@@ -228,6 +258,33 @@ func deBytes(b []byte) (out []Libro) {
 			*t = string(r.Next(int(n)))
 		}
 		out = append(out, l)
+	}
+	return out
+}
+
+type enEstante struct {
+	Ajeno
+	hash string // el principio, o vacío si no se mandó desde aquí
+}
+
+// deEstante lee lo que escribe librospi_contar, en el firmware: la versión, y por cada libro su
+// porcentaje, los cuatro primeros bytes del hash o ceros, y el título y el autor como arriba.
+func deEstante(b []byte) (out []enEstante) {
+	if len(b) == 0 || b[0] != version {
+		return nil
+	}
+	r := bytes.NewBuffer(b[1:])
+	for r.Len() >= 7 {
+		cab := r.Next(5)
+		e := enEstante{Ajeno: Ajeno{Leido: min(int(cab[0]), 100)}}
+		if binary.BigEndian.Uint32(cab[1:]) != 0 {
+			e.hash = hex.EncodeToString(cab[1:])
+		}
+		for _, t := range []*string{&e.Titulo, &e.Autor} {
+			n, _ := r.ReadByte()
+			*t = strings.ToValidUTF8(string(r.Next(int(n))), "")
+		}
+		out = append(out, e)
 	}
 	return out
 }

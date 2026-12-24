@@ -82,18 +82,6 @@ typedef struct {
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 
-// Lo que se guarda es dónde EMPIEZA la página, así que un libro acabado se queda a
-// una página del final. Con menos de esto por delante se da por terminado.
-#define CASI_NADA 700
-
-static int16_t pct_de(const n0_libro_t *b) {
-    if (b->bytes == 0 || b->leido == 0) return 0;
-    if (b->bytes > 4 * CASI_NADA && b->leido + CASI_NADA >= b->bytes) return 100;
-    uint32_t p = (uint32_t)((uint64_t)b->leido * 100 / b->bytes);
-    // Empezado es empezado, aunque sea la segunda página.
-    return (int16_t)(p > 99 ? 99 : p < 1 ? 1 : p);
-}
-
 static n0_err_t releer(n0_ctx_t *c) {
     estado_t *e = est(c);
     e->n = 0;
@@ -468,7 +456,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     for (int i = 0; i < e->n; i++) {
         int k = i - e->pagina * e->fpp;
         const uint8_t *port = (k >= 0 && k < N0_LIBROS_POR_PAGINA && e->portada_hay[k]) ? e->portadas[k] : NULL;
-        n0_libro(v, l, e->libros[i].titulo, e->libros[i].autor, pct_de(&e->libros[i]), port);
+        n0_libro(v, l, e->libros[i].titulo, e->libros[i].autor, n0_libro_pct(&e->libros[i]), port);
     }
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");

@@ -127,7 +127,7 @@ renderizador lo busca; si no existe, la baldosa sale solo con el nombre.
 ## Completados: Compra y Recordatorios se miran por los dos lados
 
 Lo marcado como hecho deja de salir en la lista y sale en **Completados**, que
-se abre manteniendo «Atrás». No es una lista nueva ni un conjunto de datos
+se abre manteniendo «Atrás» (en Recordatorios, después de Próximos). No es una lista nueva ni un conjunto de datos
 nuevo: es el mismo, filtrado por la marca, y por eso la lógica vive en
 `apps/completar.c` y las dos apps la comparten. Entre marcar y desaparecer hay
 cinco segundos para arrepentirse. Lo que se decidió y por qué, incluido por qué

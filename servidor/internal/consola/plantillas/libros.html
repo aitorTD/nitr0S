@@ -1,16 +1,23 @@
 {{template "cabeza" .}}
-<div class="titulo"><div><h1>Libros</h1><p>{{if not .Libros}}Sube los tuyos y léelos en la app Libros del aparato.{{else}}{{cuenta (len .Libros) "libro" "libros"}}{{if .Faltan}}, {{if eq .Faltan (len .Libros)}}por descargar en el aparato{{else}}{{.Faltan}} por descargar{{end}}{{else}} en el aparato{{end}}.{{end}}</p></div></div>
+<div class="titulo"><div><h1>Libros</h1><p>{{if not .Total}}Sube los tuyos y léelos en la app Libros del aparato.{{else}}{{cuenta .Total "libro" "libros"}}{{if .Faltan}}, {{if eq .Faltan .Total}}por descargar en el aparato{{else}}{{.Faltan}} por descargar{{end}}{{else}} en el aparato{{end}}.{{end}}</p></div></div>
 <div class="dos">
 <div class="marco">
-  {{if .Libros}}
+  {{if .Total}}
   <ul class="filas">{{range .Libros}}
     <li><div class="fila fija"><span class="cuerpo">
       <span class="nombre">{{.Titulo}}</span>
-      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{peso .Tamano}} · {{if .EnSitio}}En el aparato{{else}}<b>Se descarga al sincronizar</b>{{end}}</span></span>
+      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{peso .Tamano}} · {{if .EnSitio}}En el aparato{{else}}<b>Se descarga al sincronizar</b>{{end}}</span>
+      {{if .Contado}}<span class="barra-nota"><i style="width:{{.Leido}}%"></i></span>{{end}}</span>
+      {{if .Contado}}<b class="nota-de" title="Leído">{{.Leido}}%</b>{{end}}
       <form method="post" action="/libros/quitar" onsubmit="return confirm('¿Quitar este libro? Al sincronizar se borra también del aparato.')">
         <input type="hidden" name="hash" value="{{.Hash}}">
         <button type="submit" aria-label="Quitar {{.Titulo}}">Quitar</button>
-      </form></div></li>{{end}}
+      </form></div></li>{{end}}{{range .Ajenos}}
+    <li><div class="fila fija"><span class="cuerpo">
+      <span class="nombre">{{.Titulo}}</span>
+      <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{if .SeBorra}}<b>Se borra al sincronizar</b>{{else}}En la SD{{end}}</span>
+      <span class="barra-nota"><i style="width:{{.Leido}}%"></i></span></span>
+      <b class="nota-de" title="Leído">{{.Leido}}%</b></div></li>{{end}}
   </ul>
   {{else}}<p class="vacio">Todavía no hay ninguno.</p>{{end}}
 </div>

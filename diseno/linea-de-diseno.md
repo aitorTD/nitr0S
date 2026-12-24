@@ -54,20 +54,23 @@ vista; cómo se ve lo decide el renderizador.
 
 ## Los recordatorios del inicio
 
-Salen los seis más próximos de los que están **sin hacer** y son para **los próximos
-siete días** (`N0_PROXIMOS_DIAS`), por este orden:
+Salen los que caben de los que están **sin hacer** y son **para hoy**, por este orden:
 
-1. los que están por venir, del más cercano al más lejano;
+1. los que quedan hoy por venir, del más cercano al más lejano;
 2. los vencidos, del más reciente al más viejo, con la hora en negativo;
 3. los que no tienen hora.
 
 Los vencidos no van delante a propósito: tres cosas olvidadas hace un mes
-taparían para siempre la cita de esta tarde. El contador dice cuántos quedan en
-total, también los lejanos, así que nada desaparece sin que se note. Si el reloj no es de fiar no se
-da nada por vencido ni por lejano y van todos por fecha. Es `n0_almacen_proximos()`.
+taparían para siempre la cita de esta tarde. El contador dice cuántos quedan para
+hoy, quepan o no. Si el reloj no es de fiar no se da nada por vencido ni por lejano y
+van todos por fecha. Es `n0_almacen_proximos()`.
 
-Lo de dentro de un mes no sale hasta que le falte una semana. Lo pidió el autor: el
-inicio dice qué toca, no todo lo apuntado. En Recordatorios están todos.
+Lo de mañana no sale hasta mañana. Lo pidió el autor: el inicio dice qué toca, no todo lo
+apuntado. Sin ninguno para hoy, el widget no sale.
+
+La app Recordatorios se abre igual, por **Hoy**: lo que se pasó de hora, lo de hoy y lo que no
+tiene fecha. Mantener Atrás pasa a **Próximos** y luego a **Completados**, y la barra dice
+siempre cuál viene. Al ponerle a uno otra fecha se va detrás de él, a la lista donde cae.
 
 ## Temas
 

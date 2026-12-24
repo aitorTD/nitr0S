@@ -52,13 +52,11 @@ static void recordatorios(n0_trozo_t *t, int64_t ahora_s, int max) {
     }
     t->total = pendientes;
     t->casillas = true;
-    t->vacio = pendientes > 0 ? "Nada esta semana" : "Nada pendiente";
 }
 
 static void compra(n0_trozo_t *t, int max) {
     t->casillas = true;
     t->n = n0_almacen_compra(t->f, max, &t->total);
-    t->vacio = "Nada por comprar";
 }
 
 // Lo que queda de hoy. Cuando ya no queda nada, lo de mañana: quien mira el horario de noche,
@@ -66,12 +64,10 @@ static void compra(n0_trozo_t *t, int max) {
 static void horario(n0_trozo_t *t, int32_t hoy, int minuto, int max, bool solo) {
     static n0_horario_dia_t d;
     int32_t hasta = 0;
-    t->vacio = "Sin horario";
     for (int m = 0; m < 2; m++) {
         memset(&d, 0, sizeof(d));
         const bool detras = m && t->total;
         if (!n0_almacen_horario(hoy + m, &d, &hasta)) return;
-        t->vacio = "Nada hoy ni mañana";
         for (int k = 0; k < d.n; k++) {
             const n0_bloque_t *b = &d.b[k];
             if (!m && b->fin <= minuto) continue;
@@ -97,7 +93,6 @@ static void horario(n0_trozo_t *t, int32_t hoy, int minuto, int max, bool solo) 
 // Los que vienen, cada uno una vez aunque dure varios días.
 static void calendario(n0_trozo_t *t, int32_t hoy, int minuto, int max) {
     static n0_calendario_t c;
-    t->vacio = "Sin eventos";
     int32_t dia = hoy;
     for (int vueltas = 0; vueltas <= max && t->n < max; vueltas++) {
         if (!n0_almacen_calendario(n0_mes_dia(n0_mes_de(dia, NULL), 1), dia, &c)) return;
@@ -128,7 +123,6 @@ static void calendario(n0_trozo_t *t, int32_t hoy, int minuto, int max) {
 
 static void clima(n0_trozo_t *t, int32_t hoy, int max) {
     static n0_prevision_t p;
-    t->vacio = "Sin previsión";
     if (!n0_almacen_prevision(&p)) return;
     for (int k = 0; k < p.n_dias && t->n < max; k++) {
         const int32_t dia = p.primer + k;
@@ -158,10 +152,7 @@ void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfas
     const int32_t hoy = (int32_t)(local / 86400);
     const int minuto = (int)(local % 86400 / 60);
     // Lo que va por días, sin saber qué día es, no se puede decir.
-    if (ahora_s <= 0 && (que == N0_TROZO_HORARIO || que == N0_TROZO_CALENDARIO || que == N0_TROZO_CLIMA)) {
-        t->vacio = "Falta poner el reloj en hora";
-        return;
-    }
+    if (ahora_s <= 0 && (que == N0_TROZO_HORARIO || que == N0_TROZO_CALENDARIO || que == N0_TROZO_CLIMA)) return;
     switch (que) {
         case N0_TROZO_RECORDATORIOS: recordatorios(t, ahora_s, max); break;
         case N0_TROZO_HORARIO: horario(t, hoy, minuto, max, solo); break;

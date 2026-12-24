@@ -30,13 +30,13 @@ typedef struct {
 typedef struct {
     const char *titulo;
     char cuenta[32];    // «PENDIENTES: 4», o vacío
-    const char *vacio;  // qué decir si no hay filas
     bool casillas;      // lo suyo se marca
     int n, total;       // las filas puestas y las que habría
     n0_trozo_fila_t *f;
 } n0_trozo_t;
 
 // Llena `t` con hasta `max` filas, que se dejan en `f`. Sin hora de fiar, `ahora_s` a 0.
+// Si se queda en ninguna, ese trozo no se enseña: es cosa de quien lo pide.
 // `solo`: tiene la pantalla para él, y el horario sigue con lo de mañana.
 void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfase_s, n0_trozo_fila_t *f, int max,
               bool solo);

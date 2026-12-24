@@ -2060,7 +2060,7 @@ static void test_tareas_no_ensena_la_compra(void) {
     n0_almacen_formato_instante(formato_que_no_sabe);
     n0_abrir(&l, "tareas", true);
     // El recordatorio se marcó hecho más arriba, así que vive en Completados.
-    // Se llega manteniendo atrás, que es lo que hace el aparato.
+    // Se llega manteniendo atrás, y sin saber qué día es no hay Próximos por medio.
     { n0_evento_t ir = {N0_EV_ACCION, N0_ACT_ATRAS_LARGO, 1, 0}; n0_evento(&l, &ir); }
     pintar_la_de_arriba(&l);
     v = n0_ultima_vista();
@@ -6230,6 +6230,8 @@ static int64_t rec_cuando(const n0_almacen_t *al, n0_entidad_t id) {
     return t;
 }
 
+static n0_err_t mg_avisar_en(n0_ctx_t *c, uint32_t ms);
+static void mg_plazo(n0_lanzador_t *l);
 static bool rec_repite(const n0_almacen_t *al, n0_entidad_t id, int modo, int dia) {
     uint16_t n = 0;
     const uint8_t *v = n0_ent_valor(&al->fus, n0_fusion_entidad(&al->fus, id), 5, &n);
@@ -6321,15 +6323,53 @@ static void test_recordatorios_con_fecha(void) {
     n0_registrar_apps(&l);
     n0_abrir(&l, "tareas", true);
     pintar_la_de_arriba(&l);
-    static const char *const ORDEN[] = {"Vencido", "Próximo", "A la vez", "Lejano", "Sin fecha"};
+    static const char *const ORDEN[] = {"Vencido", "Próximo", "A la vez", "Sin fecha"};
     const n0_vista_t *v = n0_ultima_vista();
     int k = 0;
     for (int i = 0; i < v->n; i++)
         if (v->nodos[i].tipo == N0_NODO_FILA) {
-            COMPRUEBA(k < 5 && !strcmp(v->nodos[i].a, ORDEN[k]), "en el puesto %d sale «%s»", k, v->nodos[i].a);
+            COMPRUEBA(k < 4 && !strcmp(v->nodos[i].a, ORDEN[k]), "en el puesto %d sale «%s»", k, v->nodos[i].a);
             k++;
         }
-    COMPRUEBA(k == 5, "salen %d", k);
+    COMPRUEBA(k == 4 && !strcmp(nodo_de(N0_NODO_LISTA, 0)->b, "PENDIENTES: 4"), "para hoy salen %d", k);
+
+    // Mantener Atrás: los próximos, los hechos y otra vez hoy.
+    COMPRUEBA(accion_con_etiqueta(v, "Próximos") != NULL, "la barra no dice cómo ver los próximos");
+    wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);
+    pintar_la_de_arriba(&l);
+    v = n0_ultima_vista();
+    COMPRUEBA(fila_con_texto(v, "Lejano") && !fila_con_texto(v, "Vencido") && !fila_con_texto(v, "Sin fecha") && accion_con_etiqueta(v, "Hechos"), "los próximos salen mal");
+    wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!fila_con_texto(n0_ultima_vista(), "Lejano") && accion_con_etiqueta(n0_ultima_vista(), "Hoy"), "los hechos salen mal");
+    wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);
+
+    // Uno de hoy que se repite, al marcarlo es ya de mañana: se queda aquí su margen, y luego
+    // pasa a Próximos.
+    n0_servicios_t con_plazo = N0_SERVICIOS_ALMACEN;
+    con_plazo.avisar_en = mg_avisar_en;
+    n0_cerrar(&l);
+    n0_lanzador_init(&l, &con_plazo, NULL);
+    n0_registrar_apps(&l);
+    const n0_entidad_t diario = rec_nuevo(&al, "Pastilla", dia + 17 * 3600);
+    n0_almacen_fijar(&al, diario, 12, 5, "", 1);
+    n0_abrir(&l, "tareas", true);
+    wf_accion(&l, N0_ACT_DERECHA, 1);
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    pintar_la_de_arriba(&l);
+    const n0_nodo_t *past = fila_con_texto(n0_ultima_vista(), "Pastilla");
+    COMPRUEBA(past && past->marca == N0_MARCA_HECHO && !strcmp(nodo_de(N0_NODO_LISTA, 0)->b, "PENDIENTES: 4"), "en su margen no se queda donde se marcó");
+    mg_plazo(&l);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(!fila_con_texto(n0_ultima_vista(), "Pastilla"), "pasado el margen, lo de mañana sigue en hoy");
+    wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Pastilla") && nodo_de(N0_NODO_LISTA, 0)->hijo >= 0, "lo de mañana no está en Próximos");
+    n0_almacen_borrar(&al, diario, 12);
+    n0_cerrar(&l);
+    n0_lanzador_init(&l, &N0_SERVICIOS_ALMACEN, NULL);
+    n0_registrar_apps(&l);
+    n0_abrir(&l, "tareas", true);
 
     // Al que no tiene: día, y detrás la hora, que es la que se propone.
     wf_accion(&l, N0_ACT_IZQUIERDA, 1);
@@ -6366,7 +6406,8 @@ static void test_recordatorios_con_fecha(void) {
     COMPRUEBA(rec_cuando(&al, sin) == dia + 7 * 86400 + 10 * 3600 + 1800 - 3600 && rec_repite(&al, sin, 3, 3), "se guarda %lld", (long long)rec_cuando(&al, sin));
     pintar_la_de_arriba(&l);
     const n0_nodo_t *lista = nodo_de(N0_NODO_LISTA, 0);
-    COMPRUEBA(lista && lista->sel == 3, "el cursor no sigue al que se ha movido: %d", lista ? lista->sel : -1);
+    COMPRUEBA(lista && lista->sel == 0 && fila_con_texto(n0_ultima_vista(), "Lejano") && !fila_con_texto(n0_ultima_vista(), "Vencido"),
+              "puesto para otro día, no se va detrás a Próximos");
 
     // Abrir la ficha y salir no escribe nada; quitarle la fecha le quita también la repetición.
     const size_t quieto = al.n;
@@ -6382,6 +6423,8 @@ static void test_recordatorios_con_fecha(void) {
     wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
     wf_accion(&l, N0_ACT_ATRAS, 1);
     COMPRUEBA(rec_cuando(&al, sin) == 0 && rec_repite(&al, sin, 0, 0), "la fecha no se quita");
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Vencido") && nodo_de(N0_NODO_LISTA, 0)->sel == 3, "sin fecha no vuelve a los de hoy");
 
     // La hora primero: sin día, el de hoy, y la próxima en punto.
     wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
@@ -6674,6 +6717,11 @@ static const n0_nodo_t *panel_de(const n0_vista_t *v) {
     return NULL;
 }
 
+static int32_t una_hora_mas(int64_t s) {
+    (void)s;
+    return 3600;
+}
+
 static void test_los_tres_recordatorios_mas_proximos(void) {
     static uint8_t log[16384], valores[16384];
     static n0_almacen_t al;
@@ -6715,13 +6763,17 @@ static void test_los_tres_recordatorios_mas_proximos(void) {
     COMPRUEBA(n == 3 && strcmp(p[0].texto, "vencido viejo") == 0 && !p[0].vencido,
               "sin reloj el primero es \"%s\"", p[0].texto);
 
-    // LOS QUE QUEDAN LEJOS no salen hasta que faltan siete días, pero se cuentan.
-    n0_entidad_t lejos = recordar(&al, "dentro de mucho", 1001 + N0_PROXIMOS_DIAS * 86400);
+    // LOS DE MAÑANA no salen ni se cuentan hasta que es mañana, y el día es el de aquí.
+    n0_entidad_t lejos = recordar(&al, "mañana", 86400);
     n = n0_almacen_proximos(1000, p, 3, &pend);
-    COMPRUEBA(n == 3 && pend == 6 && strcmp(p[2].texto, "vencido reciente") == 0, "sale uno de dentro de mucho");
+    COMPRUEBA(n == 3 && pend == 5 && strcmp(p[2].texto, "vencido reciente") == 0, "sale uno de mañana");
     n0_proximo_t muchos[8];
-    COMPRUEBA(n0_almacen_proximos(1000, muchos, 8, NULL) == 5, "sobra sitio, y sale el de dentro de mucho");
-    COMPRUEBA(n0_almacen_proximos(1001, muchos, 8, NULL) == 6, "faltan siete días justos y no sale");
+    COMPRUEBA(n0_almacen_proximos(86399, muchos, 8, NULL) == 5, "sobra sitio, y sale el de mañana");
+    COMPRUEBA(n0_almacen_proximos(86400, muchos, 8, NULL) == 6, "es su día y no sale");
+    n0_almacen_reloj(NULL, una_hora_mas);
+    COMPRUEBA(n0_almacen_proximos(82799, muchos, 8, NULL) == 5 && n0_almacen_proximos(82800, muchos, 8, NULL) == 6,
+              "el día cambia a medianoche universal, y no a la de aquí");
+    n0_almacen_reloj(NULL, NULL);
     COMPRUEBA(n0_almacen_proximos(0, muchos, 8, NULL) == 6, "sin hora de fiar tenían que salir todos");
     n0_almacen_borrar(&al, lejos, 12);
 
@@ -6856,6 +6908,13 @@ static void test_los_paneles_llenan_el_sitio(void) {
 }
 
 // --- Los trozos: los widgets del inicio y la pantalla de apagado ---
+static int paneles_de(const n0_vista_t *v) {
+    int n = 0;
+    for (int i = 0; i < v->n; i++)
+        if (v->nodos[i].tipo == N0_NODO_PANEL) n += v->nodos[i].hijo >= 0 ? 1 : 100;  // uno vacío no vale
+    return n;
+}
+
 static void test_los_trozos(void) {
     uint8_t q[N0_TROZOS_APAGADO];
     COMPRUEBA(n0_trozos_leer(0, q) == 0 && n0_trozos_leer(0xF7, q) == 0, "salen trozos que no existen");
@@ -6874,7 +6933,7 @@ static void test_los_trozos(void) {
     const int64_t hoy = (int64_t)HORARIO_MIE * 86400;
     for (int i = 0; i < N0_TROZO__N; i++) {
         n0_trozo(&t, (n0_trozo_que_t)i, i & 1 ? hoy : 0, 0, f, 6, false);
-        COMPRUEBA(t.n == 0 && t.total == 0 && (i == 0 || t.vacio), "el trozo %d vacío no dice nada", i);
+        COMPRUEBA(t.n == 0 && t.total == 0, "el trozo %d, sin nada, enseña algo", i);
     }
 
     n0_entidad_t e = n0_almacen_crear(&al, 70);
@@ -6947,10 +7006,16 @@ static void test_los_trozos(void) {
             uint8_t cuales[N0_TROZOS_APAGADO];
             if (tema && c % 7 != (uint32_t)tema) continue;
             g_ver_p[N0_GUSTO_APAGADO] = (int)c;
+            // No hay ni recordatorios ni previsión: esos dos no salen, y a solas va la portada.
+            int esperados = 0;
+            for (int k = n0_trozos_leer(c, cuales); k-- > 0;) esperados += cuales[k] != N0_TROZO_RECORDATORIOS && cuales[k] != N0_TROZO_CLIMA;
             const bool pinta = n0_pintar_apagado(&l, &lz, n0_tema(tema), "1.0", f);
-            COMPRUEBA(pinta == (n0_trozos_leer(c, cuales) > 0), "la de apagado %x no sale en %s", (unsigned)c, n0_tema(tema)->nombre);
+            COMPRUEBA(pinta == (esperados > 0), "la de apagado %x sale mal en %s", (unsigned)c, n0_tema(tema)->nombre);
+            COMPRUEBA(!pinta || paneles_de(n0_ultima_vista()) == esperados, "al apagar, con %x salen %d widgets", (unsigned)c, paneles_de(n0_ultima_vista()));
+            if (c >= 0x60) continue;
             g_ver_p[N0_GUSTO_INICIO] = (int)c;
-            if (c < 0x60) n0_pintar(&l, &lz, n0_tema(tema));
+            n0_pintar(&l, &lz, n0_tema(tema));
+            COMPRUEBA(paneles_de(n0_ultima_vista()) == esperados, "en el inicio, con %x salen %d widgets", (unsigned)c, paneles_de(n0_ultima_vista()));
         }
     g_ver_p[N0_GUSTO_INICIO] = N0_TROZOS_DE_FABRICA;
     g_ver_p[N0_GUSTO_APAGADO] = 0;

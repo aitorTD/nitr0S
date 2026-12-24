@@ -131,6 +131,19 @@ bool n0_almacen_libro_pi(int i, n0_libro_pi_t *out);
 // Los `n` que hay en la tarjeta, ocho bytes cada uno. Verdadero si es algo nuevo que decir.
 bool n0_almacen_libros_pi_tengo(const uint8_t *cortos, int n);
 
+// --- La estantería, para el panel ------------------------------------------------
+//
+// TODOS los libros de la tarjeta, los haya puesto quien los haya puesto, y por dónde va cada
+// uno. Lo dice el aparato y nadie más: es una entidad suya, y su identificador se sabe de
+// antemano para que no haya dos.
+#define N0_ESTANTE 1000u  // de N0_CREADOR_AJUSTES, lejos de los números de los ajustes
+#define N0_ESTANTE_LIBRO (1 + 4 + 1 + N0_LIBRO_TITULO + 1 + N0_LIBRO_AUTOR)  // lo más que ocupa uno
+// Pone uno en `v` y devuelve lo que ocupa: el porcentaje, los cuatro primeros bytes de su hash
+// si es de la Pi o ceros si no, y el título y el autor con su largo delante.
+size_t n0_estante_libro(uint8_t v[N0_ESTANTE_LIBRO], const n0_libro_t *b, const uint8_t hash[4]);
+// La lista entera: un 1 y los libros seguidos. Verdadero si es algo nuevo que decir.
+bool n0_almacen_estante(const uint8_t *v, size_t n);
+
 // --- Los ajustes que se comparten con el panel ---------------------------------
 //
 // El tema y qué apps están puestas se cambian en el aparato o en la consola. Cada uno es una
@@ -161,7 +174,7 @@ typedef struct {
 } n0_proximo_t;
 
 // Llena `out` con los `max` recordatorios SIN HACER que tocan antes y devuelve
-// cuántos puso. En `pendientes`, si no es nulo, deja cuántos hay en total.
+// cuántos puso. En `pendientes`, si no es nulo, deja cuántos hay para hoy.
 //
 // EL ORDEN: primero los que están por venir, del más cercano al más lejano;
 // luego los vencidos, del más reciente al más viejo; y al final los que no
@@ -169,9 +182,8 @@ typedef struct {
 // hace un mes taparían para siempre la cita de esta tarde. Con `ahora_s` a 0
 // —reloj dudoso— no se sabe qué ha vencido, y van todos por fecha.
 //
-// LOS QUE QUEDAN LEJOS NO SALEN hasta que faltan N0_PROXIMOS_DIAS, aunque sobre sitio:
-// siguen contando en `pendientes` y están en la app. Sin hora de fiar salen todos.
-#define N0_PROXIMOS_DIAS 7
+// LOS DE MAÑANA EN ADELANTE NO SALEN, aunque sobre sitio, ni cuentan en `pendientes`: están
+// en la app, en Próximos. Sin hora de fiar no se sabe qué día es, y salen todos.
 int n0_almacen_proximos(int64_t ahora_s, n0_proximo_t *out, int max, int *pendientes);
 
 // Lo que queda por comprar, en el orden de la app: cuántas filas puso, y en `total` cuánto

@@ -111,6 +111,8 @@ typedef struct {
     uint32_t leido;
     bool portada;  // tiene portada, o puede tenerla y aún no se ha mirado
 } n0_libro_t;
+// Cuánto se lleva leído, de 0 a 100: lo dicen igual la app y el panel.
+int16_t n0_libro_pct(const n0_libro_t *b);
 
 // UNA RED WIFI QUE EL APARATO HA OÍDO.
 //
