@@ -33,8 +33,9 @@ bool sueno_fue_fallo(void);
 // Ejecuta la decisión del árbitro. En sueño profundo NO VUELVE: el aparato
 // reinicia al despertar, y lo que había en RAM se perdió a propósito.
 //
-// `despertar_s`: dentro de cuánto hay que despertar solo, o -1 si no hay para qué. También
-// despierta si se enchufa el cargador.
+// `despertar_s`: dentro de cuánto hay que despertar solo, o -1 si no hay para qué. Tal cual: el
+// margen por lo que se va el oscilador es de quien llama. También despierta si se enchufa el
+// cargador.
 void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d, int64_t despertar_s);
 
 // Una cabezada: sueño LIGERO de como mucho `ms`. Vuelve con la RAM intacta en
@@ -64,9 +65,10 @@ void sueno_cabezadas(uint32_t *n, uint32_t *por_boton, uint32_t *fallos);
 // La diferencia con dormir, que es la que se nota: de dormir se vuelve con
 // CUALQUIER tecla, y de apagado solo manteniendo el botón de encendido.
 //
-// UNA EXCEPCIÓN, desde el 24-12-2026: por la mañana se despierta solo para sincronizar, con
-// `despertar_s` segundos por delante o -1 si no hay para qué. No es encenderse: el cristal
-// sigue diciendo que está apagado, no atiende a las teclas, y al acabar se vuelve a apagar.
+// DOS EXCEPCIONES, con `despertar_s` segundos por delante o -1 si no hay para qué. Por la mañana
+// se despierta solo para sincronizar, que no es encenderse: el cristal sigue diciendo que está
+// apagado, no atiende a las teclas, y al acabar se vuelve a apagar. Y suena la alarma de un
+// recordatorio, que sí se ve, y al quitarla se apaga otra vez.
 //
 // NO VUELVE.
 void sueno_apagar(int64_t despertar_s);
@@ -100,6 +102,10 @@ uint64_t sueno_patas_caidas(void);
 // Con la máscara se puede entregar esa pulsación igual, que es lo que la
 // persona pulsó y lo que espera que pase.
 uint64_t sueno_patas_que_despertaron(void);
+
+// Se despertó solo y aún no era la hora: a dormir otra vez, con todo lo demás como estaba y sin
+// haber encendido nada. NO VUELVE.
+void sueno_seguir_dormido(int64_t despertar_s);
 
 // Volver al apagado sin pintar nada, porque el despertar no estaba pedido de
 // verdad. La pantalla de apagado ya está puesta desde antes: la tinta no se

@@ -45,6 +45,7 @@
 #include "../../../apps/registro.h"
 #include "../../../nucleo/palabras.h"
 #include "../../../nucleo/agenda.h"
+#include "../../../nucleo/alarma.h"
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
 #include "../../../nucleo/portada.h"
@@ -1373,6 +1374,28 @@ static void reservar_lienzo(void) {
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 }
 
+// --- La alarma de un recordatorio ----------------------------------------------
+//
+// MIENTRAS SUENA, EL CARTEL SE PINTA EN VEZ DE LA APP, y la app no se entera: sigue abierta
+// debajo, con lo que se estuviera escribiendo. Qué ha sonado y qué se ha visto está en memoria
+// RTC, porque el cartel aguanta en el cristal con el aparato dormido.
+static RTC_DATA_ATTR n0_alarma_estado_t g_alarma;
+// Para qué alarma se ha puesto el despertador, o 0 si es para otra cosa.
+static RTC_DATA_ATTR int64_t g_suena_s;
+
+static n0_alarma_t g_suenan[N0_ALARMAS];
+static int las_que_suenan(int *total) {
+    *total = 0;
+    return g_alarma.hasta_s ? n0_almacen_alarmas(g_alarma.vista_s, g_alarma.hasta_s, g_suenan, N0_ALARMAS, total) : 0;
+}
+
+static bool alarma_dibujar(n0_lienzo_t *l) {
+    int total;
+    const int n = las_que_suenan(&total);
+    if (n > 0) n0_alarma_cartel(l, n0_tema(g_tema), g_suenan, n, total);
+    return n > 0;
+}
+
 static void pintar(pinta_t modo) {
     fondo_esperar();  // por si acaso: ver la regla allí
     g_pintados++;
@@ -1391,7 +1414,7 @@ static void pintar(pinta_t modo) {
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     int64_t t_dibujo = esp_timer_get_time();
-    n0_pintar(&S.lanz, &lz, n0_tema(g_tema));
+    if (!alarma_dibujar(&lz)) n0_pintar(&S.lanz, &lz, n0_tema(g_tema));
     ESP_LOGI(ETQ, "dibujar: %d ms", (int)((esp_timer_get_time() - t_dibujo) / 1000));
     // Qué app, qué paso y cuánto tardó: con el código solo no se sabe dónde mirar.
     if (S.lanz.error_pendiente && S.lanz.ultima_app) {
@@ -1450,6 +1473,10 @@ static void pintar(pinta_t modo) {
         // De blanco a negro con un rápido se queda debajo el tema de antes.
         if (g_tema_nuevo) modo = PINTA_LIMPIEZA;
         g_tema_nuevo = false;
+        // Ni debajo de una app el cartel de la alarma, que es casi todo tinta.
+        static bool habia_cartel;
+        if (habia_cartel && !g_alarma.hasta_s) modo = PINTA_LIMPIEZA;
+        habia_cartel = g_alarma.hasta_s != 0;
         if (g_calibrada) rapidos = 0;
         g_calibrada = false;
         // Con el cristal en blanco, un rápido compararía contra algo que ya no está.
@@ -1569,15 +1596,16 @@ static void pomodoro_cargar(void) {
 
 // Seis carteles, cada uno lo contrario del anterior, las veces que digan los ajustes.
 // Una tecla la corta: la pulsación se queda en la cola y hace lo que tenga que hacer.
-static void pomodoro_animar(const char *titulo) {
+// Con `hora` es la de un recordatorio.
+static void animar(const char *titulo, const char *hora, int cuadros) {
     if (!panel_listo() || !g_lienzo) return;
     if (!g_pintado_alguna_vez) return;  // un rápido necesita algo debajo
-    const int cuadros = n0_pomo_repeticiones(n0_pomo()) * N0_POMO_CUADROS;
     for (int k = 0; k < cuadros; k++) {
         if (botones_en_cola() || botones_alguno_pulsado()) break;
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        n0_pomo_destello(&lz, n0_tema(g_tema), k, titulo);
+        if (hora) n0_alarma_destello(&lz, n0_tema(g_tema), k, hora);
+        else n0_pomo_destello(&lz, n0_tema(g_tema), k, titulo);
         if (panel_pintar_rapido(g_lienzo) != PANEL_OK) break;
         rapidos++;
     }
@@ -1602,7 +1630,8 @@ static void pomodoro_vuelta(void) {
         minutos = f.minutos;
         ESP_LOGI(ETQ, "pomodoro: se acabó el tiempo");
         if (!n0_apps_pomodoro_delante(&S.lanz)) ESP_LOGW(ETQ, "no se pudo abrir el pomodoro");
-        pomodoro_animar(f.fase == N0_POMO_CONCENTRACION ? "Fin del enfoque" : "Fin del descanso");
+        animar(f.fase == N0_POMO_CONCENTRACION ? "Fin del enfoque" : "Fin del descanso", NULL,
+               n0_pomo_repeticiones(p) * N0_POMO_CUADROS);
         // Con una tecla esperando no se barre: lo pinta ella, y son dos segundos menos.
         if (!botones_en_cola()) pintar(PINTA_LIMPIEZA);
         return;
@@ -1611,6 +1640,67 @@ static void pomodoro_vuelta(void) {
     bool primero = minutos < 0;  // acaba de empezar: lo ha pintado la propia tecla
     minutos = f.minutos;
     if (!primero && n0_apps_pomodoro_activo(&S.lanz)) pintar(PINTA_RELOJ);
+}
+
+// Espera a que suelten y tira lo pulsado.
+static void tragar_teclas(void) {
+    for (int i = 0; i < 150 && botones_alguno_pulsado(); i++) vTaskDelay(pdMS_TO_TICKS(10));
+    n0_evento_t ev;
+    while (botones_siguiente(&ev)) {}
+}
+
+// Pone el cartel, con su animación. Lo que se pulse mientras tanto no era para él: se corta la
+// animación y se tira, que nadie quite una alarma sin haberla leído.
+static void alarma_sonar(void) {
+    int total;
+    const int n = las_que_suenan(&total);
+    if (n == 0) return;
+    ESP_LOGI(ETQ, "alarma: %d recordatorios, toque %u", total, (unsigned)g_alarma.toques);
+    if (!g_pintado_alguna_vez) pintar(PINTA_COMPLETA);  // un rápido necesita algo debajo
+    animar(NULL, g_suenan[n - 1].hora, N0_POMO_CUADROS);
+    pintar(PINTA_LIMPIEZA);
+    tragar_teclas();
+}
+
+static void apagar_de_verdad(void);
+static void alarma_vuelta(void) {
+    static int64_t mirado;
+    const int64_t ahora = reloj_ahora_s();
+    if (ahora == mirado) return;
+    mirado = ahora;
+    switch (n0_alarma_mirar(&g_alarma, ahora)) {
+        case N0_ALARMA_SUENA: alarma_sonar(); break;
+        case N0_ALARMA_SE_FUE:
+            if (g_alarma.apagar) apagar_de_verdad();
+            pintar(PINTA_LIMPIEZA);
+            break;
+        default: break;
+    }
+}
+
+// Con el cartel puesto, cualquier tecla lo quita, y la pulsación se gasta en eso. La de encendido
+// también, que no deja evento. Dice si había cartel; si sonó apagado, no vuelve.
+static bool alarma_tecla(void) {
+    if (!g_alarma.hasta_s) return false;
+    tragar_teclas();
+    n0_alarma_quitar(&g_alarma);
+    if (g_alarma.apagar) apagar_de_verdad();
+    return true;
+}
+
+// Dentro de cuánto despertarse solo: la alarma, o la red si toca antes. `red_s` es -1 si no toca.
+//
+// EL OSCILADOR DEL SUEÑO SE VA, hasta un par de puntos por cien. Con la red se llega tarde a
+// propósito, que llegar antes es despertar para nada. Con la alarma se llega antes, y lo que falte
+// lo dice el reloj bueno al despertar: ver app_main.
+static int64_t despertar_en(int64_t red_s) {
+    const int64_t ahora = reloj_ahora_s(), a = n0_alarma_faltan_s(&g_alarma, ahora);
+    const int64_t pronto = a - a / 32 - 5;
+    g_suena_s = 0;
+    if (red_s >= 0) red_s += 60;
+    if (a < 0 || (red_s >= 0 && red_s < pronto)) return red_s;
+    g_suena_s = ahora + a;
+    return pronto > 0 ? pronto : 0;
 }
 
 // Milisegundos hasta que haya que volver a mirar, o `tope` si no hay nada contando. Con
@@ -1747,6 +1837,8 @@ static bool pintar_portada(const char *rotulo, const char *antes, bool a_la_vez)
 static void recoger(void) {
     actualiza_sana();
     repasos_vaciar();
+    n0_alarma_quitar(&g_alarma);
+    g_alarma.apagar = false;
     // Apagar SÍ olvida dónde estabas. Encender es empezar, y quien enciende
     // espera la primera aplicación, no la que dejó ayer a medias.
     g_sel_firma = 0;
@@ -1807,7 +1899,7 @@ static void dejar_apagado(void) {
     // junto, y el aparato no va a volver a mirarla.
     red_apagar();
     panel_dormir();
-    sueno_apagar(faltan_apagado_s());  // no vuelve
+    sueno_apagar(despertar_en(faltan_apagado_s()));  // no vuelve
 }
 
 // LA DE LA MAÑANA, APAGADO. Se despierta sola, se pone al día y se vuelve a apagar, y desde
@@ -1905,6 +1997,8 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
         // Su pantalla no enseña la hora: se despierta en SUS minutos y no en los del reloj.
         if (pomo && n0_apps_pomodoro_activo(&S.lanz)) al_minuto = queda_ms;
         al_minuto = pomodoro_espera_ms(al_minuto);
+        const int64_t suena = n0_alarma_faltan_s(&g_alarma, s);
+        if (suena >= 0 && suena * 1000 + 500 < al_minuto) al_minuto = suena * 1000 + 500;
         sueno_cabezada_t c =
             sueno_cabezada((uint32_t)(al_minuto < queda_ms ? al_minuto : queda_ms));
         if (c == SUENO_CABEZADA_NO) {
@@ -1918,10 +2012,12 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
             // El minuto se da por pintado: lo pintará la propia pulsación. Si no,
             // el tic del reloj se colaría delante y serían dos refrescos.
             if (m >= 0) *min_pintado = m;
+            if (alarma_tecla()) pintar(PINTA_LIMPIEZA);
             seguir = true;
             break;
         }
         pomodoro_vuelta();
+        alarma_vuelta();
         if (m >= 0 && m != *min_pintado && !g_escribiendo) {
             *min_pintado = m;
             if (!n0_apps_pomodoro_activo(&S.lanz)) pintar(PINTA_RELOJ);
@@ -2105,6 +2201,20 @@ void app_main(void) {
 
     reloj_init();
 
+    // 1c. ¿ME HE DESPERTADO PARA UNA ALARMA? Se despierta antes de hora (ver despertar_en): si
+    //     falta más de un minuto, lo que quede se duerme, y no se ha encendido nada.
+    bool por_alarma = false;
+    if (causa == N0_DESPERTAR_TEMPORIZADOR && g_suena_s > 0 && reloj_ahora_s() > 0) {
+        const int64_t falta = g_suena_s - reloj_ahora_s();
+        if (falta > 60) {
+            ESP_LOGI(ETQ, "la alarma es dentro de %lld s: sigo durmiendo", (long long)falta);
+            const int64_t s = falta - falta / 32 - 5;
+            if (de_manana) sueno_apagar(s);  // ninguna de las dos vuelve
+            sueno_seguir_dormido(s);
+        }
+        por_alarma = true;
+    }
+
     // 2. Identidad. Sin ella el aparato no puede firmar nada, así que se pide
     //    por la consola y se reinicia; no se sigue a medias.
     uint8_t secreto[AJUSTES_MAX_SECRETO];
@@ -2260,7 +2370,7 @@ void app_main(void) {
     }
     if (!n0_arbitro_despertar(&S.arb, causa)) {
         ESP_LOGW(ETQ, "causa racionada: a dormir otra vez");
-        sueno_ejecutar(&S.arb, N0_DORMIR_PROFUNDO, faltan_s());
+        sueno_ejecutar(&S.arb, N0_DORMIR_PROFUNDO, despertar_en(faltan_s()));
         return;
     }
 
@@ -2386,12 +2496,12 @@ void app_main(void) {
     ESP_LOGI(ETQ, "%d de %d apps cargadas", cargadas, n0_apps_n());
     n0_compartidos_al_dia(&S.lanz);
 
-    if (de_manana) {
+    if (de_manana && !por_alarma) {
         // El oscilador del sueño se adelanta en una noche entera: lo que falte, dormido.
         const n0_agenda_ahora_t h = para_la_agenda();
         if (n0_agenda_pronto_s(&h) > 0) {
             ESP_LOGI(ETQ, "aún no es la hora: sigo apagado");
-            sueno_apagar(faltan_apagado_s());  // no vuelve
+            sueno_apagar(despertar_en(faltan_apagado_s()));  // no vuelve
         }
         ponerse_al_dia_apagado();
         // Han mantenido el botón: es encender, como siempre.
@@ -2419,6 +2529,20 @@ void app_main(void) {
     pomodoro_cargar();
     if (n0_pomo_contando(n0_pomo(), reloj_ahora_s())) n0_apps_pomodoro_delante(&S.lanz);
 
+    // LA ALARMA, antes que nada. Hasta que sea la hora se espera despierto, que es menos de un
+    // minuto; la pantalla sigue como estaba.
+    if (por_alarma) {
+        for (int i = 0; i < 700 && reloj_ahora_s() < g_suena_s && !botones_en_cola(); i++)
+            vTaskDelay(pdMS_TO_TICKS(100));
+        g_alarma.apagar = de_manana;
+        alarma_vuelta();
+        if (de_manana && !g_alarma.hasta_s) dejar_apagado();
+    }
+    g_suena_s = 0;
+    // Dormido con el cartel puesto, lo que lo despierta lo quita. Sea la tecla que sea.
+    if (causa == N0_DESPERTAR_BOTON) alarma_tecla();
+    const bool sonando = por_alarma && g_alarma.hasta_s;
+
     // AL ENCENDER SE SINCRONIZA, Y LA PANTALLA PRINCIPAL SALE YA AL DÍA.
     //
     // Pedido por el autor el 22-12-2026, y es lo contrario de lo que pidió el 17: entonces
@@ -2439,7 +2563,8 @@ void app_main(void) {
         }
     } else if (solo_de_paso) {
         if (causa == N0_DESPERTAR_CARGA) sueno_carga_resultado(gpio_get_level(PATA_CARGA) != 0);
-        nada_nuevo = !sincronizar_si_toca() && causa == N0_DESPERTAR_TEMPORIZADOR;
+        // Con la alarma recién puesta la red espera: que quien venga a quitarla pueda.
+        nada_nuevo = (sonando || !sincronizar_si_toca()) && causa == N0_DESPERTAR_TEMPORIZADOR;
         // El árbitro duerme ligero tras una carga, y aquí ya no hay nada que esperar.
         n0_arbitro_despertar(&S.arb, N0_DESPERTAR_TEMPORIZADOR);
     }
@@ -2473,7 +2598,7 @@ void app_main(void) {
     bool con_tecla = false;
     {
         n0_evento_t evd;
-        while (botones_siguiente(&evd)) {
+        while (!g_alarma.hasta_s && botones_siguiente(&evd)) {
             con_tecla = true;
             n0_arbitro_actividad(&S.arb);
             n0_err_t ed = n0_evento(&S.lanz, &evd);
@@ -2501,7 +2626,7 @@ void app_main(void) {
     // despierta el aparato no pedía ninguno, así que pintaba y se volvía a dormir
     // en el acto. Cada pulsación siguiente pagaba otro arranque entero.
     // Salvo que se haya despertado solo: entonces no hay nadie mirando.
-    bool sin_nadie = solo_de_paso && !con_tecla && !botones_en_cola();
+    bool sin_nadie = solo_de_paso && !sonando && !con_tecla && !botones_en_cola();
     int cer_entrada = sin_nadie ? -1 : n0_cerrojo_pedir(&S.arb, "entrada", ENTRADA_CERROJO_MS);
     for (;;) {
         // Los botones ya NO se muestrean desde aquí. Lo hace su propio
@@ -2518,6 +2643,13 @@ void app_main(void) {
 
         bool repintar = false;
         n0_evento_t ev;
+        if ((botones_en_cola() || botones_encendido_pulsado()) && alarma_tecla()) {
+            sin_nadie = false;
+            n0_arbitro_actividad(&S.arb);
+            n0_cerrojo_soltar(&S.arb, cer_entrada);
+            cer_entrada = n0_cerrojo_pedir(&S.arb, "entrada", ENTRADA_CERROJO_MS);
+            repintar = true;
+        }
         while (botones_siguiente(&ev)) {
             // SEÑAL DE VIDA, Y UN SOLO CERROJO QUE SE RENUEVA.
             //
@@ -2715,6 +2847,7 @@ void app_main(void) {
         }
 
         pomodoro_vuelta();
+        alarma_vuelta();
 
         // EL PLAZO QUE PIDIÓ UNA APP. Ver avisar_en en app.h.
         //
@@ -2888,7 +3021,7 @@ void app_main(void) {
         if (panel_listo()) actualiza_sana();
 
         panel_dormir();
-        sueno_ejecutar(&S.arb, d, faltan_s());
+        sueno_ejecutar(&S.arb, d, despertar_en(faltan_s()));
         // Del sueño LIGERO se vuelve aquí; del profundo no se vuelve.
         if (panel_init() != PANEL_OK) { /* ya avisado arriba */ }
         n0_arbitro_despertar(&S.arb, N0_DESPERTAR_BOTON);

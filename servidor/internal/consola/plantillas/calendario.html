@@ -12,6 +12,7 @@
 <div class="campo"><label for="l{{.K}}">Dónde (opcional)</label>
   <input id="l{{.K}}" name="lugar" value="{{.E.Lugar}}" maxlength="{{.D.MaxLugar}}" autocomplete="off"></div>
 {{end}}
+{{define "de-que"}}{{if .Aviso}}<span class="redondo de-campana" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2.5a1.6 1.6 0 0 1 1.6 1.7A6.2 6.2 0 0 1 18.2 10v4.4l1.9 2.6v1H3.9v-1l1.9-2.6V10a6.2 6.2 0 0 1 4.6-5.8A1.6 1.6 0 0 1 12 2.5ZM9.7 19.4h4.6a2.3 2.3 0 0 1-4.6 0Z"/></svg></span>{{else}}<span class="redondo" aria-hidden="true">{{inicial .Titulo}}</span>{{end}}{{end}}
 {{template "cabeza" .}}
 {{$d := .}}
 <style>
@@ -29,8 +30,11 @@
 .casillas a.hoy[aria-current] u { box-shadow: inset 0 0 0 2px var(--base); }
 .casillas i { height: 6px; border-radius: 3px; background: var(--tinta); width: 0; }
 .casillas i.n1 { width: 6px; } .casillas i.n2 { width: 13px; } .casillas i.n3 { width: 20px; }
+.marcas { display: flex; justify-content: center; align-items: center; gap: 3px; height: 8px; }
+.marcas em { width: 8px; height: 8px; border: 2px solid var(--tinta); border-radius: 50%; }
 .redondo { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
            background: var(--sel); color: var(--sel-tinta); font-weight: 700; text-transform: uppercase; }
+.redondo.de-campana { background: none; box-shadow: inset 0 0 0 2px currentColor; color: var(--tinta); }
 .a-que-hora { flex: 0 0 auto; font: 500 13.5px/1.35 var(--mono); text-align: right; }
 /* En una columna estrecha la hora va debajo: al lado, el nombre se partía por la mitad. */
 .del-mes .filas { container-type: inline-size; --sangra: 46px; }
@@ -62,7 +66,7 @@
 <div class="marco mes">
   <div class="casillas">
     <b>L</b><b>M</b><b>X</b><b>J</b><b>V</b><b class="finde">S</b><b class="finde">D</b>
-    {{range .Dias}}<a href="/calendario?dia={{.F}}" class="{{if .Hoy}}hoy {{end}}{{if .Finde}}finde {{end}}{{if .Fuera}}fuera{{end}}" aria-label="{{.Dice}}"{{if .Elegido}} aria-current="date"{{end}}><u>{{.Num}}</u><i class="n{{.N}}"></i></a>
+    {{range .Dias}}<a href="/calendario?dia={{.F}}" class="{{if .Hoy}}hoy {{end}}{{if .Finde}}finde {{end}}{{if .Fuera}}fuera{{end}}" aria-label="{{.Dice}}"{{if .Elegido}} aria-current="date"{{end}}><u>{{.Num}}</u><span class="marcas">{{if .N}}<i class="n{{.N}}"></i>{{end}}{{if .Avisa}}<em></em>{{end}}</span></a>
     {{end}}
   </div>
 </div>
@@ -73,10 +77,13 @@
   {{if .Eventos}}
   <ul class="filas">
     {{range .Eventos}}
+    {{if .Aviso}}<li><a class="fila fija enlazada" href="/recordatorios">{{template "de-que" .}}
+      <span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta">Recordatorio{{if .Cada}} · {{.Cada}}{{end}}</span></span>
+      <span class="a-que-hora">{{.Cuando}}</span></a></li>{{else}}
     <li>
       <details class="fila">
         <summary>
-          <span class="redondo" aria-hidden="true">{{inicial .Titulo}}</span>
+          {{template "de-que" .}}
           <span class="cuerpo"><span class="nombre">{{.Titulo}}</span>
             {{if or .Lugar .Largo}}<span class="meta">{{.Lugar}}{{if .Largo}}{{if .Lugar}} · {{end}}{{.Fechas}}{{end}}</span>{{end}}</span>
           <span class="a-que-hora">{{.Cuando}}</span>
@@ -92,7 +99,7 @@
           </div>
         </div>
       </details>
-    </li>
+    </li>{{end}}
     {{end}}
   </ul>
   {{else}}<p class="vacio">No hay nada este día.</p>{{end}}
@@ -112,8 +119,8 @@
 <section class="marco">
   <header><h2>Lo que viene después</h2></header>
   <ul class="filas">{{range .Proximos}}
-    <li><a class="fila fija enlazada" href="/calendario?dia={{.Dia}}"><span class="redondo" aria-hidden="true">{{inicial .Titulo}}</span>
-      <span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta frase">{{.EnLetra}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span>
+    <li><a class="fila fija enlazada" href="/calendario?dia={{.Dia}}">{{template "de-que" .}}
+      <span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta frase">{{.EnLetra}}{{if .Aviso}} · recordatorio{{end}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span>
       <span class="a-que-hora">{{.Cuando}}</span></a></li>{{end}}
   </ul>
 </section>

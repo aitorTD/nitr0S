@@ -15,37 +15,41 @@ static bool va_antes(const n0_cita_t *a, const n0_cita_t *b) {
     return ha != hb ? ha < hb : a->dia < b->dia;
 }
 
+void n0_calendario_poner(n0_calendario_t *out, int32_t primero, int32_t dia, const n0_cita_t *q) {
+    uint8_t *cuenta = q->aviso ? out->avisos : out->cuantas;
+    for (int32_t x = q->dia > primero ? q->dia : primero; x <= q->hasta && x < primero + 31; x++)
+        if (cuenta[x - primero] < 255) cuenta[x - primero]++;
+    if (q->dia > dia && (!out->siguiente || q->dia < out->siguiente)) out->siguiente = q->dia;
+    if (q->dia > dia || dia > q->hasta) return;
+    n0_cita_t c = *q;
+    // Lo que empezó otro día no tiene hora en este: va con lo de todo el día.
+    if (c.dia < dia && c.ini != N0_CAL_SIN_HORA) c.ini = 0;
+    int k = out->n < N0_CAL_CITAS ? out->n++ : N0_CAL_CITAS;
+    while (k > 0 && va_antes(&c, &out->citas[k - 1])) {
+        if (k < N0_CAL_CITAS) out->citas[k] = out->citas[k - 1];
+        k--;
+    }
+    if (k < N0_CAL_CITAS) out->citas[k] = c;
+    out->total++;
+}
+
 // Con `out` a NULL solo comprueba.
 static bool recorrer(const uint8_t *b, size_t n, int32_t primero, int32_t dia, n0_calendario_t *out) {
     size_t i = CABECERA;
     while (i < n) {
         if (i + FIJO > n) return false;
-        const int32_t d = u16(b + i), hasta = d + b[i + 2];
-        const uint16_t ini = u16(b + i + 3), fin = u16(b + i + 5);
+        const int32_t d = u16(b + i);
+        n0_cita_t c = {.dia = d, .hasta = d + b[i + 2], .ini = u16(b + i + 3), .fin = u16(b + i + 5)};
         const size_t nt = b[i + 7], nl = b[i + 8];
         i += FIJO;
-        if (i + nt + nl > n || nt == 0 || nt >= sizeof(out->citas[0].titulo) ||
-            nl >= sizeof(out->citas[0].lugar) || (ini != N0_CAL_SIN_HORA && ini >= 1440) ||
-            (fin != N0_CAL_SIN_HORA && (fin > 1440 || ini == N0_CAL_SIN_HORA)))
+        if (i + nt + nl > n || nt == 0 || nt >= sizeof(c.titulo) || nl >= sizeof(c.lugar) ||
+            (c.ini != N0_CAL_SIN_HORA && c.ini >= 1440) ||
+            (c.fin != N0_CAL_SIN_HORA && (c.fin > 1440 || c.ini == N0_CAL_SIN_HORA)))
             return false;
         if (out) {
-            for (int32_t x = d > primero ? d : primero; x <= hasta && x < primero + 31; x++)
-                if (out->cuantas[x - primero] < 255) out->cuantas[x - primero]++;
-            if (d > dia && (!out->siguiente || d < out->siguiente)) out->siguiente = d;
-            if (d <= dia && dia <= hasta) {
-                n0_cita_t c = {.dia = d, .hasta = hasta, .ini = ini, .fin = fin};
-                memcpy(c.titulo, b + i, nt);
-                memcpy(c.lugar, b + i + nt, nl);
-                // Lo que empezó otro día no tiene hora en este: va con lo de todo el día.
-                if (d < dia && ini != N0_CAL_SIN_HORA) c.ini = 0;
-                int k = out->n < N0_CAL_CITAS ? out->n++ : N0_CAL_CITAS;
-                while (k > 0 && va_antes(&c, &out->citas[k - 1])) {
-                    if (k < N0_CAL_CITAS) out->citas[k] = out->citas[k - 1];
-                    k--;
-                }
-                if (k < N0_CAL_CITAS) out->citas[k] = c;
-                out->total++;
-            }
+            memcpy(c.titulo, b + i, nt);
+            memcpy(c.lugar, b + i + nt, nl);
+            n0_calendario_poner(out, primero, dia, &c);
         }
         i += nt + nl;
     }

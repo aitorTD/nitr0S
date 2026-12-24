@@ -353,6 +353,14 @@ typedef struct {
     uint8_t repite;   // N0_REPITE_*
 } n0_cuando_t;
 
+// Un recordatorio que acaba de sonar.
+#define N0_ALARMAS 8
+typedef struct {
+    int64_t cuando_s;
+    char hora[6];     // «09:30», la de aquí
+    char texto[140];
+} n0_alarma_t;
+
 typedef struct {
     n0_err_t (*lista_abrir)(n0_ctx_t *, uint32_t ds, void **it);
     // OJO: el `texto` que devuelve apunta a memoria DEL SISTEMA que se
@@ -533,8 +541,8 @@ typedef struct {
     // Lo que toca el día `dia` (desde 1970), y hasta qué día llega lo que se sabe. Un día
     // sin nada es N0_OK con cero bloques; N0_ERR_NO_ENCONTRADO, que no ha llegado ninguno.
     n0_err_t (*horario)(n0_ctx_t *, int32_t dia, n0_horario_dia_t *out, int32_t *hasta);
-    // El calendario del mes que empieza en `primero` y los eventos de `dia`.
-    // N0_ERR_NO_ENCONTRADO si la Pi no ha mandado ninguno.
+    // El calendario del mes que empieza en `primero`, y los eventos y recordatorios de `dia`.
+    // N0_ERR_NO_ENCONTRADO si no hay ni unos ni otros.
     n0_err_t (*calendario)(n0_ctx_t *, int32_t primero, int32_t dia, n0_calendario_t *out);
     // El temporizador. Se da el de verdad y no una copia: sigue contando con la app
     // cerrada, y quien lo guarda y lo despierta es la plataforma, que mira `sucio`.

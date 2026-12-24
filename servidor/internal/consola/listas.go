@@ -67,6 +67,8 @@ type fila struct {
 	Repite, Cada    string // «semanal» y «cada semana», o nada
 	Grupo           string // con él empieza un apartado: «Hoy», «Sin fecha»
 	cuando, tocadoA int64
+	modo            repetir.Modo
+	diaMes          int // el que se pidió, si es mensual
 }
 
 // enSuDia da el minuto y el día en que toca. Sin hora, un día que no existe.
@@ -103,8 +105,8 @@ func (c *Consola) filas(set *merge.Set, l lista, acked uint64) []fila {
 			f.Vencido = !f.Hecho && t.Before(ahora)
 		}
 		if v, ok := e.Field(repetir.Campo); ok && l.ConHora {
-			m, _ := repetir.De(v)
-			f.Repite, f.Cada = m.Clave(), m.Nombre()
+			f.modo, f.diaMes = repetir.De(v)
+			f.Repite, f.Cada = f.modo.Clave(), f.modo.Nombre()
 		}
 		out = append(out, f)
 	}

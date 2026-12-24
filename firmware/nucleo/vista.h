@@ -387,7 +387,8 @@ int16_t n0_semana(n0_vista_t *v, int16_t padre, const char *titulo, int16_t sel,
 int16_t n0_semana_dia(n0_vista_t *v, int16_t semana, const char *corto, const char *largo,
                       const char *cuanto, bool hoy);
 
-// EL CALENDARIO. `quedan` son los eventos del día que no se han colgado. En una cita solo
+// EL CALENDARIO. En `puntos`, una cifra por día: cuántos eventos, hasta 3, y 4 más si hay
+// recordatorios. `quedan` son los del día que no se han colgado. En una cita solo
 // son obligatorios `que` y `cuando`.
 int16_t n0_mes(n0_vista_t *v, int16_t padre, const char *mes, const char *anyo, const char *dia,
                const char *puntos, int16_t columna, int16_t sel, int16_t hoy, int16_t quedan);
@@ -395,6 +396,8 @@ int16_t n0_mes(n0_vista_t *v, int16_t padre, const char *mes, const char *anyo, 
 // El reloj de elegir una hora, con agujas y con cifras. `parte`: 0, la hora; 1, los minutos.
 int16_t n0_esfera_hora(n0_vista_t *v, int16_t padre, const char *horas, const char *minutos,
                        const char *pie, int16_t parte);
+// Un recordatorio entre los eventos: se pinta distinto.
+int16_t n0_cita_aviso(n0_vista_t *v, int16_t mes, const char *que, const char *cuando, const char *detalle);
 int16_t n0_cita(n0_vista_t *v, int16_t mes, const char *que, const char *cuando, const char *donde,
                 const char *hasta);
 

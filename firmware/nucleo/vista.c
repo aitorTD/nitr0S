@@ -272,6 +272,12 @@ int16_t n0_cita(n0_vista_t *v, int16_t mes, const char *que, const char *cuando,
     return de_clima(v, mes, N0_NODO_CITA, que, cuando, donde, hasta, 0);
 }
 
+int16_t n0_cita_aviso(n0_vista_t *v, int16_t mes, const char *que, const char *cuando, const char *detalle) {
+    const int16_t i = n0_cita(v, mes, que, cuando, detalle, NULL);
+    if (i >= 0) v->nodos[i].modo = 1;
+    return i;
+}
+
 int16_t n0_lectura(n0_vista_t *v, int16_t padre, const char *texto, const char *titulo,
                    int16_t pct, int16_t letra, bool menu) {
     int16_t i = nuevo(v, padre, N0_NODO_LECTURA);

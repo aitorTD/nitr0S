@@ -3215,6 +3215,31 @@ static void agrisar(n0_lienzo_t *l, n0_rect_t r) {
 }
 
 static void en_medio(n0_lienzo_t *l, const n0_fuente_t *f, int16_t base, const char *s, uint8_t tinta);
+static int16_t en_el_centro(n0_lienzo_t *l, const n0_fuente_t *f, const char *s, int16_t cx, int16_t y, int16_t w);
+
+// Una campana de 2·r de alto, centrada.
+static void campana(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t tinta) {
+    const int32_t arriba = cy - r, falda = r * 13 / 10, cuello = r * 6 / 10;
+    disco(l, cx, arriba + r / 6, r / 6 > 0 ? r / 6 : 1, tinta);  // el asa
+    for (int32_t k = 0; k <= falda; k++) {
+        int32_t s;
+        if (k < cuello) {
+            for (s = 0; (s + 1) * (s + 1) + (cuello - k) * (cuello - k) <= cuello * cuello;) s++;
+        } else {  // y se abre al bajar
+            const int32_t q = k - cuello, t = falda - cuello;
+            s = cuello + (r * 85 / 100 - cuello) * q * q / (t * t);
+        }
+        n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - s), (int16_t)(arriba + r / 5 + k), (int16_t)(2 * s + 1), 1}, tinta);
+    }
+    const int32_t borde = arriba + r / 5 + falda, g = r / 6 > 1 ? r / 6 : 1;
+    n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - r), (int16_t)borde, (int16_t)(2 * r + 1), (int16_t)g}, tinta);
+    const int32_t b = r / 4 > 1 ? r / 4 : 1;
+    for (int32_t k = 0; k <= b; k++) {  // el badajo, que asoma
+        int32_t s = 0;
+        while ((s + 1) * (s + 1) + k * k <= b * b + 1) s++;
+        n0_hlinea(l, (int16_t)(cx - s), (int16_t)(borde + g + g / 2 + k), (int16_t)(2 * s + 1), tinta);
+    }
+}
 
 static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
                        int16_t y0, int16_t alto) {
@@ -3295,10 +3320,18 @@ static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
         const int16_t tw = n0_texto_ancho(fc, t);
         n0_texto_pintar(l, fc, (int16_t)(cx - tw / 2), (int16_t)(cy + (n0_texto_subida(fc, "8") + (telefono ? 0 : 1)) / 2), t, hoy ? N0_PAPEL : N0_TINTA);
         if (col >= 5 && !hoy && gris) agrisar(l, (n0_rect_t){(int16_t)(cx - 15), (int16_t)(cy - 14), 30, 28});
-        const int c = n->d[d - 1] - '0';
-        if (c > 0) {
-            const int16_t pw = (int16_t)(7 + 7 * (c > 3 ? 2 : c - 1));
-            n0_rect_redondo(l, (n0_rect_t){(int16_t)(cx - pw / 2), (int16_t)(yf + FILA - 11), pw, 7}, 3, N0_TINTA);
+        // Los eventos, macizos y más anchos cuantos más hay; los recordatorios, un aro.
+        const int c = (n->d[d - 1] - '0') & 3;
+        const bool avisa = (n->d[d - 1] - '0') & 4;
+        const int16_t pw = (int16_t)(c ? 7 * c : 0), aw = avisa ? 9 : 0;
+        int16_t px = (int16_t)(cx - (pw + aw + (pw && aw ? 4 : 0)) / 2);
+        if (pw) {
+            n0_rect_redondo(l, (n0_rect_t){px, (int16_t)(yf + FILA - 11), pw, 7}, 3, N0_TINTA);
+            px = (int16_t)(px + pw + 4);
+        }
+        if (avisa) {
+            disco(l, px + 4, yf + FILA - 8, 4, N0_TINTA);
+            disco(l, px + 4, yf + FILA - 8, 2, N0_PAPEL);
         }
     }
     y = (int16_t)(y + (fila + 1) * FILA + 2);
@@ -3325,7 +3358,7 @@ static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
         const n0_nodo_t *c = &v->nodos[i];
         const int16_t cy = (int16_t)(y + CITA / 2);
         // Un renglón se guarda para decir que hay más.
-        if (faltan > 1 && y + CITA + fp->alto_linea > fin) {
+        if (y + CITA + (faltan > 1 ? fp->alto_linea : -4) > fin) {
             char t[24];
             snprintf(t, sizeof(t), "Y %d MÁS", faltan);
             n0_texto_pintar(l, fp, (int16_t)(x0 + 4), (int16_t)(y + fp->ascenso), t, N0_TINTA);
@@ -3338,10 +3371,17 @@ static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
         if (k > 0 && k < (int)sizeof(ini)) memcpy(ini, c->a, (size_t)k);
         n0_mayusculas(may, (int)sizeof(may), ini);
         const int16_t cx = (int16_t)(x0 + 20);
-        const bool hueca = ventana || cj == N0_CAJA_RAYA;
-        if (hueca) tarjeta(l, (n0_rect_t){(int16_t)(cx - 16), (int16_t)(cy - 16), 33, 33}, false);
+        // Un recordatorio lleva una campana, y su ficha es la contraria de la de un evento.
+        const bool avisa = c->modo != 0, hueca = (ventana || cj == N0_CAJA_RAYA) != avisa;
+        if (avisa && (ventana || cj == N0_CAJA_RAYA)) tarjeta(l, (n0_rect_t){(int16_t)(cx - 16), (int16_t)(cy - 16), 33, 33}, true);
+        else if (avisa) {
+            ficha(l, cx, cy, 16, N0_TINTA);
+            ficha(l, cx, cy, 14, N0_PAPEL);
+        }
+        else if (hueca) tarjeta(l, (n0_rect_t){(int16_t)(cx - 16), (int16_t)(cy - 16), 33, 33}, false);
         else ficha(l, cx, cy, 16, N0_TINTA);
-        n0_texto_pintar(l, fg, (int16_t)(cx - n0_texto_ancho(fg, may) / 2), base_en(fg, cy), may, hueca ? N0_TINTA : N0_PAPEL);
+        if (avisa) campana(l, cx, cy, 9, hueca ? N0_TINTA : N0_PAPEL);
+        else n0_texto_pintar(l, fg, (int16_t)(cx - n0_texto_ancho(fg, may) / 2), base_en(fg, cy), may, hueca ? N0_TINTA : N0_PAPEL);
 
         const bool dos = c->d && c->d[0];
         const int16_t w1 = n0_texto_ancho(fp, c->b), w2 = dos ? n0_texto_ancho(fp, c->d) : 0;
@@ -4043,7 +4083,7 @@ static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     botones_noche(l, v, m, p, n->modo == N0_POMO_V_CORRE ? 2 : 1);
 }
 
-void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo) {
+static void destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *grande, const char *titulo) {
     const int32_t cx = l->ancho / 2, cy = l->alto / 2;
     // El círculo revienta: crece hasta llenar la pantalla, y de vuelta en anillos.
     static const int16_t R[N0_POMO_CUADROS] = {150, 300, 480, 480, 390, 210};
@@ -4052,7 +4092,7 @@ void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const c
     if (m->cajas == N0_CAJA_SURCO) {  // un disco que crece hasta comerse la pantalla
         n0_surcos_disco(l, cx, cy, R[k], k == 2 || k == 3 ? 172 : R[k] / 3, 100, -60, N0_PAPEL);
         if (k == 2) {
-            en_medio(l, m->f_titulo, (int16_t)(cy + 4), "¡Tiempo!", N0_PAPEL);
+            en_medio(l, m->f_titulo, (int16_t)(cy + 4), grande, N0_PAPEL);
             en_medio(l, f_fuerte(m), (int16_t)(cy + 42), titulo, N0_PAPEL);
         } else n0_surcos_llena(l, cx, cy, 8, N0_PAPEL);
         if (k == 3) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
@@ -4064,7 +4104,7 @@ void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const c
         if (k == 2) {
             n0_patio_cartela(l, (n0_rect_t){(int16_t)(cx - 206), (int16_t)(cy - 86), 412, 172}, N0_PAPEL);
             n0_patio_cartela(l, (n0_rect_t){(int16_t)(cx - 200), (int16_t)(cy - 80), 400, 160}, N0_TINTA);
-            en_medio(l, m->f_titulo, (int16_t)(cy - 2), "¡Tiempo!", N0_PAPEL);
+            en_medio(l, m->f_titulo, (int16_t)(cy - 2), grande, N0_PAPEL);
             en_medio(l, f_fuerte(m), (int16_t)(cy + 36), titulo, N0_PAPEL);
         }
         return;
@@ -4075,7 +4115,7 @@ void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const c
         if (k == 2) {
             n0_menhir_losa(l, (n0_rect_t){(int16_t)(cx - 212), (int16_t)(cy - 92), 424, 184}, N0_TINTA);
             n0_menhir_losa(l, (n0_rect_t){(int16_t)(cx - 200), (int16_t)(cy - 80), 400, 160}, N0_PAPEL);
-            en_medio(l, m->f_titulo, (int16_t)(cy - 2), "¡Tiempo!", N0_TINTA);
+            en_medio(l, m->f_titulo, (int16_t)(cy - 2), grande, N0_TINTA);
             en_medio(l, f_fuerte(m), (int16_t)(cy + 36), titulo, N0_TINTA);
         }
         return;
@@ -4083,13 +4123,262 @@ void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const c
     if (k < 3) {
         disco(l, cx, cy, R[k], N0_PAPEL);
         if (k == 2) {
-            en_medio(l, m->f_titulo, (int16_t)(cy - 6), "¡Tiempo!", N0_TINTA);
+            en_medio(l, m->f_titulo, (int16_t)(cy - 6), grande, N0_TINTA);
             en_medio(l, f_fuerte(m), (int16_t)(cy + 34), titulo, N0_TINTA);
         }
         return;
     }
     for (int32_t r = R[k]; r > 40; r -= 90) anillo(l, cx, cy, r, r - 45, 0, false, N0_PAPEL);
     if (k == 4) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
+}
+
+void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo) {
+    destello(l, m, cuadro, "¡Tiempo!", titulo);
+}
+
+void n0_alarma_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *hora) {
+    destello(l, m, cuadro, hora, "Recordatorio");
+}
+
+// La hora en grande, con las cifras del Pomodoro, centrada en (cx, cy). Devuelve su alto.
+static int16_t hora_cartel(n0_lienzo_t *l, const n0_maqueta_t *m, int32_t cx, int32_t cy, const char *hora, uint8_t tinta) {
+    enum { HUECO = 34 };
+    const n0_fuente_t *f = m->f_contador ? m->f_contador : m->f_titulo;
+    const char h[3] = {hora[0], hora[1], 0}, min[3] = {hora[3], hora[4], 0};
+    const int16_t alto = n0_texto_subida(f, "0"), wh = n0_texto_ancho(f, h);
+    const int32_t x = cx - (wh + HUECO + n0_texto_ancho(f, min)) / 2;
+    const int16_t base = (int16_t)(cy + alto / 2);
+    n0_texto_pintar(l, f, (int16_t)x, base, h, tinta);
+    n0_texto_pintar(l, f, (int16_t)(x + wh + HUECO), base, min, tinta);
+    for (int k = -1; k <= 1; k += 2) disco(l, x + wh + HUECO / 2 - 1, cy + k * alto / 5, 7, tinta);
+    return alto;
+}
+
+// Los recordatorios dentro de `r`, con la letra más grande con la que quepan. Lo que suena a otra
+// hora la lleva encima.
+static void avisos_en(n0_lienzo_t *l, const n0_maqueta_t *m, n0_rect_t r, const n0_alarma_t *q, int n, int total, bool centro) {
+    enum { AIRE = 26 };
+    const n0_fuente_t *F[] = {m->f_titulo, f_fuerte(m), f_valor(m)}, *fp = f_valor(m);
+    const int32_t cx = r.x + r.w / 2;
+    int k = 0, van = n;
+    for (;;) {
+        int16_t alto = 0;
+        for (int i = 0; i < van; i++) {
+            const bool otra = strcmp(q[i].hora, q[n - 1].hora) != 0;
+            alto = (int16_t)(alto + (i ? AIRE : 0) + (otra ? fp->alto_linea + 2 : 0) + en_el_centro(NULL, F[k], q[i].texto, 0, 0, r.w) - 4);
+        }
+        if (van < total) alto = (int16_t)(alto + AIRE + fp->alto_linea);
+        if (alto > r.h && (k < 2 || van > 1)) {
+            if (k < (van > 3 ? 2 : 1)) k++;
+            else if (van > 1) van--;
+            else k++;
+            continue;
+        }
+        int16_t y = (int16_t)(r.y + (centro && alto < r.h ? (r.h - alto) / 2 : 0));
+        for (int i = 0; i < van; i++) {
+            if (i) {
+                const int16_t w = centro ? 60 : r.w;
+                n0_hlinea(l, (int16_t)(centro ? cx - w / 2 : r.x), (int16_t)(y + AIRE / 2), w, N0_TINTA);
+                y = (int16_t)(y + AIRE);
+            }
+            if (strcmp(q[i].hora, q[n - 1].hora) != 0) {
+                n0_texto_pintar(l, fp, (int16_t)(centro ? cx - n0_texto_ancho(fp, q[i].hora) / 2 : r.x), (int16_t)(y + fp->ascenso), q[i].hora, N0_TINTA);
+                y = (int16_t)(y + fp->alto_linea + 2);
+            }
+            if (centro) y = (int16_t)(y + en_el_centro(l, F[k], q[i].texto, (int16_t)cx, y, r.w) - 4);
+            else {
+                int16_t h = 0;
+                parrafo(l, F[k], q[i].texto, r.x, y, r.w, 2000, &h);
+                y = (int16_t)(y + h - 4);
+            }
+        }
+        if (van < total) {
+            char t[24];
+            snprintf(t, sizeof(t), "y %d más", total - van);
+            n0_texto_pintar(l, fp, (int16_t)(centro ? cx - n0_texto_ancho(fp, t) / 2 : r.x), (int16_t)(y + AIRE + fp->ascenso), t, N0_TINTA);
+        }
+        return;
+    }
+}
+
+// UNO POR TEMA. Lo que no cambia: la hora en grande, el texto entero, y abajo cómo se quita.
+void n0_alarma_cartel(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_alarma_t *q, int n, int total) {
+    static const char QUE[] = "Recordatorio", QUES[] = "Recordatorios", PIE[] = "Pulsa cualquier botón";
+    if (n <= 0) return;
+    g_tema = m;
+    const n0_fuente_t *fp = f_valor(m), *ff = f_fuerte(m);
+    const int16_t W = l->ancho, H = l->alto, cx = (int16_t)(W / 2);
+    const char *hora = q[n - 1].hora, *que = total > 1 ? QUES : QUE;
+    const n0_rect_t todo = {0, 0, W, H};
+    n0_rect_lleno(l, todo, N0_PAPEL);
+
+    switch (m->cajas) {
+        case N0_CAJA_REDONDA:  // la hora y la frase, y nada
+            campana(l, 46, 78, 20, N0_TINTA);
+            n0_texto_pintar(l, ff, 80, base_en(ff, 78), que, N0_TINTA);
+            hora_cartel(l, m, 30 + (2 * n0_texto_ancho(m->f_contador, "00") + 34) / 2, 200, hora, N0_TINTA);
+            avisos_en(l, m, (n0_rect_t){30, 316, (int16_t)(W - 60), 390}, q, n, total, false);
+            n0_texto_pintar(l, fp, 30, (int16_t)(H - 40), PIE, N0_TINTA);
+            return;
+        case N0_CAJA_RAYA: {  // la primera página de una edición especial
+            for (int16_t g = 0; g < 3; g++)
+                n0_rect_borde(l, (n0_rect_t){(int16_t)(20 + g), (int16_t)(20 + g), (int16_t)(W - 40 - 2 * g), (int16_t)(H - 40 - 2 * g)}, N0_TINTA);
+            n0_rect_borde(l, (n0_rect_t){28, 28, (int16_t)(W - 56), (int16_t)(H - 56)}, N0_TINTA);
+            en_medio(l, m->f_titulo, (int16_t)(50 + m->f_titulo->ascenso), que, N0_TINTA);
+            regla(l, 48, 104, (int16_t)(W - 96));
+            hora_cartel(l, m, cx, 196, hora, N0_TINTA);
+            n0_hlinea(l, (int16_t)(cx - 140), 296, 110, N0_TINTA);
+            n0_hlinea(l, (int16_t)(cx + 30), 296, 110, N0_TINTA);
+            campana(l, cx, 296, 15, N0_TINTA);
+            avisos_en(l, m, (n0_rect_t){56, 330, (int16_t)(W - 112), 356}, q, n, total, true);
+            n0_hlinea(l, 48, (int16_t)(H - 90), (int16_t)(W - 96), N0_TINTA);
+            en_medio(l, fp, (int16_t)(H - 56), PIE, N0_TINTA);
+            return;
+        }
+        case N0_CAJA_VENTANA:
+        case N0_CAJA_BISEL: {  // un aviso en su ventana, en medio del escritorio
+            const bool noventa = m->cajas == N0_CAJA_BISEL;
+            for (int16_t y = 0; y < H; y++)
+                for (int16_t x = (int16_t)((y & 1) + (noventa && (y & 2) ? 2 : 0)); x < W; x = (int16_t)(x + (noventa ? 4 : 2))) n0_punto(l, x, y, N0_TINTA);
+            const n0_rect_t v = {26, 90, (int16_t)(W - 56), 600};
+            tarjeta(l, v, false);
+            if (noventa) barra_titulo(l, ff, (int16_t)(v.x + 4), (int16_t)(v.y + 6), (int16_t)(v.w - 10), que, NULL);
+            else {
+                for (int16_t k = 0; k < 6; k++) n0_hlinea(l, (int16_t)(v.x + 8), (int16_t)(v.y + 8 + 4 * k), (int16_t)(v.w - 16), N0_TINTA);
+                const int16_t tw = n0_texto_ancho(ff, que);
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - 2 - tw / 2 - 10), (int16_t)(v.y + 4), (int16_t)(tw + 20), 30}, N0_PAPEL);
+                n0_texto_pintar(l, ff, (int16_t)(cx - 2 - tw / 2), base_en(ff, (int16_t)(v.y + 19)), que, N0_TINTA);
+                n0_rect_lleno(l, (n0_rect_t){v.x, (int16_t)(v.y + 36), v.w, 2}, N0_TINTA);
+            }
+            campana(l, v.x + v.w / 2, v.y + 74, 24, N0_TINTA);
+            hora_cartel(l, m, v.x + v.w / 2, v.y + 168, hora, N0_TINTA);
+            n0_hlinea(l, (int16_t)(v.x + 24), (int16_t)(v.y + 246), (int16_t)(v.w - 48), N0_TINTA);
+            avisos_en(l, m, (n0_rect_t){(int16_t)(v.x + 30), (int16_t)(v.y + 260), (int16_t)(v.w - 60), 244}, q, n, total, true);
+            const n0_rect_t b = {(int16_t)(cx - 82), (int16_t)(v.y + v.h - 78), 160, 48};
+            cerco_boton(l, b);
+            n0_texto_pintar(l, ff, (int16_t)(b.x + (b.w - n0_texto_ancho(ff, "Aceptar")) / 2), base_en(ff, (int16_t)(b.y + 24)), "Aceptar", N0_TINTA);
+            const int16_t tw = n0_texto_ancho(fp, PIE);
+            const n0_rect_t c = {(int16_t)(cx - tw / 2 - 14), (int16_t)(H - 74), (int16_t)(tw + 28), 34};
+            tarjeta(l, c, false);
+            en_medio(l, fp, base_en(fp, (int16_t)(c.y + 17)), PIE, N0_TINTA);
+            return;
+        }
+        case N0_CAJA_GRUPO: {  // la pantalla bloqueada, con sus notificaciones
+            n0_rect_lleno(l, todo, N0_TINTA);
+            hora_cartel(l, m, cx, 170, hora, N0_PAPEL);
+            en_medio(l, ff, 84, que, N0_PAPEL);
+            int cartas = n > 4 ? 4 : n;
+            int16_t y = 290;
+            for (int i = 0; i < cartas; i++) {
+                const int16_t x = 20, w = (int16_t)(W - 40), tx = (int16_t)(x + 86), tw = (int16_t)(w - 106);
+                const n0_fuente_t *f = cartas == 1 ? m->f_titulo : ff;
+                int16_t h = 0;
+                parrafo(NULL, f, q[i].texto, 0, 0, tw, cartas == 1 ? 300 : 60, &h);
+                int16_t alto = (int16_t)(h + fp->alto_linea + 34);
+                if (alto < 88) alto = 88;
+                if (y + alto + (i + 1 < total ? 40 : 12) > H - 58 - fp->ascenso) {
+                    cartas = i;
+                    break;
+                }
+                n0_rect_redondo(l, (n0_rect_t){x, y, w, alto}, 24, N0_PAPEL);
+                n0_rect_redondo(l, (n0_rect_t){(int16_t)(x + 18), (int16_t)(y + 18), 52, 52}, 13, N0_TINTA);
+                campana(l, x + 43, y + 44, 16, N0_PAPEL);
+                n0_texto_pintar(l, fp, tx, (int16_t)(y + 16 + fp->ascenso), QUES, N0_TINTA);
+                n0_texto_pintar(l, fp, (int16_t)(x + w - 20 - n0_texto_ancho(fp, q[i].hora)), (int16_t)(y + 16 + fp->ascenso), q[i].hora, N0_TINTA);
+                parrafo(l, f, q[i].texto, tx, (int16_t)(y + 18 + fp->alto_linea), tw, cartas == 1 ? 300 : 60, NULL);
+                y = (int16_t)(y + alto + 12);
+            }
+            if (total > cartas) {
+                char t[24];
+                snprintf(t, sizeof(t), "y %d más", total - cartas);
+                en_medio(l, fp, (int16_t)(y + fp->ascenso), t, N0_PAPEL);
+            }
+            en_medio(l, fp, (int16_t)(H - 58), PIE, N0_PAPEL);
+            n0_rect_redondo(l, (n0_rect_t){(int16_t)(cx - 70), (int16_t)(H - 22), 140, 6}, 3, N0_PAPEL);
+            return;
+        }
+        case N0_CAJA_CHAPA: {  // el sol, a punto de estallar, y abajo la hoguera
+            n0_rect_lleno(l, todo, N0_TINTA);
+            n0_cielo_campamento(l, 0, (int16_t)(H - 56), 3, N0_PAPEL);
+            // Más ancho que la pantalla, casi: dentro tienen que caber las cifras.
+            for (int32_t k = 0; k < 48; k++) marca_esfera(l, cx, 116, k * 75, 246, k % 4 == 0 ? 306 : k % 2 ? 260 : 280, k % 4 ? 3 : 5, N0_PAPEL);
+            disco(l, cx, 116, 242, N0_TINTA);
+            disco(l, cx, 116, 232, N0_PAPEL);
+            hora_cartel(l, m, cx, 156, hora, N0_TINTA);
+            campana(l, cx, 58, 20, N0_TINTA);
+            const n0_rect_t r = {24, 440, (int16_t)(W - 48), 184};
+            n0_rect_lleno(l, (n0_rect_t){0, 432, W, 196}, N0_PAPEL);
+            avisos_en(l, m, r, q, n, total, true);
+            n0_invertir(l, (n0_rect_t){0, 432, W, 196});
+            n0_rect_lleno(l, (n0_rect_t){0, (int16_t)(H - 56), W, 56}, N0_TINTA);
+            en_medio(l, fp, (int16_t)(H - 22), PIE, N0_PAPEL);
+            return;
+        }
+        case N0_CAJA_MAR: {  // de noche, y algo muy grande que pasa por debajo
+            n0_mar_via_lactea(l, 300, 150, N0_TINTA);
+            const n0_fuente_t *f = m->f_contador;
+            const int16_t hw = (int16_t)(2 * n0_texto_ancho(f, "00") + 34);
+            n0_rect_redondo(l, (n0_rect_t){(int16_t)(cx - hw / 2 - 26), 92, (int16_t)(hw + 52), 156}, 70, N0_PAPEL);
+            en_medio(l, ff, 76, que, N0_TINTA);
+            hora_cartel(l, m, cx, 170, hora, N0_TINTA);
+            n0_mar_ola(l, 0, 312, W, 3, N0_TINTA);
+            avisos_en(l, m, (n0_rect_t){30, 340, (int16_t)(W - 60), 230}, q, n, total, true);
+            n0_mar_pasa(l, 580, (int16_t)(H - 64), N0_TINTA);
+            n0_rect_lleno(l, (n0_rect_t){0, (int16_t)(H - 60), W, 60}, N0_PAPEL);
+            en_medio(l, fp, (int16_t)(H - 26), PIE, N0_TINTA);
+            n0_invertir(l, todo);
+            return;
+        }
+        case N0_CAJA_SURCO:  // el disco, con la hora en la galleta
+            n0_surcos_disco(l, cx, 196, 336, 224, 100, -62, N0_TINTA);
+            n0_surcos_hilo(l, cx, 196, 216, N0_TINTA);
+            hora_cartel(l, m, cx, 196, hora, N0_TINTA);
+            en_medio(l, ff, 96, que, N0_TINTA);
+            n0_surcos_llena(l, cx, 306, 8, N0_TINTA);
+            avisos_en(l, m, (n0_rect_t){28, 552, (int16_t)(W - 56), 178}, q, n, total, true);
+            en_medio(l, fp, (int16_t)(H - 26), PIE, N0_TINTA);
+            return;
+        case N0_CAJA_CARTELA: {  // la pared alicatada, y un farol encendido en su cartela
+            n0_rect_lleno(l, todo, N0_TINTA);
+            n0_patio_azulejos(l, todo, 48, cx, H / 2, 0, N0_PAPEL);
+            const n0_rect_t c = {30, 60, (int16_t)(W - 60), (int16_t)(H - 120)};
+            n0_patio_cartela(l, c, N0_TINTA);
+            n0_patio_cartela(l, (n0_rect_t){(int16_t)(c.x + 7), (int16_t)(c.y + 7), (int16_t)(c.w - 14), (int16_t)(c.h - 14)}, N0_PAPEL);
+            n0_patio_marco(l, (n0_rect_t){(int16_t)(c.x + 13), (int16_t)(c.y + 13), (int16_t)(c.w - 26), (int16_t)(c.h - 26)}, N0_TINTA);
+            n0_patio_farol(l, cx, (int16_t)(c.y + 26), N0_TINTA);
+            hora_cartel(l, m, cx, c.y + 190, hora, N0_TINTA);
+            n0_patio_cenefa(l, (int16_t)(c.x + 60), (int16_t)(c.y + 278), (int16_t)(c.w - 120), N0_TINTA);
+            avisos_en(l, m, (n0_rect_t){(int16_t)(c.x + 34), (int16_t)(c.y + 304), (int16_t)(c.w - 68), 290}, q, n, total, true);
+            en_medio(l, fp, (int16_t)(c.y + c.h - 34), PIE, N0_TINTA);
+            return;
+        }
+        case N0_CAJA_LOSA: {  // una losa hincada delante de la cazoleta
+            n0_rect_lleno(l, todo, N0_TINTA);
+            n0_menhir_cazoleta(l, cx, 180, 700, 46, 20, N0_PAPEL);
+            const n0_rect_t c = {14, 60, (int16_t)(W - 28), (int16_t)(H - 120)};
+            n0_menhir_losa(l, c, N0_TINTA);
+            n0_menhir_losa(l, (n0_rect_t){(int16_t)(c.x + 8), (int16_t)(c.y + 8), (int16_t)(c.w - 16), (int16_t)(c.h - 16)}, N0_PAPEL);
+            n0_menhir_corro(l, cx, c.y + 88, 50, 13, 13, 1000, false, N0_TINTA);
+            campana(l, cx, c.y + 88, 18, N0_TINTA);
+            hora_cartel(l, m, cx, c.y + 216, hora, N0_TINTA);
+            n0_menhir_picado(l, (int16_t)(c.x + 40), (int16_t)(c.y + 302), (int16_t)(c.w - 80), N0_TINTA);
+            avisos_en(l, m, (n0_rect_t){(int16_t)(c.x + 32), (int16_t)(c.y + 320), (int16_t)(c.w - 64), 276}, q, n, total, true);
+            en_medio(l, fp, (int16_t)(c.y + c.h - 34), PIE, N0_TINTA);
+            return;
+        }
+        default: {  // en negro, con la tarjeta de siempre
+            n0_rect_lleno(l, todo, N0_TINTA);
+            campana(l, cx, 66, 24, N0_PAPEL);
+            hora_cartel(l, m, cx, 190, hora, N0_PAPEL);
+            const n0_rect_t c = {24, 296, (int16_t)(W - 48), 396};
+            mordida(l, c, 8, N0_PAPEL);
+            rotulo(l, fp, (int16_t)(c.x + 20), (int16_t)(c.y + 20), (int16_t)(c.w - 40), que, NULL);
+            avisos_en(l, m, (n0_rect_t){(int16_t)(c.x + 24), (int16_t)(c.y + 66), (int16_t)(c.w - 48), (int16_t)(c.h - 90)}, q, n, total, true);
+            char t[40];
+            n0_mayusculas(t, (int)sizeof(t), PIE);
+            en_medio(l, fp, (int16_t)(H - 44), t, N0_PAPEL);
+        }
+    }
 }
 
 // Un relleno a cuadros: el gris de aquí.

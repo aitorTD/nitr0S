@@ -209,9 +209,7 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d, int64_t despertar_s) {
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     bool hay_teclas = armar_botones();
     if (d != N0_DORMIR_LIGERO) armar_carga();
-    // Un minuto de propina: el oscilador del sueño se adelanta o se atrasa, y llegar antes
-    // de hora es despertar para nada.
-    uint64_t espera = despertar_s >= 0 ? ((uint64_t)despertar_s + 60) * 1000u : 0;
+    uint64_t espera = despertar_s >= 0 ? ((uint64_t)despertar_s + 1) * 1000u : 0;
     if (espera > 0) esp_sleep_enable_timer_wakeup(espera * 1000u);
 
     // Sin ninguna tecla que despierte, el sueño profundo deja de ser dormir y
@@ -234,6 +232,15 @@ void sueno_ejecutar(n0_arbitro_t *a, n0_decision_t d, int64_t despertar_s) {
     // Profundo: esto NO VUELVE. Al despertar, el aparato arranca otra vez y el
     // registro se relee de la flash. Que la RAM se pierda es el diseño, no un
     // efecto secundario: obliga a que lo que importe esté guardado ANTES.
+    esp_deep_sleep_start();
+}
+
+void sueno_seguir_dormido(int64_t despertar_s) {
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    // Sin teclas que despierten queda el plazo, que siempre lo hay.
+    (void)armar_botones();
+    armar_carga();
+    esp_sleep_enable_timer_wakeup(((uint64_t)(despertar_s > 0 ? despertar_s : 0) + 1) * 1000000u);
     esp_deep_sleep_start();
 }
 
@@ -344,7 +351,7 @@ static void apagado_dormir(void) {
 
 void sueno_apagar(int64_t despertar_s) {
     g_apagado = APAGADO_SI;
-    g_alarma_us = despertar_s >= 0 ? esp_rtc_get_time_us() + ((uint64_t)despertar_s + 60) * 1000000u : 0;
+    g_alarma_us = despertar_s >= 0 ? esp_rtc_get_time_us() + ((uint64_t)despertar_s + 1) * 1000000u : 0;
     ESP_LOGI(ETQ, "apagando: solo el botón de encendido despierta, y yo solo en %lld s", (long long)despertar_s);
     // Lo que quedara armado de un sueño anterior no vale aquí.
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);

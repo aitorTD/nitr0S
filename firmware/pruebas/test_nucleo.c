@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../nucleo/lectura.h"
+#include "../nucleo/alarma.h"
 #include "../nucleo/almacen.h"
 #include "../nucleo/repetir.h"
 #include "../nucleo/panel.h"
@@ -4353,6 +4354,119 @@ static void test_calendario_formato(void) {
     }
 }
 
+static void mete_en(n0_almacen_t *a, uint16_t tipo, uint64_t seq, uint16_t campo, const void *val, uint16_t n) {
+    static uint8_t buf[8192];
+    static n0_op_t op;
+    static uint64_t lam = 100;
+    memset(&op, 0, sizeof(op));
+    op.schema = N0_OP_SCHEMA;
+    op.kind = campo ? N0_OP_FIJAR : N0_OP_CREAR;
+    op.autor = 1;
+    op.autor_tipo = N0_AUTOR_CONSOLA;
+    op.lamport = op.version_campo = ++lam;
+    op.tipo_entidad = tipo;
+    op.entidad = (n0_entidad_t){1, seq};
+    op.campo = campo;
+    op.n_valor = n;
+    memcpy(op.valor, val, n);
+    n0_almacen_recibir(a, buf, n0_op_codificar(buf, sizeof(buf), &op));
+}
+
+// Un recordatorio para el instante `t`.
+static void mete_aviso(n0_almacen_t *a, uint32_t seq, const char *txt, int64_t t, uint8_t repite) {
+    uint8_t cu[8], hecho = 0;
+    for (int i = 0; i < 8; i++) cu[i] = (uint8_t)((uint64_t)t >> (56 - 8 * i));
+    mete_en(a, 12, seq, 0, "", 0);
+    mete_en(a, 12, seq, 1, txt, (uint16_t)strlen(txt));
+    mete_en(a, 12, seq, 2, &hecho, 1);
+    mete_en(a, 12, seq, 4, cu, 8);
+    mete_en(a, 12, seq, 5, &repite, 1);
+}
+
+static void test_avisos_y_alarma(void) {
+    static n0_almacen_t a;
+    static uint8_t log[8192], valores[4096];
+    n0_almacen_init(&a, log, sizeof(log), 0xD0, dueno_prueba, valores, sizeof(valores));
+    n0_almacen_activar(&a);
+    n0_almacen_reloj(NULL, NULL);
+    const int64_t hoy = (int64_t)HORARIO_MIE * 86400, NUEVE = hoy + 9 * 3600;
+    n0_alarma_estado_t e = {0};
+    COMPRUEBA(n0_alarma_faltan_s(&e, hoy) == -1 && n0_alarma_mirar(&e, hoy) == N0_ALARMA_NADA, "sin nada, algo suena");
+
+    mete_aviso(&a, 1, "Dentista", NUEVE, N0_REPITE_NO);
+    mete_aviso(&a, 2, "Reciclaje", NUEVE - 14 * 86400, N0_REPITE_SEMANA);
+    mete_aviso(&a, 3, "Pastilla", NUEVE - 86400 * 3, N0_REPITE_DIA);
+    mete_aviso(&a, 4, "Alquiler", NUEVE + 3600, N0_REPITE_MES);
+
+    // En el calendario, cada uno en su día, y el diario en ninguno.
+    static n0_calendario_t c;
+    memset(&c, 0, sizeof(c));
+    const int32_t dic = HORARIO_MIE - 29;
+    COMPRUEBA(n0_almacen_calendario_avisos(dic, HORARIO_MIE, &c), "no hay avisos");
+    COMPRUEBA(c.n == 3 && c.citas[0].aviso && !strcmp(c.citas[2].titulo, "Alquiler") && c.citas[2].ini == 600 && c.citas[2].repite == N0_REPITE_MES,
+              "el día 30 salen %d", c.n);
+    COMPRUEBA(c.avisos[15] == 1 && c.avisos[22] == 1 && c.avisos[29] == 3 && !c.avisos[28] && !c.avisos[30] && !c.cuantas[29], "los aros de diciembre");
+    COMPRUEBA(c.siguiente == HORARIO_MIE + 7, "el siguiente es el %d", (int)(c.siguiente - HORARIO_MIE));
+    memset(&c, 0, sizeof(c));
+    n0_almacen_calendario_avisos(dic + 31 + 31, dic + 31 + 31, &c);
+    COMPRUEBA(c.avisos[2] == 1 && c.avisos[27] == 1 && !c.avisos[29], "los aros de febrero");
+
+    // Suenan los tres de las nueve juntos, y no antes.
+    COMPRUEBA(n0_alarma_faltan_s(&e, NUEVE - 600) == 600, "faltan %d", (int)n0_alarma_faltan_s(&e, NUEVE - 600));
+    COMPRUEBA(n0_alarma_mirar(&e, NUEVE - 1) == N0_ALARMA_NADA && !e.hasta_s, "suena antes de hora");
+    COMPRUEBA(n0_alarma_mirar(&e, NUEVE) == N0_ALARMA_SUENA && e.hasta_s == NUEVE, "no suena a su hora");
+    static n0_alarma_t q[N0_ALARMAS];
+    int total = 0;
+    COMPRUEBA(n0_almacen_alarmas(e.vista_s, e.hasta_s, q, N0_ALARMAS, &total) == 3 && total == 3 && !strcmp(q[0].hora, "09:00"), "suenan %d", total);
+    COMPRUEBA(n0_almacen_alarmas(e.vista_s, e.hasta_s, q, 2, &total) == 2 && total == 3, "con sitio para dos");
+    // Se queda puesta, repite cada minuto unas cuantas veces, y si llega otra se suma.
+    COMPRUEBA(n0_alarma_mirar(&e, NUEVE + 30) == N0_ALARMA_NADA, "repite antes del minuto");
+    int toques = 1;
+    for (int64_t t = NUEVE + 60; t < NUEVE + 1800; t += 20) toques += n0_alarma_mirar(&e, t) == N0_ALARMA_SUENA;
+    COMPRUEBA(toques == N0_ALARMA_TOQUES && e.hasta_s == NUEVE, "toca %d veces", toques);
+    COMPRUEBA(n0_alarma_mirar(&e, NUEVE + 3600) == N0_ALARMA_SUENA, "la de las diez no se suma");
+    COMPRUEBA(n0_almacen_alarmas(e.vista_s, e.hasta_s, q, N0_ALARMAS, &total) == 4 && !strcmp(q[3].hora, "10:00"), "a las diez hay %d", total);
+    n0_alarma_quitar(&e);
+    COMPRUEBA(n0_alarma_mirar(&e, NUEVE + 3601) == N0_ALARMA_NADA && !e.hasta_s, "vuelve después de quitarla");
+    // Sin marcar, el diario vuelve a sonar mañana.
+    COMPRUEBA(n0_alarma_faltan_s(&e, NUEVE + 3601) == 86400 - 3601, "mañana");
+
+    // Lo que pasó hace mucho no suena, y lo de hace un momento sí. Sin corriente, casi nada.
+    n0_alarma_estado_t f = {.vista_s = NUEVE - 5 * 86400};
+    COMPRUEBA(n0_alarma_mirar(&f, NUEVE + 1200) == N0_ALARMA_NADA, "suena veinte minutos tarde");
+    f.vista_s = NUEVE - 5 * 86400;
+    COMPRUEBA(n0_alarma_mirar(&f, NUEVE + 600) == N0_ALARMA_SUENA, "no suena diez minutos tarde");
+    n0_alarma_estado_t g = {0};
+    COMPRUEBA(n0_alarma_mirar(&g, NUEVE + 300) == N0_ALARMA_NADA, "recién encendido suena lo de antes");
+    // El reloj, hacia atrás: ni se queda muda ni repite.
+    n0_alarma_estado_t h = {.vista_s = NUEVE + 7200};
+    COMPRUEBA(n0_alarma_mirar(&h, NUEVE - 60) == N0_ALARMA_NADA && n0_alarma_faltan_s(&h, NUEVE - 60) == 60, "el reloj atrás");
+
+    // Hecho en otro sitio, el cartel se va solo.
+    COMPRUEBA(n0_alarma_mirar(&h, NUEVE) == N0_ALARMA_SUENA, "no suena");
+    const uint8_t si = 1;
+    for (uint32_t k = 1; k <= 3; k++) mete_en(&a, 12, k, 2, &si, 1);
+    COMPRUEBA(n0_alarma_mirar(&h, NUEVE + 5) == N0_ALARMA_SE_FUE && !h.hasta_s, "se queda sin nada que decir");
+
+    // Los carteles, en todos los temas y con textos imposibles: no se sale nada del lienzo.
+    static uint8_t bits[480 / 8 * 800 + 64];
+    memset(q, 0, sizeof(q));
+    for (int i = 0; i < N0_ALARMAS; i++) {
+        snprintf(q[i].hora, sizeof(q[i].hora), "%02d:59", 10 + i);
+        memset(q[i].texto, i % 2 ? 'W' : 'a', sizeof(q[i].texto) - 1);
+        for (int k = 9; i % 3 && k < 130; k += 9) q[i].texto[k] = ' ';
+    }
+    for (int t = 0; t < N0_TEMAS; t++)
+        for (int n = 1; n <= N0_ALARMAS; n++) {
+            n0_lienzo_t l;
+            memset(bits + 48000, 0x5a, 64);
+            n0_lienzo_init(&l, bits, 480, 800);
+            n0_alarma_cartel(&l, n0_tema(t), q, n, n == N0_ALARMAS ? 40 : n);
+            for (int k = 0; k < 6; k++) n0_alarma_destello(&l, n0_tema(t), k, "23:59");
+            for (int k = 0; k < 64; k++) COMPRUEBA(bits[48000 + k] == 0x5a, "el tema %d se sale", t);
+        }
+}
+
 static void test_calendario_app(void) {
     static n0_almacen_t a;
     static n0_lanzador_t l;
@@ -7158,6 +7272,7 @@ int main(void) {
     test_completar_lo_que_se_repite();
     test_calendario_formato();
     test_calendario_app();
+    test_avisos_y_alarma();
     test_pomodoro_un_ciclo();
     test_pomodoro_saltar_y_olvidar();
     test_pomodoro_guardar();

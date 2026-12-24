@@ -2,7 +2,8 @@
 //
 // Con el estilo del calendario del iPhone, que es lo que pidió el autor: el mes arriba, un
 // punto bajo los días que tienen algo y, debajo, lo del día elegido con su hora. Los eventos
-// se escriben en el panel web o los pone el agente; aquí se miran.
+// se escriben en el panel web o los pone el agente; aquí se miran. Los recordatorios salen
+// también en su día, con un aro en vez de un punto y una campana en su fila.
 //
 // Los botones del canto pasan de día y los del pulgar bajan y suben una semana, que en la
 // rejilla es una fila: igual que en el inicio. OK salta al siguiente día que tenga algo, y
@@ -13,6 +14,7 @@
 
 #include "../nucleo/app.h"
 #include "../nucleo/render.h"
+#include "../nucleo/repetir.h"
 #include "../nucleo/vista.h"
 #include "registro.h"
 
@@ -23,7 +25,7 @@ typedef struct {
 
     // Los textos. El árbol solo guarda punteros.
     char anyo[12], titulo[40], puntos[32];
-    char cuando[N0_CAL_CITAS][16], hasta[N0_CAL_CITAS][24];
+    char cuando[N0_CAL_CITAS][16], hasta[N0_CAL_CITAS][32];
 } estado_t;
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
@@ -63,6 +65,24 @@ static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
     return N0_OK;
 }
 
+// Un año a cada lado, y nunca donde la Pi no haya contado: un día sin punto se leería como
+// libre. Sin nada de la Pi es un calendario de pared, y vale igual.
+static void limites(const estado_t *e, int32_t *desde, int32_t *ultimo) {
+    *desde = e->hoy - 366;
+    *ultimo = e->hoy + 366;
+    if (e->c.ultimo <= e->hoy) return;
+    *desde = e->c.desde < e->hoy ? e->c.desde : e->hoy;
+    *ultimo = e->c.ultimo;
+}
+
+// El siguiente día con algo. Tras el último, hoy: así dar a OK recorre lo que viene y vuelve a
+// empezar.
+static int32_t proximo(const estado_t *e) {
+    int32_t desde, ultimo;
+    limites(e, &desde, &ultimo);
+    return e->c.siguiente && e->c.siguiente <= ultimo ? e->c.siguiente : e->hoy;
+}
+
 static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     estado_t *e = est(c);
     if (ev->tipo == N0_EV_DATOS_CAMBIADOS) cargar(c);
@@ -76,18 +96,12 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         case N0_ACT_IZQUIERDA: dia -= paso; break;
         case N0_ACT_SIGUIENTE: dia += 7 * paso; break;
         case N0_ACT_ANTERIOR: dia -= 7 * paso; break;
-        // Tras el último, a hoy: así dar a OK recorre lo que viene y vuelve a empezar.
-        case N0_ACT_ELEGIR: dia = e->c.siguiente ? e->c.siguiente : e->hoy; break;
+        case N0_ACT_ELEGIR: dia = proximo(e); break;
         case N0_ACT_ELEGIR_LARGO: dia = e->hoy; break;
         default: return N0_OK;
     }
-    // Un año a cada lado, y nunca donde la Pi no haya contado: un día sin punto se leería
-    // como libre. Sin nada de la Pi es un calendario de pared, y vale igual.
-    int32_t desde = e->hoy - 366, ultimo = e->hoy + 366;
-    if (e->c.ultimo > e->hoy) {
-        desde = e->c.desde < e->hoy ? e->c.desde : e->hoy;
-        ultimo = e->c.ultimo;
-    }
+    int32_t desde, ultimo;
+    limites(e, &desde, &ultimo);
     if (dia < desde) dia = desde;
     if (dia > ultimo) dia = ultimo;
     if (dia != e->dia) {
@@ -105,6 +119,13 @@ static void hora(char *out, size_t cap, const char *antes, int min) {
 static void colgar(estado_t *e, n0_vista_t *v, int16_t mes, int i) {
     const n0_cita_t *q = &e->c.citas[i];
     char *cuando = e->cuando[i], *hasta = e->hasta[i];
+    if (q->aviso) {
+        const char *cada = n0_repite_nombre(q->repite);
+        hora(cuando, sizeof(e->cuando[i]), "", q->ini);
+        snprintf(hasta, sizeof(e->hasta[i]), "Recordatorio%s%s", cada ? " · " : "", cada ? cada : "");
+        n0_cita_aviso(v, mes, q->titulo, cuando, hasta);
+        return;
+    }
     const bool entero = q->ini == N0_CAL_SIN_HORA, empieza = q->dia == e->dia, acaba = q->hasta == e->dia;
     hasta[0] = 0;
     if (!entero && acaba && !empieza && q->fin != N0_CAL_SIN_HORA) {
@@ -138,7 +159,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     int d = 0;
     const int32_t mes = n0_mes_de(e->dia, &d), uno = n0_mes_dia(mes, 1);
     const int largo = n0_mes_largo(mes);
-    for (int i = 0; i < largo; i++) e->puntos[i] = (char)('0' + (e->c.cuantas[i] > 3 ? 3 : e->c.cuantas[i]));
+    for (int i = 0; i < largo; i++)
+        e->puntos[i] = (char)('0' + (e->c.cuantas[i] > 3 ? 3 : e->c.cuantas[i]) + (e->c.avisos[i] ? 4 : 0));
     e->puntos[largo] = 0;
     snprintf(e->anyo, sizeof(e->anyo), "%d", (int)(mes / 12));
     const char *cual = e->dia == e->hoy ? "Hoy · " : e->dia == e->hoy + 1 ? "Mañana · " : "";
@@ -155,7 +177,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_DERECHA, "Día siguiente");
     n0_accion(v, b, N0_ACT_ANTERIOR, "Sem -");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Sem +");
-    n0_accion(v, b, N0_ACT_ELEGIR, e->c.siguiente ? "Próximo" : "Hoy");
+    n0_accion(v, b, N0_ACT_ELEGIR, proximo(e) != e->hoy ? "Próximo" : "Hoy");
     n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Hoy");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
@@ -163,10 +185,10 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
-    .subtitulo = "El mes y sus eventos",
+    .subtitulo = "Eventos y recordatorios",
     .texto = "Un mes entero con los días que tienen algo, y debajo lo del día que elijas.",
-    .novedades = "El agente también puede apuntar eventos.",
-    .version = "0.9.5",
+    .novedades = "Los recordatorios salen en su día, con un aro y una campana. Los diarios no.",
+    .version = "0.9.28",
     .datos = "Panel web",
 };
 

@@ -192,6 +192,18 @@ int n0_almacen_compra(n0_trozo_fila_t *out, int max, int *total);
 // Lo de n0_servicios_t, para el sistema. Falso si no ha llegado ninguno.
 bool n0_almacen_horario(int32_t dia, n0_horario_dia_t *out, int32_t *hasta);
 bool n0_almacen_calendario(int32_t primero, int32_t dia, n0_calendario_t *out);
+// Suma los recordatorios sin hacer, cada uno en su día. Los que se repiten cada semana o cada
+// mes salen todas las veces; los diarios no, que llenarían el mes. Devuelve si hay alguno.
+bool n0_almacen_calendario_avisos(int32_t primero, int32_t dia, n0_calendario_t *out);
+
+// --- La alarma de los recordatorios --------------------------------------------
+//
+// Cuándo suena el primero que toca después de `tras`, en segundos Unix, o 0 si ninguno. Los
+// que se repiten cuentan todas las veces, aunque el de ayer siga sin marcar.
+int64_t n0_almacen_alarma_tras(int64_t tras);
+// Los que han sonado después de `tras` y hasta `hasta`, por su hora: cuántos puso, y en
+// `total` cuántos son.
+int n0_almacen_alarmas(int64_t tras, int64_t hasta, n0_alarma_t *out, int max, int *total);
 
 // Quién se entera de lo que acaba de entrar, para poder GUARDARLO.
 //

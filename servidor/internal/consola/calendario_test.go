@@ -48,6 +48,35 @@ func TestElCalendarioDesdeElPanel(t *testing.T) {
 	}
 }
 
+func TestLosRecordatoriosEnElCalendario(t *testing.T) {
+	f := nuevo(t)
+	f.entrar()
+	ve := func(d string) string { _, h := f.get("/calendario?dia=" + d); return h }
+	for _, x := range [][3]string{{"<Dentista>", "2027-01-12T09:30", ""}, {"Reciclaje", "2027-01-05T20:00", "semanal"},
+		{"Alquiler", "2026-10-31T10:00", "mensual"}, {"Pastilla", "2026-01-01T09:00", "diario"}} {
+		f.post("/recordatorios/crear", url.Values{"texto": {x[0]}, "cuando": {x[1]}, "repetir": {x[2]}})
+	}
+	h := ve("2027-01-12")
+	for _, q := range []string{"&lt;Dentista&gt;", "09:30", "Reciclaje", "cada semana", "sin eventos, 2 recordatorios"} {
+		if !strings.Contains(h, q) {
+			t.Errorf("el 12 no dice %q", q)
+		}
+	}
+	if strings.Contains(h, "Pastilla") {
+		t.Error("los diarios no tenían que salir")
+	}
+	// Del 28 de diciembre al 31 de enero: cuatro martes desde el 5, el 12 dos juntos, y el 31 dos veces.
+	if n := strings.Count(h, "<em></em>"); n != 6 {
+		t.Errorf("hay %d días con aro", n)
+	}
+	if h = ve("2027-02-28"); !strings.Contains(h, "Alquiler") || strings.Contains(ve("2027-02-27"), `href="/recordatorios"><span class="redondo de-campana`) {
+		t.Error("el 31 en febrero es el 28")
+	}
+	if _, h = f.get("/calendario?dia=2027-01-04"); !strings.Contains(h, "recordatorio") {
+		t.Error("lo que viene después no los trae")
+	}
+}
+
 func TestUnRecordatorioQueSeRepite(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()

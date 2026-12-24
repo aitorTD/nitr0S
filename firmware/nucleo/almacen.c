@@ -1217,10 +1217,97 @@ bool n0_almacen_calendario(int32_t primero, int32_t dia, n0_calendario_t *out) {
     return false;
 }
 
+// Un recordatorio con fecha y sin hacer.
+typedef struct {
+    const uint8_t *texto;
+    uint16_t n;
+    int64_t cuando;
+    uint8_t repite, dia_mes;
+} aviso_t;
+
+static bool leer_aviso(const n0_ent_t *e, aviso_t *a) {
+    const n0_fusion_t *f = &g_al->fus;
+    if (e->tipo != TIPO_RECORDATORIO || !n0_ent_viva(f, e)) return false;
+    uint16_t nh = 0, nr = 0;
+    const uint8_t *h = n0_ent_valor(f, e, CAMPO_HECHO, &nh);
+    if (h && nh > 0 && h[0] == 1) return false;
+    a->texto = n0_ent_valor(f, e, CAMPO_TEXTO, &a->n);
+    if (!a->texto || a->n == 0 || !leer_i64(f, e, CAMPO_CUANDO, &a->cuando) || a->cuando <= 0) return false;
+    const uint8_t *r = n0_ent_valor(f, e, CAMPO_REPETIR, &nr);
+    a->repite = r && nr && n0_repite_nombre(r[0]) ? r[0] : N0_REPITE_NO;
+    a->dia_mes = r && nr > 1 ? r[1] : 0;
+    return true;
+}
+
+// La primera vez que toca después de `tras`, o 0.
+static int64_t toca_tras(const aviso_t *a, int64_t tras) {
+    if (a->cuando > tras) return a->cuando;
+    return a->repite == N0_REPITE_NO ? 0 : n0_repite_siguiente(a->repite, a->dia_mes, a->cuando, tras, g_desfase_s);
+}
+
+bool n0_almacen_calendario_avisos(int32_t primero, int32_t dia, n0_calendario_t *out) {
+    bool hay = false;
+    for (int i = 0; g_al && i < g_al->fus.n; i++) {
+        aviso_t a;
+        if (!leer_aviso(&g_al->fus.ents[i], &a) || a.repite == N0_REPITE_DIA) continue;
+        hay = true;
+        // De dos en dos días por delante, para que el cambio de hora no se coma ninguna. Se
+        // sigue hasta pasar del mes y del día elegido: la siguiente también cuenta.
+        const int32_t mira = primero < dia ? primero : dia;
+        for (int64_t t = toca_tras(&a, (int64_t)(mira - 2) * 86400); t > 0; t = toca_tras(&a, t)) {
+            const int64_t local = t + (g_desfase_s ? g_desfase_s(t) : 0);
+            n0_cita_t c = {.ini = (uint16_t)(local % 86400 / 60), .fin = N0_CAL_SIN_HORA, .aviso = true, .repite = a.repite};
+            c.dia = c.hasta = (int32_t)(local / 86400);
+            if (c.dia >= mira) {
+                copiar_texto(c.titulo, sizeof(c.titulo), a.texto, a.n);
+                n0_calendario_poner(out, primero, dia, &c);
+            }
+            if (c.dia > dia && c.dia >= primero + 31) break;
+        }
+    }
+    return hay;
+}
+
+int64_t n0_almacen_alarma_tras(int64_t tras) {
+    int64_t pronto = 0;
+    for (int i = 0; g_al && i < g_al->fus.n; i++) {
+        aviso_t a;
+        if (!leer_aviso(&g_al->fus.ents[i], &a)) continue;
+        const int64_t t = toca_tras(&a, tras);
+        if (t > 0 && (!pronto || t < pronto)) pronto = t;
+    }
+    return pronto;
+}
+
+int n0_almacen_alarmas(int64_t tras, int64_t hasta, n0_alarma_t *out, int max, int *total) {
+    int n = 0;
+    *total = 0;
+    for (int i = 0; g_al && i < g_al->fus.n; i++) {
+        aviso_t a;
+        if (!leer_aviso(&g_al->fus.ents[i], &a)) continue;
+        const int64_t t = toca_tras(&a, tras);
+        if (t <= 0 || t > hasta) continue;
+        (*total)++;
+        int k = n;
+        while (k > 0 && t < out[k - 1].cuando_s) k--;
+        if (k >= max) continue;
+        for (int j = n < max ? n : max - 1; j > k; j--) out[j] = out[j - 1];
+        if (n < max) n++;
+        memset(&out[k], 0, sizeof(out[k]));
+        copiar_texto(out[k].texto, sizeof(out[k].texto), a.texto, a.n);
+        out[k].cuando_s = t;
+        const int32_t m = (int32_t)((t + (g_desfase_s ? g_desfase_s(t) : 0)) % 86400 / 60);
+        const char h[] = {(char)('0' + m / 600), (char)('0' + m / 60 % 10), ':', (char)('0' + m % 60 / 10), (char)('0' + m % 10), 0};
+        memcpy(out[k].hora, h, sizeof(h));
+    }
+    return n;
+}
+
 static n0_err_t sv_calendario(n0_ctx_t *c, int32_t primero, int32_t dia, n0_calendario_t *out) {
     if (!(c->capacidades & N0_CAP_STORE)) return N0_ERR_SIN_CAP;
     if (!g_al || !out) return N0_ERR_ARG;
-    return n0_almacen_calendario(primero, dia, out) ? N0_OK : N0_ERR_NO_ENCONTRADO;
+    const bool eventos = n0_almacen_calendario(primero, dia, out);
+    return n0_almacen_calendario_avisos(primero, dia, out) || eventos ? N0_OK : N0_ERR_NO_ENCONTRADO;
 }
 
 static n0_err_t sv_pomodoro(n0_ctx_t *c, n0_pomo_t **out) {

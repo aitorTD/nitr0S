@@ -203,6 +203,12 @@ int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
 #define N0_POMO_CUADROS 6
 void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo);
 
+// LA ALARMA DE UN RECORDATORIO: los mismos seis carteles, con su hora, y el que se queda puesto
+// hasta que alguien pulse algo. Van todos los que suenan a la vez, por su hora; la grande es la
+// del último. `total` son los que hay, por si no caben.
+void n0_alarma_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *hora);
+void n0_alarma_cartel(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_alarma_t *q, int n, int total);
+
 // Pinta. Devuelve 0 si todo fue bien, o el error de validación del árbol: el
 // núcleo no pinta un árbol inválido, lo rechaza.
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m);

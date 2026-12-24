@@ -19,11 +19,14 @@ typedef struct {
     uint16_t ini, fin;   // minutos. ini sin hora: dura el día entero; fin sin hora: no se sabe
     char titulo[61];
     char lugar[41];      // vacío si no tiene
+    bool aviso;          // es un recordatorio y no un evento
+    uint8_t repite;      // N0_REPITE_*, si es un aviso
 } n0_cita_t;
 
 typedef struct {
     int32_t desde, ultimo;   // de qué día a qué día se sabe todo; ultimo 0, nada
     uint8_t cuantas[31];     // eventos de cada día del mes que se mira
+    uint8_t avisos[31];      // y recordatorios
     int32_t siguiente;       // el primer día con algo que empiece después del elegido, o 0
     int16_t n, total;        // del día elegido: los de abajo, y los que hay
     n0_cita_t citas[N0_CAL_CITAS];  // los de todo el día, delante; luego por su hora
@@ -32,6 +35,8 @@ typedef struct {
 // Suma a `out` lo que diga un campo, con el mes que empieza en `primero` y el día elegido.
 // Un campo que no se entienda entero no suma nada.
 bool n0_calendario_leer(const uint8_t *b, size_t n, int32_t primero, int32_t dia, n0_calendario_t *out);
+// Suma una sola cita, de donde venga.
+void n0_calendario_poner(n0_calendario_t *out, int32_t primero, int32_t dia, const n0_cita_t *q);
 
 // Un mes, contado desde el año 0: el año es mes / 12.
 int32_t n0_mes_de(int32_t dia, int *dia_del_mes);

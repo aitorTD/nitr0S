@@ -273,6 +273,19 @@ static void sembrar_calendario(int64_t hoy) {
     }
     n0_entidad_t e = n0_almacen_crear(&g_almacen, 80);
     n0_almacen_fijar(&g_almacen, e, 80, 1, b, w);
+    // Y recordatorios: uno suelto, otro de cada semana y otro diario, que no sale.
+    static const struct { int d, h; uint8_t repite; const char *que; } R[] = {
+        {0, 9, 0, "Renovar el DNI"}, {-2, 20, 2, "Sacar el reciclaje"}, {0, 22, 1, "Tomar la pastilla"}, {1, 13, 0, "Pagar el recibo de la comunidad"}};
+    for (size_t i = 0; i < sizeof(R) / sizeof(R[0]); i++) {
+        e = n0_almacen_crear(&g_almacen, 12);
+        const uint64_t local = (uint64_t)(hoy + R[i].d) * 86400 + (uint64_t)R[i].h * 3600;
+        const uint64_t t = local - (uint64_t)desfase_local((int64_t)local);
+        uint8_t t8[8];
+        for (int k = 0; k < 8; k++) t8[k] = (uint8_t)(t >> (56 - 8 * k));
+        n0_almacen_fijar(&g_almacen, e, 12, 1, R[i].que, (uint16_t)strlen(R[i].que));
+        n0_almacen_fijar(&g_almacen, e, 12, 4, t8, 8);
+        if (R[i].repite) n0_almacen_fijar(&g_almacen, e, 12, 5, &R[i].repite, 1);
+    }
 }
 
 static void sembrar_pomodoros(void) {
@@ -833,6 +846,24 @@ int guion_ejecutar(const char *dir, int tema) {
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
         n0_pomo_destello(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), k, "Fin del enfoque");
         snprintf(ruta, sizeof(ruta), "%s/80-destello-%d.pbm", dir, k);
+        if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
+    }
+
+    // La alarma de un recordatorio: uno, tres a la vez, y demasiados.
+    static const char *const SUENAN[] = {"Llamar al dentista para cambiar la cita del jueves", "Tomar la pastilla", "Sacar el reciclaje",
+                                         "Pagar el recibo de la comunidad", "Regar las plantas del balcón", "Recoger el paquete",
+                                         "Comprar pilas", "Escribir a Marta"};
+    static const int CUANTOS[] = {1, 3, 12};
+    for (int k = 0; k < 3; k++) {
+        static n0_alarma_t q[N0_ALARMAS];
+        const int n = CUANTOS[k] < N0_ALARMAS ? CUANTOS[k] : N0_ALARMAS;
+        for (int i = 0; i < n; i++) {
+            snprintf(q[i].texto, sizeof(q[i].texto), "%s", SUENAN[i]);
+            snprintf(q[i].hora, sizeof(q[i].hora), "%s", k == 2 && i == 0 ? "09:15" : "09:30");
+        }
+        n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
+        n0_alarma_cartel(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), q, n, CUANTOS[k]);
+        snprintf(ruta, sizeof(ruta), "%s/81-alarma-%d.pbm", dir, CUANTOS[k]);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
 
