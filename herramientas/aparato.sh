@@ -318,7 +318,9 @@ cmd_nitr0s() {
 # de casa, que no está en git.
 cmd_publicar() {
     [ -n "$1" ] || morir "¿a qué Pi? $0 publicar usuario@pi"
-    ( cd "$RAIZ" && [ -z "$(git status --porcelain)" ] ) \
+    # Un fichero suelto solo cuenta si está donde se compila.
+    ( cd "$RAIZ" && [ -z "$(git status --porcelain --untracked-files=no)" ] &&
+        [ -z "$(git status --porcelain -- firmware VERSION)" ] ) \
         || morir "hay cambios sin commit. Solo se publica lo que está en un commit."
     if [ ! -s "$NITROS/main/ca-de-casa.pem" ] ||
         cmp -s "$NITROS/main/ca-de-casa.pem" "$NITROS/main/ca-de-casa.pem.ejemplo"; then
