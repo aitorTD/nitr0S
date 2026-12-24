@@ -423,12 +423,13 @@ function tic(ahora) {
 }
 function despertar() { sucio = true; if (!corriendo) { corriendo = true; requestAnimationFrame(tic); } }
 
-// --- Los diez temas ----------------------------------------------------------
-const TEMAS = ['nitr0S', 'Limpio', 'Papel', 'Clásico', 'Cupertino', 'Windows 95', 'Outer Wilds', 'Abisal', 'Vinilo', 'Alhambra'];
+// --- Los temas ---------------------------------------------------------------
+// Seis, que con todos la tira se hace muy larga. El número es el que tienen en el firmware.
+const TEMAS = [[0, 'nitr0S'], [5, 'Windows 95'], [6, 'Outer Wilds'], [7, 'Abisal'], [9, 'Alhambra'], [10, 'Menhir']];
 const tira = $('.tira');
 let tiras = [], viendo = '', vista = false;
 function montarTira() {
-  tiras = TEMAS.map((t, i) => {
+  tiras = TEMAS.map(([i, t]) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('aria-pressed', i === tema);
@@ -438,7 +439,7 @@ function montarTira() {
     b.onclick = () => {
       tema = i;
       n0?.tema(i);
-      tiras.forEach((c, k) => c.boton.setAttribute('aria-pressed', k === i));
+      tiras.forEach(c => c.boton.setAttribute('aria-pressed', c.boton === b));
     };
     tira.append(b);
     const c = new Cristal(b.firstChild);
@@ -452,7 +453,7 @@ function pintarTiras() {
   if (n0.dormido() !== (viendo === 'apagado' ? 1 : 0)) n0.encendido();
   if (viendo !== 'apagado') n0.abrir(viendo ? APPS[viendo] : -1);
   tiras.forEach((c, i) => {
-    n0.tema(i);
+    n0.tema(TEMAS[i][0]);
     const b = hoja().slice();
     setTimeout(() => { c.poner(b, vista ? 'rapido' : 'completo'); if (c.cambiando) { vivos.add(c); despertar(); } }, quieto ? 0 : i * 70);
   });

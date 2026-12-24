@@ -53,6 +53,12 @@ char *strstr(const char *a, const char *b) {
     const size_t n = strlen(b);
     for (;; a++) { if (!strncmp(a, b, n)) return (char *)a; if (!*a) return 0; }
 }
+char *strncat(char *d, const char *s, size_t n) {
+    char *f = d + strlen(d);
+    while (n-- && *s) *f++ = *s++;
+    *f = 0;
+    return d;
+}
 char *strncpy(char *d, const char *s, size_t n) {
     size_t i = 0;
     for (; i < n && s[i]; i++) d[i] = s[i];
