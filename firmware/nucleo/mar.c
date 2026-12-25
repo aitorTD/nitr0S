@@ -60,6 +60,8 @@ static void estampa(n0_lienzo_t *l, const n0_estampa_t *e, int32_t x0, int32_t y
                 if (b & 0x80) p(l, x0 + x + k, y0 + y, v);
 }
 
+void n0_mar_buceador(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) { estampa(l, &n0_estampa_buceador, x, y, v); }
+
 void n0_mar_burbujas(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
     aro(l, x, y, 2, v);
     aro(l, x + 4, y - 11, 3, v);

@@ -10,6 +10,7 @@ enum { N0_MAR_BALLENA = 0, N0_MAR_MANTA, N0_MAR_TORTUGA, N0_MAR_MEDUSA, N0_MAR__
 void n0_mar_ola(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, int16_t grueso, uint8_t v);
 void n0_mar_lluvia(n0_lienzo_t *l, n0_rect_t r, uint8_t v);
 void n0_mar_animal(n0_lienzo_t *l, int cual, int16_t suelo, uint32_t semilla, uint8_t v);
+void n0_mar_buceador(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v);
 void n0_mar_burbujas(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v);
 // Un círculo con agua hasta `mil`: lo que queda debajo se da la vuelta, así que el texto se
 // pinta antes. En calma (`pausa`) el agua es a rayas y deja libre el centro. De `t0` a

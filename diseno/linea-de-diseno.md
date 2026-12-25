@@ -136,8 +136,8 @@ los que eligió el autor; en los demás, cada uno los dibuja a su manera:
 | **Windows 95** | Pestañas, visor y barra a bloques | Una ventana con su título | «El aparato está apagado.» |
 | **Outer Wilds** | La esfera, entre estrellas | Órbitas: el día elegido tiene su luna | El sistema solar |
 | **Abisal** | El aro se llena de agua, con el buceador dentro | Sin rayas, bajo la línea del agua | La Vía Láctea y una ballena |
-| **Vinilo** | Un disco sonando: cada surco es un minuto y el brazo va por el que toca. Al acabar, el disco crece hasta comerse la pantalla | El día elegido, en un disco | El disco entero, con el logotipo en la galleta |
-| **Alhambra** | Un corro de veinticuatro estrellas que se vacían, con un farol dentro. Al acabar, la pantalla se alicata desde el centro | El día elegido, en una estrella | El patio de los Leones de noche, visto desde la galería |
+| **Vinilo** | Un disco sonando: cada surco es un minuto y el brazo va por el que toca. | El día elegido, en un disco | El disco entero, con el logotipo en la galleta |
+| **Alhambra** | Un corro de veinticuatro estrellas que se vacían, con un farol dentro. | El día elegido, en una estrella | El patio de los Leones de noche, visto desde la galería |
 
 Cambian también los titulares, la barra de lo leído, la tapa de un libro que no trae, la
 nota de un test y los bloques de la semana. Lo que **no** cambia, para que se use igual en

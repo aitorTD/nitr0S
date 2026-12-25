@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.33", "25 dic 2026",
+     "· Pomodoro: cada tema tiene su propia animación al terminar el enfoque o el descanso.\n· El aviso indica en grande si ha terminado el enfoque o el descanso, y permanece hasta que se pulsa un botón."},
     {"0.9.32", "25 dic 2026",
      "· El teclado sugiere palabras a partir de las primeras letras. Para añadir una, sube hasta ella y pulsa Escribir.\n· Aprende las palabras nuevas que escribes.\n· Se retira el teclado rápido.\n· Las sugerencias se pueden desactivar en Ajustes › Teclado."},
     {"0.9.31", "25 dic 2026",

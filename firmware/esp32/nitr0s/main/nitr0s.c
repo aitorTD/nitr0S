@@ -47,6 +47,7 @@
 #include "../../../nucleo/agenda.h"
 #include "../../../nucleo/alarma.h"
 #include "../../../nucleo/aviso.h"
+#include "../../../nucleo/final.h"
 #include "../../../nucleo/diario.h"
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
@@ -1409,6 +1410,10 @@ static bool alarma_dibujar(n0_lienzo_t *l, int cuadro) {
     return true;
 }
 
+// EL DEL FINAL DEL POMODORO SE QUEDA hasta que se pulse algo: es su título, o NULL si no lo hay. La
+// app sigue contando debajo. Si suena un recordatorio, va por encima, y al quitarlo vuelve este.
+static const char *g_fin;
+
 // El minuto, ¿se pinta? El cartel, siempre: está por encima de lo que se esté escribiendo.
 static bool el_minuto_se_pinta(void) {
     return g_alarma.hasta_s || (!g_escribiendo && !n0_apps_pomodoro_activo(&S.lanz));
@@ -1432,7 +1437,14 @@ static void pintar(pinta_t modo) {
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     int64_t t_dibujo = esp_timer_get_time();
-    if (!alarma_dibujar(&lz, -1)) n0_pintar(&S.lanz, &lz, n0_tema(g_tema));
+    if (!alarma_dibujar(&lz, -1)) {
+        // La app se pinta aunque la tape el cartel: del árbol sale si hay un campo de texto abierto.
+        n0_pintar(&S.lanz, &lz, n0_tema(g_tema));
+        if (g_fin) {
+            n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            n0_final_cuadro(&lz, n0_tema(g_tema), N0_FINAL_CUADROS - 1, g_fin);
+        }
+    }
     ESP_LOGI(ETQ, "dibujar: %d ms", (int)((esp_timer_get_time() - t_dibujo) / 1000));
     // Qué app, qué paso y cuánto tardó: con el código solo no se sabe dónde mirar.
     if (S.lanz.error_pendiente && S.lanz.ultima_app) {
@@ -1491,10 +1503,11 @@ static void pintar(pinta_t modo) {
         // De blanco a negro con un rápido se queda debajo el tema de antes.
         if (g_tema_nuevo) modo = PINTA_LIMPIEZA;
         g_tema_nuevo = false;
-        // Ni debajo de una app el cartel de la alarma, que es casi todo tinta.
-        static bool habia_cartel;
-        if (habia_cartel && !g_alarma.hasta_s) modo = PINTA_LIMPIEZA;
-        habia_cartel = g_alarma.hasta_s != 0;
+        // Ni debajo de una app un cartel, que es casi todo tinta. Ni debajo del otro.
+        static int habia_cartel;
+        const int cartel = g_alarma.hasta_s ? 1 : g_fin ? 2 : 0;
+        if (habia_cartel && habia_cartel != cartel) modo = PINTA_LIMPIEZA;
+        habia_cartel = cartel;
         if (g_calibrada) rapidos = 0;
         g_calibrada = false;
         // Con el cristal en blanco, un rápido compararía contra algo que ya no está.
@@ -1625,9 +1638,8 @@ static void pomodoro_cargar(void) {
     pomodoro_guardar();
 }
 
-// La del Pomodoro, seis carteles y cada uno lo contrario del anterior, las veces que digan los
-// ajustes. Sin `titulo` es la de un recordatorio, que cuenta lo suyo según el tema.
-// Una tecla la corta: la pulsación se queda en la cola y hace lo que tenga que hacer.
+// La del final del Pomodoro, las veces que digan los ajustes. Sin `titulo` es la de un recordatorio.
+// Una tecla la corta, y se queda en la cola: la recoge quien llama, o cartel_tecla().
 static void animar(const char *titulo, int cuadros) {
     if (!panel_listo() || !g_lienzo) return;
     if (!g_pintado_alguna_vez) return;  // un rápido necesita algo debajo
@@ -1635,7 +1647,7 @@ static void animar(const char *titulo, int cuadros) {
         if (botones_en_cola() || botones_alguno_pulsado()) break;
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        if (titulo) n0_pomo_destello(&lz, n0_tema(g_tema), k, titulo);
+        if (titulo) n0_final_cuadro(&lz, n0_tema(g_tema), k, titulo);
         else if (!alarma_dibujar(&lz, k)) break;
         if (panel_pintar_rapido(g_lienzo) != PANEL_OK) break;
         rapidos++;
@@ -1661,16 +1673,16 @@ static void pomodoro_vuelta(void) {
         minutos = f.minutos;
         ESP_LOGI(ETQ, "pomodoro: se acabó el tiempo");
         if (!n0_apps_pomodoro_delante(&S.lanz)) ESP_LOGW(ETQ, "no se pudo abrir el pomodoro");
-        animar(f.fase == N0_POMO_CONCENTRACION ? "Fin del enfoque" : "Fin del descanso",
-               n0_pomo_repeticiones(p) * N0_POMO_CUADROS);
-        // Con una tecla esperando no se barre: lo pinta ella, y son dos segundos menos.
+        g_fin = f.fase == N0_POMO_CONCENTRACION ? "Fin del enfoque" : "Fin del descanso";
+        animar(g_fin, n0_pomo_repeticiones(p) * N0_FINAL_CUADROS);
+        // Con una tecla esperando no se barre: ella quita el cartel, y son dos segundos menos.
         if (!botones_en_cola()) pintar(PINTA_LIMPIEZA);
         return;
     }
     if (f.minutos == minutos) return;
     bool primero = minutos < 0;  // acaba de empezar: lo ha pintado la propia tecla
     minutos = f.minutos;
-    if (!primero && n0_apps_pomodoro_activo(&S.lanz)) pintar(PINTA_RELOJ);
+    if (!primero && !g_fin && n0_apps_pomodoro_activo(&S.lanz)) pintar(PINTA_RELOJ);
 }
 
 // Espera a que suelten y tira lo pulsado.
@@ -1708,10 +1720,12 @@ static void alarma_vuelta(void) {
 
 // Con el cartel puesto, cualquier tecla lo quita, y la pulsación se gasta en eso. La de encendido
 // también, que no deja evento. Dice si había cartel.
-static bool alarma_tecla(void) {
-    if (!g_alarma.hasta_s) return false;
+static bool cartel_tecla(void) {
+    if (!g_alarma.hasta_s && !g_fin) return false;
     tragar_teclas();
-    n0_alarma_quitar(&g_alarma);
+    // De uno en uno, y el del recordatorio es el que se ve.
+    if (g_alarma.hasta_s) n0_alarma_quitar(&g_alarma);
+    else g_fin = NULL;
     return true;
 }
 
@@ -2026,7 +2040,7 @@ static void avisar_de_datos(void) {
 static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
     // Con la radio encendida el sueño ligero no entra.
     red_apagar();
-    if (rapidos >= LIMPIAR_EN_CABEZADA && !g_escribiendo && !g_alarma.hasta_s) pintar(PINTA_LIMPIEZA);
+    if (rapidos >= LIMPIAR_EN_CABEZADA && !g_escribiendo && !g_alarma.hasta_s && !g_fin) pintar(PINTA_LIMPIEZA);
 
     n0_arbitro_dormir(&S.arb, d);
     // Los cerrojos se han soltado todos; el del plazo de una app, también.
@@ -2064,7 +2078,7 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
             // El minuto se da por pintado: lo pintará la propia pulsación. Si no,
             // el tic del reloj se colaría delante y serían dos refrescos.
             if (m >= 0) *min_pintado = m;
-            if (alarma_tecla()) pintar(PINTA_LIMPIEZA);
+            if (cartel_tecla()) pintar(PINTA_LIMPIEZA);
             seguir = true;
             break;
         }
@@ -2601,7 +2615,7 @@ void app_main(void) {
     g_alarma.apagado = false;
     g_suena_s = 0;
     // Dormido con el cartel puesto, lo que lo despierta lo quita. Sea la tecla que sea.
-    if (causa == N0_DESPERTAR_BOTON) alarma_tecla();
+    if (causa == N0_DESPERTAR_BOTON) cartel_tecla();
     const bool sonando = por_alarma && g_alarma.hasta_s;
 
     // AL ENCENDER SE SINCRONIZA, Y LA PANTALLA PRINCIPAL SALE YA AL DÍA.
@@ -2704,7 +2718,7 @@ void app_main(void) {
 
         bool repintar = false;
         n0_evento_t ev;
-        if ((botones_en_cola() || botones_encendido_pulsado()) && alarma_tecla()) {
+        if ((botones_en_cola() || botones_encendido_pulsado()) && cartel_tecla()) {
             sin_nadie = false;
             n0_arbitro_actividad(&S.arb);
             n0_cerrojo_soltar(&S.arb, cer_entrada);

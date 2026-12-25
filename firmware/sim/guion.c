@@ -12,6 +12,7 @@
 
 #include "../nucleo/almacen.h"
 #include "../nucleo/aviso.h"
+#include "../nucleo/final.h"
 #include "../nucleo/diario.h"
 #include "../nucleo/lanzador.h"
 #include "../nucleo/teclado.h"
@@ -921,10 +922,10 @@ int guion_ejecutar(const char *dir, int tema) {
     g_gustos_falsos[N0_GUSTO_APAGADO] = 0;
     g_adelanto = adelanto;
 
-    for (int k = 0; k < N0_POMO_CUADROS; k++) {
+    for (int k = 0; k < N0_FINAL_CUADROS; k++) {
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
-        n0_pomo_destello(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), k, "Fin del enfoque");
-        snprintf(ruta, sizeof(ruta), "%s/80-destello-%d.pbm", dir, k);
+        n0_final_cuadro(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), k, "Fin del enfoque");
+        snprintf(ruta, sizeof(ruta), "%s/80-final-%d.pbm", dir, k);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
     }
 

@@ -4015,45 +4015,6 @@ static void pomodoro(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m,
     botones_noche(l, v, m, p, n->modo == N0_POMO_V_CORRE ? 2 : 1);
 }
 
-void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo) {
-    static const char grande[] = "00:00";
-    const int32_t cx = l->ancho / 2, cy = l->alto / 2;
-    // El círculo revienta: crece hasta llenar la pantalla, y de vuelta en anillos.
-    static const int16_t R[N0_POMO_CUADROS] = {150, 300, 480, 480, 390, 210};
-    const int k = cuadro % N0_POMO_CUADROS;
-    n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
-    if (m->cajas == N0_CAJA_SURCO) {  // un disco que crece hasta comerse la pantalla
-        n0_surcos_disco(l, cx, cy, R[k], k == 2 || k == 3 ? 172 : R[k] / 3, 100, -60, N0_PAPEL);
-        if (k == 2) {
-            en_medio(l, m->f_titulo, (int16_t)(cy + 4), grande, N0_PAPEL);
-            en_medio(l, f_fuerte(m), (int16_t)(cy + 42), titulo, N0_PAPEL);
-        } else n0_surcos_llena(l, cx, cy, 8, N0_PAPEL);
-        if (k == 3) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
-        return;
-    }
-    if (m->cajas == N0_CAJA_CARTELA) {  // la pared se alicata desde el centro, y se vuelve a quedar a oscuras
-        n0_patio_azulejos(l, (n0_rect_t){0, 0, l->ancho, l->alto}, 48, cx, cy, R[k], N0_PAPEL);
-        if (k == 3) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
-        if (k == 2) {
-            n0_patio_cartela(l, (n0_rect_t){(int16_t)(cx - 206), (int16_t)(cy - 86), 412, 172}, N0_PAPEL);
-            n0_patio_cartela(l, (n0_rect_t){(int16_t)(cx - 200), (int16_t)(cy - 80), 400, 160}, N0_TINTA);
-            en_medio(l, m->f_titulo, (int16_t)(cy - 2), grande, N0_PAPEL);
-            en_medio(l, f_fuerte(m), (int16_t)(cy + 36), titulo, N0_PAPEL);
-        }
-        return;
-    }
-    if (k < 3) {
-        disco(l, cx, cy, R[k], N0_PAPEL);
-        if (k == 2) {
-            en_medio(l, m->f_titulo, (int16_t)(cy - 6), grande, N0_TINTA);
-            en_medio(l, f_fuerte(m), (int16_t)(cy + 34), titulo, N0_TINTA);
-        }
-        return;
-    }
-    for (int32_t r = R[k]; r > 40; r -= 90) anillo(l, cx, cy, r, r - 45, 0, false, N0_PAPEL);
-    if (k == 4) n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto});
-}
-
 // Un relleno a cuadros: el gris de aquí.
 static void a_cuadros(n0_lienzo_t *l, n0_rect_t r, int16_t radio) {
     if (radio > r.w / 2) radio = (int16_t)(r.w / 2);

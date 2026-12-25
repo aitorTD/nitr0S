@@ -16,8 +16,26 @@ lo guarda y lo despierta en `nitr0s.c`.
 - **Apagar pausa.** Si el tiempo se cumplió con el aparato muerto, vale lo previsto.
 - **Saltar y Reiniciar apuntan el tiempo**, pero el bloque solo cuenta si se terminó.
 - **Otro día, ciclo nuevo**: no se retoma el bloque tres de ayer.
-- **El final es la pantalla del revés**, blanca con el círculo negro, después de la animación.
+- **El final es la pantalla del revés**, blanca con el círculo negro. Se ve al quitar el cartel.
   El aparato no tiene altavoz: tiene que verse de lejos y seguir viéndose.
+- **Cada tema acaba a su manera** (`nucleo/final.c`): siete estampas, casi todas lo contrario de la anterior,
+  y la última con «Fin del enfoque» o «Fin del descanso» de lado a lado. Parte de lo que se tenía delante y
+  no se parece a la del recordatorio del mismo tema: desde lejos hay que saber cuál de las dos ha sido.
+- **Esa última se queda puesta** hasta que se pulsa un botón, y lo dice debajo. El primero la quita y deja
+  ver los minutos de más; el siguiente cierra el tramo.
+
+  | Tema | Cómo acaba |
+  | --- | --- |
+  | nitr0S | Un cuentarrevoluciones que se pasa de vueltas y mete el nitro |
+  | Limpio | La bolita se cae del aro, y las ondas del golpe llenan la pantalla |
+  | Papel | La página del reloj de bolsillo se rasga hasta quedar en trizas |
+  | Clásico | Una bomba de dibujos con la mecha cada vez más corta |
+  | Cupertino | El sol se pone en el agua y amanece de golpe |
+  | Windows 95 | El reloj de arena vuelca y el ordenador se cuelga |
+  | Outer Wilds | Un agujero negro se traga el sistema solar |
+  | Abisal | Un calamar gigante rodea al buceador y lo tapa todo de tinta |
+  | Vinilo | Un altavoz a todo volumen, y la onda que sale de él |
+  | Alhambra | Una granada se abre en estrella de ocho y revienta en granos |
 
 ## El aspecto
 

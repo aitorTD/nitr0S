@@ -9,10 +9,7 @@
 #include "mar.h"
 #include "patio.h"
 #include "surcos.h"
-
-enum { W = 480, H = 800, CX = W / 2, CY = H / 2 };
-#define BLANCO N0_PAPEL
-#define NEGRO N0_TINTA
+#include "trazo.h"
 
 typedef struct {
     n0_lienzo_t *l;
@@ -27,65 +24,6 @@ typedef struct {
 
 static const n0_fuente_t *fuerte(const aviso_t *a) { return a->m->f_fuerte ? a->m->f_fuerte : a->m->f_cuerpo; }
 static const n0_fuente_t *dato(const aviso_t *a) { return a->m->f_valor ? a->m->f_valor : a->m->f_cuerpo; }
-static int32_t abs32(int32_t x) { return x < 0 ? -x : x; }
-
-// Seno por mil, con el ángulo en décimas de grado.
-static int32_t seno(int32_t g) {
-    g %= 3600;
-    if (g < 0) g += 3600;
-    const bool menos = g >= 1800;
-    if (menos) g -= 1800;
-    const int32_t s = 4000 * (g * (1800 - g) / 100) / (40500 - g * (1800 - g) / 100);
-    return menos ? -s : s;
-}
-static int32_t coseno(int32_t g) { return seno(g + 900); }
-
-static uint32_t dado(uint32_t x) {
-    x = (x ^ (x >> 15)) * 2246822519u;
-    x = (x ^ (x >> 13)) * 3266489917u;
-    return x ^ (x >> 16);
-}
-
-static void p(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
-    if (x >= 0 && y >= 0 && x < l->ancho && y < l->alto) n0_punto(l, (int16_t)x, (int16_t)y, v);
-}
-// Un rectángulo que puede salirse: se queda en lo que haya de lienzo.
-static void caja(n0_lienzo_t *l, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t v) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > l->ancho) w = l->ancho - x;
-    if (y + h > l->alto) h = l->alto - y;
-    if (w > 0 && h > 0) n0_rect_lleno(l, (n0_rect_t){(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h}, v);
-}
-static void todo(n0_lienzo_t *l, uint8_t v) { caja(l, 0, 0, l->ancho, l->alto, v); }
-static void del_reves(n0_lienzo_t *l) { n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto}); }
-static void disco(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t v) { n0_surcos_llena(l, cx, cy, r, v); }
-static void aro(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r1, int32_t r0, uint8_t v) {
-    for (int32_t y = cy - r1 < 0 ? 0 : cy - r1; y <= cy + r1 && y < l->alto; y++)
-        for (int32_t x = cx - r1 < 0 ? 0 : cx - r1; x <= cx + r1 && x < l->ancho; x++) {
-            const int32_t d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-            if (d <= r1 * r1 + r1 && d > r0 * r0 + r0) p(l, x, y, v);
-        }
-}
-// Un rectángulo con las cuatro esquinas mordidas, como los del tema nitr0S.
-static void mordida(n0_lienzo_t *l, int32_t x, int32_t y, int32_t w, int32_t h, int32_t q, uint8_t v) {
-    caja(l, x + q, y, w - 2 * q, h, v);
-    caja(l, x, y + q, w, h - 2 * q, v);
-}
-// Un marco de `g` puntos, por dentro.
-static void marco(n0_lienzo_t *l, int32_t x, int32_t y, int32_t w, int32_t h, int32_t g, uint8_t v) {
-    caja(l, x, y, w, g, v);
-    caja(l, x, y + h - g, w, g, v);
-    caja(l, x, y, g, h, v);
-    caja(l, x + w - g, y, g, h, v);
-}
-
-static void centrado(n0_lienzo_t *l, const n0_fuente_t *f, int32_t cx, int32_t base, const char *s, uint8_t v) {
-    n0_texto_pintar(l, f, (int16_t)(cx - n0_texto_ancho(f, s) / 2), (int16_t)base, s, v);
-}
-// La línea base para que las mayúsculas queden centradas en `cy`.
-static int32_t base_en(const n0_fuente_t *f, int32_t cy) { return cy + n0_texto_subida(f, "X") / 2; }
-
 // La hora con las cifras del Pomodoro, que no traen dos puntos. Empieza en `x`; devuelve su ancho.
 static int32_t hora_grande(n0_lienzo_t *l, const aviso_t *a, int32_t x, int32_t cy, uint8_t v) {
     enum { HUECO = 34 };
@@ -592,18 +530,6 @@ static void de_cupertino(n0_lienzo_t *l, const aviso_t *a, int k) {
 
 // --- Windows 95: el aviso que deja un rastro de ventanas ---------------------------------------
 
-static void ventana_95(n0_lienzo_t *l, const aviso_t *a, int32_t x, int32_t y, int32_t w, int32_t h) {
-    const n0_fuente_t *f = fuerte(a);
-    caja(l, x, y, w, h, NEGRO);
-    caja(l, x + 1, y + 1, w - 3, h - 3, BLANCO);
-    caja(l, x + 5, y + 5, w - 11, 32, NEGRO);
-    if (w > 200) n0_texto_pintar(l, f, (int16_t)(x + 14), (int16_t)base_en(f, y + 21), a->que, BLANCO);
-    caja(l, x + w - 34, y + 10, 22, 22, BLANCO);
-    for (int32_t k = 0; k < 10; k++) {
-        caja(l, x + w - 29 + k, y + 16 + k, 3, 1, NEGRO);
-        caja(l, x + w - 20 - k, y + 16 + k, 3, 1, NEGRO);
-    }
-}
 static void barra_de_tareas(n0_lienzo_t *l, const aviso_t *a) {
     enum { ALTO = 50 };
     const n0_fuente_t *f = fuerte(a), *fp = dato(a);
@@ -616,12 +542,6 @@ static void barra_de_tareas(n0_lienzo_t *l, const aviso_t *a) {
     marco(l, W - 8 - wh, y + 8, wh, 36, 1, NEGRO);
     centrado(l, fp, W - 8 - wh / 2, base_en(fp, y + 26), a->hora, NEGRO);
 }
-static void escritorio(n0_lienzo_t *l) {
-    todo(l, BLANCO);
-    for (int32_t y = 0; y < H; y += 2)
-        for (int32_t x = y & 2 ? 2 : 0; x < W; x += 4) p(l, x, y, NEGRO);
-}
-
 static void de_noventa_y_cinco(n0_lienzo_t *l, const aviso_t *a, int k) {
     enum { VX = 40, VY = 104, VW = 412, VH = 586 };
     escritorio(l);
@@ -630,7 +550,7 @@ static void de_noventa_y_cinco(n0_lienzo_t *l, const aviso_t *a, int k) {
         static const uint8_t HASTA[7] = {1, 5, 12, 22, 36, 54, 80};
         int32_t x = 40, y = 40, dx = 27, dy = 31;
         for (int i = 0; i < HASTA[k]; i++) {
-            ventana_95(l, a, x, y, 296, 150);
+            ventana_95(l, fuerte(a), a->que, x, y, 296, 150);
             campana(l, x + 50, y + 62, 3, 20, 0, NEGRO);
             hora_media(l, a, x + 188, y + 93, NEGRO);
             x += dx;
@@ -641,8 +561,8 @@ static void de_noventa_y_cinco(n0_lienzo_t *l, const aviso_t *a, int k) {
         if (k & 1) del_reves(l);
         return;
     }
-    for (int32_t i = 4; i > 0; i--) ventana_95(l, a, VX - i * 9, VY - i * 24, VW, VH);
-    ventana_95(l, a, VX, VY, VW, VH);
+    for (int32_t i = 4; i > 0; i--) ventana_95(l, fuerte(a), a->que, VX - i * 9, VY - i * 24, VW, VH);
+    ventana_95(l, fuerte(a), a->que, VX, VY, VW, VH);
     campana(l, VX + 84, VY + 66, 5, 20, 0, NEGRO);
     hora_media(l, a, VX + 268, VY + 118, NEGRO);
     caja(l, VX + 24, VY + 192, VW - 50, 1, NEGRO);

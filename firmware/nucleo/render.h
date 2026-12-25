@@ -194,13 +194,6 @@ uint32_t n0_texto_pagina(const n0_maqueta_t *m, int16_t ancho_lienzo, int16_t al
 
 int16_t n0_filas_por_pagina(const n0_maqueta_t *m, int16_t alto_lienzo);
 
-// LA ANIMACIÓN DEL FINAL DEL POMODORO, cuadro a cuadro. Aquí un refresco tarda seis
-// décimas, así que no son fotogramas de cine: son seis carteles, cada uno lo contrario
-// del anterior, para que se vea desde el otro lado de la habitación. Se dibujan directos
-// en el lienzo porque entre uno y otro no hay ninguna app a la que preguntar.
-#define N0_POMO_CUADROS 6
-void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo);
-
 // Pinta. Devuelve 0 si todo fue bien, o el error de validación del árbol: el
 // núcleo no pinta un árbol inválido, lo rechaza.
 n0_vista_err_t n0_render(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m);

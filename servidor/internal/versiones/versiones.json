@@ -1,4 +1,10 @@
 [
+  {"version": "0.9.33", "fecha": "2026-12-25",
+   "aparato": [
+     "Pomodoro: cada tema tiene su propia animación al terminar el enfoque o el descanso.",
+     "El aviso indica en grande si ha terminado el enfoque o el descanso, y permanece hasta que se pulsa un botón."
+   ],
+   "panel": []},
   {"version": "0.9.32", "fecha": "2026-12-25",
    "aparato": [
      "El teclado sugiere palabras a partir de las primeras letras. Para añadir una, sube hasta ella y pulsa Escribir.",

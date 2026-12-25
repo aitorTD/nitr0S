@@ -2,7 +2,7 @@
 
 <!-- Hecho por herramientas/textos.py: no se toca a mano. -->
 
-Los 806 textos que puede enseñar el firmware, sacados del código con
+Los 809 textos que puede enseñar el firmware, sacados del código con
 `python3 herramientas/textos.py`. No se corrige aquí: se corrige en el fichero y la línea que
 dice «Dónde», dentro de `firmware/`, y se vuelve a sacar.
 
@@ -68,7 +68,7 @@ el cable.
 | App | nucleo/render.c:1077 |
 | Día | nucleo/render.c:1078 |
 | DÍA | nucleo/render.c:1078 |
-| Semana | nucleo/render.c:1080, 4070 |
+| Semana | nucleo/render.c:1080, 4031 |
 | SEMANA | nucleo/render.c:1080 |
 | SIN EMPEZAR | nucleo/render.c:1298 |
 | TERMINADO | nucleo/render.c:1299 |
@@ -94,17 +94,17 @@ el cable.
 | Enfoque | nucleo/render.c:3930 |
 | Descanso | nucleo/render.c:3930 |
 | Descanso largo | nucleo/render.c:3930 |
-| Pomodoro | nucleo/render.c:3941, 4075 |
+| Pomodoro | nucleo/render.c:3941, 4036 |
 | Pulsa cualquier botón | nucleo/render.c:4011 |
-| Hoy | nucleo/render.c:4070, 4071 |
-| Mes | nucleo/render.c:4070 |
-| Todo | nucleo/render.c:4070 |
-| Esta semana | nucleo/render.c:4071 |
-| Este mes | nucleo/render.c:4071 |
-| Total | nucleo/render.c:4071 |
-| Abrir | nucleo/render.c:4306 |
-| Obtener | nucleo/render.c:4306 |
-| %d de %d | nucleo/render.c:4734 |
+| Hoy | nucleo/render.c:4031, 4032 |
+| Mes | nucleo/render.c:4031 |
+| Todo | nucleo/render.c:4031 |
+| Esta semana | nucleo/render.c:4032 |
+| Este mes | nucleo/render.c:4032 |
+| Total | nucleo/render.c:4032 |
+| Abrir | nucleo/render.c:4267 |
+| Obtener | nucleo/render.c:4267 |
+| %d de %d | nucleo/render.c:4695 |
 | Ant | nucleo/vista.h:250 |
 | Sig | nucleo/vista.h:251 |
 
@@ -879,13 +879,16 @@ el cable.
 
 | Texto | Dónde |
 |---|---|
-| y %d más | nucleo/aviso.c:217, 583 |
-| Apagado | nucleo/aviso.c:227, 652 |
-| Pulsa cualquier botón | nucleo/aviso.c:227, 652 |
-| Última hora | nucleo/aviso.c:421 |
-| Recordatorios | nucleo/aviso.c:576, 963 |
-| Inicio | nucleo/aviso.c:610, 615 |
-| Recordatorio | nucleo/aviso.c:963 |
+| y %d más | nucleo/aviso.c:155, 521 |
+| Apagado | nucleo/aviso.c:165, 572 |
+| Pulsa cualquier botón | nucleo/aviso.c:165, 572 |
+| Última hora | nucleo/aviso.c:359 |
+| Recordatorios | nucleo/aviso.c:514, 883 |
+| Inicio | nucleo/aviso.c:536, 541 |
+| Recordatorio | nucleo/aviso.c:883 |
+| Pulsa cualquier botón para continuar | nucleo/final.c:46 |
+| Pomodoro | nucleo/final.c:314, 316, 443 |
+| nitr0S | nucleo/final.c:451, 453 |
 | Memoria insuficiente. | esp32/nitr0s/main/contenido.c:83 |
 | Inserta la tarjeta SD. | esp32/nitr0s/main/contenido.c:93, 130 |
 | Error al escribir en la tarjeta SD. | esp32/nitr0s/main/contenido.c:103, 206, 223 |
@@ -897,8 +900,8 @@ el cable.
 | Descarga dañada. Sincroniza otra vez. | esp32/nitr0s/main/contenido.c:198 |
 | Tarjeta SD llena. | esp32/nitr0s/main/contenido.c:215 |
 | Libro | esp32/nitr0s/main/librospi.c:73 |
-| Redes guardadas: %d | esp32/nitr0s/main/nitr0s.c:1221 |
-| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1664 |
-| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1664 |
-| APAGADO | esp32/nitr0s/main/nitr0s.c:1914, 1942, 1974, 2232 |
-| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1974, 2232, 2620 |
+| Redes guardadas: %d | esp32/nitr0s/main/nitr0s.c:1222 |
+| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1676 |
+| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1676 |
+| APAGADO | esp32/nitr0s/main/nitr0s.c:1928, 1956, 1988, 2246 |
+| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1988, 2246, 2634 |
