@@ -71,7 +71,8 @@ class Cristal {
 let n0 = null, memoria, avisoEn = 0;
 const APPS = {};
 const leer = p => new Uint8Array(memoria.buffer, p, BYTES);
-const hoja = () => { n0.pintar(); return leer(n0.lienzo()); };
+// Con un aviso puesto, lo que se ve es el aviso.
+const hoja = () => { if (avisando) { buzon(ejemplo(tema)); n0.aviso(tema, -1, minuto()); } else n0.pintar(); return leer(n0.lienzo()); };
 async function cargar() {
   const env = {
     ahora_ms: () => Date.now() - new Date().getTimezoneOffset() * 60000,
@@ -98,7 +99,7 @@ const cristal = new Cristal(lienzo);
 function ver(modo) {
   cristal.poner(hoja(), modo);
   const a = Object.keys(APPS).find(k => APPS[k] === n0.activa());
-  lienzo.setAttribute('aria-label', `La pantalla del dispositivo: ${n0.dormido() ? 'apagado' : NOMBRES[a] || 'inicio'}`);
+  lienzo.setAttribute('aria-label', `La pantalla del dispositivo: ${avisando ? `aviso, ${ejemplo(tema)}` : n0.dormido() ? 'apagado' : NOMBRES[a] || 'inicio'}`);
 }
 function abrir(app, modo = 'rapido') { n0.abrir(app ? APPS[app] : -1); ver(modo); }
 const TECLAS = $$('.tecla');
@@ -111,6 +112,7 @@ function hundir(k, ms = 170) {
 function pulsar(k, larga = false) {
   if (!n0) return;
   hundir(k, larga ? 420 : 170);
+  if (avisando) { callarAviso(); return ver('completo'); }  // como en el de verdad, esa pulsación solo lo quita
   const antes = n0.dormido();
   if (k === 'enc') n0.encendido();
   else if (n0.tecla(k, larga, 1)) setTimeout(() => { n0.recoger(); if (enNitro()) ver(); }, 1100);
@@ -120,7 +122,7 @@ function pulsar(k, larga = false) {
 // --- El recorrido ------------------------------------------------------------
 // Cada parada dice dónde está el punto (fx, fy) de la pantalla del aparato y a qué tamaño.
 const sec = Object.fromEntries($$('main > section').map(s => [s.id, s]));
-let vw, vh, movil, paradas = [], tope = {}, reposo, revelado, quietud, suyo, sueltaLetras, altoLupa, finServidor, finMuneca;
+let vw, vh, movil, paradas = [], tope = {}, reposo, revelado, quietud, suyo, sueltaAviso, altoLupa, finServidor, finMuneca;
 const cielo = $('#cielo'), lupa = $('#lupa'), cl = lupa.getContext('2d');
 
 // Dónde empieza y acaba algo dentro de su `.fijo`, sin contar lo que lo mueva una transición.
@@ -134,17 +136,17 @@ function medir() {
   vw = document.documentElement.clientWidth;
   vh = $('#mar .fijo').offsetHeight;
   movil = matchMedia('(max-width: 860px) and (min-height: 501px), (max-width: 560px)').matches;
-  let bajoLista, bajoLetras;
+  let bajoLista, bajoAviso;
   if (movil) {
     const s = Math.min(.7, (vw - 40) / 604), n = $('.necesidades');
     bajoLista = debajo(abajoDe(n) + 10 + Math.max(...$$('p', n).map(p => p.offsetHeight)), s);
-    bajoLetras = debajo(abajoDe($('#cuenta')), s);
+    bajoAviso = debajo(abajoDe($('.carteles')), s);
     finServidor = abajoDe(servidor);
     finMuneca = abajoDe(tramos[0].lastElementChild);
     suyo = debajo(finServidor, s * .8, vw * .6);
     // Lo que asoma por debajo de su sección lo deja libre la siguiente.
     const cuelga = d => `${Math.round(Math.max(0, d.Y + 941 * d.s - vh) + 72)}px`;
-    sec.mas.style.paddingTop = cuelga(bajoLetras);
+    sec.mas.style.paddingTop = cuelga(bajoAviso);
     sec.codigo.style.paddingTop = cuelga(suyo);
   } else sec.mas.style.paddingTop = sec.codigo.style.paddingTop = '';
   for (const k in sec) tope[k] = { y: sec[k].offsetTop, h: sec[k].offsetHeight };
@@ -157,15 +159,15 @@ function medir() {
   const grande = Math.max(vw / W, vh / (movil ? 430 : 330));
   const mar = { s: grande, X: vw / 2, Y: vh / 2, fx: movil ? 168 : 240, fy: movil ? 446 : 268 + vh / grande / 2 - 32 };
   const lado = movil ? bajoLista : { ...reposo, X: vw * .765 };
-  const letras = movil ? bajoLetras : { ...reposo, X: vw * .25 };
+  const deAviso = movil ? bajoAviso : { ...reposo, X: vw * .25 };
   const fuera = (d, k) => ({ ...d, Y: d.Y + k * vh * 1.25 });
   // Entra y sale pegado a su sección, a su mismo paso. Entre que sale y la parada siguiente no se ve.
   const llega = (d, a) => [a - vh, { ...d, llega: a }];
   const seVa = (d, desde, hasta = Infinity) => [Math.min(desde + d.Y + (934 - d.fy) * d.s + 40, hasta), { ...d, sale: desde }];
   // Mi caso: el reloj y el aparato, a la misma escala.
   if (!movil) suyo = { ...reposo, X: vw * .81 };
-  const saleLetras = seVa(letras, fin('letras'), tope.yo.y - 2);
-  sueltaLetras = saleLetras[0];
+  const saleAviso = seVa(deAviso, fin('avisos'), tope.yo.y - 2);
+  sueltaAviso = saleAviso[0];
   paradas = [
     [0, mar], [en('mar', .07), mar], [en('mar', .6), revelado],
     // En el ordenador solo cambia de lado con la sección quieta: así ningún texto le pasa por encima.
@@ -173,7 +175,7 @@ function medir() {
     [tope.lista.y, lado], ...(movil ? [[fin('lista') + vh * .1, lado], [tope.prueba.y, toca]] : [[tope.prueba.y, lado], [en('prueba', .45), toca]]),
     [fin('prueba'), toca], seVa(toca, fin('prueba')),
     llega(quietud, tope.polvo.y), [tope.polvo.y, quietud], [fin('polvo'), quietud], seVa(quietud, fin('polvo')),
-    llega(letras, tope.letras.y), [tope.letras.y, letras], [fin('letras'), letras], saleLetras,
+    llega(deAviso, tope.avisos.y), [tope.avisos.y, deAviso], [fin('avisos'), deAviso], saleAviso,
     [en('yo', .14), fuera(suyo, 1)], [en('yo', .27), suyo], [fin('yo'), suyo], seVa(suyo, fin('yo')),
   ];
   pintarCielo();
@@ -304,7 +306,7 @@ const GUION = {
   libros: [[700, 3], [1800, 1]], pomodoro: [[800, 3]], notas: [[900, 3]],
 };
 let guion = [], tiraMano = false, sola = false;
-let escena = '', necesidad = -1, tocado = false, ultimaY = -1, tema = 7;
+let escena = '', necesidad = -1, ultimaY = -1, tema = 7;
 const enNitro = () => escena && escena !== 'mar' && escena !== 'polvo' && escena !== 'temas';
 
 // Un texto nunca se queda a medias por parar de bajar: aquí se dice si toca, y el CSS lo trae o se lo lleva.
@@ -315,18 +317,18 @@ function cambiarEscena(e) {
   necesidad = -1;
   guion.forEach(clearTimeout);
   tiraMano = sola = false;
-  aparato.classList.toggle('vivo', e === 'prueba' || e === 'letras');
+  callarAviso();
+  aparato.classList.toggle('vivo', e === 'prueba' || e === 'avisos');
   aparato.tabIndex = e === 'prueba' ? 0 : -1;
   TECLAS.forEach(b => b.tabIndex = e === 'prueba' ? 0 : -1);
   if (!n0) return;
   clearTimeout(avisoEn);
   if (e !== 'polvo') n0.apagado(0);
-  n0.teclado_rapido(e === 'letras' ? 1 : 0);
   if (e !== 'mar' && n0.dormido()) n0.encendido();
   if (e === 'prueba') abrir('', 'completo');
   if (e === 'polvo') { apagadoConCompra(); cristal.poner(bitsLupa, 'directo'); }
   if (e === 'yo') empezarYo();
-  if (e === 'letras') empezarNota();
+  if (e === 'avisos') abrir('', 'directo');
 }
 // Derecho a una pregunta: el banco, sus opciones y empezar.
 function ponerPregunta() {
@@ -351,7 +353,7 @@ function montar(ahora) {
   // La escena manda mientras su sección tenga el aparato.
   const cual = y < tope.lista.y - m ? 'mar' : y < tope.prueba.y - m ? 'lista' : y < tope.prueba.y + tope.prueba.h - m ? 'prueba'
     : y < tope.polvo.y - vh ? 'temas' : y < tope.casa.y ? 'polvo'
-      : y < tope.letras.y - vh * 1.05 ? 'nada' : y <= sueltaLetras ? 'letras' : y < tope.yo.y + tope.yo.h ? 'yo' : 'nada';
+      : y < tope.avisos.y - vh * 1.05 ? 'nada' : y <= sueltaAviso ? 'avisos' : y < tope.yo.y + tope.yo.h ? 'yo' : 'nada';
   if (cual !== escena) cambiarEscena(cual);
 
   const pm = en('mar', y);
@@ -364,7 +366,7 @@ function montar(ahora) {
   if (escena === 'lista') lista(en('lista', y));
   if (y > tope.temas.y - m && y < tope.polvo.y) llevarTira(en('temas', y));
   if (escena === 'yo') yo(en('yo', y));
-  if (escena === 'letras' && n0 && !tocado && !sola && y > tope.letras.y - vh * .3) { sola = true; empezarNota(true); }
+  if (escena === 'avisos' && n0 && !sola && y > tope.avisos.y - vh * .3) { sola = true; pintarCarteles(); avisar(700); }
 
   const pp = en('polvo', y), pol = escena === 'polvo';
   for (const x of pasos) mostrar(x, (+x.dataset.de === 0 || pp >= +x.dataset.de) && pp < +x.dataset.a);
@@ -427,6 +429,11 @@ function despertar() { sucio = true; if (!corriendo) { corriendo = true; request
 // Seis, que con todos la tira se hace muy larga. El número es el que tienen en el firmware.
 const TEMAS = [[0, 'nitr0S'], [5, 'Windows 95'], [6, 'Outer Wilds'], [7, 'Abisal'], [9, 'Alhambra'], [10, 'Menhir']];
 const tira = $('.tira');
+function ponerTema(i) {
+  tema = i;
+  n0?.tema(i);
+  for (const cs of [tiras, carteles]) cs.forEach((c, k) => c.boton.setAttribute('aria-pressed', TEMAS[k][0] === i));
+}
 let tiras = [], viendo = '', vista = false;
 function montarTira() {
   tiras = TEMAS.map(([i, t]) => {
@@ -437,9 +444,7 @@ function montarTira() {
     b.lastChild.textContent = t;
     b.title = `Poner ${t} en el dispositivo`;
     b.onclick = () => {
-      tema = i;
-      n0?.tema(i);
-      tiras.forEach(c => c.boton.setAttribute('aria-pressed', c.boton === b));
+      ponerTema(i);
     };
     tira.append(b);
     const c = new Cristal(b.firstChild);
@@ -565,68 +570,62 @@ function yo(p) {
 $('#hora').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 $('#dia').textContent = new Date().toLocaleDateString('es', { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '').toUpperCase();
 
-// --- Escribir con cuatro botones ---------------------------------------------
-const TROZOS = ['abcdef', 'ghijkl', 'mnñopqr', 'stuvwxyz'];
-const dicta = $('#dicta'), cuenta = $('#cuenta');
-let escrito = '', turno = 0;
-const pelada = s => s.toLowerCase().replace(/[áàä]/g, 'a').replace(/[éèë]/g, 'e').replace(/[íìï]/g, 'i').replace(/[óòö]/g, 'o').replace(/[úùü]/g, 'u');
-const teclaDe = c => c === ' ' ? 1 : 2 + TROZOS.findIndex(t => t.includes(c));
-function empezarNota(dictada) {
-  const mio = ++turno;
-  n0.abrir(APPS.notas);
-  n0.tecla(3, 1, 1);
-  ver('directo');
-  escrito = rara = '';
-  pulsadas = 0;
-  if (dictada && !tocado) (async () => {
-    await espera(500);
-    for (const c of dicta.placeholder + ' ') {
-      if (mio !== turno || escena !== 'letras') return;
-      dictar(c);
-      await espera(quieto ? 0 : 150);
-    }
-  })();
-}
+// --- Los avisos --------------------------------------------------------------
+// Dos recordatorios de ejemplo, que se reparten los temas.
+const EJEMPLOS = ['Regar las plantas', 'Llamar al dentista'];
+const ejemplo = t => EJEMPLOS[TEMAS.findIndex(x => x[0] === t) % 2];
+let carteles = [], avisando = false, turno = 0;
+const minuto = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 // Lo que se escribe en la página pasa al aparato por aquí, en UTF-8 y con un cero al final.
 function buzon(texto) {
   const u = new Uint8Array(memoria.buffer), p = n0.buzon();
   u.fill(0, p, p + 64);
   u.set(new TextEncoder().encode(texto).slice(0, 62), p);
 }
-// En qué puesto de las seis opciones sale esta palabra, o -1.
-function puesto(palabra) {
-  buzon(palabra);
-  const p = n0.opciones(), u = new Uint8Array(memoria.buffer), op = [];
-  for (let i = 0; i < 6; i++) {
-    const a = p + i * 48;
-    op.push(new TextDecoder().decode(u.slice(a, u.indexOf(0, a))).toLowerCase());
-  }
-  const justa = op.indexOf(palabra);
-  return justa >= 0 ? justa : op.findIndex(o => pelada(o) === pelada(palabra));
+function callarAviso() { turno++; avisando = false; }
+// En el teléfono el aparato asoma a medias: si se le pide, la página baja hasta que se ve entero.
+function pedirAviso() {
+  if (movil) scrollTo({ top: tope.avisos.y + tope.avisos.h - vh + arriba($('.carteles')) - 10, behavior: quieto ? 'auto' : 'smooth' });
+  avisar();
 }
-let pulsadas = 0, rara = '';
-function dictar(c) {
-  const k = teclaDe(pelada(c));
-  if (k < 1 || k > 5) return;
-  let veces = 1;
-  if (k === 1) {
-    const palabra = escrito.split(' ').at(-1), i = puesto(palabra);
-    veces = Math.max(0, i) + 1;
-    if (i < 0) rara = palabra;
-  }
-  for (let i = 0; i < veces; i++) pulsar(k);
-  escrito += c;
-  pulsadas += veces;
-  cuenta.textContent = `${escrito.length} ${escrito.length === 1 ? 'letra' : 'letras y espacios'}, ${pulsadas} ${pulsadas === 1 ? 'pulsación' : 'pulsaciones'}.`
-    + (rara ? ` «${rara}» no está en el diccionario: en el dispositivo se escribe con el otro teclado y se aprende.` : '');
-}
-dicta.oninput = () => {
+// La animación tal cual sale en el aparato, estampa a estampa, y el cartel que se queda.
+async function avisar(tras = 0) {
   if (!n0) return;
-  const v = dicta.value.toLowerCase().replace(/[^a-zñáéíóúü ]/g, '').replace(/ +/g, ' ').replace(/^ /, '');
-  if (!tocado) { tocado = true; empezarNota(); }
-  if (v.startsWith(escrito) && v !== escrito) for (const c of v.slice(escrito.length)) dictar(c);
-  else if (v !== escrito) { empezarNota(); for (const c of v) dictar(c); if (!v) cuenta.textContent = ''; }
-};
+  const mio = ++turno;
+  await espera(quieto ? 0 : tras);
+  if (mio !== turno || escena !== 'avisos') return;
+  buzon(ejemplo(tema));
+  for (let k = 0, n = n0.aviso(tema, 0, minuto()); k < n && !quieto; k++) {
+    n0.aviso(tema, k, minuto());
+    cristal.poner(leer(n0.lienzo()), 'rapido');
+    await espera(470);
+    if (mio !== turno) return;
+  }
+  avisando = true;
+  ver('completo');
+}
+function montarCarteles() {
+  carteles = TEMAS.map(([i, t]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', i === tema);
+    b.innerHTML = '<canvas width="480" height="800" aria-hidden="true"></canvas><span></span>';
+    b.lastChild.textContent = t;
+    b.title = `Ver el aviso de ${t}`;
+    b.onclick = () => { ponerTema(i); pedirAviso(); };
+    $('.carteles').append(b);
+    const c = new Cristal(b.firstChild);
+    c.boton = b;
+    return c;
+  });
+}
+function pintarCarteles() {
+  carteles.forEach((c, k) => {
+    buzon(ejemplo(TEMAS[k][0]));
+    n0.aviso(TEMAS[k][0], -1, minuto());
+    c.poner(leer(n0.lienzo()), 'directo');
+  });
+}
 
 $('#copiar').onclick = async e => {
   const b = e.currentTarget;
@@ -668,6 +667,7 @@ async function titular() {
 
 // --- En marcha ---------------------------------------------------------------
 montarTira();
+montarCarteles();
 llenarServidor(0);
 marFinal = new Cristal($('#noche'));
 medir();
@@ -691,7 +691,6 @@ addEventListener('scroll', despertar, { passive: true });
 let ancho = innerWidth, alto = innerHeight;
 const mide = new ResizeObserver(() => { medir(); lupa.dibujada = false; despertar(); });
 mide.observe(document.body);
-mide.observe(cuenta);
 addEventListener('resize', () => {
   // En el teléfono la barra del navegador sube y baja: eso no es otro tamaño.
   if (innerWidth === ancho && Math.abs(innerHeight - alto) < 120 && movil) return;

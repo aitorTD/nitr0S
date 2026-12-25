@@ -82,6 +82,10 @@ Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 de **Geist Pixel**, **Literata**, **Inter** y **Jersey 15**; y `fuente_mar.c`, las de Abisal,
 de **Geist** (<https://github.com/vercel/geist-font>). También OFL 1.1.
 
+`firmware/nucleo/fuente_aviso.c`, la letra grande de los avisos, la genera
+`herramientas/genaviso.py` a partir de **Space Grotesk**, **Inter**, **Literata**, **Jersey 15**,
+**Liberation Sans** y **Aoboshi One**, todas OFL 1.1, y de los dibujos propios de Alhambra y Menhir.
+
 El tema Alhambra está inspirado en la de Granada. Los patios, los adornos y la letra de los
 títulos los dibujan `herramientas/alhambra.py` y `herramientas/calamo.py`, y no salen de ninguna
 foto, de ningún juego ni de ninguna inscripción. El texto va en Literata, como en Papel.

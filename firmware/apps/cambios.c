@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.31", "25 dic 2026",
+     "· Avisos de los recordatorios rediseñados: cada tema tiene su propia animación y su propia pantalla.\n· El texto del recordatorio se muestra en grande."},
     {"0.9.30", "25 dic 2026",
      "· Textos revisados en todo el sistema, más claros y uniformes.\n· Ajustes › Teclas pasa a llamarse Ajustes › Botones.\n· El nombre de Recordatorios usa en el inicio la tipografía de cada tema."},
     {"0.9.29", "25 dic 2026",

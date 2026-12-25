@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "../nucleo/almacen.h"
+#include "../nucleo/aviso.h"
 #include "../nucleo/diario.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
@@ -921,6 +922,12 @@ int guion_ejecutar(const char *dir, int tema) {
             snprintf(q[i].hora, sizeof(q[i].hora), "%s", k == 2 && i == 0 ? "09:15" : "09:30");
         }
         n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
+        if (k == 0)
+            for (int c = 0; c < n0_alarma_cuadros(n0_tema(g_gustos_falsos[N0_GUSTO_TEMA])); c++) {
+                n0_alarma_cuadro(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), c, q, n, CUANTOS[k], AHORA[k]);
+                snprintf(ruta, sizeof(ruta), "%s/82-salta-%d.pbm", dir, c);
+                if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;
+            }
         n0_alarma_cartel(&lz, n0_tema(g_gustos_falsos[N0_GUSTO_TEMA]), q, n, CUANTOS[k], AHORA[k]);
         snprintf(ruta, sizeof(ruta), "%s/81-alarma-%d%s.pbm", dir, CUANTOS[k], COMO[k]);
         if (n0_pbm_escribir(&lz, ruta) == 0) escritas++;

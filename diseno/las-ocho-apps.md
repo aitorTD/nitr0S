@@ -127,6 +127,26 @@ A su hora, un recordatorio llena la pantalla con su texto, dibujado con el tema,
 hasta que se pulsa algo**. Si a esa hora hay varios, salen todos juntos. No marca nada como
 hecho: solo avisa.
 
+* **Cada tema cuenta una historia y acaba en su cartel** (`nucleo/aviso.c`):
+
+  | Tema | Animación | Cartel |
+  | --- | --- | --- |
+  | nitr0S | Una campana de píxeles que da la vuelta a la pantalla a cada golpe | Tarjeta con sombra dura |
+  | Limpio | Su marca crece hasta ocupar la pantalla | El texto arriba y la hora abajo |
+  | Papel | Un periódico que llega girando | La primera plana, con la hora de cabecera |
+  | Clásico | Un despertador que marca la hora de verdad | La ventana que se abre desde él |
+  | Cupertino | Una cápsula que se despliega | La pantalla de bloqueo con sus notificaciones |
+  | Windows 95 | Una ventana que deja rastro | El cuadro de diálogo sobre la cascada |
+  | Outer Wilds | El sol se hincha, se encoge y estalla | La hoguera bajo el sol |
+  | Abisal | Una ballena que salta de noche | La hora reflejada en el agua |
+  | Vinilo | El disco sale de la funda y gira | La hora en la galleta y el texto en la funda |
+  | Alhambra | Un farol que llena la pared de estrellas | La estrella de ocho y una cartela |
+  | Menhir | Una cazoleta que se abre desde la luna | La piedra, con todo tallado |
+
+* **Se lee por el recordatorio**, que es lo que hay que hacer, y no por la hora. El texto va con la
+  letra más grande con la que quepan todos, y en renglones parecidos.
+* **Cada estampa se distingue de la anterior desde lejos**: un refresco rápido tarda seis décimas,
+  así que casi todas dan la vuelta a la pantalla entera.
 * **La animación sale una vez.** Mientras el aviso sigue puesto, su reloj avanza como el del
   inicio; si ya no coincide con la del recordatorio, esa se dice junto al texto. Otro que llegue
   mientras tanto se suma y sí se anima.

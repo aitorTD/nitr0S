@@ -7,6 +7,8 @@
 
 extern const n0_fuente_t n0_fuente_cuerpo;
 extern const n0_fuente_t n0_fuente_titulo;
+extern const n0_fuente_t n0_fuente_aviso_fuerte, n0_fuente_aviso_limpia, n0_fuente_aviso_papel, n0_fuente_aviso_clasica,
+    n0_fuente_aviso_ventanas, n0_fuente_aviso_hoguera, n0_fuente_aviso_calamo, n0_fuente_aviso_cantera;
 extern const n0_fuente_t n0_fuente_fuerte;
 extern const n0_fuente_t n0_fuente_pequena;
 extern const n0_fuente_t n0_fuente_reloj;
@@ -52,6 +54,7 @@ const n0_maqueta_t n0_maqueta_densa = {
     .sangria_marca = 44,
     .fondo = N0_FONDO_RELIEVE,
     .f_titulo = &n0_fuente_titulo,
+    .f_aviso = &n0_fuente_aviso_fuerte,
     .f_fuerte = &n0_fuente_fuerte,
     .f_cuerpo = &n0_fuente_cuerpo,
     .f_barra = &n0_fuente_pequena,
@@ -81,6 +84,7 @@ static const n0_maqueta_t limpio = {
     .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
     .f_titulo = &n0_fuente_limpia_titulo,
+    .f_aviso = &n0_fuente_aviso_limpia,
     .f_fuerte = &n0_fuente_limpia,
     .f_cuerpo = &n0_fuente_limpia_texto,
     .f_barra = &n0_fuente_limpia_dato,
@@ -107,6 +111,7 @@ static const n0_maqueta_t papel = {
     .etiqueta = N0_ETIQUETA_LISA,
     .minusculas = true,
     .f_titulo = &n0_fuente_cabeza,
+    .f_aviso = &n0_fuente_aviso_papel,
     .f_fuerte = &n0_fuente_papel,
     .f_cuerpo = &n0_fuente_papel_texto,
     .f_barra = &n0_fuente_papel_dato,
@@ -132,6 +137,7 @@ static const n0_maqueta_t clasico = {
     .etiqueta = N0_ETIQUETA_RECUADRO,
     .minusculas = true,
     .f_titulo = &n0_fuente_clasica_titulo,
+    .f_aviso = &n0_fuente_aviso_clasica,
     .f_fuerte = &n0_fuente_clasica,
     .f_cuerpo = &n0_fuente_clasica,
     .f_barra = &n0_fuente_clasica_dato,
@@ -161,6 +167,7 @@ static const n0_maqueta_t cupertino = {
     .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
     .f_titulo = &n0_fuente_limpia_titulo,
+    .f_aviso = &n0_fuente_aviso_limpia,
     .f_fuerte = &n0_fuente_limpia,
     .f_cuerpo = &n0_fuente_limpia_texto,
     .f_barra = &n0_fuente_limpia_dato,
@@ -188,6 +195,7 @@ static const n0_maqueta_t ventanas = {
     .etiqueta = N0_ETIQUETA_BARRA,
     .minusculas = true,
     .f_titulo = &n0_fuente_ventanas_titulo,
+    .f_aviso = &n0_fuente_aviso_ventanas,
     .f_fuerte = &n0_fuente_ventanas,
     .f_cuerpo = &n0_fuente_ventanas,
     .f_barra = &n0_fuente_ventanas_dato,
@@ -216,6 +224,7 @@ static const n0_maqueta_t outer_wilds = {
     .etiqueta = N0_ETIQUETA_ORBITA,
     .minusculas = true,
     .f_titulo = &n0_fuente_hoguera_titulo,
+    .f_aviso = &n0_fuente_aviso_hoguera,
     .f_fuerte = &n0_fuente_hoguera,
     .f_cuerpo = &n0_fuente_hoguera_texto,
     .f_barra = &n0_fuente_hoguera_dato,
@@ -246,6 +255,7 @@ static const n0_maqueta_t inmersion = {
     .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
     .f_titulo = &n0_fuente_mar_titulo,
+    .f_aviso = &n0_fuente_aviso_limpia,
     .f_fuerte = &n0_fuente_mar,
     .f_cuerpo = &n0_fuente_mar_texto,
     .f_barra = &n0_fuente_mar_dato,
@@ -273,6 +283,7 @@ static const n0_maqueta_t vinilo = {
     .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
     .f_titulo = &n0_fuente_limpia_titulo,
+    .f_aviso = &n0_fuente_aviso_limpia,
     .f_fuerte = &n0_fuente_limpia,
     .f_cuerpo = &n0_fuente_limpia_texto,
     .f_barra = &n0_fuente_limpia_dato,
@@ -302,6 +313,7 @@ static const n0_maqueta_t alhambra = {
     .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
     .f_titulo = &n0_fuente_alhambra_titulo,
+    .f_aviso = &n0_fuente_aviso_calamo,
     .f_fuerte = &n0_fuente_papel,
     .f_cuerpo = &n0_fuente_papel_texto,
     .f_barra = &n0_fuente_papel_dato,
@@ -328,6 +340,7 @@ static const n0_maqueta_t menhir = {
     .etiqueta = N0_ETIQUETA_FRASE,
     .minusculas = true,
     .f_titulo = &n0_fuente_menhir_titulo,
+    .f_aviso = &n0_fuente_aviso_cantera,
     .f_fuerte = &n0_fuente_mar,
     .f_cuerpo = &n0_fuente_mar_texto,
     .f_barra = &n0_fuente_mar_dato,

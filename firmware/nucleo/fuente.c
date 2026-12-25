@@ -42,6 +42,16 @@ static uint32_t parecido(uint32_t cp) {
         case 0x2015: return 0x2014;
         case 0x2014: return '-';
         case 0x2022: return 0xB7;
+        case 0xC0: case 0xC2: case 0xC4: return 'A';
+        case 0xC8: case 0xCA: case 0xCB: return 'E';
+        case 0xCC: case 0xCE: case 0xCF: return 'I';
+        case 0xD2: case 0xD4: case 0xD6: return 'O';
+        case 0xD9: case 0xDB: return 'U';
+        case 0xE0: case 0xE2: case 0xE4: return 'a';
+        case 0xE8: case 0xEA: case 0xEB: return 'e';
+        case 0xEC: case 0xEE: case 0xEF: return 'i';
+        case 0xF2: case 0xF4: case 0xF6: return 'o';
+        case 0xF9: case 0xFB: return 'u';
         case 0xA0: case 0x2002: case 0x2003: case 0x2009: case 0x200A: case 0x202F: return ' ';
         default: return '?';
     }
@@ -103,8 +113,17 @@ static void glifo_pintar(n0_lienzo_t *l, const n0_fuente_t *f, const n0_glifo_t 
     int paso = (g->w + 7) / 8;
     const int16_t x0 = (int16_t)(x + g->xoff), y0 = (int16_t)(y + g->yo);
     // De ocho en ocho puntos: una letra es sobre todo hueco, y en cada pulsación se pintan cientos.
-    for (int gy = 0; gy < g->h; gy++) {
-        const uint8_t *fila = &f->bits[g->off + (size_t)gy * (size_t)paso];
+    const bool prensada = f->nombre[0] == '*';
+    const uint8_t *p = &f->bits[g->off];
+    uint8_t suelta[8] = {0};
+    for (int gy = 0; gy < g->h; gy++, p += prensada ? 0 : paso) {
+        const uint8_t *fila = p;
+        if (prensada) {
+            uint8_t cambian = *p++;
+            for (int k = 0; cambian; k++, cambian = (uint8_t)(cambian << 1))
+                if (cambian & 0x80u) suelta[k] ^= *p++;
+            fila = suelta;
+        }
         for (int gx = 0; gx < g->w; gx += 8) {
             uint8_t b = fila[gx / 8];
             if (gx + 8 > g->w) b &= (uint8_t)(0xFFu << (gx + 8 - g->w));

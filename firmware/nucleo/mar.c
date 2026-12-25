@@ -128,6 +128,29 @@ void n0_mar_pasa(n0_lienzo_t *l, int16_t y0, int16_t y1, uint8_t v) {
     n0_mar_burbujas(l, x - (entera ? -18 : 12), by - 7, v);
 }
 
+void n0_mar_salta(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t giro, int32_t agua, uint8_t v) {
+    const n0_estampa_t *e = &n0_estampa_ballena_noche;
+    enum { AUMENTO = 1250 };  // por mil
+    const int32_t paso = (e->w + 7) / 8, s = seno(giro), c = seno(giro + 900), r = 360;
+    // Entre lo primero y lo último que hay pintado en cada columna, es ballena.
+    static int16_t a[448], b[448];
+    for (int32_t x = 0; x < e->w && x < 448; x++) {
+        a[x] = e->h;
+        b[x] = -1;
+        for (int32_t y = 0; y < e->h; y++)
+            if (e->bits[y * paso + x / 8] >> (7 - x % 8) & 1) {
+                if (a[x] > y) a[x] = (int16_t)y;
+                b[x] = (int16_t)y;
+            }
+    }
+    for (int32_t j = -r; j <= r && cy + j < agua; j++)
+        for (int32_t i = -r; i <= r; i++) {
+            const int32_t x = (i * c + j * s) / AUMENTO + e->w / 2, y = (j * c - i * s) / AUMENTO + 190;
+            if (x < 0 || x >= e->w || x >= 448 || y < a[x] || y > b[x]) continue;
+            p(l, cx + i, cy + j, e->bits[y * paso + x / 8] >> (7 - x % 8) & 1 ? v : !v);
+        }
+}
+
 void n0_mar_noche(n0_lienzo_t *l) {
     enum { AGUA = 268 };
     const uint8_t luz = N0_PAPEL;

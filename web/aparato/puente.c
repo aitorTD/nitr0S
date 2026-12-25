@@ -6,7 +6,6 @@
 #include "../../firmware/nucleo/version.h"
 #include "../../firmware/nucleo/mar.h"
 #include "../../firmware/nucleo/mar_dibujos.h"
-#include "../../firmware/nucleo/palabras.h"
 
 #define EXPORTA(n) __attribute__((export_name(n)))
 __attribute__((import_module("env"), import_name("avisar"))) void js_avisar(int ms);
@@ -238,9 +237,23 @@ EXPORTA("abrir") void abrir(int i) {
 EXPORTA("activa") int activa(void) { return n0_activa(&g_l); }
 EXPORTA("nombre") const char *nombre(int i) { return i >= 0 && i < n0_apps_n() ? n0_apps_app(i)->id : ""; }
 
+// El aviso de un recordatorio, con el texto que haya en el buzón: una estampa de su animación o,
+// con -1, el cartel. Devuelve cuántas tiene en ese tema.
+static char g_buzon[64];
+EXPORTA("aviso") int aviso(int t, int cuadro, int minutos) {
+    static n0_alarma_t q;
+    n0_lienzo_t lz;
+    const n0_maqueta_t *m = n0_tema(t);
+    snprintf(q.hora, sizeof(q.hora), "%02d:%02d", minutos / 60 % 24, minutos % 60);
+    snprintf(q.texto, sizeof(q.texto), "%s", g_buzon);
+    n0_lienzo_init(&lz, g_bits, ANCHO, ALTO);
+    if (cuadro < 0) n0_alarma_cartel(&lz, m, &q, 1, 1, q.hora);
+    else n0_alarma_cuadro(&lz, m, cuadro, &q, 1, 1, q.hora);
+    return n0_alarma_cuadros(m);
+}
+
 // Lo que se escribe en la página llega a la lista como llegaría del panel: una entidad nueva en el
 // mismo almacén. El texto, en UTF-8, se deja antes en buzon().
-static char g_buzon[64];
 EXPORTA("buzon") char *buzon(void) { return g_buzon; }
 static void avisa_datos(void) {
     n0_fusion_ordenar(&g_almacen.fus);
@@ -355,16 +368,4 @@ EXPORTA("noche") uint8_t *noche(int t) {
             }
     }
     return g_noche;
-}
-
-// El teclado rápido, para la demostración de escribir con cuatro teclas.
-EXPORTA("teclado_rapido") void teclado_rapido(int si) { g_gustos_falsos[N0_GUSTO_TECLADO] = si; }
-// Qué palabras saldrían al teclear la que hay en el buzón: seis cadenas de N0_PAL_MAX bytes.
-EXPORTA("opciones") const char *opciones(void) {
-    static char op[N0_PAL_OPCIONES][N0_PAL_MAX];
-    char cifras[N0_PAL_LETRAS + 1];
-    int enteras;
-    memset(op, 0, sizeof(op));
-    if (n0_pal_cifras(g_buzon, cifras)) n0_pal_buscar(cifras, op, &enteras);
-    return op[0];
 }

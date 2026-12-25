@@ -226,3 +226,10 @@ void n0_patio_pie(n0_lienzo_t *l, int16_t suelo, uint32_t semilla, uint8_t v) {
 }
 
 void n0_patio_farol(n0_lienzo_t *l, int16_t cx, int16_t y, uint8_t v) { estampa(l, &E_farol, cx - E_farol.w, y, 0, E_farol.h, v); }
+// El mismo, al doble: para verlo solo.
+void n0_patio_farol_cerca(n0_lienzo_t *l, int16_t cx, int16_t y, uint8_t v) {
+    for (int32_t j = 0; j < E_farol.h; j++)
+        for (int32_t i = 0; i < E_farol.w; i++)
+            if (E_farol.bits[j * ((E_farol.w + 7) / 8) + i / 8] >> (7 - i % 8) & 1)
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - 2 * E_farol.w + 4 * i), (int16_t)(y + 4 * j), 4, 4}, v);
+}

@@ -67,7 +67,7 @@
 <li><a href="#comprar">Montarlo</a><span>El dispositivo, la Raspberry Pi y la grabación, paso a paso</span></li>
 <li><a href="#firmware">Entenderlo y modificarlo</a><span>El hardware, el firmware y tu primera aplicación</span></li>
 </ul>
-<p class="nota">Corresponde a la versión 0.9.30. Actualizado el 25 de diciembre de 2026.</p>
+<p class="nota">Corresponde a la versión 0.9.31. Actualizado el 25 de diciembre de 2026.</p>
 </div>
 <figure class="portada-d"><svg class="aparato" viewBox="-64 -54 608 992" aria-hidden="true" aria-label="El dispositivo por delante, con el número de GPIO de cada tecla: 0 en el lado izquierdo; 3 y 7 en el derecho; 9, 8, 5 y 2 abajo.">
 <rect x="-61" y="181" width="20" height="132" rx="6"/><rect x="521" y="181" width="20" height="132" rx="6"/><rect x="521" y="37" width="20" height="60" rx="6"/>
@@ -259,6 +259,8 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 <h3>Once temas</h3>
 <p>Modifican el aspecto del dispositivo y del panel. Se seleccionan en <em>Ajustes › Pantalla › Temas</em>.</p>
 <ul class="temas"><li><img src="/docs/img/tema-0.png" width="480" height="800" loading="lazy" alt=""><span>nitr0S</span></li><li><img src="/docs/img/tema-1.png" width="480" height="800" loading="lazy" alt=""><span>Limpio</span></li><li><img src="/docs/img/tema-2.png" width="480" height="800" loading="lazy" alt=""><span>Papel</span></li><li><img src="/docs/img/tema-3.png" width="480" height="800" loading="lazy" alt=""><span>Clásico</span></li><li><img src="/docs/img/tema-4.png" width="480" height="800" loading="lazy" alt=""><span>Cupertino</span></li><li><img src="/docs/img/tema-5.png" width="480" height="800" loading="lazy" alt=""><span>Windows 95</span></li><li><img src="/docs/img/tema-6.png" width="480" height="800" loading="lazy" alt=""><span>Outer Wilds</span></li><li><img src="/docs/img/tema-7.png" width="480" height="800" loading="lazy" alt=""><span>Abisal</span></li><li><img src="/docs/img/tema-8.png" width="480" height="800" loading="lazy" alt=""><span>Vinilo</span></li><li><img src="/docs/img/tema-9.png" width="480" height="800" loading="lazy" alt=""><span>Alhambra</span></li><li><img src="/docs/img/tema-10.png" width="480" height="800" loading="lazy" alt=""><span>Menhir</span></li></ul>
+<h3>Avisos</h3>
+<p>A la hora de un recordatorio, el dispositivo reproduce una animación y muestra el texto a pantalla completa hasta que se pulsa un botón. Cada tema tiene su propia animación y su propia pantalla. El aviso también se muestra con el dispositivo en reposo o apagado, y no emite ningún sonido.</p>
 <h3>Widgets</h3>
 <p>La pantalla de inicio admite dos widgets: recordatorios, horario, compra, calendario o clima. La pantalla de apagado admite tres y se mantiene visible sin consumir batería.</p>
 <h3>Teclado</h3>
@@ -377,9 +379,9 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 
 <section id="peso" aria-labelledby="t-peso">
 <h2 id="t-peso">Tamaño</h2>
-<p>El firmware completo ocupa <strong>2 417 760 bytes</strong>, unos 2,3 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 8 %. Algo más de la mitad corresponde al código y los datos de nitr0S; el resto, al sistema de Espressif.</p>
-<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>1 130 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:34.9%"></i></dd><dd>394 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:27.6%"></i></dd><dd>312 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:15.4%"></i></dd><dd>174 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:14.4%"></i></dd><dd>163 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:10.6%"></i></dd><dd>120 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:6.5%"></i></dd><dd>74 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:4.4%"></i></dd><dd>50 KB</dd></div></dl>
-<p class="nota">Versión 0.9.28. El desglose es aproximado y se ha calculado a partir de los objetos compilados. La barra rayada corresponde a código ajeno a nitr0S.</p>
+<p>El firmware completo ocupa <strong>2 516 272 bytes</strong>, unos 2,4 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 4 %. Algo más de la mitad corresponde al código y los datos de nitr0S; el resto, al sistema de Espressif.</p>
+<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>1 100 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:42.4%"></i></dd><dd>466 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:27.5%"></i></dd><dd>302 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:15.6%"></i></dd><dd>172 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:14.5%"></i></dd><dd>160 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:12.5%"></i></dd><dd>137 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:6.9%"></i></dd><dd>76 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:4.1%"></i></dd><dd>45 KB</dd></div></dl>
+<p class="nota">Versión 0.9.31. El desglose es aproximado y se ha calculado a partir de los objetos compilados. La barra rayada corresponde a código ajeno a nitr0S.</p>
 <table>
 <thead><tr><th>Otros datos</th><th class="n">Tamaño</th></tr></thead><tbody>
 <tr><th>RAM interna reservada al arrancar</th><td class="n">207 de 342 KB</td></tr>
@@ -466,7 +468,7 @@ static const n0_ficha_t FICHA = {
     .subtitulo = "Ejemplo mínimo",
     .texto = "Cuenta si has pulsado OK.",
     .novedades = "Primera versión.",
-    .version = "0.9.30",
+    .version = "0.9.31",
     .datos = "Este dispositivo",
 };
 

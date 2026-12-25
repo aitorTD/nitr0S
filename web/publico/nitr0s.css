@@ -30,7 +30,7 @@ button, input { font: inherit; color: inherit; }
 section, footer { position: relative; color: var(--letra); caret-color: var(--letra); }
 section.papel { background: var(--papel); }
 /* El borde entre tinta y papel es la línea del agua del aparato. */
-#lista::before, #temas::before, #casa::before, #yo::before, #letras::before, #no::before, #codigo::before {
+#lista::before, #temas::before, #casa::before, #yo::before, #avisos::before, #no::before, #codigo::before {
   content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 24px;
   background: var(--fondo); -webkit-mask: url(/img/ola.svg) repeat-x 0 100%; mask: url(/img/ola.svg) repeat-x 0 100%;
 }
@@ -93,7 +93,7 @@ section.papel { background: var(--papel); }
 .vivo .tecla:active, .vivo .tecla.dentro { background: var(--papel); }
 
 main .fijo { position: sticky; z-index: 4; top: 0; height: 100vh; height: 100svh; overflow: clip; pointer-events: none; }
-main .fijo a, main .fijo button, main .fijo input, main .fijo label, main .fijo .tira, main .fijo .atajos, main .fijo :is(h1, h2, p, dl) { pointer-events: auto; }
+main .fijo a, main .fijo button, main .fijo .tira, main .fijo .atajos, main .fijo :is(h1, h2, p, dl) { pointer-events: auto; }
 
 /* Los textos que se relevan: sale uno, deprisa, y entra el otro. Al parar de bajar nunca queda uno a medias. */
 .js :is(.portada, .revela, .paso, .relato > div, #lista .columna, #prueba .izq, #prueba .der) { visibility: hidden; opacity: 0; translate: 0 10px; transition: opacity .12s, translate 0s .12s, visibility 0s .12s; }
@@ -168,11 +168,6 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 8px 4px; border: 2px 
 #casa { padding-bottom: 90px; }
 #casa .cabecera { padding: 120px var(--lado) 0; max-width: calc(46em + 2 * var(--lado)); }
 #casa h2 { font-size: clamp(34px, 3.7vw, 60px); margin-bottom: 16px; }
-#letras label { font-weight: 600; }
-.fila { display: flex; gap: 10px; }
-input { width: 100%; min-width: 0; min-height: 48px; padding: 0 18px; border: 2px solid var(--letra); border-radius: 24px; background: transparent; }
-input::placeholder { color: #59615c; opacity: 1; }
-.cuenta { font-size: 17px; min-height: 1.45em; }
 #recados .hecho { text-decoration: line-through; text-decoration-thickness: 2px; }
 .panel { padding: 44px var(--lado) 0; }
 .pantallas { position: relative; padding-bottom: 7vw; }
@@ -192,10 +187,18 @@ input::placeholder { color: #59615c; opacity: 1; }
 #no dt { font-size: clamp(44px, 8.3vw, 132px); font-weight: 600; letter-spacing: -.04em; line-height: 1.02; }
 #no dd { max-width: 26em; }
 
-/* --- Escribir --- */
-#letras { height: 150vh; }
-#letras .columna { gap: 18px; left: auto; right: var(--lado); width: min(42vw, 600px); }
-#letras h2 { font-size: clamp(36px, 4.2vw, 64px); }
+/* --- Los avisos --- */
+#avisos { height: 170vh; }
+#avisos .columna { gap: 26px; left: auto; right: var(--lado); width: min(46vw, 680px); }
+#avisos h2 { font-size: clamp(34px, 3.7vw, 58px); }
+#avisos .columna > p { max-width: 34em; }
+.carteles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+.carteles button { min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font-weight: 600; font-size: 15px; line-height: 1.2; }
+.carteles canvas { display: block; width: 100%; aspect-ratio: 3 / 5; border-radius: 8px; box-shadow: 0 0 0 2px var(--tinta); background: var(--papel); }
+.carteles span { display: inline-block; margin-top: 10px; padding: 1px 8px 3px; margin-left: -4px; border-radius: 11px; white-space: nowrap; }
+.carteles button:hover span { text-decoration: underline; text-decoration-thickness: 2px; }
+.carteles [aria-pressed='true'] canvas { box-shadow: 0 0 0 5px var(--tinta); }
+.carteles [aria-pressed='true'] span { background: var(--tinta); color: var(--papel); }
 
 /* --- Y además --- */
 #mas { padding: 60px var(--lado) 150px; display: grid; gap: 90px; }
@@ -277,7 +280,7 @@ footer p { max-width: 36em; }
   .revela { grid-template-columns: 1fr; align-content: space-between; padding: 84px var(--lado) 26px; }
   .revela p { grid-column: 1; justify-self: start; background: var(--tinta); }
   .revela h2 { max-width: none; font-size: 34px; }
-  .columna, #letras .columna { left: var(--lado); right: var(--lado); width: auto; justify-content: flex-start; padding-top: 76px; }
+  .columna, #avisos .columna { left: var(--lado); right: var(--lado); width: auto; justify-content: flex-start; padding-top: 76px; }
   .necesidades { padding-bottom: 0; }
   .necesidades button { font-size: min(6.4vw, 3.4vh); font-size: min(6.4vw, 3.4svh); padding-block: .06em .12em; }
   .necesidades p { top: calc(100% + 10px); bottom: auto; height: auto; font-size: 16px; line-height: 1.35; }
@@ -295,9 +298,15 @@ footer p { max-width: 36em; }
   .paso { left: 12px; right: 12px; margin: 0; bottom: 20px; }
   #polvo .paso:first-child { top: 72px; transform: none; padding: 0 8px; }
   #casa .cabecera { padding-top: 80px; }
-  #casa h2, #letras h2 { font-size: 32px; }
+  #casa h2, #avisos h2 { font-size: 32px; }
+  #avisos { height: 125vh; }
+  #avisos .columna { gap: 16px; }
+  #avisos .columna > p { font-size: 16px; line-height: 1.35; }
+  .carteles { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--lado)); padding: 5px var(--lado); }
+  .carteles button { flex: none; width: 76px; font-size: 13px; }
+  .carteles span { margin-top: 7px; }
   /* Con la barra del navegador encogida, se ve más abajo de lo fijo: que no corte el reloj. */
-  #yo .fijo { overflow: visible; }
+  #yo .fijo { overflow: clip visible; }
   #yo .mio { right: var(--lado); width: auto; justify-content: flex-start; padding-top: 72px; }
   .mio h2 { font-size: 34px; }
   .firma { margin-top: 6px; font-size: 15px; }
@@ -338,6 +347,9 @@ footer p { max-width: 36em; }
   .revela { column-gap: 28px; }
   .ondas { display: none; }
   .titular { padding-top: 48px; }
+  .carteles { gap: 12px; }
+  .carteles button { font-size: 13px; }
+  .carteles span { padding-inline: 6px; }
   .tira canvas { height: 50vh; }
 }
 
@@ -354,7 +366,7 @@ footer p { max-width: 36em; }
   .boton { min-height: 44px; padding: 0 16px; }
   .revela { grid-template-columns: 1fr 220px 1fr; }
   .revela p { max-width: 16.2em; }
-  .revela h2, .izq h2, #casa h2, #letras h2, .titular h2, .paso h2 { font-size: 26px; }
+  .revela h2, .izq h2, #casa h2, #avisos h2, .titular h2, .paso h2 { font-size: 26px; }
   .columna, #lista .columna { padding-top: 44px; }
   #lista h2 { font-size: 16px; margin-bottom: 4px; }
   .necesidades { padding-bottom: 52px; }
@@ -369,13 +381,16 @@ footer p { max-width: 36em; }
   .titular h2 { flex: 1 0 auto; }
   .tira canvas { height: 44vh; }
   .tira span { margin-top: 4px; font-size: 15px; }
-  input { min-height: 40px; }
+  #avisos .columna { gap: 10px; }
+  .carteles button { width: 52px; }
+  .carteles { display: flex; }
+  .carteles span { position: absolute; clip-path: inset(50%); }
   .mio h2 { font-size: 26px; } .firma { margin-top: 4px; font-size: 14px; } .relato { margin: 14px 0 10px; } .relato h3 { font-size: 19px; margin-bottom: 4px; }
   .servidor { min-height: 70px; } .servidor p, #recados li { font-size: 14px; }
 }
 
 /* Sin JavaScript no hay escenario: cada parte ocupa lo suyo y se lee seguida. */
-html:not(.js) #aparato, html:not(.js) #lupa, html:not(.js) .atajos, html:not(.js) .pestanas, html:not(.js) .tira, html:not(.js) :is(.servidor, #reloj), html:not(.js) #letras label, html:not(.js) #letras input, html:not(.js) #copiar { display: none; }
+html:not(.js) #aparato, html:not(.js) #lupa, html:not(.js) .atajos, html:not(.js) .pestanas, html:not(.js) .tira, html:not(.js) :is(.servidor, #reloj), html:not(.js) .carteles, html:not(.js) #copiar { display: none; }
 html:not(.js) main > section, html:not(.js) .fijo { height: auto !important; }
 html:not(.js) .fijo { position: static; padding: 80px 0; }
 html:not(.js) .fijo > *, html:not(.js) .necesidades p, html:not(.js) #polvo .paso:first-child { position: static; visibility: visible; width: auto; height: auto; transform: none; padding-inline: var(--lado); }

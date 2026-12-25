@@ -108,6 +108,7 @@ aparte. **Ninguna se edita a mano.**
 | `fuente_contador` | Big Shoulders | `herramientas/genfuente` |
 | `fuente_lectura` | Literata, en cuatro tamaños | `herramientas/genlectura.py` |
 | `fuente_temas` | Las de los otros temas | `herramientas/gentemas.py` |
+| `fuente_aviso` | La grande de los recordatorios, una por familia y prensada | `herramientas/genaviso.py` |
 | `fuente_propuesta`, `fuente_mar` | El logotipo y las del rediseño de los temas | Se quedan como están: su generador no está en el repositorio |
 
 ```sh

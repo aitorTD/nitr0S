@@ -23,6 +23,9 @@ typedef struct {
     uint16_t off;     // desplazamiento dentro del vector de bits
 } n0_glifo_t;
 
+// Si el nombre empieza por «*», los mapas van prensados, que es como se guardan las letras grandes:
+// de cada fila, un byte que dice cuáles de los suyos cambian respecto a la de arriba (el bit alto,
+// el primero) y detrás, solo esos, con lo que cambia. Como mucho 64 puntos de ancho.
 typedef struct {
     const char *nombre;
     int16_t alto_linea;

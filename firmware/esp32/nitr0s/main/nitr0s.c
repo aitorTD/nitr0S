@@ -46,6 +46,7 @@
 #include "../../../nucleo/palabras.h"
 #include "../../../nucleo/agenda.h"
 #include "../../../nucleo/alarma.h"
+#include "../../../nucleo/aviso.h"
 #include "../../../nucleo/diario.h"
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
@@ -1393,7 +1394,8 @@ static int las_que_suenan(int *total) {
     return g_alarma.hasta_s ? n0_almacen_alarmas(g_alarma.vista_s, g_alarma.hasta_s, g_suenan, N0_ALARMAS, total) : 0;
 }
 
-static bool alarma_dibujar(n0_lienzo_t *l) {
+// El cartel, o con `cuadro` de cero en adelante una estampa de su animación.
+static bool alarma_dibujar(n0_lienzo_t *l, int cuadro) {
     int total;
     const int n = las_que_suenan(&total);
     if (n == 0) return false;
@@ -1401,8 +1403,9 @@ static bool alarma_dibujar(n0_lienzo_t *l) {
     n0_tablero_hora_t h;
     memset(&h, 0, sizeof(h));
     (void)sv_tablero_hora(&S.lanz.propio, &h);
-    n0_alarma_cartel(l, n0_tema(g_tema), g_suenan, n, total,
-                     g_alarma.apagado ? NULL : h.hora[0] ? h.hora : g_suenan[n - 1].hora);
+    const char *ahora = g_alarma.apagado ? NULL : h.hora[0] ? h.hora : g_suenan[n - 1].hora;
+    if (cuadro < 0) n0_alarma_cartel(l, n0_tema(g_tema), g_suenan, n, total, ahora);
+    else n0_alarma_cuadro(l, n0_tema(g_tema), cuadro, g_suenan, n, total, ahora);
     return true;
 }
 
@@ -1429,7 +1432,7 @@ static void pintar(pinta_t modo) {
     n0_lienzo_t lz;
     n0_lienzo_init(&lz, bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     int64_t t_dibujo = esp_timer_get_time();
-    if (!alarma_dibujar(&lz)) n0_pintar(&S.lanz, &lz, n0_tema(g_tema));
+    if (!alarma_dibujar(&lz, -1)) n0_pintar(&S.lanz, &lz, n0_tema(g_tema));
     ESP_LOGI(ETQ, "dibujar: %d ms", (int)((esp_timer_get_time() - t_dibujo) / 1000));
     // Qué app, qué paso y cuánto tardó: con el código solo no se sabe dónde mirar.
     if (S.lanz.error_pendiente && S.lanz.ultima_app) {
@@ -1622,18 +1625,18 @@ static void pomodoro_cargar(void) {
     pomodoro_guardar();
 }
 
-// Seis carteles, cada uno lo contrario del anterior, las veces que digan los ajustes.
+// La del Pomodoro, seis carteles y cada uno lo contrario del anterior, las veces que digan los
+// ajustes. Sin `titulo` es la de un recordatorio, que cuenta lo suyo según el tema.
 // Una tecla la corta: la pulsación se queda en la cola y hace lo que tenga que hacer.
-// Con `hora` es la de un recordatorio.
-static void animar(const char *titulo, const char *hora, int cuadros) {
+static void animar(const char *titulo, int cuadros) {
     if (!panel_listo() || !g_lienzo) return;
     if (!g_pintado_alguna_vez) return;  // un rápido necesita algo debajo
     for (int k = 0; k < cuadros; k++) {
         if (botones_en_cola() || botones_alguno_pulsado()) break;
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-        if (hora) n0_alarma_destello(&lz, n0_tema(g_tema), k, hora);
-        else n0_pomo_destello(&lz, n0_tema(g_tema), k, titulo);
+        if (titulo) n0_pomo_destello(&lz, n0_tema(g_tema), k, titulo);
+        else if (!alarma_dibujar(&lz, k)) break;
         if (panel_pintar_rapido(g_lienzo) != PANEL_OK) break;
         rapidos++;
     }
@@ -1658,7 +1661,7 @@ static void pomodoro_vuelta(void) {
         minutos = f.minutos;
         ESP_LOGI(ETQ, "pomodoro: se acabó el tiempo");
         if (!n0_apps_pomodoro_delante(&S.lanz)) ESP_LOGW(ETQ, "no se pudo abrir el pomodoro");
-        animar(f.fase == N0_POMO_CONCENTRACION ? "Fin del enfoque" : "Fin del descanso", NULL,
+        animar(f.fase == N0_POMO_CONCENTRACION ? "Fin del enfoque" : "Fin del descanso",
                n0_pomo_repeticiones(p) * N0_POMO_CUADROS);
         // Con una tecla esperando no se barre: lo pinta ella, y son dos segundos menos.
         if (!botones_en_cola()) pintar(PINTA_LIMPIEZA);
@@ -1685,7 +1688,7 @@ static void alarma_sonar(void) {
     if (n == 0) return;
     ESP_LOGI(ETQ, "alarma: %d recordatorios, %s", total, g_alarma.apagado ? "apagado" : "encendido");
     if (!g_pintado_alguna_vez) pintar(PINTA_COMPLETA);  // un rápido necesita algo debajo
-    animar(NULL, g_suenan[n - 1].hora, N0_POMO_CUADROS);
+    animar(NULL, n0_alarma_cuadros(n0_tema(g_tema)));
     pintar(PINTA_LIMPIEZA);
     // Apagado, lo que se esté pulsando puede ser el botón de encender: lo mira quien llama.
     if (!g_alarma.apagado) tragar_teclas();
@@ -1812,7 +1815,7 @@ static bool dibujar_portada(const char *rotulo) {
     n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     bool hoja = false;
     if (!strcmp(rotulo, "APAGADO")) {
-        if (g_alarma.apagado && alarma_dibujar(&lz)) return true;
+        if (g_alarma.apagado && alarma_dibujar(&lz, -1)) return true;
         n0_trozo_fila_t *filas = pedir_psram(sizeof(*filas) * N0_HOJA_FILAS_TOTAL);
         hoja = n0_pintar_apagado(&S.lanz, &lz, n0_tema(g_tema), NITR0S_VERSION, filas);
         free(filas);

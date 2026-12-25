@@ -33,4 +33,5 @@ void n0_patio_noche(n0_lienzo_t *l);
 // Al pie de una lista: medio rosetón, o la fuente.
 void n0_patio_pie(n0_lienzo_t *l, int16_t suelo, uint32_t semilla, uint8_t v);
 void n0_patio_farol(n0_lienzo_t *l, int16_t cx, int16_t y, uint8_t v);
+void n0_patio_farol_cerca(n0_lienzo_t *l, int16_t cx, int16_t y, uint8_t v);
 #endif
