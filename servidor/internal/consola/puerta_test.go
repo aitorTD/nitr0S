@@ -1,10 +1,13 @@
 package consola_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // pide hace una petición como la que llega de Tailscale (que habla desde loopback).
@@ -84,5 +87,37 @@ func TestOtraPaginaNoPuedeMandarFormularios(t *testing.T) {
 	}
 	if r := f.pide("GET", "/login", nil, nil); r.Header.Get("X-Frame-Options") != "DENY" || r.Header.Get("Content-Security-Policy") == "" {
 		t.Error("la página de entrar se puede meter en un marco ajeno")
+	}
+}
+
+// Quien pulsa «Entrar» varias veces no se espera a sí mismo: las que ha dejado el navegador salen
+// de la cola, y la última entra en lo que tarda una.
+func TestLasPulsacionesDeMasNoHacenCola(t *testing.T) {
+	f := nuevo(t)
+	datos := url.Values{"usuario": {"aitor"}, "clave": {clave}}
+	t0 := time.Now()
+	f.entrar()
+	una := time.Since(t0)
+
+	var todas sync.WaitGroup
+	ctx, colgar := context.WithCancel(context.Background())
+	for range 12 {
+		todas.Add(1)
+		go func() {
+			defer todas.Done()
+			r, _ := http.NewRequestWithContext(ctx, "POST", f.srv.URL+"/login", strings.NewReader(datos.Encode()))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if resp, err := (&http.Client{}).Do(r); err == nil {
+				resp.Body.Close()
+			}
+		}()
+	}
+	time.Sleep(una / 3)
+	colgar()
+	todas.Wait()
+	t0 = time.Now()
+	f.entrar()
+	if d := time.Since(t0); d > 5*una {
+		t.Errorf("entrar tarda %v después de colgar doce, y suelta tarda %v", d, una)
 	}
 }

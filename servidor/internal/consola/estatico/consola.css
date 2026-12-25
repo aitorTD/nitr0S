@@ -753,6 +753,7 @@ li.regresa > :not(.tras) { transition: transform .2s cubic-bezier(.2, .7, .3, 1)
   @keyframes vuelve { from { transform: translateX(-32px); opacity: 0; } }
   .hueco i::before { animation: late .9s ease-in-out infinite alternate; }
   @keyframes late { to { opacity: .4; } }
+  .entrar button:disabled { animation: late .7s ease-in-out infinite alternate; }
   dialog[open] { animation: asoma .18s cubic-bezier(.2, .8, .2, 1); } dialog[open]::backdrop { animation: aparece .18s ease-out; }
   @keyframes asoma { from { transform: translateY(14px) scale(.98); opacity: 0; } }
   @keyframes aparece { from { opacity: 0; } }

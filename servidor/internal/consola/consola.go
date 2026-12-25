@@ -306,9 +306,13 @@ func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
 		c.esperar(w, r, e)
 		return
 	}
+	// Antes de ponerse a la cola: hasta que no se ha leído todo, el servidor no se entera de que el
+	// navegador ha colgado, y quien pulsaba «Entrar» tres veces se esperaba a sí mismo.
+	usuario, clave := r.FormValue("usuario"), r.FormValue("clave")
 	soltar, ok := c.freno.turno(r, v)
 	if !ok {
-		c.esperar(w, r, 0)
+		c.renderCon(w, r, http.StatusServiceUnavailable, "login.html",
+			map[string]any{"Error": "La Pi está ocupada. Vuelve a intentarlo."})
 		return
 	}
 	defer soltar()
@@ -317,7 +321,10 @@ func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
 		c.esperar(w, r, e)
 		return
 	}
-	tok, err := c.db.Login(r.FormValue("usuario"), r.FormValue("clave"), sesionTTL)
+	tok, err := c.db.Login(r.Context(), usuario, clave, sesionTTL)
+	if r.Context().Err() != nil {
+		return // ya no hay nadie al otro lado
+	}
 	if errors.Is(err, store.ErrBadLogin) {
 		c.freno.fallo(v, c.cfg.Now())
 		// Sin el usuario: a veces lo que se escribe ahí es la contraseña.

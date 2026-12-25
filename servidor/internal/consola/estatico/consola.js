@@ -13,7 +13,15 @@
   };
   const estrecho = matchMedia('(max-width: 900px)'), quieto = matchMedia('(prefers-reduced-motion: reduce)');
   const CAJA = 'nitr0s';
-  if (d.body.classList.contains('entrar')) { if (window.caches) caches.delete(CAJA); return; }
+  if (d.body.classList.contains('entrar')) {
+    if (window.caches) caches.delete(CAJA);
+    // La Pi tarda un poco en comprobar la contraseña: que se vea, y que no se mande dos veces.
+    const f = $('form'), b = $('button', f), dice = b.textContent;
+    const va = si => { b.disabled = si; b.textContent = si ? 'Entrando…' : dice; };
+    f.addEventListener('submit', () => { va(true); setTimeout(va, 20000, false); });
+    addEventListener('pageshow', e => { if (e.persisted) va(false); });
+    return;
+  }
   history.scrollRestoration = 'manual';
 
   // === Las páginas ===============================================================================

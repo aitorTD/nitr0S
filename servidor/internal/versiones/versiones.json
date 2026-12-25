@@ -10,6 +10,8 @@
      "Se puede instalar como aplicación en el móvil y en el ordenador. Sin conexión, también se abre.",
      "En el móvil, el menú es un panel inferior y las filas se deslizan: a la derecha para completar, a la izquierda para eliminar.",
      "En el ordenador, ⌘K o Ctrl+K busca, abre cualquier página y añade elementos.",
+     "El inicio de sesión tarda la mitad e indica que está en curso.",
+     "Corregido un error que rechazaba la contraseña correcta al pulsar «Entrar» varias veces.",
      "Corregido un error que podía impedir guardar un cambio durante la sincronización del dispositivo."
    ]},
   {"version": "0.9.33", "fecha": "2026-12-25",

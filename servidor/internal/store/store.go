@@ -514,7 +514,8 @@ CREATE TABLE IF NOT EXISTS users (
   username   TEXT PRIMARY KEY,
   salt       BLOB NOT NULL,
   hash       BLOB NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  hash512    BLOB
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

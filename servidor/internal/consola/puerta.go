@@ -18,7 +18,7 @@ const (
 	fallosDeFuera  = 40 // entre todos los que llegan de internet, cada ventanaFuera
 	ventanaSitio   = 15 * time.Minute
 	ventanaFuera   = time.Hour
-	esperaTurno    = 5 * time.Second
+	esperaTurno    = 15 * time.Second
 )
 
 // visita es de dónde viene una petición.
@@ -73,7 +73,8 @@ type freno struct {
 	sitios map[string]cuenta
 	fuera  cuenta
 	// Comprobar una contraseña le cuesta a la Pi más de un segundo, a propósito. De una en
-	// una, y los de internet en su propia cola para que no hagan esperar a los de casa.
+	// una, y los de internet en su propia cola para que no hagan esperar a los de casa. Quien
+	// cuelga sale de la cola.
 	turnoCasa, turnoFuera chan struct{}
 }
 
