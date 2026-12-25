@@ -25,31 +25,38 @@ for (let i = 0; i < 256; i++) {
   const c = k => Math.round(mezcla(TINTA[k], PAPEL[k], i / 255));
   RAMPA[i] = 0xff000000 | c(2) << 16 | c(1) << 8 | c(0);
 }
-// Los ocho puntos de cada byte, ya en su color. Y una hoja para todos los cristales: cada uno pinta en
-// ella lo que cambia y se lo lleva.
-const OCHO = new Uint32Array(2048).map((_, i) => RAMPA[i >> 3 >> (7 - (i & 7)) & 1 ? 0 : 255]);
-const borrador = new ImageData(W, H), px = new Uint32Array(borrador.data.buffer);
+// Guarda la pantalla como el aparato, a bit por punto y con el uno de tinta, y solo toca los puntos que
+// cambian. Se mira de 32 en 32: quince palabras por fila, con los bytes en su orden y cada uno al revés.
 class Cristal {
   constructor(lienzo) {
+    const n = lienzo.height * 15;
     this.c = lienzo.getContext('2d');
     this.alto = lienzo.height;
-    this.ya = new Uint8Array(this.alto * 60).fill(255);  // lo que hay, como en el aparato: un bit por punto y el uno es tinta
-    this.va = new Uint8Array(this.alto * 60);            // a lo que va
+    this.ya = new Uint32Array(n).fill(-1);  // lo que hay
+    this.va = new Uint32Array(n);           // a lo que va
+    this.entra = new Uint8Array(this.va.buffer);
+    this.cambian = new Uint16Array(n);      // las palabras que no son iguales
+    this.cuantas = 0;
     this.t0 = 0;
-    this.todo = true;                                    // hay que pintarlo entero, y no solo lo que cambia
+    this.todo = true;                       // hay que llevarlo entero al lienzo, y no solo la caja de lo que cambia
   }
   poner(bits, modo = 'rapido', desde = 0) {
-    const { ya, va, alto } = this;
-    if (this.t0) { ya.set(va); this.todo = true; }
-    let x0 = 60, x1 = -1, y0 = -1, y1 = -1;
-    for (let y = 0, i = 0, j = desde * 60; y < alto; y++) for (let x = 0; x < 60; x++, i++, j++) {
-      if ((va[i] = bits[j]) === ya[i]) continue;
+    const { ya, va, cambian, alto } = this;
+    if (!this.im) {
+      this.im = new ImageData(W, alto);
+      this.px = new Uint32Array(this.im.data.buffer).fill(RAMPA[0]);
+    }
+    if (this.t0) { this.mezclar(256); ya.set(va); this.todo = true; }
+    this.entra.set(bits.subarray(desde * 60, (desde + alto) * 60));
+    let n = 0, x0 = 15, x1 = -1;
+    for (let i = 0; i < va.length; i++) if (va[i] !== ya[i]) {
+      const x = i % 15;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
-      if (y0 < 0) y0 = y;
-      y1 = y;
+      cambian[n++] = i;
     }
-    this.caja = [x0, y0, x1, y1];
+    this.cuantas = n;
+    if (n) { const y0 = cambian[0] / 15 | 0; this.caja = [x0 * 32, y0, (x1 - x0 + 1) * 32, (cambian[n - 1] / 15 | 0) - y0 + 1]; }
     this.nivel = -1;
     if (modo === 'directo' || quieto) return this.acabar();
     this.modo = modo;
@@ -80,15 +87,21 @@ class Cristal {
   pintar(q) {
     if (this.nivel === q) return;
     this.nivel = q;
-    const { ya, va } = this, [x0, y0, x1, y1] = this.todo ? [0, 0, 59, this.alto - 1] : this.caja;
+    this.mezclar(q);
+    if (this.todo) this.c.putImageData(this.im, 0, 0);
+    else if (this.cuantas) this.c.putImageData(this.im, 0, 0, ...this.caja);
     this.todo = false;
-    if (x1 < x0) return;
-    const sube = RAMPA[255 * q >> 8], baja = RAMPA[255 + (-255 * q >> 8)];
-    for (let y = y0; y <= y1; y++) for (let x = x0, i = y * 60 + x0, j = i * 8; x <= x1; x++, i++, j += 8) {
-      const b = va[i], a = q === 256 ? b : ya[i];
-      for (let k = 0; k < 8; k++) px[j + k] = (a ^ b) & 128 >> k ? (b & 128 >> k ? baja : sube) : OCHO[b * 8 + k];
+  }
+  mezclar(q) {
+    const { ya, va, px, cambian, cuantas } = this, sube = RAMPA[255 * q >> 8], baja = RAMPA[255 + (-255 * q >> 8)];
+    for (let k = 0; k < cuantas; k++) {
+      const i = cambian[k], b = va[i];
+      for (let d = ya[i] ^ b; d;) {
+        const h = 31 - Math.clz32(d);
+        d ^= 1 << h;
+        px[i * 32 + (h ^ 7)] = b >>> h & 1 ? baja : sube;
+      }
     }
-    this.c.putImageData(borrador, 0, 0, x0 * 8, y0, (x1 - x0 + 1) * 8, y1 - y0 + 1);
   }
 }
 
@@ -283,6 +296,42 @@ function aumento(p) {
   return 96;
 }
 const LISTOS = GRANOS.map(g => g.map(() => [0, 0, 0, 0, 0, 0]));
+// Al empezar a separarse hay miles de puntos en pantalla y solo catorce distintos: el vacío y los trece
+// dibujos de granos. Se hacen una vez por fotograma y se estampan. Cada uno, en los dieciséis sitios en
+// los que puede caer entre un punto de la pantalla y el siguiente, para que no bailen.
+const MUCHOS = 34, moldes = document.createElement('canvas');
+function estampar(c, s, r, n, forma, x0, x1, y0, y1, X, Y, blanco) {
+  const d = c.getTransform().a, L = Math.ceil(d * (s + 3)) + 1, M = L >> 1, m = moldes.getContext('2d');
+  const grande = Math.ceil(d * (MUCHOS + 3)) + 1;
+  if (moldes.width !== grande * 14) { moldes.width = grande * 14; moldes.height = grande * 16; }
+  else m.clearRect(0, 0, L * 14, L * 16);
+  const aro = new Path2D(), claro = new Path2D(), oscuro = new Path2D();
+  for (let k = 0; k < 14; k++) for (let f = 0; f < 16; f++) {
+    const cx = k * L + M + (f & 3) / 4, cy = f * L + M + (f >> 2) / 4;
+    aro.moveTo(cx + r * d, cy); aro.arc(cx, cy, r * d, 0, 6.283);
+    if (k) for (let i = 0; i < n; i++) {
+      const q = LISTOS[k - 1][i];
+      claro.rect(cx + q[0] * d, cy + q[1] * d, q[2] * d, q[2] * d);
+      if (i % 3 === 0) oscuro.rect(cx + q[3] * d, cy + q[4] * d, q[5] * d, q[5] * d);
+    }
+  }
+  m.fillStyle = m.strokeStyle = css(PAPEL);
+  m.globalAlpha = .3 * forma; m.lineWidth = d * Math.max(1, s / 40); m.stroke(aro);
+  m.globalAlpha = forma; m.fill(claro);
+  m.fillStyle = css(TINTA); m.fill(oscuro);
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  for (let y = y0; y <= y1; y++) {
+    const b = Math.round((Y + (y + .5 - foco.y) * s) * d * 4), fila = Math.imul(y, 19349663);
+    for (let x = x0; x <= x1; x++) {
+      const a = Math.round((X + (x + .5 - foco.x) * s) * d * 4);
+      const k = blanco(x, y) ? 1 + ((Math.imul(x, 73856093) ^ fila) >>> 0) % 13 : 0;
+      c.drawImage(moldes, k * L, ((b & 3) << 2 | a & 3) * L, L, L, (a >> 2) - M, (b >> 2) - M, L, L);
+    }
+  }
+  c.restore();
+}
 function pintarLupa(s, p) {
   const c = cl, X = vw / 2, Y = vh / 2, forma = tramo(s, 16, 27), apaga = tramo(p, .8, .97);
   if (!lupa.lista) {
@@ -298,6 +347,7 @@ function pintarLupa(s, p) {
   const blanco = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : bitsLupa[y * 60 + (x >> 3)] >> (7 - (x & 7)) & 1 ^ 1;
   const claro = new Path2D(), oscuro = new Path2D(), aro = new Path2D(), lleno = new Path2D(), estrella = new Path2D();
   const vuelta = tramo(p, .62, .8), r = mezcla(.5, .46, forma) * s;
+  const aMolde = forma > 0 && s < MUCHOS && !vuelta && !apaga;
   const n = s < 34 ? 12 : 24, gordo = s < 34 ? 1.5 : 1;
   // Los granos de un punto quieto, que son casi todos: se calculan una vez y valen para los que son iguales.
   if (forma > 0) GRANOS.forEach((g, v) => {
@@ -323,7 +373,7 @@ function pintarLupa(s, p) {
         seguidos = 0;
       }
     }
-    if (forma > 0) {
+    if (forma > 0 && !aMolde) {
       aro.moveTo(cx + r, cy); aro.arc(cx, cy, r, 0, 6.283);
       const g = GRANOS[h % 13];
       if (v > 1 - 1e-9) for (let i = 0, l = LISTOS[h % 13]; i < n; i++) {
@@ -345,6 +395,7 @@ function pintarLupa(s, p) {
   }
   c.fillStyle = c.strokeStyle = css(PAPEL);
   if (forma < 1) { c.globalAlpha = 1 - forma; c.fill(lleno); }
+  if (aMolde) return estampar(c, s, r, n, forma, x0, x1, y0, y1, X, Y, blanco);
   if (forma > 0) {
     c.globalAlpha = .3 * forma * (1 - apaga); c.lineWidth = Math.max(1, s / 40); c.stroke(aro);
     c.globalAlpha = forma; c.fill(claro); c.fill(estrella);
@@ -786,6 +837,7 @@ cargar().then(() => {
     const fin = n0.pomodoro(), m = Date.now() / 60000 | 0;
     if (fin) ver('completo');
     else if (m !== minuto && minuto >= 0) ver();
+    if (m !== minuto) adelantarCarteles();
     minuto = m;
   }, 1000);
 }).catch(e => console.error('nitr0S no ha podido arrancar', e));
