@@ -53,6 +53,7 @@ idf_component_register(
          "selector.c"
          "${NUCLEO}/agenda.c"
          "${NUCLEO}/elegir.c"
+         "${NUCLEO}/cuentas.c"
          "${NUCLEO}/gfx.c"
          "${NUCLEO}/vista.c"
          "${NUCLEO}/fuente.c"

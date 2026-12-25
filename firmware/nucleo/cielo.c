@@ -1,26 +1,6 @@
 // cielo — ver cielo.h.
 #include "cielo.h"
-
-// Seno en milésimas, con `g` en décimas de grado y dando las vueltas que haga falta.
-static int32_t seno(int32_t g) {
-    g %= 3600;
-    if (g < 0) g += 3600;
-    const int32_t s = g <= 1800 ? g : g - 1800;
-    const int64_t p = (int64_t)s * (1800 - s);
-    const int32_t v = (int32_t)(4000 * p / (4050000 - p));
-    return g <= 1800 ? v : -v;
-}
-
-// El azar de aquí: el mismo número da siempre lo mismo, que un fondo no puede bailar.
-static uint32_t dado(uint32_t x) {
-    x = (x ^ (x >> 15)) * 2246822519u;
-    x = (x ^ (x >> 13)) * 3266489917u;
-    return x ^ (x >> 16);
-}
-
-static void p(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
-    if (x >= 0 && y >= 0 && x < l->ancho && y < l->alto) n0_punto(l, (int16_t)x, (int16_t)y, v);
-}
+#include "cuentas.h"
 
 static void raya(n0_lienzo_t *l, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint8_t v) {
     n0_linea(l, (int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, v);
@@ -46,8 +26,8 @@ static void orbita(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t pa
     const int32_t n = r * 6283 / 1000 / paso;
     for (int32_t k = 0; k < n; k++) {
         const int32_t g = k * 3600 / n;
-        p(l, cx + (r * seno(g) + (seno(g) < 0 ? -500 : 500)) / 1000,
-          cy - (r * seno(g + 900) + (seno(g + 900) < 0 ? -500 : 500)) / 1000, luz);
+        n0_punto(l, cx + (r * n0_seno_fino(g) + (n0_seno_fino(g) < 0 ? -500 : 500)) / 1000,
+          cy - (r * n0_seno_fino(g + 900) + (n0_seno_fino(g + 900) < 0 ? -500 : 500)) / 1000, luz);
     }
 }
 
@@ -55,23 +35,23 @@ void n0_cielo_estrellas(n0_lienzo_t *l, n0_rect_t r, uint32_t semilla, uint8_t l
     enum { CASILLA = 34 };
     for (int32_t y = r.y; y + 6 < r.y + r.h; y += CASILLA)
         for (int32_t x = r.x; x + 6 < r.x + r.w; x += CASILLA) {
-            const uint32_t d = dado(semilla + (uint32_t)(y * 512 + x));
+            const uint32_t d = n0_dado(semilla + (uint32_t)(y * 512 + x));
             const int32_t sx = x + (int32_t)(d % CASILLA), sy = y + (int32_t)((d >> 8) % CASILLA);
             if (sx + 4 >= r.x + r.w || sy + 4 >= r.y + r.h || sy - 3 < r.y) continue;
             const uint32_t clase = (d >> 16) % 16;
             if (clase < 5) continue;
-            p(l, sx, sy, luz);
+            n0_punto(l, sx, sy, luz);
             if (clase >= 11) {
-                p(l, sx + 1, sy, luz);
-                p(l, sx, sy + 1, luz);
-                p(l, sx + 1, sy + 1, luz);
+                n0_punto(l, sx + 1, sy, luz);
+                n0_punto(l, sx, sy + 1, luz);
+                n0_punto(l, sx + 1, sy + 1, luz);
             }
             if (clase == 15)  // las que brillan
                 for (int32_t k = 2; k <= 4; k++) {
-                    p(l, sx + 1 + k, sy, luz);
-                    p(l, sx - k, sy, luz);
-                    p(l, sx, sy + 1 + k, luz);
-                    p(l, sx, sy - k, luz);
+                    n0_punto(l, sx + 1 + k, sy, luz);
+                    n0_punto(l, sx - k, sy, luz);
+                    n0_punto(l, sx, sy + 1 + k, luz);
+                    n0_punto(l, sx, sy - k, luz);
                 }
         }
 }
@@ -93,8 +73,8 @@ void n0_cielo_astro(n0_lienzo_t *l, int astro, int32_t cx, int32_t cy, int32_t r
             bola(l, cx, cy, r + 8, !luz);
             for (int32_t k = 0; k < 24; k++) {
                 const int32_t g = k * 150, a = r + 4, b = r + (k & 1 ? 8 : 14);
-                raya(l, cx + a * seno(g) / 1000, cy - a * seno(g + 900) / 1000, cx + b * seno(g) / 1000,
-                     cy - b * seno(g + 900) / 1000, luz);
+                raya(l, cx + a * n0_seno_fino(g) / 1000, cy - a * n0_seno_fino(g + 900) / 1000, cx + b * n0_seno_fino(g) / 1000,
+                     cy - b * n0_seno_fino(g + 900) / 1000, luz);
             }
             bola(l, cx, cy, r, luz);
             return;
@@ -105,12 +85,12 @@ void n0_cielo_astro(n0_lienzo_t *l, int astro, int32_t cx, int32_t cy, int32_t r
             bola(l, cx + d, cy, q + 2, !luz);
             bola(l, cx + d, cy, q, luz);
             for (int32_t x = -d + q; x <= d - q; x++) {
-                p(l, cx + x, cy, luz);
-                p(l, cx + x, cy + (x & 1 ? 1 : -1), luz);
+                n0_punto(l, cx + x, cy, luz);
+                n0_punto(l, cx + x, cy + (x & 1 ? 1 : -1), luz);
             }
             for (int32_t y = 1; y < q - 1; y += 2)  // la arena que le queda dentro
                 for (int32_t x = -q + 3 + (y & 2) / 2; x < q - 2; x += 2)
-                    if (x * x + y * y < (q - 2) * (q - 2)) p(l, cx - d + x, cy + y, luz);
+                    if (x * x + y * y < (q - 2) * (q - 2)) n0_punto(l, cx - d + x, cy + y, luz);
             return;
         }
         case N0_ASTRO_LUMBRE:
@@ -121,8 +101,8 @@ void n0_cielo_astro(n0_lienzo_t *l, int astro, int32_t cx, int32_t cy, int32_t r
             for (int32_t k = -2; k <= 2; k++) {  // pinos en el borde
                 const int32_t g = k * 260 + 200, a = r, b = r + (k & 1 ? 4 : 6);
                 for (int32_t o = -1; o <= 1; o++)
-                    raya(l, cx + a * seno(g) / 1000 + o, cy - a * seno(g + 900) / 1000,
-                         cx + b * seno(g) / 1000, cy - b * seno(g + 900) / 1000, luz);
+                    raya(l, cx + a * n0_seno_fino(g) / 1000 + o, cy - a * n0_seno_fino(g + 900) / 1000,
+                         cx + b * n0_seno_fino(g) / 1000, cy - b * n0_seno_fino(g + 900) / 1000, luz);
             }
             return;
         case N0_ASTRO_HUECO:
@@ -130,8 +110,8 @@ void n0_cielo_astro(n0_lienzo_t *l, int astro, int32_t cx, int32_t cy, int32_t r
             for (int32_t k = 0; k < 6; k++) {  // las grietas, que dejan el borde a trozos
                 const int32_t g = k * 600 + 170 * (k % 3), a = r / 2 + 1, b = r + 1;
                 for (int32_t o = 0; o < 2; o++)
-                    raya(l, cx + a * seno(g) / 1000 + o, cy - a * seno(g + 900) / 1000,
-                         cx + b * seno(g + 60) / 1000 + o, cy - b * seno(g + 960) / 1000, k & 1 ? !luz : luz);
+                    raya(l, cx + a * n0_seno_fino(g) / 1000 + o, cy - a * n0_seno_fino(g + 900) / 1000,
+                         cx + b * n0_seno_fino(g + 60) / 1000 + o, cy - b * n0_seno_fino(g + 960) / 1000, k & 1 ? !luz : luz);
             }
             bola(l, cx, cy, r / 3 + 2, luz);
             bola(l, cx, cy, r / 3, !luz);
@@ -141,22 +121,22 @@ void n0_cielo_astro(n0_lienzo_t *l, int astro, int32_t cx, int32_t cy, int32_t r
             bola(l, cx, cy, r, luz);
             for (int32_t y = -r + 4; y < r - 2; y += 6)  // las nubes, en bandas que ondulan
                 for (int32_t x = -r; x <= r; x++) {
-                    const int32_t o = seno((x * 90 + y * 70)) * 2 / 1000;
+                    const int32_t o = n0_seno_fino((x * 90 + y * 70)) * 2 / 1000;
                     if (x * x + (y + o) * (y + o) >= (r - 2) * (r - 2)) continue;
-                    if ((x + r + y * 3) % 17 < 12) p(l, cx + x, cy + y + o, !luz);
-                    if (y % 4 == 0) p(l, cx + x, cy + y + o + 1, !luz);
+                    if ((x + r + y * 3) % 17 < 12) n0_punto(l, cx + x, cy + y + o, !luz);
+                    if (y % 4 == 0) n0_punto(l, cx + x, cy + y + o + 1, !luz);
                 }
             return;
         case N0_ASTRO_ZARZA:
             bola(l, cx, cy, r + 2, !luz);
             for (int32_t k = 0; k < 9; k++) {
                 const int32_t g = k * 400 + 90 * (k % 3), b = r + (k % 3) * r / 5, m = b * 6 / 10;
-                const int32_t mx = cx + m * seno(g) / 1000, my = cy - m * seno(g + 900) / 1000;
-                const int32_t fx = cx + b * seno(g + 160) / 1000, fy = cy - b * seno(g + 1060) / 1000;
+                const int32_t mx = cx + m * n0_seno_fino(g) / 1000, my = cy - m * n0_seno_fino(g + 900) / 1000;
+                const int32_t fx = cx + b * n0_seno_fino(g + 160) / 1000, fy = cy - b * n0_seno_fino(g + 1060) / 1000;
                 raya(l, cx, cy, mx, my, luz);
                 raya(l, cx + 1, cy, mx + 1, my, luz);
                 raya(l, mx, my, fx, fy, luz);
-                raya(l, mx, my, cx + b * seno(g - 190) * 8 / 10000, cy - b * seno(g + 710) * 8 / 10000, luz);
+                raya(l, mx, my, cx + b * n0_seno_fino(g - 190) * 8 / 10000, cy - b * n0_seno_fino(g + 710) * 8 / 10000, luz);
             }
             bola(l, cx, cy, r / 2, luz);
             bola(l, cx + r / 8, cy, r / 5, !luz);
@@ -164,7 +144,7 @@ void n0_cielo_astro(n0_lienzo_t *l, int astro, int32_t cx, int32_t cy, int32_t r
         case N0_ASTRO_COMETA:
             for (int32_t k = -2; k <= 2; k++)
                 for (int32_t d = r; d < r * (6 - (k < 0 ? -k : k)); d += 2 + (k & 1))
-                    p(l, cx + d * 9 / 10 + k * 2, cy - d / 2 + k * 3, luz);
+                    n0_punto(l, cx + d * 9 / 10 + k * 2, cy - d / 2 + k * 3, luz);
             bola(l, cx, cy, r + 1, !luz);
             bola(l, cx, cy, r, luz);
             return;
@@ -175,7 +155,7 @@ void n0_cielo_astro(n0_lienzo_t *l, int astro, int32_t cx, int32_t cy, int32_t r
                 for (int32_t x = -r; x <= r; x++) {
                     if (x * x + y * y >= (r - 2) * (r - 2)) continue;
                     const int32_t q = (x + r / 3) * (x + r / 3) + (y + r / 4) * (y + r / 4);
-                    if (q > r * r * 8 / 10) p(l, cx + x, cy + y, ((x ^ y) & 1) ? luz : !luz);
+                    if (q > r * r * 8 / 10) n0_punto(l, cx + x, cy + y, ((x ^ y) & 1) ? luz : !luz);
                 }
             bola(l, cx - r / 3, cy - r / 4, r / 5, luz);
             bola(l, cx - r / 3, cy - r / 4, r / 5 - 2, !luz);
@@ -217,7 +197,7 @@ void n0_cielo_sistema(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t abre, uint
         const int32_t g = donde(k, vuelta);
         const int32_t d = MUNDOS[k].lejos * abre / 1000;
         for (int32_t mas = 0; mas < 3600; mas += 45) {
-            const int32_t x = cx + d * seno(g + mas) / 1000, y = cy - d * seno(g + mas + 900) / 1000;
+            const int32_t x = cx + d * n0_seno_fino(g + mas) / 1000, y = cy - d * n0_seno_fino(g + mas + 900) / 1000;
             if (!cabe(l, x, y, MUNDOS[k].r + 7, tapado, n_tapado)) continue;
             n0_cielo_astro(l, MUNDOS[k].astro, x, y, MUNDOS[k].r, luz);
             break;
@@ -232,7 +212,7 @@ void n0_cielo_miniatura(n0_lienzo_t *l, int32_t cx, int32_t cy, uint32_t vuelta,
     bola(l, cx, cy, 7, luz);
     for (int k = 0; k < N_MUNDOS; k++) {
         const int32_t g = donde(k, vuelta), r = R[k];
-        const int32_t x = cx + LEJOS[k] * seno(g) / 1000, y = cy - LEJOS[k] * seno(g + 900) / 1000;
+        const int32_t x = cx + LEJOS[k] * n0_seno_fino(g) / 1000, y = cy - LEJOS[k] * n0_seno_fino(g + 900) / 1000;
         if (k == 0) {
             bola(l, x, y, 5, !luz);
             bola(l, x - 3, y, r, luz);
@@ -246,7 +226,7 @@ void n0_cielo_miniatura(n0_lienzo_t *l, int32_t cx, int32_t cy, uint32_t vuelta,
             for (int32_t b = -2; b <= 2; b += 4) n0_hlinea(l, (int16_t)(x - 4), (int16_t)(y + b), 8, !luz);
         if (k == 4)  // las espinas
             for (int32_t e = 0; e < 8; e++)
-                raya(l, x, y, x + 7 * seno(e * 450 + 200) / 1000, y - 7 * seno(e * 450 + 1100) / 1000, luz);
+                raya(l, x, y, x + 7 * n0_seno_fino(e * 450 + 200) / 1000, y - 7 * n0_seno_fino(e * 450 + 1100) / 1000, luz);
     }
 }
 
@@ -254,11 +234,11 @@ static void hoguera(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t luz) {
     for (int32_t k = 0; k < 11; k++) {  // el resplandor
         const int32_t g = 2700 + 180 * k;
         for (int32_t a = 40; a < 58; a += 4)
-            p(l, x + a * seno(g) / 1000, y - 14 - a * seno(g + 900) / 1000, luz);
+            n0_punto(l, x + a * n0_seno_fino(g) / 1000, y - 14 - a * n0_seno_fino(g + 900) / 1000, luz);
     }
     for (int32_t k = 0; k < 34; k++) {  // la llama y su corazón
         const int32_t m = k < 12 ? k * 3 / 4 : k < 24 ? 9 : 9 - (k - 24) * 2 / 3;
-        const int32_t o = seno(k * 140) * 3 / 1000;
+        const int32_t o = n0_seno_fino(k * 140) * 3 / 1000;
         n0_hlinea(l, (int16_t)(x - m + o), (int16_t)(y - 38 + k), (int16_t)(2 * m + 1), luz);
         if (k > 17 && k < 32) {
             const int32_t c = k < 26 ? (k - 16) / 2 : 4;
@@ -269,8 +249,8 @@ static void hoguera(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t luz) {
         for (int32_t g = 0; g < 4; g++) raya(l, x - s * 17, y - 6 + g, x + s * 17, y + g, g ? luz : !luz);
     static const int8_t CHISPA[][2] = {{-8, -48}, {6, -54}, {-2, -62}, {11, -44}, {3, -71}};
     for (int k = 0; k < 5; k++) {
-        p(l, x + CHISPA[k][0], y + CHISPA[k][1], luz);
-        p(l, x + CHISPA[k][0] + 1, y + CHISPA[k][1], luz);
+        n0_punto(l, x + CHISPA[k][0], y + CHISPA[k][1], luz);
+        n0_punto(l, x + CHISPA[k][0] + 1, y + CHISPA[k][1], luz);
     }
 }
 
@@ -287,7 +267,7 @@ void n0_cielo_hoguera(n0_lienzo_t *l, int32_t x, int32_t y, int32_t alto, uint8_
             const int32_t h = E(L[i][1]) * CAPA[c][0] / 1000, b = E(L[i][2]) * CAPA[c][1] / 1000;
             for (int32_t j = 0; j < h; j++) {
                 const int32_t u = j * 1000 / h, m = lengua(b, u);
-                const int32_t cx = x + E(L[i][0]) + E(L[i][3]) * u / 1000 * u / 1000 + E(5) * seno(u * 3 + i * 1200) / 1000 * u / 1000;
+                const int32_t cx = x + E(L[i][0]) + E(L[i][3]) * u / 1000 * u / 1000 + E(5) * n0_seno_fino(u * 3 + i * 1200) / 1000 * u / 1000;
                 n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - m), (int16_t)(y - E(10) - j), (int16_t)(2 * m + 1), 1}, c == 1 ? !luz : luz);
             }
         }
@@ -323,7 +303,7 @@ void n0_cielo_claro(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, ui
     const int32_t cx = l->ancho / 2, r = 640, suelo = 46;
     n0_cielo_estrellas(l, (n0_rect_t){0, y0, l->ancho, (int16_t)(y1 - y0 - suelo - 30)}, 7, luz);
     if (y1 - y0 > 380) {
-        const uint32_t d = dado(semilla);
+        const uint32_t d = n0_dado(semilla);
         const int32_t alto = (y1 - y0) - 330;
         n0_cielo_astro(l, N0_ASTRO_LUNA, 60 + (int32_t)(d % 360u), y1 - 210 - (int32_t)((d >> 12) % (uint32_t)alto), 26, luz);
     }
@@ -331,10 +311,10 @@ void n0_cielo_claro(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, ui
     #define SUELO(x) (y1 - suelo + ((x) - cx) * ((x) - cx) / (2 * r))
     for (int32_t x = 0; x < l->ancho; x++) {
         const int32_t y = SUELO(x);
-        p(l, x, y, luz);
-        p(l, x, y + 1, luz);
+        n0_punto(l, x, y, luz);
+        n0_punto(l, x, y + 1, luz);
         for (int32_t k = y + 8; k < y1; k++)
-            if ((k - y) % 8 == 0 && (x + (k - y) * 3) % 14 < 3) p(l, x, k, luz);
+            if ((k - y) % 8 == 0 && (x + (k - y) * 3) % 14 < 3) n0_punto(l, x, k, luz);
     }
     static const int16_t PINOS[][2] = {{24, 74}, {60, 54}, {92, 88}, {128, 46}, {398, 60}, {430, 92}, {463, 66}};
     for (int k = 0; k < 7; k++) pino(l, PINOS[k][0], SUELO(PINOS[k][0]) + 1, PINOS[k][1], luz);
@@ -349,9 +329,9 @@ void n0_cielo_espiral(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t
     enum { PASOS = 90 };
     for (int32_t k = 0; k <= PASOS; k++) {
         const int32_t g = 2500 - k * 80, d = r * 1000 * (PASOS + 12 - k) / (PASOS + 12);
-        const int32_t x = cx + d / 100 * seno(g) / 10000, y = cy - d / 100 * seno(g + 900) / 10000;
-        p(l, x, y, luz);
-        p(l, x + 1, y, luz);
-        if (k < PASOS / 2) p(l, x, y + 1, luz);
+        const int32_t x = cx + d / 100 * n0_seno_fino(g) / 10000, y = cy - d / 100 * n0_seno_fino(g + 900) / 10000;
+        n0_punto(l, x, y, luz);
+        n0_punto(l, x + 1, y, luz);
+        if (k < PASOS / 2) n0_punto(l, x, y + 1, luz);
     }
 }

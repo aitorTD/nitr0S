@@ -1,5 +1,6 @@
 #include "render.h"
 #include "cielo.h"
+#include "cuentas.h"
 #include "mar.h"
 #include "surcos.h"
 #include "patio.h"
@@ -686,12 +687,12 @@ static void relieve(n0_lienzo_t *l, int16_t y0, int16_t y1) {
             }
         g_relieve_hecho = true;
     }
-    for (int16_t y = (int16_t)((y0 + REL_CELDA - 1) / REL_CELDA); y * REL_CELDA < y1; y++)
-        for (int16_t x = 0; x < REL_COLS && x * REL_CELDA < l->ancho; x++) {
-            int16_t f = (int16_t)(y % REL_FILAS);
-            if (g_relieve[f * (REL_COLS / 8) + x / 8] & (0x80u >> (x % 8)))
-                n0_punto(l, (int16_t)(x * REL_CELDA + 1), (int16_t)(y * REL_CELDA + 1), N0_TINTA);
-        }
+    for (int32_t y = (y0 + REL_CELDA - 1) / REL_CELDA; y * REL_CELDA < y1; y++) {
+        const uint8_t *fila = &g_relieve[y % REL_FILAS * (REL_COLS / 8)];
+        for (int32_t x = 0; x < REL_COLS; x += 8)
+            for (uint8_t b = fila[x / 8], k = 0; b; b = (uint8_t)(b << 1), k++)
+                if (b & 0x80u) n0_punto(l, (x + k) * REL_CELDA + 1, y * REL_CELDA + 1, N0_TINTA);
+    }
 }
 
 // --- EL ACUSE DE LA SELECCIÓN, EN UN SOLO SITIO ------------------------------
@@ -1266,12 +1267,7 @@ static void estanteria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
         n0_rect_t tapa = {(int16_t)(caja.x + 9), (int16_t)(y + 9), N0_PORTADA_ANCHO,
                           N0_PORTADA_ALTO};
         if (b->sel >= 0 && b->sel < v->n_imagenes && v->imagenes[b->sel]) {
-            const uint8_t *bits = v->imagenes[b->sel];
-            const int16_t paso = (N0_PORTADA_ANCHO + 7) / 8;
-            for (int16_t py = 0; py < N0_PORTADA_ALTO; py++)
-                for (int16_t px = 0; px < N0_PORTADA_ANCHO; px++)
-                    if (bits[py * paso + px / 8] & (0x80 >> (px % 8)))
-                        n0_punto(l, (int16_t)(tapa.x + px), (int16_t)(tapa.y + py), N0_TINTA);
+            n0_sello(l, v->imagenes[b->sel], N0_PORTADA_ANCHO, N0_PORTADA_ALTO, tapa.x, tapa.y, N0_TINTA);
             if (g_n_fotos < N0_LIBROS_POR_PAGINA) g_fotos[g_n_fotos++] = tapa;
         } else {
             tapa_inventada(l, fp, tapa, titulo);
@@ -3444,20 +3440,11 @@ static void bateria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
     }
 }
 
-// Seno por la aproximación de Bhaskara, en milésimas: el núcleo no enlaza con libm, y
-// aquí sobra con acertar un punto en doscientos. `g` en décimas de grado, de 0 a 1800.
-static int32_t seno_mil(int32_t g) {
-    int64_t p = (int64_t)g * (1800 - g);
-    return (int32_t)(4000 * p / (4050000 - p));
-}
-
 // El punto de un aro que está a tantas milésimas de vuelta, desde las doce.
 typedef struct { int32_t x, y; } punto_t;
 static punto_t en_aro(int32_t cx, int32_t cy, int32_t r, int32_t mil) {
-    const int32_t g = mil * 3600 / 1000 % 3600, h = (g + 900) % 3600;
-    const int32_t s = g <= 1800 ? seno_mil(g) : -seno_mil(g - 1800);
-    const int32_t c = h <= 1800 ? seno_mil(h) : -seno_mil(h - 1800);
-    return (punto_t){cx + r * s / 1000, cy - r * c / 1000};
+    const int32_t g = mil * 3600 / 1000 % 3600;
+    return (punto_t){cx + r * n0_seno_fino(g) / 1000, cy - r * n0_seno_fino(g + 900) / 1000};
 }
 
 // --- La nota de un test -----------------------------------------------------------
@@ -3624,29 +3611,20 @@ static void anillo(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r1, int32_t r
                    bool trama, uint8_t tinta) {
     if (va_mil >= 1000) return;
     const int32_t g = va_mil * 3600 / 1000;  // décimas de grado
-    int32_t dx = g <= 1800 ? seno_mil(g) : -seno_mil(g - 1800);
-    int32_t c = g + 900 >= 3600 ? g + 900 - 3600 : g + 900;
-    int32_t dy = -(c <= 1800 ? seno_mil(c) : -seno_mil(c - 1800));
+    const int32_t dx = n0_seno_fino(g), dy = -n0_seno_fino(g + 900);
     for (int32_t y = -r1; y <= r1; y++) {
-        int32_t desde = 1;
-        bool abierto = false;
-        for (int32_t x = -r1; x <= r1 + 1; x++) {
-            int32_t d2 = x * x + y * y;
-            bool pinta = d2 <= r1 * r1 && d2 >= r0 * r0;
-            if (pinta && va_mil > 0) {
-                // `x >= 0` es estar en la primera mitad de la vuelta.
-                bool pasado = dx * y - dy * x < 0;  // más allá de la aguja, en contra del reloj
-                bool gastado = g <= 1800 ? (x >= 0 && pasado) : (x >= 0 || pasado);
-                pinta = !gastado;
-            }
-            if (pinta && trama) {
-                if (((x ^ y) & 1) == 0) n0_punto(l, (int16_t)(cx + x), (int16_t)(cy + y), tinta);
-                continue;
-            }
-            if (pinta && !abierto) desde = x;
-            if (!pinta && abierto)
-                n0_hlinea(l, (int16_t)(cx + desde), (int16_t)(cy + y), (int16_t)(x - desde), tinta);
-            abierto = pinta;
+        // Los dos trozos del renglón, a cada lado del hueco. Sin hueco, el segundo empieza en el cero.
+        const int32_t fuera = n0_raiz(r1 * r1 - y * y), d = r0 * r0 - y * y, hueco = d > 0 ? n0_raiz(d - 1) : -1;
+        const int32_t trozo[2][2] = {{-fuera, hueco < 0 ? -1 : -hueco - 1}, {hueco + 1, fuera}};
+        for (int t = 0; t < 2; t++) {
+            int32_t a = trozo[t][0], b = trozo[t][1];
+            // La aguja corta cada mitad por un punto: lo gastado es lo que queda a un lado.
+            if (va_mil > 0 && t == (g > 1800 ? 0 : 1)) {
+                while (a <= b && dx * y - dy * a < 0) a++;
+                while (a <= b && dx * y - dy * b < 0) b--;
+            } else if (g > 1800) continue;
+            if (!trama) n0_hlinea(l, (int16_t)(cx + a), (int16_t)(cy + y), (int16_t)(b - a + 1), tinta);
+            else for (int32_t x = a; x <= b; x++) if (((x ^ y) & 1) == 0) n0_punto(l, cx + x, cy + y, tinta);
         }
     }
 }
@@ -3692,9 +3670,7 @@ static int16_t base_en(const n0_fuente_t *f, int16_t cy) {
 // Una raya gruesa hacia fuera del centro, entre dos radios y a tantas décimas de grado.
 static void marca_esfera(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t g, int32_t r0, int32_t r1,
                          int32_t grueso, uint8_t tinta) {
-    int32_t s = g <= 1800 ? seno_mil(g) : -seno_mil(g - 1800);
-    int32_t h = g + 900 >= 3600 ? g + 900 - 3600 : g + 900;
-    int32_t c = h <= 1800 ? seno_mil(h) : -seno_mil(h - 1800);
+    const int32_t s = n0_seno_fino(g), c = n0_seno_fino(g + 900);
     for (int32_t r = r0 * 2; r <= r1 * 2; r++) {  // de medio en medio: sin huecos al sesgo
         int32_t x = cx * 1000 + r * s / 2, y = cy * 1000 - r * c / 2;
         for (int32_t k = 0; k < grueso; k++) {

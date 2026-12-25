@@ -1,25 +1,6 @@
 #include "patio.h"
+#include "cuentas.h"
 #include "patio_dibujos.h"
-
-static void p(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
-    if (x >= 0 && y >= 0 && x < l->ancho && y < l->alto) n0_punto(l, (int16_t)x, (int16_t)y, v);
-}
-static int32_t abs32(int32_t x) { return x < 0 ? -x : x; }
-static int32_t raiz(int32_t n) {
-    int32_t r = 0;
-    while ((r + 1) * (r + 1) <= n) r++;
-    return r;
-}
-// Seno por mil, con el ángulo en décimas de grado.
-static int32_t seno(int32_t g) {
-    g %= 3600;
-    if (g < 0) g += 3600;
-    const bool menos = g >= 1800;
-    if (menos) g -= 1800;
-    const int32_t q = g * (1800 - g) / 100;  // Bhaskara: se va menos de dos milésimas
-    const int32_t s = 4000 * q / (40500 - q);
-    return menos ? -s : s;
-}
 
 // Los puntos de una estampa son de dos por dos. De la fila `a` a la `b`.
 static void estampa(n0_lienzo_t *l, const n0_patio_estampa_t *e, int32_t x0, int32_t y0, int32_t a, int32_t b, uint8_t v) {
@@ -35,7 +16,7 @@ static void estampa(n0_lienzo_t *l, const n0_patio_estampa_t *e, int32_t x0, int
 static int16_t bocado(n0_rect_t r, int16_t y) {
     const int32_t m = r.w < r.h ? r.w : r.h, q = m >= 90 ? 14 : m >= 50 ? 10 : m >= 26 ? 7 : m >= 14 ? 4 : 2;
     const int32_t d = y < r.h - 1 - y ? y : r.h - 1 - y;
-    return d >= q ? 0 : (int16_t)raiz(q * q - d * d);
+    return d >= q ? 0 : (int16_t)n0_raiz(q * q - d * d);
 }
 
 void n0_patio_cartela(n0_lienzo_t *l, n0_rect_t r, uint8_t v) {
@@ -69,16 +50,16 @@ void n0_patio_invertir(n0_lienzo_t *l, n0_rect_t r) {
 }
 
 static bool en_estrella(int32_t x, int32_t y, int32_t r1000) {
-    x = abs32(x);
-    y = abs32(y);
+    x = n0_abs(x);
+    y = n0_abs(y);
     return x + y <= r1000 || (x > y ? x : y) <= r1000 * 707 / 1000;
 }
 
 void n0_patio_estrella(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t giro, uint8_t v) {
-    const int32_t s = seno(giro), c = seno(giro + 900);
+    const int32_t s = n0_seno(giro), c = n0_seno(giro + 900);
     for (int32_t y = -r; y <= r; y++)
         for (int32_t x = -r; x <= r; x++)
-            if (en_estrella(x * c + y * s, y * c - x * s, r * 1000 + 400)) p(l, cx + x, cy + y, v);
+            if (en_estrella(x * c + y * s, y * c - x * s, r * 1000 + 400)) n0_punto(l, cx + x, cy + y, v);
 }
 
 void n0_patio_invertir_estrella(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r) {
@@ -91,7 +72,7 @@ void n0_patio_invertir_estrella(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t 
 
 void n0_patio_corona(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t rm, int32_t rs, int32_t n, int32_t mil, bool a_cuadros, uint8_t v) {
     for (int32_t k = 0; k < n; k++) {
-        const int32_t g = k * 3600 / n, sx = rm * seno(g), sy = -rm * seno(g + 900);
+        const int32_t g = k * 3600 / n, sx = rm * n0_seno(g), sy = -rm * n0_seno(g + 900);
         const int32_t x = cx + (sx + (sx < 0 ? -500 : 500)) / 1000, y = cy + (sy + (sy < 0 ? -500 : 500)) / 1000;
         const int32_t lleva = mil * n - k * 1000;  // lo que lleva puesto esta pieza
         n0_patio_estrella(l, x, y, rs, g, v);
@@ -99,7 +80,7 @@ void n0_patio_corona(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t rm, int32_t
             if (a_cuadros)
                 for (int32_t b = -rs; b <= rs; b++)
                     for (int32_t a = -rs; a <= rs; a++)
-                        if (((x + a) ^ (y + b)) & 1 && en_estrella(a * 1000, b * 1000, (rs - 2) * 1000)) p(l, x + a, y + b, !v);
+                        if (((x + a) ^ (y + b)) & 1 && en_estrella(a * 1000, b * 1000, (rs - 2) * 1000)) n0_punto(l, x + a, y + b, !v);
             if (rs >= 16) {  // en medio, otra pequeña
                 n0_patio_estrella(l, x, y, rs * 2 / 5, g, !v);
                 n0_patio_estrella(l, x, y, rs / 5, g, v);
@@ -121,17 +102,17 @@ void n0_patio_azulejos(n0_lienzo_t *l, n0_rect_t r, int32_t paso, int32_t cx, in
             const int32_t a = (u % paso - m) * 1000, b = (w % paso - m) * 1000;
             const bool otra = ((u / paso) ^ (w / paso)) & 1;  // una sí y otra no, con el centro calado
             if (!en_estrella(a, b, (m - 1) * 1000)) {
-                if (abs32(abs32(a / 1000) - m) + abs32(abs32(b / 1000) - m) <= m / 5) p(l, x, y, v);
+                if (n0_abs(n0_abs(a / 1000) - m) + n0_abs(n0_abs(b / 1000) - m) <= m / 5) n0_punto(l, x, y, v);
                 continue;
             }
-            if (otra ? !en_estrella(a, b, (m - 3) * 1000) || en_estrella(a, b, m * 420) : !en_estrella(a, b, m * 420) || en_estrella(a, b, m * 200)) p(l, x, y, v);
+            if (otra ? !en_estrella(a, b, (m - 3) * 1000) || en_estrella(a, b, m * 420) : !en_estrella(a, b, m * 420) || en_estrella(a, b, m * 200)) n0_punto(l, x, y, v);
         }
 }
 
 void n0_patio_rombo(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint8_t v) {
     for (int32_t y = -ry; y <= ry; y++) {
-        const int32_t a = ry ? rx * (ry - abs32(y)) / ry : rx;
-        for (int32_t x = -a; x <= a; x++) p(l, cx + x, cy + y, v);
+        const int32_t a = ry ? rx * (ry - n0_abs(y)) / ry : rx;
+        for (int32_t x = -a; x <= a; x++) n0_punto(l, cx + x, cy + y, v);
     }
 }
 
@@ -142,7 +123,7 @@ void n0_patio_cenefa(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, uint8_t v)
     for (int32_t k = 0; k < n; k++) {
         const int32_t cx = x + sobra / 2 + 5 + k * 10;
         n0_patio_rombo(l, cx, y + 3, 2, 2, v);
-        if (k) p(l, cx - 5, y + 3, v);
+        if (k) n0_punto(l, cx - 5, y + 3, v);
     }
 }
 
@@ -169,7 +150,7 @@ static void luna(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t v) {
     for (int32_t y = -r; y <= r; y++)
         for (int32_t x = -r; x <= r; x++) {
             const int32_t a = x - r / 2, b = y + r / 4;
-            if (x * x + y * y <= r * r && a * a + b * b > r * r * 4 / 5) p(l, cx + x, cy + y, v);
+            if (x * x + y * y <= r * r && a * a + b * b > r * r * 4 / 5) n0_punto(l, cx + x, cy + y, v);
         }
 }
 
@@ -182,7 +163,7 @@ void n0_patio_cabecera(n0_lienzo_t *l, int16_t alto) {
 
 // Cuánto cuelga el yeso en la columna `x`: arcos de cuarenta puntos, por escalones de mocárabe.
 static int32_t cuelga(int32_t x) {
-    const int32_t d = abs32((x % 40 + 40) % 40 - 20);  // 0 en la clave, 20 donde se juntan dos
+    const int32_t d = n0_abs((x % 40 + 40) % 40 - 20);  // 0 en la clave, 20 donde se juntan dos
     return d > 18 ? 28 : d > 17 ? 21 : d > 15 ? 14 : d > 12 ? 9 : d > 8 ? 5 : d > 4 ? 2 : 0;
 }
 

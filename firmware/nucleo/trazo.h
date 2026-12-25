@@ -3,6 +3,7 @@
 #ifndef NITR0S_TRAZO_H
 #define NITR0S_TRAZO_H
 
+#include "cuentas.h"
 #include "render.h"
 #include "surcos.h"
 
@@ -12,28 +13,8 @@ enum { W = 480, H = 800, CX = W / 2, CY = H / 2 };
 // Una copia por fichero y sin repetirla en cada llamada: en el aparato son decenas de KB.
 #define TRAZO static __attribute__((noinline, unused))
 
-TRAZO int32_t abs32(int32_t x) { return x < 0 ? -x : x; }
+TRAZO int32_t coseno(int32_t g) { return n0_seno(g + 900); }
 
-// Seno por mil, con el ángulo en décimas de grado.
-TRAZO int32_t seno(int32_t g) {
-    g %= 3600;
-    if (g < 0) g += 3600;
-    const bool menos = g >= 1800;
-    if (menos) g -= 1800;
-    const int32_t s = 4000 * (g * (1800 - g) / 100) / (40500 - g * (1800 - g) / 100);
-    return menos ? -s : s;
-}
-TRAZO int32_t coseno(int32_t g) { return seno(g + 900); }
-
-TRAZO uint32_t dado(uint32_t x) {
-    x = (x ^ (x >> 15)) * 2246822519u;
-    x = (x ^ (x >> 13)) * 3266489917u;
-    return x ^ (x >> 16);
-}
-
-TRAZO void p(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
-    if (x >= 0 && y >= 0 && x < l->ancho && y < l->alto) n0_punto(l, (int16_t)x, (int16_t)y, v);
-}
 // Un rectángulo que puede salirse: se queda en lo que haya de lienzo.
 TRAZO void caja(n0_lienzo_t *l, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t v) {
     if (x < 0) { w += x; x = 0; }
@@ -46,11 +27,12 @@ TRAZO void todo(n0_lienzo_t *l, uint8_t v) { caja(l, 0, 0, l->ancho, l->alto, v)
 TRAZO void del_reves(n0_lienzo_t *l) { n0_invertir(l, (n0_rect_t){0, 0, l->ancho, l->alto}); }
 TRAZO void disco(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t v) { n0_surcos_llena(l, cx, cy, r, v); }
 TRAZO void aro(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r1, int32_t r0, uint8_t v) {
-    for (int32_t y = cy - r1 < 0 ? 0 : cy - r1; y <= cy + r1 && y < l->alto; y++)
-        for (int32_t x = cx - r1 < 0 ? 0 : cx - r1; x <= cx + r1 && x < l->ancho; x++) {
-            const int32_t d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-            if (d <= r1 * r1 + r1 && d > r0 * r0 + r0) p(l, x, y, v);
-        }
+    for (int32_t y = cy - r1 < 0 ? 0 : cy - r1; y <= cy + r1 && y < l->alto; y++) {
+        const int32_t d = (y - cy) * (y - cy), hueco = r0 * r0 + r0 - d;
+        const int32_t a = n0_raiz(r1 * r1 + r1 - d), b = hueco < 0 ? -1 : n0_raiz(hueco);
+        caja(l, cx - a, y, a - b, 1, v);
+        caja(l, cx + b + 1, y, a - b, 1, v);
+    }
 }
 // Un rectángulo con las cuatro esquinas mordidas, como los del tema nitr0S.
 TRAZO void mordida(n0_lienzo_t *l, int32_t x, int32_t y, int32_t w, int32_t h, int32_t q, uint8_t v) {
@@ -74,10 +56,10 @@ TRAZO int32_t base_en(const n0_fuente_t *f, int32_t cy) { return cy + n0_texto_s
 // --- Polígonos y rótulos ----------------------------------------------------------------------
 
 typedef struct { int32_t x, y; } xy_t;
-TRAZO xy_t polar(int32_t cx, int32_t cy, int32_t r, int32_t g) { return (xy_t){cx + r * seno(g) / 1000, cy - r * coseno(g) / 1000}; }
+TRAZO xy_t polar(int32_t cx, int32_t cy, int32_t r, int32_t g) { return (xy_t){cx + r * n0_seno(g) / 1000, cy - r * coseno(g) / 1000}; }
 // (x, y) girado sobre (cx, cy).
 TRAZO xy_t girado(int32_t cx, int32_t cy, int32_t x, int32_t y, int32_t g) {
-    return (xy_t){cx + (x * coseno(g) - y * seno(g)) / 1000, cy + (x * seno(g) + y * coseno(g)) / 1000};
+    return (xy_t){cx + (x * coseno(g) - y * n0_seno(g)) / 1000, cy + (x * n0_seno(g) + y * coseno(g)) / 1000};
 }
 // Lleno, a celdas de `c` puntos: con más de uno sale a píxel gordo.
 TRAZO void poligono(n0_lienzo_t *l, const xy_t *q, int n, int32_t c, uint8_t v) {
@@ -157,7 +139,7 @@ TRAZO void ventana_95(n0_lienzo_t *l, const n0_fuente_t *f, const char *que, int
 TRAZO void escritorio(n0_lienzo_t *l) {
     todo(l, BLANCO);
     for (int32_t y = 0; y < H; y += 2)
-        for (int32_t x = y & 2 ? 2 : 0; x < W; x += 4) p(l, x, y, NEGRO);
+        for (int32_t x = y & 2 ? 2 : 0; x < W; x += 4) n0_punto(l, x, y, NEGRO);
 }
 
 #endif

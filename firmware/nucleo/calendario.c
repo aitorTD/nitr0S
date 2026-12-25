@@ -80,12 +80,13 @@ int32_t n0_mes_dia(int32_t mes, int d) {
 }
 
 int32_t n0_mes_de(int32_t dia, int *del_mes) {
-    // Se tantea por lo bajo y se afina: un mes no tiene más de 31 días.
-    int32_t m = 1970 * 12 + dia / 31;
-    while (n0_mes_dia(m, 1) > dia) m--;
-    while (n0_mes_dia(m + 1, 1) <= dia) m++;
-    if (del_mes) *del_mes = (int)(dia - n0_mes_dia(m, 1)) + 1;
-    return m;
+    // Años que empiezan en marzo, para que el día que sobra caiga al final. Sale de una vez: se
+    // pregunta una vez por cada día que se pinta en un calendario o en un gráfico.
+    const int32_t z = dia + 719468, era = z / 146097, doe = z % 146097;
+    const int32_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const int32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+    if (del_mes) *del_mes = (int)(doy - (153 * mp + 2) / 5) + 1;
+    return (era * 400 + yoe) * 12 + mp + 2;
 }
 
 int n0_mes_largo(int32_t mes) { return (int)(n0_mes_dia(mes + 1, 1) - n0_mes_dia(mes, 1)); }

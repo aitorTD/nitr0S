@@ -9,7 +9,7 @@ NUMERO  := $(shell cat ../VERSION)
 ifneq ($(VERSION),)
 CFLAGS  += -DNITR0S_VERSION='"$(NUMERO)+$(VERSION)"'
 endif
-NUCLEO  := nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
+NUCLEO  := nucleo/cuentas.c nucleo/gfx.c nucleo/vista.c nucleo/fuente.c nucleo/render.c \
            nucleo/maquetas.c nucleo/lanzador.c nucleo/opfmt.c nucleo/fusion.c \
            nucleo/almacen.c nucleo/sha256.c nucleo/sinc.c nucleo/repasos.c nucleo/planificador.c nucleo/autonomia.c nucleo/novedad.c nucleo/arbitro.c nucleo/agenda.c \
            nucleo/fuente_cuerpo.c nucleo/fuente_titulo.c nucleo/fuente_pequena.c \

@@ -59,6 +59,9 @@ static uint32_t parecido(uint32_t cp) {
 
 // Los glifos están ordenados por punto de código, así que búsqueda binaria.
 static const n0_glifo_t *buscar(const n0_fuente_t *f, uint32_t cp) {
+    // Casi todas empiezan en el espacio y siguen sin saltarse nada: se acierta a la primera.
+    const uint32_t k = cp - f->glifos[0].cp;
+    if (k < (uint32_t)f->n_glifos && f->glifos[k].cp == cp) return &f->glifos[k];
     int lo = 0, hi = f->n_glifos - 1;
     while (lo <= hi) {
         int m = (lo + hi) / 2;
@@ -110,26 +113,18 @@ int16_t n0_texto_subida(const n0_fuente_t *f, const char *s) {
 static void glifo_pintar(n0_lienzo_t *l, const n0_fuente_t *f, const n0_glifo_t *g,
                          int16_t x, int16_t y, uint8_t color) {
     if (g->w <= 0 || g->h <= 0) return;
-    int paso = (g->w + 7) / 8;
-    const int16_t x0 = (int16_t)(x + g->xoff), y0 = (int16_t)(y + g->yo);
-    // De ocho en ocho puntos: una letra es sobre todo hueco, y en cada pulsación se pintan cientos.
-    const bool prensada = f->nombre[0] == '*';
     const uint8_t *p = &f->bits[g->off];
-    uint8_t suelta[8] = {0};
-    for (int gy = 0; gy < g->h; gy++, p += prensada ? 0 : paso) {
-        const uint8_t *fila = p;
-        if (prensada) {
-            uint8_t cambian = *p++;
-            for (int k = 0; cambian; k++, cambian = (uint8_t)(cambian << 1))
-                if (cambian & 0x80u) suelta[k] ^= *p++;
-            fila = suelta;
-        }
-        for (int gx = 0; gx < g->w; gx += 8) {
-            uint8_t b = fila[gx / 8];
-            if (gx + 8 > g->w) b &= (uint8_t)(0xFFu << (gx + 8 - g->w));
-            for (int k = gx; b; b = (uint8_t)(b << 1), k++)
-                if (b & 0x80u) n0_punto(l, (int16_t)(x0 + k), (int16_t)(y0 + gy), color);
-        }
+    const int32_t x0 = x + g->xoff, y0 = y + g->yo;
+    if (f->nombre[0] != '*') {
+        n0_sello(l, p, g->w, g->h, x0, y0, color);
+        return;
+    }
+    uint8_t fila[8] = {0};
+    for (int gy = 0; gy < g->h; gy++) {
+        uint8_t cambian = *p++;
+        for (int k = 0; cambian; k++, cambian = (uint8_t)(cambian << 1))
+            if (cambian & 0x80u) fila[k] ^= *p++;
+        n0_sello(l, fila, g->w, 1, x0, y0 + gy, color);
     }
 }
 

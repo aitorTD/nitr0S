@@ -7,8 +7,7 @@ void n0_lienzo_init(n0_lienzo_t *l, uint8_t *bits, int16_t ancho, int16_t alto) 
     l->ancho = ancho;
     l->alto = alto;
     l->paso = (int16_t)((ancho + 7) / 8);
-    l->hay_recorte = false;
-    l->recorte = (n0_rect_t){0, 0, ancho, alto};
+    n0_sin_recorte(l);
     n0_limpiar(l);
 }
 
@@ -16,59 +15,69 @@ void n0_limpiar(n0_lienzo_t *l) {
     memset(l->bits, 0, (size_t)l->paso * (size_t)l->alto);
 }
 
-void n0_recorte(n0_lienzo_t *l, n0_rect_t r) {
-    l->recorte = r;
-    l->hay_recorte = true;
-}
-
 void n0_sin_recorte(n0_lienzo_t *l) {
-    l->hay_recorte = false;
+    l->recorte = (n0_rect_t){0, 0, l->ancho, l->alto};
 }
 
-static bool dentro(const n0_lienzo_t *l, int16_t x, int16_t y) {
-    if (x < 0 || y < 0 || x >= l->ancho || y >= l->alto) return false;
-    if (l->hay_recorte) {
-        if (x < l->recorte.x || y < l->recorte.y) return false;
-        if (x >= l->recorte.x + l->recorte.w || y >= l->recorte.y + l->recorte.h) return false;
-    }
-    return true;
-}
-
-void n0_punto(n0_lienzo_t *l, int16_t x, int16_t y, uint8_t v) {
-    if (!dentro(l, x, y)) return;
-    uint8_t *b = &l->bits[(size_t)y * l->paso + (size_t)(x >> 3)];
-    uint8_t m = (uint8_t)(0x80u >> (x & 7));
-    if (v) {
-        *b |= m;
-    } else {
-        *b &= (uint8_t)~m;
-    }
-}
-
-uint8_t n0_leer(const n0_lienzo_t *l, int16_t x, int16_t y) {
-    if (x < 0 || y < 0 || x >= l->ancho || y >= l->alto) return 0;
-    return (uint8_t)((l->bits[(size_t)y * l->paso + (size_t)(x >> 3)] >> (7 - (x & 7))) & 1u);
-}
-
-// Recorta contra el lienzo y contra el recorte activo, DE UNA VEZ para todo el
-// rectángulo. Devuelve false si no queda nada. x1 e y1 no entran.
-static bool acotar(const n0_lienzo_t *l, n0_rect_t r, int32_t *x0, int32_t *y0, int32_t *x1,
-                   int32_t *y1) {
-    *x0 = r.x < 0 ? 0 : r.x;
-    *y0 = r.y < 0 ? 0 : r.y;
-    *x1 = (int32_t)r.x + r.w;
-    *y1 = (int32_t)r.y + r.h;
-    if (*x1 > l->ancho) *x1 = l->ancho;
-    if (*y1 > l->alto) *y1 = l->alto;
-    if (l->hay_recorte) {
-        int32_t rx1 = (int32_t)l->recorte.x + l->recorte.w;
-        int32_t ry1 = (int32_t)l->recorte.y + l->recorte.h;
-        if (*x0 < l->recorte.x) *x0 = l->recorte.x;
-        if (*y0 < l->recorte.y) *y0 = l->recorte.y;
-        if (*x1 > rx1) *x1 = rx1;
-        if (*y1 > ry1) *y1 = ry1;
-    }
+// Lo que queda de `r` dentro de lo que se puede pintar. Falso si nada. x1 e y1 no entran.
+static bool acotar(n0_rect_t en, n0_rect_t r, int32_t *x0, int32_t *y0, int32_t *x1, int32_t *y1) {
+    *x0 = r.x > en.x ? r.x : en.x;
+    *y0 = r.y > en.y ? r.y : en.y;
+    *x1 = r.x + r.w < en.x + en.w ? r.x + r.w : en.x + en.w;
+    *y1 = r.y + r.h < en.y + en.h ? r.y + r.h : en.y + en.h;
     return *x0 < *x1 && *y0 < *y1;
+}
+
+void n0_recorte(n0_lienzo_t *l, n0_rect_t r) {
+    int32_t x0, y0, x1, y1;
+    const bool algo = acotar((n0_rect_t){0, 0, l->ancho, l->alto}, r, &x0, &y0, &x1, &y1);
+    l->recorte = algo ? (n0_rect_t){(int16_t)x0, (int16_t)y0, (int16_t)(x1 - x0), (int16_t)(y1 - y0)} : (n0_rect_t){0, 0, 0, 0};
+}
+
+void n0_punto(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
+    const n0_rect_t *r = &l->recorte;
+    if ((uint32_t)(x - r->x) >= (uint32_t)r->w || (uint32_t)(y - r->y) >= (uint32_t)r->h) return;
+    uint8_t *b = &l->bits[y * l->paso + (x >> 3)];
+    const uint8_t m = (uint8_t)(0x80u >> (x & 7));
+    *b = v ? (uint8_t)(*b | m) : (uint8_t)(*b & ~m);
+}
+
+uint8_t n0_leer(const n0_lienzo_t *l, int32_t x, int32_t y) {
+    if ((uint32_t)x >= (uint32_t)l->ancho || (uint32_t)y >= (uint32_t)l->alto) return 0;
+    return (uint8_t)((l->bits[y * l->paso + (x >> 3)] >> (7 - (x & 7))) & 1u);
+}
+
+// De ocho en ocho puntos. Las letras y los dibujos son sobre todo hueco, y en cada pulsación se
+// pintan cientos: punto a punto se llevaban más de la mitad del tiempo de una pantalla.
+void n0_sello(n0_lienzo_t *l, const uint8_t *bits, int32_t w, int32_t h, int32_t x, int32_t y, uint8_t v) {
+    const int32_t paso = (w + 7) / 8, corre = x & 7, x0 = l->recorte.x, x1 = x0 + l->recorte.w;
+    const int32_t y0 = l->recorte.y, y1 = y0 + l->recorte.h;
+    const uint8_t cola = (uint8_t)(0xFFu << (paso * 8 - w));  // lo que pase de `w` no es del dibujo
+    if (x >= x1 || x + w <= x0) return;
+    const bool cabe = x >= x0 && x + w <= x1;
+    for (int32_t j = y < y0 ? y0 - y : 0; j < h && y + j < y1; j++) {
+        const uint8_t *f = bits + j * paso;
+        uint8_t *d = l->bits + (y + j) * l->paso + (x >> 3);
+        for (int32_t i = 0; i < paso; i++) {
+            uint32_t b = i == paso - 1 ? f[i] & cola : f[i];
+            if (!b) continue;
+            if (!cabe) {
+                const int32_t a = x + i * 8;  // dónde cae su primer punto
+                if (a + 8 <= x0 || a >= x1) continue;
+                if (a < x0) b &= 0xFFu >> (x0 - a);
+                if (a + 8 > x1) b &= 0xFFu << (a + 8 - x1);
+            }
+            b = b << 8 >> corre;
+            const uint8_t aqui = (uint8_t)(b >> 8), luego = (uint8_t)b;
+            if (v) {
+                if (aqui) d[i] |= aqui;
+                if (luego) d[i + 1] |= luego;
+            } else {
+                if (aqui) d[i] &= (uint8_t)~aqui;
+                if (luego) d[i + 1] &= (uint8_t)~luego;
+            }
+        }
+    }
 }
 
 typedef enum { TRAMO_PAPEL, TRAMO_TINTA, TRAMO_INVERTIR } tramo_t;
@@ -88,7 +97,7 @@ static inline void byte_con(uint8_t *b, uint8_t m, tramo_t que) {
 // empezara a moverse. Un rectángulo tiene un recorte, no uno por píxel.
 static void tramos(n0_lienzo_t *l, n0_rect_t r, tramo_t que) {
     int32_t x0, y0, x1, y1;
-    if (!acotar(l, r, &x0, &y0, &x1, &y1)) return;
+    if (!acotar(l->recorte, r, &x0, &y0, &x1, &y1)) return;
     int32_t b0 = x0 >> 3, b1 = (x1 - 1) >> 3;
     uint8_t m0 = (uint8_t)(0xFFu >> (x0 & 7));
     uint8_t m1 = (uint8_t)(0xFFu << (7 - ((x1 - 1) & 7)));
@@ -116,7 +125,11 @@ void n0_hlinea(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, uint8_t v) {
 }
 
 void n0_vlinea(n0_lienzo_t *l, int16_t x, int16_t y, int16_t h, uint8_t v) {
-    for (int16_t i = 0; i < h; i++) n0_punto(l, x, (int16_t)(y + i), v);
+    int32_t x0, y0, x1, y1;
+    if (!acotar(l->recorte, (n0_rect_t){x, y, 1, h}, &x0, &y0, &x1, &y1)) return;
+    const uint8_t m = (uint8_t)(0x80u >> (x0 & 7));
+    uint8_t *b = &l->bits[y0 * l->paso + (x0 >> 3)];
+    for (; y0 < y1; y0++, b += l->paso) *b = v ? (uint8_t)(*b | m) : (uint8_t)(*b & ~m);
 }
 
 void n0_rect_borde(n0_lienzo_t *l, n0_rect_t r, uint8_t v) {

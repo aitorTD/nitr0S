@@ -57,14 +57,14 @@ static void boton(n0_lienzo_t *l, const final_t *a, int32_t cy, int32_t radio, u
 static void estallido(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r1, int32_t r0, int32_t n, int32_t giro, int32_t c, uint8_t v) {
     xy_t q[48];
     for (int32_t i = 0; i < 2 * n && i < 48; i++) {
-        const int32_t r = i & 1 ? r0 : r1 - (int32_t)(dado((uint32_t)i + 9) % 100u) * r1 / 420;
+        const int32_t r = i & 1 ? r0 : r1 - (int32_t)(n0_dado((uint32_t)i + 9) % 100u) * r1 / 420;
         q[i] = polar(cx, cy, r, giro + i * 1800 / n);
     }
     poligono(l, q, (int)(2 * n), c, v);
 }
 // Una raya de grosor `g0` al empezar y `g1` al acabar.
 static void raya(n0_lienzo_t *l, xy_t a, xy_t b, int32_t g0, int32_t g1, int32_t c, uint8_t v) {
-    const int32_t dx = b.x - a.x, dy = b.y - a.y, d = abs32(dx) > abs32(dy) ? abs32(dx) + abs32(dy) * 2 / 5 : abs32(dy) + abs32(dx) * 2 / 5;
+    const int32_t dx = b.x - a.x, dy = b.y - a.y, d = n0_abs(dx) > n0_abs(dy) ? n0_abs(dx) + n0_abs(dy) * 2 / 5 : n0_abs(dy) + n0_abs(dx) * 2 / 5;
     if (d == 0) return;
     const xy_t q[4] = {{a.x - dy * g0 / d / 2, a.y + dx * g0 / d / 2}, {a.x + dy * g0 / d / 2, a.y - dx * g0 / d / 2},
                        {b.x + dy * g1 / d / 2, b.y - dx * g1 / d / 2}, {b.x - dy * g1 / d / 2, b.y + dx * g1 / d / 2}};
@@ -104,7 +104,7 @@ static void cuentarrevoluciones(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t 
 static void tunel(n0_lienzo_t *l, int32_t desde, int32_t semilla, uint8_t v) {
     enum { N = 44 };
     for (int32_t i = 0; i < N; i++) {
-        const uint32_t d = dado((uint32_t)(i * 31 + semilla));
+        const uint32_t d = n0_dado((uint32_t)(i * 31 + semilla));
         const int32_t g = i * 3600 / N + (int32_t)(d % 40u), r0 = desde + (int32_t)((d >> 8) % 210u), r1 = r0 + 90 + (int32_t)((d >> 17) % 420u);
         raya(l, polar(CX, CY, r0, g), polar(CX, CY, r1, g), 4 + r0 / 24, 6 + r1 / 13, 10, v);
     }
@@ -195,10 +195,10 @@ static void pagina(n0_lienzo_t *l) {
 // Un tajo de arriba abajo hasta `fin`. Los dos lados se apartan, más cuanto más arriba.
 static void rasga(n0_lienzo_t *l, int32_t fin, int32_t mil) {
     for (int32_t y = 0; y < H && y < fin; y++) {
-        const int32_t d = (int32_t)(dado((uint32_t)(y / 9)) % 23u), e = (int32_t)(dado((uint32_t)(y / 9 + 1)) % 23u);
-        const int32_t corte = CX - 11 + d + (e - d) * (y % 9) / 9 + 22 * seno(y * 9) / 1000, hueco = (fin - y) * mil / 1000;
-        for (int32_t x = 0; x < corte - hueco; x++) p(l, x, y, n0_leer(l, (int16_t)(x + hueco), (int16_t)y));
-        for (int32_t x = W - 1; x >= corte + hueco; x--) p(l, x, y, n0_leer(l, (int16_t)(x - hueco), (int16_t)y));
+        const int32_t d = (int32_t)(n0_dado((uint32_t)(y / 9)) % 23u), e = (int32_t)(n0_dado((uint32_t)(y / 9 + 1)) % 23u);
+        const int32_t corte = CX - 11 + d + (e - d) * (y % 9) / 9 + 22 * n0_seno(y * 9) / 1000, hueco = (fin - y) * mil / 1000;
+        for (int32_t x = 0; x < corte - hueco; x++) n0_punto(l, x, y, n0_leer(l, (int16_t)(x + hueco), (int16_t)y));
+        for (int32_t x = W - 1; x >= corte + hueco; x--) n0_punto(l, x, y, n0_leer(l, (int16_t)(x - hueco), (int16_t)y));
         caja(l, corte - hueco, y, 2 * hueco, 1, NEGRO);
         // El canto del papel roto se queda sin tinta.
         caja(l, corte - hueco - 5, y, 5, 1, BLANCO);
@@ -209,11 +209,11 @@ static void rasga(n0_lienzo_t *l, int32_t fin, int32_t mil) {
 static void trizas(n0_lienzo_t *l, int32_t col, int32_t y0, int32_t r, uint32_t semilla) {
     const int32_t paso = W / col;
     for (int32_t i = 0; i * paso / col < H - y0 + paso; i++) {
-        const uint32_t d = dado((uint32_t)i * 7u + semilla), e = dado(d + 3u);
+        const uint32_t d = n0_dado((uint32_t)i * 7u + semilla), e = n0_dado(d + 3u);
         const int32_t x = (i % col) * paso + (int32_t)(d % (uint32_t)paso), y = y0 + i / col * paso + (int32_t)((d >> 12) % (uint32_t)paso);
         const int32_t g = (int32_t)(e % 3600u), n = 4 + (int32_t)((e >> 13) % 3u), q = r * (60 + (int32_t)((e >> 16) % 75u)) / 100;
         xy_t t[6];
-        for (int32_t j = 0; j < n; j++) t[j] = polar(x, y, q * (62 + (int32_t)(dado(e + (uint32_t)j) % 66u)) / 100 + 4, g + j * 3600 / n);
+        for (int32_t j = 0; j < n; j++) t[j] = polar(x, y, q * (62 + (int32_t)(n0_dado(e + (uint32_t)j) % 66u)) / 100 + 4, g + j * 3600 / n);
         poligono(l, t, n, 1, NEGRO);
         for (int32_t j = 0; j < n; j++) t[j] = (xy_t){x + (t[j].x - x) * (q - 3) / q, y + (t[j].y - y) * (q - 3) / q};
         poligono(l, t, n, 1, BLANCO);
@@ -237,10 +237,10 @@ static void de_un_tiron(n0_lienzo_t *l, const final_t *a, int k) {
             rasga(l, 1500, 112);
             // Y otra vez, de lado a lado.
             for (int32_t x = 0; x < W; x++) {
-                const int32_t d = (int32_t)(dado((uint32_t)(x / 11 + 90)) % 27u), e = (int32_t)(dado((uint32_t)(x / 11 + 91)) % 27u);
+                const int32_t d = (int32_t)(n0_dado((uint32_t)(x / 11 + 90)) % 27u), e = (int32_t)(n0_dado((uint32_t)(x / 11 + 91)) % 27u);
                 const int32_t corte = 400 + d + (e - d) * (x % 11) / 11, h = 40 + x / 9;
-                for (int32_t y = 0; y < corte - h; y++) p(l, x, y, n0_leer(l, (int16_t)x, (int16_t)(y + h)));
-                for (int32_t y = H - 1; y >= corte + h; y--) p(l, x, y, n0_leer(l, (int16_t)x, (int16_t)(y - h)));
+                for (int32_t y = 0; y < corte - h; y++) n0_punto(l, x, y, n0_leer(l, (int16_t)x, (int16_t)(y + h)));
+                for (int32_t y = H - 1; y >= corte + h; y--) n0_punto(l, x, y, n0_leer(l, (int16_t)x, (int16_t)(y - h)));
                 caja(l, x, corte - h, 1, 2 * h, NEGRO);
             }
             del_reves(l);
@@ -269,7 +269,7 @@ static void bomba(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t mec
         for (int32_t i = -r / c - 1; i <= r / c + 1; i++) {
             const int32_t d = (i * i + j * j) * c2;
             // El brillo: un arco arriba a la izquierda.
-            const bool brillo = d < r * r * 62 / 100 && d > r * r * 42 / 100 && i < -1 && j < -1 && abs32(i - j) < r / c / 2;
+            const bool brillo = d < r * r * 62 / 100 && d > r * r * 42 / 100 && i < -1 && j < -1 && n0_abs(i - j) < r / c / 2;
             if (d <= (r - 4) * (r - 4) && !brillo) caja(l, cx + i * c - c / 2, cy + j * c - c / 2, c, c, v);
         }
     const xy_t cuello = polar(cx, cy, r * 122 / 100, 380);
@@ -277,7 +277,7 @@ static void bomba(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t mec
     // La mecha: sale recta y se dobla hacia la derecha.
     xy_t punta = cuello;
     for (int32_t t = 0; t <= mecha; t += 12) {
-        punta = (xy_t){cuello.x + r * (1000 - coseno(t * 12 / 10)) / 1000 * 50 / 100, cuello.y - r * seno(t * 12 / 10) / 1000};
+        punta = (xy_t){cuello.x + r * (1000 - coseno(t * 12 / 10)) / 1000 * 50 / 100, cuello.y - r * n0_seno(t * 12 / 10) / 1000};
         caja(l, (punta.x + 32 * c) / c * c - 32 * c, (punta.y + 32 * c) / c * c - 32 * c, c, c, v);
     }
     for (int32_t i = 0; i < 8; i++) {
@@ -341,7 +341,7 @@ static void poniente(n0_lienzo_t *l, int32_t cy, int32_t r) {
     disco(l, CX, cy, r, BLANCO);
     caja(l, 0, MAR, W, H - MAR, NEGRO);
     for (int32_t j = 0; j < 9; j++) {
-        const int32_t y = MAR + 14 + j * (18 + j), lejos = y - MAR, m = r - lejos * r / 330 - (int32_t)(dado((uint32_t)j + 3) % 40u);
+        const int32_t y = MAR + 14 + j * (18 + j), lejos = y - MAR, m = r - lejos * r / 330 - (int32_t)(n0_dado((uint32_t)j + 3) % 40u);
         if (m > 12) n0_rect_redondo(l, (n0_rect_t){(int16_t)(CX - m + (j & 1 ? 14 : -10)), (int16_t)y, (int16_t)(2 * m), (int16_t)(12 - j / 2)}, 5, BLANCO);
     }
 }
@@ -415,7 +415,7 @@ static void arena(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t e, int32_t gir
 static void se_cuelga(n0_lienzo_t *l, int32_t cuanto, uint32_t semilla) {
     uint8_t fila[W / 8];
     for (int32_t y = 0, tira = 0; y < H; tira++) {
-        const uint32_t d = dado((uint32_t)tira + semilla);
+        const uint32_t d = n0_dado((uint32_t)tira + semilla);
         const int32_t alto = 6 + (int32_t)(d % 44u), corre = (int32_t)((d >> 8) % (uint32_t)(2 * cuanto + 1)) - cuanto;
         const bool negativo = (d >> 20) % 4u == 0;
         for (int32_t j = y; j < y + alto && j < H; j++) {
@@ -483,7 +483,7 @@ static void agujero(n0_lienzo_t *l, int32_t r) {
     disco(l, CX, CY, r, NEGRO);
     for (int32_t y = -30; y <= 30; y++) {
         const int32_t m = 300 - y * y * 300 / 1000;
-        caja(l, CX - m, CY + y, 2 * m, 1, abs32(y) > 26 || (y % 9 == 0 && y) ? NEGRO : BLANCO);
+        caja(l, CX - m, CY + y, 2 * m, 1, n0_abs(y) > 26 || (y % 9 == 0 && y) ? NEGRO : BLANCO);
     }
 }
 static void engullido(n0_lienzo_t *l, const final_t *a, int k) {
@@ -511,7 +511,7 @@ static void engullido(n0_lienzo_t *l, const final_t *a, int k) {
             return;
         case 5:  // y por el otro lado sale todo, en blanco
             for (int32_t i = 0; i < 64; i++) {
-                const uint32_t d = dado((uint32_t)i + 200u);
+                const uint32_t d = n0_dado((uint32_t)i + 200u);
                 const int32_t g = i * 3600 / 64 + (int32_t)(d % 30u), r0 = 150 + (int32_t)((d >> 7) % 120u);
                 raya(l, polar(CX, CY, r0, g), polar(CX, CY, r0 + 120 + (int32_t)((d >> 15) % 300u), g), 2, 13, 1, BLANCO);
             }
@@ -544,7 +544,7 @@ static void brazo(n0_lienzo_t *l, int32_t x, int32_t y, int32_t g, int32_t largo
         for (int32_t t = 0; t < largo; t += 2) {
             const int32_t queda = largo - t, r = 3 + r0 * queda / largo;
             a += curva * (40 + 200 * t / largo) / 10;
-            fx += 2 * seno(a / 100);
+            fx += 2 * n0_seno(a / 100);
             fy -= 2 * coseno(a / 100);
             if (!pasada) {
                 disco(l, fx / 1000, fy / 1000, r, v);
@@ -562,7 +562,7 @@ static void brazo(n0_lienzo_t *l, int32_t x, int32_t y, int32_t g, int32_t largo
 static void borron(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint32_t semilla, uint8_t v) {
     disco(l, cx, cy, r, v);
     for (int32_t i = 0; i < 26; i++) {
-        const uint32_t d = dado((uint32_t)i + semilla);
+        const uint32_t d = n0_dado((uint32_t)i + semilla);
         const int32_t g = i * 138 + (int32_t)(d % 90u), q = r * (12 + (int32_t)((d >> 8) % 24u)) / 100, lejos = r * (84 + (int32_t)((d >> 15) % 62u)) / 100;
         const xy_t s = polar(cx, cy, lejos, g);
         disco(l, s.x, s.y, q, v);
@@ -626,9 +626,9 @@ static void cono(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, bool empuja,
 // La onda, de arriba abajo: cada renglón, una barra. En el hueco del centro van las palabras.
 static void onda(n0_lienzo_t *l, int32_t semilla, int32_t fuerza, int32_t hueco, uint8_t v) {
     for (int32_t y = 8, i = 0; y < H; y += 16, i++) {
-        const int32_t lejos = abs32(y - CY);
+        const int32_t lejos = n0_abs(y - CY);
         if (lejos < hueco) continue;
-        const int32_t golpe_ = 300 + abs32(seno(i * 517 + semilla)) * 4 / 10 + (int32_t)(dado((uint32_t)(i + semilla)) % 300u);
+        const int32_t golpe_ = 300 + n0_abs(n0_seno(i * 517 + semilla)) * 4 / 10 + (int32_t)(n0_dado((uint32_t)(i + semilla)) % 300u);
         const int32_t m = fuerza * golpe_ / 1000 * (hueco ? 1000 : 1150 - lejos) / 1000;
         n0_rect_redondo(l, (n0_rect_t){(int16_t)(CX - (m > CX ? CX : m)), (int16_t)(y - 5), (int16_t)(2 * (m > CX ? CX : m)), 11}, m > CX ? 0 : 5, v);
     }
@@ -675,12 +675,12 @@ static void granos(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t q,
     const int32_t alto = q * 87 / 100;
     for (int32_t j = -H / alto; j <= H / alto; j++)
         for (int32_t i = -W / q; i <= W / q; i++) {
-            const int32_t x = i * q + (j & 1 ? q / 2 : 0), y = j * alto, ax = abs32(x), ay = abs32(y), m = ax > ay ? ax : ay;
+            const int32_t x = i * q + (j & 1 ? q / 2 : 0), y = j * alto, ax = n0_abs(x), ay = n0_abs(y), m = ax > ay ? ax : ay;
             if (r && ax + ay > r - q * 7 / 10 && m > (r - q * 7 / 10) * 7 / 10) continue;
-            const uint32_t d = dado((uint32_t)(j * 64 + i + 4096));
+            const uint32_t d = n0_dado((uint32_t)(j * 64 + i + 4096));
             xy_t c[12];
             for (int32_t k = 0; k < 12; k++) {  // un hexágono con las esquinas matadas, y ninguno igual
-                const int32_t lado = q * (53 - (int32_t)(dado(d + (uint32_t)(k / 2)) % 6u)) / 100 - 2;
+                const int32_t lado = q * (53 - (int32_t)(n0_dado(d + (uint32_t)(k / 2)) % 6u)) / 100 - 2;
                 c[k] = polar(cx + x, cy + y, lado, k / 2 * 600 + (k & 1 ? 110 : -110));
             }
             poligono(l, c, 12, 1, v);
@@ -693,7 +693,7 @@ static void granada(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t a
     enum { C = 4 };
     // La corona.
     for (int32_t i = -2; i <= 2; i++) {
-        const xy_t q[3] = {{cx + i * r / 9 - r / 9, cy - r * 9 / 10}, {cx + i * r / 9 + r / 9, cy - r * 9 / 10}, {cx + i * r * 24 / 100, cy - r * (142 - 5 * abs32(i)) / 100}};
+        const xy_t q[3] = {{cx + i * r / 9 - r / 9, cy - r * 9 / 10}, {cx + i * r / 9 + r / 9, cy - r * 9 / 10}, {cx + i * r * 24 / 100, cy - r * (142 - 5 * n0_abs(i)) / 100}};
         poligono(l, q, 3, C, BLANCO);
     }
     for (int32_t j = -r / C; j <= r / C; j++)
@@ -719,7 +719,7 @@ static void revienta(n0_lienzo_t *l, const final_t *a, int k) {
         case 3:
         case 4:
             for (int32_t i = 0; i < 90; i++) {
-                const uint32_t d = dado((uint32_t)i + (k == 3 ? 5u : 300u));
+                const uint32_t d = n0_dado((uint32_t)i + (k == 3 ? 5u : 300u));
                 const int32_t g = i * 1375 + (int32_t)(d % 60u), r = (k == 3 ? 40 : 90) + i * (k == 3 ? 42 : 46) / 10;
                 const xy_t q = polar(CX, CY, r, g);
                 grano(l, q.x, q.y, (k == 3 ? 9 : 12) + r / 17, g, BLANCO);

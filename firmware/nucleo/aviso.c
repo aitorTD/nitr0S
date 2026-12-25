@@ -115,7 +115,7 @@ static void separa(n0_lienzo_t *l, const aviso_t *a, int32_t x, int32_t y, int32
         case N0_CAJA_MAR: n0_mar_ola(l, (int16_t)x0, (int16_t)y, (int16_t)n, 1, v); return;
         case N0_CAJA_SURCO: n0_surcos_regla(l, (int16_t)x, (int16_t)y, (int16_t)w, v); return;
         case N0_CAJA_CARTELA:
-            for (int32_t k = -1; k <= 1; k++) n0_patio_rombo(l, x + w / 2 + k * 16, y, 4 - abs32(k), 4 - abs32(k), v);
+            for (int32_t k = -1; k <= 1; k++) n0_patio_rombo(l, x + w / 2 + k * 16, y, 4 - n0_abs(k), 4 - n0_abs(k), v);
             return;
         default: caja(l, x0, y, n, 1, v);
     }
@@ -181,7 +181,7 @@ enum { CARTEL = 99 };
 // ¿Está este punto en la campana? El origen es de donde cuelga, y mide mil de alto. El badajo
 // va por su cuenta, que siempre llega tarde.
 static bool en_campana(int32_t x, int32_t y, int32_t badajo) {
-    const int32_t ax = abs32(x);
+    const int32_t ax = n0_abs(x);
     if (y < 0) return false;
     if (y < 130) return ax <= 75;
     if (y < 420) return ax * ax + (430 - y) * (430 - y) <= 300 * 300;
@@ -192,7 +192,7 @@ static bool en_campana(int32_t x, int32_t y, int32_t badajo) {
 }
 // A celdas de `c` puntos y con `n` de alto, empezando en `y0` y girada sobre su centro.
 static void campana(n0_lienzo_t *l, int32_t cx, int32_t y0, int32_t c, int32_t n, int32_t giro, uint8_t v) {
-    const int32_t s = seno(giro), q = coseno(giro);
+    const int32_t s = n0_seno(giro), q = coseno(giro);
     for (int32_t j = -n / 4; j <= n + n / 4; j++)
         for (int32_t i = -n; i <= n; i++) {
             const int32_t x = i * 1000 / n, y = (2 * j + 1) * 500 / n - 500;
@@ -205,7 +205,7 @@ static void ondas(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t c, int32_t r0,
     for (int32_t j = -R; j <= R; j++)
         for (int32_t i = 1; i <= R; i++) {
             const int32_t d = i * i + j * j;
-            if (abs32(j) * 10 > i * 7) continue;
+            if (n0_abs(j) * 10 > i * 7) continue;
             for (int32_t k = 0; k < n; k++) {
                 const int32_t r = r0 + k * 4;
                 if (d >= r * r && d < (r + 1) * (r + 1) + 2) caja(l, cx + lado * i * c - c / 2, cy + j * c - c / 2, c, c, v);
@@ -327,23 +327,23 @@ static bool plana(const aviso_t *a, int32_t x, int32_t y, int32_t ancho_hora) {
         const int32_t base = 128 + n0_texto_subida(f, "0") / 2, x0 = CX - ancho_hora / 2;
         const char h[3] = {a->hora[0], a->hora[1], 0}, m[3] = {a->hora[3], a->hora[4], 0};
         const int32_t wh = n0_texto_ancho(f, h);
-        const int32_t dx = x - x0 - wh - 16, dy = abs32(y - 128) - 20;
+        const int32_t dx = x - x0 - wh - 16, dy = n0_abs(y - 128) - 20;
         return en_texto(f, h, x - x0, y - base) || en_texto(f, m, x - x0 - wh - 34, y - base) || dx * dx + dy * dy < 49;
     }
     if (y >= 292 && y < 450) return (y - 292) % 54 < 36 && x < W - 28 - ((y - 292) / 54 == 2 ? 150 : 20 * ((y - 292) / 54));
-    if (y >= 480 && y < H - 40) return abs32(x - CX) > 10 && (y - 480) % 12 < 3;
+    if (y >= 480 && y < H - 40) return n0_abs(x - CX) > 10 && (y - 480) % 12 < 3;
     return false;
 }
 
 static void de_papel(n0_lienzo_t *l, const aviso_t *a, int k) {
     if (k < 7) {
         static const int16_t VA[7][2] = {{3150, 260}, {2150, 420}, {1350, 600}, {750, 760}, {350, 900}, {110, 1020}, {-50, 1100}};
-        const int32_t s = seno(VA[k][0]), c = coseno(VA[k][0]), e = VA[k][1], w = hora_grande(NULL, a, 0, 0, NEGRO);
+        const int32_t s = n0_seno(VA[k][0]), c = coseno(VA[k][0]), e = VA[k][1], w = hora_grande(NULL, a, 0, 0, NEGRO);
         todo(l, NEGRO);
         for (int32_t j = 0; j < H; j++)
             for (int32_t i = 0; i < W; i++) {
                 const int32_t u = i - CX, t = j - CY, x = (u * c + t * s) / e + CX, y = (t * c - u * s) / e + CY;
-                if (x >= 0 && y >= 0 && x < W && y < H && !plana(a, x, y, w)) p(l, i, j, BLANCO);
+                if (x >= 0 && y >= 0 && x < W && y < H && !plana(a, x, y, w)) n0_punto(l, i, j, BLANCO);
             }
         return;
     }
@@ -387,26 +387,26 @@ static void de_papel(n0_lienzo_t *l, const aviso_t *a, int k) {
 
 // Un despertador a celdas de `c`, con la hora que es. Mide 25 celdas de alto.
 static void despertador(n0_lienzo_t *l, const aviso_t *a, int32_t cx, int32_t cy, int32_t c, int32_t giro, uint8_t v) {
-    const int32_t s = seno(giro), q = coseno(giro);
+    const int32_t s = n0_seno(giro), q = coseno(giro);
     const int32_t h = (a->hora[0] - '0') * 10 + a->hora[1] - '0', m = (a->hora[3] - '0') * 10 + a->hora[4] - '0';
     const int32_t gm = m * 60, gh = (h % 12) * 300 + m * 5;
     for (int32_t j = -15; j <= 14; j++)
         for (int32_t i = -14; i <= 14; i++) {
-            const int32_t x = (i * q + j * s) / 100, y = (j * q - i * s) / 100, ax = abs32(x);  // en décimas de celda
+            const int32_t x = (i * q + j * s) / 100, y = (j * q - i * s) / 100, ax = n0_abs(x);  // en décimas de celda
             const int32_t d = x * x + y * y;
             int que = 0;  // 1 tinta, 2 hueco
             const int32_t bx = ax - 66, by = y + 88;
             if (bx * bx + by * by <= 42 * 42 && bx * 66 - by * 88 > -900) que = 1;  // las dos campanas
             if (ax <= 5 && y < -100 && y > -135) que = 1;                          // el martillo
             if (ax <= 24 && y <= -125 && y > -145) que = 1;
-            if (abs32(ax - 72 - (y - 80) / 2) <= 12 && y > 70 && y < 122) que = 1;  // las patas
+            if (n0_abs(ax - 72 - (y - 80) / 2) <= 12 && y > 70 && y < 122) que = 1;  // las patas
             if (d <= 112 * 112) que = 2;
             if (d <= 104 * 104) que = 1;
             if (d <= 82 * 82) que = 2;
-            if (d <= 75 * 75 && d >= 60 * 60 && (ax <= 5 || abs32(y) <= 5)) que = 1;  // las cuatro marcas
+            if (d <= 75 * 75 && d >= 60 * 60 && (ax <= 5 || n0_abs(y) <= 5)) que = 1;  // las cuatro marcas
             // Las agujas: lo que se aleja de la recta y lo que avanza por ella.
             for (int g = 0; g < 2; g++) {
-                const int32_t ag = g ? gm : gh, sx = seno(ag), sy = -coseno(ag), va = (x * sx + y * sy) / 1000, lejos = abs32(x * sy - y * sx) / 1000;
+                const int32_t ag = g ? gm : gh, sx = n0_seno(ag), sy = -coseno(ag), va = (x * sx + y * sy) / 1000, lejos = n0_abs(x * sy - y * sx) / 1000;
                 if (va >= -5 && va <= (g ? 58 : 38) && lejos <= (g ? 5 : 8)) que = 1;
             }
             if (que) caja(l, cx + i * c - c / 2, cy + j * c - c / 2, c, c, que == 1 ? v : (uint8_t)!v);
@@ -466,7 +466,7 @@ static void esfera(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r) {
             if (d > r * r) continue;
             // Un filo de luz que se apaga hacia dentro, y más arriba que abajo.
             const int32_t borde = (r * r - d) / r, luz = (520 - borde * 5) * (r - dy) / (2 * r);
-            if (luz > 0 && luz * 16 / 520 > T[(y >> 1) & 3][(x >> 1) & 3]) p(l, x, y, BLANCO);
+            if (luz > 0 && luz * 16 / 520 > T[(y >> 1) & 3][(x >> 1) & 3]) n0_punto(l, x, y, BLANCO);
         }
 }
 
@@ -581,8 +581,8 @@ static void de_noventa_y_cinco(n0_lienzo_t *l, const aviso_t *a, int k) {
 static void sol(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t llama, int32_t semilla, uint8_t v) {
     disco(l, cx, cy, r, v);
     for (int32_t g = 0; g < 3600; g += 2) {
-        const int32_t o = 3000 - abs32(seno(g * 11 + semilla)) - abs32(seno(g * 17 + semilla * 2)) - abs32(seno(g * 29));
-        const int32_t s = seno(g), c = coseno(g), q = r + llama * o / 3000;
+        const int32_t o = 3000 - n0_abs(n0_seno(g * 11 + semilla)) - n0_abs(n0_seno(g * 17 + semilla * 2)) - n0_abs(n0_seno(g * 29));
+        const int32_t s = n0_seno(g), c = coseno(g), q = r + llama * o / 3000;
         for (int32_t k = r - 3; k <= q; k++) caja(l, cx + k * s / 1000, cy - k * c / 1000, 2, 2, v);
     }
 }
@@ -597,24 +597,24 @@ static void ojo(n0_lienzo_t *l, int32_t abre) {
     static const int16_t ORBITA[4][3] = {{0, 9, 0}, {34, 3, 150}, {78, 3, 372}, {136, 2, 96}};  // a cuánto, grosor y dónde va su mundo
     for (int32_t y = CY - abre; y <= CY + abre; y++)
         for (int32_t x = 0; x < W; x++)
-            if (en_ojo(x, y, abre)) p(l, x, y, NEGRO);
+            if (en_ojo(x, y, abre)) n0_punto(l, x, y, NEGRO);
     // El iris: hebras que giran al salir de la pupila, cada una de su largo.
     for (int32_t k = 0; k < 120; k++) {
-        const uint32_t d = dado((uint32_t)k + 71);
+        const uint32_t d = n0_dado((uint32_t)k + 71);
         const int32_t r0 = PUPILA + 12 + (int32_t)(d % 16u), r1 = IRIS - 14 - (int32_t)((d >> 6) % 52u), g = 2 + (int32_t)((d >> 14) % 3u);
         for (int32_t r = r0; r < r1; r++) {
-            const int32_t w = k * 30 + (r - PUPILA) * 5, x = CX + r * seno(w) / 1000, y = CY - r * coseno(w) / 1000;
+            const int32_t w = k * 30 + (r - PUPILA) * 5, x = CX + r * n0_seno(w) / 1000, y = CY - r * coseno(w) / 1000;
             if (en_ojo(x, y, abre) && en_ojo(x, y + g, abre)) caja(l, x, y, g, g, BLANCO);
         }
     }
     for (int32_t y = CY - IRIS; y <= CY + IRIS; y++)
         for (int32_t x = CX - IRIS; x <= CX + IRIS; x++) {
             const int32_t q = (x - CX) * (x - CX) + (y - CY) * (y - CY);
-            if (((q <= IRIS * IRIS && q > (IRIS - 7) * (IRIS - 7)) || (q <= (PUPILA + 6) * (PUPILA + 6) && q > PUPILA * PUPILA)) && en_ojo(x, y, abre)) p(l, x, y, BLANCO);
+            if (((q <= IRIS * IRIS && q > (IRIS - 7) * (IRIS - 7)) || (q <= (PUPILA + 6) * (PUPILA + 6) && q > PUPILA * PUPILA)) && en_ojo(x, y, abre)) n0_punto(l, x, y, BLANCO);
         }
     // Lo blanco del ojo es noche con estrellas.
     for (uint32_t k = 0; k < 46; k++) {
-        const uint32_t d = dado(k * 13u + 5u);
+        const uint32_t d = n0_dado(k * 13u + 5u);
         const int32_t x = (int32_t)(d % (uint32_t)W), y = CY - abre + (int32_t)((d >> 10) % (uint32_t)(2 * abre)), g = k % 5 ? 2 : 4;
         if ((x - CX) * (x - CX) + (y - CY) * (y - CY) > (IRIS + 10) * (IRIS + 10) && en_ojo(x, y, abre) && en_ojo(x, y + 5, abre)) caja(l, x, y, g, g, BLANCO);
     }
@@ -689,15 +689,15 @@ static void de_hoguera(n0_lienzo_t *l, const aviso_t *a, int k) {
 // Lo que salta: gotas en abanico desde (cx, agua).
 static void gotas(n0_lienzo_t *l, int32_t cx, int32_t agua, int32_t alto, int32_t n, uint8_t v) {
     for (int32_t k = 0; k < n; k++) {
-        const uint32_t d = dado((uint32_t)k + 40);
+        const uint32_t d = n0_dado((uint32_t)k + 40);
         const int32_t g = (int32_t)(d % 1500u) - 750, r = alto * (300 + (int32_t)((d >> 11) % 700u)) / 1000;
-        disco(l, cx + r * seno(g) / 1000, agua - r * coseno(g) / 1000, 2 + (int32_t)((d >> 21) % 7u) * (alto * 12 / 10 - r) / alto, v);
+        disco(l, cx + r * n0_seno(g) / 1000, agua - r * coseno(g) / 1000, 2 + (int32_t)((d >> 21) % 7u) * (alto * 12 / 10 - r) / alto, v);
     }
 }
 // La espuma: una fila de borbotones a la altura del agua.
 static void espuma(n0_lienzo_t *l, int32_t cx, int32_t agua, int32_t ancho, int32_t alto, uint8_t v) {
     for (int32_t k = -12; k <= 12; k++) {
-        const int32_t r = (8 + (int32_t)(dado((uint32_t)(k + 60)) % 14u)) * alto / 40 * (16 - abs32(k)) / 16;
+        const int32_t r = (8 + (int32_t)(n0_dado((uint32_t)(k + 60)) % 14u)) * alto / 40 * (16 - n0_abs(k)) / 16;
         disco(l, cx + k * ancho / 24, agua - r / 3, r, v);
     }
 }
@@ -706,7 +706,7 @@ static void corros(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t n,
     for (int32_t k = 0; k < n; k++) {
         const int32_t a = r - k * 46;
         if (a < 12) return;
-        for (int32_t g = 0; g < 3600; g += 4) caja(l, cx + a * seno(g) / 1000, cy + a * coseno(g) / 5000, 2, 2, v);
+        for (int32_t g = 0; g < 3600; g += 4) caja(l, cx + a * n0_seno(g) / 1000, cy + a * coseno(g) / 5000, 2, 2, v);
     }
 }
 
@@ -751,9 +751,9 @@ static void de_mar(n0_lienzo_t *l, const aviso_t *a, int k) {
     const bool refleja = a->n == 1;
     for (int32_t j = 0; refleja && j < 46; j++) {
         if (j % 5 > 3 - j / 16) continue;
-        const int32_t dx = seno(j * 420) * (2 + j / 7) / 1000;
+        const int32_t dx = n0_seno(j * 420) * (2 + j / 7) / 1000;
         for (int32_t x = 30; x < W - 30; x++)
-            if (n0_leer(l, (int16_t)x, (int16_t)(222 - j * 2)) == BLANCO) p(l, x + dx, MAR + 12 + j, BLANCO);
+            if (n0_leer(l, (int16_t)x, (int16_t)(222 - j * 2)) == BLANCO) n0_punto(l, x + dx, MAR + 12 + j, BLANCO);
     }
     n0_mar_ola(l, 0, MAR, W, 3, BLANCO);
     recordatorios(l, a, 24, MAR + (refleja ? 74 : 26), W - 48, refleja ? 200 : 250, true, true, BLANCO);
@@ -783,7 +783,7 @@ static void funda(n0_lienzo_t *l, int32_t y) {
     caja(l, CX - 60, y + 44, 120, 3, NEGRO);
 }
 static void el_disco(n0_lienzo_t *l, int32_t cy, int32_t r, int32_t rg, int32_t giro) {
-    n0_surcos_disco(l, CX, cy, r, rg, seno(giro) / 10, -coseno(giro) / 10, NEGRO);
+    n0_surcos_disco(l, CX, cy, r, rg, n0_seno(giro) / 10, -coseno(giro) / 10, NEGRO);
     n0_surcos_hilo(l, CX, cy, rg - 7, NEGRO);
 }
 
@@ -797,7 +797,7 @@ static void de_vinilo(n0_lienzo_t *l, const aviso_t *a, int k) {
         disco(l, CX, D[k], 8, NEGRO);
         if (r != R) {  // una marca en la galleta, que es lo que se ve girar
             const int32_t w = k * 1150;
-            disco(l, CX + 100 * seno(w) / 1000, CY - 100 * coseno(w) / 1000, 24, NEGRO);
+            disco(l, CX + 100 * n0_seno(w) / 1000, CY - 100 * coseno(w) / 1000, 24, NEGRO);
         }
         funda(l, B[k]);
         if (k == 3 || k == 5) del_reves(l);

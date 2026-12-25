@@ -1,4 +1,5 @@
 #include "surcos.h"
+#include "cuentas.h"
 #include <stddef.h>
 
 // Lo que ocupa cada una de las catorce pistas: unas anchas y otras casi nada, como en un disco.
@@ -10,21 +11,11 @@ static uint32_t dado(uint32_t x) {
     x ^= x >> 17;
     return x ^ (x << 5);
 }
-static void p(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) {
-    if (x >= 0 && y >= 0 && x < l->ancho && y < l->alto) n0_punto(l, (int16_t)x, (int16_t)y, v);
-}
-static int32_t abs32(int32_t x) { return x < 0 ? -x : x; }
-static int32_t raiz(int32_t n) {
-    int32_t r = 0;
-    for (int32_t b = 1 << 14; b; b >>= 1)
-        if ((r + b) * (r + b) <= n) r += b;
-    return r;
-}
 
 void n0_surcos_llena(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t v) {
     const int32_t a = cy - r < 0 ? 0 : cy - r, b = cy + r >= l->alto ? l->alto - 1 : cy + r;
     for (int32_t y = a; y <= b; y++) {
-        const int32_t m = raiz(r * r + r - (y - cy) * (y - cy));
+        const int32_t m = n0_raiz(r * r + r - (y - cy) * (y - cy));
         const int32_t x0 = cx - m < 0 ? 0 : cx - m, x1 = cx + m >= l->ancho ? l->ancho - 1 : cx + m;
         if (x1 >= x0) n0_rect_lleno(l, (n0_rect_t){(int16_t)x0, (int16_t)y, (int16_t)(x1 - x0 + 1), 1}, v);
     }
@@ -33,8 +24,8 @@ void n0_surcos_llena(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t 
 // Un hilo en redondo. Con `luz`, solo lo que cae a menos de `abre` milésimas de esa dirección.
 typedef struct { int32_t x, y, abre; } luz_t;
 static void punto_de_hilo(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t x, int32_t y, const luz_t *luz, uint8_t v) {
-    if (luz && abs32(x * luz->y - y * luz->x) * 1000 / 256 > abs32(x * luz->x + y * luz->y) / 256 * luz->abre) return;
-    p(l, cx + x, cy + y, v);
+    if (luz && n0_abs(x * luz->y - y * luz->x) * 1000 / 256 > n0_abs(x * luz->x + y * luz->y) / 256 * luz->abre) return;
+    n0_punto(l, cx + x, cy + y, v);
 }
 static void hilo(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, const luz_t *luz, uint8_t v) {
     if (r < 1) return;
@@ -77,14 +68,8 @@ void n0_surcos_regla(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, uint8_t v)
     for (int16_t k = -3; k <= 3; k = (int16_t)(k + 3)) n0_hlinea(l, x, (int16_t)(y + k), w, v);
 }
 
-// Seno por mil, con el ángulo en milésimas de vuelta.
-static int32_t seno(int32_t g) {
-    g = (g % 1000 + 1000) % 1000 * 18 / 5;
-    const bool menos = g >= 1800;
-    if (menos) g -= 1800;
-    const int32_t q = g * (1800 - g) / 100, s = 4000 * q / (40500 - q);
-    return menos ? -s : s;
-}
+// Con el ángulo en milésimas de vuelta.
+static int32_t seno(int32_t mil) { return n0_seno((mil % 1000 + 1000) % 1000 * 18 / 5); }
 
 void n0_surcos_arco(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t mil, uint8_t v) {
     // Lo mismo que un trazo de su letra: línea, hueco, línea, hueco, línea.
@@ -100,13 +85,13 @@ void n0_surcos_arco(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t m
             // Las puntas, redondas.
             const int32_t rm = r - 10, ax = x, ay = y + rm, bx = x - rm * sx / 1000, by = y - rm * sy / 1000;
             int32_t q = -1;
-            if (dentro) q = abs32(raiz(d) - rm);
+            if (dentro) q = n0_abs(n0_raiz(d) - rm);
             else {
                 const int32_t da = ax * ax + ay * ay, db = bx * bx + by * by, m = da < db ? da : db;
-                if (m <= 110) q = raiz(m);
+                if (m <= 110) q = n0_raiz(m);
             }
             if (q < 0) continue;
-            p(l, cx + x, cy + y, q <= 2 || q >= 7 ? v : !v);
+            n0_punto(l, cx + x, cy + y, q <= 2 || q >= 7 ? v : !v);
         }
 }
 
@@ -114,7 +99,7 @@ void n0_surcos_onda(n0_lienzo_t *l, n0_rect_t r, int32_t mil, uint8_t v) {
     const int32_t paso = r.h > 20 ? 7 : 5, n = (r.w + 2) / paso, cy = r.y + r.h / 2;
     for (int32_t k = 0; k < n; k++) {
         // Sube y baja como una canción: dos olas y un poco de azar.
-        const int32_t ola = abs32(seno(k * 1000 / 19)) * 45 + abs32(seno(k * 1000 / 7 + 130)) * 25;
+        const int32_t ola = n0_abs(seno(k * 1000 / 19)) * 45 + n0_abs(seno(k * 1000 / 7 + 130)) * 25;
         int32_t h = r.h * (22000 + ola + (int32_t)(dado((uint32_t)k + 7) % 12000)) / 100000;
         if (h > r.h) h = r.h;
         if (h < 2) h = 2;
@@ -170,7 +155,7 @@ void n0_surcos_suena(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r1, int32_t
     int32_t bx = ex, by = ey + L, mejor = 1 << 30;
     for (int32_t g = 250; g < 700; g++) {  // desde la derecha, bajando hacia la izquierda
         const int32_t x = ex + L * seno(g) / 1000, y = ey - L * seno(g + 250) / 1000;
-        const int32_t d = abs32(raiz((x - cx) * (x - cx) + (y - cy) * (y - cy)) - (levantado ? r1 + 14 : van));
+        const int32_t d = n0_abs(n0_raiz((x - cx) * (x - cx) + (y - cy) * (y - cy)) - (levantado ? r1 + 14 : van));
         if (d < mejor) { mejor = d; bx = x; by = y; }
     }
     for (int pasada = 0; pasada < 2; pasada++) {
