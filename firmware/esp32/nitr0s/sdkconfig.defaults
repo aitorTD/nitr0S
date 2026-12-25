@@ -1,3 +1,6 @@
+# El chip. Sin esto, una carpeta recién clonada se compila para un ESP32 a secas.
+CONFIG_IDF_TARGET="esp32s3"
+
 # La consola sale por el USB-Serial/JTAG de los pines pogo, que es por donde
 # entramos y la única que hay. Y mientras no haya mapa de patas del panel, es
 # también por donde SE VEN LAS PANTALLAS: nitr0s.c vuelca el lienzo en bloques
