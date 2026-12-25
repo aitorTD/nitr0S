@@ -30,6 +30,13 @@ static void medir(void) {
     const int tema = g_tema;
     n0_lienzo_t lz;
     printf("MEDIR version %s\n", NITR0S_VERSION);
+#ifdef MEDIR_SONDA
+    panel_sonda();
+    panel_init();
+    pintar(PINTA_LIMPIEZA);
+    printf("MEDIR fin\n");
+    return;
+#endif
     printf("MEDIR interna_libre %u hueco %u minimo %u psram_libre %u\n",
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),

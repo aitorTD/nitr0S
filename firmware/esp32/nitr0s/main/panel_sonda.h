@@ -10,15 +10,25 @@ static int sonda_leer(uint8_t c) {
     return spi_device_polling_transmit(g_spi, &t) == ESP_OK ? t.rx_data[0] : -1;
 }
 
-static void sonda_probar(const char *que, const panel_caja_t *v, int bytes) {
+// Con `bytes` mandados, ¿los da por completos?
+static bool sonda_completo(const panel_caja_t *v, uint8_t cual, int bytes) {
     if (v) ventana(v);
-    orden(CMD_DTM2);
-    memset(g_lote, 0xFF, sizeof(g_lote));
+    orden(cual);
     for (int n = bytes; n > 0; n -= (int)sizeof(g_lote)) enviar(false, g_lote, n < (int)sizeof(g_lote) ? (size_t)n : sizeof(g_lote));
-    const int estado = sonda_leer(0x71), fin = sonda_leer(0x11);
+    const int estado = sonda_leer(0x71);
     if (v) orden(CMD_PTOUT);
-    printf("MEDIR sonda %s bytes %d estado %02x fin %02x\n", que, bytes, (unsigned)estado, (unsigned)fin);
-    ocupado_esperar();
+    return estado >= 0 && (estado & 0x08);
+}
+
+static void sonda_probar(const char *que, const panel_caja_t *v, uint8_t cual) {
+    memset(g_lote, 0xFF, sizeof(g_lote));
+    int no = 0, si = 65536;
+    while (si - no > 1) {
+        const int n = (no + si) / 2;
+        if (sonda_completo(v, cual, n)) si = n;
+        else no = n;
+    }
+    printf("MEDIR sonda %s orden %02x espera %d\n", que, cual, si);
 }
 
 void panel_sonda(void) {
@@ -26,19 +36,19 @@ void panel_sonda(void) {
     preparar();
     spi_bus_remove_device(g_spi);
     spi_device_interface_config_t dev = {0};
-    dev.clock_speed_hz = 1000000;
+    dev.clock_speed_hz = 5000000;
     dev.spics_io_num = PATA_PANEL_CS;
     dev.queue_size = 1;
     dev.flags = SPI_DEVICE_3WIRE | SPI_DEVICE_HALFDUPLEX;
     if (spi_bus_add_device(SPI2_HOST, &dev, &g_spi) != ESP_OK) return;
     printf("MEDIR sonda revision %02x estado %02x\n", (unsigned)sonda_leer(0x70), (unsigned)sonda_leer(0x71));
-    const panel_caja_t v = {200, 304, 96, 192};
-    const int entero = PANEL_PUERTAS_DIR * PANEL_FILA_BYTES, trozo = 104 * 12;
-    sonda_probar("medio_plano", NULL, entero / 2);
-    sonda_probar("plano", NULL, entero);
-    sonda_probar("media_ventana", &v, trozo / 2);
-    sonda_probar("ventana", &v, trozo);
-    sonda_probar("ventana_menos_uno", &v, trozo - 1);
+    static const struct { const char *que; panel_caja_t v; } V[] = {
+        {"104x96", {200, 304, 96, 192}}, {"104x800", {200, 304, 0, 800}}, {"480x96", {0, 480, 96, 192}},
+        {"480x800", {0, 480, 0, 800}}, {"8x8", {200, 208, 96, 104}}, {"16x8", {200, 216, 96, 104}},
+    };
+    sonda_probar("entero", NULL, CMD_DTM2);
+    for (size_t i = 0; i < sizeof(V) / sizeof(V[0]); i++) sonda_probar(V[i].que, &V[i].v, CMD_DTM2);
+    sonda_probar(V[0].que, &V[0].v, CMD_DTM1);
     spi_bus_remove_device(g_spi);
     dev.clock_speed_hz = PANEL_SPI_HZ;
     dev.flags = 0;
