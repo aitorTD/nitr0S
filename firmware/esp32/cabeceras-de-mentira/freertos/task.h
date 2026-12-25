@@ -8,4 +8,7 @@ int xTaskCreatePinnedToCore(TaskFunction_t f, const char *nombre, uint32_t pila,
                             TaskHandle_t *sale, int nucleo);
 void vTaskDelete(TaskHandle_t);
 void vTaskDelay(TickType_t t);
+TaskHandle_t xTaskGetCurrentTaskHandle(void);
+int xTaskNotifyGive(TaskHandle_t t);
+uint32_t ulTaskNotifyTake(int borrar, TickType_t t);
 UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t t);

@@ -4,18 +4,25 @@
 // cambia ningún ajuste y acaba en el inicio. Lo incluye nitr0s.c, que es quien tiene pintar().
 //
 //   herramientas/aparato.sh medir
-static void medir_mover(n0_accion_t a, int veces, const char *que) {
-    int64_t total = 0, peor = 0;
+void panel_sonda(void);
+
+// `antes`, hasta que el cristal empieza a cambiar; `total`, hasta que acaba. Con `seguido`, una
+// pulsación detrás de otra sin esperar a que acabe la anterior.
+static void medir_mover(n0_accion_t a, int veces, bool seguido, const char *que) {
+    int64_t antes = 0;
+    const int64_t t0 = esp_timer_get_time();
     for (int i = 0; i < veces; i++) {
         const n0_evento_t ev = {N0_EV_ACCION, (uint8_t)a, 1, 0};
         const int64_t t = esp_timer_get_time();
         n0_evento(&S.lanz, &ev);
-        pintar(PINTA_RAPIDA);
-        const int64_t us = esp_timer_get_time() - t;
-        total += us;
-        if (us > peor) peor = us;
+        pintar_sin_esperar(PINTA_RAPIDA);
+        antes += esp_timer_get_time() - t;
+        if (!seguido) panel_esperar();
     }
-    printf("MEDIR pulsar %s media_ms %d peor_ms %d\n", que, (int)(total / veces / 1000), (int)(peor / 1000));
+    panel_esperar();
+    printf("MEDIR pulsar %s antes_ms %d total_ms %d\n", que, (int)(antes / veces / 1000),
+           (int)((esp_timer_get_time() - t0) / veces / 1000));
+    panel_reposar(0);
 }
 
 static void medir(void) {
@@ -56,13 +63,20 @@ static void medir(void) {
     int64_t t = esp_timer_get_time();
     pintar(PINTA_LIMPIEZA);
     printf("MEDIR limpieza_ms %d\n", (int)((esp_timer_get_time() - t) / 1000));
-    medir_mover(N0_ACT_SIGUIENTE, 6, "inicio");
+    medir_mover(N0_ACT_SIGUIENTE, 6, false, "inicio");
+    medir_mover(N0_ACT_SIGUIENTE, 6, true, "inicio_seguido");
     n0_abrir(&S.lanz, "estado", true);
     t = esp_timer_get_time();
     pintar(PINTA_RAPIDA);
     printf("MEDIR abrir_ms %d\n", (int)((esp_timer_get_time() - t) / 1000));
-    medir_mover(N0_ACT_SIGUIENTE, 8, "lista");
     n0_desenrollar(&S.lanz);
+    n0_abrir(&S.lanz, "tienda", true);
+    pintar(PINTA_LIMPIEZA);
+    medir_mover(N0_ACT_SIGUIENTE, 6, false, "lista");
+    medir_mover(N0_ACT_SIGUIENTE, 6, true, "lista_seguida");
+    n0_desenrollar(&S.lanz);
+    panel_sonda();
+    panel_init();
     pintar(PINTA_LIMPIEZA);
     printf("MEDIR fin\n");
 }

@@ -141,6 +141,7 @@ void botones_vigilar(void) {
 static portMUX_TYPE g_cerrojo = portMUX_INITIALIZER_UNLOCKED;
 static esp_timer_handle_t g_reloj;
 static void muestrear(void *arg);
+static TaskHandle_t g_espera;  // quien está esperando una tecla
 
 bool botones_init(void) {
     memset(&E, 0, sizeof(E));
@@ -596,6 +597,8 @@ static void muestrear(void *arg) {
     // vigilante en el bucle, una pulsación corta se perdía en los dos sitios y
     // el log decía «no la pulsaste» cuando la verdad era «no la miré».
     botones_vigilar();
+    const TaskHandle_t espera = g_espera;
+    if (espera && botones_en_cola()) xTaskNotifyGive(espera);
 }
 
 // Se queda por compatibilidad: ya no muestrea nadie desde el bucle. Dejarla
@@ -648,6 +651,12 @@ bool botones_siguiente(n0_evento_t *ev) {
     }
     portEXIT_CRITICAL(&g_cerrojo);
     return hay;
+}
+
+void botones_esperar(uint32_t ms) {
+    g_espera = xTaskGetCurrentTaskHandle();
+    if (!botones_en_cola()) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(ms));
+    g_espera = NULL;
 }
 
 bool botones_en_cola(void) {

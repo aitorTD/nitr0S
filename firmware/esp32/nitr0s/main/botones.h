@@ -111,6 +111,9 @@ bool botones_siguiente(n0_evento_t *ev);
 // ¿Hay algo por recoger? Sin recogerlo.
 bool botones_en_cola(void);
 
+// Espera a que haya algo en la cola, `ms` como mucho.
+void botones_esperar(uint32_t ms);
+
 // ¿Hay algún botón pulsado ahora mismo? Lo pregunta el árbitro antes de
 // dormir: dormirse con el dedo encima y despertar por esa misma pulsación es
 // un bucle de despertares.

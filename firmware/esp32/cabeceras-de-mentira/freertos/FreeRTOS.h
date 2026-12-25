@@ -4,6 +4,8 @@
 #define pdTRUE 1
 #define pdFALSE 0
 typedef uint32_t TickType_t;
+typedef int BaseType_t;
+void portYIELD_FROM_ISR(void);
 
 // El cerrojo de sección crítica. En ESP-IDF es un spinlock de verdad; aquí
 // solo hace falta que exista para que la comprobación de sintaxis lea el

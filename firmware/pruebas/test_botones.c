@@ -12,6 +12,9 @@ esp_err_t esp_timer_start_periodic(esp_timer_handle_t t, uint64_t p) { (void)t; 
 void portENTER_CRITICAL(portMUX_TYPE *m) { (void)m; }
 void portEXIT_CRITICAL(portMUX_TYPE *m) { (void)m; }
 void vTaskDelay(TickType_t t) { (void)t; }
+TaskHandle_t xTaskGetCurrentTaskHandle(void) { return NULL; }
+int xTaskNotifyGive(TaskHandle_t t) { (void)t; return 1; }
+uint32_t ulTaskNotifyTake(int borrar, TickType_t t) { (void)borrar; (void)t; return 0; }
 
 static int g_n, g_mal;
 static void es(const char *que, const char *sale) {

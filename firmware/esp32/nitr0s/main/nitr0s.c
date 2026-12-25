@@ -347,6 +347,7 @@ static n0_err_t sv_tablero_hora(n0_ctx_t *c, n0_tablero_hora_t *out) {
 // arrancar y el porqué está contado allí; aquí hace falta su nombre porque el
 // aviso de sincronización pinta encima de lo que ya hay.
 static uint8_t *g_lienzo;
+#define TODO ((n0_rect_t){0, 0, N0_PANEL_ANCHO, N0_PANEL_ALTO})
 
 // --- El aviso de «estoy sincronizando» ---------------------------------------
 //
@@ -420,12 +421,9 @@ static void aviso_dibujar(void) {
 }
 
 static void aviso_pintar(void) {
-    int ms = 0;
-    panel_err_t e = panel_pintar_parcial(g_lienzo, AVISO_X, AVISO_Y, AVISO_ANCHO,
-                                         AVISO_ALTO, &ms);
-    if (e != PANEL_OK)
-        ESP_LOGW(ETQ, "el aviso de sincronización no se pudo pintar: %s",
-                 panel_err_str(e));
+    const panel_err_t e = panel_pintar_rapido(g_lienzo, (n0_rect_t){AVISO_X, AVISO_Y, AVISO_ANCHO, AVISO_ALTO});
+    if (e != PANEL_OK) ESP_LOGW(ETQ, "el aviso de sincronización no se pudo pintar: %s", panel_err_str(e));
+    panel_reposar(0);
 }
 
 static void aviso_sincronizando(bool encendido) {
@@ -519,10 +517,8 @@ static void fondo_calibrar(void) {
 static bool g_icono_puesto;
 static n0_rect_t g_icono_sitio;
 static void icono_pintar(void) {
-    int ms = 0;
-    const n0_rect_t r = g_icono_sitio;
-    if (panel_pintar_parcial(g_lienzo, r.x, r.y, r.w, r.h, &ms) != PANEL_OK)
-        ESP_LOGW(ETQ, "el icono del wifi no se pudo pintar");
+    if (panel_pintar_rapido(g_lienzo, g_icono_sitio) != PANEL_OK) ESP_LOGW(ETQ, "el icono del wifi no se pudo pintar");
+    panel_reposar(0);
 }
 static void icono_radio(bool encendida) {
     if (encendida == g_icono_puesto) return;
@@ -851,6 +847,8 @@ static bool sincronizar_si_toca(void) {
 // largo donde se pide, en el bucle de eventos: lo que lo fija no es una cifra
 // redonda, es que un refresco cuesta 602 ms medidos.
 #define ENTRADA_CERROJO_MS 10000
+// Y lo que se queda el panel encendido por si llega otra. Encenderlo son 47 ms y apagarlo 78.
+#define PANEL_REPOSO_MS 1500
 #define LIMPIAR_DESDE 4
 
 // Con cuánta suciedad se limpia al echar una CABEZADA, que es a los diez segundos
@@ -1419,7 +1417,9 @@ static bool el_minuto_se_pinta(void) {
     return g_alarma.hasta_s || (!g_escribiendo && !n0_apps_pomodoro_activo(&S.lanz));
 }
 
-static void pintar(pinta_t modo) {
+// Dibuja y manda al cristal. Un rápido sigue barriendo al volver, y el panel se queda encendido: es
+// lo que quiere el bucle, que está para la tecla siguiente. Los demás, pintar().
+static void pintar_sin_esperar(pinta_t modo) {
     fondo_esperar();  // por si acaso: ver la regla allí
     g_pintados++;
     // Si la reserva del arranque falló se intenta igual: es peor no pintar. Y
@@ -1521,62 +1521,22 @@ static void pintar(pinta_t modo) {
             // refrescar lo que YA hay.
             return;
         }
-        if (modo == PINTA_RELOJ) {
-            // El minuto. Si cambió poco —lo normal: un dígito— va por ventana
-            // y no suma deuda. Si cambió mucho es que la pantalla de turno
-            // enseña algo más que la hora, y entonces se barre a conciencia:
-            // con el aparato quieto no hay prisa y el cristal queda limpio.
-            if (cam == CAMBIO_ESTRECHO) {
-                int ms = 0;
-                e = panel_pintar_parcial(bits, vx, 0, vw, N0_PANEL_ALTO, &ms);
-                if (e != PANEL_OK) {
-                    ESP_LOGW(ETQ, "la ventana del reloj falló (%s): barro entero",
-                             panel_err_str(e));
-                    e = panel_pintar_limpiando(bits);
-                    rapidos = 0;
-                }
-            } else {
-                // Cambió algo más que la hora, casi siempre la batería, que está
-                // en la otra punta. Aquí se barría en negativo; un rápido entero
-                // enseña lo mismo y no da un fogonazo sin que nadie toque nada.
-                e = panel_pintar_rapido(bits);
-                rapidos++;
+        const n0_rect_t donde = cam == CAMBIO_ESTRECHO ? (n0_rect_t){vx, 0, vw, N0_PANEL_ALTO} : TODO;
+        e = PANEL_SIN_BUS;
+        if (modo == PINTA_RELOJ || (modo == PINTA_RAPIDA && rapidos < RAPIDOS_SEGUIDOS)) {
+            e = panel_pintar_rapido(bits, donde);
+            // El dígito de un minuto no suma deuda.
+            if (modo == PINTA_RAPIDA || cam == CAMBIO_ANCHO) rapidos++;
+            if (e != PANEL_OK) {
+                ESP_LOGW(ETQ, "el rápido falló (%s): voy al completo", panel_err_str(e));
+                modo = PINTA_COMPLETA;
             }
-        } else if (modo == PINTA_RAPIDA && cam == CAMBIO_ESTRECHO && rapidos < RAPIDOS_SEGUIDOS) {
-            int ms = 0;
-            e = panel_pintar_parcial(bits, vx, 0, vw, N0_PANEL_ALTO, &ms);
-            if (e == PANEL_OK) {
-                ESP_LOGD(ETQ, "ventana de %d px en x=%d: %d ms", vw, vx, ms);
-                // Una ventana ensucia como un rápido, así que cuenta igual
-                // para el barrido de limpieza. No contarla dejaría el
-                // fantasma acumulándose sin que nada lo fregara.
-                rapidos++;
-            } else {
-                ESP_LOGW(ETQ, "la ventana falló (%s): voy al rápido", panel_err_str(e));
-                e = panel_pintar_rapido(bits);
-                if (e == PANEL_OK) rapidos++;
-            }
-        } else if (modo == PINTA_RAPIDA && rapidos < RAPIDOS_SEGUIDOS) {
-            e = panel_pintar_rapido(bits);
-            if (e == PANEL_OK) {
-                rapidos++;
-            } else {
-                ESP_LOGW(ETQ, "el refresco rápido falló (%s): voy al completo",
-                         panel_err_str(e));
-                e = panel_pintar(bits);
-                rapidos = 0;
-            }
-        } else if (modo == PINTA_LIMPIEZA) {
-            // Limpieza. NO es el mismo completo del arranque: ese siembra el
-            // plano viejo en blanco, y con semilla blanca el barrido solo
-            // redibuja lo que va a negro y deja el fondo aparcado con el
-            // fantasma puesto. El de fregar siembra el complemento, así que
-            // cada píxel pasa por una transición.
-            ESP_LOGI(ETQ, "barrido de limpieza tras %u rápidos", rapidos);
-            e = panel_pintar_limpiando(bits);
-            rapidos = 0;
-        } else {
-            e = panel_pintar(bits);
+        }
+        if (e != PANEL_OK) {
+            // Al llegar al tope también se friega: es para lo que está.
+            const bool fregar = modo == PINTA_LIMPIEZA || modo == PINTA_RAPIDA;
+            if (fregar) ESP_LOGI(ETQ, "barrido de limpieza tras %u rápidos", rapidos);
+            e = fregar ? panel_pintar_limpiando(bits) : panel_pintar(bits);
             rapidos = 0;
         }
         if (e != PANEL_OK) {
@@ -1598,6 +1558,11 @@ static void pintar(pinta_t modo) {
         consola_pantalla(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         consola_pantalla_base64(bits, N0_PANEL_ANCHO, N0_PANEL_ALTO);
     }
+}
+
+static void pintar(pinta_t modo) {
+    pintar_sin_esperar(modo);
+    panel_reposar(0);
 }
 
 // --- El Pomodoro ---------------------------------------------------------------
@@ -1640,18 +1605,23 @@ static void pomodoro_cargar(void) {
 
 // La del final del Pomodoro, las veces que digan los ajustes. Sin `titulo` es la de un recordatorio.
 // Una tecla la corta, y se queda en la cola: la recoge quien llama, o cartel_tecla().
+#define CUADRO_US 500000LL
 static void animar(const char *titulo, int cuadros) {
     if (!panel_listo() || !g_lienzo) return;
     if (!g_pintado_alguna_vez) return;  // un rápido necesita algo debajo
+    const int64_t t0 = esp_timer_get_time();
     for (int k = 0; k < cuadros; k++) {
+        // A compás, que hay cuadros que no cambian nada y no se barren.
+        while (!botones_en_cola() && esp_timer_get_time() - t0 < k * CUADRO_US) vTaskDelay(1);
         if (botones_en_cola() || botones_alguno_pulsado()) break;
         n0_lienzo_t lz;
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         if (titulo) n0_final_cuadro(&lz, n0_tema(g_tema), k, titulo);
         else if (!alarma_dibujar(&lz, k)) break;
-        if (panel_pintar_rapido(g_lienzo) != PANEL_OK) break;
+        if (panel_pintar_rapido(g_lienzo, TODO) != PANEL_OK) break;
         rapidos++;
     }
+    panel_reposar(0);
     // Se ha pintado sin pasar por pintar(): lo que dice la firma ya no es verdad.
     g_col_firma = 0;
 }
@@ -1791,8 +1761,12 @@ static RTC_DATA_ATTR uint32_t g_sel_firma;
 static bool g_portada_sembrada, g_portada_bien;
 static void portada_al_cristal(void) {
     g_portada_bien = false;
-    panel_err_t e = g_portada_sembrada ? panel_pintar_rapido(g_lienzo) : panel_pintar(g_lienzo);
-    if (g_portada_sembrada && e != PANEL_OK) e = panel_pintar(g_lienzo);
+    panel_err_t e = PANEL_SIN_BUS;
+    if (g_portada_sembrada) {
+        e = panel_pintar_rapido(g_lienzo, TODO);
+        panel_reposar(0);
+    }
+    if (e != PANEL_OK) e = panel_pintar(g_lienzo);
     if (e != PANEL_OK) {
         ESP_LOGE(ETQ, "no pude pintar la portada: %s", panel_err_str(e));
         return;
@@ -2065,6 +2039,7 @@ static bool cabecear(n0_decision_t d, int64_t *min_pintado) {
         al_minuto = pomodoro_espera_ms(al_minuto);
         const int64_t suena = n0_alarma_faltan_s(&g_alarma, s);
         if (suena >= 0 && suena * 1000 + 500 < al_minuto) al_minuto = suena * 1000 + 500;
+        panel_reposar(0);
         sueno_cabezada_t c =
             sueno_cabezada((uint32_t)(al_minuto < queda_ms ? al_minuto : queda_ms));
         if (c == SUENO_CABEZADA_NO) {
@@ -2842,8 +2817,8 @@ void app_main(void) {
 
         if (repintar) {
             n0_apps_fijar_fpp(&S.lanz, n0_filas_por_pagina(&n0_maqueta_densa, N0_PANEL_ALTO));
-    n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
-            pintar(PINTA_RAPIDA);
+            n0_apps_fijar_caja(&S.lanz, &n0_maqueta_densa, N0_PANEL_ANCHO, N0_PANEL_ALTO);
+            pintar_sin_esperar(PINTA_RAPIDA);
         }
         // Por dónde vas en el libro, con la página ya en el cristal: escribir en
         // la tarjeta antes de pintar se notaría en cada pase.
@@ -2992,10 +2967,11 @@ void app_main(void) {
         // La hora, anclada por nuestra cuenta mientras el cristal la lleva
         // bien. Por dentro se limita a una vez cada cinco segundos.
         reloj_anclar();
+        panel_reposar(PANEL_REPOSO_MS);
 
         n0_decision_t d = n0_arbitro_evaluar(&S.arb);
         if (d == N0_SEGUIR) {
-            vTaskDelay(pdMS_TO_TICKS(10));
+            botones_esperar(10);
             continue;
         }
 

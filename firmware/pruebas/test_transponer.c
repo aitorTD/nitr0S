@@ -1,14 +1,6 @@
-// La transposición del lienzo al cristal, comprobada en el ordenador.
-//
-// La versión rápida existe para quitarle unos 100 ms a cada refresco, y una
-// optimización que no se comprueba es una apuesta. Aquí se comprueba contra la
-// versión obvia, que es la definición: píxel a píxel, sin trucos.
-//
-// Se prueban las CUATRO orientaciones, no solo la del aparato. Las otras tres
-// no se usan hoy, pero el día que haya que girar la imagen el cambio es una
-// macro, y si solo estuviera probada una ese cambio sería a ciegas.
+// La transposición del lienzo al cristal, comprobada en el ordenador contra su definición: la
+// versión que va píxel a píxel.
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "../esp32/nitr0s/main/panel_transponer.h"
@@ -25,18 +17,6 @@ static int hechas, fallos;
         }                                                  \
     } while (0)
 
-typedef struct {
-    uint8_t *filas;
-    int n;
-} recogida_t;
-
-static bool recoger(void *ctx, const uint8_t *fila) {
-    recogida_t *r = ctx;
-    memcpy(r->filas + (size_t)r->n * PANEL_FILA_BYTES, fila, PANEL_FILA_BYTES);
-    r->n++;
-    return true;
-}
-
 // Un generador de números repetible: la prueba tiene que fallar siempre igual.
 static uint32_t semilla = 0x1234567u;
 static uint32_t siguiente(void) {
@@ -44,79 +24,77 @@ static uint32_t siguiente(void) {
     return semilla >> 8;
 }
 
-static void llenar(uint8_t *bits, int modo) {
-    memset(bits, 0, PANEL_BYTES);
-    switch (modo) {
-        case 0:  // todo blanco
-            break;
-        case 1:  // todo tinta
-            memset(bits, 0xFF, PANEL_BYTES);
-            break;
-        case 2:  // una esquina: distingue girado de en espejo
-            for (int y = 0; y < 40; y++)
-                for (int x = 0; x < 24; x++)
-                    bits[y * PANEL_BYTES_POR_FILA + (x >> 3)] |= (uint8_t)(0x80u >> (x & 7));
-            break;
-        case 3:  // un solo píxel, el peor caso para equivocarse de bit
-            bits[13 * PANEL_BYTES_POR_FILA + 5] = 0x04;
-            break;
-        default:  // ruido
-            for (int i = 0; i < PANEL_BYTES; i++) bits[i] = (uint8_t)siguiente();
-            break;
-    }
+static uint8_t bits[PANEL_BYTES], bueno[PANEL_PLANO_BYTES], plano[PANEL_PLANO_BYTES], antes[PANEL_PLANO_BYTES];
+
+// Lo que no es igual entre dos planos, mirado byte a byte.
+static bool caja_lenta(const uint8_t *a, const uint8_t *b, panel_caja_t *c) {
+    int p0 = PANEL_PUERTAS_VIS, p1 = 0, f0 = PANEL_FUENTES, f1 = 0;
+    for (int p = 0; p < PANEL_PUERTAS_VIS; p++)
+        for (int i = 0; i < PANEL_FILA_BYTES; i++) {
+            if (a[p * PANEL_FILA_BYTES + i] == b[p * PANEL_FILA_BYTES + i]) continue;
+            if (p / 8 * 8 < p0) p0 = p / 8 * 8;
+            if (p / 8 * 8 + 8 > p1) p1 = p / 8 * 8 + 8;
+            if (i * 8 < f0) f0 = i * 8;
+            if (i * 8 + 8 > f1) f1 = i * 8 + 8;
+        }
+    *c = (panel_caja_t){(int16_t)p0, (int16_t)p1, (int16_t)f0, (int16_t)f1};
+    return p1 > p0;
+}
+
+static void pasar(const char *que, int c0, int c1) {
+    panel_caja_t c, espera;
+    memcpy(antes, plano, sizeof(antes));
+    const bool cambia = panel_transponer(bits, plano, c0, c1, &c);
+    const bool debia = caja_lenta(antes, plano, &espera);
+    COMPRUEBA(cambia == debia, "%s: dice que %s", que, cambia ? "cambia" : "no cambia");
+    if (cambia && debia)
+        COMPRUEBA(!memcmp(&c, &espera, sizeof(c)), "%s: la caja es %d..%d x %d..%d y era %d..%d x %d..%d", que, c.p0, c.p1,
+                  c.f0, c.f1, espera.p0, espera.p1, espera.f0, espera.f1);
+}
+static void entero(const char *que) {
+    pasar(que, 0, PANEL_BYTES_POR_FILA);
+    panel_transponer_lento(bits, bueno);
+    COMPRUEBA(!memcmp(plano, bueno, sizeof(plano)), "%s: no es lo mismo que píxel a píxel", que);
 }
 
 int main(void) {
     printf("prueba de la transposición del panel\n");
-    static uint8_t bits[PANEL_BYTES];
-    uint8_t *a = malloc((size_t)PANEL_PUERTAS_DIR * PANEL_FILA_BYTES);
-    uint8_t *b = malloc((size_t)PANEL_PUERTAS_DIR * PANEL_FILA_BYTES);
-    if (!a || !b) return 1;
+    memset(plano, 0x5A, sizeof(plano));
+    entero("en blanco");
+    int mal = 0;
+    for (size_t i = 0; i < sizeof(plano); i++) mal += plano[i] != 0xFF;
+    COMPRUEBA(mal == 0, "el papel tiene que ser 0xFF");
+    entero("en blanco otra vez");
 
-    for (int modo = 0; modo < 8; modo++) {
-        llenar(bits, modo);
-        for (int ef = 0; ef < 2; ef++) {
-            for (int ep = 0; ep < 2; ep++) {
-                for (int inv = 0; inv < 2; inv++) {
-                    recogida_t ra = {a, 0}, rb = {b, 0};
-                    panel_transponer_lento_con(bits, inv, ef, ep, recoger, &ra);
-                    panel_transponer_con(bits, inv, ef, ep, recoger, &rb);
-                    COMPRUEBA(ra.n == PANEL_PUERTAS_DIR && rb.n == PANEL_PUERTAS_DIR,
-                              "modo %d: %d filas lentas y %d rápidas, se esperaban %d",
-                              modo, ra.n, rb.n, PANEL_PUERTAS_DIR);
-                    int fila_mala = -1;
-                    for (int g = 0; g < PANEL_PUERTAS_DIR && fila_mala < 0; g++)
-                        if (memcmp(a + (size_t)g * PANEL_FILA_BYTES,
-                                   b + (size_t)g * PANEL_FILA_BYTES, PANEL_FILA_BYTES))
-                            fila_mala = g;
-                    COMPRUEBA(fila_mala < 0,
-                              "modo %d espejos %d%d invertir %d: la puerta %d no coincide",
-                              modo, ef, ep, inv, fila_mala);
-                }
-            }
-        }
+    memset(bits, 0xFF, sizeof(bits));
+    entero("todo tinta");
+    memset(bits, 0, sizeof(bits));
+    // Una esquina: distingue girado de en espejo.
+    for (int y = 0; y < 40; y++) memset(bits + y * PANEL_BYTES_POR_FILA, 0xFF, 3);
+    entero("una esquina");
+    COMPRUEBA(plano[(PANEL_PUERTAS_VIS - 1) * PANEL_FILA_BYTES] == 0 && plano[0] == 0xFF,
+              "arriba a la izquierda es la última puerta y la primera fuente");
+    bits[13 * PANEL_BYTES_POR_FILA + 5] ^= 0x04;
+    entero("un solo píxel");
+
+    for (int k = 0; k < 40; k++) {
+        for (size_t i = 0; i < sizeof(bits); i++) bits[i] = (uint8_t)siguiente();
+        entero("ruido");
+        // Un rectángulo cualquiera, que es una pulsación.
+        const int x = (int)(siguiente() % 50), y = (int)(siguiente() % 700);
+        for (int j = 0; j < 90; j++) memset(bits + (y + j) * PANEL_BYTES_POR_FILA + x, k & 1 ? 0xFF : 0, 9);
+        entero("un trozo");
+        // Solo unas columnas: lo de fuera no se toca aunque el lienzo sea otro.
+        for (size_t i = 0; i < sizeof(bits); i++) bits[i] = (uint8_t)siguiente();
+        const int c0 = (int)(siguiente() % 30), c1 = c0 + 1 + (int)(siguiente() % 30);
+        pasar("unas columnas", c0, c1);
+        panel_transponer_lento(bits, bueno);
+        const size_t p0 = (size_t)(PANEL_PUERTAS_VIS - c1 * 8) * PANEL_FILA_BYTES;
+        const size_t p1 = (size_t)(PANEL_PUERTAS_VIS - c0 * 8) * PANEL_FILA_BYTES;
+        COMPRUEBA(!memcmp(plano + p0, bueno + p0, p1 - p0), "las columnas pedidas no han pasado");
+        COMPRUEBA(!memcmp(plano, antes, p0) && !memcmp(plano + p1, antes + p1, sizeof(plano) - p1),
+                  "se han tocado columnas que no tocaban");
     }
-
-    // Y que el contenido es el que se espera, no solo que las dos versiones se
-    // equivocan igual: con el lienzo entero a tinta el panel tiene que recibir
-    // 0x00 en lo visible y 0xFF en las puertas que no existen.
-    llenar(bits, 1);
-    recogida_t r = {a, 0};
-    panel_transponer_con(bits, false, 0, 1, recoger, &r);
-    int visibles_negras = 1, padding_blanco = 1;
-    for (int g = 0; g < PANEL_PUERTAS_DIR; g++) {
-        int dentro = g >= PANEL_PUERTA_PRIMERA && g < PANEL_PUERTA_PRIMERA + PANEL_PUERTAS_VIS;
-        for (int i = 0; i < PANEL_FILA_BYTES; i++) {
-            uint8_t v = a[(size_t)g * PANEL_FILA_BYTES + i];
-            if (dentro && v != 0x00) visibles_negras = 0;
-            if (!dentro && v != 0xFF) padding_blanco = 0;
-        }
-    }
-    COMPRUEBA(visibles_negras, "con el lienzo a tinta las puertas visibles no salen a 0x00");
-    COMPRUEBA(padding_blanco, "las puertas que no se ven no salen en blanco");
-
-    free(a);
-    free(b);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
 }
