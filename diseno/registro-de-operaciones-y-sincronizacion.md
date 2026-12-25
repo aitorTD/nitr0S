@@ -331,6 +331,10 @@ Lo que se cambió, por lo que ahorra:
   2 KB, que es lo de siempre y lo que recibe quien no diga nada, y 64 KB.
 * **La radio sin siestas** entre baliza y baliza, y **sin preguntar por la red si la dirección que
   acaba de dar el router está libre**, que eran uno o dos segundos.
+* **En casa, la dirección de la última vez** (25-12-2026). El router tardaba unos dos segundos en
+  volver a darla, casi siempre la misma. Ahora se apunta, con el punto de acceso, y se usa sin
+  preguntar hasta la mitad de lo que dura el préstamo, doce horas como mucho. Si con ella la Pi no
+  contesta, se pide como siempre. Conectar en casa pasa de 2,2 s a 0,1.
 * **La pantalla, a la vez.** El barrido y la red son dos esperas que no se estorban: calibrar y
   pintar el cartel van en el otro núcleo mientras la radio trabaja (`fondo_lanzar`, en `nitr0s.c`).
 

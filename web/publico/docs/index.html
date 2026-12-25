@@ -380,19 +380,19 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 
 <section id="peso" aria-labelledby="t-peso">
 <h2 id="t-peso">Tamaño</h2>
-<p>El firmware completo ocupa <strong>2 318 544 bytes</strong>, unos 2,2 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 11 %. Algo más de la mitad corresponde al código y los datos de nitr0S; el resto, al sistema de Espressif.</p>
-<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>1 100 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:42.4%"></i></dd><dd>466 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:15.6%"></i></dd><dd>172 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:14.5%"></i></dd><dd>160 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:14.1%"></i></dd><dd>155 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:12.5%"></i></dd><dd>137 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:6.9%"></i></dd><dd>76 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:4.1%"></i></dd><dd>45 KB</dd></div></dl>
+<p>El firmware completo ocupa <strong>1 432 720 bytes</strong>, unos 1,4 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 45 %. Dos quintas partes corresponden al código y los datos de nitr0S; el resto, al sistema de Espressif. Las tipografías, el diccionario, los dibujos y las capturas van comprimidos.</p>
+<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>851 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:19.3%"></i></dd><dd>164 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:15.4%"></i></dd><dd>131 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:10.9%"></i></dd><dd>93 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:8.6%"></i></dd><dd>73 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:5.9%"></i></dd><dd>50 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:3.1%"></i></dd><dd>26 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:1.4%"></i></dd><dd>12 KB</dd></div></dl>
 <p class="nota">Versión 0.9.34. El desglose es aproximado y se ha calculado a partir de los objetos compilados. La barra rayada corresponde a código ajeno a nitr0S.</p>
 <table>
 <thead><tr><th>Otros datos</th><th class="n">Tamaño</th></tr></thead><tbody>
-<tr><th>RAM interna reservada al arrancar</th><td class="n">207 de 342 KB</td></tr>
+<tr><th>RAM interna reservada al arrancar</th><td class="n">200 de 342 KB</td></tr>
 <tr><th>Una pantalla en memoria</th><td class="n">48 KB</td></tr>
-<tr><th>Aplicación de nitr0S compilada</th><td class="n">5 KB de media</td></tr>
+<tr><th>Aplicación de nitr0S compilada</th><td class="n">3,3 KB de media</td></tr>
 <tr><th>Servidor, en ARM de 64 bits</th><td class="n">15,5 MB</td></tr>
 <tr><th>Servidor, en ARM de 32 bits</th><td class="n">15,9 MB</td></tr>
 <tr><th>RAM del servidor tras iniciarse</th><td class="n">20 MB aprox., medidos en un Mac</td></tr>
 <tr><th>Límite de RAM del servicio en la Raspberry Pi</th><td class="n">256 MB</td></tr>
-<tr><th>Demo web</th><td class="n">1,14 MB; 460 KB comprimida</td></tr>
+<tr><th>Demo web</th><td class="n">552 KB; 388 KB comprimida</td></tr>
 <tr><th>Repositorio clonado</th><td class="n">67 MB aprox.</td></tr>
 </tbody></table>
 </section>

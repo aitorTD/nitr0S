@@ -103,7 +103,7 @@ que lo arregla. Ahora lo exige `post`, que es donde la URL hace falta.
 | `firmware/apps/estado.c` | la pantalla: lista, interruptor y teclado |
 | `firmware/esp32/nitr0s/main/red.c` | `red_explorar`, `red_conectar_a` |
 | `firmware/esp32/nitr0s/main/ajustes.c` | `wifi_on` en NVS |
-| `firmware/esp32/nitr0s/main/nitr0s.c` | los servicios y el trabajo lento del bucle |
+| `firmware/esp32/nitr0s/main/redes.c` | los servicios y el trabajo lento, que atiende el bucle de `nitr0s.c` |
 | `firmware/sim/almacen_falso.c` | el wifi de mentira, para poder probarlo sin radio |
 
 ## Lo que falta

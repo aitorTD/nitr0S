@@ -134,7 +134,7 @@ por donde se empieza si la placa es otra.
 | `botones.c` | Siete teclas digitales: antirrebote, largas y combinaciones |
 | `sueno.c`, `reloj.c`, `bm8563.c` | Dormir, y la hora: la lleva el chip de reloj de la placa |
 | `energia.c` | Batería (CW2017) y si está cargando |
-| `red.c`, `contenido.c` | Wifi a ratos, peticiones firmadas y lo que se baja por su hash |
+| `red.c`, `redes.c`, `contenido.c` | Wifi a ratos, elegir red, peticiones firmadas y lo que se baja por su hash |
 | `ajustes.c` | Identidad, redes y ajustes, en la NVS. Nunca en la tarjeta |
 | `guardado.c` | El registro de operaciones en flash. No depende de la tarjeta |
 | `tarjeta.c`, `repasos_sd.c` | La microSD y las respuestas de los tests |
@@ -163,4 +163,4 @@ cd firmware && make                      # botones, reloj, EPUB, portadas y el g
 cd firmware/esp32/nitr0s && idf.py set-target esp32s3 && idf.py build
 ```
 
-La imagen ocupa unos 2,3 MB de los 2,5 que tiene cada copia.
+La imagen ocupa unos 1,4 MB de los 2,5 que tiene cada copia.

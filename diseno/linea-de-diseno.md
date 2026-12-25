@@ -154,7 +154,7 @@ Al cambiarlo, la pantalla se limpia entera: en tinta electrónica, pasar de blan
 negro con un refresco rápido deja la imagen anterior asomando.
 
 Para añadir uno: su tabla en `maquetas.c`, su sitio en `n0_temas[]` y, si trae letra,
-una línea en `herramientas/gentemas.py` (Alhambra tiene el suyo: `genalhambra.py`). `./nitr0sim <carpeta> -guion N` saca todas las
+una línea en `herramientas/gentemas.py` (Alhambra tiene el suyo: `genalhambra.py`) y después `herramientas/prensa.py`. `./nitr0sim <carpeta> -guion N` saca todas las
 pantallas en el tema N.
 
 ### El tema en el panel web

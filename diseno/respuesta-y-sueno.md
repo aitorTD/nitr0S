@@ -35,5 +35,6 @@ se desincroniza cuando se apaga»*. No era una cosa. Eran estas:
 * La primera vez copió la hora que tenía el aparato, 234 s atrasada. La corrige
   la primera sincronización con internet.
 * Un refresco cuesta además **45 ms de encender el panel y 78 de apagarlo**, que
-  no estaban en ninguna cuenta. Dejarlo encendido entre pulsaciones seguidas es
-  el siguiente ahorro barato.
+  no estaban en ninguna cuenta. Desde el 25-12-2026 se queda encendido entre
+  pulsaciones seguidas, y una tarda 483 ms en vez de 720
+  ([cómo](fantasmas-y-refresco.md#sin-esperar-a-lo-que-no-hace-falta-25-12-2026)).

@@ -263,6 +263,8 @@ opcional.** Este cristal **no** promociona solo el plano nuevo a viejo cuando
 acaba el barrido: el driver de fábrica lo reescribe a mano al final, en los dos
 caminos. O sea que **las dos subidas de plano por SPI son el suelo fijo del
 coste**: lo que ahorra el refresco rápido es la **forma de onda**, no el SPI.
+*(Corregido el 25-12-2026: tiene que ir, pero puede ir justo antes del siguiente
+rápido, y con `PTIN` puesto basta con mandar la ventana en los dos planos.)*
 
 Si falta, el síntoma no aparece hasta el **segundo** refresco, y no se parece a
 su causa: después de un completo el plano viejo se queda en blanco entero, así

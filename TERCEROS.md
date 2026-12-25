@@ -46,7 +46,10 @@ llamándose igual.
 
 ## Tipografías de mapa de bits del aparato
 
-`firmware/nucleo/fuente_pequena.c`, `fuente_cuerpo.c`, `fuente_titulo.c`,
+Las de abajo están en `firmware/crudo/`. `herramientas/prensa.py` las junta, comprimidas, en
+`firmware/nucleo/fuentes_datos.c`, que es obra derivada de todas ellas y se rige por lo mismo.
+
+`firmware/crudo/fuente_pequena.c`, `fuente_cuerpo.c`, `fuente_titulo.c`,
 `fuente_reloj.c` y `fuente_pila.c`.
 
 Son tablas de glifos de 1 bit generadas por `herramientas/genfuente` a partir
@@ -55,31 +58,31 @@ los pesos Regular, Medium y Bold—, así que son obra derivada y les vale la
 OFL 1.1 de la fuente original, con su cláusula de nombre reservado. La
 herramienta no lo es: es código del autor y es MIT.
 
-`firmware/nucleo/fuente_fuerte.c` sale igual, pero de **Space Grotesk Bold**
+`firmware/crudo/fuente_fuerte.c` sale igual, pero de **Space Grotesk Bold**
 (<https://github.com/floriankarsten/space-grotesk>), también OFL 1.1.
 
-`firmware/nucleo/fuente_mes.c` y `fuente_mes_titulo.c`, los números y el mes del
+`firmware/crudo/fuente_mes.c` y `fuente_mes_titulo.c`, los números y el mes del
 Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 
-`firmware/nucleo/fuente_contador.c`, los minutos del Pomodoro, sale de **Big Shoulders**
+`firmware/crudo/fuente_contador.c`, los minutos del Pomodoro, sale de **Big Shoulders**
 (<https://github.com/xotypeco/big_shoulders>), OFL 1.1.
 
-`firmware/nucleo/fuente_lectura.c`, la letra de los libros, la genera
+`firmware/crudo/fuente_lectura.c`, la letra de los libros, la genera
 `herramientas/genlectura.py` a partir de **Literata**
 (<https://github.com/googlefonts/literata>), OFL 1.1.
 
-`firmware/nucleo/fuente_temas.c`, las letras de los temas, la genera
+`firmware/crudo/fuente_temas.c`, las letras de los temas, la genera
 `herramientas/gentemas.py` a partir de **Literata**, **Inter**, **Jersey 10** y
 **Jersey 15** (<https://github.com/scfried/soft-type-jersey>), **Liberation Sans**
 (<https://github.com/liberationfonts/liberation-fonts>), **Aoboshi One**
 (<https://github.com/matsuba723/Aoboshi>) y **Space Mono**
 (<https://github.com/googlefonts/spacemono>), y de la JetBrains Mono de arriba, todas OFL 1.1.
 
-`firmware/nucleo/fuente_propuesta.c`, el logotipo y las letras del rediseño de los temas, sale
+`firmware/crudo/fuente_propuesta.c`, el logotipo y las letras del rediseño de los temas, sale
 de **Geist Pixel**, **Literata**, **Inter** y **Jersey 15**; y `fuente_mar.c`, las de Abisal,
 de **Geist** (<https://github.com/vercel/geist-font>). También OFL 1.1.
 
-`firmware/nucleo/fuente_aviso.c`, la letra grande de los avisos, la genera
+`firmware/crudo/fuente_aviso.c`, la letra grande de los avisos, la genera
 `herramientas/genaviso.py` a partir de **Space Grotesk**, **Inter**, **Literata**, **Jersey 15**,
 **Liberation Sans** y **Aoboshi One**, todas OFL 1.1, y del dibujo propio de Alhambra.
 
@@ -98,11 +101,12 @@ se publicó, con su licencia al final del fichero. Abre las portadas de los libr
 
 ## Las palabras que sugiere el teclado
 
-`firmware/nucleo/palabras_datos.c` lo escribe `herramientas/palabras.py` a partir de
+`firmware/crudo/palabras.txt` lo escribe `herramientas/palabras.py`, y `firmware/nucleo/palabras_datos.c`
+es lo mismo comprimido. Salen de
 **wordfreq**, de Robyn Speer (<https://github.com/rspeer/wordfreq>): qué palabras hay en
 español y cuánto se usa cada una. Los datos de wordfreq son
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es), así que **ese
-fichero también lo es, y no lo cubre el MIT del proyecto**. Los cambios: se quedan las
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es), así que **esos dos
+ficheros también lo son, y no los cubre el MIT del proyecto**. Los cambios: se quedan las
 32 944 más corrientes, se quitan las que no son español y se añaden a mano unos cuantos
 nombres propios.
 

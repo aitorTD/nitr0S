@@ -6,6 +6,7 @@ El aparato deja restos de lo que había antes. Es la pregunta del autor el
 > **Cómo está hoy.** Se limpia al ir a dormir y en las cabezadas, no con un reloj. Los tiempos que
 > valen son los de [Medido en el cristal](#medido-en-el-cristal-la-cuenta-de-arriba-estaba-mal-20-12-2026-por-la-noche):
 > las cuentas de las secciones de antes salieron optimistas y se quedan como el camino que se siguió.
+> El driver de ahora está en [Sin esperar](#sin-esperar-a-lo-que-no-hace-falta-25-12-2026).
 
 Respuesta corta: **sí, pero no limpiando más a menudo.** Limpiando solo el
 trozo que cambió.
@@ -123,7 +124,7 @@ escribe con la consola abierta.
 
 ## El refresco parcial, ya escrito (16-12-2026)
 
-`panel_pintar_parcial(bits, x, y, w, h, &ms_onda)` refresca solo un rectángulo
+`panel_pintar_parcial(bits, x, y, w, h, &ms_onda)` (hoy, `panel_pintar_rapido`) refresca solo un rectángulo
 del lienzo. Es el mismo refresco rápido de siempre con la ventana PTL puesta a
 mano en vez de a la pantalla entera.
 
@@ -304,3 +305,33 @@ Por eso `que_cambio()` ahora dice también **cuántas** columnas cambiaron, no
 solo entre cuáles. Con eso se distingue «una franja ancha de verdad» de «dos
 cosas pequeñas lejos», que piden arreglos opuestos y hasta ahora eran el mismo
 número.
+
+## Sin esperar a lo que no hace falta (25-12-2026)
+
+**La forma de onda no se ha tocado**, que es de lo que depende el fantasma. Lo que se quitó fue lo
+que había alrededor: de los 720 ms de una pulsación, 490 eran del cristal y el resto no hacía falta.
+
+| | Antes | Ahora |
+|---|---|---|
+| De la tecla a que el cristal empieza a cambiar | ~230 ms | **37 ms** |
+| La pulsación entera | 720 ms | **483 ms** |
+| Seguidas, cada una | 720 ms | **468 ms** |
+
+* **Los planos van a trozos.** Con `PTIN` puesto se manda solo la ventana, en los dos planos. Es el
+  «siguiente paso» que quedaba pendiente arriba.
+* **El plano viejo se manda antes del siguiente rápido, no al acabar este** (F-38b sigue valiendo:
+  tiene que ir, pero nadie dice cuándo). Así no hace falta esperar al barrido para nada.
+* **El barrido corre solo.** `panel_pintar_rapido` vuelve cuando el cristal empieza a cambiar, y la
+  tecla siguiente se atiende y se dibuja mientras tanto. El que pinta después espera a que acabe:
+  nunca se corta uno a medias (F-39).
+* **El panel se queda encendido 1,5 s** entre pulsaciones, y no paga los 45 ms de encender y los 78
+  de apagar en cada una. Antes de dormir se apaga siempre.
+* **Dibujar y trasponer van de ocho en ocho puntos.** El inicio de nitr0S pasa de 19 a 13 ms, y el
+  de Abisal, el más lento, de 45 a 27.
+
+Qué franja ha cambiado lo dice `nucleo/ventana.c`, con sus pruebas: si se quedara corta, fuera de
+ella quedaría lo viejo sin que nadie lo repasara. Cuántos rápidos van entre limpieza y limpieza no
+ha cambiado.
+
+Se mide con `herramientas/aparato.sh medir`, que graba un nitr0S que se pulsa solo y dice cuánto
+tarda. El fantasma no lo ve el cable: eso, con los ojos.

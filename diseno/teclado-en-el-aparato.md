@@ -309,7 +309,8 @@ espacio, y se sigue.
 * Se pueden quitar en Ajustes › Teclado.
 
 El diccionario son 32 944 palabras en orden alfabético y en bloques de 64; de cada una se guarda
-solo lo que no comparte con la de antes. Son 154 KB, la mitad que enteras.
+solo lo que no comparte con la de antes. Desde el 25-12-2026 va además comprimido en tiras de 4 KB:
+son 73 KB, y buscar abre solo la tira que toca, entre 7 y 20 ms en el aparato.
 
 **Hubo otro, el rápido, del 23 al 25-12-2026**: una pulsación por letra en cuatro teclas de seis u
 ocho letras cada una, y el diccionario decidía la palabra. Gastaba la mitad de pulsaciones que

@@ -98,9 +98,10 @@ segundo ciclo no duplica nada y que una firma mala recibe un 401 con la hora del
 ## Las letras
 
 Son tablas de mapa de bits generadas: a 1 bit no hay suavizado, así que cada tamaño se rasteriza
-aparte. **Ninguna se edita a mano.**
+aparte. **Ninguna se edita a mano.** Las originales están en `crudo/`, legibles, y no se compilan:
+lo que lleva el firmware es lo mismo comprimido, en `nucleo/fuentes_datos.c`.
 
-| Ficheros | Letra | Se generan con |
+| En `crudo/` | Letra | Se generan con |
 | --- | --- | --- |
 | `fuente_pequena`, `cuerpo`, `titulo`, `reloj`, `pila` | JetBrains Mono | `herramientas/genfuente` |
 | `fuente_fuerte` | Space Grotesk | `herramientas/genfuente` |
@@ -108,14 +109,19 @@ aparte. **Ninguna se edita a mano.**
 | `fuente_contador` | Big Shoulders | `herramientas/genfuente` |
 | `fuente_lectura` | Literata, en cuatro tamaños | `herramientas/genlectura.py` |
 | `fuente_temas` | Las de los otros temas | `herramientas/gentemas.py` |
-| `fuente_aviso` | La grande de los recordatorios, una por familia y prensada | `herramientas/genaviso.py` |
+| `fuente_aviso` | La grande de los recordatorios, una por familia | `herramientas/genaviso.py` |
 | `fuente_propuesta`, `fuente_mar` | El logotipo y las del rediseño de los temas | Se quedan como están: su generador no está en el repositorio |
 
 ```sh
 cd herramientas
 go run ./genfuente -ttf <tu-fuente.ttf> -px 22 -nombre n0_fuente_cuerpo \
-  -salida ../firmware/nucleo/fuente_cuerpo.c
+  -salida ../firmware/crudo/fuente_cuerpo.c
+python3 prensa.py
 ```
+
+`prensa.py` comprime también los dibujos de Abisal y Alhambra y las palabras del teclado, y va
+detrás de cualquiera de los generadores. En el aparato lo abre `nucleo/prensado.c` la primera vez
+que hace falta: cada letra se queda abierta en la PSRAM.
 
 Las licencias, en [`TERCEROS.md`](../TERCEROS.md).
 
