@@ -258,7 +258,7 @@ func TestTodosLosCielosTienenDibujo(t *testing.T) {
 			t.Errorf("%q es %+v", x, e)
 		}
 	}
-	// Los 44 que da, de https://www.aemet.es/es/eltiempo/prediccion/municipios/ayuda, de mejor a peor.
+	// Los 34 que da, de https://www.aemet.es/es/eltiempo/prediccion/municipios/ayuda, de mejor a peor.
 	todos := []struct {
 		cielo   byte
 		icono   string
