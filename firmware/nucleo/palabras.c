@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "prensado.h"
+
 // La letra sin tilde y en minúscula; la eñe es 'n' + 1000. O -1. `n`, lo que ocupa.
 static int letra(const char *s, int *n) {
     const unsigned char a = (unsigned char)s[0];
@@ -51,28 +53,71 @@ static void copiar(char out[N0_PAL_MAX], const char *p, size_t n) {
 
 // --- El diccionario -----------------------------------------------------------
 
-bool n0_pal_leer(const char **p, char palabra[N0_PAL_MAX], int *uso) {
-    const char *q = *p;
-    if (!*q) return false;
-    *uso = *q++ - '#';
-    int n = *q++ - '0';
-    while ((unsigned char)*q > '@' && n < N0_PAL_MAX - 1) palabra[n++] = *q++;
-    palabra[n] = 0;
-    *p = q;
+typedef struct {
+    const uint8_t *usos;
+    uint16_t bloque[N0_PAL_TIRA];  // dónde empieza cada uno
+} tira_t;
+
+static int palabras_de(int tira) {
+    const int n = n0_palabras_n - tira * N0_PAL_BLOQUE * N0_PAL_TIRA;
+    return n < N0_PAL_BLOQUE * N0_PAL_TIRA ? n : N0_PAL_BLOQUE * N0_PAL_TIRA;
+}
+
+static const tira_t *tira(int cual) {
+    static tira_t *abiertas[16];
+    if (cual >= 16) return NULL;
+    if (abiertas[cual]) return abiertas[cual];
+    const n0_pal_tira_t *t = &n0_palabras[cual];
+    tira_t *a = n0_prensado_pedir(sizeof(*a) + t->mide);
+    if (!a) return NULL;
+    uint8_t *d = (uint8_t *)(a + 1);
+    // Una que no se abre es que la imagen está rota, y no se arranca con una así: vacía, y a otra cosa.
+    if (!n0_inflar(t->datos, t->n, d, t->mide)) memset(d, 0, t->mide);
+    a->usos = d;
+    const int n = palabras_de(cual);
+    const uint8_t *p = d + n;
+    for (int i = 0; i < n; i++) {
+        if (i % N0_PAL_BLOQUE == 0) a->bloque[i / N0_PAL_BLOQUE] = (uint16_t)(p - d);
+        if (*p) p++;
+        while (*p > '@') p++;
+    }
+    return abiertas[cual] = a;
+}
+
+int n0_pal_bloques(void) { return (n0_palabras_n + N0_PAL_BLOQUE - 1) / N0_PAL_BLOQUE; }
+
+void n0_pal_abrir(n0_pal_lector_t *l, int bloque) {
+    const int cual = bloque / N0_PAL_TIRA, b = bloque % N0_PAL_TIRA, quedan = palabras_de(cual) - b * N0_PAL_BLOQUE;
+    const tira_t *t = tira(cual);
+    l->quedan = 0;
+    if (!t) return;
+    l->p = (const char *)t->usos + t->bloque[b];
+    l->usos = t->usos + b * N0_PAL_BLOQUE;
+    l->quedan = quedan < N0_PAL_BLOQUE ? quedan : N0_PAL_BLOQUE;
+}
+
+bool n0_pal_leer(n0_pal_lector_t *l) {
+    if (l->quedan <= 0 || !*l->p) return false;
+    l->quedan--;
+    l->uso = *l->usos++;
+    int n = *l->p++ - '0';
+    while ((unsigned char)*l->p > '@' && n < N0_PAL_MAX - 1) l->palabra[n++] = *l->p++;
+    l->palabra[n] = 0;
     return true;
 }
 
-// El último bloque que empieza antes que ella.
+// El último bloque que empieza antes que ella. La tira, sin abrir ninguna: solo la suya.
 static int bloque_de(const char *empezada) {
-    int a = 0, b = n0_palabras_n - 1;
+    const int bloques = n0_pal_bloques();
+    int t = (bloques - 1) / N0_PAL_TIRA;
+    bool vale;
+    while (t > 0 && comparar(n0_palabras[t].primera, empezada, &vale) != ANTES) t--;
+    int a = t * N0_PAL_TIRA, b = a + N0_PAL_TIRA - 1 < bloques - 1 ? a + N0_PAL_TIRA - 1 : bloques - 1;
     while (a < b) {
         const int m = (a + b + 1) / 2;
-        const char *p = n0_palabras[m];
-        char w[N0_PAL_MAX];
-        int uso;
-        bool vale;
-        n0_pal_leer(&p, w, &uso);
-        if (comparar(w, empezada, &vale) == ANTES) a = m;
+        n0_pal_lector_t l;
+        n0_pal_abrir(&l, m);
+        if (n0_pal_leer(&l) && comparar(l.palabra, empezada, &vale) == ANTES) a = m;
         else b = m - 1;
     }
     return a;
@@ -97,14 +142,15 @@ int n0_pal_buscar(const char *empezada, char out[N0_PAL_OPCIONES][N0_PAL_MAX]) {
     // Lo que puntúa cada una: lo que se usa y, de iguales, la más corta.
     int puntos[N0_PAL_OPCIONES], n = 0;
     bool sigue = true, vale;
-    for (int b = bloque_de(empezada); sigue && b < n0_palabras_n; b++) {
-        const char *p = n0_palabras[b];
-        char w[N0_PAL_MAX];
-        for (int uso; sigue && n0_pal_leer(&p, w, &uso);) {
+    n0_pal_lector_t lee;
+    for (int b = bloque_de(empezada); sigue && b < n0_pal_bloques(); b++) {
+        n0_pal_abrir(&lee, b);
+        while (sigue && n0_pal_leer(&lee)) {
+            const char *w = lee.palabra;
             const comparada_t r = comparar(w, empezada, &vale);
             if (r == DETRAS) sigue = false;
             if (r == ANTES || r == DETRAS || !vale || ya_escrita(w, empezada)) continue;
-            const int largo = (int)strlen(w), puntua = (r == IGUAL ? 1000 : 0) + uso * 100 - largo;
+            const int largo = (int)strlen(w), puntua = (r == IGUAL ? 1000 : 0) + lee.uso * 100 - largo;
             int k = n;
             while (k > 0 && puntos[k - 1] < puntua) k--;
             if (k == N0_PAL_OPCIONES) continue;
@@ -165,12 +211,12 @@ int n0_pal_propias_n(void) {
 
 // Si está, tildes, eñes y mayúsculas aparte.
 static bool conocida(const char *palabra) {
-    char w[N0_PAL_MAX];
+    n0_pal_lector_t l;
     bool vale;
-    for (int b = bloque_de(palabra); b < n0_palabras_n; b++) {
-        const char *p = n0_palabras[b];
-        for (int uso; n0_pal_leer(&p, w, &uso);) {
-            const comparada_t r = comparar(w, palabra, &vale);
+    for (int b = bloque_de(palabra); b < n0_pal_bloques(); b++) {
+        n0_pal_abrir(&l, b);
+        while (n0_pal_leer(&l)) {
+            const comparada_t r = comparar(l.palabra, palabra, &vale);
             if (r != ANTES) return r == IGUAL;
         }
     }

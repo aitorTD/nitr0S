@@ -1,7 +1,7 @@
 #include "mar.h"
 #include "cielo.h"
 #include "cuentas.h"
-#include "mar_dibujos.h"
+#include "estampas.h"
 
 static void aro(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t v) {
     for (int32_t y = -r; y <= r; y++)
@@ -34,7 +34,7 @@ void n0_mar_lluvia(n0_lienzo_t *l, n0_rect_t r, uint8_t v) {
 }
 
 static void estampa(n0_lienzo_t *l, const n0_estampa_t *e, int32_t x, int32_t y, uint8_t v) {
-    n0_sello(l, e->bits, e->w, e->h, x, y, v);
+    n0_sello(l, n0_estampa_bits(e), e->w, e->h, x, y, v);
 }
 
 void n0_mar_buceador(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v) { estampa(l, &n0_estampa_buceador, x, y, v); }
@@ -109,6 +109,8 @@ void n0_mar_pasa(n0_lienzo_t *l, int16_t y0, int16_t y1, uint8_t v) {
 
 void n0_mar_salta(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t giro, int32_t agua, uint8_t v) {
     const n0_estampa_t *e = &n0_estampa_ballena_noche;
+    const uint8_t *bits = n0_estampa_bits(e);
+    if (!bits) return;
     enum { AUMENTO = 1250 };  // por mil
     const int32_t paso = (e->w + 7) / 8, s = n0_seno_fino(giro), c = n0_seno_fino(giro + 900), r = 360;
     // Entre lo primero y lo último que hay pintado en cada columna, es ballena.
@@ -117,7 +119,7 @@ void n0_mar_salta(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t giro, int32_t 
         a[x] = e->h;
         b[x] = -1;
         for (int32_t y = 0; y < e->h; y++)
-            if (e->bits[y * paso + x / 8] >> (7 - x % 8) & 1) {
+            if (bits[y * paso + x / 8] >> (7 - x % 8) & 1) {
                 if (a[x] > y) a[x] = (int16_t)y;
                 b[x] = (int16_t)y;
             }
@@ -126,7 +128,7 @@ void n0_mar_salta(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t giro, int32_t 
         for (int32_t i = -r; i <= r; i++) {
             const int32_t x = (i * c + j * s) / AUMENTO + e->w / 2, y = (j * c - i * s) / AUMENTO + 190;
             if (x < 0 || x >= e->w || x >= 448 || y < a[x] || y > b[x]) continue;
-            n0_punto(l, cx + i, cy + j, e->bits[y * paso + x / 8] >> (7 - x % 8) & 1 ? v : !v);
+            n0_punto(l, cx + i, cy + j, bits[y * paso + x / 8] >> (7 - x % 8) & 1 ? v : !v);
         }
 }
 

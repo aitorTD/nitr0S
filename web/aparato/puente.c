@@ -5,7 +5,7 @@
 #include "../../firmware/nucleo/portada.h"
 #include "../../firmware/nucleo/version.h"
 #include "../../firmware/nucleo/mar.h"
-#include "../../firmware/nucleo/mar_dibujos.h"
+#include "../../firmware/nucleo/estampas.h"
 
 #define EXPORTA(n) __attribute__((export_name(n)))
 __attribute__((import_module("env"), import_name("avisar"))) void js_avisar(int ms);
@@ -315,7 +315,7 @@ static void luz(uint8_t *b, int32_t x, int32_t y) {
     if (x >= 0 && x < ANCHO && y >= 0 && y < ALTO) b[y * 60 + (x >> 3)] &= (uint8_t)~(0x80 >> (x & 7));
 }
 static bool hay(const n0_estampa_t *e, int32_t x, int32_t y) {
-    return e->bits[y * ((e->w + 7) / 8) + (x >> 3)] >> (7 - (x & 7)) & 1;
+    return n0_estampa_bits(e)[y * ((e->w + 7) / 8) + (x >> 3)] >> (7 - (x & 7)) & 1;
 }
 EXPORTA("noche") uint8_t *noche(int t) {
     enum { AGUA = 268 };

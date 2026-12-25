@@ -10,7 +10,7 @@
 // Uso:
 //
 //	go run ./genfuente -ttf <fichero.ttf> -px 16 -nombre fuente16 \
-//	  -salida ../firmware/nucleo/fuente_fuente16.c
+//	  -salida ../firmware/crudo/fuente_fuente16.c
 package main
 
 import (

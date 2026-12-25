@@ -3,9 +3,9 @@
 
     genalhambra.py [dibujos] [pinturas] [letras] [panel]
 
-dibujos   firmware/nucleo/patio_dibujos.h, las estampas de un bit
+dibujos   firmware/crudo/estampas_patio.h, las estampas de un bit
 pinturas  los cuadros del panel, en color, y lo pequeño que va en temas.css
-letras    firmware/nucleo/fuente_alhambra.c
+letras    firmware/crudo/fuente_alhambra.c
 panel     servidor/internal/consola/letra/Calamo.woff2
 
 Las piezas del patio están en alhambra.py. Aquí se juntan. Necesita Pillow, y para las letras,
@@ -90,7 +90,7 @@ def dibujos():
             b += q
         o += [f"static const uint8_t {n}_bits[] = {{"] + ["    " + "".join(f"0x{v:02X}," for v in b[i:i + 24]) for i in range(0, len(b), 24)]
         o += ["};", f"static const n0_patio_estampa_t E_{n} = {{{w}, {h}, {n}_bits}};"]
-    open(f"{RAIZ}/firmware/nucleo/patio_dibujos.h", "w").write("\n".join(o) + "\n")
+    open(f"{RAIZ}/firmware/crudo/estampas_patio.h", "w").write("\n".join(o) + "\n")
     return D
 
 # --- La letra ----------------------------------------------------------------------------
@@ -119,7 +119,7 @@ def letras():
         o += [f"    {{0x{q:04X}, {w}, {h}, {x}, {y}, {a}, {off}}}," for q, w, h, x, y, a, off in gl]
         o += ["};", f'const n0_fuente_t {c} = {{"alhambra_{n}", {asc + desc + 1}, {asc}, {len(gl)}, {c}_glifos, {c}_bits}};', ""]
         print(c, "alto", asc + desc + 1, "ascenso", asc, "bytes", len(bits))
-    open(f"{RAIZ}/firmware/nucleo/fuente_alhambra.c", "w").write("\n".join(o))
+    open(f"{RAIZ}/firmware/crudo/fuente_alhambra.c", "w").write("\n".join(o))
 
 # --- El panel ------------------------------------------------------------------------------
 # Las mismas piezas, en color: de día con el sol de Granada, y de noche a la luz de los faroles.

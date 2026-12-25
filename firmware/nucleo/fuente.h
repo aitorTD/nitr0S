@@ -7,7 +7,7 @@
 //
 // La FAMILIA y los TAMAÑOS concretos son decisiones del autor (§12.2). Aquí
 // solo está la interfaz: cambiar de tipografía es regenerar los datos con
-// herramientas/genfuente, sin tocar una línea del renderizador.
+// herramientas/genfuente y prensa.py, sin tocar una línea del renderizador.
 #ifndef NITR0S_FUENTE_H
 #define NITR0S_FUENTE_H
 
@@ -23,17 +23,26 @@ typedef struct {
     uint16_t off;     // desplazamiento dentro del vector de bits
 } n0_glifo_t;
 
-// Si el nombre empieza por «*», los mapas van prensados, que es como se guardan las letras grandes:
-// de cada fila, un byte que dice cuáles de los suyos cambian respecto a la de arriba (el bit alto,
-// el primero) y detrás, solo esos, con lo que cambia. Como mucho 64 puntos de ancho.
+// Una letra abierta: los mapas, una fila cada (w+7)/8 bytes.
 typedef struct {
-    const char *nombre;
+    int16_t n;
+    const n0_glifo_t *glifos;  // por punto de código
+    const uint8_t *bits;
+} n0_letras_t;
+
+// Como va en la flash: comprimida (nucleo/fuentes_datos.c lo escribe herramientas/prensa.py). Se
+// abre la primera vez que se usa y se queda abierta.
+typedef struct {
     int16_t alto_linea;
     int16_t ascenso;
     int16_t n_glifos;
-    const n0_glifo_t *glifos;
-    const uint8_t *bits;
+    uint16_t mide, n;  // abierta y sin abrir
+    const uint8_t *datos;
+    n0_letras_t *abierta;
 } n0_fuente_t;
+
+// Nunca es NULL: sin memoria, una letra que solo tiene un hueco.
+const n0_letras_t *n0_fuente_abrir(const n0_fuente_t *f);
 
 // Decodifica un carácter UTF-8. Devuelve cuántos bytes consumió, 0 al final.
 // El texto del proyecto es UTF-8 porque el español lo necesita.

@@ -53,7 +53,7 @@ void n0_sello(n0_lienzo_t *l, const uint8_t *bits, int32_t w, int32_t h, int32_t
     const int32_t paso = (w + 7) / 8, corre = x & 7, x0 = l->recorte.x, x1 = x0 + l->recorte.w;
     const int32_t y0 = l->recorte.y, y1 = y0 + l->recorte.h;
     const uint8_t cola = (uint8_t)(0xFFu << (paso * 8 - w));  // lo que pase de `w` no es del dibujo
-    if (x >= x1 || x + w <= x0) return;
+    if (!bits || x >= x1 || x + w <= x0) return;
     const bool cabe = x >= x0 && x + w <= x1;
     for (int32_t j = y < y0 ? y0 - y : 0; j < h && y + j < y1; j++) {
         const uint8_t *f = bits + j * paso;

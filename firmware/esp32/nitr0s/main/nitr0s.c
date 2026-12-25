@@ -52,6 +52,7 @@
 #include "../../../nucleo/almacen.h"
 #include "../../../nucleo/lanzador.h"
 #include "../../../nucleo/portada.h"
+#include "../../../nucleo/prensado.h"
 #include "energia.h"
 #include "librospi.h"
 #include "libroteca.h"
@@ -2118,6 +2119,8 @@ static int sv_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
 #endif
 
 void app_main(void) {
+    esp_log_level_set("*", ESP_LOG_INFO);
+    n0_prensado_memoria(pedir_psram);
     // 1. La contabilidad primero: un reinicio por cuelgue tiene que quedar
     //    contado aunque todo lo de abajo falle.
     n0_contabilidad_t *cont = sueno_contabilidad();

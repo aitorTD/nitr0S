@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""El diccionario de las sugerencias del teclado: escribe firmware/nucleo/palabras_datos.c.
+"""El diccionario de las sugerencias del teclado: escribe firmware/crudo/palabras.txt.
 
 Las palabras y lo que se usa cada una salen de wordfreq (pip install wordfreq). hunspell con
 hunspell-es solo criba: lo que no conoce se queda fuera, que en esa lista hay inglés, erratas
 y tildes que faltan. Lo que conoce con mayúscula es un nombre propio y se guarda con ella.
 
-    python3 herramientas/palabras.py
+    python3 herramientas/palabras.py && python3 herramientas/prensa.py
 """
 import os, re, subprocess, unicodedata
 from wordfreq import top_n_list, zipf_frequency
 
 MINIMO = 2.9
-BLOQUE = 64
 
 # Lo que hunspell no conoce y sí se escribe.
 NOMBRES = """Bogotá Díaz Londres Andalucía Chávez Medellín Berlín Juárez Tokio Sofía Jerusalén Felipe Lucas
@@ -71,46 +70,13 @@ def reunir():
     return p
 
 
-def comun(a, b):
-    """Los octetos con que empiezan las dos, sin partir ninguna letra. Hasta 15, que es una cifra."""
-    n = 0
-    for x, y in zip(a, b):
-        k = len(x.encode())
-        if x != y or n + k > 15:
-            break
-        n += k
-    return n
-
-
 def main():
-    p = reunir()
-    orden = sorted(p.items(), key=lambda t: (llano(t[0]), -t[1], t[0]))
-    nivel = lambda z: chr(ord("#") + max(0, min(29, round((z - MINIMO) * 6))))
-    aqui = os.path.dirname(os.path.abspath(__file__))
-    ruta = os.path.join(aqui, "..", "firmware", "nucleo", "palabras_datos.c")
-    bloques, octetos = (len(orden) + BLOQUE - 1) // BLOQUE, 0
+    # Sin mirar tildes ni mayúsculas, que es como se busca. Lo que se usa, en treinta escalones.
+    orden = sorted(reunir().items(), key=lambda t: (llano(t[0]), -t[1], t[0]))
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../firmware/crudo/palabras.txt")
     with open(ruta, "w", encoding="utf-8") as f:
-        f.write("// GENERADO por herramientas/palabras.py. No se edita a mano.\n"
-                "//\n"
-                "// Las palabras salen de wordfreq (CC BY-SA 4.0): ver TERCEROS.md. Van por orden alfabético,\n"
-                "// sin mirar tildes ni mayúsculas. Delante de cada una, lo que se usa, de '#' a '@', y\n"
-                "// cuántos octetos son los mismos que en la de antes, desde '0'.\n"
-                '#include "palabras.h"\n\n'
-                "const int n0_palabras_n = %d;\nconst char *const n0_palabras[] = {\n" % bloques)
-        for i in range(0, len(orden), BLOQUE):
-            tira, lineas, antes = "", [], ""
-            for w, z in orden[i:i + BLOQUE]:
-                k = comun(antes, w)
-                tira += nivel(z) + chr(ord("0") + k) + w.encode()[k:].decode()
-                antes = w
-                if len(tira) > 100:
-                    lineas.append(tira)
-                    tira = ""
-            lineas += [tira] if tira else []
-            octetos += sum(len(t.encode()) for t in lineas) + 1
-            f.write("    " + "\n    ".join('"%s"' % t for t in lineas) + ",\n")
-        f.write("};\n")
-    print(len(orden), "palabras,", octetos // 1024, "KB")
+        f.writelines(f"{w} {max(0, min(29, round((z - MINIMO) * 6)))}\n" for w, z in orden)
+    print(len(orden), "palabras")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ hueco en otro.
     herramientas/gentemas.py <carpeta con las .ttf que nombra LETRAS>
 
 Son las de github.com/google/fonts, menos Liberation Sans, que es la de
-github.com/liberationfonts porque hace falta con sus instrucciones de encaje. Todas OFL. Escribe firmware/nucleo/fuente_temas.c.
+github.com/liberationfonts porque hace falta con sus instrucciones de encaje. Todas OFL. Escribe firmware/crudo/fuente_temas.c.
 """
 import os, sys, tempfile
 from fontTools.ttLib import TTFont
@@ -126,5 +126,5 @@ def main():
               f"    .glifos = {n}_glifos,", f"    .bits = {n}_bits,", "};", ""]
         print(nombre, px, "alto", asc + desc + 1, "ascenso", asc, "bytes", len(bits))
     aqui = os.path.dirname(os.path.abspath(__file__))
-    open(os.path.join(aqui, "../firmware/nucleo/fuente_temas.c"), "w").write("\n".join(o))
+    open(os.path.join(aqui, "../firmware/crudo/fuente_temas.c"), "w").write("\n".join(o))
 main()

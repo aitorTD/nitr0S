@@ -1,15 +1,16 @@
 #include "patio.h"
 #include "cuentas.h"
-#include "patio_dibujos.h"
+#include "estampas.h"
 
-// Los puntos de una estampa son de dos por dos. De la fila `a` a la `b`.
-static void estampa(n0_lienzo_t *l, const n0_patio_estampa_t *e, int32_t x0, int32_t y0, int32_t a, int32_t b, uint8_t v) {
+// Los puntos de una estampa son de dos por dos.
+static void estampa(n0_lienzo_t *l, const n0_estampa_t *e, int32_t x0, int32_t y0, uint8_t v) {
+    const uint8_t *bits = n0_estampa_bits(e);
     const int32_t paso = (e->w + 7) / 8;
-    for (int32_t y = a; y < b; y++)
+    for (int32_t y = 0; bits && y < e->h; y++)
         for (int32_t x = 0; x < e->w; x += 8)
-            for (uint8_t q = e->bits[y * paso + x / 8], k = 0; q; q = (uint8_t)(q << 1), k++)
+            for (uint8_t q = bits[y * paso + x / 8], k = 0; q; q = (uint8_t)(q << 1), k++)
                 if (q & 0x80)
-                    n0_rect_lleno(l, (n0_rect_t){(int16_t)(x0 + 2 * (x + k)), (int16_t)(y0 + 2 * (y - a)), 2, 2}, v);
+                    n0_rect_lleno(l, (n0_rect_t){(int16_t)(x0 + 2 * (x + k)), (int16_t)(y0 + 2 * y), 2, 2}, v);
 }
 
 // Lo que se mete el renglón `y`: un cuarto de círculo con el centro en la esquina.
@@ -176,7 +177,7 @@ void n0_patio_toques(n0_lienzo_t *l, int16_t y0, int16_t y1) {
     }
     for (int16_t x = 20; x < l->ancho; x = (int16_t)(x + 40)) n0_patio_rombo(l, x, y0 + 3, 2, 2, N0_PAPEL);
     // Si queda sitio, faroles: cada uno de su cadena, y el de en medio el más largo.
-    const int32_t libre = y1 - y0 - 6 - 2 * E_farol.h - 22;
+    const int32_t libre = y1 - y0 - 6 - 2 * n0_estampa_farol.h - 22;
     if (libre < 30) return;
     static const uint8_t LARGO[5] = {38, 66, 100, 54, 26};
     for (int32_t k = 0; k < 5; k++) {
@@ -188,7 +189,7 @@ void n0_patio_toques(n0_lienzo_t *l, int16_t y0, int16_t y1) {
 
 void n0_patio_noche(n0_lienzo_t *l) {
     n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, N0_TINTA);
-    estampa(l, &E_noche, (l->ancho - 2 * E_noche.w) / 2, 0, 0, E_noche.h, N0_PAPEL);
+    estampa(l, &n0_estampa_noche, (l->ancho - 2 * n0_estampa_noche.w) / 2, 0, N0_PAPEL);
 }
 
 void n0_patio_pie(n0_lienzo_t *l, int16_t suelo, uint32_t semilla, uint8_t v) {
@@ -202,15 +203,16 @@ void n0_patio_pie(n0_lienzo_t *l, int16_t suelo, uint32_t semilla, uint8_t v) {
         n0_patio_estrella(&m, l->ancho / 2, suelo, 26, 0, v);
         return;
     }
-    estampa(l, &E_fuente, (l->ancho - 2 * E_fuente.w) / 2, suelo - 6 - 2 * E_fuente.h, 0, E_fuente.h, v);
+    estampa(l, &n0_estampa_fuente, (l->ancho - 2 * n0_estampa_fuente.w) / 2, suelo - 6 - 2 * n0_estampa_fuente.h, v);
     n0_patio_cenefa(l, 0, (int16_t)(suelo - 12), l->ancho, v);
 }
 
-void n0_patio_farol(n0_lienzo_t *l, int16_t cx, int16_t y, uint8_t v) { estampa(l, &E_farol, cx - E_farol.w, y, 0, E_farol.h, v); }
+void n0_patio_farol(n0_lienzo_t *l, int16_t cx, int16_t y, uint8_t v) { estampa(l, &n0_estampa_farol, cx - n0_estampa_farol.w, y, v); }
 // El mismo, al doble: para verlo solo.
 void n0_patio_farol_cerca(n0_lienzo_t *l, int16_t cx, int16_t y, uint8_t v) {
-    for (int32_t j = 0; j < E_farol.h; j++)
-        for (int32_t i = 0; i < E_farol.w; i++)
-            if (E_farol.bits[j * ((E_farol.w + 7) / 8) + i / 8] >> (7 - i % 8) & 1)
-                n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - 2 * E_farol.w + 4 * i), (int16_t)(y + 4 * j), 4, 4}, v);
+    const uint8_t *bits = n0_estampa_bits(&n0_estampa_farol);
+    for (int32_t j = 0; bits && j < n0_estampa_farol.h; j++)
+        for (int32_t i = 0; i < n0_estampa_farol.w; i++)
+            if (bits[j * ((n0_estampa_farol.w + 7) / 8) + i / 8] >> (7 - i % 8) & 1)
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - 2 * n0_estampa_farol.w + 4 * i), (int16_t)(y + 4 * j), 4, 4}, v);
 }

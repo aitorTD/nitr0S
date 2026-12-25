@@ -3,12 +3,14 @@
 
     make -C firmware sim && python3 herramientas/capturas.py
 
-Recorre el guion del simulador, coge una pantalla de cada app, la deja a la mitad y la aprieta
-como cuenta firmware/apps/capturas.h. Hay que volver a hacerlas cuando esa pantalla cambie.
+Recorre el guion del simulador, coge una pantalla de cada app, la deja a la mitad y la comprime
+(prensa.py). Hay que volver a hacerlas cuando esa pantalla cambie.
 """
 import pathlib
 import subprocess
 import tempfile
+
+import prensa
 
 FIRMWARE = pathlib.Path(__file__).resolve().parent.parent / "firmware"
 # De cada app, el fotograma del guion que la explica mejor.
@@ -55,43 +57,20 @@ def mitad(ruta):
     return bytes(out)
 
 
-def apretar(d):
-    out, i = bytearray(), 0
-    while i < len(d):
-        n = 1
-        while i + n < len(d) and n < 128 and d[i + n] == d[i]:
-            n += 1
-        if n > 1:
-            out += bytes([0x80 | n - 1, d[i]])
-            i += n
-            continue
-        j = i + 1
-        while j < len(d) and j - i < 128 and not (j + 1 < len(d) and d[j] == d[j + 1]):
-            j += 1
-        out += bytes([j - i - 1]) + d[i:j]
-        i = j
-    return bytes(out)
-
-
 def main():
-    c = ["// Hecho por herramientas/capturas.py: no se toca a mano. Ver capturas.h.",
-         '#include "capturas.h"', "", "#include <stddef.h>", "#include <string.h>", ""]
-    total = 0
     with tempfile.TemporaryDirectory() as t:
         subprocess.run([FIRMWARE / "nitr0sim", t, "-guion"], cwd=FIRMWARE, check=True, stdout=subprocess.DEVNULL)
-        for app, foto in PANTALLAS.items():
-            d = apretar(mitad(pathlib.Path(t) / f"{foto}.pbm"))
-            total += len(d)
-            c.append(f"static const uint8_t {app}[] = {{")
-            c += ["    " + ",".join(map(str, d[i:i + 32])) + "," for i in range(0, len(d), 32)]
-            c.append("};")
+        que = {app: (240, 400, mitad(pathlib.Path(t) / f"{foto}.pbm")) for app, foto in PANTALLAS.items()}
+    c = ["// Hecho por herramientas/capturas.py: no se toca a mano. Ver capturas.h.",
+         '#include "capturas.h"', "", "#include <stddef.h>", "#include <string.h>", "", '#include "../nucleo/prensado.h"', ""]
+    c += prensa.estampas(que, publicas=False)
     c += ["", "const uint8_t *n0_captura(const char *app_id) {",
-          "    static const struct { const char *id; const uint8_t *d; } C[] = {"]
-    c += [f'        {{"{a}", {a}}},' for a in PANTALLAS]
+          "    static const struct { const char *id; const n0_estampa_t *e; } C[] = {"]
+    c += [f'        {{"{a}", &E_{a}}},' for a in PANTALLAS]
     c += ["    };", "    for (size_t i = 0; app_id && i < sizeof(C) / sizeof(C[0]); i++)",
-          "        if (!strcmp(C[i].id, app_id)) return C[i].d;", "    return NULL;", "}", ""]
+          "        if (!strcmp(C[i].id, app_id)) return n0_estampa_bits(C[i].e);", "    return NULL;", "}", ""]
     (FIRMWARE / "apps" / "capturas.c").write_text("\n".join(c), encoding="utf-8")
-    print(f"{len(PANTALLAS)} capturas, {total} bytes")
+    print(f"{len(PANTALLAS)} capturas")
 
 
 if __name__ == "__main__":

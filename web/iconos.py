@@ -5,7 +5,7 @@
 
 Escribe publico/favicon.ico (16, 32 y 48 px), publico/img/icono.svg y publico/img/icono-apple.png.
 Hace falta Pillow. De 48 px para arriba es la S del logo celda a celda, sacada de
-firmware/nucleo/fuente_propuesta.c. En una pestaña no cabe, y va la misma letra con menos celdas.
+firmware/nucleo/logo.c. En una pestaña no cabe, y va la misma letra con menos celdas.
 """
 import re
 from pathlib import Path
@@ -33,9 +33,9 @@ CHICA = """
 
 
 def grande():
-    """La S de fuente_propuesta.c, sin el aire de los lados."""
-    fuente = (WEB.parent / "firmware/nucleo/fuente_propuesta.c").read_text()
-    tabla = fuente[fuente.index("n0_logo_celdas"):]
+    """La S de logo.c, sin el aire de los lados."""
+    fuente = (WEB.parent / "firmware/nucleo/logo.c").read_text()
+    tabla = fuente[fuente.index("CELDAS"):]
     filas = [int(h, 16) for h in re.findall(r"0x([0-9A-Fa-f]{4})", tabla)[5 * 19:6 * 19]]
     assert len(filas) == 19
     return ["".join("#" if f & (0x8000 >> c) else "." for c in range(2, 15)) for f in filas]

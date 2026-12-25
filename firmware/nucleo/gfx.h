@@ -31,7 +31,7 @@ void n0_limpiar(n0_lienzo_t *l);
 void n0_punto(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t v);
 uint8_t n0_leer(const n0_lienzo_t *l, int32_t x, int32_t y);
 // Un mapa de bits de w x h con la esquina en (x, y): donde tenga un uno, `v`; lo demás, como estaba.
-// Una fila cada (w+7)/8 bytes, como el lienzo.
+// Una fila cada (w+7)/8 bytes, como el lienzo. Con NULL no pinta nada.
 void n0_sello(n0_lienzo_t *l, const uint8_t *bits, int32_t w, int32_t h, int32_t x, int32_t y, uint8_t v);
 void n0_rect_lleno(n0_lienzo_t *l, n0_rect_t r, uint8_t v);
 void n0_rect_borde(n0_lienzo_t *l, n0_rect_t r, uint8_t v);

@@ -24,6 +24,7 @@
 #include "../apps/completar.h"
 #include "../nucleo/render.h"
 #include "../nucleo/portada.h"
+#include "../nucleo/prensado.h"
 #include "../nucleo/cielo.h"
 #include "../nucleo/iconos.h"
 #include "../nucleo/teclado.h"
@@ -2643,11 +2644,11 @@ static void test_letra_de_leer_alineada(void) {
         {"acemnorsuvxz", true}, {"ABDEHIKLMNORSTUVXZ", true},
         {"abcdehiklmnorstuvxzABDEHIKLMNORSTUVXZ", false}};
     for (int t = 0; t < N0_LETRAS; t++) {
-        const n0_fuente_t *f = n0_letra(t);
+        const n0_letras_t *f = n0_fuente_abrir(n0_letra(t));
         for (size_t g = 0; g < 3; g++) {
             int quiere = 999;
             for (const char *p = G[g].letras; *p; p++)
-                for (int i = 0; i < f->n_glifos; i++) {
+                for (int i = 0; i < f->n; i++) {
                     if (f->glifos[i].cp != (unsigned char)*p) continue;
                     int y = f->glifos[i].yo + (G[g].arriba ? 0 : f->glifos[i].h);
                     if (quiere == 999) quiere = y;
@@ -5618,15 +5619,11 @@ static const n0_nodo_t *hay_nodo(n0_nodo_tipo_t t) {
     return NULL;
 }
 
-// Cuántas veces se repite una captura no puede pasarse de su tamaño ni quedarse corta.
-static int32_t desplegada(const uint8_t *d) {
-    int32_t k = 0;
-    while (k < N0_CAPTURA_ANCHO / 8 * N0_CAPTURA_ALTO) {
-        const int n = (*d & 0x7F) + 1;
-        d += *d & 0x80 ? 2 : n + 1;
-        k += n;
-    }
-    return k;
+// Lo negro que hay en una captura, en tantos por ciento.
+static int32_t negro(const uint8_t *d) {
+    int32_t n = 0;
+    for (int32_t i = 0; i < N0_CAPTURA_ANCHO * N0_CAPTURA_ALTO; i++) n += d[i / 8] >> (7 - i % 8) & 1;
+    return n * 100 / (N0_CAPTURA_ANCHO * N0_CAPTURA_ALTO);
 }
 
 static void test_la_app_store(void) {
@@ -5653,8 +5650,8 @@ static void test_la_app_store(void) {
         con_ficha++;
         COMPRUEBA(f->categoria < N0_CAT__N && f->subtitulo[0] && f->texto[0] && f->novedades[0] && f->version[0] && f->datos[0],
                   "la ficha de «%s» está a medias", a->id);
-        COMPRUEBA(n0_captura(a->id) && desplegada(n0_captura(a->id)) == N0_CAPTURA_ANCHO / 8 * N0_CAPTURA_ALTO,
-                  "la captura de «%s» falta o no mide lo suyo", a->id);
+        const uint8_t *c = n0_captura(a->id);
+        COMPRUEBA(c && negro(c) > 0 && negro(c) < 99, "la captura de «%s» falta o no es una pantalla", a->id);
     }
 
     COMPRUEBA(n0_abrir(&l, "tienda", true) == N0_OK, "no se abre");
@@ -6420,16 +6417,39 @@ static int tr_escribir(n0_entrada_t *e, const char *frase) {
     return n;
 }
 
+// Lo comprimido: tal cual, con los códigos de fábrica y con los suyos. Los dibujos y las letras, que
+// son del tercer tipo, los comprueba `prensa.py --mirar` contra lo que hay en crudo/.
+static void test_prensado(void) {
+    static const char QUE[] = "la palabra, la letra, la palabra";
+    enum { N = sizeof(QUE) - 1 };
+    static const uint8_t TAL_CUAL[] = {1, 32, 0, 223, 255, 108, 97, 32, 112, 97, 108, 97, 98, 114, 97, 44, 32, 108, 97, 32,
+                                       108, 101, 116, 114, 97, 44, 32, 108, 97, 32, 112, 97, 108, 97, 98, 114, 97};
+    static const uint8_t DE_FABRICA[] = {203, 73, 84, 40, 72, 204, 73, 76, 42, 74, 212, 81, 200, 73, 84, 200, 73, 45, 129, 178, 160, 162, 0};
+    uint8_t a[N + 1];
+    COMPRUEBA(n0_inflar(TAL_CUAL, sizeof(TAL_CUAL), a, N) && !memcmp(a, QUE, N), "lo que va tal cual no sale");
+    COMPRUEBA(n0_inflar(DE_FABRICA, sizeof(DE_FABRICA), a, N) && !memcmp(a, QUE, N), "lo comprimido no sale");
+    COMPRUEBA(!n0_inflar(DE_FABRICA, sizeof(DE_FABRICA), a, N - 1) && !n0_inflar(DE_FABRICA, sizeof(DE_FABRICA), a, N + 1),
+              "abre algo que no mide lo que dice");
+    for (size_t n = 0; n < sizeof(DE_FABRICA) - 1; n++) COMPRUEBA(!n0_inflar(DE_FABRICA, n, a, N), "con %zu octetos de %zu, lo da por bueno", n, sizeof(DE_FABRICA));
+    for (size_t n = 0; n < sizeof(TAL_CUAL); n++) COMPRUEBA(!n0_inflar(TAL_CUAL, n, a, N), "con %zu octetos de %zu, lo da por bueno", n, sizeof(TAL_CUAL));
+    // Una letra rota no tira nada: se queda en huecos.
+    n0_letras_t abierta = {0, NULL, NULL};
+    const n0_fuente_t rota = {20, 15, 3, 60, sizeof(DE_FABRICA), DE_FABRICA, &abierta};
+    COMPRUEBA(n0_texto_ancho(&rota, "hola") == 4 * 8 && !abierta.glifos, "una letra que no se abre mide %d", n0_texto_ancho(&rota, "hola"));
+}
+
 static void test_diccionario(void) {
-    char w[N0_PAL_MAX], op[N0_PAL_OPCIONES][N0_PAL_MAX];
+    char op[N0_PAL_OPCIONES][N0_PAL_MAX];
+    n0_pal_lector_t l;
     int palabras = 0, mal = 0, sin = 0;
     n0_pal_propias_poner("");
-    for (int b = 0; b < n0_palabras_n; b++) {
-        const char *p = n0_palabras[b];
-        for (int uso; n0_pal_leer(&p, w, &uso);) {
+    for (int b = 0; b < n0_pal_bloques(); b++) {
+        n0_pal_abrir(&l, b);
+        while (n0_pal_leer(&l)) {
+            const char *w = l.palabra;
             const int k = (int)strlen(w);
             palabras++;
-            if (uso < 0 || uso > 29 || k == 0 || n0_pal_inicio(w, k) != 0) mal++;
+            if (l.uso < 0 || l.uso > 29 || k == 0 || n0_pal_inicio(w, k) != 0) mal++;
             // Buscarla con todas sus letras menos la última: sale, o hay otras más corrientes. Con
             // todas no acaba.
             if (palabras % 16 || k < 7) continue;
@@ -6445,7 +6465,7 @@ static void test_diccionario(void) {
             if (n0_pal_aprender(w)) sin++;  // ya la sabe
         }
     }
-    COMPRUEBA(palabras > 30000 && !mal && !sin, "de %d palabras, %d mal puestas y %d que no se encuentran", palabras, mal, sin);
+    COMPRUEBA(palabras > 30000 && palabras == n0_palabras_n && !mal && !sin, "de %d palabras, %d mal puestas y %d que no se encuentran", palabras, mal, sin);
     COMPRUEBA(n0_pal_inicio("Hola, mañana", 13) == 6 && n0_pal_inicio("Hola ", 5) == 5 && n0_pal_inicio("", 0) == 0 && n0_pal_inicio("4b", 2) == 1 &&
               n0_pal_inicio("€uro", 6) == 3, "no sabe dónde empieza la palabra");
     // La que se ha escrito entera y sin su tilde, la primera; y una ene vale por una eñe, pero al revés no.
@@ -7591,6 +7611,7 @@ int main(void) {
     test_teclado_borra_caracteres_y_no_bytes();
     test_teclado_respeta_el_tope();
     test_teclado_cierra_y_cancela();
+    test_prensado();
     test_diccionario();
     test_teclado_sugiere();
     test_teclado_aprende();

@@ -7,7 +7,7 @@ puntos. Salen de las mismas letras que sirve el panel, menos Liberation Sans, qu
     pip install fonttools brotli Pillow
     herramientas/genaviso.py <LiberationSans-Bold.ttf>
 
-Escribe firmware/nucleo/fuente_aviso.c.
+Escribe firmware/crudo/fuente_aviso.c.
 """
 import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -33,17 +33,13 @@ MARGEN = 40
 SIGNOS = [c for c in g.SIGNOS if c < 127 or chr(c) in "¡ª«°·º»¿ÁÉÍÑÓÚÜáéíñóúüÇç—…€"]
 
 
-def prensar(filas, w):
-    """De cada fila solo los bytes que cambian respecto a la de arriba, y delante, cuáles son."""
-    antes, sale = bytes((w + 7) // 8), bytearray()
+def en_bits(filas, w):
+    sale = bytearray()
     for fl in filas:
-        q = bytearray(len(antes))
+        q = bytearray((w + 7) // 8)
         for x, v in enumerate(fl):
             if v: q[x // 8] |= 0x80 >> (x % 8)
-        d = [a ^ b for a, b in zip(q, antes)]
-        sale.append(sum(0x80 >> i for i, x in enumerate(d) if x))
-        sale += bytes(x for x in d if x)
-        antes = bytes(q)
+        sale += q
     return sale
 
 
@@ -80,27 +76,25 @@ def escribir(o, nombre, glifos, que):
         filas, ox, oy = g.recortar(g.filas_de(im, umbral), -x0, -y0)
         w, h = (len(filas[0]) if filas else 0), len(filas)
         gl.append((cp, w, h, ox, oy, avance, len(bits)))
-        assert w <= 64
-        bits += prensar(filas, w)
+        bits += en_bits(filas, w)
     assert len(bits) < 65536 and all(max(w, h, a, abs(x), abs(y)) < 128 for _, w, h, x, y, a, _ in gl), nombre
     asc = max(-q[4] for q in gl if chr(q[0]) in "ÁÉÑÜAbdl0")
     desc = max(q[4] + q[2] for q in gl if chr(q[0]) in "gjpqy0")
     c = f"n0_fuente_aviso_{nombre}"
     o += [f"// {que}.", f"static const uint8_t {c}_bits[] = {{"] + g.hexa(bits) + ["};", f"static const n0_glifo_t {c}_glifos[] = {{"]
     o += [f"    {{0x{q:04X}, {w}, {h}, {x}, {y}, {a}, {off}}}," for q, w, h, x, y, a, off in gl]
-    o += ["};", f'const n0_fuente_t {c} = {{"*aviso_{nombre}", {asc + desc + 1}, {asc}, {len(gl)}, {c}_glifos, {c}_bits}};', ""]
+    o += ["};", f'const n0_fuente_t {c} = {{"aviso_{nombre}", {asc + desc + 1}, {asc}, {len(gl)}, {c}_glifos, {c}_bits}};', ""]
     print(c, "alto", asc + desc + 1, "ascenso", asc, "bytes", len(bits))
 
 
 def main():
     o = ["// GENERADO POR herramientas/genaviso.py. No editar a mano.", "//",
          "// Procedencia: Space Grotesk, Inter, Literata, Jersey 15, Liberation Sans y Aoboshi One, OFL 1.1;",
-         "// y el cálamo de Alhambra, dibujo propio.", "//",
-         "// Van prensadas: ver n0_fuente_t.", "", '#include "fuente.h"', ""]
+         "// y el cálamo de Alhambra, dibujo propio.", "", '#include "fuente.h"', ""]
     for nombre, ruta, ejes, px, umbral, que in LETRAS:
         escribir(o, nombre, de_fuente(ruta or sys.argv[1], ejes, px, umbral), que)
     escribir(o, "calamo", de_calamo(38), "Alhambra")
-    open(f"{RAIZ}/firmware/nucleo/fuente_aviso.c", "w").write("\n".join(o))
+    open(f"{RAIZ}/firmware/crudo/fuente_aviso.c", "w").write("\n".join(o))
 
 
 main()

@@ -215,24 +215,28 @@ static void ondas(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t c, int32_t r0,
 
 // --- nitr0S: la hora, cifra a cifra, cada una más grande que la pantalla ------------------------
 
-static const n0_glifo_t *glifo(const n0_fuente_t *f, char s) {
-    for (int i = 0; i < f->n_glifos; i++)
-        if (f->glifos[i].cp == (uint32_t)s) return &f->glifos[i];
-    return &f->glifos[0];
+static const n0_glifo_t *glifo(const n0_letras_t *f, uint32_t cp) {
+    for (int i = 0; i < f->n; i++)
+        if (f->glifos[i].cp == cp) return &f->glifos[i];
+    return NULL;
 }
+// ¿Hay tinta en el punto (x, y) de su mapa?
+static bool en_glifo(const n0_letras_t *f, const n0_glifo_t *g, int32_t x, int32_t y) {
+    return x >= 0 && y >= 0 && x < g->w && y < g->h && f->bits[g->off + (uint32_t)(y * ((g->w + 7) / 8) + x / 8)] >> (7 - x % 8) & 1;
+}
+
 static int32_t ancho_cifra(const n0_fuente_t *f, char s, int32_t alto) {
-    const n0_glifo_t *g = glifo(f, s);
-    return g->w * alto / g->h;
+    const n0_glifo_t *g = glifo(n0_fuente_abrir(f), (uint32_t)s);
+    return g ? g->w * alto / g->h : 0;
 }
-// Una cifra de `alto` puntos, a celdas de `c`, con la esquina en (x0, y0). La letra no va prensada.
+// Una cifra de `alto` puntos, a celdas de `c`, con la esquina en (x0, y0).
 static void cifra(n0_lienzo_t *l, const n0_fuente_t *f, char s, int32_t x0, int32_t y0, int32_t alto, int32_t c, uint8_t v) {
-    const n0_glifo_t *g = glifo(f, s);
-    const int32_t ancho = ancho_cifra(f, s, alto), paso = (g->w + 7) / 8;
+    const n0_letras_t *a = n0_fuente_abrir(f);
+    const n0_glifo_t *g = glifo(a, (uint32_t)s);
+    const int32_t ancho = ancho_cifra(f, s, alto);
     for (int32_t y = 0; y < alto; y += c)
-        for (int32_t x = 0; x < ancho; x += c) {
-            const int32_t i = (x + c / 2) * g->h / alto, j = (y + c / 2) * g->h / alto;
-            if (i < g->w && j < g->h && f->bits[g->off + (uint32_t)(j * paso + i / 8)] >> (7 - i % 8) & 1) caja(l, x0 + x, y0 + y, c, c, v);
-        }
+        for (int32_t x = 0; x < ancho; x += c)
+            if (en_glifo(a, g, (x + c / 2) * g->h / alto, (y + c / 2) * g->h / alto)) caja(l, x0 + x, y0 + y, c, c, v);
 }
 
 static void de_nitros(n0_lienzo_t *l, const aviso_t *a, int k) {
@@ -305,16 +309,14 @@ static void de_limpio(n0_lienzo_t *l, const aviso_t *a, int k) {
 
 // ¿Hay tinta de `s` en (x, y), con el texto empezando en cero y la línea base en cero?
 static bool en_texto(const n0_fuente_t *f, const char *s, int32_t x, int32_t y) {
+    const n0_letras_t *a = n0_fuente_abrir(f);
     uint32_t cp;
-    for (int n; x >= -8 && (n = n0_utf8(s, &cp)) > 0; s += n)
-        for (int i = 0; i < f->n_glifos; i++) {
-            const n0_glifo_t *g = &f->glifos[i];
-            if (g->cp != cp) continue;
-            const int32_t u = x - g->xoff, w = y - g->yo;
-            if (u >= 0 && w >= 0 && u < g->w && w < g->h && (f->bits[g->off + (uint32_t)(w * ((g->w + 7) / 8) + u / 8)] >> (7 - u % 8) & 1)) return true;
-            x -= g->avance;
-            break;
-        }
+    for (int n; x >= -8 && (n = n0_utf8(s, &cp)) > 0; s += n) {
+        const n0_glifo_t *g = glifo(a, cp);
+        if (!g) continue;
+        if (en_glifo(a, g, x - g->xoff, y - g->yo)) return true;
+        x -= g->avance;
+    }
     return false;
 }
 // La plana, punto a punto, para poder girarla.

@@ -29,105 +29,8 @@ if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/ca-de-casa.pem")
 endif()
 
 idf_component_register(
-    SRCS "nitr0s.c"
-         "botones.c"
-         "panel.c"
-         "panel_transponer.c"
-         "reloj.c"
-         "bm8563.c"
-         "energia.c"
-         "tarjeta.c"
-         "libroteca.c"
-         "librospi.c"
-         "tapa.c"
-         "epub.c"
-         "red.c"
-         "repasos_sd.c"
-         "contenido.c"
-         "sueno.c"
-         "guardado.c"
-         "relevo.c"
-         "actualiza.c"
-         "ajustes.c"
-         "consolapantalla.c"
-         "selector.c"
-         "${NUCLEO}/agenda.c"
-         "${NUCLEO}/elegir.c"
-         "${NUCLEO}/cuentas.c"
-         "${NUCLEO}/gfx.c"
-         "${NUCLEO}/vista.c"
-         "${NUCLEO}/fuente.c"
-         "${NUCLEO}/fuente_cuerpo.c"
-         "${NUCLEO}/fuente_titulo.c"
-         "${NUCLEO}/fuente_pequena.c"
-         "${NUCLEO}/fuente_reloj.c"
-         "${NUCLEO}/fuente_pila.c"
-         "${NUCLEO}/fuente_mes.c"
-         "${NUCLEO}/fuente_mes_titulo.c"
-         "${NUCLEO}/cielo.c"
-         "${NUCLEO}/fuente_temas.c"
-         "${NUCLEO}/fuente_propuesta.c"
-         "${NUCLEO}/logo.c"
-         "${NUCLEO}/fuente_mar.c"
-         "${NUCLEO}/mar.c"
-         "${NUCLEO}/surcos.c"
-         "${NUCLEO}/fuente_alhambra.c"
-         "${NUCLEO}/aviso.c"
-         "${NUCLEO}/final.c"
-         "${NUCLEO}/fuente_aviso.c"
-         "${NUCLEO}/patio.c"
-         "${NUCLEO}/fuente_fuerte.c"
-         "${NUCLEO}/fuente_lectura.c"
-         "${NUCLEO}/lectura.c"
-         "${NUCLEO}/iconos.c"
-         "${NUCLEO}/teclas.c"
-         "${NUCLEO}/portada.c"
-         "${NUCLEO}/teclado.c"
-         "${NUCLEO}/palabras.c"
-         "${NUCLEO}/palabras_datos.c"
-         "${NUCLEO}/render.c"
-         "${NUCLEO}/maquetas.c"
-         "${NUCLEO}/lanzador.c"
-         "${NUCLEO}/opfmt.c"
-         "${NUCLEO}/fusion.c"
-         "${NUCLEO}/almacen.c"
-         "${NUCLEO}/sha256.c"
-         "${NUCLEO}/sinc.c"
-         "${NUCLEO}/repasos.c"
-         "${NUCLEO}/planificador.c"
-         "${NUCLEO}/autonomia.c"
-         "${NUCLEO}/novedad.c"
-         "${NUCLEO}/arbitro.c"
-         "${NUCLEO}/banco.c"
-         "${NUCLEO}/edicion.c"
-         "${NUCLEO}/clima.c"
-         "${NUCLEO}/horario.c"
-         "${NUCLEO}/repetir.c"
-         "${NUCLEO}/calendario.c"
-         "${NUCLEO}/alarma.c"
-         "${NUCLEO}/trozos.c"
-         "${NUCLEO}/pomodoro.c"
-         "${NUCLEO}/diario.c"
-         "${NUCLEO}/fuente_contador.c"
-         "${APPS}/listas.c"
-         "${APPS}/tareas.c"
-         "${APPS}/tests.c"
-         "${APPS}/noticias.c"
-         "${APPS}/clima.c"
-         "${APPS}/pomodoro.c"
-         "${APPS}/estadisticas.c"
-         "${APPS}/cambios.c"
-         "${APPS}/estado.c"
-         "${APPS}/horario.c"
-         "${APPS}/calendario.c"
-         "${APPS}/libros.c"
-         "${APPS}/estudio.c"
-         "${APPS}/tarjetas.c"
-         "${APPS}/notas.c"
-         "${APPS}/tienda.c"
-         "${APPS}/capturas.c"
-         "${APPS}/registro.c"
-         "${APPS}/completar.c"
+    # Todos los .c de las tres carpetas, como en firmware/Makefile.
+    SRC_DIRS "." ${NUCLEO} ${APPS}
     LDFRAGMENTS relevo.lf
     INCLUDE_DIRS "."
     # La CA de casa, dentro del binario. Ver el bloque de arriba del fichero.
@@ -180,6 +83,16 @@ idf_component_register(
 # El núcleo se compila con las mismas advertencias que en el simulador: ahí va
 # con -Werror desde el primer día y no se le van a bajar aquí.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)
+
+# Lo que se paga en cada pulsación, deprisa; lo demás va a -Os (sdkconfig.defaults).
+set_source_files_properties(${NUCLEO}/gfx.c ${NUCLEO}/fuente.c ${NUCLEO}/cuentas.c ${NUCLEO}/prensado.c
+                            ${NUCLEO}/render.c ${NUCLEO}/cielo.c ${NUCLEO}/mar.c ${NUCLEO}/surcos.c ${NUCLEO}/patio.c
+                            ${NUCLEO}/aviso.c ${NUCLEO}/final.c ${NUCLEO}/fusion.c ${NUCLEO}/sha256.c
+                            panel_transponer.c tapa.c
+                            PROPERTIES COMPILE_OPTIONS -O2)
+
+# Lo que cuenta nitr0S por la consola es de nivel INFO, y ESP-IDF se queda en los avisos.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_INFO)
 
 # Los dos buffers del ciclo de sincronización, en la PSRAM. En la interna no
 # caben: estuvieron en 4 KB, y con eso lo atrasado venía en trozos de dos, a un

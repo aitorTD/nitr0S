@@ -15,7 +15,7 @@ final se comprueba, y si alguna letra se sale el programa se niega a escribir.
     pip install fonttools freetype-py
     herramientas/genlectura.py Literata.ttf   (la variable, de google/fonts, OFL)
 
-Escribe firmware/nucleo/fuente_lectura.c con los cuatro tamaños.
+Escribe firmware/crudo/fuente_lectura.c con los cuatro tamaños.
 """
 import sys, tempfile, os
 from fontTools.ttLib import TTFont
@@ -92,5 +92,5 @@ def main():
         print(px, "alto", asc + desc, "bytes", len(bits))
     os.unlink(tmp.name)
     aqui = os.path.dirname(os.path.abspath(__file__))
-    open(os.path.join(aqui, "../firmware/nucleo/fuente_lectura.c"), "w").write("\n".join(o))
+    open(os.path.join(aqui, "../firmware/crudo/fuente_lectura.c"), "w").write("\n".join(o))
 main()

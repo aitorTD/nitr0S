@@ -156,3 +156,14 @@ time_t timegm(struct tm *r) {
     return dias_civil(r->tm_year + 1900, r->tm_mon + 1, r->tm_mday) * 86400 + r->tm_hour * 3600 + r->tm_min * 60 + r->tm_sec;
 }
 time_t mktime(struct tm *r) { return timegm(r); }
+
+// Lo que se pide es lo que se abre de lo comprimido (nucleo/prensado.c), que no se suelta nunca:
+// una detrás de otra, y fuera.
+void *malloc(size_t n) {
+    static _Alignas(8) unsigned char sitio[1200 * 1024];
+    static size_t van;
+    n = (n + 7) & ~(size_t)7;
+    if (n > sizeof(sitio) - van) return 0;
+    van += n;
+    return sitio + van - n;
+}

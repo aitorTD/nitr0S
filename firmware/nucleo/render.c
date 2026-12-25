@@ -4292,23 +4292,6 @@ static void lista_apps(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
     }
 }
 
-// Una captura de apps/capturas.c, desplegada mientras se pinta: ver ahí el formato.
-static void captura(n0_lienzo_t *l, const uint8_t *d, int16_t x, int16_t y) {
-    int32_t k = 0;
-    const int32_t total = N0_CAPTURA_ANCHO / 8 * N0_CAPTURA_ALTO;
-    while (k < total) {
-        const uint8_t c = *d++;
-        const bool igual = c & 0x80;
-        for (int n = (c & 0x7F) + 1; n > 0 && k < total; n--, k++) {
-            const uint8_t b = igual ? *d : *d++;
-            for (int q = 0; b && q < 8; q++)
-                if (b & (0x80 >> q))
-                    n0_punto(l, (int16_t)(x + k % (N0_CAPTURA_ANCHO / 8) * 8 + q), (int16_t)(y + k / (N0_CAPTURA_ANCHO / 8)), N0_TINTA);
-        }
-        if (igual) d++;
-    }
-}
-
 static void ficha_app(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n, int16_t y0, int16_t alto) {
     const n0_fuente_t *fn = m->f_titulo ? m->f_titulo : f_fuerte(m), *fv = f_valor(m), *fg = f_fuerte(m);
     const int16_t x0 = m->margen_x, w = (int16_t)(l->ancho - 2 * m->margen_x);
@@ -4346,7 +4329,7 @@ static void ficha_app(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m
     int16_t cx = x0;
     if (n->sel >= 0) {
         const n0_rect_t r = {(int16_t)(x0 + 1), y, N0_CAPTURA_ANCHO, N0_CAPTURA_ALTO};
-        captura(l, v->imagenes[n->sel], r.x, r.y);
+        n0_sello(l, v->imagenes[n->sel], r.w, r.h, r.x, r.y, N0_TINTA);
         n0_rect_borde(l, (n0_rect_t){(int16_t)(r.x - 1), (int16_t)(r.y - 1), (int16_t)(r.w + 2), (int16_t)(r.h + 2)}, N0_TINTA);
         n0_rect_borde(l, (n0_rect_t){(int16_t)(r.x - 2), (int16_t)(r.y - 2), (int16_t)(r.w + 4), (int16_t)(r.h + 4)}, N0_TINTA);
         cx = (int16_t)(x0 + N0_CAPTURA_ANCHO + 18);
