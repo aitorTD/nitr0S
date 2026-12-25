@@ -17,21 +17,15 @@ type climaFalso struct{ tiempo.Lugar }
 func (c *climaFalso) Actual(context.Context) (tiempo.Dato, error) {
 	return tiempo.Dato{Grados: 7, Ciudad: c.Nombre}, nil
 }
-func (c *climaFalso) Poner(l tiempo.Lugar) (tiempo.Lugar, error) {
-	if l.Lat > 90 {
-		return l, tiempo.ErrLugar
+func (c *climaFalso) Poner(codigo string, sigue bool) (tiempo.Lugar, error) {
+	switch codigo {
+	case "99999":
+		return tiempo.Lugar{}, tiempo.ErrLugar
+	case "06015":
+		return tiempo.Lugar{}, errors.New("disco lleno")
 	}
-	c.Lugar = l
-	return l, nil
-}
-func (c *climaFalso) Buscar(_ context.Context, q string) ([]tiempo.Lugar, error) {
-	switch q {
-	case "Nada":
-		return nil, nil
-	case "Caído":
-		return nil, errors.New("no contesta")
-	}
-	return []tiempo.Lugar{{Nombre: q, Region: "España", Lat: 37.77, Lon: -3.79}, {Nombre: q, Region: "Perú", Lat: -5, Lon: -78}}, nil
+	c.Lugar = tiempo.Lugar{Codigo: codigo, Sigue: sigue}
+	return c.Lugar, nil
 }
 
 // climaCon hace falta porque Lugar es a la vez el campo y el método.
@@ -55,26 +49,41 @@ func TestElClimaDelAgente(t *testing.T) {
 	if out["lugar"].(map[string]any)["nombre"] != "Granada" || out["ahora"].(map[string]any)["grados"] != 7.0 {
 		t.Errorf("%v", out)
 	}
-	if ls := f.ok("GET", "/v1/agente/clima/lugares?q=Ja%C3%A9n", "")["lugares"].([]any); len(ls) != 2 {
+	if out["fuente"] != "AEMET" {
+		t.Errorf("%v", out)
+	}
+	ls := f.ok("GET", "/v1/agente/clima/lugares?q=torres", "")["lugares"].([]any)
+	if len(ls) < 2 || ls[0].(map[string]any)["nombre"] != "Torres" || ls[0].(map[string]any)["codigo"] != "23090" {
+		t.Errorf("%v", ls)
+	}
+	if ls := f.ok("GET", "/v1/agente/clima/lugares?q=xyzzy", "")["lugares"].([]any); len(ls) != 0 {
 		t.Errorf("%v", ls)
 	}
 	out = f.ok("PUT", "/v1/agente/clima/lugar", `{"nombre":"Jaén"}`)
-	if c.Lugar.Nombre != "Jaén" || c.Lugar.Lat != 37.77 || len(out["otros_con_ese_nombre"].([]any)) != 1 {
+	if c.Lugar.Codigo != "23050" || len(out["otros_con_ese_nombre"].([]any)) == 0 { // Valdepeñas de Jaén
 		t.Errorf("%+v %v", c.Lugar, out)
 	}
-	f.ok("PUT", "/v1/agente/clima/lugar", `{"nombre":"Casa","latitud":40,"longitud":-3}`)
-	if c.Lugar.Nombre != "Casa" || c.Lugar.Lat != 40 {
+	if out = f.ok("PUT", "/v1/agente/clima/lugar", `{"nombre":"Zaragoza"}`); out["otros_con_ese_nombre"] != nil {
+		t.Errorf("hay otra: %v", out)
+	}
+	f.ok("PUT", "/v1/agente/clima/lugar", `{"codigo":"08019"}`)
+	if c.Lugar.Codigo != "08019" || c.Lugar.Sigue {
+		t.Errorf("%+v", c.Lugar)
+	}
+	// Un punto es el municipio que le toca, aunque traiga nombre: hasta la 0.9.34 se lo ponía quien llamaba.
+	f.ok("PUT", "/v1/agente/clima/lugar", `{"nombre":"Casa","region":"","latitud":37.18,"longitud":-3.6}`)
+	if c.Lugar.Codigo != "18087" {
 		t.Errorf("%+v", c.Lugar)
 	}
 	for cuerpo, quiero := range map[string]int{
-		`{"nombre":"Nada"}`: 404, `{"nombre":"Caído"}`: 502, `{"nombre":"x","latitud":1}`: 400,
-		`{"nombre":"x","latitud":95,"longitud":1}`: 400, `{"ciudad":"x"}`: 400, ``: 400,
+		`{"nombre":"xyzzy"}`: 404, `{"codigo":"99999"}`: 400, `{"codigo":"06015"}`: 500, `{"nombre":"x","latitud":1}`: 400,
+		`{"latitud":95,"longitud":1}`: 400, `{"latitud":48.85,"longitud":2.35}`: 400, `{"ciudad":"x"}`: 400, `{}`: 404, ``: 400,
 	} {
 		if cod, _ := f.pide("PUT", "/v1/agente/clima/lugar", cuerpo, f.token); cod != quiero {
 			t.Errorf("%s da %d, quería %d", cuerpo, cod, quiero)
 		}
 	}
-	if c.Lugar.Nombre != "Casa" {
+	if c.Lugar.Codigo != "18087" {
 		t.Error("un fallo ha cambiado el lugar")
 	}
 	solo := conAmbito(t, store.AmbitoLeer)

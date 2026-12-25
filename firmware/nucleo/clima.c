@@ -20,8 +20,19 @@ bool n0_prevision_leer(const uint8_t *b, size_t n, n0_prevision_t *out) {
                                         b[6], b[7], u16(b + 8), u16(b + 10)};
     for (int i = 0; i < nt; i++, b += 3)
         out->tramos[i] = (n0_clima_tramo_t){b[0], (int8_t)b[1], b[2]};
-    out->n_dias = (int16_t)nd;
+    out->n_dias = out->n_litros = (int16_t)nd;
     out->n_tramos = (int16_t)nt;
+    return true;
+}
+
+bool n0_detalle_leer(const uint8_t *b, size_t n, n0_prevision_t *p) {
+    if (!b || n < 9 || b[0] != 1 || u16(b + 1) != p->primer || b[7] > p->n_dias || b[8] > p->n_dias ||
+        n != 9u + b[8] * 4u)
+        return false;
+    p->elaborada_s = (int64_t)u16(b + 3) << 16 | u16(b + 5);
+    p->n_litros = b[7];
+    p->n_mitades = b[8];
+    memcpy(p->mitades, b + 9, n - 9);
     return true;
 }
 
@@ -35,6 +46,7 @@ const char *n0_cielo_icono(uint8_t fino, bool noche) {
         case N0_FINO_CHUBASCOS: return noche ? "tiempo-lluvia" : "cielo-chubascos";
         case N0_FINO_NIEVE: return "cielo-nieve";
         case N0_FINO_TORMENTA: return "cielo-tormenta";
+        case N0_FINO_CALIMA: return "cielo-calima";
         default: return "tiempo-nube";
     }
 }
@@ -42,7 +54,8 @@ const char *n0_cielo_icono(uint8_t fino, bool noche) {
 const char *n0_cielo_nombre(uint8_t fino) {
     static const char *const N[N0_FINO__N] = {"Despejado", "Nubes y claros", "Nublado",
                                               "Niebla",    "Llovizna",       "Lluvia",
-                                              "Chubascos", "Nieve",          "Tormenta"};
+                                              "Chubascos", "Nieve",          "Tormenta",
+                                              "Calima"};
     return fino < N0_FINO__N ? N[fino] : "Nublado";
 }
 

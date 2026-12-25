@@ -113,6 +113,64 @@ nombres propios.
 Para quitarlas se usa el diccionario `es_ES` de hunspell, que solo criba: nada de él queda
 en el repositorio.
 
+## Los dibujos del tiempo en el panel
+
+En `servidor/internal/consola/clima.go`. La nube, el sol con nube, la luna, la luna con nube y la calima
+son de **Lucide** (<https://lucide.dev>), con licencia ISC, y su luna viene de **Feather**, que es MIT. Los
+demás se han hecho aquí con esa misma nube.
+
+> Copyright (c) 2026 Lucide Icons and Contributors
+>
+> Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is
+> hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE
+> INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF
+> USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+## Los municipios
+
+`servidor/internal/tiempo/municipios.tsv` lo escribe `herramientas/municipios.py` con tres fuentes:
+
+| De dónde | Qué | Licencia |
+| --- | --- | --- |
+| [spain-postal-codes](https://github.com/codecruz/spain-postal-codes) | Los códigos y los nombres oficiales. Fuente: Instituto Nacional de Estadística (INE) | MIT; los datos, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) |
+| [aemet-client](https://github.com/jocarrd/aemet-client) | Dónde está cada pueblo y su nombre en castellano | MIT |
+| [geonamescache](https://github.com/yaph/geonamescache), con datos de [GeoNames](https://www.geonames.org) | Los habitantes, y lo que le falta a la anterior | MIT; los datos, CC BY 4.0 |
+
+Los cambios: se juntan por el código, se corrige la posición de nueve, se añaden nombres en otras lenguas y los
+de pueblos que se han separado hace poco, y de los habitantes queda solo cuánto se extiende cada uno.
+
+La licencia MIT de las tres y la de Feather:
+
+> Copyright (c) 2013-present Cole Bemis \
+> Copyright (c) 2021 Ramiro Gómez \
+> Copyright (c) 2024-2026 codecruz \
+> Copyright (c) 2026 Jorge Carrera
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+> documentation files (the "Software"), to deal in the Software without restriction, including without
+> limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+> Software, and to permit persons to whom the Software is furnished to do so, subject to the following
+> conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions
+> of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+> TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+> THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+> CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+> DEALINGS IN THE SOFTWARE.
+
+## La previsión del tiempo
+
+No está en el repositorio: la baja la Pi. Es de la **Agencia Estatal de Meteorología**
+(<https://www.aemet.es>), que [autoriza su uso y su reproducción](https://www.aemet.es/es/nota_legal) si se la
+cita como autora. El panel y el aparato la citan y dicen de cuándo es. Este proyecto no tiene relación con ella.
+
 ## Dependencias que no están en el repositorio
 
 No se vendorizan: las baja `go mod`. Mantienen sus propios términos y no las

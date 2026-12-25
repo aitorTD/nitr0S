@@ -204,6 +204,12 @@ int16_t n0_tramo(n0_vista_t *v, int16_t clima, const char *hora, const char *tem
     return de_clima(v, clima, N0_NODO_TRAMO, hora, temp, icono, NULL, prob);
 }
 
+void n0_medio_dia(n0_vista_t *v, int16_t clima, const char *cual, const char *cielo,
+                  const char *icono, int16_t prob) {
+    int16_t i = n0_tramo(v, clima, cual, cielo, icono, prob);
+    if (i >= 0) v->nodos[i].modo = 1;
+}
+
 int16_t n0_dia(n0_vista_t *v, int16_t clima, const char *nombre, const char *max,
                const char *min, const char *icono, int16_t prob) {
     return de_clima(v, clima, N0_NODO_DIA, nombre, max, icono, min, prob);

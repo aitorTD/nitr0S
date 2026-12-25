@@ -39,6 +39,9 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		"TamanoDB": c.tamanoDB(), "Agentes": agentes, "Operaciones": ops, "Eventos": ev,
 		"Arch": runtime.GOOS + "/" + runtime.GOARCH,
 	}
+	if c.cfg.Tiempo != nil {
+		datos["Lugar"] = c.cfg.Tiempo.Lugar()
+	}
 	var sinc []sincVista
 	for k, s := range ajustes.Sinc {
 		if s.Opciones != nil {

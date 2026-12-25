@@ -1,4 +1,16 @@
 [
+  {"version": "0.9.35", "fecha": "2026-12-25",
+   "aparato": [
+     "Clima: la previsión procede ahora de AEMET y se indica cuándo se elaboró.",
+     "La previsión por horas llega hasta mañana. De los dos días siguientes se muestran la mañana y la tarde.",
+     "Nuevo icono para la calima."
+   ],
+   "panel": [
+     "La previsión procede ahora de AEMET, para cualquier municipio de España. El detalle por horas llega hasta mañana.",
+     "Tiempo › Ubicación: el municipio se busca por su nombre y se elige con un clic.",
+     "Ajustes › Ubicación: con tu permiso, el tiempo es el de donde estés con el móvil o el ordenador.",
+     "Iconos propios para la noche y la calima, y uno más claro para la nieve."
+   ]},
   {"version": "0.9.34", "fecha": "2026-12-25",
    "aparato": [
      "La pantalla responde antes: cada pulsación se completa en un tercio menos de tiempo.",

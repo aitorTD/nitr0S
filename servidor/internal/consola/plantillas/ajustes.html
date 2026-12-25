@@ -37,6 +37,17 @@
       <p class="dentro nota" style="margin:0{{if .Agentes}};border-top:1px solid var(--raya){{end}}">Un agente lee, añade, edita y borra
         en todas las apps por <code>/v1/agente/</code>, con su token.</p>
     </section>
+
+    {{with .Lugar}}
+    <section class="marco" id="ubicacion">
+      <header><h2>Ubicación</h2><span class="dato">{{.Nombre}}{{with .Region}}, {{.}}{{end}}</span></header>
+      <label class="fija interruptor con-guion">
+        <span class="cuerpo"><span class="nombre">Usar la de este dispositivo</span><span class="meta">El tiempo del panel y del aparato será el de donde estés.</span></span>
+        <input type="checkbox" role="switch" id="aqui"{{if .Sigue}} data-sigue{{end}}><i aria-hidden="true"></i>
+      </label>
+      <a class="ir" href="/clima#lugar">Elegir un municipio</a>
+    </section>
+    {{end}}
   </div>
 
   <div class="pila">

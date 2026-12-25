@@ -109,8 +109,7 @@ type Config struct {
 type Cielo interface {
 	Actual(context.Context) (tiempo.Dato, error)
 	Lugar() tiempo.Lugar
-	Poner(tiempo.Lugar) (tiempo.Lugar, error)
-	Buscar(context.Context, string) ([]tiempo.Lugar, error)
+	Poner(codigo string, sigue bool) (tiempo.Lugar, error)
 }
 
 type Consola struct {
@@ -155,7 +154,7 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 		"guionTema":  func() template.JS { return guionTema },
 		"tiempo":     tiempoLargo,
 		"fechaCorta": func(f horario.Fecha) string { return fmt.Sprintf("%d %s", f.Time().Day(), mesCorto(f)) },
-		"cielos":     func() []string { return dibujosCielo },
+		"cielos":     func() map[string]string { return dibujosCielo },
 		"letra":      func(i int) string { return string(rune('A' + i)) },
 		"inicial": func(s string) string {
 			for _, r := range s {
@@ -195,7 +194,9 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /cascaron", c.proteger(c.cascaron))
 	mux.HandleFunc("GET /cambios", c.proteger(c.escuchar))
 	mux.HandleFunc("GET /clima", c.proteger(c.verClima))
+	mux.HandleFunc("GET /clima/lugares", c.proteger(c.buscarLugar))
 	mux.HandleFunc("POST /clima/lugar", c.proteger(c.ponerLugar))
+	mux.HandleFunc("POST /clima/aqui", c.proteger(c.ponerAqui))
 	mux.HandleFunc("GET /buscar", c.proteger(c.buscarTodo))
 	mux.HandleFunc("GET /bancos/ver", c.proteger(c.verBanco))
 	mux.HandleFunc("POST /bancos/nuevo", c.proteger(c.bancoNuevo))

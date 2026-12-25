@@ -203,6 +203,7 @@
     avisos();
     titular();
     clima();
+    ubicacion();
     $$('[data-bytes]', main()).forEach(contar);
     desplegar(d.activeElement);
     preparar(800);
@@ -384,7 +385,7 @@
     clearTimeout(espera);
     if (d.hidden) return;
     canal = new EventSource('/cambios');
-    canal.onmessage = e => { fallos = 0; if (ultima !== e.data) preparar(ultima ? 3000 : 700); ultima = e.data; alDia(); };
+    canal.onmessage = e => { fallos = 0; if (ultima !== e.data) { probado = 0; preparar(ultima ? 3000 : 700); } ultima = e.data; alDia(); };
     // Si se corta, vuelve sola. Si le dicen que no, hay que insistir a mano.
     canal.onerror = () => {
       if (canal && canal.readyState === 2) espera = setTimeout(escuchar, Math.min(5000 * Math.pow(2, fallos++), 300000));
@@ -395,6 +396,7 @@
     escuchar();
     if (!d.hidden && $('.sin-pagina')) otraVez();
     else if (!d.hidden && Date.now() - visto > 60000 && !enviando && !aMedias()) refrescar();
+    comprobar();
   });
 
   // === Avisos y preguntas ========================================================================
@@ -408,9 +410,9 @@
     if (quieto.matches) return a.remove();
     a.animate([{}, { opacity: 0, transform: 'translateY(12px)' }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).finished.then(() => a.remove(), () => a.remove());
   }
-  function decir(t) {
+  function decir(t, bien) {
     const a = $('main .aviso') || main().insertBefore(crea('div'), main().firstChild);
-    a.className = 'aviso'; a.setAttribute('role', 'alert'); a.setAttribute('data-malo', '');
+    a.className = 'aviso'; a.setAttribute('role', bien ? 'status' : 'alert'); a.toggleAttribute('data-malo', !bien);
     a.replaceChildren(crea('p', '', t));
     avisos();
   }
@@ -481,6 +483,8 @@
     if (b && b.name) datos.append(b.name, b.value);
     if (accion === '/logout') { if (window.caches) caches.delete(CAJA); return; }
     e.preventDefault();
+    if (f.matches('#lugar [role=search]')) { lugares(f.elements.q, true); return; }
+    if (accion === '/clima/lugar') tiempo = null;
     if (f.method !== 'post') {
       const sustituye = hoja;
       menu(false, true);
@@ -719,7 +723,7 @@
       raiz.dataset.cielo = tiempo.cielo;
       const a = $('#clima'), h = Math.floor((Date.now() / 1000 - tiempo.medido_en) / 3600);
       if (!a) return;
-      $('use', a).setAttribute('href', '#i-cielo' + Math.min(tiempo.cielo, 8));
+      $('use', a).setAttribute('href', '#i-cielo' + tiempo.dibujo);
       $('b', a).textContent = tiempo.grados + '°';
       $('span', a).textContent = tiempo.nombre + (h < 3 ? '' : h < 48 ? ', hace ' + h + ' h' : ', hace ' + Math.floor(h / 24) + ' días');
       a.hidden = false;
@@ -728,6 +732,108 @@
     if (Date.now() - probado < (tiempo ? 600000 : 30000)) return;
     probado = Date.now();
     fetch('/tiempo', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).then(c => { tiempo = c; pon(); }).catch(() => {});
+  }
+
+  // El municipio se elige de una lista que sale según se escribe.
+  let busca;
+  function lugares(i, baja) {
+    clearTimeout(busca);
+    const t = i.value.trim();
+    const pon = (...que) => {
+      const l = $('#lugares');
+      if (!l || !i.isConnected || i.value.trim() !== t) return;
+      l.replaceChildren(...que);
+      l.toggleAttribute('data-borrador', !!t);  // que no la vacíe la página al ponerse al día
+      if (baja && $('button', l)) $('button', l).focus();
+    };
+    if (t.length < 2) return pon();
+    fetch('/clima/lugares?q=' + encodeURIComponent(t)).then(r => r.text())
+      .then(h => pon(...$$('#lugares > *', new DOMParser().parseFromString(h, 'text/html'))), () => pon(crea('li', 'vacio', 'No hay conexión con la Pi.')));
+  }
+  const deLugar = i => i.closest && i.closest('#lugar [type=search]');
+  d.addEventListener('input', e => { if (deLugar(e.target)) { clearTimeout(busca); busca = setTimeout(lugares, 120, e.target); } });
+  d.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !e.target.closest('#lugar :is([type=search], .elige)')) return;
+    e.preventDefault();
+    const c = $$('#lugar :is([type=search], .elige button)'), n = c.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+    if (c[n]) c[n].focus();
+  });
+  d.addEventListener('toggle', e => { if (e.target.id === 'lugar' && e.target.open) $('[type=search]', e.target).focus({ preventScroll: true }); }, true);
+
+  // DÓNDE ESTÁ ESTE DISPOSITIVO. Con el interruptor de Ajustes puesto, el panel mira al abrirse dónde
+  // está, y el tiempo pasa a ser el de ese municipio. Que está puesto lo recuerda este navegador, con
+  // la hora de la última vez; y la Pi, que el lugar lo pone un dispositivo: si alguien elige otro a
+  // mano, manda ese y aquí se apaga.
+  const mirado = () => { try { return +localStorage.sigue || 0; } catch (e) { return 0; } };
+  const seguir = v => { try { if (v) localStorage.sigue = v; else localStorage.removeItem('sigue'); } catch (e) { /* sin memoria, vale para esta vez */ } };
+  const PIDE = 'El tiempo del panel y del aparato será el de donde estés.';
+  let mirando = false, intento = 0, porque = '';
+
+  // Le dice a la Pi dónde está. Si no se puede, el error lleva lo que hay que contar, y «fuera» si es
+  // para no insistir.
+  async function mirar(activa) {
+    const mal = (texto, fuera) => Object.assign(new Error(texto), { fuera }), que = new URLSearchParams({ activa });
+    if (activa !== 0) {
+      const c = await new Promise((si, no) => navigator.geolocation.getCurrentPosition(p => si(p.coords), e => no(e.code === 1
+        ? mal('El navegador no tiene permiso para usar la ubicación. Dáselo en sus ajustes y vuelve a activarlo.', true)
+        : mal('No se ha podido saber dónde está este dispositivo.')), { maximumAge: activa ? 0 : 600000, timeout: 20000 }));
+      if (c.accuracy > 30000) throw mal('Este dispositivo solo sabe dónde está con un margen de ' + Math.round(c.accuracy / 1000) + ' km.');
+      que.set('lat', c.latitude.toFixed(2)); que.set('lon', c.longitude.toFixed(2));  // un kilómetro basta
+    }
+    const r = await fetch('/clima/aqui', { method: 'POST', body: que }).catch(() => { throw mal('No hay conexión con la Pi.'); });
+    if (r.redirected) throw mal('Hay que volver a entrar en el panel.');
+    if (!r.ok) throw mal((await r.text()).trim(), r.status === 409);
+    const l = await r.json();
+    if (l.cambia) tiempo = null;
+    olvidar();
+    refrescar();
+    return l;
+  }
+
+  // Cómo está el interruptor, y por qué.
+  function ubicacion() {
+    const i = $('#aqui'), q = $('#lugar:not([open]) [type=search]');
+    if (q) q.value = '';
+    if (!i) return;
+    const puede = isSecureContext && !!navigator.geolocation;
+    if (!mirando && mirado() && !i.hasAttribute('data-sigue')) seguir(0);
+    i.checked = puede && (mirando || mirado() > 0);
+    i.disabled = !puede || mirando;
+    $('.meta', i.closest('label')).textContent = !puede ? 'Hace falta entrar en el panel por https.' : mirando ? 'Buscando dónde estás…'
+      : porque || (i.checked ? 'Activada. Se comprueba al abrir el panel.' : PIDE);
+  }
+  d.addEventListener('change', async e => {
+    const i = e.target, activa = i.checked;
+    if (i.id !== 'aqui') return;
+    porque = '';
+    mirando = activa;
+    if (!activa) seguir(0);
+    ubicacion();
+    try {
+      await mirar(activa ? 1 : 0);
+      seguir(activa && Date.now());
+      i.toggleAttribute('data-sigue', activa);
+    } catch (x) { porque = x.message; }
+    mirando = false;
+    ubicacion();
+  });
+
+  // Al abrir el panel y al volver a él. Si el permiso no es para siempre, el navegador preguntaría
+  // otra vez: entonces, dos veces al día como mucho.
+  async function comprobar() {
+    const hace = Date.now() - mirado();
+    if (!mirado() || mirando || d.hidden || hace < 2400000 || Date.now() - intento < 300000 || !isSecureContext) return;
+    intento = Date.now();
+    const p = navigator.permissions && await navigator.permissions.query({ name: 'geolocation' }).catch(() => null);
+    if (!(p && p.state === 'granted') && hace < 43200000) return;
+    mirando = true;
+    try {
+      const l = await mirar('');
+      seguir(Date.now());
+      if (l.cambia) decir('El tiempo es ahora el de ' + l.nombre + '.', true);
+    } catch (x) { if (x.fuera) { seguir(0); porque = x.message; } }
+    mirando = false;
+    ubicacion();
   }
 
   // Lo que dice cada barra de una gráfica, encima.
@@ -856,6 +962,7 @@
     senalar();
   }
   escuchar();
+  setTimeout(comprobar, 900);
   // El armazón de esta versión, para la próxima vez.
   setTimeout(guardarArmazon, 1200);
 })();

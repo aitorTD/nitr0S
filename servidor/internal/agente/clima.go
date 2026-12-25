@@ -19,8 +19,7 @@ import (
 type Clima interface {
 	Actual(context.Context) (tiempo.Dato, error)
 	Lugar() tiempo.Lugar
-	Poner(tiempo.Lugar) (tiempo.Lugar, error)
-	Buscar(context.Context, string) ([]tiempo.Lugar, error)
+	Poner(codigo string, sigue bool) (tiempo.Lugar, error)
 }
 
 func (s *Servidor) rutasClima(mux Enrutador) {
@@ -35,8 +34,8 @@ var tablaClima = []entradaRuta{
 	{"PUT    /v1/agente/clima/lugar", store.AmbitoEscribir},
 }
 
-const formaLugar = "{\"nombre\": \"Jaén\"} busca y coge el primero; {\"nombre\", \"latitud\", \"longitud\"} pone ese sin buscar. " +
-	"Los que hay con un nombre los da GET /v1/agente/clima/lugares?q=Jaén"
+const formaLugar = "{\"nombre\": \"Jaén\"} busca y coge el primero; {\"codigo\": \"23050\"} pone ese, y {\"latitud\", \"longitud\"} " +
+	"el más cercano. Los que hay con un nombre los da GET /v1/agente/clima/lugares?q=Jaén"
 
 func (s *Servidor) hayClima(w http.ResponseWriter) bool {
 	if s.cfg.Clima == nil {
@@ -50,7 +49,7 @@ func (s *Servidor) verClima(w http.ResponseWriter, r *http.Request, _ ctxAgente)
 	if !s.hayClima(w) {
 		return
 	}
-	out := map[string]any{"lugar": s.cfg.Clima.Lugar(), "fuente": "Open-Meteo"}
+	out := map[string]any{"lugar": s.cfg.Clima.Lugar(), "fuente": "AEMET"}
 	if d, err := s.cfg.Clima.Actual(r.Context()); err == nil {
 		out["ahora"] = d
 	} else {
@@ -68,13 +67,9 @@ func (s *Servidor) buscarLugares(w http.ResponseWriter, r *http.Request, _ ctxAg
 		s.fallo(w, http.StatusBadRequest, "FALTA", "falta «q», el nombre que se busca")
 		return
 	}
-	ls, err := s.cfg.Clima.Buscar(r.Context(), q)
-	if err != nil {
-		s.falloLugar(w, err)
-		return
-	}
+	ls := tiempo.Buscar(q)
 	if ls == nil {
-		ls = []tiempo.Lugar{}
+		ls = []tiempo.Hallado{}
 	}
 	escribirJSON(w, http.StatusOK, map[string]any{"lugares": ls})
 }
@@ -85,8 +80,9 @@ func (s *Servidor) ponerLugar(w http.ResponseWriter, r *http.Request, a ctxAgent
 	}
 	b, err := cuerpo(r)
 	var in struct {
+		Codigo string   `json:"codigo"`
 		Nombre string   `json:"nombre"`
-		Region string   `json:"region"`
+		Region string   `json:"region"` // se admite, y no hace falta
 		Lat    *float64 `json:"latitud"`
 		Lon    *float64 `json:"longitud"`
 	}
@@ -101,23 +97,26 @@ func (s *Servidor) ponerLugar(w http.ResponseWriter, r *http.Request, a ctxAgent
 		s.fallo(w, http.StatusBadRequest, "CUERPO", "«latitud» y «longitud» van juntas", formaLugar)
 		return
 	}
-	l := tiempo.Lugar{Nombre: in.Nombre, Region: in.Region}
-	var otros []tiempo.Lugar
-	if in.Lat != nil {
-		l.Lat, l.Lon = *in.Lat, *in.Lon
-	} else {
-		ls, err := s.cfg.Clima.Buscar(r.Context(), in.Nombre)
+	var otros []tiempo.Hallado
+	switch {
+	case in.Codigo != "":
+	case in.Lat != nil:
+		l, err := tiempo.Cercano(*in.Lat, *in.Lon)
 		if err != nil {
 			s.falloLugar(w, err)
 			return
 		}
+		in.Codigo = l.Codigo
+	default:
+		ls := tiempo.Buscar(in.Nombre)
 		if len(ls) == 0 {
-			s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún sitio que se llame «"+in.Nombre+"»", formaLugar)
+			s.fallo(w, http.StatusNotFound, "NO-ESTA", "no hay ningún municipio de España que se llame «"+in.Nombre+"»", formaLugar)
 			return
 		}
-		l, otros = ls[0], ls[1:]
+		in.Codigo, otros = ls[0].Codigo, ls[1:]
 	}
-	if l, err = s.cfg.Clima.Poner(l); err != nil {
+	l, err := s.cfg.Clima.Poner(in.Codigo, false)
+	if err != nil {
 		s.falloLugar(w, err)
 		return
 	}
@@ -134,6 +133,5 @@ func (s *Servidor) falloLugar(w http.ResponseWriter, err error) {
 		s.fallo(w, http.StatusBadRequest, "LUGAR", err.Error(), formaLugar)
 		return
 	}
-	log.Printf("lugar del tiempo: %v", err)
-	s.fallo(w, http.StatusBadGateway, "ORIGEN", "no se ha podido: Open-Meteo no contesta o no se ha podido guardar", "prueba en un momento, o manda la latitud y la longitud")
+	s.fallo(w, http.StatusInternalServerError, "ALMACEN", err.Error())
 }

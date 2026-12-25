@@ -116,8 +116,9 @@ func (c *Consola) verTiempo(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(struct {
 		tiempo.Dato
 		Cielo  byte   `json:"cielo"`
+		Dibujo string `json:"dibujo"`
 		Nombre string `json:"nombre"`
-	}{d, d.Cielo, nombreCielo(d.Cielo)})
+	}{d, d.Cielo, dibujo(d.Cielo, d.Prevision.Noche(c.cfg.Now())), nombreCielo(d.Cielo)})
 }
 
 // LA APP DEL MÓVIL SE QUITÓ EL 23-12-2026: nitr0S es el aparato y la Pi. Pero un teléfono

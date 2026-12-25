@@ -89,21 +89,25 @@ static void sembrar(void) {
     texto(e, 50, 1, "5555555555555555555555555555555555555555555555555555555555555555");
     n0_almacen_fijar(&g_almacen, e, 50, 2, "\0\0\0\x04", 4);
 
-    // El formato es el de servidor/internal/tiempo/prevision.go.
-    static const struct { uint8_t c; int8_t max, min; uint8_t prob, mm, viento; } D[] = {
-        {4, 13, 6, 60, 12, 18}, {1, 15, 4, 5, 0, 9},  {8, 11, 7, 95, 184, 42}, {7, 2, -3, 80, 61, 25},
-        {3, 9, -1, 10, 0, 4},   {0, 16, 2, 0, 0, 12}, {6, 12, 5, 45, 23, 30}, {2, 14, 6, 20, 0, 15}};
-    static uint8_t b[400];
-    const uint8_t cab[14] = {1, 0, (uint8_t)(hoy >> 8), (uint8_t)hoy, 8, 64, 7, 'G', 'r', 'a', 'n', 'a', 'd', 'a'};
+    // El formato es el de servidor/internal/tiempo/prevision.go. Sin hora de elaboración no pone que
+    // sea de AEMET, y no lo es: está inventado.
+    static const struct { uint8_t c; int8_t max, min; uint8_t prob, mm, viento, tarde; } D[] = {
+        {4, 13, 6, 60, 12, 18, 2}, {1, 15, 4, 5, 0, 9, 1},  {8, 11, 7, 95, 0, 42, 8}, {7, 2, -3, 80, 0, 25, 3},
+        {9, 19, 8, 5, 0, 14, 0},   {0, 16, 2, 0, 0, 12, 0}, {3, 9, -1, 10, 0, 4, 0}};
+    static uint8_t b[400], det[9 + 16];
+    const uint8_t cab[14] = {1, 0, (uint8_t)(hoy >> 8), (uint8_t)hoy, 7, 19, 7, 'G', 'r', 'a', 'n', 'a', 'd', 'a'};
     memcpy(b, cab, 14);
+    det[0] = 1, det[1] = cab[2], det[2] = cab[3], det[7] = 2, det[8] = 4;
     uint16_t w = 14;
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 7; i++) {
         const uint8_t d[12] = {D[i].c, (uint8_t)D[i].max, (uint8_t)D[i].min, D[i].prob, 0, D[i].mm,
                                D[i].viento, 72, 505 >> 8, 505 & 255, 1081 >> 8, 1081 & 255};
         memcpy(b + w, d, 12);
         w = (uint16_t)(w + 12);
+        const uint8_t medios[4] = {i == 2 ? 5 : D[i].c, (uint8_t)(D[i].prob * 3 / 4), D[i].tarde, D[i].prob};
+        if (i < 4) memcpy(det + 9 + 4 * i, medios, 4);
     }
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < 19; i++) {
         static const int CURVA[8] = {2, 1, 0, 5, 9, 10, 6, 4};
         const int h = i % 8, m = D[i / 8].min, r = D[i / 8].max - m;
         b[w++] = h == 7 ? 0 : h % 3 == 2 ? 1 : D[i / 8].c;
@@ -115,6 +119,7 @@ static void sembrar(void) {
     n0_almacen_fijar(&g_almacen, e, 40, 3, "\0\x51", 2);
     entero8(e, 40, 4, ahora - 600);
     n0_almacen_fijar(&g_almacen, e, 40, 6, "\x01", 1);
+    n0_almacen_fijar(&g_almacen, e, 40, 7, det, sizeof(det));
     n0_almacen_fijar(&g_almacen, e, 40, 5, b, w);
     n0_almacen_fijar(&g_almacen, e, 40, 1, "\x01", 1);
 

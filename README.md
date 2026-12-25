@@ -45,7 +45,7 @@ Doce aplicaciones, siete botones y ninguna pantalla táctil.
 | **Libros** | Los que subes al panel, y los EPUB que ya tuviera la tarjeta. Con su portada y por donde los dejaste |
 | **Noticias** | La edición que le mandes, para leer entera sin conexión |
 | **Notas** | Escritas en el panel, a mano en el aparato |
-| **Clima** | Ahora, por horas y la semana |
+| **Clima** | Ahora, por horas y la semana, con la previsión de AEMET |
 | **Pomodoro** | Los minutos en grande |
 | **Ajustes** | Temas, wifi, batería, botones, teclado y versión, con lo que trae cada una. Y dos apartados más: **App Store**, que pone y quita las demás aplicaciones, y **Estadísticas**, que dice cuánto lees al día, qué libros has terminado y lo mismo con los test, el Pomodoro y lo demás |
 
@@ -79,6 +79,9 @@ Cupertino, Windows 95, Outer Wilds, Abisal, Vinilo y Alhambra.
 Lo sirve la Raspberry Pi. Desde ahí escribes la compra, los recordatorios, las notas, el calendario y
 el horario, publicas preguntas y noticias, ves tus resultados, las estadísticas y la batería, y pones y quitas
 aplicaciones. Lleva el mismo tema que el aparato y se maneja igual de bien desde el móvil.
+
+De dónde es el tiempo también se elige ahí: buscas tu municipio y lo pulsas, o activas la ubicación en
+*Ajustes* y pasa a ser el de donde estés con el móvil o el ordenador.
 
 Se puede instalar como una aplicación más. En el iPhone, desde Safari: *Compartir › Añadir a pantalla de
 inicio*. En Android y en el ordenador, con *Instalar* en el menú de Chrome. En el móvil las filas se
@@ -131,7 +134,7 @@ lleva a cualquier página, busca en todo y apunta cosas.
 * **Nada se pierde en silencio.** Si cambias lo mismo en los dos sitios, uno gana según de qué se
   trate y el otro queda apuntado en *Conflictos*.
 * **Es tuyo de punta a punta.** El servidor está en tu casa y no hay telemetría. Hacia fuera solo se
-  pregunta la hora, y el tiempo a [Open-Meteo](https://open-meteo.com).
+  pregunta la hora, y el tiempo a [AEMET](https://www.aemet.es).
 * **Se escribe con los botones.** Se elige cada letra con el cursor y, mientras, el teclado sugiere
   palabras de un diccionario de casi 33 000: con un par de letras suele bastar.
 * **Tu asistente de IA puede tomar el control.** La [API para agentes](diseno/api-del-agente.md) deja que un
@@ -248,8 +251,8 @@ La versión publicada aparece en *Ajustes › Versión* la próxima vez que el a
 ## Limitaciones
 
 * **Solo está en español**, el aparato y el panel.
-* **El tiempo es de un solo lugar**, el que elijas en *Tiempo › Ubicación*. Sale de modelos
-  meteorológicos, no de una estación, y Open-Meteo es gratis solo para uso no comercial.
+* **El tiempo es de un solo municipio, y de España**, que es lo que cubre AEMET. Por horas llega hasta
+  mañana; el resto de la semana va por días.
 * **Es para una persona y un aparato.** No hay cuentas separadas ni listas compartidas.
 * **Las noticias no se buscan solas.** Las escribes en el panel o las manda un agente.
 * **No avisa.** No suena ni vibra: enseña lo que toca cuando lo miras.
@@ -308,6 +311,7 @@ cd ../servidor && go vet ./... && go test ./...
 
 ## Licencia
 
-[MIT](LICENSE). Las tipografías son de sus autores (OFL 1.1) y las palabras que sugiere el teclado van con
-CC BY-SA 4.0: el inventario está en [TERCEROS.md](TERCEROS.md). Los temas que recuerdan a Windows 95, a
+[MIT](LICENSE). Las tipografías son de sus autores (OFL 1.1), las palabras que sugiere el teclado van con
+CC BY-SA 4.0 y los datos de los municipios, con CC BY 4.0: el inventario está en
+[TERCEROS.md](TERCEROS.md). Los temas que recuerdan a Windows 95, a
 Apple o a Outer Wilds imitan un estilo y no llevan material suyo; las marcas son de sus dueños.

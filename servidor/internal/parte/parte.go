@@ -31,7 +31,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"errors"
 	"log"
 	"time"
 
@@ -56,10 +55,12 @@ const (
 	// 1 byte: el cielo de ahora en la tabla fina (tiempo.CieloDespejado…). Va aparte
 	// del campo 1 para que un aparato sin actualizar siga entendiendo aquel.
 	CampoCieloFino uint16 = 6
+	// Lo que no cabe en la 5: ver tiempo.Prevision.Detalle.
+	CampoDetalle uint16 = 7
 )
 
 // El cielo, reducido a tres (el campo fino es CampoCieloFino). La
-// reducción de los 29 códigos del origen ya la hizo `tiempo`; aquí solo se
+// reducción de los códigos de AEMET ya la hizo `tiempo`; aquí solo se
 // traduce su nombre al número que viaja.
 const (
 	CieloSol    byte = 0
@@ -82,13 +83,13 @@ func cieloDe(icono string) (byte, bool) {
 // Fuente es de donde sale el parte. Es una interfaz y no *tiempo.Servicio
 // directamente para que la prueba pueda dar partes a mano: con el servicio de
 // verdad, probar esto exigiría salir a internet, y una prueba que depende de
-// Open-Meteo no prueba este fichero, prueba la wifi de quien la corre.
+// AEMET no prueba este fichero, prueba la wifi de quien la corre.
 type Fuente interface {
 	Actual(ctx context.Context) (tiempo.Dato, error)
 }
 
-// CadaPrevision es cada cuánto se manda una previsión que ha cambiado. Cambia alguna
-// décima en cada consulta, y son 300 bytes que el aparato guarda en su registro.
+// CadaPrevision es cada cuánto se manda una previsión que ha cambiado. La de hoy cambia
+// según pasan las horas, y son 200 bytes que el aparato guarda en su registro.
 const CadaPrevision = 3 * time.Hour
 
 type Config struct {
@@ -111,11 +112,11 @@ type Publicador struct {
 	hay bool  // ya se sabe cuál es la entidad del parte
 	ult int64 // la medida que se publicó la última vez
 
-	prev    []byte    // la última previsión publicada
+	prev    []byte    // la última previsión publicada, con su detalle
 	prevDia time.Time // su primer día
 	prevEn  time.Time // y cuándo
 
-	lugar tiempo.Lugar // y de dónde
+	lugar string // y de dónde: el código
 }
 
 func Nuevo(db *store.DB, srv Fuente, cfg Config) *Publicador {
@@ -139,7 +140,7 @@ func (p *Publicador) Bucle(ctx context.Context) {
 	t := time.NewTicker(p.cfg.Cada)
 	defer t.Stop()
 	for {
-		if err := p.Publicar(ctx); err != nil && !errors.Is(err, tiempo.ErrSinDato) {
+		if err := p.Publicar(ctx); err != nil && ctx.Err() == nil {
 			// Un fallo aquí NO para nada: el clima es adorno del tablero y el
 			// aparato funciona entero sin él. Se dice y se sigue.
 			log.Printf("parte del tiempo: %v", err)
@@ -154,8 +155,7 @@ func (p *Publicador) Bucle(ctx context.Context) {
 }
 
 // Publicar escribe el parte actual si hay alguno y si no es el que ya está
-// publicado. Devuelve tiempo.ErrSinDato cuando nunca se ha podido bajar nada,
-// que no es un fallo del servidor: es que todavía no hay nada que contar.
+// publicado.
 func (p *Publicador) Publicar(ctx context.Context) error {
 	d, err := p.srv.Actual(ctx)
 	if err != nil {
@@ -177,8 +177,8 @@ func (p *Publicador) Publicar(ctx context.Context) error {
 	// lo que de verdad identifica un parte: dos lecturas del mismo instante son
 	// el mismo parte aunque se hayan pedido con horas de diferencia. Salvo que sean
 	// de dos sitios.
-	if p.lugar != d.Lugar {
-		p.lugar, p.ult, p.prev, p.prevDia = d.Lugar, 0, nil, time.Time{}
+	if p.lugar != d.Lugar.Codigo {
+		p.lugar, p.ult, p.prev, p.prevDia = d.Lugar.Codigo, 0, nil, time.Time{}
 	}
 	if p.hay && d.MedidoEn == p.ult {
 		return nil
@@ -216,11 +216,12 @@ func (p *Publicador) Publicar(ctx context.Context) error {
 		{CampoCieloFino, []byte{d.Cielo}},
 	}
 	if w := d.Prevision; w != nil {
-		b, ahora := w.Bytes(), p.cfg.Now()
+		b, detalle, ahora := w.Bytes(), w.Detalle(), p.cfg.Now()
 		// Al cambiar de día va sin esperar.
-		if !bytes.Equal(b, p.prev) && (!w.Primer.Equal(p.prevDia) || ahora.Sub(p.prevEn) >= CadaPrevision) {
-			campos = append(campos, par{CampoPrevision, b})
-			p.prev, p.prevDia, p.prevEn = b, w.Primer, ahora
+		if todo := append(b[:len(b):len(b)], detalle...); !bytes.Equal(todo, p.prev) &&
+			(!w.Primer.Equal(p.prevDia) || ahora.Sub(p.prevEn) >= CadaPrevision) {
+			campos = append(campos, par{CampoDetalle, detalle}, par{CampoPrevision, b})
+			p.prev, p.prevDia, p.prevEn = todo, w.Primer, ahora
 		}
 	}
 	campos = append(campos, par{CampoCielo, []byte{cielo}})

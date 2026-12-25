@@ -194,9 +194,10 @@ static void placa(n0_lienzo_t *l, int16_t x, int16_t y, int16_t w, int16_t h) {
 }
 
 // Un rótulo que viene en versales, dicho como una frase: solo la primera. Lo que ya trae
-// minúsculas se respeta.
+// minúsculas se respeta, y las siglas de quien da el tiempo también.
 void n0_frase(char *dst, int cap, const char *src) {
     if (dst != src) snprintf(dst, (size_t)cap, "%s", src ? src : "");
+    if (!strncmp(dst, "AEMET", 5)) return;
     for (const char *q = dst; *q; q++)
         if (*q >= 'a' && *q <= 'z') return;
     for (int i = 0, n = 0; dst[i]; n++) {
@@ -1746,7 +1747,9 @@ static int16_t rotulo(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y
     if (titulo && titulo[0]) {
         if (g_tema->etiqueta == N0_ETIQUETA_FRASE) n0_frase(buf, (int)sizeof(buf), titulo);
         else n0_mayusculas(buf, (int)sizeof(buf), titulo);
-        int16_t libre = (int16_t)(w - cw - 28);
+        // Lo que no lleva caja ni espiral no les guarda sitio.
+        const bool suelta = g_tema->etiqueta == N0_ETIQUETA_FRASE || g_tema->etiqueta == N0_ETIQUETA_LISA;
+        int16_t libre = (int16_t)(w - cw - (suelta ? 4 : 28));
         int16_t tw = n0_texto_ancho(f, buf);
         if (tw > libre) tw = libre;
         if (g_tema->etiqueta == N0_ETIQUETA_ORBITA) {
@@ -2692,16 +2695,18 @@ static void clima(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, co
 
     // 1. El día elegido.
     int16_t y = (int16_t)(y0 + aire);
-    const char *medido = NULL;
-    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano)
-        if (v->nodos[i].tipo == N0_NODO_KV && v->nodos[i].c && !v->nodos[i].c[0])
-            medido = v->nodos[i].b;
-    char dato[40];
-    if (medido) snprintf(dato, sizeof(dato), "DATOS: %s", medido);
+    char dato[40] = "";
+    int16_t tramos = 0;
+    bool medios = false;
+    for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
+        const n0_nodo_t *d = &v->nodos[i];
+        if (d->tipo == N0_NODO_KV && d->c && !d->c[0]) snprintf(dato, sizeof(dato), "%s: %s", d->a, d->b);
+        if (d->tipo == N0_NODO_TRAMO) tramos++, medios = d->modo;
+    }
     n0_rect_t c = {x0, y, (int16_t)(w - SOMBRA), h1};
     tarjeta(l, c, false);
     const int16_t xi = (int16_t)(x0 + 10), wi = (int16_t)(c.w - 20);
-    int16_t yi = (int16_t)(rotulo(l, fp, xi, (int16_t)(y + 10), wi, n->d, medido ? dato : NULL) + 8);
+    int16_t yi = (int16_t)(rotulo(l, fp, xi, (int16_t)(y + 10), wi, n->d, dato) + 8);
     dibujo(l, n->c, (n0_rect_t){(int16_t)(xi + 4), yi, DIBUJO, DIBUJO}, N0_TINTA);
 
     // El número grande. Su fuente solo tiene cifras, así que el grado se dibuja.
@@ -2750,22 +2755,28 @@ static void clima(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, co
         k++;
     }
 
-    // 2. Las horas, en una tarjeta con ocho columnas.
+    // 2. Las horas, en una tarjeta con ocho columnas, o la mañana y la tarde, con dos.
     y = (int16_t)(y + h1 + aire + SOMBRA);
-    y = (int16_t)(rotulo(l, fp, x0, y, w, "Por horas", NULL) + 6);
+    y = (int16_t)(rotulo(l, fp, x0, y, w, medios ? "Durante el día" : "Por horas", NULL) + 6);
     c = (n0_rect_t){x0, y, (int16_t)(w - SOMBRA), COL_TRAMO};
     tarjeta(l, c, false);
-    int16_t cw = (int16_t)((c.w - 4) / 8);
+    if (tramos == 0)
+        centrado(l, m->f_cuerpo, c.x, c.w, (int16_t)(y + (COL_TRAMO + n0_texto_subida(m->f_cuerpo, "S")) / 2),
+                 "Sin previsión por horas");
+    int16_t cw = (int16_t)((c.w - 4) / (tramos ? tramos : 1));
+    const int16_t barra = cw < 96 ? cw : 96;
     k = 0;
     for (int16_t i = n->hijo; i >= 0; i = v->nodos[i].hermano) {
         const n0_nodo_t *t = &v->nodos[i];
         if (t->tipo != N0_NODO_TRAMO) continue;
-        const int16_t x = (int16_t)(c.x + 2 + (c.w - 4 - 8 * cw) / 2 + k * cw);
+        const int16_t x = (int16_t)(c.x + 2 + (c.w - 4 - tramos * cw) / 2 + k * cw);
         if (k > 0) linea_vertical_punteada(l, x, (int16_t)(y + 8), COL_TRAMO - 16);
-        centrado(l, fp, x, cw, (int16_t)(y + 6 + fp->ascenso), t->a);
+        char cual[16];
+        rotular(cual, (int)sizeof(cual), t->a);
+        centrado(l, fp, x, cw, (int16_t)(y + 6 + fp->ascenso), cual);
         dibujo(l, t->c, (n0_rect_t){(int16_t)(x + (cw - 40) / 2), (int16_t)(y + 28), 40, 40}, N0_TINTA);
         centrado(l, m->f_cuerpo, x, cw, (int16_t)(y + 70 + m->f_cuerpo->ascenso), t->b);
-        lluvia(l, fp, x, (int16_t)(y + COL_TRAMO - 32), cw, t->pagina, N0_TINTA);
+        lluvia(l, fp, (int16_t)(x + (cw - barra) / 2), (int16_t)(y + COL_TRAMO - 32), barra, t->pagina, N0_TINTA);
         k++;
     }
 

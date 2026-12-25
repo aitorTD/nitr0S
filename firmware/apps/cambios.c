@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.35", "25 dic 2026",
+     "· Clima: la previsión procede ahora de AEMET y se indica cuándo se elaboró.\n· La previsión por horas llega hasta mañana. De los dos días siguientes se muestran la mañana y la tarde.\n· Nuevo icono para la calima."},
     {"0.9.34", "25 dic 2026",
      "· La pantalla responde antes: cada pulsación se completa en un tercio menos de tiempo.\n· En casa, el dispositivo se conecta al servidor dos segundos antes.\n· El firmware ocupa un 38 % menos, y las actualizaciones se descargan en menos tiempo."},
     {"0.9.33", "25 dic 2026",

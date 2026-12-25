@@ -388,21 +388,27 @@ recibió es lo que pidió.
 | Ruta | |
 | --- | --- |
 | `GET /clima` | De qué sitio es y el tiempo que hace ahora |
-| `GET /clima/lugares?q=Jaén` | Los sitios que se llaman así, hasta ocho |
+| `GET /clima/lugares?q=Jaén` | Los municipios que se llaman así, hasta ocho |
 | `PUT /clima/lugar` | Cambia de sitio. Necesita el permiso de escribir |
+
+La previsión es la de AEMET, así que el sitio es siempre un municipio de España. Se dice de una de
+estas tres maneras:
 
 ```json
 {"nombre": "Jaén"}
+{"codigo": "23050"}
+{"latitud": 37.77, "longitud": -3.79}
 ```
 
-Con solo el nombre busca y se queda con el primero, el más conocido; los demás vuelven en
-`otros_con_ese_nombre` por si no era ese. Con `latitud` y `longitud` pone justo ese punto y no busca:
+Con el nombre busca y se queda con el primero, el que mejor encaja o, si empatan, el más grande; los demás
+vuelven en `otros_con_ese_nombre` por si no era ese. Vale en cualquiera de sus lenguas y con la provincia
+detrás: «Alacant», «Villanueva de la Reina, Jaén». El código es el del INE, el que trae cada resultado de
+`/clima/lugares`. Y con un punto pone el municipio más cercano.
 
-```json
-{"nombre": "El cortijo", "latitud": 37.77, "longitud": -3.79}
-```
+Si a uno no se le encuentra por su nombre, `encontrado_por` dice por cuál: buscando «Torrenueva» sale
+Motril, con `"encontrado_por": "Torrenueva Costa"`.
 
-Hay un solo lugar para el aparato y el panel. El aparato lo enseña en su siguiente sincronización.
+Hay un solo sitio para el aparato y el panel. El aparato lo enseña en su siguiente sincronización.
 En su pantalla caben 23 octetos de nombre; uno más largo sale recortado.
 
 ---

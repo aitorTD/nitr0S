@@ -1416,6 +1416,24 @@ static void test_los_iconos_tienen_un_grosor_solo(void) {
     COMPRUEBA(arriba == 2, "el trazo tenía que medir 2 px y mide %d", arriba);
 }
 
+// Un cielo sin nombre sale como «Nublado», y uno sin dibujo, como una app cualquiera: ninguno de los
+// dos falla, así que se mira.
+static void test_cada_cielo_es_distinto(void) {
+    enum { LADO = 48, OCTETOS = LADO / 8 * LADO };
+    static uint8_t bits[N0_FINO__N + 1][OCTETOS];
+    for (int f = 0; f <= N0_FINO__N; f++) {
+        n0_lienzo_t l;
+        n0_lienzo_init(&l, bits[f], LADO, LADO);
+        n0_limpiar(&l);
+        n0_icono(&l, f < N0_FINO__N ? n0_cielo_icono((uint8_t)f, false) : "", (n0_rect_t){0, 0, LADO, LADO}, N0_TINTA);
+        for (int g = 0; g < f; g++) {
+            COMPRUEBA(memcmp(bits[f], bits[g], OCTETOS), "los cielos %d y %d tienen el mismo dibujo", g, f);
+            COMPRUEBA(f == N0_FINO__N || strcmp(n0_cielo_nombre((uint8_t)f), n0_cielo_nombre((uint8_t)g)),
+                      "los cielos %d y %d se llaman igual", g, f);
+        }
+    }
+}
+
 // --- La pantalla principal enseña las ocho del diseño ------------------------
 //
 // El orden de la tabla del registro ES la posición de cada icono en la
@@ -3895,6 +3913,9 @@ static const uint8_t PREVISION[] = {
     0, 0, 0xFC, 255, 0, 0, 7, 255, 0x01, 0xF5, 0x04, 0x3A,
     2, 1, 1, 2, 4, 5, 2, 7, 8, 2, 10, 11, 2, 13, 14, 2, 16, 17, 2, 19, 20, 0, 22, 0,
     7, 0xFE, 255};
+// Y lo que la acompaña: elaborada el 22 a las 9:03:07 en Granada, los litros solo del primer día,
+// y las mitades de los dos. La mañana del 22 ya había pasado.
+static const uint8_t DETALLE[] = {1, 0x51, 0x49, 0x6B, 0x2A, 0x2E, 0xBB, 1, 2, 255, 255, 5, 85, 3, 5, 0, 255};
 
 static n0_err_t hora_de_prueba(n0_ctx_t *c, n0_tablero_hora_t *out);
 static int64_t g_ahora_s;
@@ -3920,6 +3941,27 @@ static void test_la_prevision(void) {
                   d->litros == 43 && d->viento == 18 && d->humedad == 60 && d->amanece == 501 &&
                   d->anochece == 1081, "el primer día sale mal");
     COMPRUEBA(p.dias[1].min == -4 && p.tramos[8].grados == -2, "bajo cero pierde el signo");
+    COMPRUEBA(p.elaborada_s == 0 && p.n_litros == 2 && p.n_mitades == 0, "sin detalle se inventa algo");
+    // El detalle, entero o nada: y si es de otra previsión, tampoco.
+    static n0_prevision_t con;
+    con = p;
+    COMPRUEBA(n0_detalle_leer(DETALLE, sizeof(DETALLE), &con), "no entiende el detalle");
+    COMPRUEBA(con.elaborada_s == 1797926587 && con.n_litros == 1 && con.n_mitades == 2 &&
+                  con.mitades[0][0].cielo == N0_CLIMA_SIN_DATO && con.mitades[0][1].cielo == N0_FINO_LLUVIA &&
+                  con.mitades[0][1].prob == 85 && con.mitades[1][0].cielo == N0_FINO_NIEBLA &&
+                  con.mitades[1][1].prob == N0_CLIMA_SIN_DATO, "el detalle sale mal");
+    for (size_t n = 0; n <= sizeof(DETALLE); n++) {
+        uint8_t *justo = malloc(n + 1);
+        memcpy(justo, DETALLE, n);
+        if (n == sizeof(DETALLE)) justo[2]++;
+        con = p;
+        COMPRUEBA(!n0_detalle_leer(justo, n, &con) && !memcmp(&con, &p, sizeof(p)), "acepta un detalle de %d bytes", (int)n);
+        free(justo);
+    }
+    static uint8_t pasa[9 + 3 * 4] = {1, 0x51, 0x49, 0, 0, 0, 1, 1, 3};
+    COMPRUEBA(!n0_detalle_leer(pasa, sizeof(pasa), &con), "acepta más mitades que días");
+    pasa[7] = 3, pasa[8] = 0;
+    COMPRUEBA(!n0_detalle_leer(pasa, 9, &con), "acepta más litros que días");
     // Cortada por cualquier sitio, o con algo de más, no es una previsión.
     for (size_t n = 0; n < sizeof(PREVISION); n++) {
         uint8_t *justo = malloc(n + 1);  // en su sitio exacto, para que ASAN vea si se pasa
@@ -3982,6 +4024,9 @@ static void test_la_app_del_clima(void) {
     COMPRUEBA(dice(nodo_de(N0_NODO_DIA, 1), "MIÉ 23", "0°", "tiempo-sol") ||
                   dice(nodo_de(N0_NODO_DIA, 1), "Mié 23", "0°", "tiempo-sol"), "el miércoles sale mal");
 
+    COMPRUEBA(dice(nodo_de(N0_NODO_KV, 0), "DATOS", "20:30", ""), "no dice de cuándo es la medida");
+    COMPRUEBA(dice(nodo_de(N0_NODO_KV, 4), "Cantidad", "4,3 mm", NULL), "los litros de hoy salen mal");
+
     accion_de_prueba(&l, N0_ACT_DERECHA);
     pintar_la_de_arriba(&l);
     n = nodo_de(N0_NODO_CLIMA, 0);
@@ -3995,6 +4040,25 @@ static void test_la_app_del_clima(void) {
     n = nodo_de(N0_NODO_CLIMA, 0);
     COMPRUEBA(n && n->sel == 1 && dice(n, "0°", "Despejado", "tiempo-sol"), "mañana sale mal");
     COMPRUEBA(n && !strcmp(n->d, "Mañana · Miércoles 23 dic"), "el título es \"%s\"", n ? n->d : "");
+    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 0), "00 H", "-2°", NULL) && !nodo_de(N0_NODO_TRAMO, 1),
+              "sin detalle, mañana son las horas que haya");
+    COMPRUEBA(dice(nodo_de(N0_NODO_KV, 4), "Cantidad", "0,0 mm", NULL), "sin detalle, los litros son los que vienen");
+
+    // Con el detalle, que es lo que manda una Pi con AEMET.
+    mete_campo_tiempo(&a, buf, sizeof(buf), e, 6, 7, DETALLE, sizeof(DETALLE));
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(dice(nodo_de(N0_NODO_KV, 0), "AEMET", "09:03", ""), "no dice quién la hizo ni cuándo");
+    COMPRUEBA(dice(nodo_de(N0_NODO_KV, 4), "Cantidad", "4,3 mm", NULL), "los litros de hoy se pierden");
+    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 0), "YA", "19°", NULL) && nodo_de(N0_NODO_TRAMO, 0)->modo == 0,
+              "hoy, con horas, no salen");
+    accion_de_prueba(&l, N0_ACT_DERECHA);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(dice(nodo_de(N0_NODO_KV, 4), "Cantidad", "—", NULL), "unos litros que no se saben no son cero");
+    n = nodo_de(N0_NODO_TRAMO, 0);
+    COMPRUEBA(dice(n, "Mañana", "Niebla", "cielo-niebla") && n->pagina == 5 && n->modo == 1, "la mañana sale mal");
+    n = nodo_de(N0_NODO_TRAMO, 1);
+    COMPRUEBA(dice(n, "Tarde", "Despejado", "tiempo-sol") && n->pagina == -1 && !nodo_de(N0_NODO_TRAMO, 2), "la tarde sale mal");
 
     // Pasa la medianoche con la app abierta: el 22 desaparece.
     g_ahora_s = MEDIDO + 5 * 3600;
@@ -4003,6 +4067,12 @@ static void test_la_app_del_clima(void) {
     n = nodo_de(N0_NODO_CLIMA, 0);
     COMPRUEBA(n && !strcmp(n->d, "Hoy · Miércoles 23 dic") && !nodo_de(N0_NODO_DIA, 1),
               "a la una el título es \"%s\"", n ? n->d : "");
+    COMPRUEBA(dice(nodo_de(N0_NODO_KV, 0), "AEMET", "22 dic", ""), "la de ayer tenía que decir el día");
+    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 0), "Mañana", "Niebla", NULL) && nodo_de(N0_NODO_TRAMO, 1), "de hoy quedaban las mitades");
+    g_ahora_s = MEDIDO + 17 * 3600;
+    accion_de_prueba(&l, N0_ACT_ELEGIR);
+    pintar_la_de_arriba(&l);
+    COMPRUEBA(dice(nodo_de(N0_NODO_TRAMO, 0), "Tarde", "Despejado", NULL) && !nodo_de(N0_NODO_TRAMO, 1), "la mañana ya ha pasado");
     // Y sin hora de fiar, hoy es el día de la medida.
     g_ahora_s = 0;
     accion_de_prueba(&l, N0_ACT_ELEGIR);
@@ -5935,13 +6005,15 @@ static void test_pantalla_de_version(void) {
     COMPRUEBA(fw_anterior == 1 && fw_nueva == 1, "no vuelve a la anterior");
     n0_evento(&l, &ev);
     // Las notas: primero las de la que hay para ponerse, si se saben, y luego las de dentro.
+    char dentro[40];
+    snprintf(dentro, sizeof(dentro), "%s · %s", n0_cambios[0].version, n0_cambios[0].fecha);
     for (int sabe = 0; sabe < 2; sabe++) {
         if (sabe) mete_campo_firmware(&al, 9, 5, "· Un cambio.\n· Y otro.", 24);
         ir_a(&l, "Notas del parche");
         wf_accion(&l, N0_ACT_ELEGIR, 1);
         pintar_la_de_arriba(&l);
         const n0_nodo_t *t = hay_nodo(N0_NODO_TEXTO);
-        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.34 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
+        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : dentro), "la primera es «%s»", t ? t->b : "");
         COMPRUEBA(t && !strcmp(t->a, sabe ? "· Un cambio.\n· Y otro." : n0_cambios[0].cambios), "las notas son «%s»", t ? t->a : "");
         wf_accion(&l, N0_ACT_IZQUIERDA, 1);
         pintar_la_de_arriba(&l);
@@ -5954,7 +6026,7 @@ static void test_pantalla_de_version(void) {
     for (int k = 0; k < n0_cambios_n; k++)
         for (int t = 0; t < N0_TEMAS; t++)
             COMPRUEBA(strlen(n0_cambios[k].cambios) < N0_FIRMWARE_NOTAS &&
-                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.34 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
+                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, dentro, n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
                       "las notas de la %s no caben con el tema %d", n0_cambios[k].version, t);
     // Sin nada nuevo no hay nada que elegir.
     g_fw = (n0_fw_t){.estado = N0_FW_AL_DIA, .corriente = true, .esta = "1.0"};
@@ -7576,6 +7648,7 @@ int main(void) {
     test_el_texto_no_se_sale();
     test_presupuesto_de_memoria();
     test_los_iconos_tienen_un_grosor_solo();
+    test_cada_cielo_es_distinto();
     test_las_ocho_apps_del_diseno();
     test_horario_formato();
     test_horario_app();

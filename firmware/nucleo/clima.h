@@ -1,7 +1,7 @@
 // clima — el parte del tiempo y la previsión de la semana.
 //
-// Los baja la Pi y llegan como dos campos más de una entidad; el aparato no habla con
-// nadie más. El otro lado es servidor/internal/tiempo/prevision.go.
+// Los baja la Pi de AEMET y llegan como campos de una entidad; el aparato no habla con nadie
+// más. El otro lado es servidor/internal/tiempo/prevision.go.
 #ifndef NITR0S_CLIMA_H
 #define NITR0S_CLIMA_H
 
@@ -24,6 +24,7 @@ typedef enum {
     N0_FINO_CHUBASCOS,
     N0_FINO_NIEVE,
     N0_FINO_TORMENTA,
+    N0_FINO_CALIMA,
     N0_FINO__N,
 } n0_cielo_fino_t;
 
@@ -56,16 +57,29 @@ typedef struct {
 } n0_clima_tramo_t;
 
 typedef struct {
+    uint8_t cielo, prob;  // o SIN_DATO
+} n0_clima_mitad_t;
+
+typedef struct {
     int32_t desfase_s;  // hora local menos UTC
     int32_t primer;     // el primer día, en días desde 1970
     int16_t n_dias, n_tramos;
     char ciudad[24];
     n0_clima_dia_t dias[N0_CLIMA_DIAS];
     n0_clima_tramo_t tramos[N0_CLIMA_TRAMOS];  // de tres horas, desde medianoche
+    // Lo del detalle. AEMET da las horas y los litros de hoy y de mañana; de los dos días que
+    // siguen, el cielo de la mañana y el de la tarde.
+    int64_t elaborada_s;  // unix UTC, 0 si no ha llegado
+    int16_t n_litros, n_mitades;  // de cuántos días se saben
+    n0_clima_mitad_t mitades[N0_CLIMA_DIAS][2];
 } n0_prevision_t;
 
 // Falso si no se entiende entera, y entonces `out` queda sin días.
 bool n0_prevision_leer(const uint8_t *b, size_t n, n0_prevision_t *out);
+
+// El detalle va en otro campo, que una Pi sin actualizar no manda. Falso, y `p` como estaba, si
+// no se entiende o es de otra previsión.
+bool n0_detalle_leer(const uint8_t *b, size_t n, n0_prevision_t *p);
 
 // El dibujo (para n0_icono) y el nombre de un cielo. De noche no se pinta un sol.
 const char *n0_cielo_icono(uint8_t fino, bool noche);

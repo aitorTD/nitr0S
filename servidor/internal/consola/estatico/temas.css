@@ -37,6 +37,15 @@
   :is([data-piel=nitro], [data-piel=clasico], [data-piel=hoguera], [data-piel=inmersion], [data-piel=vinilo], [data-piel=alhambra]) .cifras:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
 }
 
+/* El interruptor es redondo donde lo son los botones, y en los dos escritorios antiguos, que no los
+   tenían, una casilla. */
+:is([data-piel=limpio], [data-piel=papel], [data-piel=cupertino], [data-piel=hoguera], [data-piel=inmersion], [data-piel=vinilo]) .interruptor i { border-radius: 99px; border-width: 1.5px; }
+:is([data-piel=clasico], [data-piel=win95]) .interruptor {
+  i, :checked + i { width: 20px; height: 20px; border: 1px solid #000; background: #fff; }
+  i::before, :checked + i::before { inset: 0; width: auto; height: auto; transform: none; background: none; color: #000; font: 700 15px/18px var(--mono); text-align: center; }
+  :checked + i::before { content: '\2713'; }
+}
+
 /* === nitr0S: un cartel ============================================================= */
 :root[data-piel=nitro] {
   --pistacho: #93c572; --papel: #f1f1f0; --sombra: none;
@@ -82,6 +91,7 @@
   .temas [aria-pressed=true] { outline: 0; background: var(--pistacho); color: #000; }
   .temas button { box-shadow: var(--prieta); }
   .app-ico { background: var(--tinta); color: var(--base); }
+  .interruptor :checked + i { background: var(--pistacho); border-color: var(--tinta); } .interruptor :checked + i::before { background: #000; }
   .entrar .marco { background: #fff; }
   .entrar .marco input { background: #fff; }
   .abajo { --sel: var(--pistacho); --sel-tinta: #000; }
@@ -254,6 +264,7 @@
   .lectura::first-letter { font-size: 1.5em; font-weight: 700; }
   button.casilla i { border-radius: 50%; }
   .hecho button.casilla i { background: var(--lacre); border-color: var(--lacre); color: var(--papel); }
+  .interruptor :checked + i { background: var(--lacre); border-color: var(--lacre); }
   .pestanas a { border-right: 0; }
   .pestanas a[aria-current] { background: none; color: var(--lacre); box-shadow: inset 0 -3px 0 var(--lacre); }
   .dia .hilo::after { border-width: 1px; border-radius: 50%; }
@@ -458,6 +469,9 @@
   button.casilla { background: none; }
   button.casilla i { width: 24px; height: 24px; border: 1.5px solid var(--tenue); border-radius: 50%; line-height: 21px; color: #fff; }
   .hecho button.casilla i { background: var(--azul); border-color: var(--azul); color: var(--sel-tinta); }
+  .interruptor i { width: 51px; height: 31px; border: 0; background: #78788040; }
+  .interruptor i::before { top: 2px; left: 2px; width: 27px; height: 27px; background: #fff !important; box-shadow: 0 2px 6px #0003; }
+  .interruptor :checked + i { background: #34c759; }
   .pestanas { margin: 4px 20px 10px; padding: 2px; border: 0; border-radius: 12px; background: var(--pozo); }
   .pestanas a { border: 0; border-radius: 10px; padding: 8px; }
   .pestanas a[aria-current] { background: var(--base); color: var(--tinta); }
@@ -600,6 +614,7 @@
   .toques [aria-current] { background: #dedede; color: #000; box-shadow: var(--hondo); font-weight: 700; }
   button.casilla { background: none; box-shadow: none; padding: 0; }
   button.casilla i { width: 20px; height: 20px; border: 0; background: #fff; box-shadow: var(--hondo); line-height: 20px; }
+  .interruptor i, .interruptor :checked + i { border: 0; box-shadow: var(--hondo); } .interruptor i::before, .interruptor :checked + i::before { line-height: 20px; }
   .hecho button.casilla i { background: #fff; color: #000; }
   .marco > .anadir, .paginas, .ir { border: 0; padding: 10px; }
   .pestanas { padding: 8px 4px 0; gap: 0; }
@@ -812,7 +827,7 @@
   &[data-tema=oscuro] .lado::after, &[data-tema=oscuro] .entrar main::after { content: ''; position: absolute; z-index: -2; top: 0; left: 0; right: 0; height: calc(var(--agua) - 6px); pointer-events: none; background:
     radial-gradient(1.1px 1.1px at 24px 21px, #fff, #0000) 0 0 / 173px 97px, radial-gradient(.9px .9px at 118px 60px, #cfe4ff, #0000) 0 0 / 211px 121px,
     radial-gradient(1.5px 1.5px at 301px 34px, #fff, #0000) 0 0 / 409px 139px, radial-gradient(.8px .8px at 62px 83px, #ffffffb0, #0000) 0 0 / 97px 109px, radial-gradient(.8px .8px at 40px 12px, #ffffff90, #0000) 0 0 / 71px 61px; }
-  &[data-tema=oscuro]:is([data-cielo="2"], [data-cielo="3"], [data-cielo="4"], [data-cielo="5"], [data-cielo="6"], [data-cielo="7"], [data-cielo="8"]) .lado::after { opacity: .3; }
+  &[data-tema=oscuro][data-cielo]:not([data-cielo="0"], [data-cielo="1"]) .lado::after { opacity: .3; }
   /* Llueve aquí cuando llueve fuera. */
   &:is([data-cielo="4"], [data-cielo="5"], [data-cielo="6"], [data-cielo="8"]) .arriba::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: -72px; bottom: 0; pointer-events: none; background:
     radial-gradient(ellipse .8px 11px at 19px 18px, var(--gota) 60%, #0000) 0 0 / 113px 72px, radial-gradient(ellipse .8px 8px at 61px 55px, var(--gota) 60%, #0000) 0 0 / 151px 72px,
@@ -1176,6 +1191,8 @@
   button.casilla i::after { inset: 2.4px; background: var(--base); transition: scale .22s cubic-bezier(.2, .8, .3, 1); }
   button.casilla:hover i::after { scale: .55; }
   .hecho button.casilla i { color: var(--sobre); } .hecho button.casilla i::after { scale: 0; }
+  .interruptor i, .interruptor :checked + i { border: 1px solid #a9793f; }
+  .interruptor i::before { top: 3px; left: 3px; width: 20px; height: 20px; background: var(--tono); -webkit-mask: var(--estrella) 0 0 / 100% 100% no-repeat; mask: var(--estrella) 0 0 / 100% 100% no-repeat; } .interruptor :checked + i::before { background: var(--sobre); }
 
   .dia .hilo::before { background: var(--raya); }
   .dia .hilo::after { border-radius: 0; rotate: 45deg; } .dia .evento .hilo::after { background: var(--ocre); }
@@ -1526,7 +1543,7 @@
     body::after { will-change: transform; animation: olea 13s linear infinite; }
     .portada .logo { display: inline-block; animation: flota 7s ease-in-out infinite alternate; }
     .lado::before, .entrar main::before { will-change: transform; animation: nada 46s ease-in-out infinite alternate; }
-    &[data-tema=oscuro] .entrar main::after, &[data-tema=oscuro]:not([data-cielo="2"], [data-cielo="3"], [data-cielo="4"], [data-cielo="5"], [data-cielo="6"], [data-cielo="7"], [data-cielo="8"]) .lado::after { animation: titila 5s ease-in-out infinite alternate; }
+    &[data-tema=oscuro] .entrar main::after, &[data-tema=oscuro]:is(:not([data-cielo]), [data-cielo="0"], [data-cielo="1"]) .lado::after { animation: titila 5s ease-in-out infinite alternate; }
     .arriba::before { will-change: transform; animation: llueve 1.1s linear infinite; }
     button.casilla:disabled i { animation: burbuja .5s ease-out; } }
   @keyframes emerge { from { transform: translateY(16px); opacity: 0; } }

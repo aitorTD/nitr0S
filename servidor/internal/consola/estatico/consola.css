@@ -42,7 +42,7 @@ a { color: inherit; text-underline-offset: 3px; }
 p { margin: 0 0 12px; }
 form { margin: 0; }
 input, select, textarea, button { border-radius: 0; }
-[hidden], html:not(.js) .con-guion { display: none !important; }
+[hidden], html:not(.js) .con-guion, .js .sin-guion { display: none !important; }
 :focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
 button, summary, a, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* Es una aplicación: lo que se toca no se selecciona, ni se arrastra, ni saca el menú del navegador;
@@ -336,7 +336,20 @@ textarea.nota-texto + .nota { margin: 6px 0 0; }
 .nota-de { flex: none; font: 700 18px/1 var(--titulo); }
 .enlazada { text-decoration: none; }
 .enlazada::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--tenue); border-width: 2px 2px 0 0; transform: rotate(45deg); }
-.enlazada:hover .nombre { text-decoration: underline; text-underline-offset: 3px; }
+.enlazada:hover .nombre, .elige:hover .nombre { text-decoration: underline; text-underline-offset: 3px; }
+/* Una fila que se elige entera: el botón la tapa y no se ve. */
+.elige { position: relative; }
+.elige > button { position: absolute; inset: 0; width: 100%; min-height: 0; margin: 0; opacity: 0 !important; }
+.elige:has(:focus-visible) { outline: 2px solid var(--tinta); outline-offset: -2px; }
+/* Un interruptor: lo cambia la fila entera. Cada tema dice de qué forma es. */
+.interruptor { margin: 0; gap: 4px 16px; cursor: pointer; font-weight: 400; }
+.interruptor input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; pointer-events: none; }
+.interruptor i { flex: none; position: relative; width: 48px; height: 28px; border: 2px solid var(--tinta); background: var(--base); }
+.interruptor i::before { content: ''; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: inherit; background: var(--tinta); }
+.interruptor :checked + i { background: var(--sel); border-color: var(--sel); }
+.interruptor :checked + i::before { transform: translateX(20px); background: var(--sel-tinta); }
+.interruptor :focus-visible + i { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.interruptor:has(:disabled) { cursor: default; } .interruptor :disabled + i { opacity: .45; }
 .marco > .toques { padding: 0 14px 14px; border-bottom: var(--filo); }
 .marco > .anadir:has(+ .toques:not([hidden])) { border-bottom: 0; padding-bottom: 10px; }
 .anadir.en-dos { flex-wrap: wrap; }
@@ -465,13 +478,12 @@ body.entrar main { flex: 0 1 auto; max-width: 760px; margin: auto; padding: 24px
 }
 
 /* --- El tiempo --------------------------------------------------------------- */
-.horas-cielo { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); text-align: center; }
+.horas-cielo { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); text-align: center; }
 .horas-cielo > div { padding: 12px 2px; border-right: 1px solid var(--raya); }
 .horas-cielo > div:last-child { border-right: 0; }
 .horas-cielo .ico { width: 30px; height: 30px; stroke-width: 1.7; display: block; margin: 8px auto; }
 .horas-cielo b { display: block; font: 700 18px/1.2 var(--titulo); }
 .horas-cielo span { display: block; font: 400 13px/1.3 var(--mono); color: var(--tenue); min-height: 17px; }
-.horas-cielo .pasado { opacity: .4; }
 .semana-cielo .fila > summary { display: grid; grid-template-columns: 96px 32px 52px minmax(0, 1fr) 14px; gap: 14px; }
 .semana-cielo .ico { width: 30px; height: 30px; stroke-width: 1.7; }
 .semana-cielo .rotulo { font-weight: 600; }
@@ -484,11 +496,12 @@ body.entrar main { flex: 0 1 auto; max-width: 760px; margin: auto; padding: 24px
 .tramo i b { position: absolute; top: 0; bottom: 0; min-width: 6px; background: var(--tinta); }
 .semana-cielo .fila .dentro { padding: 0; border-top: 1px solid var(--raya); }
 .semana-cielo .fila .dentro > p { padding: 12px 14px 0; margin: 0; }
+.semana-cielo .fila .dentro > p:last-child { padding-bottom: 12px; }
 @media (max-width: 760px) {
   .semana-cielo .fila > summary { grid-template-columns: 78px 28px 38px minmax(0, 1fr) 12px; gap: 8px; }
   .semana-cielo .rotulo { font-size: 14px; }
   .tramo { gap: 6px; grid-template-columns: 26px minmax(0, 1fr) 26px; font-size: 13px; }
-  .horas-cielo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .horas-cielo { grid-template-columns: repeat(min(var(--n, 8), 4), minmax(0, 1fr)); }
   .horas-cielo > div:nth-child(4) { border-right: 0; }
   .horas-cielo > div:nth-child(n+5) { border-top: 1px solid var(--raya); }
 }
@@ -708,7 +721,7 @@ li.tirando > :not(.tras) { transform: translateX(var(--x, 0)); }
 .basta > .tras { background: var(--sel); color: var(--sel-tinta); }
 li.regresa > :not(.tras) { transition: transform .2s cubic-bezier(.2, .7, .3, 1); } li.regresa > .tras { transition: width .2s cubic-bezier(.2, .7, .3, 1); }
 /* Con el dedo no hay ratón que avise: lo pulsado se ve al pulsarlo. */
-.dedo :is(.fila > summary, a.fila, .ir, a.que, .cifras > a, .ficha):active { background: var(--pozo); }
+.dedo :is(.fila > summary, a.fila, .elige, .ir, a.que, .cifras > a, .ficha):active { background: var(--pozo); }
 .dedo :is(.abajo a, .lado nav a, .pestanas a, .dias a):active { opacity: .6; }
 
 /* --- El movimiento ----------------------------------------------------------------
@@ -753,10 +766,11 @@ li.regresa > :not(.tras) { transition: transform .2s cubic-bezier(.2, .7, .3, 1)
   @keyframes vuelve { from { transform: translateX(-32px); opacity: 0; } }
   .hueco i::before { animation: late .9s ease-in-out infinite alternate; }
   @keyframes late { to { opacity: .4; } }
-  .entrar button:disabled { animation: late .7s ease-in-out infinite alternate; }
+  .entrar button:disabled, .elige[data-enviado] { animation: late .7s ease-in-out infinite alternate; }
+  .interruptor i { transition: background-color .16s, border-color .16s; } .interruptor i::before { transition: transform .18s cubic-bezier(.3, .9, .4, 1), background-color .16s; }
   dialog[open] { animation: asoma .18s cubic-bezier(.2, .8, .2, 1); } dialog[open]::backdrop { animation: aparece .18s ease-out; }
   @keyframes asoma { from { transform: translateY(14px) scale(.98); opacity: 0; } }
   @keyframes aparece { from { opacity: 0; } }
-  .enlazada::after { transition: translate .16s ease-out; } .enlazada:hover::after { translate: 3px 0; }
+  .enlazada::after { transition: translate .16s ease-out; } .enlazada:hover::after, .elige:hover .enlazada::after { translate: 3px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .tope, .lado, .velo { transition: none !important; } }

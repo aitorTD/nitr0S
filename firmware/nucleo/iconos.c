@@ -241,6 +241,14 @@ static const pieza_t ico_cielo_niebla[] = {
     FIN,
 };
 
+// Medio sol, y debajo el polvo.
+static const pieza_t ico_cielo_calima[] = {
+    A(24, 27, 9, O6 | O7 | O0 | O1),
+    L(24, 6, 24, 12), L(9, 12, 13, 16), L(39, 12, 35, 16), L(3, 27, 9, 27), L(39, 27, 45, 27),
+    L(3, 34, 45, 34), L(9, 41, 39, 41),
+    FIN,
+};
+
 static const pieza_t ico_cielo_llovizna[] = {
     NUBE_ALTA,
     L(16, 37, 15, 40), L(25, 42, 24, 45), L(34, 37, 33, 40),
@@ -395,6 +403,7 @@ static const pieza_t *dibujo(const char *id) {
         {"cielo-luna-nube", ico_cielo_luna_nube}, {"cielo-niebla", ico_cielo_niebla},
         {"cielo-llovizna", ico_cielo_llovizna},   {"cielo-chubascos", ico_cielo_chubascos},
         {"cielo-nieve", ico_cielo_nieve},         {"cielo-tormenta", ico_cielo_tormenta},
+        {"cielo-calima", ico_cielo_calima},
         {"dato-paraguas", ico_dato_paraguas},     {"dato-gota", ico_dato_gota},
         {"dato-humedad", ico_dato_humedad},       {"dato-viento", ico_dato_viento},
         {"dato-amanece", ico_dato_amanece},       {"dato-anochece", ico_dato_anochece},

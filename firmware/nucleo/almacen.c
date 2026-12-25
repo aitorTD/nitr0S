@@ -33,6 +33,7 @@
 #define CAMPO_CIELO 1
 #define CAMPO_PREVISION 5
 #define CAMPO_CIELO_FINO 6
+#define CAMPO_DETALLE 7
 #define CAMPO_GRADOS 2
 #define CAMPO_HUMEDAD 3
 #define CAMPO_MEDIDO 4
@@ -361,7 +362,10 @@ bool n0_almacen_prevision(n0_prevision_t *out) {
     const n0_ent_t *e = el_parte(&medido);
     uint16_t n = 0;
     const uint8_t *b = e ? n0_ent_valor(&g_al->fus, e, CAMPO_PREVISION, &n) : NULL;
-    return n0_prevision_leer(b, n, out);
+    if (!n0_prevision_leer(b, n, out)) return false;
+    b = n0_ent_valor(&g_al->fus, e, CAMPO_DETALLE, &n);
+    n0_detalle_leer(b, n, out);
+    return true;
 }
 
 bool n0_almacen_firmware(n0_firmware_t *out) {

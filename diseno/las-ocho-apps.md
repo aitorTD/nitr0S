@@ -10,7 +10,7 @@ pantalla principal: se lee de izquierda a derecha y de arriba abajo.
 | 3 | **Recordatorios** | casilla marcada | Existe (`apps/tareas.c`, id `tareas`) |
 | 4 | **Noticias** | periódico | Existe (`apps/noticias.c`, id `noticias`) |
 | 5 | **Horario** | el día por horas | Existe (`apps/horario.c`, id `horario`): el día hora a hora y la semana |
-| 6 | **Clima** | sol tras nube | Existe (`apps/clima.c`, id `clima`): la semana que baja la Pi |
+| 6 | **Clima** | sol tras nube | Existe (`apps/clima.c`, id `clima`): la previsión de AEMET que baja la Pi |
 | 7 | **Ajustes** | controles | Existe (`apps/estado.c`, id `estado`) |
 | 8 | **Pomodoro** | cronómetro | Existe (`apps/pomodoro.c`, id `pomodoro`); ver [Pomodoro](pomodoro.md) |
 | 9 | **Libros** | libro abierto | Existe (`apps/libros.c`, id `libros`) |

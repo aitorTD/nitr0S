@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -185,41 +186,78 @@ type cieloFijo struct{ tiempo.Dato }
 
 func (c *cieloFijo) Actual(context.Context) (tiempo.Dato, error) { return c.Dato, nil }
 func (c *cieloFijo) Lugar() tiempo.Lugar                         { return c.Dato.Lugar }
-func (c *cieloFijo) Poner(l tiempo.Lugar) (tiempo.Lugar, error) {
-	if l.Lat > 90 {
-		return l, tiempo.ErrLugar
+func (c *cieloFijo) Poner(codigo string, sigue bool) (tiempo.Lugar, error) {
+	if codigo == "99999" {
+		return tiempo.Lugar{}, tiempo.ErrLugar
 	}
+	l := tiempo.Lugar{Codigo: codigo, Nombre: "El " + codigo, Sigue: sigue}
 	c.Dato.Lugar, c.Ciudad = l, l.Nombre
 	return l, nil
 }
-func (c *cieloFijo) Buscar(_ context.Context, q string) ([]tiempo.Lugar, error) {
-	if q == "Nada" {
-		return nil, nil
-	}
-	return []tiempo.Lugar{{Nombre: q, Region: "Región <b>", Lat: 1.5, Lon: -2}}, nil
-}
 
 func TestCambiarElLugar(t *testing.T) {
-	c := &cieloFijo{tiempo.Dato{Ciudad: "Granada", MedidoEn: 1764300000, Lugar: tiempo.DeFabrica}}
+	c := &cieloFijo{tiempo.Dato{Ciudad: "Granada", MedidoEn: 1764300000, Elaborado: 1764295000, Lugar: tiempo.DeFabrica}}
 	f := conTiempo(t, c)
 	f.entrar()
 	_, h := f.get("/clima")
-	debe(t, h, "Granada, Andalucía, España", "Open-Meteo")
-	noDebe(t, h, `aria-label="Usar`)
-	_, h = f.get("/clima?q=Ja%C3%A9n")
-	debe(t, h, `name="nombre" value="Jaén"`, `name="lat" value="1.5"`, `name="lon" value="-2"`, "Región &lt;b&gt;")
-	if _, h = f.get("/clima?q=Nada"); !strings.Contains(h, "ningún sitio que se llame «Nada»") {
-		t.Error("no dice que no lo encuentra")
+	debe(t, h, "Granada, Andalucía", "Previsión de AEMET", `href="https://www.aemet.es/"`)
+	noDebe(t, h, `name="codigo"`, "deja de seguirlo")
+	_, h = f.get("/clima?q=ja%C3%A9n")
+	debe(t, h, `id="lugar" style="margin-bottom:22px" open`, `name="codigo" value="23050" aria-label="Jaén, Andalucía"`)
+	// Según se escribe sale solo la lista, y es la misma.
+	_, trozo := f.get("/clima/lugares?q=ja%C3%A9n")
+	if !strings.HasPrefix(trozo, `<ul class="filas" id="lugares">`) || !strings.Contains(h, trozo) {
+		t.Errorf("no es la misma lista:\n%s", trozo)
 	}
-	_, h = f.post("/clima/lugar", url.Values{"nombre": {"Jaén"}, "region": {"España"}, "lat": {"37,77"}, "lon": {"-3.79"}})
-	debe(t, h, "<h1>Jaén</h1>", "Jaén, España")
-	if c.Dato.Lugar != (tiempo.Lugar{Nombre: "Jaén", Region: "España", Lat: 37.77, Lon: -3.79}) {
-		t.Errorf("queda %+v", c.Dato.Lugar)
+	_, h = f.get("/clima/lugares?q=%3Cb%3Exyzzy")
+	debe(t, h, "ningún municipio con ese nombre")
+	if _, h = f.get("/clima/lugares?q="); strings.Contains(h, "<li") {
+		t.Errorf("sin buscar nada: %s", h)
 	}
-	_, h = f.post("/clima/lugar", url.Values{"nombre": {"x"}, "lat": {"norte"}, "lon": {"1"}})
-	debe(t, h, "son números", "<h1>Jaén</h1>")
-	_, h = f.post("/clima/lugar", url.Values{"nombre": {"x"}, "lat": {"95"}, "lon": {"1"}})
-	debe(t, h, "Ese lugar no vale.", "<h1>Jaén</h1>")
+	_, h = f.post("/clima/lugar", url.Values{"codigo": {"23050"}})
+	debe(t, h, "<h1>El 23050</h1>")
+	_, h = f.post("/clima/lugar", url.Values{"codigo": {"99999"}})
+	debe(t, h, "Ese lugar no vale.", "<h1>El 23050</h1>")
+}
+
+func TestSeguirLaUbicacion(t *testing.T) {
+	c := &cieloFijo{tiempo.Dato{Ciudad: "Granada", MedidoEn: 1764300000, Lugar: tiempo.DeFabrica}}
+	f := conTiempo(t, c)
+	if _, h := f.post("/clima/aqui", url.Values{"activa": {"1"}, "lat": {"37.77"}, "lon": {"-3.79"}}); c.Dato.Lugar != tiempo.DeFabrica {
+		t.Fatalf("se puede sin entrar: %s", h)
+	}
+	f.entrar()
+	_, h := f.get("/ajustes")
+	debe(t, h, `id="ubicacion"`, "Granada, Andalucía", `role="switch" id="aqui">`)
+	manda := func(activa, lat, lon string, codigo int, dice string) {
+		t.Helper()
+		r, h := f.post("/clima/aqui", url.Values{"activa": {activa}, "lat": {lat}, "lon": {lon}})
+		if r.StatusCode != codigo || !strings.Contains(h, dice) {
+			t.Errorf("%q %s,%s: %d %s", activa, lat, lon, r.StatusCode, h)
+		}
+	}
+	manda("", "37.77", "-3.79", 409, "a mano")
+	manda("1", "", "", 400, "Falta la posición.")
+	manda("1", "NaN", "0", 400, "Ese lugar no vale")
+	manda("1", "48.85", "2.35", 400, "los municipios de España.")
+	if c.Dato.Lugar != tiempo.DeFabrica {
+		t.Fatalf("un fallo ha cambiado el lugar: %+v", c.Dato.Lugar)
+	}
+	manda("1", "37.77", "-3.79", 200, `"codigo":"23050"`)
+	if !c.Dato.Lugar.Sigue {
+		t.Error("no se apunta que lo pone un dispositivo")
+	}
+	_, h = f.get("/ajustes")
+	debe(t, h, `id="aqui" data-sigue>`)
+	_, h = f.get("/clima")
+	debe(t, h, "deja de seguirlo")
+	manda("", "37.18", "-3.6", 200, `"codigo":"18087"`)
+	manda("0", "", "", 200, `"codigo":"18087"`) // se queda donde estaba
+	manda("", "37.77", "-3.79", 409, "a mano")
+	// Elegir uno a mano manda sobre el dispositivo.
+	manda("1", "37.77", "-3.79", 200, `"codigo":"23050"`)
+	f.post("/clima/lugar", url.Values{"codigo": {"18087"}})
+	manda("", "37.77", "-3.79", 409, "a mano")
 }
 
 func TestCuandoSeSincroniza(t *testing.T) {
@@ -242,18 +280,37 @@ func TestElTiempo(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 	_, h := f.get("/clima")
-	debe(t, h, "Todavía no se ha podido bajar")
+	debe(t, h, "No se ha podido descargar la previsión")
 
-	hoy := time.Unix(1764300000, 0).Local()
-	p := &tiempo.Prevision{Primer: time.Date(hoy.Year(), hoy.Month(), hoy.Day()-1, 0, 0, 0, 0, time.UTC)}
-	for i := 0; i < 3; i++ {
-		p.Dias = append(p.Dias, tiempo.Dia{Cielo: byte(6 + i), Max: int8(10 + i), Min: int8(-i), Prob: tiempo.SinDato, Litros: 25})
+	// Son las 03:20 UTC del viernes 28, y allí las 15:20: la hora que vale es la de allí.
+	p := &tiempo.Prevision{Desfase: 12 * 3600, Primer: time.Date(2025, 11, 27, 0, 0, 0, 0, time.UTC)}
+	nada := tiempo.Mitad{Cielo: tiempo.SinDato, Prob: tiempo.SinDato}
+	for i := 0; i < 5; i++ {
+		p.Dias = append(p.Dias, tiempo.Dia{Cielo: byte(4 + i), Max: int8(30 + i), Min: int8(-i), Prob: tiempo.SinDato,
+			Litros: tiempo.SinLitros, Viento: tiempo.SinDato, Mitades: [2]tiempo.Mitad{nada, nada}})
+	}
+	p.Dias[1].Litros, p.Dias[1].Viento, p.Dias[1].Amanece, p.Dias[1].Anochece = 25, 19, 500, 1075
+	p.Dias[3].Mitades = [2]tiempo.Mitad{{Cielo: tiempo.CieloNiebla, Prob: 5}, {Cielo: tiempo.CieloTormenta, Prob: 60}}
+	for k := 0; k < 26; k++ { // hasta las seis del cuarto día
+		p.Tramos = append(p.Tramos, tiempo.Tramo{Cielo: tiempo.CieloDespejado, Grados: int8(k), Prob: byte(k)})
 	}
 	f = conTiempo(t, &cieloFijo{tiempo.Dato{Grados: 7, Ciudad: "Granada", MedidoEn: 1764300000, Cielo: tiempo.CieloNieve, Prevision: p}})
 	f.entrar()
 	_, h = f.get("/clima")
-	debe(t, h, "Granada", "Nieve", ">hoy<", ">mañana<", "2,5 mm")
-	noDebe(t, h, "255%", "Chubascos") // ese era el de ayer
+	debe(t, h, "Granada", "Nieve", ">hoy<", ">mañana<", " · 2,5 mm · viento 19 km/h · sol de 08:20 a 17:55")
+	noDebe(t, h, "255", "6553", "Llovizna</b>", ">12°<") // el de ayer, y las doce de hoy
+	horas, resto, _ := strings.Cut(h, "La semana")
+	_, horas, _ = strings.Cut(horas, "Próximas horas")
+	debe(t, horas, "--n:8", ">Ahora<", "<b>7°</b><span>13%</span>", ">18:00<", ">00:00<", ">20°<")                                                                                                                  // y un día por delante
+	debe(t, horas, `<span>18:00</span><svg class="ico" role="img" aria-label="Despejado"><use href="#i-cielo0n"/>`, `<span>00:00</span><svg class="ico" role="img" aria-label="Despejado"><use href="#i-cielo0"/>`) // de ese día no se sabe el sol
+	noDebe(t, horas, ">15:00<", ">13°<", ">21°<")
+	debe(t, resto, "--n:3", "--n:2", ">Tarde<", "<b>Tormenta</b><span>60%</span>")
+	if n := strings.Count(resto, `class="horas-cielo"`); n != 3 { // hoy, mañana y el de las mitades
+		t.Errorf("%d días con ratos", n)
+	}
 	_, js := f.get("/tiempo")
-	debe(t, js, `"cielo":7`, `"nombre":"Nieve"`, `"grados":7`)
+	debe(t, js, `"cielo":7`, `"dibujo":"7"`, `"nombre":"Nieve"`, `"grados":7`)
+	for _, s := range regexp.MustCompile(`#i-cielo\w+`).FindAllString(h, -1) {
+		debe(t, h, `<symbol id="`+s[1:]+`"`)
+	}
 }

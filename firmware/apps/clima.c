@@ -5,7 +5,8 @@
 //
 // De HOY se enseña la temperatura de ahora y las veinticuatro horas que vienen, que
 // cruzan la medianoche: a las nueve de la noche las horas de hoy ya no le sirven a
-// nadie. De los demás, el día entero.
+// nadie. De mañana, el día entero. AEMET no da más horas: de los dos días que siguen, el
+// cielo de la mañana y el de la tarde.
 //
 // Los días que ya han pasado no salen. Un aparato que lleva tres días sin red enseña los
 // que le quedan, y dice de cuándo son los datos.
@@ -140,15 +141,17 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     int16_t n = n0_clima(v, p, e->sel, e->titulo, e->temp, n0_cielo_nombre(cielo),
                          n0_cielo_icono(cielo, actual && n0_clima_noche(d, (int)e->minuto)));
 
-    // De cuándo son los datos.
+    // De quién y de cuándo son los datos. Los de antes de AEMET no dicen cuándo se elaboraron.
+    const bool aemet = e->p.elaborada_s > 0;
+    const int64_t datos = aemet ? e->p.elaborada_s + e->p.desfase_s : medido;
     int md, mmes;
-    n0_dia_civil((int32_t)(medido / 86400), &md, &mmes);
-    if (e->hoy >= 0 && medido / 86400 == e->p.primer + e->hoy)
-        snprintf(e->medido, sizeof(e->medido), "%02d:%02d", (int)(medido % 86400 / 3600),
-                 (int)(medido % 3600 / 60));
+    n0_dia_civil((int32_t)(datos / 86400), &md, &mmes);
+    if (e->hoy >= 0 && datos / 86400 == e->p.primer + e->hoy)
+        snprintf(e->medido, sizeof(e->medido), "%02d:%02d", (int)(datos % 86400 / 3600),
+                 (int)(datos % 3600 / 60));
     else
         snprintf(e->medido, sizeof(e->medido), "%d %s", md, N0_MESES_CORTOS[mmes - 1]);
-    if (e->t.medido_s > 0) n0_clima_dato(v, n, "Datos", e->medido, "");
+    if (e->t.medido_s > 0) n0_clima_dato(v, n, aemet ? "AEMET" : "DATOS", e->medido, "");
 
     // Los dos primeros van sin dibujo, al lado del número grande.
     grados(e->max, sizeof(e->max), d->max);
@@ -156,7 +159,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_clima_dato(v, n, "MÁX", e->max, NULL);
     n0_clima_dato(v, n, "MÍN", e->min, NULL);
     pct(e->prob, sizeof(e->prob), d->prob);
-    snprintf(e->litros, sizeof(e->litros), "%d,%d mm", d->litros / 10, d->litros % 10);
+    if (i >= e->p.n_litros) snprintf(e->litros, sizeof(e->litros), "—");
+    else snprintf(e->litros, sizeof(e->litros), "%d,%d mm", d->litros / 10, d->litros % 10);
     if (d->viento == N0_CLIMA_SIN_DATO) snprintf(e->viento, sizeof(e->viento), "—");
     else snprintf(e->viento, sizeof(e->viento), "%d km/h", d->viento);
     pct(e->humedad, sizeof(e->humedad),
@@ -170,8 +174,19 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_clima_dato(v, n, "Amanece", e->sale, "dato-amanece");
     n0_clima_dato(v, n, "Anochece", e->pone, "dato-anochece");
 
-    int desde = i * 8 + (es_hoy ? (int)(e->minuto / 180) : 0);
-    for (int k = 0; k < TRAMOS && desde + k < e->p.n_tramos; k++) {
+    // Las horas. El día que no las tiene enteras valen más su mañana y su tarde; hoy, en cuanto
+    // quedan unas pocas.
+    const int desde = i * 8 + (es_hoy ? (int)(e->minuto / 180) : 0), quedan = e->p.n_tramos - desde;
+    const bool pocas = quedan < (es_hoy ? 3 : TRAMOS) && i < e->p.n_mitades;
+    bool medios = false;
+    for (int k = es_hoy && e->minuto >= 720; pocas && k < 2; k++) {
+        const n0_clima_mitad_t *m = &e->p.mitades[i][k];
+        if (m->cielo >= N0_FINO__N) continue;
+        medios = true;
+        n0_medio_dia(v, n, k ? "Tarde" : "Mañana", n0_cielo_nombre(m->cielo), n0_cielo_icono(m->cielo, false),
+                     m->prob == N0_CLIMA_SIN_DATO ? -1 : m->prob);
+    }
+    for (int k = 0; !medios && k < TRAMOS && k < quedan; k++) {
         const n0_clima_tramo_t *t = &e->p.tramos[desde + k];
         const int di = (desde + k) / 8, h = (desde + k) % 8 * 3;
         if (es_hoy && k == 0) snprintf(e->hora[k], sizeof(e->hora[k]), "YA");
@@ -209,10 +224,10 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "Previsión semanal",
-    .texto = "Temperatura, lluvia, viento y humedad para los próximos siete días.",
-    .novedades = "Diseño adaptado a cada tema.",
-    .version = "0.9.12",
-    .datos = "Panel web",
+    .texto = "Temperatura, lluvia, viento y humedad para los próximos siete días, con la previsión de AEMET.",
+    .novedades = "Previsión de AEMET para cualquier municipio de España.",
+    .version = "0.9.35",
+    .datos = "AEMET",
 };
 
 const n0_app_t n0_app_clima = {

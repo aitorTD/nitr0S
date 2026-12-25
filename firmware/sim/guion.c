@@ -507,22 +507,27 @@ int guion_ejecutar(const char *dir, int tema) {
         n0_almacen_fijar(&g_almacen, e, 50, 1, H, 64);
         n0_almacen_fijar(&g_almacen, e, 50, 2, LEIDAS, 4);
     }
-    // El tiempo (tipo 40): ocho días desde hoy, cada uno con un cielo distinto para
-    // verlos todos. El formato es el de servidor/internal/tiempo/prevision.go.
+    // El tiempo (tipo 40), con la forma del de AEMET: siete días desde hoy, las horas de los dos
+    // primeros y, de cuatro, la mañana y la tarde. Cada día con un cielo distinto, para verlos todos.
+    // Sin hora de elaboración, que es con lo que saldría firmado por AEMET, y está inventado. El
+    // formato es el de servidor/internal/tiempo/prevision.go.
     {
-        static const struct { uint8_t c; int8_t max, min; uint8_t prob, mm, viento; } D[] = {
-            {4, 13, 6, 60, 12, 18}, {1, 15, 4, 5, 0, 9},  {8, 11, 7, 95, 184, 42}, {7, 2, -3, 80, 61, 25},
-            {3, 9, -1, 10, 0, 4},   {0, 16, 2, 0, 0, 12}, {6, 12, 5, 45, 23, 30}, {2, 14, 6, 20, 0, 15}};
-        int64_t hoy = (int64_t)time(NULL) / 86400, medido = (int64_t)time(NULL) - 600;
-        uint8_t b[400] = {1, 0, (uint8_t)(hoy >> 8), (uint8_t)hoy, 8, 64, 7, 'G', 'r', 'a', 'n', 'a', 'd', 'a'};
+        static const struct { uint8_t c; int8_t max, min; uint8_t prob, mm, viento, tarde; } D[] = {
+            {4, 13, 6, 60, 12, 18, 2}, {1, 15, 4, 5, 0, 9, 1}, {8, 11, 7, 95, 0, 42, 8}, {7, 2, -3, 80, 0, 25, 3},
+            {9, 19, 8, 5, 0, 14, 0},   {0, 16, 2, 0, 0, 12, 0}, {3, 9, -1, 10, 0, 4, 0}};
+        const int64_t hoy = (int64_t)time(NULL) / 86400, medido = (int64_t)time(NULL) - 600;
+        uint8_t b[400] = {1, 0, (uint8_t)(hoy >> 8), (uint8_t)hoy, 7, 19, 7, 'G', 'r', 'a', 'n', 'a', 'd', 'a'};
+        uint8_t det[9 + 16] = {1, (uint8_t)(hoy >> 8), (uint8_t)hoy, 0, 0, 0, 0, 2, 4};
         uint16_t w = 14;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 7; i++) {
             const uint8_t d[12] = {D[i].c, (uint8_t)D[i].max, (uint8_t)D[i].min, D[i].prob, 0, D[i].mm,
                                    D[i].viento, 72, 505 >> 8, 505 & 255, 1081 >> 8, 1081 & 255};
             memcpy(b + w, d, 12);
             w = (uint16_t)(w + 12);
+            const uint8_t medios[4] = {i == 2 ? 5 : D[i].c, (uint8_t)(D[i].prob * 3 / 4), D[i].tarde, D[i].prob};
+            if (i < 4) memcpy(det + 9 + 4 * i, medios, 4);
         }
-        for (int i = 0; i < 64; i++) {
+        for (int i = 0; i < 19; i++) {
             int h = i % 8, m = D[i / 8].min, r = D[i / 8].max - m;
             static const int CURVA[8] = {2, 1, 0, 5, 9, 10, 6, 4};
             b[w++] = h == 7 ? 0 : h % 3 == 2 ? 1 : D[i / 8].c;
@@ -536,6 +541,7 @@ int guion_ejecutar(const char *dir, int tema) {
         n0_almacen_fijar(&g_almacen, e, 40, 3, "\0\x51", 2);
         n0_almacen_fijar(&g_almacen, e, 40, 4, t8, 8);
         n0_almacen_fijar(&g_almacen, e, 40, 6, "\x01", 1);
+        n0_almacen_fijar(&g_almacen, e, 40, 7, det, sizeof(det));
         n0_almacen_fijar(&g_almacen, e, 40, 5, b, w);
         n0_almacen_fijar(&g_almacen, e, 40, 1, "\x01", 1);
     }
@@ -704,8 +710,10 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_SIGUIENTE, 1, 0, 0, "46-noticias-pagina-2"},
         {NULL, 0, 0, 1, 0, "47-inicio"},
         {"clima", 0, 0, 0, 0, "48-clima-hoy"},
-        {NULL, N0_ACT_DERECHA, 2, 0, 0, "49-clima-tormenta"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "48b-clima-manana"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "49-clima-tormenta"},
         {NULL, N0_ACT_DERECHA, 1, 0, 0, "50-clima-nieve"},
+        {NULL, N0_ACT_DERECHA, 1, 0, 0, "50b-clima-calima"},
         {NULL, 0, 0, 1, 0, "51-inicio"},
         {"pomodoro", 0, 0, 0, 0, "52-pomodoro-listo"},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "53-pomodoro-corre"},

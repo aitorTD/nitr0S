@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -196,20 +197,21 @@ func TestUnCieloDesconocidoNoSePublica(t *testing.T) {
 	}
 }
 
-// Y si nunca se ha podido bajar nada, el fallo se devuelve tal cual para que
-// quien llama pueda distinguirlo de un fallo de verdad. Un servidor recién
-// arrancado sin internet no está roto: todavía no tiene nada que contar.
-func TestSinDatoDevuelveSuPropioError(t *testing.T) {
+// Y si nunca se ha podido bajar nada, no se inventa: se devuelve por qué.
+func TestSinDatoNoSePublica(t *testing.T) {
 	db := abrir(t)
-	f := &fuenteFalsa{err: tiempo.ErrSinDato}
-	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema})
-	if err := p.Publicar(context.Background()); err != tiempo.ErrSinDato {
-		t.Fatalf("devolvió %v y debería devolver ErrSinDato", err)
+	caida := errors.New("no contesta")
+	p := parte.Nuevo(db, &fuenteFalsa{err: caida}, parte.Config{ServerID: 1, Esquema: esquema})
+	if err := p.Publicar(context.Background()); err != caida {
+		t.Fatalf("devolvió %v", err)
+	}
+	if ops, _ := db.Ops(); len(ops) != 0 {
+		t.Fatalf("se escribieron %d operaciones sin nada que contar", len(ops))
 	}
 }
 
-// La previsión cambia una décima en cada consulta. Se manda al cambiar de día o cada
-// tres horas, no con cada medida.
+// La previsión cambia con las horas. Se manda al cambiar de día o cada tres, no con cada medida, y
+// siempre con su detalle.
 func TestLaPrevisionNoSeMandaConCadaMedida(t *testing.T) {
 	db := abrir(t)
 	hora := time.Unix(1797940000, 0)
@@ -218,10 +220,17 @@ func TestLaPrevisionNoSeMandaConCadaMedida(t *testing.T) {
 	p := parte.Nuevo(db, f, parte.Config{ServerID: 1, Esquema: esquema, Now: func() time.Time { return hora }})
 	max, enviadas := int8(0), func() (n int) {
 		ops, _ := db.Ops()
+		detalles := 0
 		for _, op := range ops {
-			if op.FieldID == parte.CampoPrevision {
+			switch op.FieldID {
+			case parte.CampoPrevision:
 				n++
+			case parte.CampoDetalle:
+				detalles++
 			}
+		}
+		if detalles != n {
+			t.Errorf("van %d previsiones y %d detalles", n, detalles)
 		}
 		return n
 	}
@@ -262,7 +271,7 @@ func TestAlCambiarDeLugarSePublicaYa(t *testing.T) {
 	db := abrir(t)
 	dia := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 	dato := func(ciudad string) tiempo.Dato {
-		return tiempo.Dato{Icono: tiempo.Sol, MedidoEn: 1797740000, Ciudad: ciudad, Lugar: tiempo.Lugar{Nombre: ciudad},
+		return tiempo.Dato{Icono: tiempo.Sol, MedidoEn: 1797740000, Ciudad: ciudad, Lugar: tiempo.Lugar{Codigo: ciudad},
 			Prevision: &tiempo.Prevision{Primer: dia, Dias: []tiempo.Dia{{Max: 9}}, Ciudad: ciudad}}
 	}
 	f := &fuenteFalsa{d: dato("Granada")}

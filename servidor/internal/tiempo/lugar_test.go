@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"net/http"
-	"strings"
 	"testing"
 	"unicode/utf8"
 )
@@ -16,18 +14,13 @@ func (l libreta) Apunte(k string) (string, error) { return l[k], nil }
 func (l libreta) Apuntar(k, v string) error       { l[k] = v; return nil }
 
 func TestCambiarDeLugar(t *testing.T) {
-	var pedidas []string
-	s, _ := servicioContra(t, func(w http.ResponseWriter, r *http.Request) {
-		pedidas = append(pedidas, r.URL.RawQuery)
-		w.Write([]byte(cuerpoOK))
-	})
 	m := libreta{}
-	s.memoria = m
-	if d, _ := s.Actual(context.Background()); d.Ciudad != "Granada" || d.Lugar != DeFabrica {
+	s, a, _ := contraAEMET(t, m)
+	if d := actual(t, s); d.Ciudad != "Granada" || d.Lugar != DeFabrica {
 		t.Errorf("de fábrica es %+v", d)
 	}
-	l, err := s.Poner(Lugar{Nombre: "  Jaén ", Region: "Andalucía, España", Lat: 37.76922, Lon: -3.79028})
-	if err != nil || l != (Lugar{"Jaén", "Andalucía, España", 37.77, -3.79}) {
+	l, err := s.Poner("23050", false)
+	if err != nil || l != (Lugar{"23050", "Jaén", "Andalucía", 37.77, -3.789, false}) {
 		t.Fatalf("%+v %v", l, err)
 	}
 	select {
@@ -35,37 +28,48 @@ func TestCambiarDeLugar(t *testing.T) {
 	default:
 		t.Error("no avisa de que ha cambiado")
 	}
-	d, err := s.Actual(context.Background())
-	if err != nil || d.Ciudad != "Jaén" || len(pedidas) != 2 || !strings.Contains(pedidas[1], "latitude=37.77&longitude=-3.79&") {
-		t.Errorf("sigue con lo de antes: %+v %v %v", d, err, pedidas)
+	if d := actual(t, s); d.Ciudad != "Jaén" || len(a.pedidas) != 2 || a.pedidas[1] != "23050" {
+		t.Errorf("sigue con lo de antes: %+v %v", d, a.pedidas)
 	}
-	// El mismo otra vez no tira nada.
-	if _, err := s.Poner(l); err != nil {
-		t.Error(err)
+	// El mismo otra vez no tira nada, aunque ahora lo ponga la ubicación.
+	if l, err = s.Poner("23050", true); err != nil || !l.Sigue {
+		t.Errorf("%+v %v", l, err)
 	}
-	if s.Actual(context.Background()); len(pedidas) != 2 || len(s.Cambio()) != 0 {
+	if d := actual(t, s); len(a.pedidas) != 2 || len(s.Cambio()) != 0 || !d.Lugar.Sigue {
 		t.Error("ponerlo igual vuelve a pedirlo")
 	}
 	if x := Nuevo(m).Lugar(); x != l {
 		t.Errorf("al reiniciar es %+v", x)
 	}
-	if x := Nuevo(libreta{claveLugar: "{"}).Lugar(); x != DeFabrica {
-		t.Errorf("con el apunte roto es %+v", x)
+	if _, err := s.Poner("99999", false); !errors.Is(err, ErrLugar) || s.Lugar() != l {
+		t.Errorf("un código que no existe da %v y queda %+v", err, s.Lugar())
+	}
+}
+
+// Los sitios que guardó una versión con Open-Meteo.
+func TestLosLugaresDeAntes(t *testing.T) {
+	for v, codigo := range map[string]string{
+		`{"nombre":"Granada","region":"Andalucía, España","latitud":37.19,"longitud":-3.61}`:     "18087",
+		`{"nombre":"Jaén","region":"Andalucía, España","latitud":37.77,"longitud":-3.79}`:        "23050",
+		`{"nombre":"Alacant","region":"Comunidad Valenciana","latitud":38.35,"longitud":-0.48}`:  "03014",
+		`{"nombre":"El Zaidín","region":"Andalucía, España","latitud":37.156,"longitud":-3.595}`: "18087",
+		`{"nombre":"Mi casa","latitud":37.12,"longitud":-3.59}`:                                  "18193", // La Zubia
+		`{"nombre":"Granada","region":"Nicaragua","latitud":11.93,"longitud":-85.96}`:            DeFabrica.Codigo,
+		`{"codigo":"08019","nombre":"Barcelona","latitud":41.383,"longitud":2.177,"sigue":true}`: "08019",
+		`{`: DeFabrica.Codigo,
+	} {
+		l := Nuevo(libreta{claveLugar: v}).Lugar()
+		if l.Codigo != codigo || l.Sigue != (codigo == "08019") {
+			t.Errorf("%s queda en %+v", v, l)
+		}
 	}
 }
 
 func TestLoDeOtroLugarNoSeEnsena(t *testing.T) {
-	falla := false
-	s, _ := servicioContra(t, func(w http.ResponseWriter, r *http.Request) {
-		if falla {
-			w.WriteHeader(500)
-			return
-		}
-		w.Write([]byte(cuerpoOK))
-	})
-	s.Actual(context.Background())
-	falla = true
-	s.Poner(Lugar{Nombre: "Jaén", Lat: 37.77, Lon: -3.79})
+	s, a, _ := contraAEMET(t, nil)
+	actual(t, s)
+	a.caida = true
+	s.Poner("23050", false)
 	if d, err := s.Actual(context.Background()); err == nil {
 		t.Errorf("enseña %+v", d)
 	}
@@ -73,29 +77,10 @@ func TestLoDeOtroLugarNoSeEnsena(t *testing.T) {
 
 // Cambian de lugar justo mientras llega lo del anterior.
 func TestCambiarAMediaPeticion(t *testing.T) {
-	var s *Servicio
-	n := 0
-	s, _ = servicioContra(t, func(w http.ResponseWriter, r *http.Request) {
-		if n++; n == 1 {
-			s.Poner(Lugar{Nombre: "Jaén", Lat: 37.77, Lon: -3.79})
-		}
-		w.Write([]byte(cuerpoOK))
-	})
-	if d, err := s.Actual(context.Background()); err != nil || d.Ciudad != "Jaén" || n != 2 {
-		t.Errorf("%+v %v tras %d peticiones", d, err, n)
-	}
-}
-
-func TestLugaresQueNoValen(t *testing.T) {
-	s := Nuevo(nil)
-	for _, l := range []Lugar{{}, {Nombre: " "}, {Nombre: "x", Lat: 91}, {Nombre: "x", Lon: -181}, {Nombre: "x", Lat: math.NaN()},
-		{Nombre: strings.Repeat("a", 61)}, {Nombre: "\xff"}} {
-		if _, err := s.Poner(l); !errors.Is(err, ErrLugar) {
-			t.Errorf("%+v: %v", l, err)
-		}
-	}
-	if s.Lugar() != DeFabrica {
-		t.Error("se ha cambiado igual")
+	s, a, _ := contraAEMET(t, nil)
+	a.alPedir = func() { s.Poner("23050", false) }
+	if d := actual(t, s); d.Ciudad != "Jaén" || len(a.pedidas) != 2 {
+		t.Errorf("%+v tras pedir %v", d, a.pedidas)
 	}
 }
 
@@ -108,32 +93,99 @@ func TestElNombreCabeEnElAparato(t *testing.T) {
 	}
 }
 
-func TestBuscarLugar(t *testing.T) {
-	var q string
-	s, srv := servicioContra(t, func(w http.ResponseWriter, r *http.Request) {
-		q = r.URL.RawQuery
-		if r.URL.Query().Get("name") == "Nada" {
-			w.Write([]byte(`{"generationtime_ms":0.2}`))
-			return
+func TestLosMunicipios(t *testing.T) {
+	ms := municipios()
+	if len(ms) != 8124 { // los mismos que AEMET
+		t.Errorf("hay %d", len(ms))
+	}
+	for i, m := range ms {
+		if i > 0 && ms[i-1].codigo >= m.codigo {
+			t.Errorf("%s no va detrás de %s", m.codigo, ms[i-1].codigo)
 		}
-		w.Write([]byte(`{"results":[
-		 {"name":"Granada","latitude":37.18817,"longitude":-3.60667,"country":"España","admin1":"Andalucía","admin2":"Granada"},
-		 {"name":"Granada","latitude":11.92988,"longitude":-85.95602,"country":"Nicaragua"},
-		 {"name":"","latitude":1,"longitude":1}]}`))
-	})
-	s.buscador = srv.URL
-	ls, err := s.Buscar(context.Background(), " Granada & ")
-	if err != nil || len(ls) != 2 || ls[0] != (Lugar{"Granada", "Andalucía, España", 37.19, -3.61}) || ls[1].Region != "Nicaragua" {
-		t.Errorf("%+v %v", ls, err)
+		l := m.lugar()
+		if len(m.codigo) != 5 || m.nombre == "" || l.Region == "" && m.codigo[:2] < "51" || m.extiende < 0.1 {
+			t.Errorf("%+v", m)
+		}
+		if m.lat < 27.5 || m.lat > 43.9 || m.lon < -18.3 || m.lon > 4.4 {
+			t.Errorf("%s no está en España: %v, %v", m.nombre, m.lat, m.lon)
+		}
 	}
-	if !strings.Contains(q, "name=Granada+%26") || !strings.Contains(q, "language=es") {
-		t.Errorf("se pide %q", q)
+	if l, ok := porCodigo("18087"); !ok || l != DeFabrica {
+		t.Errorf("el de fábrica es %+v", l)
 	}
-	if ls, err := s.Buscar(context.Background(), "Nada"); err != nil || len(ls) != 0 {
-		t.Errorf("%v %v", ls, err)
+	for _, c := range []string{"", "18", "99999", "00000", "180870"} {
+		if l, ok := porCodigo(c); ok {
+			t.Errorf("%q es %+v", c, l)
+		}
 	}
-	q = ""
-	if ls, _ := s.Buscar(context.Background(), "a"); len(ls) != 0 || q != "" {
-		t.Error("una letra se busca")
+}
+
+func TestBuscarLugar(t *testing.T) {
+	for q, a := range map[string]string{
+		"jaén": "Jaén, Andalucía", "JAEN": "Jaén, Andalucía", "  granada ": "Granada, Andalucía", "alacant": "Alicante, Comunitat Valenciana",
+		"alicante": "Alicante, Comunitat Valenciana", "san sebastian": "San Sebastián, Gipuzkoa", "donostia": "San Sebastián, Gipuzkoa",
+		"coruña": "A Coruña, Galicia", "la coruña": "A Coruña, Galicia", "gerona": "Girona, Cataluña", "lérida": "Lleida, Cataluña",
+		"ibiza": "Eivissa, Illes Balears", "mahon": "Maó, Illes Balears", "palma de m": "Palma, Illes Balears", "zubia": "La Zubia, Granada",
+		"hospitalet": "L'Hospitalet de Llobregat, Barcelona", "l'hospitalet de l": "L'Hospitalet de Llobregat, Barcelona", "madr": "Madrid, Comunidad de Madrid",
+		"noain": "Noáin, Navarra", "torres jaen": "Torres, Jaén", "san fernando": "San Fernando, Cádiz", "ceuta": "Ceuta", "vila real": "Vila-real, Castellón",
+		"valencia": "València, Comunitat Valenciana", "elche": "Elche, Alicante", "palmas": "Las Palmas de Gran Canaria, Las Palmas",
+		"arona tenerife": "Arona, Santa Cruz de Tenerife", "vitoria": "Vitoria-Gasteiz, Álava", "llanos aridane": "Los Llanos de Aridane, Santa Cruz de Tenerife",
+	} {
+		ls := Buscar(q)
+		if len(ls) == 0 || len(ls) > topeLugares {
+			t.Errorf("de %q salen %d", q, len(ls))
+			continue
+		}
+		dice := ls[0].Nombre
+		if ls[0].Region != "" {
+			dice += ", " + ls[0].Region
+		}
+		if dice != a {
+			t.Errorf("de %q sale %q, quería %q", q, dice, a)
+		}
+	}
+	// Lo que no se llama como se ha escrito dice por qué ha salido.
+	for q, a := range map[string]string{
+		"granada": "Granada", "zubia": "La Zubia", "alacant": "Alicante (Alacant)", "donostia": "San Sebastián (Donostia)",
+		"palmar de troya": "Utrera (El Palmar de Troya)", "torrenueva costa": "Motril (Torrenueva Costa)", "torrenueva granada": "Motril (Torrenueva Costa)", "torres jaen": "Torres",
+		"villanueva de castellón": "Castelló (Villanueva de Castellón)", "sant carles de la ràpita": "La Ràpita (Sant Carles de la Ràpita)",
+	} {
+		ls := Buscar(q)
+		if len(ls) == 0 {
+			t.Errorf("de %q no sale nada", q)
+			continue
+		}
+		dice := ls[0].Nombre
+		if ls[0].Por != "" {
+			dice += " (" + ls[0].Por + ")"
+		}
+		if dice != a {
+			t.Errorf("de %q sale %q, quería %q", q, dice, a)
+		}
+	}
+	for _, q := range []string{"", "a", " ñ ", "xyzzy", "granada nicaragua", "\xff\xff"} {
+		if ls := Buscar(q); len(ls) != 0 {
+			t.Errorf("de %q sale %+v", q, ls)
+		}
+	}
+}
+
+func TestElMasCercano(t *testing.T) {
+	for _, c := range []struct {
+		lat, lon float64
+		es       string
+	}{
+		{37.18, -3.60, "Granada"}, {37.77, -3.79, "Jaén"},
+		{40.49, -3.69, "Madrid"}, {40.53, -3.65, "Alcobendas"}, // el primero, más cerca del pueblo de Alcobendas que de Sol
+		{41.40, 2.20, "Barcelona"}, {28.12, -15.43, "Las Palmas de Gran Canaria"}, {39.57, 2.65, "Palma"}, {35.29, -2.94, "Melilla"},
+	} {
+		if l, err := Cercano(c.lat, c.lon); err != nil || l.Nombre != c.es {
+			t.Errorf("%v, %v es %+v %v, quería %s", c.lat, c.lon, l, err, c.es)
+		}
+	}
+	for _, c := range [][2]float64{{38.72, -9.14}, {48.85, 2.35}, {0, 0}, {91, 0}, {0, -181}, {math.NaN(), 0}, {0, math.Inf(1)}} {
+		if l, err := Cercano(c[0], c[1]); !errors.Is(err, ErrLugar) {
+			t.Errorf("%v es %+v %v", c, l, err)
+		}
 	}
 }

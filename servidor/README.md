@@ -69,12 +69,20 @@ aparato que se haya quedado atrás para ponerse al día.
 | `libros` | Los EPUB y los textos que se suben, la lista de los que tiene que haber en la tarjeta y lo que el aparato dice de los que hay |
 | `diario` | Lo que se hace cada día con el aparato, para las estadísticas. Solo lo lee: lo cuenta él |
 | `noticias`, `notas`, `ajustes` | Lo de esas apps, y el tema, las apps puestas y cuándo se sincroniza solo |
-| `tiempo`, `parte` | Baja el tiempo de Open-Meteo y lo pasa al aparato |
+| `tiempo`, `parte` | Baja la previsión de AEMET y la pasa al aparato |
 | `bateria`, `firmware`, `versiones`, `cambios`, `unica` | La gráfica de batería, publicar una versión, lo que trajo cada una, avisar de lo nuevo y publicar lo que es una sola cosa |
 
-**El lugar del tiempo se elige en el panel** (*Tiempo › Ubicación*) o por la API de los agentes. Se
-guarda en la base de datos y, mientras nadie lo cambie, es Granada. Los nombres los busca Open-Meteo:
-allí van el nombre que se escribe y las coordenadas, redondeadas a un kilómetro.
+**El tiempo es la previsión de AEMET**, de las dos hojas XML que publica de cada municipio: la de los siete
+días y la de las horas, que llega hasta mañana. Son abiertas y no piden clave. A cambio hay que citar a AEMET
+y decir de cuándo es la previsión, y eso se hace en el panel y en el aparato.
+
+**El municipio se elige en el panel** (*Tiempo › Ubicación*) o por la API de los agentes. Se guarda en la
+base de datos y, mientras nadie lo cambie, es Granada. La lista va dentro del programa
+(`internal/tiempo/municipios.tsv`, que escribe `herramientas/municipios.py`): buscar en ella no pregunta a nadie.
+
+Con el interruptor de *Ajustes › Ubicación*, el navegador manda dónde está al abrir el panel, redondeado a un
+kilómetro, y la Pi pone el municipio más cercano. La posición no sale de ella, ni se guarda ni se apunta en el
+registro. Elegir un municipio a mano lo desactiva. Los navegadores solo dan la ubicación por `https`.
 
 ### El panel, por dentro
 
