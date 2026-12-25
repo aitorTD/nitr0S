@@ -82,6 +82,23 @@ static void medir(void) {
     medir_mover(N0_ACT_SIGUIENTE, 6, false, "lista");
     medir_mover(N0_ACT_SIGUIENTE, 6, true, "lista_seguida");
     n0_desenrollar(&S.lanz);
+    // El diccionario del teclado: la primera de cada tira la abre.
+    for (int k = 0; k < 4; k++) {
+        static char op[N0_PAL_OPCIONES][N0_PAL_MAX];
+        static const char *const QUE[] = {"c", "c", "pa", "mana"};
+        t = esp_timer_get_time();
+        n0_pal_buscar(QUE[k], op);
+        printf("MEDIR buscar %s us %d (%s)\n", QUE[k], (int)(esp_timer_get_time() - t), op[0]);
+    }
+    printf("MEDIR psram_libre %u\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    // La radio, dos veces: la primera puede no saber dónde entró la última vez.
+    for (int k = 0; k < 3; k++) {
+        t = esp_timer_get_time();
+        const bool si = red_encender();
+        const int ms = (int)((esp_timer_get_time() - t) / 1000);
+        red_apagar();
+        printf("MEDIR red %s ms %d minimo %u\n", si ? "dentro" : "no", ms, (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+    }
     panel_sonda();
     panel_init();
     pintar(PINTA_LIMPIEZA);

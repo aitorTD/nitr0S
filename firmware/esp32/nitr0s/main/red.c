@@ -22,10 +22,12 @@
 #include "esp_tls.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "netif/dhcp_state.h"
 #include "reloj.h"
 
 static const char *ETQ = "red";
@@ -335,6 +337,9 @@ static bool entrar(const char *ssid, const char *clave, const punto_t *p, int ti
     // Lo que quedara del intento anterior.
     g_conectando = false;
     if (!tiro_ms) esp_wifi_disconnect();
+    // Al router se le pide la dirección de la última vez (CONFIG_LWIP_DHCP_RESTORE_LAST_IP), y en
+    // otra red eso es perder tres segundos esperando a que nadie conteste.
+    if (g_ultima.ssid[0] && strcmp(g_ultima.ssid, ssid) != 0) dhcp_ip_addr_erase(esp_netif_get_netif_impl(g_netif));
 
     // NO con snprintf: estos campos NO son cadenas con cero al final, son
     // arrays de 32 y 64 bytes exactos. Un SSID de 32 caracteres es legal y

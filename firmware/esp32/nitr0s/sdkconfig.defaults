@@ -165,7 +165,47 @@ CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
 # es CPU pura y se paga en cada pulsación. A 240 MHz se gasta más mientras se
 # calcula y se acaba antes, y el aparato pasa casi todo el tiempo dormido.
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
-CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# --- Y que pese poco -----------------------------------------------------------
+#
+# Todo para que ocupe poco (-Os), menos lo que se nota: main/CMakeLists.txt lleva a -O2 lo que
+# dibuja, y mbedTLS va así de suyo. Lo que hace el resto es esperar a la radio, al cristal o a la
+# tarjeta, y de paso el código más corto cabe mejor en la caché.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# Las comprobaciones se quedan; lo que se va es la frase con el fichero y la línea, que el volcado
+# del fallo ya la dice.
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+CONFIG_COMPILER_OPTIMIZATION_CHECKS_SILENT=y
+# De ESP-IDF, solo los avisos y los errores. Lo que cuenta nitr0S sale igual: main/CMakeLists.txt.
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+# Ni IPv6, ni repartir direcciones, ni ser punto de acceso, ni las redes de empresa.
+CONFIG_LWIP_IPV6=n
+CONFIG_LWIP_DHCPS=n
+CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+CONFIG_ESP_WIFI_ENABLE_SAE_PK=n
+CONFIG_ESP_WIFI_GMAC_SUPPORT=n
+# TLS, solo de cliente y con lo que se usa hoy: ECDHE con P-256, P-384 o X25519. Lo que se quita no
+# lo ofrece ningún servidor de los que se tratan, o solo sirve para firmar certificados.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
+CONFIG_MBEDTLS_TLS_CLIENT_ONLY=y
+CONFIG_MBEDTLS_KEY_EXCHANGE_RSA=n
+CONFIG_MBEDTLS_SSL_RENEGOTIATION=n
+CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=n
+CONFIG_MBEDTLS_PEM_WRITE_C=n
+CONFIG_MBEDTLS_X509_CRL_PARSE_C=n
+CONFIG_MBEDTLS_X509_CSR_PARSE_C=n
+CONFIG_MBEDTLS_PKCS7_C=n
+CONFIG_MBEDTLS_CIPHER_MODE_CFB=n
+CONFIG_MBEDTLS_CIPHER_MODE_OFB=n
+CONFIG_MBEDTLS_CIPHER_MODE_XTS=n
+CONFIG_MBEDTLS_FS_IO=n
+CONFIG_MBEDTLS_VERSION_C=n
+CONFIG_MBEDTLS_SELF_TEST=n
 
 # La prueba de memoria escribe y relee los 8 MB en CADA arranque, y encender ya
 # es lento de por sí. Que la PSRAM contesta lo sigue comprobando el arranque.
@@ -176,6 +216,9 @@ CONFIG_SPIRAM_MEMTEST=n
 # Al recibir una dirección, lwIP pregunta por la red si ya la tiene otro: entre uno y dos
 # segundos, y la acaba de dar el router, que es quien lleva la cuenta.
 CONFIG_LWIP_DHCP_DOES_NOT_CHECK_OFFERED_IP=y
+# Y se le pide la de la última vez, que la da al momento. Una nueva la prueba antes en su red, y
+# son dos segundos más: medido el 25-12-2026. Si es otra red, red.c la olvida antes.
+CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
 # La sesión TLS se guarda mientras el aparato no se apague, y la siguiente vez el saludo
 # es el corto: sin volver a comprobar la cadena de certificados, que es CPU.
 CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS=y
