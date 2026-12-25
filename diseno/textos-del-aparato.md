@@ -2,7 +2,7 @@
 
 <!-- Hecho por herramientas/textos.py: no se toca a mano. -->
 
-Los 816 textos que puede enseñar el firmware, sacados del código con
+Los 817 textos que puede enseñar el firmware, sacados del código con
 `python3 herramientas/textos.py`. No se corrige aquí: se corrige en el fichero y la línea que
 dice «Dónde», dentro de `firmware/`, y se vuelve a sacar.
 
@@ -61,53 +61,48 @@ el cable.
 | CALENDARIO | nucleo/trozos.c:145 |
 | CLIMA | nucleo/trozos.c:145 |
 | PENDIENTES: %d | nucleo/trozos.c:165 |
-| El dispositivo | nucleo/portada.c:160 |
-| está apagado. | nucleo/portada.c:161 |
-| Página | nucleo/render.c:1107 |
-| PÁGINA | nucleo/render.c:1107 |
-| App | nucleo/render.c:1109 |
-| Día | nucleo/render.c:1110 |
-| DÍA | nucleo/render.c:1110 |
-| Semana | nucleo/render.c:1112, 4419 |
-| SEMANA | nucleo/render.c:1112 |
-| SIN EMPEZAR | nucleo/render.c:1337 |
-| TERMINADO | nucleo/render.c:1338 |
-| LEÍDO %d%% | nucleo/render.c:1339 |
-|   sin datos todavía | nucleo/render.c:2201 |
-| Sin datos de tiempo | nucleo/render.c:2317 |
-| SIN DATOS DE TIEMPO | nucleo/render.c:2560 |
-| Inicio | nucleo/render.c:2684 |
-|   SIN SINCRONIZAR | nucleo/render.c:2689, 2694 |
-| DATOS: %s | nucleo/render.c:2758 |
-| Por horas | nucleo/render.c:2816 |
-| La semana | nucleo/render.c:2835 |
-| Ahora | nucleo/render.c:2895 |
-| Sin actividades. | nucleo/render.c:3189 |
-| Y %d MÁS | nucleo/render.c:3197, 3373 |
-| Sin eventos. | nucleo/render.c:3362 |
-| Últimos días | nucleo/render.c:3442 |
-| GRIS: EN CARGA | nucleo/render.c:3442 |
-| Tamaño de letra | nucleo/render.c:3652 |
-| Aa | nucleo/render.c:3660, 3662 |
-| Enfoque | nucleo/render.c:3996 |
-| Descanso | nucleo/render.c:3996 |
-| Descanso largo | nucleo/render.c:3996 |
-| Pomodoro | nucleo/render.c:4007, 4424 |
-| Pulsa cualquier botón | nucleo/render.c:4089, 4219, 4243, 4284 |
-| Recordatorio | nucleo/render.c:4150, 4228 |
-| y %d más | nucleo/render.c:4209, 4317 |
-| Apagado | nucleo/render.c:4219, 4243, 4284 |
-| Recordatorios | nucleo/render.c:4228 |
-| Aceptar | nucleo/render.c:4282, 4282 |
-| Hoy | nucleo/render.c:4419, 4420 |
-| Mes | nucleo/render.c:4419 |
-| Todo | nucleo/render.c:4419 |
-| Esta semana | nucleo/render.c:4420 |
-| Este mes | nucleo/render.c:4420 |
-| Total | nucleo/render.c:4420 |
-| Abrir | nucleo/render.c:4660 |
-| Obtener | nucleo/render.c:4660 |
-| %d de %d | nucleo/render.c:5092 |
+| El dispositivo | nucleo/portada.c:151 |
+| está apagado. | nucleo/portada.c:152 |
+| Página | nucleo/render.c:1078 |
+| PÁGINA | nucleo/render.c:1078 |
+| App | nucleo/render.c:1080 |
+| Día | nucleo/render.c:1081 |
+| DÍA | nucleo/render.c:1081 |
+| Semana | nucleo/render.c:1083, 4079 |
+| SEMANA | nucleo/render.c:1083 |
+| SIN EMPEZAR | nucleo/render.c:1301 |
+| TERMINADO | nucleo/render.c:1302 |
+| LEÍDO %d%% | nucleo/render.c:1303 |
+|   sin datos todavía | nucleo/render.c:2163 |
+| Sin datos de tiempo | nucleo/render.c:2279 |
+| SIN DATOS DE TIEMPO | nucleo/render.c:2521 |
+| Inicio | nucleo/render.c:2639 |
+|   SIN SINCRONIZAR | nucleo/render.c:2644, 2649 |
+| DATOS: %s | nucleo/render.c:2713 |
+| Por horas | nucleo/render.c:2768 |
+| La semana | nucleo/render.c:2787 |
+| Ahora | nucleo/render.c:2847 |
+| Sin actividades. | nucleo/render.c:3136 |
+| Y %d MÁS | nucleo/render.c:3144, 3320 |
+| Sin eventos. | nucleo/render.c:3309 |
+| Últimos días | nucleo/render.c:3389 |
+| GRIS: EN CARGA | nucleo/render.c:3389 |
+| Tamaño de letra | nucleo/render.c:3598 |
+| Aa | nucleo/render.c:3606, 3608 |
+| Enfoque | nucleo/render.c:3939 |
+| Descanso | nucleo/render.c:3939 |
+| Descanso largo | nucleo/render.c:3939 |
+| Pomodoro | nucleo/render.c:3950, 4084 |
+| Pulsa cualquier botón | nucleo/render.c:4020 |
+| Hoy | nucleo/render.c:4079, 4080 |
+| Mes | nucleo/render.c:4079 |
+| Todo | nucleo/render.c:4079 |
+| Esta semana | nucleo/render.c:4080 |
+| Este mes | nucleo/render.c:4080 |
+| Total | nucleo/render.c:4080 |
+| Abrir | nucleo/render.c:4315 |
+| Obtener | nucleo/render.c:4315 |
+| %d de %d | nucleo/render.c:4743 |
 | Ant | nucleo/vista.h:250 |
 | Sig | nucleo/vista.h:251 |
 
@@ -285,17 +280,16 @@ el cable.
 | Derecha | nucleo/teclas.c:178 |
 | Apagar | nucleo/teclas.c:179 |
 | Sin asignar | nucleo/teclas.c:180 |
-| nitr0S | nucleo/maquetas.c:45 |
-| Limpio | nucleo/maquetas.c:71 |
-| Papel | nucleo/maquetas.c:97 |
-| Clásico | nucleo/maquetas.c:122 |
-| Cupertino | nucleo/maquetas.c:151 |
-| Windows 95 | nucleo/maquetas.c:177 |
-| Outer Wilds | nucleo/maquetas.c:205 |
-| Abisal | nucleo/maquetas.c:235 |
-| Vinilo | nucleo/maquetas.c:262 |
-| Alhambra | nucleo/maquetas.c:291 |
-| Menhir | nucleo/maquetas.c:317 |
+| nitr0S | nucleo/maquetas.c:47 |
+| Limpio | nucleo/maquetas.c:74 |
+| Papel | nucleo/maquetas.c:101 |
+| Clásico | nucleo/maquetas.c:127 |
+| Cupertino | nucleo/maquetas.c:157 |
+| Windows 95 | nucleo/maquetas.c:184 |
+| Outer Wilds | nucleo/maquetas.c:213 |
+| Abisal | nucleo/maquetas.c:244 |
+| Vinilo | nucleo/maquetas.c:272 |
+| Alhambra | nucleo/maquetas.c:302 |
 
 ## App Store
 
@@ -896,6 +890,13 @@ el cable.
 
 | Texto | Dónde |
 |---|---|
+| y %d más | nucleo/aviso.c:217, 583 |
+| Apagado | nucleo/aviso.c:227, 652 |
+| Pulsa cualquier botón | nucleo/aviso.c:227, 652 |
+| Última hora | nucleo/aviso.c:421 |
+| Recordatorios | nucleo/aviso.c:576, 963 |
+| Inicio | nucleo/aviso.c:610, 615 |
+| Recordatorio | nucleo/aviso.c:963 |
 | Memoria insuficiente. | esp32/nitr0s/main/contenido.c:83 |
 | Inserta la tarjeta SD. | esp32/nitr0s/main/contenido.c:93, 130 |
 | Error al escribir en la tarjeta SD. | esp32/nitr0s/main/contenido.c:103, 206, 223 |
@@ -907,8 +908,8 @@ el cable.
 | Descarga dañada. Sincroniza otra vez. | esp32/nitr0s/main/contenido.c:198 |
 | Tarjeta SD llena. | esp32/nitr0s/main/contenido.c:215 |
 | Libro | esp32/nitr0s/main/librospi.c:73 |
-| Redes guardadas: %d | esp32/nitr0s/main/nitr0s.c:1220 |
-| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1661 |
-| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1661 |
-| APAGADO | esp32/nitr0s/main/nitr0s.c:1911, 1939, 1971, 2229 |
-| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1971, 2229, 2617 |
+| Redes guardadas: %d | esp32/nitr0s/main/nitr0s.c:1221 |
+| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1664 |
+| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1664 |
+| APAGADO | esp32/nitr0s/main/nitr0s.c:1914, 1942, 1974, 2232 |
+| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1974, 2232, 2620 |

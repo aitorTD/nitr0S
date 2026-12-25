@@ -7,7 +7,6 @@
 #include "cielo.h"
 #include "logo.h"
 #include "mar.h"
-#include "menhir.h"
 #include "patio.h"
 #include "surcos.h"
 
@@ -67,11 +66,6 @@ static void aro(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r1, int32_t r0, 
             const int32_t d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
             if (d <= r1 * r1 + r1 && d > r0 * r0 + r0) p(l, x, y, v);
         }
-}
-static void raya(n0_lienzo_t *l, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t g, uint8_t v) {
-    const int32_t dx = abs32(x1 - x0), dy = abs32(y1 - y0), n = dx > dy ? dx : dy;
-    for (int32_t k = 0; k <= n; k++)
-        caja(l, x0 + (n ? (x1 - x0) * k / n : 0) - g / 2, y0 + (n ? (y1 - y0) * k / n : 0) - g / 2, g, g, v);
 }
 // Un rectángulo con las cuatro esquinas mordidas, como los del tema nitr0S.
 static void mordida(n0_lienzo_t *l, int32_t x, int32_t y, int32_t w, int32_t h, int32_t q, uint8_t v) {
@@ -185,7 +179,6 @@ static void separa(n0_lienzo_t *l, const aviso_t *a, int32_t x, int32_t y, int32
         case N0_CAJA_CARTELA:
             for (int32_t k = -1; k <= 1; k++) n0_patio_rombo(l, x + w / 2 + k * 16, y, 4 - abs32(k), 4 - abs32(k), v);
             return;
-        case N0_CAJA_LOSA: n0_menhir_picado(l, (int16_t)x0, (int16_t)y, (int16_t)n, v); return;
         default: caja(l, x0, y, n, 1, v);
     }
 }
@@ -268,15 +261,6 @@ static void campana(n0_lienzo_t *l, int32_t cx, int32_t y0, int32_t c, int32_t n
             if (en_campana((x * q + y * s) / 1000, (y * q - x * s) / 1000 + 500, giro / 2)) caja(l, cx + i * c - c / 2, y0 + j * c, c, c, v);
         }
 }
-// La misma, pero de píxeles gordos: girada a tan pocas celdas se deshace, así que no gira, se
-// inclina fila a fila, y las líneas de abajo siguen siendo rectas. El badajo va al otro lado.
-static void campana_gorda(n0_lienzo_t *l, int32_t cx, int32_t y0, int32_t c, int32_t n, int32_t sesgo, uint8_t v) {
-    for (int32_t j = 0; j < n; j++) {
-        const int32_t dx = (2 * j - n) * sesgo / 2000;
-        for (int32_t i = -n; i <= n; i++)
-            if (en_campana(i * 1000 / n, (2 * j + 1) * 500 / n, -sesgo / 2)) caja(l, cx + (i + dx) * c - c / 2, y0 + j * c, c, c, v);
-    }
-}
 // Lo que suena, a celdas: `n` arcos a un lado (-1 o 1).
 static void ondas(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t c, int32_t r0, int32_t n, int32_t lado, uint8_t v) {
     const int32_t R = r0 + n * 4;
@@ -291,24 +275,60 @@ static void ondas(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t c, int32_t r0,
         }
 }
 
-// --- nitr0S: una campana de píxeles, que da la vuelta a la pantalla a cada golpe ---------------
+// --- nitr0S: la hora, cifra a cifra, cada una más grande que la pantalla ------------------------
+
+static const n0_glifo_t *glifo(const n0_fuente_t *f, char s) {
+    for (int i = 0; i < f->n_glifos; i++)
+        if (f->glifos[i].cp == (uint32_t)s) return &f->glifos[i];
+    return &f->glifos[0];
+}
+static int32_t ancho_cifra(const n0_fuente_t *f, char s, int32_t alto) {
+    const n0_glifo_t *g = glifo(f, s);
+    return g->w * alto / g->h;
+}
+// Una cifra de `alto` puntos, a celdas de `c`, con la esquina en (x0, y0). La letra no va prensada.
+static void cifra(n0_lienzo_t *l, const n0_fuente_t *f, char s, int32_t x0, int32_t y0, int32_t alto, int32_t c, uint8_t v) {
+    const n0_glifo_t *g = glifo(f, s);
+    const int32_t ancho = ancho_cifra(f, s, alto), paso = (g->w + 7) / 8;
+    for (int32_t y = 0; y < alto; y += c)
+        for (int32_t x = 0; x < ancho; x += c) {
+            const int32_t i = (x + c / 2) * g->h / alto, j = (y + c / 2) * g->h / alto;
+            if (i < g->w && j < g->h && f->bits[g->off + (uint32_t)(j * paso + i / 8)] >> (7 - i % 8) & 1) caja(l, x0 + x, y0 + y, c, c, v);
+        }
+}
 
 static void de_nitros(n0_lienzo_t *l, const aviso_t *a, int k) {
-    static const int16_t C[6] = {7, 11, 14, 17, 20, 17};
-    if (k < 6) {
-        const int32_t c = C[k], sesgo = k == 0 ? 0 : k & 1 ? -380 : 380, y0 = CY - 10 * c;
-        todo(l, NEGRO);
-        campana_gorda(l, CX, y0, c, 20, sesgo, BLANCO);
-        if (k) {
-            ondas(l, CX, CY, c, 14, 2, 1, BLANCO);
-            ondas(l, CX, CY, c, 14, 2, -1, BLANCO);
+    const n0_fuente_t *fp = dato(a), *f = a->m->f_contador;
+    const char h[4] = {a->hora[0], a->hora[1], a->hora[3], a->hora[4]};
+    todo(l, NEGRO);
+    if (k < 4) {
+        cifra(l, f, h[k], CX - ancho_cifra(f, h[k], 620) / 2, 46, 620, 20, BLANCO);
+        for (int32_t i = 0; i < 4; i++) {  // por cuál va
+            const int32_t x = CX - 110 + i * 60;
+            caja(l, x, 716, 40, 40, BLANCO);
+            if (i > k) caja(l, x + 4, 720, 32, 32, NEGRO);
         }
         if (k & 1) del_reves(l);
         return;
     }
-    const n0_fuente_t *fp = dato(a);
-    todo(l, NEGRO);
-    hora_grande(l, a, 24, 128, BLANCO);
+    if (k < 6) {
+        for (int32_t i = 0; i < 4; i++) cifra(l, f, h[i], (i & 1 ? 356 : 124) - ancho_cifra(f, h[i], 350) / 2, i < 2 ? 31 : 419, 350, 10, BLANCO);
+        if (k & 1) del_reves(l);
+        return;
+    }
+    // El cartel: la misma hora, de lado a lado, y la tarjeta.
+    enum { ALTO = 174, HORA_Y = 30, DOS = 38 };
+    int32_t ancho = DOS;
+    for (int i = 0; i < 4; i++) ancho += ancho_cifra(f, h[i], ALTO) + (i & 1 ? 0 : 12);
+    int32_t x = CX - ancho / 2;
+    for (int i = 0; i < 4; i++) {
+        cifra(l, f, h[i], x, HORA_Y, ALTO, 6, BLANCO);
+        x += ancho_cifra(f, h[i], ALTO) + (i & 1 ? 0 : 12);
+        if (i != 1) continue;
+        caja(l, x + DOS / 2 - 9, HORA_Y + 48, 18, 18, BLANCO);
+        caja(l, x + DOS / 2 - 9, HORA_Y + 108, 18, 18, BLANCO);
+        x += DOS;
+    }
     // La sombra dura de las tarjetas, que sobre negro es blanca.
     mordida(l, 34, 246, 424, 470, 8, BLANCO);
     mordida(l, 20, 232, 432, 478, 8, NEGRO);
@@ -318,13 +338,10 @@ static void de_nitros(n0_lienzo_t *l, const aviso_t *a, int k) {
     mordida(l, 44, 258, w + 40, 32, 4, NEGRO);
     caja(l, 54, 269, 10, 10, BLANCO);
     n0_texto_pintar(l, fp, 74, (int16_t)base_en(fp, 274), t, BLANCO);
-    // Si queda sitio, la campana va en la esquina de la tarjeta; si no, arriba.
-    if (recordatorios(l, a, 44, 318, 384, 366, false, false, NEGRO) < 540) {
-        campana_gorda(l, 362, 566, 6, 20, -380, NEGRO);
-        ondas(l, 362, 620, 6, 16, 1, -1, NEGRO);
-    } else campana_gorda(l, 404, 88, 4, 20, -380, BLANCO);
+    // Si queda sitio, la tarjeta va firmada.
+    if (recordatorios(l, a, 44, 318, 384, 366, false, false, NEGRO) < 610)
+        n0_logo(l, (int16_t)(428 - n0_logo_ancho(2, N0_LOGO_CUADRO)), 676, 2, N0_LOGO_CUADRO, NEGRO);
     pie(l, a, 24, H - 34, false, BLANCO);
-    if (k == 6) del_reves(l);
 }
 
 // --- Limpio: su marca, que crece hasta ser la pantalla ----------------------------------------
@@ -495,15 +512,7 @@ static void de_clasico(n0_lienzo_t *l, const aviso_t *a, int k) {
     despertador(l, a, RX, RY, 5, 0, NEGRO);
     hora_media(l, a, (RX + 62 + VX + VW) / 2 - 4, RY, NEGRO);
     caja(l, VX + 24, VY + 222, VW - 48, 2, NEGRO);
-    recordatorios(l, a, VX + 26, VY + 244, VW - 52, a->apagado ? 400 : 330, false, false, NEGRO);
-    if (!a->apagado) {  // el botón de siempre, con su doble borde
-        const int32_t bx = VX + VW - 176, by = VY + VH - 74;
-        n0_rect_redondo(l, (n0_rect_t){(int16_t)(bx - 5), (int16_t)(by - 5), 160, 58}, 14, NEGRO);
-        n0_rect_redondo(l, (n0_rect_t){(int16_t)(bx - 2), (int16_t)(by - 2), 154, 52}, 12, BLANCO);
-        n0_rect_redondo(l, (n0_rect_t){(int16_t)bx, (int16_t)by, 150, 48}, 10, NEGRO);
-        n0_rect_redondo(l, (n0_rect_t){(int16_t)(bx + 2), (int16_t)(by + 2), 146, 44}, 9, BLANCO);
-        centrado(l, fuerte(a), bx + 75, base_en(fuerte(a), by + 24), "Aceptar", NEGRO);
-    }
+    recordatorios(l, a, VX + 26, VY + 244, VW - 52, 400, false, false, NEGRO);
     pie(l, a, CX, H - 40, true, NEGRO);
     if (k == 6) del_reves(l);
 }
@@ -637,14 +646,7 @@ static void de_noventa_y_cinco(n0_lienzo_t *l, const aviso_t *a, int k) {
     campana(l, VX + 84, VY + 66, 5, 20, 0, NEGRO);
     hora_media(l, a, VX + 268, VY + 118, NEGRO);
     caja(l, VX + 24, VY + 192, VW - 50, 1, NEGRO);
-    recordatorios(l, a, VX + 26, VY + 212, VW - 54, a->apagado ? 340 : 280, false, false, NEGRO);
-    if (!a->apagado) {
-        const int32_t bx = VX + VW / 2 - 84, by = VY + VH - 74;
-        caja(l, bx, by, 166, 48, NEGRO);
-        caja(l, bx + 2, by + 2, 161, 43, BLANCO);
-        marco(l, bx + 7, by + 7, 150, 32, 1, NEGRO);
-        centrado(l, fuerte(a), bx + 82, base_en(fuerte(a), by + 23), "Aceptar", NEGRO);
-    }
+    recordatorios(l, a, VX + 26, VY + 212, VW - 54, 340, false, false, NEGRO);
     barra_de_tareas(l, a);
     const n0_fuente_t *f = a->apagado ? fuerte(a) : dato(a);
     const int32_t w = n0_texto_ancho(f, a->apagado ? "Apagado" : "Pulsa cualquier botón") + 44;
@@ -653,7 +655,7 @@ static void de_noventa_y_cinco(n0_lienzo_t *l, const aviso_t *a, int k) {
     pie(l, a, CX, base_en(f, H - 81), true, NEGRO);
 }
 
-// --- Outer Wilds: el sol se hincha, se encoge y estalla. Y otra vez la hoguera ------------------
+// --- Outer Wilds: el sol estalla, el cielo abre un ojo, y dentro está la hoguera -----------------
 
 // Un sol con el borde vivo: las llamas cambian con la semilla.
 static void sol(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t llama, int32_t semilla, uint8_t v) {
@@ -664,11 +666,50 @@ static void sol(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, int32_t llama
         for (int32_t k = r - 3; k <= q; k++) caja(l, cx + k * s / 1000, cy - k * c / 1000, 2, 2, v);
     }
 }
-static void rayos(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t n, int32_t r0, int32_t r1, int32_t g, uint8_t v) {
-    for (int32_t k = 0; k < n; k++) {
-        const int32_t s = seno(k * 3600 / n + 40), c = coseno(k * 3600 / n + 40), corto = dado((uint32_t)k + 9) % 5 * (uint32_t)(r1 - r0) / 9;
-        raya(l, cx + r0 * s / 1000, cy - r0 * c / 1000, cx + (r1 - corto) * s / 1000, cy - (r1 - corto) * c / 1000, g, v);
+// Un ojo hecho de cielo: los párpados son órbitas, y el iris, un remolino de estrellas. Abierto
+// hasta `abre` puntos por arriba y por abajo. En la pupila, la hoguera.
+static bool en_ojo(int32_t x, int32_t y, int32_t abre) {
+    const int32_t dx = x - CX, m = abre - abre * dx * dx / (262 * 262);
+    return y > CY - m && y < CY + m * 9 / 10;
+}
+static void ojo(n0_lienzo_t *l, int32_t abre) {
+    enum { IRIS = 196, PUPILA = 88 };
+    static const int16_t ORBITA[4][3] = {{0, 9, 0}, {34, 3, 150}, {78, 3, 372}, {136, 2, 96}};  // a cuánto, grosor y dónde va su mundo
+    for (int32_t y = CY - abre; y <= CY + abre; y++)
+        for (int32_t x = 0; x < W; x++)
+            if (en_ojo(x, y, abre)) p(l, x, y, NEGRO);
+    // El iris: hebras que giran al salir de la pupila, cada una de su largo.
+    for (int32_t k = 0; k < 120; k++) {
+        const uint32_t d = dado((uint32_t)k + 71);
+        const int32_t r0 = PUPILA + 12 + (int32_t)(d % 16u), r1 = IRIS - 14 - (int32_t)((d >> 6) % 52u), g = 2 + (int32_t)((d >> 14) % 3u);
+        for (int32_t r = r0; r < r1; r++) {
+            const int32_t w = k * 30 + (r - PUPILA) * 5, x = CX + r * seno(w) / 1000, y = CY - r * coseno(w) / 1000;
+            if (en_ojo(x, y, abre) && en_ojo(x, y + g, abre)) caja(l, x, y, g, g, BLANCO);
+        }
     }
+    for (int32_t y = CY - IRIS; y <= CY + IRIS; y++)
+        for (int32_t x = CX - IRIS; x <= CX + IRIS; x++) {
+            const int32_t q = (x - CX) * (x - CX) + (y - CY) * (y - CY);
+            if (((q <= IRIS * IRIS && q > (IRIS - 7) * (IRIS - 7)) || (q <= (PUPILA + 6) * (PUPILA + 6) && q > PUPILA * PUPILA)) && en_ojo(x, y, abre)) p(l, x, y, BLANCO);
+        }
+    // Lo blanco del ojo es noche con estrellas.
+    for (uint32_t k = 0; k < 46; k++) {
+        const uint32_t d = dado(k * 13u + 5u);
+        const int32_t x = (int32_t)(d % (uint32_t)W), y = CY - abre + (int32_t)((d >> 10) % (uint32_t)(2 * abre)), g = k % 5 ? 2 : 4;
+        if ((x - CX) * (x - CX) + (y - CY) * (y - CY) > (IRIS + 10) * (IRIS + 10) && en_ojo(x, y, abre) && en_ojo(x, y + 5, abre)) caja(l, x, y, g, g, BLANCO);
+    }
+    for (int i = 0; i < 4; i++)
+        for (int32_t s = -1; s <= 1; s += 2)
+            for (int32_t x = 0; x < W; x++) {
+                const int32_t dx = x - CX, m = abre + ORBITA[i][0], q = m - abre * dx * dx / (262 * 262);
+                const int32_t y = s < 0 ? CY - q : CY + q * 9 / 10;
+                caja(l, x, y - ORBITA[i][1] / 2, 1, ORBITA[i][1], BLANCO);
+                if (i && x == (s < 0 ? ORBITA[i][2] : W - ORBITA[i][2])) {
+                    disco(l, x, y, 17 - 3 * i, NEGRO);
+                    disco(l, x, y, 13 - 3 * i, BLANCO);
+                }
+            }
+    if (abre > PUPILA) n0_cielo_hoguera(l, CX, CY + 46, 84, BLANCO);
 }
 
 static void de_hoguera(n0_lienzo_t *l, const aviso_t *a, int k) {
@@ -687,13 +728,12 @@ static void de_hoguera(n0_lienzo_t *l, const aviso_t *a, int k) {
         case 2:
             sol(l, CX, CY, 330, 60, 500, BLANCO);
             return;
-        case 3:  // todo se le viene encima
-            rayos(l, CX, CY, 40, 60, 420, 2, BLANCO);
-            disco(l, CX, CY, 13, BLANCO);
+        case 3:  // se apaga, y el cielo entreabre un ojo
+            ojo(l, 74);
             return;
         case 4:
-            todo(l, BLANCO);
-            rayos(l, CX, CY, 28, 90, 520, 6, NEGRO);
+            ojo(l, 250);
+            del_reves(l);
             return;
         case 5:
             aro(l, CX, CY, 440, 330, BLANCO);
@@ -710,15 +750,16 @@ static void de_hoguera(n0_lienzo_t *l, const aviso_t *a, int k) {
         default: break;
     }
     enum { SOL = 100, SUELO = H - 56 };
-    n0_cielo_campamento(l, 380, SUELO, 3, BLANCO);
+    n0_cielo_claro(l, 380, SUELO, 3, BLANCO);
     n0_cielo_estrellas(l, (n0_rect_t){0, 0, W, 380}, 5, BLANCO);
     sol(l, CX, SOL, 234, 26, 900, NEGRO);
     sol(l, CX, SOL, 226, 26, 900, BLANCO);
     centrado(l, fuerte(a), CX, 58, a->que, NEGRO);
     hora_en_medio(l, a, CX, 142, NEGRO);
     // Detrás del texto, el cielo se queda sin estrellas.
-    caja(l, 16, 368, W - 32, 252, NEGRO);
-    recordatorios(l, a, 20, 366, W - 40, 256, true, true, BLANCO);
+    caja(l, 16, 368, W - 32, 236, NEGRO);
+    n0_cielo_hoguera(l, CX, SUELO - 38, 88, BLANCO);
+    recordatorios(l, a, 20, 362, W - 40, 242, true, true, BLANCO);
     caja(l, 0, SUELO, W, H - SUELO, NEGRO);
     pie(l, a, CX, H - 22, true, BLANCO);
 }
@@ -846,7 +887,6 @@ static void de_vinilo(n0_lienzo_t *l, const aviso_t *a, int k) {
     const int32_t giro = 550 + ((a->hora[3] - '0') * 10 + a->hora[4] - '0') * 60;
     el_disco(l, DISCO, R, G, giro);
     hora_media(l, a, CX, DISCO, NEGRO);
-    disco(l, CX, DISCO + 66, 7, NEGRO);
     centrado(l, dato(a), CX, DISCO - 60, a->que, NEGRO);
     funda(l, BOCA);
     recordatorios(l, a, 28, BOCA + 64, W - 56, 246, false, false, NEGRO);
@@ -903,81 +943,16 @@ static void de_alhambra(n0_lienzo_t *l, const aviso_t *a, int k) {
     pie(l, a, CX, c.y + c.h - 24, true, NEGRO);
 }
 
-// --- Menhir: la luna despierta la piedra -------------------------------------------------------
-
-// Un prado: matas que suben desde `y` y se mueven con la semilla.
-static void hierba(n0_lienzo_t *l, int32_t y, uint32_t semilla, uint8_t v) {
-    for (int32_t x = 0; x < W; x += 5) {
-        const uint32_t d = dado((uint32_t)x + semilla);
-        const int32_t h = 8 + (int32_t)(d % 26u), dobla = (int32_t)((d >> 8) % 11u) - 3;
-        for (int32_t j = 0; j < h; j++) caja(l, x + dobla * j * j / (h * h), y - j, j < h / 2 ? 3 : 2, 1, v);
-    }
-}
-// Una piedra hincada que no cabe en la pantalla, con el canto a golpes.
-static void piedra(n0_lienzo_t *l, int32_t y) {
-    static const int16_t IZQ[7][2] = {{0, 236}, {16, 168}, {52, 96}, {116, 44}, {214, 20}, {380, 12}, {760, 6}};
-    static const int16_t DER[7][2] = {{0, 262}, {10, 330}, {44, 396}, {108, 440}, {200, 460}, {380, 468}, {760, 474}};
-    int k = 0, q = 0;
-    for (int32_t j = 0; y + j < H; j++) {
-        while (k < 5 && j > IZQ[k + 1][0]) k++;
-        while (q < 5 && j > DER[q + 1][0]) q++;
-        const int32_t m = j / 9, golpe = (int32_t)(dado((uint32_t)m) % 5u), otro = (int32_t)(dado((uint32_t)m + 900) % 6u);
-        const int32_t a = IZQ[k][1] + (IZQ[k + 1][1] - IZQ[k][1]) * (j - IZQ[k][0]) / (IZQ[k + 1][0] - IZQ[k][0]) + golpe;
-        const int32_t b = DER[q][1] + (DER[q + 1][1] - DER[q][1]) * (j - DER[q][0]) / (DER[q + 1][0] - DER[q][0]) - otro;
-        caja(l, a - 8, y + j, b - a + 16, 1, NEGRO);
-        caja(l, a, y + j, b - a, 1, BLANCO);
-        // La cara que no mira a la luna, más oscura cuanto más al borde.
-        for (int32_t x = b - 40; j > 24 && x < b; x++)
-            if (j % 5 < 2 && dado((uint32_t)((j / 5) * 512 + x / 2)) % 260u < (uint32_t)(x - b + 40)) p(l, x, y + j, NEGRO);
-    }
-    caja(l, 236, y - 8, 26, 8, NEGRO);
-}
-
-static void de_menhir(n0_lienzo_t *l, const aviso_t *a, int k) {
-    enum { PIEDRA = 66, PRADO = H - 58 };
-    if (k < 4) {
-        n0_menhir_noche(l);
-        if (k) {
-            static const int16_t R[4] = {0, 160, 340, 620};
-            todo(l, NEGRO);
-            n0_menhir_cazoleta(l, CX, 300, R[k], 52, 22, BLANCO);
-            hierba(l, H - 1, (uint32_t)k, BLANCO);
-        }
-        if (k == 1 || k == 3) del_reves(l);
-        return;
-    }
-    todo(l, NEGRO);
-    if (k < 6) {
-        n0_menhir_cazoleta(l, CX, 300, 620, 52, 22, BLANCO);
-        piedra(l, k == 4 ? 470 : 240);
-        if (k == 5) del_reves(l);
-        return;
-    }
-    n0_menhir_canto(l, 404, 84, 50, BLANCO);  // la luna, detrás
-    static const uint16_t E[12][2] = {{30, 40}, {74, 92}, {118, 28}, {24, 150}, {160, 52}, {300, 24}, {346, 40}, {462, 130}, {52, 200}, {470, 20}, {96, 60}, {250, 18}};
-    for (int i = 0; i < 12; i++) caja(l, E[i][0], E[i][1], 2, 2, BLANCO);
-    piedra(l, PIEDRA);
-    n0_menhir_cazoleta(l, 238, PIEDRA + 92, 58, 18, 7, NEGRO);
-    caja(l, 200, PIEDRA + 162, 90, 24, BLANCO);
-    hora_en_medio(l, a, 236, 304, NEGRO);
-    n0_menhir_picado(l, 60, 384, 350, NEGRO);
-    recordatorios(l, a, 40, 400, 384, 304, true, true, NEGRO);
-    caja(l, 0, PRADO, W, H - PRADO, NEGRO);
-    hierba(l, PRADO, 7, NEGRO);
-    pie(l, a, CX, H - 26, true, BLANCO);
-    if (k == 6) del_reves(l);
-}
-
 // --- Lo de fuera -----------------------------------------------------------------
 
 static const struct {
     void (*dibuja)(n0_lienzo_t *, const aviso_t *, int);
     uint8_t cuadros;
 } TEMAS[] = {
-    [N0_CAJA_SOMBRA] = {de_nitros, 7}, [N0_CAJA_REDONDA] = {de_limpio, 7}, [N0_CAJA_RAYA] = {de_papel, 7},
+    [N0_CAJA_SOMBRA] = {de_nitros, 6}, [N0_CAJA_REDONDA] = {de_limpio, 7}, [N0_CAJA_RAYA] = {de_papel, 7},
     [N0_CAJA_VENTANA] = {de_clasico, 7}, [N0_CAJA_GRUPO] = {de_cupertino, 6}, [N0_CAJA_BISEL] = {de_noventa_y_cinco, 7},
     [N0_CAJA_CHAPA] = {de_hoguera, 7}, [N0_CAJA_MAR] = {de_mar, 7}, [N0_CAJA_SURCO] = {de_vinilo, 7},
-    [N0_CAJA_CARTELA] = {de_alhambra, 7}, [N0_CAJA_LOSA] = {de_menhir, 7},
+    [N0_CAJA_CARTELA] = {de_alhambra, 7},
 };
 static int cual(const n0_maqueta_t *m) {
     return (unsigned)m->cajas < sizeof(TEMAS) / sizeof(TEMAS[0]) && TEMAS[m->cajas].dibuja ? (int)m->cajas : N0_CAJA_SOMBRA;

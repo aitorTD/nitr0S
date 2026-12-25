@@ -2,9 +2,10 @@
   {"version": "0.9.31", "fecha": "2026-12-25",
    "aparato": [
      "Avisos de los recordatorios rediseñados: cada tema tiene su propia animación y su propia pantalla.",
-     "El texto del recordatorio se muestra en grande."
+     "El texto del recordatorio se muestra en grande.",
+     "Se retira el tema Menhir. Si estaba en uso, el aparato pasa al tema nitr0S."
    ],
-   "panel": []},
+   "panel": ["Se retira el tema Menhir."]},
   {"version": "0.9.30", "fecha": "2026-12-25",
    "aparato": [
      "Textos revisados en todo el sistema, más claros y uniformes.",

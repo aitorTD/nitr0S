@@ -427,7 +427,7 @@ function despertar() { sucio = true; if (!corriendo) { corriendo = true; request
 
 // --- Los temas ---------------------------------------------------------------
 // Seis, que con todos la tira se hace muy larga. El número es el que tienen en el firmware.
-const TEMAS = [[0, 'nitr0S'], [5, 'Windows 95'], [6, 'Outer Wilds'], [7, 'Abisal'], [9, 'Alhambra'], [10, 'Menhir']];
+const TEMAS = [[0, 'nitr0S'], [5, 'Windows 95'], [6, 'Outer Wilds'], [7, 'Abisal'], [8, 'Vinilo'], [9, 'Alhambra']];
 const tira = $('.tira');
 function ponerTema(i) {
   tema = i;

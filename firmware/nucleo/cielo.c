@@ -274,7 +274,52 @@ static void hoguera(n0_lienzo_t *l, int32_t x, int32_t y, uint8_t luz) {
     }
 }
 
-void n0_cielo_campamento(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, uint8_t luz) {
+// Media anchura de una lengua de fuego a `u` milésimas de su alto.
+static int32_t lengua(int32_t b, int32_t u) { return u < 260 ? b * (720 + u * 280 / 260) / 1000 : b * (1000 - u) / 740 * (1000 + (u - 260) / 4) / 1000; }
+
+void n0_cielo_hoguera(n0_lienzo_t *l, int32_t x, int32_t y, int32_t alto, uint8_t luz) {
+    #define E(n) ((n) * alto / 100)
+    // Tres lenguas, cada una: dónde nace, alto, media anchura y hacia dónde se va la punta.
+    static const int16_t L[3][4] = {{-20, 56, 13, -9}, {21, 66, 13, 9}, {0, 100, 27, 5}};
+    static const int16_t CAPA[3][2] = {{1000, 1000}, {660, 620}, {440, 360}};  // la llama, su sombra y el corazón
+    for (int c = 0; c < 3; c++)
+        for (int i = c ? 2 : 0; i < 3; i++) {
+            const int32_t h = E(L[i][1]) * CAPA[c][0] / 1000, b = E(L[i][2]) * CAPA[c][1] / 1000;
+            for (int32_t j = 0; j < h; j++) {
+                const int32_t u = j * 1000 / h, m = lengua(b, u);
+                const int32_t cx = x + E(L[i][0]) + E(L[i][3]) * u / 1000 * u / 1000 + E(5) * seno(u * 3 + i * 1200) / 1000 * u / 1000;
+                n0_rect_lleno(l, (n0_rect_t){(int16_t)(cx - m), (int16_t)(y - E(10) - j), (int16_t)(2 * m + 1), 1}, c == 1 ? !luz : luz);
+            }
+        }
+    // Los leños, cruzados y con su corte a la vista.
+    for (int32_t s = -1; s <= 1; s += 2) {
+        const int32_t g = E(9);
+        for (int32_t k = -E(36); k <= E(36); k++) {
+            const int32_t yc = y - E(6) + s * k * 9 / 36;
+            n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + k), (int16_t)(yc - g / 2 - 2), 1, (int16_t)(g + 4)}, !luz);
+            n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + k), (int16_t)(yc - g / 2), 1, (int16_t)g}, luz);
+        }
+        const int32_t px = x - s * E(36), py = y - E(6) - E(9);
+        bola(l, px, py, g / 2 + 3, !luz);
+        bola(l, px, py, g / 2 + 1, luz);
+        bola(l, px, py, g / 4, !luz);
+    }
+    // El cerco de piedras.
+    for (int32_t k = -3; k <= 3; k++) {
+        const int32_t r = E(7) + (k & 1), px = x + E(k * 17), py = y + E(9) - E(k * k) / 2;
+        bola(l, px, py, r + 2, !luz);
+        bola(l, px, py, r, luz);
+        bola(l, px + r / 3, py + r / 3, r * 6 / 10, !luz);
+    }
+    static const int8_t CHISPA[][3] = {{-22, 78, 3}, {-9, 112, 4}, {24, 92, 3}, {15, 118, 2}, {-28, 100, 2}, {33, 74, 2}};
+    for (int k = 0; k < 6; k++) {
+        const int32_t g = CHISPA[k][2] * alto / 100 + 1;
+        n0_rect_lleno(l, (n0_rect_t){(int16_t)(x + E(CHISPA[k][0])), (int16_t)(y - E(CHISPA[k][1])), (int16_t)g, (int16_t)g}, luz);
+    }
+    #undef E
+}
+
+void n0_cielo_claro(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, uint8_t luz) {
     const int32_t cx = l->ancho / 2, r = 640, suelo = 46;
     n0_cielo_estrellas(l, (n0_rect_t){0, y0, l->ancho, (int16_t)(y1 - y0 - suelo - 30)}, 7, luz);
     if (y1 - y0 > 380) {
@@ -293,8 +338,11 @@ void n0_cielo_campamento(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semill
     }
     static const int16_t PINOS[][2] = {{24, 74}, {60, 54}, {92, 88}, {128, 46}, {398, 60}, {430, 92}, {463, 66}};
     for (int k = 0; k < 7; k++) pino(l, PINOS[k][0], SUELO(PINOS[k][0]) + 1, PINOS[k][1], luz);
-    hoguera(l, 214, SUELO(214), luz);
     #undef SUELO
+}
+void n0_cielo_campamento(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, uint8_t luz) {
+    n0_cielo_claro(l, y0, y1, semilla, luz);
+    hoguera(l, 214, y1 - 46, luz);
 }
 
 void n0_cielo_espiral(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t luz) {

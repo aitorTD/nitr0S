@@ -131,17 +131,16 @@ hecho: solo avisa.
 
   | Tema | Animación | Cartel |
   | --- | --- | --- |
-  | nitr0S | Una campana de píxeles que da la vuelta a la pantalla a cada golpe | Tarjeta con sombra dura |
+  | nitr0S | La hora cifra a cifra, cada una más grande que la pantalla | La hora de lado a lado y una tarjeta con sombra dura |
   | Limpio | Su marca crece hasta ocupar la pantalla | El texto arriba y la hora abajo |
   | Papel | Un periódico que llega girando | La primera plana, con la hora de cabecera |
   | Clásico | Un despertador que marca la hora de verdad | La ventana que se abre desde él |
   | Cupertino | Una cápsula que se despliega | La pantalla de bloqueo con sus notificaciones |
   | Windows 95 | Una ventana que deja rastro | El cuadro de diálogo sobre la cascada |
-  | Outer Wilds | El sol se hincha, se encoge y estalla | La hoguera bajo el sol |
+  | Outer Wilds | El sol estalla y el cielo abre un ojo con una hoguera en la pupila | Esa hoguera, bajo el sol |
   | Abisal | Una ballena que salta de noche | La hora reflejada en el agua |
   | Vinilo | El disco sale de la funda y gira | La hora en la galleta y el texto en la funda |
   | Alhambra | Un farol que llena la pared de estrellas | La estrella de ocho y una cartela |
-  | Menhir | Una cazoleta que se abre desde la luna | La piedra, con todo tallado |
 
 * **Se lee por el recordatorio**, que es lo que hay que hacer, y no por la hora. El texto va con la
   letra más grande con la que quepan todos, y en renglones parecidos.

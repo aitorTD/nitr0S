@@ -47,7 +47,7 @@ func TestElTemaSeCambiaYSeVeEnTodasPartes(t *testing.T) {
 	defer r.Body.Close()
 	b := make([]byte, 400)
 	n, _ := r.Body.Read(b)
-	if !strings.Contains(string(b[:n]), `data-piel="menhir"`) { // el último de la lista
+	if !strings.Contains(string(b[:n]), `data-piel="alhambra"`) { // el último de la lista
 		t.Errorf("la entrada: %s", b[:n])
 	}
 	for _, malo := range []string{strconv.Itoa(len(ajustes.Temas)), "-1", "", "x"} {

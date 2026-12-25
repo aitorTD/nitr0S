@@ -22,7 +22,7 @@ make e2e                      # levanta el servidor de verdad y sincroniza contr
 make consola M=tareas         # una pantalla en bloques de texto, como la saca el puerto serie
 
 mkdir -p /tmp/pantallas
-./nitr0sim /tmp/pantallas              # las pantallas de muestra en los once temas
+./nitr0sim /tmp/pantallas              # las pantallas de muestra en los diez temas
 ./nitr0sim /tmp/pantallas -guion 6     # recorre las apps pulsando teclas, en el tema 6
 
 cd ../herramientas/pbm2png
@@ -30,7 +30,7 @@ go run . -escala 2 /tmp/pantallas/*.pbm      # a PNG, para mirarlas
 ```
 
 Los temas, por su número: 0 nitr0S, 1 Limpio, 2 Papel, 3 Clásico, 4 Cupertino, 5 Windows 95,
-6 Outer Wilds, 7 Abisal, 8 Vinilo, 9 Alhambra y 10 Menhir.
+6 Outer Wilds, 7 Abisal, 8 Vinilo y 9 Alhambra.
 
 ## Cómo está hecho
 
@@ -41,8 +41,8 @@ eso ninguna app sabe qué tema hay puesto. El conjunto de nodos es cerrado y est
 | Fichero | Qué hace |
 | --- | --- |
 | `vista.c`, `render.c`, `gfx.c` | El árbol, su validación y el dibujo en un lienzo de 1 bit |
-| `maquetas.c` | Los once temas, como tablas de datos |
-| `cielo.c`, `mar.c`, `surcos.c`, `patio.c`, `menhir.c`, `logo.c` | Los paisajes de Outer Wilds y Abisal, el disco de Vinilo, los adornos y el patio de Alhambra, las piedras y el prado de Menhir, y el logotipo |
+| `maquetas.c` | Los diez temas, como tablas de datos |
+| `cielo.c`, `mar.c`, `surcos.c`, `patio.c`, `logo.c` | Los paisajes de Outer Wilds y Abisal, el disco de Vinilo, los adornos y el patio de Alhambra, y el logotipo |
 | `lanzador.c` | La pila de pantallas, los plazos de cada app y la cuarentena |
 | `almacen.c`, `opfmt.c`, `fusion.c` | Los datos: se guardan operaciones y se fusionan por campo |
 | `sinc.c`, `sha256.c` | El sobre firmado y el ciclo de sincronización |

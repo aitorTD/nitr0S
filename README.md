@@ -65,13 +65,13 @@ Doce aplicaciones, siete botones y ninguna pantalla táctil.
 También eliges qué enseña el inicio, en qué orden van las aplicaciones y qué se queda en la pantalla
 al apagarlo. La tinta no gasta por estar quieta, así que apagado puede seguir enseñando la compra.
 
-### Once temas
+### Diez temas
 
 No cambian solo la letra: cambian cómo se dibuja cada pantalla. nitr0S, Limpio, Papel, Clásico,
-Cupertino, Windows 95, Outer Wilds, Abisal, Vinilo, Alhambra y Menhir.
+Cupertino, Windows 95, Outer Wilds, Abisal, Vinilo y Alhambra.
 
 <p align="center">
-  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los once temas">
+  <img src="capturas/aparato-temas.png" width="100%" alt="La pantalla de inicio en los diez temas">
 </p>
 
 ### En el panel web
@@ -182,7 +182,7 @@ cd ../herramientas/pbm2png
 go run . -escala 1 /tmp/pantallas/*.pbm
 ```
 
-En `/tmp/pantallas` quedan las pantallas de muestra de los once temas, en PNG.
+En `/tmp/pantallas` quedan las pantallas de muestra de los diez temas, en PNG.
 
 **El panel web**, desde la carpeta del proyecto:
 

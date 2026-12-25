@@ -32,6 +32,10 @@ void n0_cielo_sistema(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t abre, uint
 void n0_cielo_miniatura(n0_lienzo_t *l, int32_t cx, int32_t cy, uint32_t vuelta, uint8_t luz);
 // Una hoguera entre pinos, con el suelo en `y1` y las estrellas hasta `y0`. La luna cambia
 // de sitio con la semilla: en cada pantalla está en uno.
+// El claro del bosque, sin fuego; con el fuego grande de `alto` puntos, que se apoya en `y`; y los dos
+// en pequeño.
+void n0_cielo_claro(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, uint8_t luz);
+void n0_cielo_hoguera(n0_lienzo_t *l, int32_t x, int32_t y, int32_t alto, uint8_t luz);
 void n0_cielo_campamento(n0_lienzo_t *l, int16_t y0, int16_t y1, uint32_t semilla, uint8_t luz);
 // Un trazo que se enrolla, para abrir los rótulos.
 void n0_cielo_espiral(n0_lienzo_t *l, int32_t cx, int32_t cy, int32_t r, uint8_t luz);

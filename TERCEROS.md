@@ -29,9 +29,6 @@ un CDN.
 `Calamo.woff2`, la de los títulos de Alhambra, no es de nadie más: la dibuja
 `herramientas/calamo.py` y es MIT.
 
-`Cantera.woff2`, la de los títulos de Menhir, es **Space Grotesk** tallada a facetas por
-`herramientas/cantera.py`. Sigue siendo OFL 1.1, y por eso lleva otro nombre.
-
 Las siete últimas son las de los temas: recortes al alfabeto latino de las de
 <https://github.com/google/fonts>. Windows 95 no trae ninguna: usa la Arial de quien mira.
 
@@ -84,17 +81,11 @@ de **Geist** (<https://github.com/vercel/geist-font>). También OFL 1.1.
 
 `firmware/nucleo/fuente_aviso.c`, la letra grande de los avisos, la genera
 `herramientas/genaviso.py` a partir de **Space Grotesk**, **Inter**, **Literata**, **Jersey 15**,
-**Liberation Sans** y **Aoboshi One**, todas OFL 1.1, y de los dibujos propios de Alhambra y Menhir.
+**Liberation Sans** y **Aoboshi One**, todas OFL 1.1, y del dibujo propio de Alhambra.
 
 El tema Alhambra está inspirado en la de Granada. Los patios, los adornos y la letra de los
 títulos los dibujan `herramientas/alhambra.py` y `herramientas/calamo.py`, y no salen de ninguna
 foto, de ningún juego ni de ninguna inscripción. El texto va en Literata, como en Papel.
-
-El tema Menhir bebe del aire de The Legend of Zelda: Breath of the Wild: piedra antigua, luz en
-los surcos y mucho campo. Es un dibujo propio, hecho con `herramientas/menhir.py`. No lleva
-gráficos, símbolos, letras ni logotipos de Nintendo; la marca es de su dueño. Sus grabados son
-cazoletas con anillos, como las de los petroglifos. Las letras del aparato, `fuente_menhir.c`,
-son la misma Cantera.
 
 Los temas Cupertino, Windows 95 y Outer Wilds imitan un estilo. No llevan gráficos,
 logotipos ni letras de Apple, Microsoft o Mobius Digital; las marcas son de sus dueños.

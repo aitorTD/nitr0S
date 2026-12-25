@@ -11,12 +11,12 @@ Escribe firmware/nucleo/fuente_aviso.c.
 """
 import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import calamo, cantera, letras as g
+import calamo, letras as g
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from PIL import Image, ImageDraw, ImageFont
 
-RAIZ = cantera.RAIZ
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PANEL = f"{RAIZ}/servidor/internal/consola/letra/"
 # nombre, fichero, ejes, px, umbral (0, sin suavizar), qué temas
 LETRAS = [
@@ -74,14 +74,6 @@ def de_calamo(alto):
         yield cp, im, round(8 * e), round(36 * e) + alto, round((av + 5) * e), 112
 
 
-def de_cantera(px):
-    L, k = cantera.Letra(700), 8
-    for cp in SIGNOS:
-        im, a = L.pintar(chr(cp), px * k / 1000)
-        im = im.resize((max(1, round(im.width / k)), round(im.height / k)), Image.BOX)
-        yield cp, im, round(.06 * px), round(1.1 * px), round(a * px / 1000), 118
-
-
 def escribir(o, nombre, glifos, que):
     bits, gl = bytearray(), []
     for cp, im, x0, y0, avance, umbral in glifos:
@@ -103,12 +95,11 @@ def escribir(o, nombre, glifos, que):
 def main():
     o = ["// GENERADO POR herramientas/genaviso.py. No editar a mano.", "//",
          "// Procedencia: Space Grotesk, Inter, Literata, Jersey 15, Liberation Sans y Aoboshi One, OFL 1.1;",
-         "// el cálamo de Alhambra (dibujo propio) y Cantera (Space Grotesk tallada, OFL 1.1).", "//",
+         "// y el cálamo de Alhambra, dibujo propio.", "//",
          "// Van prensadas: ver n0_fuente_t.", "", '#include "fuente.h"', ""]
     for nombre, ruta, ejes, px, umbral, que in LETRAS:
         escribir(o, nombre, de_fuente(ruta or sys.argv[1], ejes, px, umbral), que)
     escribir(o, "calamo", de_calamo(38), "Alhambra")
-    escribir(o, "cantera", de_cantera(43), "Menhir")
     open(f"{RAIZ}/firmware/nucleo/fuente_aviso.c", "w").write("\n".join(o))
 
 

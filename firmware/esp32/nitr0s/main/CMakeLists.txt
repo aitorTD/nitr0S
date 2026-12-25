@@ -71,8 +71,6 @@ idf_component_register(
          "${NUCLEO}/mar.c"
          "${NUCLEO}/surcos.c"
          "${NUCLEO}/fuente_alhambra.c"
-         "${NUCLEO}/menhir.c"
-         "${NUCLEO}/fuente_menhir.c"
          "${NUCLEO}/aviso.c"
          "${NUCLEO}/fuente_aviso.c"
          "${NUCLEO}/patio.c"

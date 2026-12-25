@@ -35,7 +35,7 @@ APARTADOS = [
 ]
 # Datos, no textos: los dibujos, las letras, el diccionario y las notas de cada versión. Y lo
 # que solo habla por el cable: el registro, el alta y los nombres de los protocolos.
-APARTE = re.compile(r"nucleo/(fuente|palabras|iconos|mar|surcos|patio|menhir|logo|arbitro|fusion|sinc|edicion|banco|vista\.c)|"
+APARTE = re.compile(r"nucleo/(fuente|palabras|iconos|mar|surcos|patio|logo|arbitro|fusion|sinc|edicion|banco|vista\.c)|"
                     r"apps/(capturas|cambios)|main/(ajustes|botones|consolapantalla|epub|panel|red|reloj)\.")
 # En minúsculas y de una palabra parecen un identificador, y no lo son.
 CORTAS = set("de del y no sí hoy ayer mañana en min más enfoque descanso ene feb mar abr may jun jul ago sep oct nov dic".split())

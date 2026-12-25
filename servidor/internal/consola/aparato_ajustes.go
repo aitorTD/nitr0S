@@ -21,7 +21,7 @@ type piel struct {
 var pieles = [...]piel{
 	{"nitro", true}, {"limpio", true}, {"papel", true}, {"clasico", false},
 	{"cupertino", true}, {"win95", false}, {"hoguera", false}, {"inmersion", true},
-	{"vinilo", true}, {"alhambra", true}, {"menhir", true},
+	{"vinilo", true}, {"alhambra", true},
 }
 
 func (c *Consola) piel() piel {
