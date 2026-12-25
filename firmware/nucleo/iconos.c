@@ -241,11 +241,18 @@ static const pieza_t ico_cielo_niebla[] = {
     FIN,
 };
 
-// Medio sol, y debajo el polvo.
+// Medio sol, y debajo el polvo. De noche, la luna.
+#define POLVO L(3, 34, 45, 34), L(9, 41, 39, 41)
 static const pieza_t ico_cielo_calima[] = {
+    POLVO,
     A(24, 27, 9, O6 | O7 | O0 | O1),
     L(24, 6, 24, 12), L(9, 12, 13, 16), L(39, 12, 35, 16), L(3, 27, 9, 27), L(39, 27, 45, 27),
-    L(3, 34, 45, 34), L(9, 41, 39, 41),
+    FIN,
+};
+
+static const pieza_t ico_cielo_luna_calima[] = {
+    POLVO,
+    A(24, 15, 13, O2 | O3 | O4 | O5 | O6 | O7), A(37, 2, 13, O4 | O5),
     FIN,
 };
 
@@ -255,13 +262,21 @@ static const pieza_t ico_cielo_llovizna[] = {
     FIN,
 };
 
-// Sol y agua a la vez: cae a ratos.
+// Agua entre claros: cae a ratos, y se ve el sol o la luna.
+#define NUBE_CON_CLAROS                                                                 \
+    A(14, 29, 8, O4 | O5 | O6 | O7), A(23, 20, 9, O6 | O7 | O0 | O1),                   \
+        A(33, 28, 9, O0 | O1 | O2 | O3), L(14, 37, 34, 37), L(17, 41, 14, 47),          \
+        L(26, 41, 23, 47), L(35, 41, 32, 47)
 static const pieza_t ico_cielo_chubascos[] = {
-    A(14, 28, 8, O4 | O5 | O6 | O7), A(23, 19, 9, O6 | O7 | O0 | O1),
-    A(33, 27, 9, O0 | O1 | O2 | O3), L(14, 36, 34, 36),
-    A(34, 10, 8, O6 | O7 | O0 | O1 | O2 | O3),
-    L(45, 10, 47, 10), L(43, 19, 45, 21),
-    L(17, 40, 14, 46), L(26, 40, 23, 46), L(35, 40, 32, 46),
+    NUBE_CON_CLAROS,
+    A(34, 11, 7, O6 | O7 | O0 | O1 | O2 | O3),
+    L(34, 0, 34, 1), L(44, 11, 47, 11), L(41, 4, 43, 2), L(27, 4, 25, 2),
+    FIN,
+};
+
+static const pieza_t ico_cielo_luna_chubascos[] = {
+    NUBE_CON_CLAROS,
+    A(35, 10, 10, O2 | O3 | O6 | O7), A(45, 0, 10, O4 | O5),
     FIN,
 };
 
@@ -403,7 +418,8 @@ static const pieza_t *dibujo(const char *id) {
         {"cielo-luna-nube", ico_cielo_luna_nube}, {"cielo-niebla", ico_cielo_niebla},
         {"cielo-llovizna", ico_cielo_llovizna},   {"cielo-chubascos", ico_cielo_chubascos},
         {"cielo-nieve", ico_cielo_nieve},         {"cielo-tormenta", ico_cielo_tormenta},
-        {"cielo-calima", ico_cielo_calima},
+        {"cielo-calima", ico_cielo_calima},       {"cielo-luna-calima", ico_cielo_luna_calima},
+        {"cielo-luna-chubascos", ico_cielo_luna_chubascos},
         {"dato-paraguas", ico_dato_paraguas},     {"dato-gota", ico_dato_gota},
         {"dato-humedad", ico_dato_humedad},       {"dato-viento", ico_dato_viento},
         {"dato-amanece", ico_dato_amanece},       {"dato-anochece", ico_dato_anochece},

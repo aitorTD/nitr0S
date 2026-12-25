@@ -43,10 +43,10 @@ const char *n0_cielo_icono(uint8_t fino, bool noche) {
         case N0_FINO_NIEBLA: return "cielo-niebla";
         case N0_FINO_LLOVIZNA: return "cielo-llovizna";
         case N0_FINO_LLUVIA: return "tiempo-lluvia";
-        case N0_FINO_CHUBASCOS: return noche ? "tiempo-lluvia" : "cielo-chubascos";
+        case N0_FINO_CHUBASCOS: return noche ? "cielo-luna-chubascos" : "cielo-chubascos";
         case N0_FINO_NIEVE: return "cielo-nieve";
         case N0_FINO_TORMENTA: return "cielo-tormenta";
-        case N0_FINO_CALIMA: return "cielo-calima";
+        case N0_FINO_CALIMA: return noche ? "cielo-luna-calima" : "cielo-calima";
         default: return "tiempo-nube";
     }
 }

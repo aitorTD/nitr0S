@@ -22,22 +22,30 @@ import (
 var nombresCielo = [...]string{"Despejado", "Nubes y claros", "Nublado", "Niebla", "Llovizna", "Lluvia",
 	"Chubascos", "Nieve", "Tormenta", "Calima"}
 
-const nubeAlta = "M17.5 15H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"
+const (
+	nubeAlta = "M17.5 15H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"
+	nubeBaja = "M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"
+	// La de los claros con lluvia, a la que le asoma por detrás el sol o la luna.
+	nubeMoja = "M13 19H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6ZM5.6 21l-.8 2M9.6 21l-.8 2M13.6 21l-.8 2"
+	polvo    = "M2 17h20M5 21h14"
+)
 
-// Los dibujos, por el número del cielo; con una «n», los que de noche son otros.
+// Los dibujos, por el número del cielo; con una «n», los que llevan sol, de noche.
 var dibujosCielo = map[string]string{
 	"0":  "M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6 6.4 6.4M17.6 17.6l1.8 1.8M4.6 19.4 6.4 17.6M17.6 6.4l1.8-1.8",
 	"0n": "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z",
-	"1":  "M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.95 12.65a4 4 0 0 0-5.93-4.13M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z",
-	"1n": "M10.19 8.5A6 6 0 0 1 16 4a1 1 0 0 0 6 6 6 6 0 0 1-3 5.2M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z",
+	"1":  "M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.95 12.65a4 4 0 0 0-5.93-4.13" + nubeBaja,
+	"1n": "M10.19 8.5A6 6 0 0 1 16 4a1 1 0 0 0 6 6 6 6 0 0 1-3 5.2" + nubeBaja,
 	"2":  "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z",
 	"3":  nubeAlta + "M5 19h14M8 22.5h8",
 	"4":  nubeAlta + "M9 18.2l-.9 2.4M13 20.2l-.9 2.4M17 18.2l-.9 2.4",
 	"5":  nubeAlta + "M8.5 18.5l-1.2 3.5M12.7 18.5l-1.2 3.5M16.9 18.5l-1.2 3.5",
-	"6":  nubeAlta + "M8 18.5l-.7 2M13 18.5l-1.4 4M17 18.5l-.7 2",
+	"6":  "M13 1.6v1.8M7.8 3.8L9 5M18.6 9h1.8M18.2 3.8L17 5M10.4 7.5a3 3 0 1 1 4.9 3.4" + nubeMoja,
+	"6n": "M10.19 5.5A6 6 0 0 1 16 1a1 1 0 0 0 6 6 6 6 0 0 1-3 5.2" + nubeMoja,
 	"7":  nubeAlta + "M7 18.6h2M7 22.4h2M11 20.5h2M15 18.6h2M15 22.4h2",
 	"8":  nubeAlta + "M12.8 11.5l-3 5.5h4.4l-3 5.5",
-	"9":  "M5.2 6.2l1.4 1.4M2 13h2M20 13h2M17.4 7.6l1.4-1.4M12 5V2.5M16 13a4 4 0 0 0-8 0M2 17h20M5 21h14",
+	"9":  "M5.2 6.2l1.4 1.4M2 13h2M20 13h2M17.4 7.6l1.4-1.4M12 5V2.5M16 13a4 4 0 0 0-8 0" + polvo,
+	"9n": "M12 1.7a4 4 0 0 0 6 6 6 6 0 1 1-6-6Z" + polvo,
 }
 
 func nombreCielo(c byte) string {

@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.36", "25 dic 2026",
+     "· Clima: nuevos iconos para la lluvia entre claros y para la calima de noche."},
     {"0.9.35", "25 dic 2026",
      "· Clima: la previsión procede ahora de AEMET y se indica cuándo se elaboró.\n· La previsión por horas llega hasta mañana. De los dos días siguientes se muestran la mañana y la tarde.\n· Nuevo icono para la calima."},
     {"0.9.34", "25 dic 2026",

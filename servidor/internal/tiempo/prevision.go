@@ -27,15 +27,12 @@ const (
 	CieloCalima
 )
 
-// peor de dos cielos. Van de mejor a peor, menos la calima, que llegó la última y va con la niebla.
+// dePeor es el puesto de cada cielo, de mejor a peor.
+var dePeor = [...]int{CieloDespejado: 0, CieloIntervalos: 1, CieloNublado: 2, CieloNiebla: 3, CieloCalima: 4,
+	CieloLlovizna: 5, CieloChubascos: 6, CieloLluvia: 7, CieloNieve: 8, CieloTormenta: 9}
+
 func peor(a, b byte) byte {
-	peso := func(c byte) int {
-		if c == CieloCalima {
-			return 2*int(CieloNiebla) + 1
-		}
-		return 2 * int(c)
-	}
-	if peso(b) > peso(a) {
+	if dePeor[b] > dePeor[a] {
 		return b
 	}
 	return a

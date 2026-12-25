@@ -313,4 +313,18 @@ func TestElTiempo(t *testing.T) {
 	for _, s := range regexp.MustCompile(`#i-cielo\w+`).FindAllString(h, -1) {
 		debe(t, h, `<symbol id="`+s[1:]+`"`)
 	}
+	// Cada cielo tiene su dibujo, y los que llevan sol, otro para la noche.
+	dibujos := map[string]string{}
+	for _, m := range regexp.MustCompile(`<symbol id="i-cielo(\w+)" viewBox="0 0 24 24"><path d="([^"]+)"`).FindAllStringSubmatch(h, -1) {
+		if otro := dibujos[m[2]]; otro != "" {
+			t.Errorf("%s y %s son iguales", otro, m[1])
+		}
+		dibujos[m[2]] = m[1]
+	}
+	for _, c := range strings.Fields("0 0n 1 1n 2 3 4 5 6 6n 7 8 9 9n") {
+		debe(t, h, `<symbol id="i-cielo`+c+`"`)
+	}
+	if len(dibujos) != 14 {
+		t.Errorf("hay %d dibujos: %v", len(dibujos), dibujos)
+	}
 }

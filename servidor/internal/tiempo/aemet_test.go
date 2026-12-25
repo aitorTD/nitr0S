@@ -258,14 +258,35 @@ func TestTodosLosCielosTienenDibujo(t *testing.T) {
 			t.Errorf("%q es %+v", x, e)
 		}
 	}
-	for x, c := range map[string]byte{"81n": CieloNiebla, "82": CieloNiebla, "83": CieloCalima, "83n": CieloCalima} {
-		if e, _ := (valor{Texto: x}).cielo(); e.fino != c || icono(c) != Nube {
-			t.Errorf("%q es %+v", x, e)
-		}
+	// Los 44 que da, de https://www.aemet.es/es/eltiempo/prediccion/municipios/ayuda, de mejor a peor.
+	todos := []struct {
+		cielo   byte
+		icono   string
+		codigos []int
+	}{
+		{CieloDespejado, Sol, []int{11}},
+		{CieloIntervalos, Sol, []int{12, 13, 17}},
+		{CieloNublado, Nube, []int{14, 15, 16}},
+		{CieloNiebla, Nube, []int{81, 82}},
+		{CieloCalima, Nube, []int{83}},
+		{CieloLlovizna, Lluvia, []int{44, 45, 46}},
+		{CieloChubascos, Lluvia, []int{23, 43}},
+		{CieloLluvia, Lluvia, []int{24, 25, 26}},
+		{CieloNieve, Lluvia, []int{33, 34, 35, 36, 71, 72, 73, 74}},
+		{CieloTormenta, Lluvia, []int{51, 52, 53, 54, 61, 62, 63, 64}},
 	}
-	for _, c := range [][2]byte{{CieloDespejado, CieloLluvia}, {CieloDespejado, CieloCalima}, {CieloNiebla, CieloCalima}, {CieloCalima, CieloLlovizna}} {
-		if peor(c[0], c[1]) != c[1] || peor(c[1], c[0]) != c[1] || peor(c[1], c[1]) != c[1] {
-			t.Errorf("entre %v, el peor no es el segundo", c)
+	for i, c := range todos {
+		for _, n := range c.codigos {
+			for _, noche := range []string{"", "n"} {
+				if e, _ := (valor{Texto: fmt.Sprint(n, noche)}).cielo(); e.fino != c.cielo || icono(e.fino) != c.icono {
+					t.Errorf("el %d%s es %+v", n, noche, e)
+				}
+			}
+		}
+		for _, d := range todos[:i+1] {
+			if peor(c.cielo, d.cielo) != c.cielo || peor(d.cielo, c.cielo) != c.cielo {
+				t.Errorf("entre %d y %d, el peor no es %d", c.cielo, d.cielo, c.cielo)
+			}
 		}
 	}
 }

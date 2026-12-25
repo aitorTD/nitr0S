@@ -1420,17 +1420,21 @@ static void test_los_iconos_tienen_un_grosor_solo(void) {
 // dos falla, así que se mira.
 static void test_cada_cielo_es_distinto(void) {
     enum { LADO = 48, OCTETOS = LADO / 8 * LADO };
-    static uint8_t bits[N0_FINO__N + 1][OCTETOS];
+    static uint8_t bits[2][N0_FINO__N + 1][OCTETOS];
     for (int f = 0; f <= N0_FINO__N; f++) {
-        n0_lienzo_t l;
-        n0_lienzo_init(&l, bits[f], LADO, LADO);
-        n0_limpiar(&l);
-        n0_icono(&l, f < N0_FINO__N ? n0_cielo_icono((uint8_t)f, false) : "", (n0_rect_t){0, 0, LADO, LADO}, N0_TINTA);
-        for (int g = 0; g < f; g++) {
-            COMPRUEBA(memcmp(bits[f], bits[g], OCTETOS), "los cielos %d y %d tienen el mismo dibujo", g, f);
-            COMPRUEBA(f == N0_FINO__N || strcmp(n0_cielo_nombre((uint8_t)f), n0_cielo_nombre((uint8_t)g)),
-                      "los cielos %d y %d se llaman igual", g, f);
+        for (int noche = 0; noche < 2; noche++) {
+            n0_lienzo_t l;
+            n0_lienzo_init(&l, bits[noche][f], LADO, LADO);
+            n0_limpiar(&l);
+            n0_icono(&l, f < N0_FINO__N ? n0_cielo_icono((uint8_t)f, noche) : "", (n0_rect_t){0, 0, LADO, LADO}, N0_TINTA);
+            for (int g = 0; g < f; g++)
+                COMPRUEBA(memcmp(bits[noche][f], bits[noche][g], OCTETOS), "los cielos %d y %d tienen el mismo dibujo", g, f);
         }
+        for (int g = 0; g < f && f < N0_FINO__N; g++)
+            COMPRUEBA(strcmp(n0_cielo_nombre((uint8_t)f), n0_cielo_nombre((uint8_t)g)), "los cielos %d y %d se llaman igual", g, f);
+        // De noche no se pinta un sol: los que lo llevan tienen otro dibujo.
+        const bool sol = f == N0_FINO_DESPEJADO || f == N0_FINO_INTERVALOS || f == N0_FINO_CHUBASCOS || f == N0_FINO_CALIMA;
+        COMPRUEBA(!memcmp(bits[0][f], bits[1][f], OCTETOS) == !sol, "el cielo %d no tiene de noche el dibujo que le toca", f);
     }
 }
 

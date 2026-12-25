@@ -225,8 +225,8 @@ static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "Previsión semanal",
     .texto = "Temperatura, lluvia, viento y humedad para los próximos siete días, con la previsión de AEMET.",
-    .novedades = "Previsión de AEMET para cualquier municipio de España.",
-    .version = "0.9.35",
+    .novedades = "Previsión de AEMET, con un icono para cada estado del cielo.",
+    .version = "0.9.36",
     .datos = "AEMET",
 };
 

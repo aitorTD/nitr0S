@@ -102,6 +102,8 @@ func (v valor) cielo() (e estado, ok bool) {
 		e.fino = CieloDespejado
 	case n == 12, n == 13, n == 17: // poco nuboso, intervalos y nubes altas
 		e.fino = CieloIntervalos
+	case n == 23, n == 43: // con intervalos nubosos: se ve el sol
+		e.fino = CieloChubascos
 	case n/10 == 2:
 		e.fino = CieloLluvia
 	case n/10 == 3, n/10 == 7: // la 7 es escasa

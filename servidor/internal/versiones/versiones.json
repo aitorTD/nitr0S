@@ -1,4 +1,11 @@
 [
+  {"version": "0.9.36", "fecha": "2026-12-25",
+   "aparato": [
+     "Clima: nuevos iconos para la lluvia entre claros y para la calima de noche."
+   ],
+   "panel": [
+     "Tiempo: los mismos iconos nuevos que en el dispositivo."
+   ]},
   {"version": "0.9.35", "fecha": "2026-12-25",
    "aparato": [
      "Clima: la previsión procede ahora de AEMET y se indica cuándo se elaboró.",

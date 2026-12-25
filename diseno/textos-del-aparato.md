@@ -2,7 +2,7 @@
 
 <!-- Hecho por herramientas/textos.py: no se toca a mano. -->
 
-Los 806 textos que puede enseñar el firmware, sacados del código con
+Los 809 textos que puede enseñar el firmware, sacados del código con
 `python3 herramientas/textos.py`. No se corrige aquí: se corrige en el fichero y la línea que
 dice «Dónde», dentro de `firmware/`, y se vuelve a sacar.
 
@@ -63,48 +63,49 @@ el cable.
 | PENDIENTES: %d | nucleo/trozos.c:165 |
 | El dispositivo | nucleo/portada.c:151 |
 | está apagado. | nucleo/portada.c:152 |
-| Página | nucleo/render.c:1076 |
-| PÁGINA | nucleo/render.c:1076 |
-| App | nucleo/render.c:1078 |
-| Día | nucleo/render.c:1079 |
-| DÍA | nucleo/render.c:1079 |
-| Semana | nucleo/render.c:1081, 4007 |
-| SEMANA | nucleo/render.c:1081 |
-| SIN EMPEZAR | nucleo/render.c:1294 |
-| TERMINADO | nucleo/render.c:1295 |
-| LEÍDO %d%% | nucleo/render.c:1296 |
-| Aquí aparecen palabras sugeridas. | nucleo/render.c:1976 |
-| Para elegir una, sube hasta ella. | nucleo/render.c:1977 |
-|   sin datos todavía | nucleo/render.c:2150 |
-| Sin datos de tiempo | nucleo/render.c:2266 |
-| SIN DATOS DE TIEMPO | nucleo/render.c:2508 |
-| Inicio | nucleo/render.c:2626 |
-|   SIN SINCRONIZAR | nucleo/render.c:2631, 2636 |
-| DATOS: %s | nucleo/render.c:2700 |
-| Por horas | nucleo/render.c:2755 |
-| La semana | nucleo/render.c:2774 |
-| Ahora | nucleo/render.c:2834 |
-| Sin actividades. | nucleo/render.c:3123 |
-| Y %d MÁS | nucleo/render.c:3131, 3307 |
-| Sin eventos. | nucleo/render.c:3296 |
-| Últimos días | nucleo/render.c:3376 |
-| GRIS: EN CARGA | nucleo/render.c:3376 |
-| Tamaño de letra | nucleo/render.c:3576 |
-| Aa | nucleo/render.c:3584, 3586 |
-| Enfoque | nucleo/render.c:3906 |
-| Descanso | nucleo/render.c:3906 |
-| Descanso largo | nucleo/render.c:3906 |
-| Pomodoro | nucleo/render.c:3917, 4012 |
-| Pulsa cualquier botón | nucleo/render.c:3987 |
-| Hoy | nucleo/render.c:4007, 4008 |
-| Mes | nucleo/render.c:4007 |
-| Todo | nucleo/render.c:4007 |
-| Esta semana | nucleo/render.c:4008 |
-| Este mes | nucleo/render.c:4008 |
-| Total | nucleo/render.c:4008 |
-| Abrir | nucleo/render.c:4243 |
-| Obtener | nucleo/render.c:4243 |
-| %d de %d | nucleo/render.c:4654 |
+| Página | nucleo/render.c:1077 |
+| PÁGINA | nucleo/render.c:1077 |
+| App | nucleo/render.c:1079 |
+| Día | nucleo/render.c:1080 |
+| DÍA | nucleo/render.c:1080 |
+| Semana | nucleo/render.c:1082, 4018 |
+| SEMANA | nucleo/render.c:1082 |
+| SIN EMPEZAR | nucleo/render.c:1295 |
+| TERMINADO | nucleo/render.c:1296 |
+| LEÍDO %d%% | nucleo/render.c:1297 |
+| Aquí aparecen palabras sugeridas. | nucleo/render.c:1979 |
+| Para elegir una, sube hasta ella. | nucleo/render.c:1980 |
+|   sin datos todavía | nucleo/render.c:2153 |
+| Sin datos de tiempo | nucleo/render.c:2269 |
+| SIN DATOS DE TIEMPO | nucleo/render.c:2511 |
+| Inicio | nucleo/render.c:2629 |
+|   SIN SINCRONIZAR | nucleo/render.c:2634, 2639 |
+| Durante el día | nucleo/render.c:2760 |
+| Por horas | nucleo/render.c:2760 |
+| Sin previsión por horas | nucleo/render.c:2765 |
+| La semana | nucleo/render.c:2785 |
+| Ahora | nucleo/render.c:2845 |
+| Sin actividades. | nucleo/render.c:3134 |
+| Y %d MÁS | nucleo/render.c:3142, 3318 |
+| Sin eventos. | nucleo/render.c:3307 |
+| Últimos días | nucleo/render.c:3387 |
+| GRIS: EN CARGA | nucleo/render.c:3387 |
+| Tamaño de letra | nucleo/render.c:3587 |
+| Aa | nucleo/render.c:3595, 3597 |
+| Enfoque | nucleo/render.c:3917 |
+| Descanso | nucleo/render.c:3917 |
+| Descanso largo | nucleo/render.c:3917 |
+| Pomodoro | nucleo/render.c:3928, 4023 |
+| Pulsa cualquier botón | nucleo/render.c:3998 |
+| Hoy | nucleo/render.c:4018, 4019 |
+| Mes | nucleo/render.c:4018 |
+| Todo | nucleo/render.c:4018 |
+| Esta semana | nucleo/render.c:4019 |
+| Este mes | nucleo/render.c:4019 |
+| Total | nucleo/render.c:4019 |
+| Abrir | nucleo/render.c:4254 |
+| Obtener | nucleo/render.c:4254 |
+| %d de %d | nucleo/render.c:4665 |
 | Ant | nucleo/vista.h:250 |
 | Sig | nucleo/vista.h:251 |
 
@@ -585,65 +586,67 @@ el cable.
 
 | Texto | Dónde |
 |---|---|
-| Sin datos | apps/clima.c:104 |
-| Sincroniza para descargar la previsión. | apps/clima.c:104 |
-| Sin previsión | apps/clima.c:106 |
-| Actualiza el servidor y sincroniza. | apps/clima.c:106 |
-| Previsión caducada | apps/clima.c:108 |
-| Sincroniza para actualizarla. | apps/clima.c:108 |
-| Atrás | apps/clima.c:110, 205 |
-| Clima · %s | apps/clima.c:115 |
-| Clima | apps/clima.c:116, 222 |
-| Hoy | apps/clima.c:129, 204 |
-| Mañana | apps/clima.c:129 |
-| Datos | apps/clima.c:151 |
-| MÁX | apps/clima.c:156 |
-| MÍN | apps/clima.c:157 |
-| %d,%d mm | apps/clima.c:159 |
-| %d km/h | apps/clima.c:161 |
-| Lluvia | apps/clima.c:166 |
-| Cantidad | apps/clima.c:167 |
-| Viento | apps/clima.c:168 |
-| Humedad | apps/clima.c:169 |
-| Amanece | apps/clima.c:170 |
-| Anochece | apps/clima.c:171 |
-| YA | apps/clima.c:177 |
-| %02d H | apps/clima.c:178 |
-| Día anterior | apps/clima.c:203 |
-| Día siguiente | apps/clima.c:203 |
-| Primero | apps/clima.c:204 |
-| Previsión semanal | apps/clima.c:211 |
-| Temperatura, lluvia, viento y humedad para los próximos siete días. | apps/clima.c:212 |
-| Diseño adaptado a cada tema. | apps/clima.c:213 |
-| Panel web | apps/clima.c:215 |
-| Despejado | nucleo/clima.c:43 |
-| Nubes y claros | nucleo/clima.c:43 |
-| Nublado | nucleo/clima.c:43, 46 |
-| Niebla | nucleo/clima.c:44 |
-| Llovizna | nucleo/clima.c:44 |
-| Lluvia | nucleo/clima.c:44 |
-| Chubascos | nucleo/clima.c:45 |
-| Nieve | nucleo/clima.c:45 |
-| Tormenta | nucleo/clima.c:45 |
-| Domingo | nucleo/clima.c:55 |
-| Lunes | nucleo/clima.c:55 |
-| Martes | nucleo/clima.c:55 |
-| Miércoles | nucleo/clima.c:55 |
-| Jueves | nucleo/clima.c:56 |
-| Viernes | nucleo/clima.c:56 |
-| Sábado | nucleo/clima.c:56 |
-| ene | nucleo/clima.c:57 |
-| feb | nucleo/clima.c:57 |
-| mar | nucleo/clima.c:57 |
-| abr | nucleo/clima.c:57 |
-| may | nucleo/clima.c:57 |
-| jun | nucleo/clima.c:57 |
-| jul | nucleo/clima.c:58 |
-| ago | nucleo/clima.c:58 |
-| sep | nucleo/clima.c:58 |
-| oct | nucleo/clima.c:58 |
-| nov | nucleo/clima.c:58 |
-| dic | nucleo/clima.c:58 |
+| Sin datos | apps/clima.c:105 |
+| Sincroniza para descargar la previsión. | apps/clima.c:105 |
+| Sin previsión | apps/clima.c:107 |
+| Actualiza el servidor y sincroniza. | apps/clima.c:107 |
+| Previsión caducada | apps/clima.c:109 |
+| Sincroniza para actualizarla. | apps/clima.c:109 |
+| Atrás | apps/clima.c:111, 220 |
+| Clima · %s | apps/clima.c:116 |
+| Clima | apps/clima.c:117, 237 |
+| Hoy | apps/clima.c:130, 219 |
+| Mañana | apps/clima.c:130, 186 |
+| AEMET | apps/clima.c:154, 230 |
+| DATOS | apps/clima.c:154 |
+| MÁX | apps/clima.c:159 |
+| MÍN | apps/clima.c:160 |
+| %d,%d mm | apps/clima.c:163 |
+| %d km/h | apps/clima.c:165 |
+| Lluvia | apps/clima.c:170 |
+| Cantidad | apps/clima.c:171 |
+| Viento | apps/clima.c:172 |
+| Humedad | apps/clima.c:173 |
+| Amanece | apps/clima.c:174 |
+| Anochece | apps/clima.c:175 |
+| Tarde | apps/clima.c:186 |
+| YA | apps/clima.c:192 |
+| %02d H | apps/clima.c:193 |
+| Día anterior | apps/clima.c:218 |
+| Día siguiente | apps/clima.c:218 |
+| Primero | apps/clima.c:219 |
+| Previsión semanal | apps/clima.c:226 |
+| Temperatura, lluvia, viento y humedad para los próximos siete días, con la previsión de AEMET. | apps/clima.c:227 |
+| Previsión de AEMET, con un icono para cada estado del cielo. | apps/clima.c:228 |
+| Despejado | nucleo/clima.c:55 |
+| Nubes y claros | nucleo/clima.c:55 |
+| Nublado | nucleo/clima.c:55, 59 |
+| Niebla | nucleo/clima.c:56 |
+| Llovizna | nucleo/clima.c:56 |
+| Lluvia | nucleo/clima.c:56 |
+| Chubascos | nucleo/clima.c:57 |
+| Nieve | nucleo/clima.c:57 |
+| Tormenta | nucleo/clima.c:57 |
+| Calima | nucleo/clima.c:58 |
+| Domingo | nucleo/clima.c:68 |
+| Lunes | nucleo/clima.c:68 |
+| Martes | nucleo/clima.c:68 |
+| Miércoles | nucleo/clima.c:68 |
+| Jueves | nucleo/clima.c:69 |
+| Viernes | nucleo/clima.c:69 |
+| Sábado | nucleo/clima.c:69 |
+| ene | nucleo/clima.c:70 |
+| feb | nucleo/clima.c:70 |
+| mar | nucleo/clima.c:70 |
+| abr | nucleo/clima.c:70 |
+| may | nucleo/clima.c:70 |
+| jun | nucleo/clima.c:70 |
+| jul | nucleo/clima.c:71 |
+| ago | nucleo/clima.c:71 |
+| sep | nucleo/clima.c:71 |
+| oct | nucleo/clima.c:71 |
+| nov | nucleo/clima.c:71 |
+| dic | nucleo/clima.c:71 |
 
 ## Pomodoro
 
