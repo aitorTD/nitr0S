@@ -37,6 +37,7 @@
 #include "patas.h"
 #include "contenido.h"
 #include "red.h"
+#include "redes.h"
 #include "repasos_sd.h"
 #include "reloj.h"
 #include "selector.h"
@@ -58,6 +59,7 @@
 #include "libroteca.h"
 #include "tarjeta.h"
 #include "../../../nucleo/sinc.h"
+#include "../../../nucleo/ventana.h"
 #include "../../../nucleo/version.h"
 
 static const char *ETQ = "nitr0s";
@@ -895,127 +897,10 @@ typedef enum {
 // iría acumulando sin que nada lo fregara jamás.
 static RTC_DATA_ATTR unsigned rapidos;
 
-// --- La ventana que de verdad cambió ----------------------------------------
-//
-// EN ESTE PANEL EL COSTE DE UN REFRESCO ESCALA CON EL ANCHO DE LA VENTANA, no
-// con su alto: el cristal va montado girado, el barrido recorre PUERTAS y una
-// puerta es una COLUMNA del lienzo. Una franja horizontal fina cuesta casi lo
-// mismo que la pantalla entera; una vertical, casi nada.
-//
-// De ahí esto: antes de mandar el lienzo se mira QUÉ COLUMNAS han cambiado, y
-// si el cambio cabe en una franja estrecha se manda solo esa franja. El
-// teclado es lo que lo pedía —el cursor entre dos celdas son 90 px y una
-// letra nueva son 14—, pero no sabe nada de esto y no tiene por qué: aquí se
-// compara el resultado, así que cualquier pantalla que cambie poco en
-// horizontal se abarata sola.
-//
-// Lo que se guarda NO es el lienzo anterior, que serían 48 KB: es una firma
-// por cada columna de bytes, 240 bytes en total. La resolución es de 8 px en
-// x, que sobra para decidir, y el alto no se acota porque no se paga.
-#define COLS_BYTE (N0_PANEL_ANCHO / 8)
-// Hasta dónde se estira una ventana antes de rendirse y barrer entero.
-//
-// ERA 160 Y SE SUBE A 256, y el 160 estaba mal razonado. Decía que por encima
-// no compensa «porque se paga el preámbulo de una ventana para acabar
-// barriendo media pantalla», y el preámbulo son cuatro órdenes de nueve bytes:
-// nada. Una ventana NUNCA es más cara que el barrido entero, así que el tope
-// solo tiene sentido como lo que es, el ancho a partir del cual el ahorro deja
-// de merecer el fantasma extra que deja la forma de onda rápida.
-//
-// 256 son 32 columnas de byte, poco más de la mitad del ancho. Lo que lo
-// decide es el TABLERO DE INICIO: las aplicaciones van en cuatro columnas de
-// unos 115 px de paso, así que moverse una casilla de lado cambia DOS
-// casillas, unos 230 px. Con el tope en 160 eso caía al barrido entero —607 ms
-// por pulsación— y con 256 entra por la ventana. Moverse en vertical ya
-// entraba, porque cambia una sola columna de casillas.
-#define VENTANA_MAX 256
-
-// LA FIRMA DE LO QUE HAY EN EL CRISTAL, EN MEMORIA RTC.
-//
-// La tinta no se borra al dormir: lo que se pintó sigue puesto, y sigue puesto
-// cuando el aparato despierta y arranca de cero. Lo único que se perdía era el
-// SABERLO, y por eso cada despertar empezaba con un barrido completo —segundo
-// y pico de inversión de colores— para volver a enseñar, casi siempre, lo
-// mismo que ya estaba.
-//
-// Son 240 bytes en memoria RTC: una firma por columna de byte. Con ellos, al
-// despertar se dibuja el lienzo, se compara, y si no cambió nada no se toca el
-// panel. Cero barridos, cero parpadeo, y el aparato aparece encendido en vez
-// de aparecer encendiéndose.
-//
-// Al arrancar de verdad la sección .rtc.data se pone a cero, así que la firma
-// no vale y el primer pintado es entero. Que es lo correcto: de un cristal que
-// lleva quién sabe cuánto apagado no se sabe nada.
-static RTC_DATA_ATTR uint32_t g_col[COLS_BYTE];
-static RTC_DATA_ATTR uint32_t g_col_firma;
-#define FIRMA_COL 0x434F4C31u  // «COL1»
-
-// EL ORDEN DE LAS DOS VUELTAS NO ES INDIFERENTE, y esto es media firma de
-// coste por cada pintado.
-//
-// La cuenta es la misma —FNV-1a por columna, en orden de y creciente— pero
-// antes la vuelta de fuera era la columna y la de dentro la fila, así que para
-// cada una de las 60 columnas se recorría EL LIENZO ENTERO leyendo un byte de
-// cada 60. El lienzo son 48 KB y vive en la PSRAM: cada uno de esos bytes se
-// trae una línea de caché de 32 para aprovechar uno, y la línea ya no está
-// cuando le toca el turno a la columna de al lado. Sesenta pasadas de 48 KB.
-//
-// Con las vueltas al revés el lienzo se lee UNA VEZ y de corrido, que es como
-// la memoria externa quiere que la lean, y los 60 acumuladores viven en la
-// pila, o sea en memoria interna. El resultado es byte a byte el mismo: cada
-// columna sigue viendo sus bytes en el mismo orden.
-static void firmas_col(const uint8_t *bits, uint32_t *out) {
-    for (int c = 0; c < COLS_BYTE; c++) out[c] = 2166136261u;
-    for (int y = 0; y < N0_PANEL_ALTO; y++) {
-        const uint8_t *fila = bits + (size_t)y * COLS_BYTE;
-        for (int c = 0; c < COLS_BYTE; c++) {
-            out[c] ^= fila[c];
-            out[c] *= 16777619u;
-        }
-    }
-}
-
-typedef enum { CAMBIO_NADA, CAMBIO_ESTRECHO, CAMBIO_ANCHO } cambio_t;
-
-static cambio_t que_cambio(const uint8_t *bits, int16_t *x, int16_t *w) {
-    uint32_t nueva[COLS_BYTE];
-    firmas_col(bits, nueva);
-    if (g_col_firma != FIRMA_COL) {
-        memcpy(g_col, nueva, sizeof(nueva));
-        g_col_firma = FIRMA_COL;
-        return CAMBIO_ANCHO;  // el primero siempre entero: no hay con qué comparar
-    }
-    int c0 = -1, c1 = -1, cuantas = 0;
-    for (int c = 0; c < COLS_BYTE; c++)
-        if (nueva[c] != g_col[c]) {
-            if (c0 < 0) c0 = c;
-            c1 = c;
-            cuantas++;
-        }
-    memcpy(g_col, nueva, sizeof(nueva));
-    if (c0 < 0) return CAMBIO_NADA;
-    int ancho = (c1 - c0 + 1) * 8;
-    if (ancho > VENTANA_MAX) {
-        // POR QUÉ SE DICE CUÁNTAS COLUMNAS CAMBIARON Y NO SOLO EL ANCHO.
-        //
-        // Esto es una CAJA ENVOLVENTE, y una caja no distingue dos casos que
-        // piden arreglos opuestos: «cambió una franja ancha de verdad» y
-        // «cambiaron dos cosas pequeñas en extremos opuestos». Lo segundo es
-        // lo que pasa cuando la cuña del cursor está en la columna 0 y el
-        // porcentaje de batería en la 59: dos columnas de sesenta, y la caja
-        // las cuenta como la pantalla entera.
-        //
-        // El 20-12-2026 se midió en el aparato que la ventana parcial apenas
-        // abarata nada (562 ms contra 602), así que este log no está para
-        // afinar la ventana: está para saber QUÉ se repinta de más.
-        ESP_LOGI(ETQ, "cambio ancho: columnas %d..%d (%d px), %d de %d cambiaron",
-                 c0, c1, ancho, cuantas, COLS_BYTE);
-        return CAMBIO_ANCHO;
-    }
-    *x = (int16_t)(c0 * 8);
-    *w = (int16_t)ancho;
-    return CAMBIO_ESTRECHO;
-}
+// LA FIRMA DE LO QUE HAY EN EL CRISTAL (ventana.h), en memoria RTC: la tinta no se borra al
+// dormir, y al despertar se sabe si lo que se va a enseñar ya está puesto. Al arrancar de verdad
+// se pone a cero y el primer pintado es entero.
+static RTC_DATA_ATTR n0_firmas_t g_firmas;
 
 // Hay un campo de texto en pantalla. Lo pone y lo quita pintar(), mirando el
 // árbol de vista; aquí solo vive para poder decirlo en el registro una vez y no
@@ -1188,174 +1073,18 @@ static n0_err_t sv_sync_forzar(n0_ctx_t *c) {
     return sincronizar_ahora(SINC_A_MANO) ? N0_OK : N0_ERR_ESTADO;
 }
 
-// --- El wifi -----------------------------------------------------------------
+// --- El lienzo ---------------------------------------------------------------
 //
-// Buscar redes y entrar en una son las DOS cosas más lentas que puede pedir
-// una app: la primera son unos segundos con la radio encendida y la segunda
-// hasta doce. Un manejador de evento tiene cincuenta milisegundos, así que
-// aquí solo se anota y lo hace el bucle, igual que con calibrar y con
-// preparar un libro.
-static bool g_wifi_buscar_pedido = false;
-static bool g_wifi_conectar_pedido = false;
-static char g_wifi_ssid[N0_WIFI_SSID];
-// LA CONTRASEÑA, el único sitio de todo el firmware donde está en claro fuera
-// de la NVS, y durante el tiempo que tarda el bucle en recogerla: en cuanto
-// red_conectar_a() vuelve, esto se pone a cero. No se registra, no se enseña
-// y no se guarda aquí.
-static char g_wifi_clave[N0_WIFI_CLAVE + 1];
-static int g_wifi_ultimo = 0;  // 0 nada todavía, 1 entró, -1 no entró
-
-static n0_err_t sv_wifi_estado(n0_ctx_t *c, n0_wifi_estado_t *out, char *ssid, int16_t cap) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (!out) return N0_ERR_ARG;
-    if (ssid && cap > 0) ssid[0] = 0;
-    if (!ajustes_wifi_permitido()) {
-        *out = N0_WIFI_APAGADO;
-        return N0_OK;
-    }
-    ajustes_red_t r[AJUSTES_REDES];
-    int n = ajustes_redes(r);
-    *out = n ? N0_WIFI_LISTO : N0_WIFI_SIN_RED;
-    if (ssid && cap > 0) {
-        if (n == 1) snprintf(ssid, (size_t)cap, "%s", r[0].ssid);
-        else if (n > 1) snprintf(ssid, (size_t)cap, "Redes guardadas: %d", n);
-    }
-    memset(r, 0, sizeof(r));  // traen las claves
-    return N0_OK;
-}
-
-static n0_err_t sv_wifi_permitir(n0_ctx_t *c, bool si) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (!si) red_apagar();  // apagarlo es apagarlo ahora, no a partir de luego
-    return ajustes_fijar_wifi_permitido(si) ? N0_OK : N0_ERR_ALMACEN;
-}
-
-static n0_err_t sv_wifi_buscar(n0_ctx_t *c) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (!ajustes_wifi_permitido()) return N0_ERR_ESTADO;
-    g_wifi_buscar_pedido = true;
-    return N0_OK;
-}
-
-// Solo los nombres. Al día desde el último sv_wifi_n.
-static char g_apuntadas[AJUSTES_REDES][AJUSTES_MAX_SSID + 1];
-
-static bool se_oye(const char *ssid) {
-    n0_wifi_red_t h;
-    for (int i = 0; red_hallada(i, &h); i++)
-        if (!strcmp(h.ssid, ssid)) return true;
-    return false;
-}
-
-static n0_err_t sv_wifi_olvidar(n0_ctx_t *c, const char *ssid) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    return ajustes_olvidar_red(ssid) ? N0_OK : N0_ERR_ALMACEN;
-}
-
-static n0_err_t sv_wifi_n(n0_ctx_t *c, int *n) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (!n) return N0_ERR_ARG;
-    // Las que se oyen y, detrás, las apuntadas que no: también se tienen que poder olvidar.
-    ajustes_red_t r[AJUSTES_REDES];
-    const int k = ajustes_redes(r);
-    memset(g_apuntadas, 0, sizeof(g_apuntadas));
-    for (int i = 0; i < k; i++) memcpy(g_apuntadas[i], r[i].ssid, sizeof(r[i].ssid));
-    memset(r, 0, sizeof(r));  // traen las claves
-    *n = red_halladas();
-    for (int i = 0; i < k; i++) *n += !se_oye(g_apuntadas[i]);
-    return N0_OK;
-}
-
-static n0_err_t sv_wifi_info(n0_ctx_t *c, int i, n0_wifi_red_t *out) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (red_hallada(i, out)) {
-        // La búsqueda pudo ser antes de apuntarla o de olvidarla.
-        out->guardada = false;
-        for (int k = 0; k < AJUSTES_REDES; k++)
-            if (g_apuntadas[k][0] && !strcmp(g_apuntadas[k], out->ssid)) out->guardada = true;
-        return N0_OK;
-    }
-    i -= red_halladas();
-    for (int k = 0; k < AJUSTES_REDES && i >= 0; k++) {
-        if (!g_apuntadas[k][0] || se_oye(g_apuntadas[k]) || i-- > 0) continue;
-        memset(out, 0, sizeof(*out));
-        strlcpy(out->ssid, g_apuntadas[k], sizeof(out->ssid));
-        out->guardada = out->lejos = true;
-        return N0_OK;
-    }
-    return N0_ERR_NO_ENCONTRADO;
-}
-
-static n0_err_t sv_wifi_conectar(n0_ctx_t *c, const char *ssid, const char *clave) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (!ssid || !ssid[0]) return N0_ERR_ARG;
-    if (!ajustes_wifi_permitido()) return N0_ERR_ESTADO;
-    snprintf(g_wifi_ssid, sizeof(g_wifi_ssid), "%s", ssid);
-    snprintf(g_wifi_clave, sizeof(g_wifi_clave), "%s", clave ? clave : "");
-    g_wifi_conectar_pedido = true;
-    return N0_OK;
-}
-
-static n0_err_t sv_wifi_ultimo(n0_ctx_t *c, int *resultado) {
-    if (!(c->capacidades & N0_CAP_RADIO)) return N0_ERR_SIN_CAP;
-    if (!resultado) return N0_ERR_ARG;
-    *resultado = g_wifi_ultimo;
-    return N0_OK;
-}
-
-// --- La pantalla cuando todavía no hay panel ---------------------------------
+// SE RESERVA AL ARRANCAR Y NO SE SUELTA. Pedido y soltado en cada pintado funcionó hasta que
+// el 16-12-2026 sobraba memoria y no cabía: hacen falta 48 000 bytes SEGUIDOS, y un hueco así
+// solo está garantizado antes de que la radio y el TLS empiecen a entrar y salir del montón.
 //
-// El volcado por consola vive en consolapantalla.c, sin una sola llamada a
-// ESP-IDF, para que se compile también en el ordenador: `make consola` enseña
-// su salida con pantallas de verdad antes de grabar nada en el aparato.
-
-// El lienzo son 48 000 bytes y NO vive en una estática: se pide al montón
-// aquí y se suelta al salir. No es tacañería, es que no cabe de otra forma.
-// El aparato tiene 512 KB de SRAM, de los que el enlazador deja unos 341 KB
-// para datos, y entre el registro (48 KB), la tabla de entidades (36 KB) y el
-// almacén de valores (32 KB) ya no queda sitio para tener a la vez el lienzo
-// y la pila de TLS que hace falta para sincronizar. Pintar y sincronizar
-// nunca pasan a la vez, así que se turnan el mismo montón.
+// VA A LA PSRAM porque nadie lo manda por DMA: panel.c lo copia por trozos a su lote, que ese
+// sí es interno, y para pintar y copiar basta la caché. La interna y seguida es la memoria más
+// cara que hay aquí. Se queda la vuelta atrás por si algún día la PSRAM no arranca, que
+// CONFIG_SPIRAM_IGNORE_NOTFOUND lo permite.
 //
-// Si el malloc falla no se pinta y se dice; antes eso era imposible y ahora
-// es un fallo normal que tiene que verse, no un cuelgue.
-
-// Cada cuántos refrescos rápidos se intercala uno completo. El rápido va
-// directo y deja fantasmas; el completo pasa cada píxel por negro y blanco y
-// los limpia, pero tarda del orden de un segundo. Ocho es el compromiso: se
-// navega fluido y la limpieza se nota poco porque llega cuando ya hay restos.
-// EL LIENZO SE RESERVA AL ARRANCAR Y NO SE SUELTA.
-//
-// Antes se pedía y se soltaba en cada pintado. Eso funcionó hasta que no:
-// el 16-12-2026 el aparato dijo «sin memoria para el lienzo (48 000 B, libres
-// 95 148)». Sobraba memoria y aun así no cabía, porque lo que hace falta son
-// 48 000 bytes SEGUIDOS y el montón llevaba horas con la radio y el TLS
-// entrando y saliendo. Un hueco grande solo está garantizado una vez: nada más
-// arrancar, antes de que se levante nada.
-//
-// El precio es que durante la sincronización hay 48 KB menos. Por eso la línea
-// del «mínimo histórico» que imprime el ciclo de sincronización pasa a ser el
-// número a vigilar, y por eso ahora también se imprime EL HUECO MÁS GRANDE,
-// que es el que decide de verdad si una reserva cabe.
-static uint8_t *g_lienzo;
-
-// EL LIENZO VA A LA PSRAM, Y PUEDE IR PORQUE NADIE LO MANDA POR DMA.
-//
-// Esto se aprendió del peor modo: con la PSRAM recién encendida y la pila de
-// main subida a 16 KB, los 48 KB SEGUIDOS de SRAM interna que el lienzo
-// necesitaba dejaron de existir, y el aparato se quedó con la pantalla
-// congelada repitiendo «sin memoria para el lienzo» en cada tecla. Encender 8
-// MB de memoria y quedarse sin sitio para el lienzo: lo que faltaba no era
-// memoria, era memoria INTERNA Y SEGUIDA, que es la más cara que hay aquí.
-//
-// Y el lienzo no la necesita. Al panel no se le manda NUNCA el lienzo: panel.c
-// lee fila a fila, las copia a su lote estático —ese sí interno y de DMA— y
-// manda el lote. El lienzo solo lo tocan la CPU al pintarlo y la CPU al
-// copiarlo, y para eso la caché de la PSRAM basta y sobra. Los 80 MHz en octal
-// se notan en microsegundos frente a los 607 ms que tarda un refresco.
-//
-// Se queda la vuelta atrás a la interna por si algún día la PSRAM no arranca
-// —IGNORE_NOTFOUND lo permite—, y entonces esto vuelve a ser lo que era.
+// Sin panel, la pantalla sale por la consola: ver consolapantalla.c.
 static void reservar_lienzo(void) {
     g_lienzo = heap_caps_malloc(PANEL_BYTES, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
     const char *donde = "PSRAM";
@@ -1495,12 +1224,13 @@ static void pintar_sin_esperar(pinta_t modo) {
         // completo, la siguiente ventana se calcularía contra una imagen que
         // ya no está y dejaría píxeles viejos sin barrer.
         int16_t vx = 0, vw = 0;
-        cambio_t cam = que_cambio(bits, &vx, &vw);
+        n0_cambio_t cam = n0_ventana(&g_firmas, bits, &vx, &vw);
+        if (cam == N0_CAMBIO_ANCHO) ESP_LOGI(ETQ, "cambio ancho: %d px desde el %d", vw, vx);
         // El aviso de «sincronizando» se pinta DIRECTAMENTE sobre el cristal,
         // sin pasar por el lienzo, así que la firma no lo conoce. Mientras
         // esté puesto, una ventana estrecha no lo borraría y se quedaría ahí
         // colgado: con el aviso puesto se barre entero.
-        if (g_aviso_puesto && cam != CAMBIO_ANCHO) cam = CAMBIO_ANCHO;
+        if (g_aviso_puesto && cam != N0_CAMBIO_ANCHO) cam = N0_CAMBIO_ANCHO;
         // De blanco a negro con un rápido se queda debajo el tema de antes.
         if (g_tema_nuevo) modo = PINTA_LIMPIEZA;
         g_tema_nuevo = false;
@@ -1514,7 +1244,7 @@ static void pintar_sin_esperar(pinta_t modo) {
         // Con el cristal en blanco, un rápido compararía contra algo que ya no está.
         if (g_cristal_en_blanco) modo = PINTA_COMPLETA;
         g_cristal_en_blanco = false;
-        if (cam == CAMBIO_NADA &&
+        if (cam == N0_CAMBIO_NADA &&
             (modo == PINTA_RAPIDA || modo == PINTA_DESPERTAR || modo == PINTA_RELOJ)) {
             // Nada cambió: no se barre. Un barrido que no cambia nada es
             // medio segundo de parpadeo para enseñar lo mismo. Solo vale
@@ -1522,12 +1252,12 @@ static void pintar_sin_esperar(pinta_t modo) {
             // refrescar lo que YA hay.
             return;
         }
-        const n0_rect_t donde = cam == CAMBIO_ESTRECHO ? (n0_rect_t){vx, 0, vw, N0_PANEL_ALTO} : TODO;
+        const n0_rect_t donde = cam == N0_CAMBIO_ESTRECHO ? (n0_rect_t){vx, 0, vw, N0_PANEL_ALTO} : TODO;
         e = PANEL_SIN_BUS;
         if (modo == PINTA_RELOJ || (modo == PINTA_RAPIDA && rapidos < RAPIDOS_SEGUIDOS)) {
             e = panel_pintar_rapido(bits, donde);
             // El dígito de un minuto no suma deuda.
-            if (modo == PINTA_RAPIDA || cam == CAMBIO_ANCHO) rapidos++;
+            if (modo == PINTA_RAPIDA || cam == N0_CAMBIO_ANCHO) rapidos++;
             if (e != PANEL_OK) {
                 ESP_LOGW(ETQ, "el rápido falló (%s): voy al completo", panel_err_str(e));
                 modo = PINTA_COMPLETA;
@@ -1545,7 +1275,7 @@ static void pintar_sin_esperar(pinta_t modo) {
             // Si el barrido falló, lo que hay en el cristal ya no es lo que
             // dice la firma. Se invalida para que el siguiente pintado sea
             // entero en vez de una ventana calculada sobre una mentira.
-            g_col_firma = 0;
+            n0_firmas_olvidar(&g_firmas);
         } else {
             g_pintado_alguna_vez = true;
         }
@@ -1624,7 +1354,7 @@ static void animar(const char *titulo, int cuadros) {
     }
     panel_reposar(0);
     // Se ha pintado sin pasar por pintar(): lo que dice la firma ya no es verdad.
-    g_col_firma = 0;
+    n0_firmas_olvidar(&g_firmas);
 }
 
 // Lo que toque ahora mismo. Se llama en cada vuelta del bucle y en cada cabezada.
@@ -1780,7 +1510,7 @@ static void portada_al_cristal(void) {
     // Y LA FIRMA, QUE FALTABA, Y COSTÓ UN «SE QUEDA EN ENCENDIENDO».
     //
     // Esta función pinta en el panel SIN pasar por pintar(), así que no tocaba
-    // g_col. Y g_col vive en memoria RTC: sobrevive al apagón. O sea que al
+    // g_firmas. Y g_firmas vive en memoria RTC: sobrevive al apagón. O sea que al
     // encender, el primer pintado comparaba el tablero contra la firma del
     // tablero DE ANTES de apagarse, decía «no ha cambiado nada» y no pintaba.
     // El cristal se quedaba enseñando «ENCENDIENDO» hasta que pulsabas algo,
@@ -1790,8 +1520,7 @@ static void portada_al_cristal(void) {
     // siguiente ve que el cristal enseña una portada, no un tablero, y lo
     // cambia entero. No se invalida y ya está porque la firma no es una
     // bandera: es una descripción de lo que hay en el cristal.
-    firmas_col(g_lienzo, g_col);
-    g_col_firma = FIRMA_COL;
+    n0_firmas_poner(&g_firmas, g_lienzo);
     g_portada_bien = true;
 }
 
@@ -1830,12 +1559,10 @@ static bool pintar_portada(const char *rotulo, const char *antes, bool a_la_vez)
     if (!g_lienzo) return false;
     n0_lienzo_t lz;
     bool sembrada = false;
-    if (antes && panel_listo() && g_col_firma == FIRMA_COL) {
+    if (antes && panel_listo()) {
         n0_lienzo_init(&lz, g_lienzo, N0_PANEL_ANCHO, N0_PANEL_ALTO);
         n0_portada(&lz, NITR0S_VERSION, antes, n0_tema(g_tema));
-        uint32_t f[COLS_BYTE];
-        firmas_col(g_lienzo, f);
-        sembrada = memcmp(f, g_col, sizeof(f)) == 0 && panel_sembrar(g_lienzo) == PANEL_OK;
+        sembrada = n0_firmas_iguales(&g_firmas, g_lienzo) && panel_sembrar(g_lienzo) == PANEL_OK;
     }
     dibujar_portada(rotulo);
     if (!panel_listo()) {
@@ -1927,10 +1654,8 @@ static void volver_a_apagado(void) {
     ESP_LOGI(ETQ, "me vuelvo a apagar");
     recoger();
     if (panel_listo()) {
-        uint32_t f[COLS_BYTE];
         if (!dibujar_portada("APAGADO")) dejar_apagado();
-        firmas_col(g_lienzo, f);
-        if (g_col_firma != FIRMA_COL || memcmp(f, g_col, sizeof(f)) != 0) {
+        if (!n0_firmas_iguales(&g_firmas, g_lienzo)) {
             g_portada_sembrada = false;
             portada_al_cristal();
         }
@@ -2495,14 +2220,7 @@ void app_main(void) {
     S.sv.sync_estado = sv_sync_estado;
     S.sv.sync_forzar = sv_sync_forzar;
     S.sv.pantalla_calibrar = sv_pantalla_calibrar;
-    S.sv.wifi_estado = sv_wifi_estado;
-    S.sv.wifi_permitir = sv_wifi_permitir;
-    S.sv.wifi_buscar = sv_wifi_buscar;
-    S.sv.wifi_n = sv_wifi_n;
-    S.sv.wifi_info = sv_wifi_info;
-    S.sv.wifi_conectar = sv_wifi_conectar;
-    S.sv.wifi_olvidar = sv_wifi_olvidar;
-    S.sv.wifi_ultimo = sv_wifi_ultimo;
+    redes_servicios(&S.sv);
     S.sv.avisar_en = sv_avisar_en;
     S.sv.teclas_leer = sv_teclas_leer;
     S.sv.teclas_fijar = sv_teclas_fijar;
@@ -2781,19 +2499,9 @@ void app_main(void) {
             // rápido deja resquicios de lo que había; y lo que había podía ser
             // la contraseña del wifi escrita en grande, que es lo último que
             // debe quedarse marcado en un cristal de tinta electrónica.
-            if (g_wifi_buscar_pedido || g_wifi_conectar_pedido) {
-                bool conectar = g_wifi_conectar_pedido;
-                g_wifi_buscar_pedido = false;
-                g_wifi_conectar_pedido = false;
+            if (redes_pendiente()) {
                 pintar(PINTA_RAPIDA);
-                if (conectar) {
-                    g_wifi_ultimo = red_conectar_a(g_wifi_ssid, g_wifi_clave) ? 1 : -1;
-                    // La contraseña se va de la RAM en cuanto el driver la
-                    // tiene. A partir de aquí solo existe en la NVS.
-                    memset(g_wifi_clave, 0, sizeof(g_wifi_clave));
-                } else {
-                    red_explorar();
-                }
+                redes_atender();
                 n0_err_t e3 = n0_evento(&S.lanz, &ev);
                 if (e3 != N0_OK)
                     ESP_LOGW(ETQ, "la app devolvió %s al volver del wifi", n0_err_codigo(e3));
@@ -2802,8 +2510,7 @@ void app_main(void) {
                 // fallo de red se convertiría en un bucle de intentos con la
                 // radio encendida, que es la forma más rápida de vaciar la
                 // batería que tiene este aparato.
-                g_wifi_buscar_pedido = false;
-                g_wifi_conectar_pedido = false;
+                redes_desistir();
                 pintar(PINTA_COMPLETA);
                 repintar = false;
             }
@@ -2869,7 +2576,7 @@ void app_main(void) {
         //
         // Y se pinta SIEMPRE, sin mirar en qué pantalla estamos. No hace falta
         // mirarlo: si la de turno no enseña la hora, el lienzo sale idéntico,
-        // que_cambio() dice que no cambió nada y esto no llega a tocar el
+        // n0_ventana() dice que no cambió nada y esto no llega a tocar el
         // panel. El coste de un tic en una app cualquiera son las firmas de
         // 240 columnas, que son microsegundos.
         //

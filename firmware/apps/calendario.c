@@ -16,6 +16,7 @@
 #include "../nucleo/render.h"
 #include "../nucleo/repetir.h"
 #include "../nucleo/vista.h"
+#include "comun.h"
 #include "registro.h"
 
 typedef struct {
@@ -40,10 +41,8 @@ static void cargar(n0_ctx_t *c) {
 // Pone la hora al día. Al cambiar de fecha, quien miraba hoy sigue mirando hoy.
 static void mirar_hora(n0_ctx_t *c) {
     estado_t *e = est(c);
-    static n0_tablero_hora_t h;
-    memset(&h, 0, sizeof(h));
-    if (c->sv->tablero_hora && c->sv->tablero_hora(c, &h) != N0_OK) h.ahora_s = 0;
-    const int32_t hoy = h.ahora_s > 0 ? (int32_t)((h.ahora_s + h.desfase_s) / 86400) : 0;
+    const n0_tablero_hora_t *h = n0_hora(c);
+    const int32_t hoy = h->ahora_s > 0 ? (int32_t)((h->ahora_s + h->desfase_s) / 86400) : 0;
     if (hoy == e->hoy) return;
     if (e->dia == e->hoy || !hoy) e->dia = hoy;
     e->hoy = hoy;
@@ -54,7 +53,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
-    memset(c->estado, 0, sizeof(estado_t));
     mirar_hora(c);
     return N0_OK;
 }
@@ -173,8 +171,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     for (int i = 0; i < e->c.n; i++) colgar(e, v, n, i);
 
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Día anterior");
-    n0_accion(v, b, N0_ACT_DERECHA, "Día siguiente");
+    n0_accion_mover(v, b, "Día anterior", "Día siguiente", false);
     n0_accion(v, b, N0_ACT_ANTERIOR, "Sem -");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Sem +");
     n0_accion(v, b, N0_ACT_ELEGIR, proximo(e) != e->hoy ? "Próximo" : "Hoy");

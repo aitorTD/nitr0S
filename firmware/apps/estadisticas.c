@@ -15,6 +15,7 @@
 #include "../nucleo/diario.h"
 #include "../nucleo/render.h"
 #include "../nucleo/vista.h"
+#include "comun.h"
 #include "registro.h"
 
 typedef enum { P_LISTA = 0, P_GRAFICA, P_LIBROS } pantalla_t;
@@ -60,15 +61,8 @@ _Static_assert(sizeof(estado_t) <= 2048 - 64, "no cabe en su arena");
 
 static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 
-static void tiempo(char *out, size_t cap, uint32_t s) {
-    const unsigned m = (unsigned)((s + 30) / 60);
-    if (m < 60) snprintf(out, cap, "%u min", m);
-    else if (m < 6000) snprintf(out, cap, "%u h %02u", m / 60, m % 60);
-    else snprintf(out, cap, "%u h", m / 60);
-}
-
 static void cifra(char *out, size_t cap, int cosa, uint32_t v) {
-    if (COSAS[cosa].tiempo) tiempo(out, cap, v);
+    if (COSAS[cosa].tiempo) n0_duracion(out, cap, v + 30);
     else snprintf(out, cap, "%u", (unsigned)v);
 }
 
@@ -177,7 +171,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
-    memset(c->estado, 0, sizeof(estado_t));
     est(c)->fpp = POR_PAGINA;
     hacer(est(c));
     return N0_OK;
@@ -240,8 +233,7 @@ static void pintar_grafica(estado_t *e, n0_vista_t *v, int16_t p) {
     const int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Dato anterior");
-    n0_accion(v, b, N0_ACT_DERECHA, "Dato siguiente");
+    n0_accion_mover(v, b, "Dato anterior", "Dato siguiente", false);
     n0_accion(v, b, N0_ACT_ANTERIOR, "Anterior");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Siguiente");
 }
@@ -265,7 +257,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         return N0_OK;
     }
     const int16_t n = libros ? e->n_libros : N_COSAS, sel = libros ? e->sel : e->cosa;
-    const int16_t pag = (int16_t)(sel / e->fpp), pags = (int16_t)((n + e->fpp - 1) / e->fpp);
+    const int16_t pag = (int16_t)(sel / e->fpp), pags = n0_paginas(n, e->fpp);
     const int16_t primero = (int16_t)(pag * e->fpp);
     const int16_t l = n0_lista(v, p, (int16_t)(sel - primero), 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, libros ? "Terminados" : "Esta semana");
@@ -275,12 +267,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         else n0_fila_icono(v, l, COSAS[i].icono, COSAS[i].nombre, e->semana[i]);
     }
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    if (pags > 1) {
-        n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-        n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
-    }
+    n0_accion_mover(v, b, "Subir", "Bajar", pags > 1);
     if (!libros) n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

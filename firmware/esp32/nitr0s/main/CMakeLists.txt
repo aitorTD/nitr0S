@@ -89,7 +89,7 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)
 # por tres décimas de milisegundo. Medido el 25-12-2026.
 set_source_files_properties(${NUCLEO}/gfx.c ${NUCLEO}/fuente.c ${NUCLEO}/cuentas.c ${NUCLEO}/prensado.c
                             ${NUCLEO}/cielo.c ${NUCLEO}/mar.c ${NUCLEO}/surcos.c ${NUCLEO}/patio.c
-                            ${NUCLEO}/fusion.c ${NUCLEO}/sha256.c panel_transponer.c
+                            ${NUCLEO}/fusion.c ${NUCLEO}/sha256.c ${NUCLEO}/ventana.c panel_transponer.c
                             PROPERTIES COMPILE_OPTIONS -O2)
 
 # Lo que cuenta nitr0S por la consola es de nivel INFO, y ESP-IDF se queda en los avisos.

@@ -3,7 +3,6 @@
 #ifndef NITR0S_SURCOS_H
 #define NITR0S_SURCOS_H
 #include "gfx.h"
-#define N0_SURCOS_ALTO 160   // lo que ocupa el disco que asoma al pie de una lista
 #define N0_SURCOS_CERCA 44   // lo menos que baja el disco en el inicio
 #define N0_SURCOS_ENTERO 330 // y lo más, si hay sitio
 // Un disco de radio `r1` con la galleta de radio `r0`. `v` es el color del vinilo. Con `luz`, los

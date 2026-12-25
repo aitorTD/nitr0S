@@ -29,6 +29,7 @@
 // BYTES llegan por el canal de contenido y los guarda la plataforma en la
 // tarjeta; esta app los pide con banco_bytes y los entiende con nucleo/banco.c.
 // Lo que todavía no se ha bajado se dice en la fila en vez de abrirse vacío.
+#include "comun.h"
 #include "registro.h"
 #include "estudio.h"
 #include <stdio.h>
@@ -127,7 +128,7 @@ static vuelta_t *vuelta_de(n0_ctx_t *c, const char *hash, int16_t total) {
         if (!memcmp(g_vueltas[i].hash, hash, 8) || !g_vueltas[i].hash[0]) v = &g_vueltas[i];
     if (!v) v = &g_vueltas[(uint8_t)hash[0] % (2 * MAX_BANCOS)];  // no cabe: se olvida una
     if (memcmp(v->hash, hash, 8) || v->total != total || v->hechas >= total) {
-        const int64_t ahora = n0_estudio_hora(c);
+        const int64_t ahora = n0_hora(c)->ahora_s;
         snprintf(v->hash, sizeof(v->hash), "%.8s", hash);
         v->total = total;
         v->hechas = 0;
@@ -242,7 +243,7 @@ static n0_err_t releer(n0_ctx_t *c) {
     estado_t *e = est(c);
     if (!c->sv->lista_abrir) return N0_ERR_SIN_CAP;
     e->n_bancos = n0_estudio_mazos(c, ds_de(e->puerta), e->bancos, MAX_BANCOS);
-    if (e->sel_banco >= e->n_bancos) e->sel_banco = (int16_t)(e->n_bancos > 0 ? e->n_bancos - 1 : 0);
+    e->sel_banco = n0_sel_dentro(e->sel_banco, e->n_bancos);
     contar_puertas(c);
     return N0_OK;
 }
@@ -274,7 +275,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
     estado_t *e = est(c);
-    memset(e, 0, sizeof(*e));
     e->vista = VISTA_PUERTAS;
     e->fpp = 6;
     memset(e->respuestas, -1, sizeof(e->respuestas));
@@ -560,8 +560,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                     e->n_puerta[pu] > 0 ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA);
         }
         int16_t b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+        n0_accion_mover(v, b, "Subir", "Bajar", false);
         n0_accion(v, b, N0_ACT_ELEGIR, "Entrar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -602,8 +601,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                               : N0_MARCA_SIN_ENTREGAR);
         }
         int16_t b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+        n0_accion_mover(v, b, "Subir", "Bajar", false);
         n0_accion(v, b, N0_ACT_ELEGIR, "Elegir");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Materia");
@@ -629,8 +627,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_fila(v, l, "Modo examen", g_gusto.examen ? "Sí" : "No", N0_MARCA_NINGUNA);
         n0_fila(v, l, "Empezar", NULL, N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+        n0_accion_mover(v, b, "Subir", "Bajar", false);
         n0_accion(v, b, N0_ACT_ELEGIR, e->sel_aj == 3 ? "Empezar" : "Cambiar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -669,8 +666,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         for (int i = 0; i < e->p.n_opciones; i++)
             n0_fila(v, pr, e->p.opciones[i], NULL, N0_MARCA_NINGUNA);
         int16_t b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+        n0_accion_mover(v, b, "Subir", "Bajar", false);
         n0_accion(v, b, N0_ACT_ELEGIR, "Responder");
         n0_accion(v, b, N0_ACT_ATRAS, "Salir");
         n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Bancos");
@@ -703,7 +699,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         snprintf(sub[2], sizeof(sub[2]), "%d de %d", vistas, bk->preguntas);
         n0_kv(v, nota, "Preguntas vistas", sub[2]);
     }
-    if (bk->hay_plan && n0_estudio_hora(c)) {
+    if (bk->hay_plan && n0_hora(c)->ahora_s) {
         snprintf(sub[4], sizeof(sub[4]), "%d", bk->manana);
         n0_kv(v, nota, "Para mañana", sub[4]);
     }

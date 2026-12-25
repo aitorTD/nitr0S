@@ -19,6 +19,7 @@
 #include "../nucleo/lectura.h"
 #include "../nucleo/render.h"
 #include "../nucleo/vista.h"
+#include "comun.h"
 #include "registro.h"
 
 #define DS_NOTICIAS 1005u
@@ -127,7 +128,7 @@ static void resumir(char *out, const char *t, uint32_t n) {
 
 static void titulares_de_la_pagina(n0_ctx_t *c) {
     estado_t *e = est(c);
-    if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
+    e->sel = n0_sel_dentro(e->sel, e->n);
     e->pagina = (int16_t)(e->sel / e->fpp);
     size_t n = 0;
     const char *doc = e->n > 0 ? documento(c, &n) : NULL;
@@ -243,7 +244,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
     estado_t *e = est(c);
-    memset(e, 0, sizeof(*e));
     e->fpp = POR_PAGINA - 1;  // el shell lo corrige
     // La letra es la que se haya elegido en Libros: es la misma persona leyendo.
     e->letra = N0_LETRA_DEFECTO;
@@ -342,10 +342,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                                (int16_t)e->letra, false);
         if (cabeza(e) > 0) n0_lectura_noticia(v, t, e->titular, e->detalle);
         b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Anterior");
-        n0_accion(v, b, N0_ACT_DERECHA, ultima ? "Finalizar" : "Siguiente");
-        n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-        n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+        n0_accion_mover(v, b, "Anterior", ultima ? "Finalizar" : "Siguiente", true);
         n0_accion(v, b, N0_ACT_ATRAS, "Cerrar");
         return N0_OK;
     }
@@ -363,7 +360,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
-    int16_t l = n0_lista(v, p, e->sel, e->pagina, (int16_t)((e->n + e->fpp - 1) / e->fpp),
+    int16_t l = n0_lista(v, p, e->sel, e->pagina, n0_paginas(e->n, e->fpp),
                          N0_LISTA_TITULARES);
     snprintf(e->contador, sizeof(e->contador), "SIN LEER: %d/%d", e->sin_leer, e->n);
     n0_lista_rotulo(v, l, "Titulares");
@@ -376,10 +373,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (se_ve) n0_fila_resumen(v, f, e->resumenes[k]);
     }
     b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Subir", "Bajar", true);
     n0_accion(v, b, N0_ACT_ELEGIR, "Leer");
     n0_accion(v, b, N0_ACT_ELEGIR_LARGO, e->leida[e->orden[e->sel]] ? "Sin leer" : "Leída");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");

@@ -16,6 +16,7 @@
 #include "../nucleo/app.h"
 #include "../nucleo/render.h"
 #include "../nucleo/vista.h"
+#include "comun.h"
 #include "registro.h"
 
 #define DIAS 7
@@ -45,11 +46,8 @@ static void releer(n0_ctx_t *c) {
     e->hay = c->sv->clima && c->sv->clima(c, &e->t, &e->p) == N0_OK;
     if (!e->hay) e->p.n_dias = 0;
 
-    static n0_tablero_hora_t h;
-    memset(&h, 0, sizeof(h));
-    if (c->sv->tablero_hora && c->sv->tablero_hora(c, &h) != N0_OK) h.ahora_s = 0;
     // Sin hora de fiar, «hoy» es el día en que se midió: es lo último que se sabe.
-    const int64_t ahora = h.ahora_s > 0 ? h.ahora_s : e->t.medido_s;
+    const int64_t sabe = n0_hora(c)->ahora_s, ahora = sabe > 0 ? sabe : e->t.medido_s;
     const int64_t local = ahora + e->p.desfase_s;
     e->minuto = (int32_t)(local % 86400 / 60);
     int64_t hoy = local / 86400 - e->p.primer;
@@ -73,7 +71,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
-    memset(c->estado, 0, sizeof(estado_t));
     releer(c);
     return N0_OK;
 }
@@ -203,10 +200,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
 
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Día anterior");
-    n0_accion(v, b, N0_ACT_DERECHA, "Día siguiente");
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Día anterior", "Día siguiente", true);
     if (e->sel > 0) n0_accion(v, b, N0_ACT_ELEGIR, e->hoy >= 0 ? "Hoy" : "Primero");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

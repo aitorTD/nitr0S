@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "almacen_falso.h"
 #include "../nucleo/diario.h"
 #include "../nucleo/lanzador.h"
 #include "../apps/registro.h"
@@ -26,7 +27,6 @@
 extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tests;
 extern const n0_app_t n0_app_estado;
-extern const n0_servicios_t ALMACEN_FALSO;
 extern const n0_maqueta_t n0_maqueta_densa;
 const n0_transporte_t *transporte_http(const char *host, const char *puerto);
 int provision_leer(const char *ruta, uint64_t *device_id, uint8_t *secreto, size_t cap, size_t *n);
@@ -160,26 +160,7 @@ int completo(const char *provision, const char *host, const char *puerto, const 
     sv.sync_estado = sync_estado_real;
     sv.tablero_hora = tablero_hora_real;
     sv.bateria = ALMACEN_FALSO.bateria;
-    sv.diag = ALMACEN_FALSO.diag;
-    sv.libros_n = ALMACEN_FALSO.libros_n;
-    sv.libros_info = ALMACEN_FALSO.libros_info;
-    sv.libros_texto = ALMACEN_FALSO.libros_texto;
-    sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
-    sv.libros_portada = ALMACEN_FALSO.libros_portada;
-    // Y un banco de preguntas de mentira, para poder recorrer la app de Test
-    // sin tarjeta ni servidor. Ver sim/almacen_falso.c.
-    sv.banco_bytes = ALMACEN_FALSO.banco_bytes;
-    sv.banco_por_que = ALMACEN_FALSO.banco_por_que;
-    // El wifi de mentira, para que la pantalla que elige la red de casa se
-    // pueda recorrer sin radio. Ver sim/almacen_falso.c.
-    sv.wifi_estado = ALMACEN_FALSO.wifi_estado;
-    sv.wifi_permitir = ALMACEN_FALSO.wifi_permitir;
-    sv.wifi_buscar = ALMACEN_FALSO.wifi_buscar;
-    sv.wifi_n = ALMACEN_FALSO.wifi_n;
-    sv.wifi_info = ALMACEN_FALSO.wifi_info;
-    sv.wifi_conectar = ALMACEN_FALSO.wifi_conectar;
-    sv.wifi_ultimo = ALMACEN_FALSO.wifi_ultimo;
-    sv.gusto = ALMACEN_FALSO.gusto;
+    n0_falso_plataforma(&sv);
     (void)sv_sync_forzar;
 
     n0_lanzador_t l;

@@ -43,8 +43,6 @@ typedef struct {
     n0_id_t margen;       // cuál
 } n0_completar_t;
 
-bool n0_completar_misma(n0_id_t a, n0_id_t b);
-
 // ¿Sale esta fila en la pantalla que se está mirando ahora mismo?
 bool n0_completar_visible(const n0_completar_t *k, n0_id_t id, uint8_t marca);
 

@@ -29,6 +29,7 @@
 #include "../nucleo/lectura.h"
 #include "../nucleo/render.h"
 #include "../nucleo/vista.h"
+#include "comun.h"
 #include "registro.h"
 
 // Cuánto texto se tiene en memoria de una vez. Con la letra pequeña una página
@@ -92,7 +93,7 @@ static n0_err_t releer(n0_ctx_t *c) {
     n0_err_t r = c->sv->libros_n(c, &e->n);
     if (r != N0_OK || e->n < 0) e->n = 0;
     if (e->n > INT16_MAX) e->n = INT16_MAX;
-    if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
+    e->sel = n0_sel_dentro(e->sel, e->n);
     if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
     return r;
 }
@@ -282,7 +283,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
     estado_t *e = est(c);
-    memset(e, 0, sizeof(*e));
     e->fpp = N0_LIBROS_POR_PAGINA;
     e->letra = N0_LETRA_DEFECTO;
     if (c->sv->libros_letra && c->sv->libros_letra(c, &e->letra, false) != N0_OK)
@@ -424,8 +424,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_lectura(v, p, e->texto + off, b->titulo, pct, (int16_t)e->letra, e->menu);
         int16_t bar = n0_barra(v, p);
         if (e->menu) {
-            n0_accion(v, bar, N0_ACT_IZQUIERDA, "Letra menor");
-            n0_accion(v, bar, N0_ACT_DERECHA, "Letra mayor");
+            n0_accion_mover(v, bar, "Letra menor", "Letra mayor", false);
             n0_accion(v, bar, N0_ACT_ANTERIOR, "Menor");
             n0_accion(v, bar, N0_ACT_SIGUIENTE, "Mayor");
             n0_accion(v, bar, N0_ACT_ELEGIR, "Listo");
@@ -434,10 +433,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         }
         // Declaradas aunque leyendo no se pinten: son el contrato con la consola
         // web y con el validador.
-        n0_accion(v, bar, N0_ACT_IZQUIERDA, "Anterior");
-        n0_accion(v, bar, N0_ACT_DERECHA, "Siguiente");
-        n0_accion(v, bar, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-        n0_accion(v, bar, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+        n0_accion_mover(v, bar, "Anterior", "Siguiente", true);
         n0_accion(v, bar, N0_ACT_ELEGIR, "Letra");
         n0_accion(v, bar, N0_ACT_ATRAS, "Cerrar");
         return N0_OK;
@@ -464,7 +460,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
 
     dejar_listo(c);
-    int16_t paginas = (int16_t)((e->n + e->fpp - 1) / e->fpp);
+    int16_t paginas = n0_paginas(e->n, e->fpp);
     const int primero = e->pagina * e->fpp;
     int16_t l = n0_lista(v, p, (int16_t)(e->sel - primero), e->pagina, paginas, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "Biblioteca");
@@ -473,10 +469,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_libro(v, l, b->titulo, b->autor, n0_libro_pct(b), e->portada_hay[k] ? e->portadas[k] : NULL);
     }
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Subir", "Bajar", true);
     n0_accion(v, b, N0_ACT_ELEGIR, "Leer");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

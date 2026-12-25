@@ -16,6 +16,7 @@
 #include "../nucleo/app.h"
 #include "../nucleo/render.h"
 #include "../nucleo/vista.h"
+#include "comun.h"
 #include "registro.h"
 
 #define SEMANAS 4
@@ -62,10 +63,8 @@ static void cargar(n0_ctx_t *c) {
 // Pone la hora al día. Al cambiar de fecha, quien miraba hoy sigue mirando hoy.
 static void mirar_hora(n0_ctx_t *c) {
     estado_t *e = est(c);
-    static n0_tablero_hora_t h;
-    memset(&h, 0, sizeof(h));
-    if (c->sv->tablero_hora && c->sv->tablero_hora(c, &h) != N0_OK) h.ahora_s = 0;
-    const int64_t local = h.ahora_s > 0 ? h.ahora_s + h.desfase_s : 0;
+    const n0_tablero_hora_t *h = n0_hora(c);
+    const int64_t local = h->ahora_s > 0 ? h->ahora_s + h->desfase_s : 0;
     const int32_t hoy = (int32_t)(local / 86400);
     e->minuto = (int32_t)(local % 86400 / 60);
     if (hoy == e->hoy) return;
@@ -78,7 +77,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
-    memset(c->estado, 0, sizeof(estado_t));
     mirar_hora(c);
     return N0_OK;
 }
@@ -270,10 +268,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
 
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Día anterior");
-    n0_accion(v, b, N0_ACT_DERECHA, "Día siguiente");
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Día anterior", "Día siguiente", true);
     n0_accion(v, b, N0_ACT_ELEGIR, e->semana ? "Día" : "Semana");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

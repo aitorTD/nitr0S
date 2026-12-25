@@ -4,6 +4,7 @@
 // Capacidades que necesita: store y sync_status. Nada más. Que la app más
 // usada necesite dos es la señal de que la lista cerrada está bien
 // dimensionada.
+#include "comun.h"
 #include "registro.h"
 #include "completar.h"
 #include <stdio.h>
@@ -86,7 +87,7 @@ static n0_err_t releer(n0_ctx_t *c) {
         e->n++;
     }
     c->sv->lista_cerrar(c, it);
-    if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
+    e->sel = n0_sel_dentro(e->sel, e->n);
     return N0_OK;
 }
 
@@ -229,7 +230,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
             r = releer(c);
             if (r != N0_OK) return r;
             for (int16_t i = 0; i < e->n; i++)
-                if (n0_completar_misma(e->ids[i], objetivo)) {
+                if (n0_misma_id(e->ids[i], objetivo)) {
                     e->sel = i;
                     break;
                 }
@@ -243,15 +244,17 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     return N0_OK;
 }
 
-// «■ ARTÍCULOS                [PENDIENTES: 6/7]». Lo que está en su margen de
+// «■ ARTÍCULOS                [PENDIENTES: 6/7]» y las filas. Lo que está en su margen de
 // cinco segundos ya cuenta como hecho: el número dice lo que hay guardado.
-static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
+static void pintar_filas(n0_vista_t *v, int16_t p, estado_t *e) {
+    const int16_t l = n0_lista(v, p, e->sel, e->pagina, n0_paginas(e->n, e->fpp), N0_LISTA_MARCA);
     if (e->comp.mirando_hechos)
         snprintf(e->contador, sizeof(e->contador), "COMPLETADOS: %d/%d", e->total - e->quedan, e->total);
     else
         snprintf(e->contador, sizeof(e->contador), "PENDIENTES: %d/%d", e->quedan, e->total);
     n0_lista_rotulo(v, l, "Artículos");
     n0_lista_contador(v, l, e->contador);
+    for (int16_t i = 0; i < e->n; i++) n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
 }
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
@@ -264,13 +267,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // que evita apuntar dos veces la misma cosa. Si no cabe, el
         // renderizador se queda con el teclado, que es lo que no se puede
         // usar a medias.
-        if (e->n > 0) {
-            int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
-            int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-            encabezar(v, l, e);
-            for (int16_t i = 0; i < e->n; i++)
-                n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
-        }
+        if (e->n > 0) pintar_filas(v, p, e);
         n0_entrada_vista(v, p, &e->ed);
         n0_entrada_barra(v, p, &e->ed, "Guardar");
         return N0_OK;
@@ -298,24 +295,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         return N0_OK;
     }
 
-    int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
-    int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-    encabezar(v, l, e);
-    for (int16_t i = 0; i < e->n; i++)
-        n0_fila(v, l, e->textos[i], NULL, (n0_marca_t)e->marcas[i]);
-
+    pintar_filas(v, p, e);
     int16_t b = n0_barra(v, p);
-    // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
-    // y el validador y la consola web las necesitan. Lo que ya no hacen es
-    // salir en la barra del aparato, porque las producen las laterales
-    // y la barra son las cuatro de abajo.
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    // Las dos laterales. No se pintan en la barra —la barra son los cuatro de
-    // abajo—, pero se declaran: es lo que lee la consola web, y es lo que hace
-    // que un mapa de teclas cambiado las siga encontrando.
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Subir", "Bajar", true);
     n0_accion(v, b, N0_ACT_ELEGIR,
               n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");

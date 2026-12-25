@@ -17,6 +17,7 @@
 #include "../nucleo/teclado.h"
 #include "../nucleo/trozos.h"
 #include "cambios.h"
+#include "comun.h"
 #include "registro.h"
 
 // LAS FILAS DE AJUSTES. Solo existen las que este aparato tiene: en el navegador no hay
@@ -232,7 +233,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
     estado_t *e = (estado_t *)c->estado;
-    memset(e, 0, sizeof(*e));
     releer(c, e);
 
     e->fpp = 8;  // el armazón lo corrige antes de pintar
@@ -719,10 +719,7 @@ static void pintar_notas(n0_vista_t *v, estado_t *e) {
     } else snprintf(e->ntitulo, sizeof(e->ntitulo), "%s · %s", n0_cambios[k].version, n0_cambios[k].fecha);
     n0_texto_titulo(v, n0_texto(v, p, k < 0 ? g_notas_nueva : n0_cambios[k].cambios, e->nsel, (int16_t)(n0_cambios_n + e->notas_nueva)), e->ntitulo);
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Más reciente");
-    n0_accion(v, b, N0_ACT_DERECHA, "Más antigua");
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Más reciente", "Más antigua", true);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
@@ -828,8 +825,7 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     uint8_t fs[FW__N];
     const int16_t cual = e->fwsel < fw_filas(e, fs) ? fs[e->fwsel] : FW_ESTA;
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion_mover(v, b, "Subir", "Bajar", false);
     if (cual == FW_NOTAS) n0_accion(v, b, N0_ACT_ELEGIR, "Leer");
     else if (fw_se_puede(e, cual)) n0_accion(v, b, N0_ACT_ELEGIR, cual == FW_ANTERIOR ? "Restaurar" : "Instalar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -901,8 +897,7 @@ static void pintar_orden(n0_vista_t *v, estado_t *e) {
         n0_celda(v, r, a->nombre, a->id, NULL, N0_MARCA_NINGUNA);
     }
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
-    n0_accion(v, b, N0_ACT_DERECHA, "Der.");
+    n0_accion_mover(v, b, "Izq.", "Der.", false);
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
     n0_accion(v, b, N0_ACT_ELEGIR, e->cogida ? "Soltar" : "Mover");
@@ -1015,12 +1010,7 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
         }
     }
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    if (n > fpp) {
-        n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-        n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
-    }
+    n0_accion_mover(v, b, "Subir", "Bajar", n > fpp);
     n0_accion(v, b, N0_ACT_ELEGIR, ok);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
@@ -1060,8 +1050,7 @@ static n0_err_t pintar_teclado(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     snprintf(e->tecder, sizeof(e->tecder), "%d", n0_pal_propias_n());
     n0_fila(v, l, "Palabras aprendidas", e->tecolvidar ? "OK, borrar" : e->tecder, N0_MARCA_NINGUNA);
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion_mover(v, b, "Subir", "Bajar", false);
     if (e->tecsel == T_SUGIERE) n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
     else if (n0_pal_propias_n() > 0) n0_accion(v, b, N0_ACT_ELEGIR, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -1136,8 +1125,7 @@ static n0_err_t pintar_sinc(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
         n0_fila(v, l, NOMBRE[k], e->sincder[k], N0_MARCA_NINGUNA);
     }
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion_mover(v, b, "Subir", "Bajar", false);
     n0_accion(v, b, N0_ACT_ELEGIR, e->sincsel ? "Cambiar" : "Ahora");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
@@ -1338,8 +1326,7 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     // normal es al revés, porque allí no hay eje horizontal que respetar.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Anterior");
-    n0_accion(v, b, N0_ACT_DERECHA, "Siguiente");
+    n0_accion_mover(v, b, "Anterior", "Siguiente", false);
     n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
     n0_accion(v, b, N0_ACT_ATRAS, "Guardar");
     return N0_OK;
@@ -1397,8 +1384,7 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     }
 
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion_mover(v, b, "Subir", "Bajar", false);
     n0_accion(v, b, N0_ACT_ELEGIR, e->wsel == WIFI_INTERRUPTOR ? "Cambiar" : "Elegir");
     if (red_olvidable(c, e) >= 0) n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -1500,10 +1486,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         }
     }
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Subir", "Bajar", true);
     n0_accion(v, b, N0_ACT_ELEGIR, "Elegir");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;

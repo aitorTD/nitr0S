@@ -30,6 +30,7 @@
 #include "../nucleo/teclado.h"
 #include "../nucleo/banco.h"
 #include "../nucleo/edicion.h"
+#include "../nucleo/ventana.h"
 
 static int fallos = 0;
 static int hechas = 0;
@@ -6417,6 +6418,44 @@ static int tr_escribir(n0_entrada_t *e, const char *frase) {
     return n;
 }
 
+// Qué franja ha cambiado. De esto depende que no quede nada viejo en el cristal, así que lo que
+// se comprueba es que la franja envuelve SIEMPRE todo lo distinto.
+static void test_ventana(void) {
+    static uint8_t b[N0_VENTANA_COLS * N0_PANEL_ALTO], antes[sizeof(b)];
+    n0_firmas_t f = {0};
+    int16_t x, w;
+    memset(b, 0xFF, sizeof(b));
+    COMPRUEBA(!n0_firmas_iguales(&f, b), "a cero no se sabe qué hay");
+    COMPRUEBA(n0_ventana(&f, b, &x, &w) == N0_CAMBIO_ANCHO && x == 0 && w == N0_PANEL_ANCHO, "la primera vez, entera");
+    COMPRUEBA(n0_ventana(&f, b, &x, &w) == N0_CAMBIO_NADA, "lo mismo no se pinta");
+    uint32_t azar = 1;
+    for (int vez = 0; vez < 400; vez++) {
+        memcpy(antes, b, sizeof(b));
+        const int puntos = vez % 5;
+        for (int k = 0; k < puntos; k++) {
+            azar = azar * 1664525u + 1013904223u;
+            b[(azar >> 8) % sizeof(b)] ^= (uint8_t)(1u << (azar >> 29));
+        }
+        int c0 = N0_VENTANA_COLS, c1 = -1;
+        for (size_t i = 0; i < sizeof(b); i++)
+            if (b[i] != antes[i]) {
+                const int c = (int)(i % N0_VENTANA_COLS);
+                if (c < c0) c0 = c;
+                if (c > c1) c1 = c;
+            }
+        const n0_cambio_t k = n0_ventana(&f, b, &x, &w);
+        if (c1 < 0) {
+            COMPRUEBA(k == N0_CAMBIO_NADA, "vez %d: nada", vez);
+            continue;
+        }
+        COMPRUEBA(x == c0 * 8 && w == (c1 - c0 + 1) * 8, "vez %d: %d+%d y era %d..%d", vez, x, w, c0, c1);
+        COMPRUEBA(k == (w > N0_VENTANA_MAX ? N0_CAMBIO_ANCHO : N0_CAMBIO_ESTRECHO), "vez %d: %d de ancho", vez, w);
+    }
+    COMPRUEBA(n0_firmas_iguales(&f, b), "se queda con lo último");
+    n0_firmas_olvidar(&f);
+    COMPRUEBA(!n0_firmas_iguales(&f, b) && n0_ventana(&f, b, &x, &w) == N0_CAMBIO_ANCHO, "olvidada, entera");
+}
+
 // Lo comprimido: tal cual, con los códigos de fábrica y con los suyos. Los dibujos y las letras, que
 // son del tercer tipo, los comprueba `prensa.py --mirar` contra lo que hay en crudo/.
 static void test_prensado(void) {
@@ -7611,6 +7650,7 @@ int main(void) {
     test_teclado_borra_caracteres_y_no_bytes();
     test_teclado_respeta_el_tope();
     test_teclado_cierra_y_cancela();
+    test_ventana();
     test_prensado();
     test_diccionario();
     test_teclado_sugiere();

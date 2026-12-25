@@ -1,11 +1,9 @@
 #include "completar.h"
 
-bool n0_completar_misma(n0_id_t a, n0_id_t b) {
-    return a.creador == b.creador && a.seq == b.seq;
-}
+#include "comun.h"
 
 static bool en_margen(const n0_completar_t *k, n0_id_t id) {
-    return k->hay_margen && n0_completar_misma(k->margen, id);
+    return k->hay_margen && n0_misma_id(k->margen, id);
 }
 
 bool n0_completar_visible(const n0_completar_t *k, n0_id_t id, uint8_t marca) {

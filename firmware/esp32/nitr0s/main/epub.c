@@ -12,6 +12,7 @@
 #include "esp_log.h"
 #include "miniz.h"
 
+#include "../../../nucleo/octetos.h"
 #include "../../../nucleo/lectura.h"  // las marcas de título y de capítulo
 
 static const char *ETQ = "epub";
@@ -45,12 +46,6 @@ typedef struct {
     long datos;         // offset del primer byte de datos
 } entrada_t;
 
-static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
-static uint32_t le32(const uint8_t *p) {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
-           ((uint32_t)p[3] << 24);
-}
-
 // El EOCD está al final, pero puede llevar un comentario detrás de hasta 64 KB.
 // Se busca hacia atrás en una ventana razonable: un EPUB no lleva comentario.
 static bool zip_abrir(zip_t *z, const char *ruta) {
@@ -73,9 +68,9 @@ static bool zip_abrir(zip_t *z, const char *ruta) {
     }
     bool hay = false;
     for (long i = ventana - 22; i >= 0; i--) {
-        if (le32(buf + i) == 0x06054b50u) {
-            z->cd_n = le16(buf + i + 10);
-            z->cd_off = (long)le32(buf + i + 16);
+        if (n0_g32(buf + i) == 0x06054b50u) {
+            z->cd_n = n0_g16(buf + i + 10);
+            z->cd_off = (long)n0_g32(buf + i + 16);
             hay = true;
             break;
         }
@@ -102,8 +97,8 @@ static void zip_cerrar(zip_t *z) {
 static bool datos_de(zip_t *z, long local, entrada_t *e) {
     uint8_t h[30];
     if (fseek(z->f, local, SEEK_SET) != 0 || fread(h, 1, 30, z->f) != 30) return false;
-    if (le32(h) != 0x04034b50u) return false;
-    e->datos = local + 30 + le16(h + 26) + le16(h + 28);
+    if (n0_g32(h) != 0x04034b50u) return false;
+    e->datos = local + 30 + n0_g16(h + 26) + n0_g16(h + 28);
     return true;
 }
 
@@ -116,11 +111,11 @@ static bool zip_buscar(zip_t *z, const char *nombre, const char *sufijo,
     for (uint32_t i = 0; i < z->cd_n; i++) {
         uint8_t h[46];
         if (fread(h, 1, 46, z->f) != 46) return false;
-        if (le32(h) != 0x02014b50u) return false;
-        uint16_t n_nom = le16(h + 28), n_extra = le16(h + 30), n_com = le16(h + 32);
-        uint32_t metodo = le16(h + 10);
-        uint32_t tam_c = le32(h + 20), tam_o = le32(h + 24);
-        long local = (long)le32(h + 42);
+        if (n0_g32(h) != 0x02014b50u) return false;
+        uint16_t n_nom = n0_g16(h + 28), n_extra = n0_g16(h + 30), n_com = n0_g16(h + 32);
+        uint32_t metodo = n0_g16(h + 10);
+        uint32_t tam_c = n0_g32(h + 20), tam_o = n0_g32(h + 24);
+        long local = (long)n0_g32(h + 42);
 
         size_t leer = n_nom < sizeof(nom) - 1 ? n_nom : sizeof(nom) - 1;
         if (fread(nom, 1, leer, z->f) != leer) return false;

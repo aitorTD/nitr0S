@@ -3,7 +3,6 @@
 #ifndef NITR0S_PATIO_H
 #define NITR0S_PATIO_H
 #include "gfx.h"
-#define N0_PATIO_ALTO 160    // lo que ocupa el dibujo del pie de una lista
 #define N0_PATIO_CERCA 42    // lo que piden los arcos de yeso del inicio
 #define N0_PATIO_ENTERO 330  // y lo más, con los faroles colgando
 // Una cartela: un rectángulo con las esquinas mordidas hacia dentro. Llena, hueca o del revés.

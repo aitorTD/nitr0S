@@ -14,6 +14,7 @@
 #include "../nucleo/banco.h"
 #include "../nucleo/render.h"
 #include "estudio.h"
+#include "comun.h"
 #include "registro.h"
 
 #define DS_TARJETAS 1006u
@@ -41,14 +42,13 @@ static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 static void releer(n0_ctx_t *c) {
     estado_t *e = est(c);
     e->n = n0_estudio_mazos(c, DS_TARJETAS, e->mazos, MAX_MAZOS);
-    if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
+    e->sel = n0_sel_dentro(e->sel, e->n);
 }
 
 static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
-    memset(c->estado, 0, sizeof(estado_t));
     est(c)->fpp = 8;  // el shell lo corrige
     releer(c);
     return N0_OK;
@@ -164,7 +164,7 @@ static void pintar_mazos(n0_vista_t *v, estado_t *e) {
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return;
     }
-    const int16_t l = n0_lista(v, p, e->sel, (int16_t)(e->sel / e->fpp), (int16_t)((e->n + e->fpp - 1) / e->fpp), N0_LISTA_ABRE);
+    const int16_t l = n0_lista(v, p, e->sel, (int16_t)(e->sel / e->fpp), n0_paginas(e->n, e->fpp), N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "Mazos");
     for (int16_t i = 0; i < e->n; i++) {
         const n0_mazo_t *m = &e->mazos[i];
@@ -178,10 +178,7 @@ static void pintar_mazos(n0_vista_t *v, estado_t *e) {
                                             : m->hoy > 0 || nue > 0 ? N0_MARCA_PENDIENTE : N0_MARCA_HECHO);
     }
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Subir", "Bajar", true);
     n0_accion(v, b, N0_ACT_ELEGIR, "Estudiar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
@@ -203,7 +200,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             snprintf(e->sub[2], sizeof(e->sub[2]), "%d", nuevas(m));
             n0_kv(v, nota, "Nuevas", e->sub[2]);
         }
-        if (m->hay_plan && n0_estudio_hora(c)) {
+        if (m->hay_plan && n0_hora(c)->ahora_s) {
             snprintf(e->sub[3], sizeof(e->sub[3]), "%d", m->manana);
             n0_kv(v, nota, "Para mañana", e->sub[3]);
         }

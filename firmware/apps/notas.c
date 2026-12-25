@@ -8,6 +8,7 @@
 
 #include "../nucleo/render.h"
 #include "../nucleo/teclado.h"
+#include "comun.h"
 #include "registro.h"
 
 #define DS_NOTAS 1007u
@@ -44,7 +45,7 @@ static void releer(n0_ctx_t *c) {
     estado_t *e = est(c);
     e->n = MAX_NOTAS;
     if (!c->sv->notas || c->sv->notas(c, e->notas, &e->n) != N0_OK) e->n = 0;
-    if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
+    e->sel = n0_sel_dentro(e->sel, e->n);
 }
 
 static void a_la_pagina(estado_t *e, int16_t k) {
@@ -86,14 +87,13 @@ static void a_la_lista(n0_ctx_t *c) {
     e->vista = VISTA_LISTA;
     releer(c);
     for (int i = 0; i < e->n; i++)
-        if (e->notas[i].id.creador == id.creador && e->notas[i].id.seq == id.seq) e->sel = (int16_t)i;
+        if (n0_misma_id(e->notas[i].id, id)) e->sel = (int16_t)i;
 }
 
 static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     c->estado = n0_reservar(c, sizeof(estado_t));
     if (!c->estado) return N0_ERR_CUOTA;
-    memset(c->estado, 0, sizeof(estado_t));
     est(c)->fpp = 8;  // el shell lo corrige
     releer(c);
     return N0_OK;
@@ -232,7 +232,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         return N0_OK;
     }
     if (e->n > 0) {
-        const int16_t l = n0_lista(v, p, e->sel, (int16_t)(e->sel / e->fpp), (int16_t)((e->n + e->fpp - 1) / e->fpp), N0_LISTA_ABRE);
+        const int16_t l = n0_lista(v, p, e->sel, (int16_t)(e->sel / e->fpp), n0_paginas(e->n, e->fpp), N0_LISTA_ABRE);
         snprintf(e->contador, sizeof(e->contador), "TOTAL: %d", e->n);
         n0_lista_rotulo(v, l, "Todas");
         n0_lista_contador(v, l, e->contador);
@@ -249,10 +249,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     const int16_t b = n0_barra(v, p);
     if (e->n > 0) {
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-        n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-        n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+        n0_accion_mover(v, b, "Subir", "Bajar", true);
         n0_accion(v, b, N0_ACT_ELEGIR, "Leer");
     }
     n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Nueva");

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "capturas.h"
+#include "comun.h"
 #include "registro.h"
 
 #define POR_PAGINA 6
@@ -28,7 +29,6 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
     estado_t *e = n0_reservar(c, sizeof(estado_t));
     if (!e) return N0_ERR_CUOTA;
-    memset(e, 0, sizeof(*e));
     c->estado = e;
     int van = 0, pag = 0;
     for (int cat = 0; cat < N0_CAT__N; cat++) {
@@ -127,8 +127,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     const int16_t b = n0_barra(v, p);
     if (!e->ficha) {
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-        n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+        n0_accion_mover(v, b, "Subir", "Bajar", false);
     }
     n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
     n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);

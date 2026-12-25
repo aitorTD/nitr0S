@@ -63,7 +63,7 @@ static void medir(void) {
     {
         int64_t t = esp_timer_get_time();
         int16_t x, w;
-        que_cambio(g_lienzo, &x, &w);
+        n0_ventana(&g_firmas, g_lienzo, &x, &w);
         printf("MEDIR firmas_us %d\n", (int)(esp_timer_get_time() - t));
     }
     n0_desenrollar(&S.lanz);

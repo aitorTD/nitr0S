@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "almacen_falso.h"
 #include "../nucleo/agenda.h"
 #include "../nucleo/app.h"
 
@@ -510,3 +511,23 @@ const n0_servicios_t ALMACEN_FALSO = {
     .banco_bytes = banco_bytes,
     .banco_por_que = banco_por_que,
 };
+
+void n0_falso_plataforma(n0_servicios_t *sv) {
+    sv->libros_n = ALMACEN_FALSO.libros_n;
+    sv->libros_info = ALMACEN_FALSO.libros_info;
+    sv->libros_texto = ALMACEN_FALSO.libros_texto;
+    sv->libros_marcar = ALMACEN_FALSO.libros_marcar;
+    sv->libros_portada = ALMACEN_FALSO.libros_portada;
+    sv->banco_bytes = ALMACEN_FALSO.banco_bytes;
+    sv->banco_por_que = ALMACEN_FALSO.banco_por_que;
+    sv->wifi_estado = ALMACEN_FALSO.wifi_estado;
+    sv->wifi_permitir = ALMACEN_FALSO.wifi_permitir;
+    sv->wifi_buscar = ALMACEN_FALSO.wifi_buscar;
+    sv->wifi_n = ALMACEN_FALSO.wifi_n;
+    sv->wifi_info = ALMACEN_FALSO.wifi_info;
+    sv->wifi_conectar = ALMACEN_FALSO.wifi_conectar;
+    sv->wifi_olvidar = ALMACEN_FALSO.wifi_olvidar;
+    sv->wifi_ultimo = ALMACEN_FALSO.wifi_ultimo;
+    sv->gusto = ALMACEN_FALSO.gusto;
+    sv->diag = ALMACEN_FALSO.diag;
+}

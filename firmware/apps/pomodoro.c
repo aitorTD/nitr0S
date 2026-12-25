@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "../nucleo/app.h"
+#include "comun.h"
 #include "registro.h"
 
 typedef enum { P_RELOJ = 0, P_DATOS, P_AJUSTES } pantalla_t;
@@ -36,11 +37,9 @@ static estado_t *est(n0_ctx_t *c) { return (estado_t *)c->estado; }
 
 static void mirar_la_hora(n0_ctx_t *c) {
     estado_t *e = est(c);
-    static n0_tablero_hora_t h;
-    memset(&h, 0, sizeof(h));
-    if (!c->sv->tablero_hora || c->sv->tablero_hora(c, &h) != N0_OK) h.ahora_s = 0;
-    e->ahora = h.ahora_s;
-    e->desfase = h.desfase_s;
+    const n0_tablero_hora_t *h = n0_hora(c);
+    e->ahora = h->ahora_s;
+    e->desfase = h->desfase_s;
 }
 
 static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
@@ -161,13 +160,6 @@ static void pintar_reloj(estado_t *e, n0_vista_t *v, int16_t p) {
     if (f.estado != N0_POMO_LISTO) n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Reiniciar");
 }
 
-static void duracion(char *out, size_t cap, uint32_t s) {
-    unsigned m = (unsigned)(s / 60);
-    if (m < 60) snprintf(out, cap, "%u min", m);
-    else if (m < 6000) snprintf(out, cap, "%u h %02u", m / 60, m % 60);
-    else snprintf(out, cap, "%u h", m / 60);
-}
-
 static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
     static const char *const GRAFICA[N0_POMO_PESTANAS] = {"Esta semana", "Día a día", "Día a día", "Mes a mes"};
     const n0_pomo_t *q = e->p;
@@ -219,7 +211,7 @@ static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
         if (alto[i] > max) max = alto[i];
 
     char enfoque[24];
-    duracion(enfoque, sizeof(enfoque), s.conc_s);
+    n0_duracion(enfoque, sizeof(enfoque), s.conc_s);
     if (objetivo) snprintf(e->total, sizeof(e->total), objetivo == 1 ? "%d de %d sesión" : "%d de %d sesiones", s.bloques, objetivo);
     else snprintf(e->total, sizeof(e->total), "%s", enfoque);
     int16_t d = n0_pomo_datos(v, p, e->pestana, e->total, e->fecha[0] ? e->fecha : NULL, (int16_t)s.bloques,
@@ -231,10 +223,10 @@ static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
         snprintf(e->cifra[0], sizeof(e->cifra[0]), "%d", s.bloques);
         n0_kv(v, d, "Sesiones", e->cifra[0]);
     }
-    duracion(e->cifra[1], sizeof(e->cifra[1]), s.desc_s);
+    n0_duracion(e->cifra[1], sizeof(e->cifra[1]), s.desc_s);
     n0_kv(v, d, "Descanso", e->cifra[1]);
     if (e->pestana == 1 || e->pestana == 2) {
-        duracion(e->cifra[2], sizeof(e->cifra[2]), activos ? s.conc_s / (uint32_t)activos : 0);
+        n0_duracion(e->cifra[2], sizeof(e->cifra[2]), activos ? s.conc_s / (uint32_t)activos : 0);
         n0_kv(v, d, "Media/día", e->cifra[2]);  // de los días en que hubo algo
     } else {
         int r = n0_pomo_racha(q, hoy);
@@ -244,7 +236,7 @@ static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
     e->escala[0] = 0;
     if (max) {
         char t[24];
-        duracion(t, sizeof(t), max);
+        n0_duracion(t, sizeof(t), max);
         snprintf(e->escala, sizeof(e->escala), "máx. %s", t);
     }
     n0_pomo_grafica(v, d, GRAFICA[e->pestana], e->escala[0] ? e->escala : NULL);

@@ -10,6 +10,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "almacen_falso.h"
 #include "../nucleo/almacen.h"
 #include "../nucleo/aviso.h"
 #include "../nucleo/final.h"
@@ -27,7 +28,6 @@
 extern const n0_app_t n0_app_listas;
 extern const n0_app_t n0_app_tests;
 extern const n0_app_t n0_app_estado;
-extern const n0_servicios_t ALMACEN_FALSO;
 extern const n0_maqueta_t n0_maqueta_densa;
 extern int g_gustos_falsos[N0_GUSTO__N];
 
@@ -122,35 +122,13 @@ static n0_servicios_t componer(void) {
     sv.avisar_en = guion_avisar_en;
     sv.bateria = ALMACEN_FALSO.bateria;
     sv.bateria_horas = ALMACEN_FALSO.bateria_horas;
-    sv.gusto = ALMACEN_FALSO.gusto;
     sv.pantalla_calibrar = nada;
     sv.teclas_leer = teclas_leer;
     sv.fw_estado = ALMACEN_FALSO.fw_estado;
     sv.fw_poner = ALMACEN_FALSO.fw_poner;
     sv.bateria_historia = ALMACEN_FALSO.bateria_historia;
-    sv.diag = ALMACEN_FALSO.diag;
     sv.sync_forzar = ALMACEN_FALSO.sync_forzar;
-    // Los libros tampoco salen del almacén: viven en la tarjeta, y aquí la
-    // tarjeta es de mentira.
-    sv.libros_n = ALMACEN_FALSO.libros_n;
-    sv.libros_info = ALMACEN_FALSO.libros_info;
-    sv.libros_texto = ALMACEN_FALSO.libros_texto;
-    sv.libros_marcar = ALMACEN_FALSO.libros_marcar;
-    sv.libros_portada = ALMACEN_FALSO.libros_portada;
-    // Y un banco de preguntas de mentira, para poder recorrer la app de Test
-    // sin tarjeta ni servidor. Ver sim/almacen_falso.c.
-    sv.banco_bytes = ALMACEN_FALSO.banco_bytes;
-    sv.banco_por_que = ALMACEN_FALSO.banco_por_que;
-    // El wifi de mentira, para que la pantalla que elige la red de casa se
-    // pueda recorrer sin radio. Ver sim/almacen_falso.c.
-    sv.wifi_estado = ALMACEN_FALSO.wifi_estado;
-    sv.wifi_permitir = ALMACEN_FALSO.wifi_permitir;
-    sv.wifi_buscar = ALMACEN_FALSO.wifi_buscar;
-    sv.wifi_n = ALMACEN_FALSO.wifi_n;
-    sv.wifi_info = ALMACEN_FALSO.wifi_info;
-    sv.wifi_conectar = ALMACEN_FALSO.wifi_conectar;
-    sv.wifi_olvidar = ALMACEN_FALSO.wifi_olvidar;
-    sv.wifi_ultimo = ALMACEN_FALSO.wifi_ultimo;
+    n0_falso_plataforma(&sv);
     return sv;
 }
 

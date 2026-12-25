@@ -4,20 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void p16(uint8_t *b, uint16_t v) { b[0] = (uint8_t)v; b[1] = (uint8_t)(v >> 8); }
-static void p32(uint8_t *b, uint32_t v) { for (int i = 0; i < 4; i++) b[i] = (uint8_t)(v >> (8 * i)); }
-static void p64(uint8_t *b, uint64_t v) { for (int i = 0; i < 8; i++) b[i] = (uint8_t)(v >> (8 * i)); }
-static uint16_t g16(const uint8_t *b) { return (uint16_t)(b[0] | ((uint16_t)b[1] << 8)); }
-static uint32_t g32(const uint8_t *b) {
-    uint32_t v = 0;
-    for (int i = 0; i < 4; i++) v |= (uint32_t)b[i] << (8 * i);
-    return v;
-}
-static uint64_t g64(const uint8_t *b) {
-    uint64_t v = 0;
-    for (int i = 0; i < 8; i++) v |= (uint64_t)b[i] << (8 * i);
-    return v;
-}
+#include "octetos.h"
 
 size_t n0_sobre_empaquetar(uint8_t *dst, size_t cap, const n0_sobre_t *s,
                            const uint8_t *ops, size_t n_ops_bytes,
@@ -25,13 +12,13 @@ size_t n0_sobre_empaquetar(uint8_t *dst, size_t cap, const n0_sobre_t *s,
     size_t total = N0_SOBRE_CAB + n_ops_bytes + N0_SHA256_LEN;
     if (cap < total) return 0;
     memcpy(dst, N0_SOBRE_MAGIC, 8);
-    p16(dst + 8, s->proto);
-    p64(dst + 10, s->dataset);
-    p64(dst + 18, s->emisor);
+    n0_p16(dst + 8, s->proto);
+    n0_p64(dst + 10, s->dataset);
+    n0_p64(dst + 18, s->emisor);
     dst[26] = s->emisor_tipo;
-    p64(dst + 27, s->sobre_seq);
-    p32(dst + 35, s->n_ops);
-    p64(dst + 39, s->confirmado_hasta);
+    n0_p64(dst + 27, s->sobre_seq);
+    n0_p32(dst + 35, s->n_ops);
+    n0_p64(dst + 39, s->confirmado_hasta);
     if (n_ops_bytes) memcpy(dst + N0_SOBRE_CAB, ops, n_ops_bytes);
     n0_hmac_sha256(secreto, n_secreto, dst, N0_SOBRE_CAB + n_ops_bytes,
                    dst + N0_SOBRE_CAB + n_ops_bytes);
@@ -50,13 +37,13 @@ n0_sobre_err_t n0_sobre_desempaquetar(const uint8_t *src, size_t n, n0_sobre_t *
     // En tiempo constante: comparar un MAC con memcmp filtra por tiempo.
     if (!n0_iguales_ct(mac, src + cuerpo, N0_SHA256_LEN)) return N0_SOBRE_FIRMA;
 
-    s->proto = g16(src + 8);
-    s->dataset = g64(src + 10);
-    s->emisor = g64(src + 18);
+    s->proto = n0_g16(src + 8);
+    s->dataset = n0_g64(src + 10);
+    s->emisor = n0_g64(src + 18);
     s->emisor_tipo = src[26];
-    s->sobre_seq = g64(src + 27);
-    s->n_ops = g32(src + 35);
-    s->confirmado_hasta = g64(src + 39);
+    s->sobre_seq = n0_g64(src + 27);
+    s->n_ops = n0_g32(src + 35);
+    s->confirmado_hasta = n0_g64(src + 39);
     *ops = src + N0_SOBRE_CAB;
     *n_ops_bytes = cuerpo - N0_SOBRE_CAB;
     return N0_SOBRE_OK;

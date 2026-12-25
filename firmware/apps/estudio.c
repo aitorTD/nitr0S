@@ -1,4 +1,5 @@
 // estudio — ver estudio.h.
+#include "comun.h"
 #include "estudio.h"
 
 #include <stdio.h>
@@ -13,12 +14,6 @@ uint32_t n0_estudio_mezclar(uint32_t x) {
     x ^= x >> 16;
     x *= 0x45D9F3Bu;
     return x ^ (x >> 16);
-}
-
-int64_t n0_estudio_hora(n0_ctx_t *c) {
-    static n0_tablero_hora_t h;
-    memset(&h, 0, sizeof(h));
-    return c->sv->tablero_hora && c->sv->tablero_hora(c, &h) == N0_OK ? h.ahora_s : 0;
 }
 
 static const n0_plan_tabla_t *plan(n0_ctx_t *c) { return c->sv->tests_plan ? c->sv->tests_plan(c) : NULL; }
@@ -53,7 +48,7 @@ void n0_estudio_contar(n0_ctx_t *c, n0_mazo_t *m) {
     m->bajado = false;
     m->preguntas = -1;
     m->hoy = m->manana = m->falladas = m->vistas = 0;
-    cuenta_t k = {.plan = plan(c), .m = m, .dia = n0_plan_dia(n0_estudio_hora(c))};
+    cuenta_t k = {.plan = plan(c), .m = m, .dia = n0_plan_dia(n0_hora(c)->ahora_s)};
     m->hay_plan = k.plan != NULL;
     size_t n = 0;
     const char *datos = documento(c, m->hash, &n);
@@ -119,7 +114,7 @@ int16_t n0_estudio_elegir(n0_ctx_t *c, const char *hash, bool fallos, int16_t qu
     size_t n = 0;
     const char *datos = documento(c, hash, &n);
     if (!datos || quiere <= 0) return 0;
-    const int64_t s = n0_estudio_hora(c);
+    const int64_t s = n0_hora(c)->ahora_s;
     eleccion_t k = {.plan = plan(c), .cuales = cuales, .quiere = quiere, .fallos = fallos, .dia = n0_plan_dia(s),
                     .azar = s > 0 ? n0_estudio_mezclar((uint32_t)s) : 0};  // sin hora, en el orden del banco
     n0_banco_recorrer(datos, n, elegir_una, &k);

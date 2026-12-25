@@ -20,6 +20,7 @@
 //
 // Capacidades: store y nada más. La hora que es viene con el servicio de los recordatorios.
 
+#include "comun.h"
 #include "registro.h"
 #include "completar.h"
 #include <stdio.h>
@@ -119,7 +120,7 @@ static n0_err_t releer(n0_ctx_t *c) {
         if (c->sv->lista_siguiente(c, it, &t, &cuando, &id, &m) != N0_OK) break;
         // Lo que se repite no se queda hecho, pasa a la vez siguiente. En su margen se
         // enseña marcado igual, y con la hora nueva.
-        const bool en_margen = e->comp.hay_margen && n0_completar_misma(e->comp.margen, id);
+        const bool en_margen = e->comp.hay_margen && n0_misma_id(e->comp.margen, id);
         if (en_margen) m = N0_MARCA_HECHO;
         // Se recorre todo y se filtra: lo que no sale aquí sale en otra lista, y hay que
         // contarlo para poder decir que está allí. Lo que está en su margen ya cuenta como
@@ -141,7 +142,7 @@ static n0_err_t releer(n0_ctx_t *c) {
         e->n++;
     }
     c->sv->lista_cerrar(c, it);
-    if (e->sel >= e->n) e->sel = (int16_t)(e->n > 0 ? e->n - 1 : 0);
+    e->sel = n0_sel_dentro(e->sel, e->n);
     return N0_OK;
 }
 
@@ -191,7 +192,7 @@ static void apuntar_cual(n0_ctx_t *c) {
 // Lo que se acaba de tocar, debajo del cursor: con la fecha nueva cambia de sitio.
 static void ir_a(estado_t *e, n0_id_t id) {
     for (int16_t i = 0; i < e->n; i++)
-        if (n0_completar_misma(e->ids[i], id)) e->sel = i;
+        if (n0_misma_id(e->ids[i], id)) e->sel = i;
     if (e->fpp > 0) e->pagina = (int16_t)(e->sel / e->fpp);
 }
 
@@ -423,18 +424,24 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
     return N0_OK;
 }
 
-// «■ HOY                    [PENDIENTES: 6]»
-static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
+// «■ HOY                    [PENDIENTES: 6]» y las filas.
+static void pintar_filas(n0_vista_t *v, int16_t p, estado_t *e) {
+    const int16_t l = n0_lista(v, p, e->sel, e->pagina, n0_paginas(e->n, e->fpp), N0_LISTA_MARCA);
     static const char *const ROTULO[] = {"Hoy", "Próximos días", "Todos"};
     snprintf(e->contador, sizeof(e->contador), "%s: %d", e->ver == V_HECHOS ? "TOTAL" : "PENDIENTES", e->cuantos[e->ver]);
     n0_lista_rotulo(v, l, e->ver == V_HOY && e->sin_hora ? "Todos" : ROTULO[e->ver]);
     n0_lista_contador(v, l, e->contador);
+    for (int16_t i = 0; i < e->n; i++) {
+        // La hora va de secundaria cuando la hay. Una cadena vacía no es «sin hora» para el
+        // renderizador, es una cadena vacía que ocupa sitio, así que se pasa NULL.
+        const char *cuando = e->cuandos[i][0] ? e->cuandos[i] : NULL;
+        n0_fila(v, l, e->textos[i], cuando, (n0_marca_t)e->marcas[i]);
+    }
 }
 
 static int16_t barra_de_lista(n0_vista_t *v, int16_t p, const char *elegir, const char *atras) {
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
+    n0_accion_mover(v, b, "Subir", "Bajar", false);
     n0_accion(v, b, N0_ACT_ELEGIR, elegir);
     n0_accion(v, b, N0_ACT_ATRAS, atras);
     return b;
@@ -489,15 +496,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     int16_t p = n0_pantalla(v, e->editando ? e->ed.etiqueta : titulo);
 
     if (e->editando) {
-        if (e->n > 0) {
-            int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
-            int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-            encabezar(v, l, e);
-            for (int16_t i = 0; i < e->n; i++) {
-                const char *cuando = e->cuandos[i][0] ? e->cuandos[i] : NULL;
-                n0_fila(v, l, e->textos[i], cuando, (n0_marca_t)e->marcas[i]);
-            }
-        }
+        if (e->n > 0) pintar_filas(v, p, e);
         n0_entrada_vista(v, p, &e->ed);
         n0_entrada_barra(v, p, &e->ed, "Guardar");
         return N0_OK;
@@ -529,29 +528,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         return N0_OK;
     }
 
-    int16_t pags = (int16_t)(e->fpp > 0 ? (e->n + e->fpp - 1) / e->fpp : 1);
-    int16_t l = n0_lista(v, p, e->sel, e->pagina, pags, N0_LISTA_MARCA);
-    encabezar(v, l, e);
-    for (int16_t i = 0; i < e->n; i++) {
-        // La hora va de secundaria cuando la hay. Una cadena vacía no es
-        // «sin hora» para el renderizador, es una cadena vacía que ocupa
-        // sitio, así que se pasa NULL.
-        const char *cuando = e->cuandos[i][0] ? e->cuandos[i] : NULL;
-        n0_fila(v, l, e->textos[i], cuando, (n0_marca_t)e->marcas[i]);
-    }
-
+    pintar_filas(v, p, e);
     int16_t b = n0_barra(v, p);
-    // Arriba y abajo siguen declaradas: son acciones que la pantalla ACEPTA,
-    // y el validador y la consola web las necesitan. Lo que ya no hacen es
-    // salir en la barra del aparato, porque las producen las laterales
-    // y la barra son las cuatro de abajo.
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
-    n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    // Las dos laterales. No se pintan en la barra —la barra son los cuatro de
-    // abajo—, pero se declaran: es lo que lee la consola web, y es lo que hace
-    // que un mapa de teclas cambiado las siga encontrando.
-    n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
-    n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
+    n0_accion_mover(v, b, "Subir", "Bajar", true);
     n0_accion(v, b, N0_ACT_ELEGIR,
               n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");

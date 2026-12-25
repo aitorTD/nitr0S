@@ -22,8 +22,6 @@ typedef struct {
 } n0_mazo_t;
 
 uint32_t n0_estudio_mezclar(uint32_t x);
-// La hora en segundos Unix, o 0 si no hay ninguna de fiar.
-int64_t n0_estudio_hora(n0_ctx_t *c);
 
 // Los mazos de un conjunto de datos, contados. Devuelve cuántos.
 int16_t n0_estudio_mazos(n0_ctx_t *c, uint32_t ds, n0_mazo_t *out, int16_t max);
