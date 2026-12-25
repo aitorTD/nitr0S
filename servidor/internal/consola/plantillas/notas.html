@@ -21,7 +21,7 @@
           </form>
           <div class="botones">
             <button class="fuerte" type="submit" form="f{{.Clave}}">Guardar</button>
-            <form class="derecha" method="post" action="/notas/borrar">
+            <form class="derecha borra" method="post" action="/notas/borrar">
               <input type="hidden" name="id" value="{{.Clave}}"><button type="submit">Borrar</button>
             </form>
           </div>
@@ -43,5 +43,4 @@
   </form>
 </section>
 </div>
-{{template "guion-bytes"}}
 {{template "pie" .}}

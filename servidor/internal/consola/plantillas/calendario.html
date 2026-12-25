@@ -126,23 +126,4 @@
 </section>
 {{end}}
 </div>
-<script>
-// Al mover el comienzo, el final va detrás lo mismo que estaba; y la hora de fin, una hora después.
-document.querySelectorAll('form').forEach(function (f) {
-  var d = f.elements.dia, h = f.elements.hasta, i = f.elements.inicio, x = f.elements.fin;
-  if (!d || !h) return;
-  var era = d.value;
-  d.addEventListener('change', function () {
-    var a = Date.parse(era), b = Date.parse(d.value), c = Date.parse(h.value || era);
-    if (isNaN(b)) return;
-    if (!isNaN(a) && !isNaN(c)) h.value = new Date(c + b - a).toISOString().slice(0, 10);
-    era = d.value;
-  });
-  i.addEventListener('change', function () {
-    if (!i.value) { x.value = ''; return; }
-    var n = +i.value.slice(0, 2) + 1;
-    if (!x.value && n < 24) x.value = ('0' + n).slice(-2) + i.value.slice(2);
-  });
-});
-</script>
 {{template "pie" .}}

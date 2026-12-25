@@ -25,8 +25,11 @@ package consola
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -144,7 +147,12 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 			}
 			return m
 		},
-		"peso":       peso,
+		"peso": peso,
+		"json": func(v any) (string, error) {
+			b, err := json.Marshal(v)
+			return string(b), err
+		},
+		"guionTema":  func() template.JS { return guionTema },
 		"tiempo":     tiempoLargo,
 		"fechaCorta": func(f horario.Fecha) string { return fmt.Sprintf("%d %s", f.Time().Day(), mesCorto(f)) },
 		"cielos":     func() []string { return dibujosCielo },
@@ -182,6 +190,9 @@ func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", c.proteger(c.panel))
 	mux.HandleFunc("GET /letra/{fichero}", letra)
 	mux.HandleFunc("GET /estatico/{fichero}", estatico)
+	mux.HandleFunc("GET /sw.js", servirTrabajador)
+	mux.HandleFunc("GET /app.webmanifest", c.manifiesto)
+	mux.HandleFunc("GET /cascaron", c.proteger(c.cascaron))
 	mux.HandleFunc("GET /cambios", c.proteger(c.escuchar))
 	mux.HandleFunc("GET /clima", c.proteger(c.verClima))
 	mux.HandleFunc("POST /clima/lugar", c.proteger(c.ponerLugar))
@@ -369,6 +380,14 @@ var titulos = map[string]string{
 	"app.html":          "App Store",
 }
 
+// De dónde cuelgan las páginas que no están en el menú.
+var padres = map[string]*enlace{
+	"agentes.html":   {Ruta: "/ajustes", Rotulo: "Ajustes"},
+	"versiones.html": {Ruta: "/ajustes", Rotulo: "Ajustes"},
+	"banco.html":     {Ruta: "/bancos", Rotulo: "Preguntas tests"},
+	"app.html":       {Ruta: "/apps", Rotulo: "App Store"},
+}
+
 type enlace struct {
 	Ruta, Rotulo, Icono string
 	Grupo               string // con él empieza un apartado
@@ -471,19 +490,23 @@ func (c *Consola) renderCon(w http.ResponseWriter, r *http.Request, codigo int, 
 	}
 	datos["Version"] = c.cfg.Version
 	datos["Host"], datos["Estilo"], datos["Piel"] = r.Host, versionEstatica, c.piel()
+	datos["Padre"] = padres[nombre]
 	if datos["Titulo"] == nil {
 		datos["Titulo"] = titulos[nombre]
 	}
 	datos["Entrar"] = nombre == "login.html" // la entrada se centra, no lleva nav
 	if nombre != "login.html" {
-		cs, _ := c.db.Conflicts(topeConflictos)
-		nav := navegacion(datos["Titulo"].(string), len(cs))
+		choques := 0
+		if nombre != "cascaron.html" { // ese se guarda en el navegador: sin nada de nadie
+			cs, _ := c.db.Conflicts(topeConflictos)
+			choques, datos["Aparato"] = len(cs), c.aparato()
+		}
+		nav := navegacion(datos["Titulo"].(string), choques)
 		enMas := true
 		for _, n := range nav {
 			enMas = enMas && !(n.Abajo && n.Activo)
 		}
-		datos["Nav"], datos["EnMas"], datos["Choques"] = nav, enMas, len(cs)
-		datos["Aparato"] = c.aparato()
+		datos["Nav"], datos["EnMas"], datos["Choques"] = nav, enMas, choques
 		datos["Marca"], _ = r.Context().Value(claveMarca{}).(string)
 		// La página que se pone al día sola no se queda con el aviso de otra pestaña.
 		if r.Header.Get("X-Callado") == "" {
@@ -498,11 +521,33 @@ func (c *Consola) renderCon(w http.ResponseWriter, r *http.Request, codigo int, 
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; "+
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' '"+huellaGuion+"'; "+
 		"style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-	w.WriteHeader(codigo)
-	_, _ = b.WriteTo(w)
+	comprimir(w, r, codigo, b.Bytes())
 }
+
+// EL ÚNICO GUION QUE VA DENTRO DE LA PÁGINA pone, antes de pintar, el modo claro u oscuro, el color
+// de la barra del teléfono y si se maneja con el dedo. La CSP lo deja pasar por su huella; ningún
+// otro se ejecuta.
+const guionTema = `(function () {
+  var d = document.documentElement, oscuro = matchMedia('(prefers-color-scheme: dark)');
+  window.tema = function (t) {
+    try { if (t) localStorage.setItem('nitr0s_tema', t); t = localStorage.getItem('nitr0s_tema'); } catch (e) {}
+    t = d.dataset.tema = t === 'claro' || t === 'oscuro' ? t : oscuro.matches ? 'oscuro' : 'claro';
+    var m = document.querySelector('meta[name=theme-color]');
+    m.content = m.dataset[t];
+    return t;
+  };
+  tema();
+  oscuro.addEventListener('change', function () { tema(); });
+  d.classList.add('js');
+  d.classList.toggle('dedo', matchMedia('(hover: none)').matches);
+})();`
+
+var huellaGuion = func() string {
+	h := sha256.Sum256([]byte(guionTema))
+	return "sha256-" + base64.StdEncoding.EncodeToString(h[:])
+}()
 
 func (c *Consola) fallo(w http.ResponseWriter, err error) {
 	http.Error(w, "SYS-01: "+err.Error(), http.StatusInternalServerError)

@@ -1,7 +1,6 @@
 {{template "cabeza" .}}
 {{$t := .Tema}}{{$v := .Capturas}}
 {{with .App}}
-<p class="migas"><a href="/apps">App Store</a></p>
 <div class="una-app">
   <img class="pantalla" src="/captura/{{.ID}}-{{$t}}.png?v={{$v}}" width="480" height="800" alt="{{.Nombre}} en el aparato">
   <div class="pila">

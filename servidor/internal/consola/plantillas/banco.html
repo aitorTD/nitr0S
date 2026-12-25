@@ -10,7 +10,7 @@
   {{else}}{{range $i, $x := .D.Huecos}}
   <div class="opcion"><label><input type="radio" name="correcta" value="{{$i}}" required aria-label="La {{letra $i}} es la correcta"><span>{{letra $i}}</span></label>
     <input name="opcion" maxlength="{{$D.MaxOpcion}}" aria-label="Respuesta {{letra $i}}" autocomplete="off"></div>{{end}}{{end}}
-  <button class="otra" type="button" hidden>Otra respuesta</button>
+  <button class="otra con-guion" type="button">Otra respuesta</button>
 </fieldset>
 {{end}}
 {{/* Lo mismo para una tarjeta. */}}
@@ -25,44 +25,10 @@
   <textarea id="v{{.K}}" name="varias" rows="7" required placeholder="Francia | París&#10;Italia | Roma">{{.Texto}}</textarea>
   <p class="nota">El anverso y el reverso se separan con una barra. También vale pegarlas de una hoja de cálculo de dos columnas.</p></div>
 {{end}}
-{{define "guion-pregunta"}}
-<script>
-// Con guiones se pueden poner más respuestas. Sin ellos, las que hay.
-document.querySelectorAll('.otra').forEach(function (b) {
-  b.hidden = false;
-  b.addEventListener('click', function () {
-    var f = b.parentNode, u = f.querySelectorAll('.opcion'), n = u.length;
-    if (n >= 10) return;
-    var o = u[n - 1].cloneNode(true), l = String.fromCharCode(65 + n), r = o.querySelector('[type=radio]'), t = o.querySelector('[name=opcion]');
-    r.value = n; r.checked = false; r.setAttribute('aria-label', 'La ' + l + ' es la correcta'); o.querySelector('span').textContent = l;
-    t.value = ''; t.setAttribute('aria-label', 'Respuesta ' + l);
-    f.insertBefore(o, b); t.focus();
-    if (n === 9) b.hidden = true;
-  });
-});
-</script>
-{{end}}
-{{define "guion-bytes"}}
-<script>
-// En el aparato cabe lo que cabe, y una tilde ocupa dos: se cuenta como cuenta él.
-document.querySelectorAll('[data-bytes]').forEach(function (t) {
-  var tope = +t.dataset.bytes, n = document.createElement('p');
-  n.className = 'nota'; n.hidden = true; t.after(n);
-  var cuenta = function () {
-    var b = new TextEncoder().encode(t.value.trim()).length, sobra = b - tope;
-    n.hidden = b < tope * .8;
-    n.textContent = sobra > 0 ? 'Se pasa en ' + sobra + ' de lo que cabe en el aparato.' : 'Quedan ' + -sobra + ' letras.';
-    t.setCustomValidity(sobra > 0 ? 'Es demasiado larga para el aparato.' : '');
-  };
-  t.addEventListener('input', cuenta); cuenta();
-});
-</script>
-{{end}}
 {{template "cabeza" .}}
 {{$d := .}}
 <div class="titulo">
   <div><h1>{{.P.Nombre}}</h1><p>{{if .P.Clave}}{{.P.Rotulo}}{{else}}Sin categoría: no sale en el aparato{{end}} · {{.P.Preguntas}} · del {{.P.CreadoEn.Local.Format "02-01-2006"}}</p></div>
-  <a class="boton" href="/bancos">Todos los bancos</a>
 </div>
 <div class="dos">
   <section class="marco">
@@ -76,7 +42,7 @@ document.querySelectorAll('[data-bytes]').forEach(function (t) {
             {{if $d.P.Mazo}}{{template "campos-tarjeta" (con "K" .QuestionID "P" .)}}{{else}}{{template "campos-pregunta" (con "K" .QuestionID "P" . "D" $d)}}{{end}}
             <div class="botones">
               <button class="fuerte" type="submit">Guardar</button>
-              <button class="derecha" type="submit" name="quitar" value="1" formnovalidate onclick="return confirm('¿Quitar {{if $d.P.Mazo}}esta tarjeta del mazo{{else}}esta pregunta del banco{{end}}?')">Quitar</button>
+              <button class="derecha" type="submit" name="quitar" value="1" formnovalidate data-pregunta="¿Quitar {{if $d.P.Mazo}}esta tarjeta del mazo{{else}}esta pregunta del banco{{end}}?">Quitar</button>
             </div>
           </form>
         </div>
@@ -113,7 +79,7 @@ document.querySelectorAll('[data-bytes]').forEach(function (t) {
         <div class="botones">
           <button class="fuerte" type="submit" form="nombre">Guardar</button>
           <a class="boton" href="/bancos?editar={{.P.Hash}}#publicar">Ver el JSON</a>
-          <form class="derecha" method="post" action="/bancos/retirar" onsubmit="return confirm('¿Quitar este {{if .P.Mazo}}mazo{{else}}banco{{end}} del aparato? Sus resultados se quedan.')">
+          <form class="derecha" method="post" action="/bancos/retirar" data-pregunta="¿Retirar este {{if .P.Mazo}}mazo{{else}}banco{{end}} del aparato? Sus resultados se quedan.">
             <input type="hidden" name="hash" value="{{.P.Hash}}"><button type="submit">Retirar</button>
           </form>
         </div>
@@ -121,6 +87,4 @@ document.querySelectorAll('[data-bytes]').forEach(function (t) {
     </section>
   </div>
 </div>
-{{template "guion-pregunta" .}}
-{{if .P.Mazo}}{{template "guion-bytes"}}{{end}}
 {{template "pie" .}}

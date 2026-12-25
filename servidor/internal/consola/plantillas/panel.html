@@ -42,7 +42,7 @@
         <button class="fuerte" type="submit">Añadir</button>
       </form>
       {{if .Compra}}<ul class="filas">{{range .Compra}}
-        <li>{{template "marcar" (con "Ruta" "/listas" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
+        <li data-k="{{.Clave}}">{{template "marcar" (con "Ruta" "/listas" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
           <div class="fila fija"><span class="nombre">{{.Texto}}</span></div></li>{{end}}
       </ul>{{else}}<p class="vacio">No queda nada por comprar.</p>{{end}}
       <a class="ir" href="/listas">{{if gt .MasCompra 0}}Ver {{cuenta .MasCompra "artículo" "artículos"}} más{{else}}Abrir la lista{{end}}</a>
@@ -57,26 +57,11 @@
         <button class="fuerte" type="submit">Añadir</button>
       </form>
       {{if .Recordatorios}}<ul class="filas">{{range .Recordatorios}}
-        <li>{{template "marcar" (con "Ruta" "/recordatorios" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
+        <li data-k="{{.Clave}}">{{template "marcar" (con "Ruta" "/recordatorios" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
           <div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Texto}}</span>{{if .Hora}}<span class="meta">{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{if .Cada}} · {{.Cada}}{{end}}</span>{{end}}</span></div></li>{{end}}
       </ul>{{else}}<p class="vacio">{{if .NRecordatorios}}Todos son de hoy.{{else}}No hay nada pendiente.{{end}}</p>{{end}}
       <a class="ir" href="/recordatorios">{{if gt .MasRecordatorios 0}}Ver {{cuenta .MasRecordatorios "recordatorio" "recordatorios"}} más{{else}}Abrir los recordatorios{{end}}</a>
     </section>
 </div>
 
-<script>
-// Se pide aparte: si la Pi no lo tiene a mano tiene que bajarlo, y el inicio no espera.
-(function () {
-  var a = document.getElementById('clima');
-  fetch('/tiempo', { cache: 'no-store' }).then(function (r) {
-    return r.ok ? r.json() : Promise.reject();
-  }).then(function (c) {
-    var h = Math.floor((Date.now() / 1000 - c.medido_en) / 3600);
-    a.querySelector('use').setAttribute('href', '#i-cielo' + Math.min(c.cielo, 8));
-    a.querySelector('b').textContent = c.grados + '°';
-    a.querySelector('span').textContent = c.nombre + (h < 3 ? '' : h < 48 ? ', hace ' + h + ' h' : ', hace ' + Math.floor(h / 24) + ' días');
-    a.hidden = false;
-  }).catch(function () {});
-})();
-</script>
 {{template "pie" .}}

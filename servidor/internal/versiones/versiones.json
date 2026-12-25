@@ -5,7 +5,13 @@
      "En casa, el dispositivo se conecta al servidor dos segundos antes.",
      "El firmware ocupa un 38 % menos, y las actualizaciones se descargan en menos tiempo."
    ],
-   "panel": []},
+   "panel": [
+     "Las páginas se abren al instante y se actualizan sin recargar, conservando lo que se está escribiendo.",
+     "Se puede instalar como aplicación en el móvil y en el ordenador. Sin conexión, también se abre.",
+     "En el móvil, el menú es un panel inferior y las filas se deslizan: a la derecha para completar, a la izquierda para eliminar.",
+     "En el ordenador, ⌘K o Ctrl+K busca, abre cualquier página y añade elementos.",
+     "Corregido un error que podía impedir guardar un cambio durante la sincronización del dispositivo."
+   ]},
   {"version": "0.9.33", "fecha": "2026-12-25",
    "aparato": [
      "Pomodoro: cada tema tiene su propia animación al terminar el enfoque o el descanso.",

@@ -12,7 +12,7 @@
   <header><h2>Últimos {{.Dias}} días</h2></header>
   <div class="dentro">
   {{if .G}}
-    <div class="graf">
+    <div class="graf de-raya" data-puntos="{{json .G.Puntos}}">
       <svg viewBox="0 0 900 240" role="img" aria-label="Nivel de la batería en los últimos días" tabindex="0">
         {{range .G.Cable}}<rect x="{{printf "%.1f" .X}}" y="12" width="{{printf "%.1f" .Ancho}}" height="192" fill="var(--raya)"/>{{end}}
         {{range .G.Alturas}}<line x1="62" x2="890" y1="{{.Pos}}" y2="{{.Pos}}" stroke="var(--raya)"/>
@@ -26,40 +26,6 @@
       <output hidden></output>
       {{if .G.Cable}}<p class="nota ley"><span><i class="suave"></i>Con cable</span></p>{{end}}
     </div>
-    <script>
-    (function () {
-      var P = {{.G.Puntos}}, g = document.querySelector('.graf'), svg = g.querySelector('svg'),
-          raya = g.querySelector('line.cruz'), bola = g.querySelector('circle.cruz'),
-          dice = g.querySelector('output'), en = P.length - 1;
-      function pon(i) {
-        en = Math.max(0, Math.min(P.length - 1, i));
-        var p = P[en], ancho = svg.getBoundingClientRect().width;
-        raya.setAttribute('x1', p.X); raya.setAttribute('x2', p.X);
-        bola.setAttribute('cx', p.X); bola.setAttribute('cy', p.Y);
-        raya.setAttribute('visibility', 'visible'); bola.setAttribute('visibility', 'visible');
-        dice.hidden = false; dice.textContent = p.Dice;
-        var x = p.X * ancho / 900 - dice.offsetWidth / 2;
-        dice.style.left = Math.max(0, Math.min(ancho - dice.offsetWidth, x)) + 'px';
-      }
-      function quita() {
-        dice.hidden = true;
-        raya.setAttribute('visibility', 'hidden'); bola.setAttribute('visibility', 'hidden');
-      }
-      svg.addEventListener('pointermove', function (e) {
-        var c = svg.getBoundingClientRect(), x = (e.clientX - c.left) * 900 / c.width, m = 0;
-        P.forEach(function (p, i) { if (Math.abs(p.X - x) < Math.abs(P[m].X - x)) m = i; });
-        pon(m);
-      });
-      svg.addEventListener('pointerleave', quita);
-      svg.addEventListener('focus', function () { pon(en); });
-      svg.addEventListener('blur', quita);
-      svg.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowLeft') pon(en - 1); else if (e.key === 'ArrowRight') pon(en + 1);
-        else return;
-        e.preventDefault();
-      });
-    })();
-    </script>
   {{else}}
     <p class="vacio">Aún no hay medidas de estos {{.Dias}} días. El aparato las apunta solo y las sube al sincronizar.</p>
   {{end}}

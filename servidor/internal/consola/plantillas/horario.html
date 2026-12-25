@@ -123,7 +123,7 @@ li.pasado summary { color: var(--tenue); }
   <p class="vacio">No hay nada este día.</p>
   {{end}}
   {{if not .Pasado}}
-  <form class="paginas" method="post" action="/horario/dia"{{if .Dia.Propio}} onsubmit="return confirm('Se quitará lo que solo es de este día. ¿Seguir?')"{{end}}>
+  <form class="paginas" method="post" action="/horario/dia"{{if .Dia.Propio}} data-pregunta="Se quitará lo que solo es de este día." data-si="Quitar"{{end}}>
     <input type="hidden" name="dia" value="{{.Dia.F}}">
     {{if .Dia.Propio}}
     <span class="tenue">{{if .Dia.Libre}}Este día no cuenta lo que se repite.{{else}}Este día tiene cosas suyas.{{end}}</span>
@@ -160,20 +160,4 @@ li.pasado summary { color: var(--tenue); }
 </section>
 </div>
 </div>
-<script>
-// Tocar un hueco de la rejilla es añadir ahí. La hora de fin va una hora detrás.
-(function () {
-  var i = document.getElementById('inicio'), f = document.getElementById('fin'), g = document.querySelector('.horas');
-  var dos = function (n) { return ('0' + n).slice(-2); };
-  i.addEventListener('change', function () {
-    if (!f.value && i.value) f.value = dos((+i.value.slice(0, 2) + 1) % 24) + i.value.slice(2);
-  });
-  if (g) g.addEventListener('click', function (e) {
-    var c = e.target.closest('.col');
-    if (!c || e.target.closest('a')) return;
-    var m = Math.floor((e.clientY - g.getBoundingClientRect().top) / (g.clientHeight / g.dataset.horas / 2)) * 30 + g.dataset.desde * 60;
-    ir('/horario?dia=' + c.dataset.dia + '&desde=' + dos(Math.floor(m / 60)) + ':' + dos(m % 60) + '#nuevo');
-  });
-})();
-</script>
 {{template "pie" .}}

@@ -24,7 +24,7 @@
     {{end}}
   </ul>
   {{if gt (len .Conflictos) 1}}
-  <form class="paginas" method="post" action="/conflictos/visto" onsubmit="return confirm('¿Dejarlos todos como están?')">
+  <form class="paginas" method="post" action="/conflictos/visto" data-pregunta="¿Dejarlos todos como están?" data-si="Dejarlos">
     <input type="hidden" name="id" value="todos"><button type="submit">Dejarlos todos así</button>
   </form>
   {{end}}

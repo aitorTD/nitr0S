@@ -9,7 +9,7 @@
       <span class="meta">{{if .Autor}}{{.Autor}} · {{end}}{{peso .Tamano}} · {{if .EnSitio}}En la SD{{else}}<b>Se descarga al sincronizar</b>{{end}}</span>
       {{if .EnSitio}}<span class="barra-nota"><i style="width:{{.Leido}}%"></i></span>{{end}}</span>
       {{if .EnSitio}}<b class="nota-de" title="Leído">{{.Leido}}%</b>{{end}}
-      <form method="post" action="/libros/quitar" onsubmit="return confirm('¿Quitar este libro? Al sincronizar se borra también de la SD.')">
+      <form method="post" action="/libros/quitar" data-pregunta="¿Quitar este libro? Al sincronizar se borra también de la SD.">
         <input type="hidden" name="hash" value="{{.Hash}}">
         <button type="submit" aria-label="Quitar {{.Titulo}}">Quitar</button>
       </form></div></li>{{end}}{{range .E.Ajenos}}

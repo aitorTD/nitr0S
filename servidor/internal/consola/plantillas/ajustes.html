@@ -5,20 +5,10 @@
   <header><h2>Token de «{{.Agente}}»</h2><span class="dato">Se enseña una sola vez</span></header>
   <div class="dentro">
     <p class="token" id="token">{{.Token}}</p>
-    <div class="botones"><button id="copiar" type="button" hidden>Copiar</button>
+    <div class="botones"><button class="con-guion" type="button" data-copia="token">Copiar</button>
       <span class="nota">Si lo pierdes, revócalo y crea otro.</span></div>
   </div>
 </div>
-<script>
-(function () {
-  var b = document.getElementById('copiar');
-  if (!navigator.clipboard) return;
-  b.hidden = false;
-  b.addEventListener('click', function () {
-    navigator.clipboard.writeText(document.getElementById('token').textContent).then(function () { b.textContent = 'Copiado'; });
-  });
-})();
-</script>
 {{end}}{{end}}
 <div class="dos igual">
   <div class="pila">
@@ -36,7 +26,7 @@
             <span class="meta">{{if .Revocado}}Revocado{{else if .UsadoEn.IsZero}}No ha entrado nunca{{else}}Entró {{hace .UsadoEn.Unix}}{{end}} · {{cuenta .Escrituras "cambio" "cambios"}}</span></span>
           <!-- Primero se revoca, que apaga el token; borrar solo quita el nombre. -->
           <form method="post" action="/agentes/{{if .Revocado}}borrar{{else}}revocar{{end}}"
-                onsubmit="return confirm('{{if .Revocado}}¿Quitarlo de la lista? Lo que escribió se queda, sin su nombre.{{else}}¿Revocar su token? Dejará de poder entrar.{{end}}')">
+                data-pregunta="{{if .Revocado}}¿Quitarlo de la lista? Lo que escribió se queda, sin su nombre.{{else}}¿Revocar su token? Dejará de poder entrar.{{end}}">
             <input type="hidden" name="id" value="{{.AuthorID}}">
             <button type="submit" aria-label="{{if .Revocado}}Borrar{{else}}Revocar{{end}} {{.Nombre}}">{{if .Revocado}}Borrar{{else}}Revocar{{end}}</button>
           </form>

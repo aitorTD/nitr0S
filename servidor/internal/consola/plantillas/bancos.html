@@ -34,9 +34,9 @@
         <label for="json">Preguntas, en JSON</label>
         <textarea class="codigo" id="json" name="json" rows="14" required spellcheck="false" autocapitalize="none">{{.JSON}}</textarea>
       </div>
-      <div class="campo" id="fichero" hidden>
+      <div class="campo con-guion">
         <label for="f">O elige un fichero</label>
-        <input id="f" type="file" accept=".json,application/json,text/plain">
+        <input id="f" type="file" data-vuelca="json" accept=".json,application/json,text/plain">
       </div>
       <button class="fuerte" type="submit">Publicar</button>
       <p class="nota" style="margin-top:12px">Con el <code>bank_id</code> de uno que ya está, lo sustituye.</p>
@@ -87,14 +87,4 @@
 </section>
 </div>
 </div>
-{{template "guion-pregunta" .}}
-<script>
-(function () {
-  var f = document.getElementById('f');
-  document.getElementById('fichero').hidden = false;
-  f.addEventListener('change', function () {
-    if (f.files[0]) f.files[0].text().then(function (t) { document.getElementById('json').value = t; });
-  });
-})();
-</script>
 {{template "pie" .}}

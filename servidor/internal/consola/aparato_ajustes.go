@@ -13,15 +13,28 @@ import (
 
 // piel es cómo se llama cada tema del aparato en estatico/temas.css, por su número. Los que
 // tienen Modo se pueden ver en claro y en oscuro; los demás son como son.
+//
+// Fondo es el color de arriba del todo, el que toma la barra del teléfono, en claro y en oscuro.
+// Letras, las que usa además de la del logotipo: se piden cuanto antes, para que el texto no salga
+// primero en otra.
 type piel struct {
-	Clase string
-	Modo  bool
+	Clase         string
+	Modo          bool
+	Fondo, Oscuro string
+	Letras        []string
 }
 
 var pieles = [...]piel{
-	{"nitro", true}, {"limpio", true}, {"papel", true}, {"clasico", false},
-	{"cupertino", true}, {"win95", false}, {"hoguera", false}, {"inmersion", true},
-	{"vinilo", true}, {"alhambra", true},
+	{"nitro", true, "#93c572", "#93c572", []string{"Geist", "SpaceGrotesk", "JetBrainsMono"}},
+	{"limpio", true, "#ffffff", "#0e0e0e", []string{"Inter"}},
+	{"papel", true, "#f8d9c4", "#21150f", []string{"Literata"}},
+	{"clasico", false, "#ffffff", "#ffffff", []string{"Jersey15"}},
+	{"cupertino", true, "#1449c0", "#060c1f", nil},
+	{"win95", false, "#008080", "#008080", nil},
+	{"hoguera", false, "#080d1a", "#080d1a", []string{"AoboshiOne", "SpaceMono"}},
+	{"inmersion", true, "#eef1f0", "#04070e", []string{"Geist"}},
+	{"vinilo", true, "#0a0a0c", "#000000", []string{"Inter"}},
+	{"alhambra", true, "#1e3f78", "#121833", []string{"Calamo", "Literata"}},
 }
 
 func (c *Consola) piel() piel {

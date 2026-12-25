@@ -80,6 +80,11 @@ Lo sirve la Raspberry Pi. Desde ahí escribes la compra, los recordatorios, las 
 el horario, publicas preguntas y noticias, ves tus resultados, las estadísticas y la batería, y pones y quitas
 aplicaciones. Lleva el mismo tema que el aparato y se maneja igual de bien desde el móvil.
 
+Se puede instalar como una aplicación más. En el iPhone, desde Safari: *Compartir › Añadir a pantalla de
+inicio*. En Android y en el ordenador, con *Instalar* en el menú de Chrome. En el móvil las filas se
+deslizan, a la derecha para completar y a la izquierda para borrar; en el ordenador, `⌘K` o `Ctrl+K`
+lleva a cualquier página, busca en todo y apunta cosas.
+
 <p align="center">
   <img src="capturas/consola-inicio.png" width="74%" alt="El inicio del panel web: lo que queda de hoy, la compra y los recordatorios">
   <img src="capturas/consola-movil-inicio.png" width="22%" alt="El mismo inicio en un teléfono">

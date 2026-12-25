@@ -76,6 +76,21 @@ aparato que se haya quedado atrás para ponerse al día.
 guarda en la base de datos y, mientras nadie lo cambie, es Granada. Los nombres los busca Open-Meteo:
 allí van el nombre que se escribe y las coordenadas, redondeadas a un kilómetro.
 
+### El panel, por dentro
+
+Las páginas las hace Go con sus plantillas, y **todo funciona sin JavaScript**: formularios y enlaces. Encima,
+`estatico/consola.js` hace que se comporte como una aplicación, sin ninguna dependencia:
+
+* **Pide las páginas antes de que hagan falta**, al acercarse a un enlace, y las tiene en memoria mientras
+  la Pi no avise por `/cambios` de que algo ha cambiado.
+* **Cambia solo lo que es distinto.** No se pierden el teclado, lo desplegado ni lo que se está escribiendo.
+* **Los cambios se mandan de uno en uno.** Se ven al momento y, si no se guardan, se deshacen y se dice.
+* **Se abre con el armazón guardado** (`instalable.go`): el menú y el tema, sin ningún dato. Las páginas,
+  con lo que hay dentro, no se guardan nunca en el navegador.
+
+La política de contenido solo deja correr los guiones de `estatico/` y uno, el del tema, que va dentro de la
+página y pasa por su huella. Un guion escrito en una plantilla no se ejecuta: tiene que ir en `consola.js`.
+
 ### Lo que hace a propósito
 
 * **No ordena por la hora del reloj**, que en el aparato puede estar mal. Ordena por un contador.

@@ -4,12 +4,14 @@ package consola
 // despedida de la app del móvil.
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"hash/fnv"
 	"net/http"
 	"path"
 	"strconv"
+	"sync"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/tiempo"
 )
@@ -49,25 +51,51 @@ func resumen(de embed.FS, carpeta string) string {
 	return strconv.FormatUint(h.Sum64(), 36)
 }
 
+// Con el dedo no hay :hover que valga: el teléfono lo deja puesto en lo último que se tocó. Se
+// quita de todas las reglas a la vez, y sin cambiar cuánto pesa cada una.
+const sinPegar = ":hover:where(:not(.dedo *))"
+
+type fichero struct {
+	tipo            string
+	datos, apretado []byte
+}
+
+// ficheros es lo que hay en estatico/, ya como se sirve: no cambia, así que se aprieta una vez.
+var ficheros = sync.OnceValue(func() map[string]fichero {
+	m := map[string]fichero{}
+	fs, _ := estaticos.ReadDir("estatico")
+	for _, f := range fs {
+		b, _ := estaticos.ReadFile("estatico/" + f.Name())
+		switch path.Ext(f.Name()) {
+		case ".css":
+			b = bytes.ReplaceAll(b, []byte(":hover"), []byte(sinPegar))
+			m[f.Name()] = fichero{"text/css; charset=utf-8", b, apretar(b)}
+		case ".js":
+			m[f.Name()] = fichero{"text/javascript; charset=utf-8", b, apretar(b)}
+		case ".png":
+			m[f.Name()] = fichero{"image/png", b, nil}
+		}
+	}
+	return m
+})
+
 func estatico(w http.ResponseWriter, r *http.Request) {
-	n := path.Base(r.PathValue("fichero"))
-	datos, err := estaticos.ReadFile("estatico/" + n)
-	if err != nil {
+	f, hay := ficheros()[path.Base(r.PathValue("fichero"))]
+	if !hay {
 		http.NotFound(w, r)
 		return
 	}
-	tipo := "text/css; charset=utf-8"
-	switch path.Ext(n) {
-	case ".js":
-		tipo = "text/javascript; charset=utf-8"
-	case ".svg":
-		tipo = "image/svg+xml"
-	case ".png":
-		tipo = "image/png"
-	}
-	w.Header().Set("Content-Type", tipo)
+	w.Header().Set("Content-Type", f.tipo)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	datos := f.datos
+	if f.apretado != nil {
+		w.Header().Set("Vary", "Accept-Encoding")
+		if aceptaGzip(r) {
+			w.Header().Set("Content-Encoding", "gzip")
+			datos = f.apretado
+		}
+	}
 	_, _ = w.Write(datos)
 }
 

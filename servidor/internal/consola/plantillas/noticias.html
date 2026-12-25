@@ -44,7 +44,7 @@
       <button type="submit">Borrar las leídas</button>
     </form>
     {{end}}
-    <form method="post" action="/noticias/borrar" onsubmit="return confirm('¿Borrar todas las noticias?')">
+    <form method="post" action="/noticias/borrar" data-pregunta="¿Borrar todas las noticias?">
       <input type="hidden" name="cuales" value="todas">
       <button type="submit">Borrar todas</button>
     </form>

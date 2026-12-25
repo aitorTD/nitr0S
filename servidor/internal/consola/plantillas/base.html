@@ -8,21 +8,16 @@
 <meta name="robots" content="noindex">
 <title>{{.Titulo}} — nitr0S</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cpath d='M4 3h8v2H6v2h6v6H4v-2h6V9H4z' fill='%23fff'/%3E%3C/svg%3E">
-<script>
-// El tema se decide ANTES de pintar, para que la página no salga un instante en claro.
-(function () {
-  var d = document.documentElement, oscuro = matchMedia('(prefers-color-scheme: dark)');
-  window.tema = function (t) {
-    try { if (t) localStorage.setItem('nitr0s_tema', t); t = localStorage.getItem('nitr0s_tema'); } catch (e) {}
-    d.dataset.tema = t === 'claro' || t === 'oscuro' ? t : oscuro.matches ? 'oscuro' : 'claro';
-    return d.dataset.tema;
-  };
-  tema();
-  oscuro.addEventListener('change', function () { tema(); });
-  d.classList.add('js');
-})();
-</script>
-<link rel="stylesheet" href="/estatico/consola.css?v={{.Estilo}}">
+<link rel="apple-touch-icon" href="/estatico/icono-apple.png?v={{.Estilo}}">
+<link rel="manifest" href="/app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="nitr0S">
+<meta name="theme-color" content="{{.Piel.Fondo}}" data-claro="{{.Piel.Fondo}}" data-oscuro="{{.Piel.Oscuro}}">
+<script>{{guionTema}}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/letra/GeistPixel.woff2">
+{{range .Piel.Letras}}<link rel="preload" as="font" type="font/woff2" crossorigin href="/letra/{{.}}.woff2">
+{{end}}<link rel="stylesheet" href="/estatico/consola.css?v={{.Estilo}}">
 <link rel="stylesheet" href="/estatico/temas.css?v={{.Estilo}}">
 <script defer src="/estatico/consola.js?v={{.Estilo}}"></script>
 </head>
@@ -56,16 +51,19 @@
 </svg>
 <header class="arriba">
   <a class="logo" href="/" aria-label="nitr0S, inicio">nitr<i>0</i><b>S</b></a>
-  <span class="sinc">{{if .Aparato.Visto}}Sincronizado {{hace .Aparato.Visto}}{{else}}Sin conectar{{end}}</span>
+  <span class="sinc">{{if not .Aparato}}&nbsp;{{else if .Aparato.Visto}}Sincronizado {{hace .Aparato.Visto}}{{else}}Sin conectar{{end}}</span>
 </header>
-<aside class="lado" id="menu">
+<!-- En el teléfono: cómo se llama la página cuando su título ya no se ve, y por dónde se vuelve. -->
+<div class="tope" aria-hidden="true">{{with .Padre}}<a href="{{.Ruta}}" tabindex="-1">{{.Rotulo}}</a>{{end}}<b></b></div>
+<aside class="lado" id="menu" aria-label="Menú">
+  <i class="asa" aria-hidden="true"></i>
   <a class="logo" href="/" aria-label="nitr0S, inicio">nitr<i>0</i><b>S</b></a>
   <a class="boton cerrar" href="#">Cerrar</a>
   <form class="busca" action="/buscar" role="search">
     {{template "ico" "buscar"}}<input type="search" name="q" placeholder="Buscar" aria-label="Buscar en todo" autocomplete="off" enterkeyhint="search">
   </form>
   <nav aria-label="Páginas">
-    {{range .Nav}}{{if .Grupo}}<p>{{.Grupo}}</p>{{end}}<a href="{{.Ruta}}"{{if .Activo}} aria-current="page"{{end}}>{{template "ico" .Icono}}{{.Rotulo}}{{if .N}}<span class="n">{{.N}}</span>{{end}}</a>
+    {{range .Nav}}{{if .Grupo}}<p>{{.Grupo}}</p>{{end}}<a href="{{.Ruta}}"{{if .Abajo}} class="en-barra"{{end}}{{if .Activo}} aria-current="page"{{end}}>{{template "ico" .Icono}}{{.Rotulo}}{{if .N}}<span class="n">{{.N}}</span>{{end}}</a>
     {{end}}
   </nav>
   <div class="mandos">
@@ -74,13 +72,15 @@
   </div>
   <p class="version lit"><a href="/versiones" title="Qué trajo cada versión">{{.Version}}</a></p>
 </aside>
+<a class="velo" href="#" aria-label="Cerrar" tabindex="-1"></a>
 <nav class="abajo" aria-label="Principales">
   {{range .Nav}}{{if .Abajo}}<a href="{{.Ruta}}"{{if .Activo}} aria-current="page"{{end}}>{{template "ico" .Icono}}{{.Rotulo}}</a>
   {{end}}{{end}}<a href="#menu"{{if .EnMas}} aria-current="true"{{end}}>{{template "ico" "mas"}}Más{{if .Choques}}<span class="n">{{.Choques}}</span>{{end}}</a>
 </nav>
 {{end}}
 <main class="entra" tabindex="-1"{{with .Marca}} data-marca="{{.}}"{{end}}>
-{{with .Aviso}}{{if .Texto}}
+{{with .Padre}}<p class="migas"><a href="{{.Ruta}}">{{.Rotulo}}</a></p>
+{{end}}{{with .Aviso}}{{if .Texto}}
 <div class="aviso" role="{{if .Malo}}alert{{else}}status{{end}}"{{if .Malo}} data-malo{{end}}>
   <p>{{.Texto}}</p>
   {{with .Volver}}

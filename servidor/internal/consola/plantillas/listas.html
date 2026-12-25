@@ -18,12 +18,12 @@
     <button class="fuerte" type="submit">Añadir</button>
   </form>
 
-  {{if .L.ConHora}}<div class="toques" id="toques" hidden>
+  {{if .L.ConHora}}<div class="toques con-guion">
     <button type="button" data-pon="cuando" data-en="60">En una hora</button>
     <button type="button" data-pon="cuando" data-en="20:00+0">Esta noche</button>
     <button type="button" data-pon="cuando" data-en="09:00+1">Mañana a las 9</button>
     <button type="button" data-pon="cuando" data-en="09:00+7">En una semana</button>
-  </div><script>document.getElementById('toques').hidden = false;</script>{{end}}
+  </div>{{end}}
 
   <nav class="pestanas" aria-label="Qué se ve">
     <a href="{{.L.Ruta}}"{{if eq .Ver ""}} aria-current="true"{{end}}>Pendientes<span>{{.NPend}}</span></a>
@@ -34,7 +34,7 @@
   {{if .Filas}}
   <ul class="filas">
     {{range .Filas}}{{if .Grupo}}<li class="grupo">{{.Grupo}}</li>{{end}}
-    <li class="{{if .Borrado}}ido{{else if .Hecho}}hecho{{end}}{{if eq .Clave $d.Mira}} mira{{end}}">
+    <li data-k="{{.Clave}}" class="{{if .Borrado}}ido{{else if .Hecho}}hecho{{end}}{{if eq .Clave $d.Mira}} mira{{end}}">
       {{if .Borrado}}
       <div class="fila fija">
         <span class="cuerpo"><span class="nombre">{{.Texto}}</span></span>
@@ -75,7 +75,7 @@
           </form>
           <div class="botones">
             <button class="fuerte" type="submit" form="e{{.Clave}}">Guardar</button>
-            <form class="derecha" method="post" action="{{$d.L.Ruta}}/borrar">
+            <form class="derecha borra" method="post" action="{{$d.L.Ruta}}/borrar">
               <input type="hidden" name="id" value="{{.Clave}}">
               <input type="hidden" name="ver" value="{{$d.Ver}}"><input type="hidden" name="p" value="{{$d.Pagina}}">
               <button type="submit">Borrar</button>
@@ -100,7 +100,7 @@
   {{end}}
 
   {{if and (eq .Ver "hechos") .Filas}}
-  <form class="paginas" method="post" action="{{.L.Ruta}}/vaciar" onsubmit="return confirm('¿Borrar todo lo completado?')">
+  <form class="paginas" method="post" action="{{.L.Ruta}}/vaciar" data-pregunta="¿Borrar todo lo completado?" data-si="Borrar">
     <button type="submit">Borrar los completados</button>
   </form>
   {{end}}
