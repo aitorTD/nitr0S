@@ -6,6 +6,8 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"slices"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -22,12 +24,14 @@ const SchemaVersion = 1
 // dispositivo", una escritura perdida de la consola es benigna por
 // construcción. WAL por la misma razón, y busy_timeout porque la consola y la
 // sincronización escriben a la vez.
-const pragmas = `
-PRAGMA journal_mode=WAL;
-PRAGMA synchronous=NORMAL;
-PRAGMA busy_timeout=5000;
-PRAGMA foreign_keys=ON;
-`
+//
+// Van en la dirección y no en un Exec al abrir porque son de cada CONEXIÓN, y
+// database/sql abre las que hagan falta: con el Exec solo esperaba la primera, y
+// dos escrituras a la vez daban «database is locked» en el acto. Y las
+// transacciones cogen el turno al empezar (immediate): una que lee y luego
+// escribe no puede esperar, SQLite la rechaza si alguien ha escrito entre medias.
+const pragmas = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)" +
+	"&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_txlock=immediate"
 
 const schema = `
 CREATE TABLE IF NOT EXISTS meta (
@@ -100,16 +104,19 @@ CREATE INDEX IF NOT EXISTS conflicts_entity ON conflicts (entity_creator, entity
 type DB struct {
 	sql     *sql.DB
 	cambios []cambio
+
+	// El registro entero, tal como está en el disco: cada página del panel lo lee varias veces y
+	// leerlo es casi todo lo que tarda. Vale mientras no cambie la tanda, que va en la propia base
+	// porque no solo escribe este proceso: `nitr0sd -firmware` publica con el servidor en marcha.
+	mu    sync.Mutex
+	tanda int64
+	todas []opfmt.Op
 }
 
 func Open(path string) (*DB, error) {
-	h, err := sql.Open("sqlite", path)
+	h, err := sql.Open("sqlite", path+pragmas)
 	if err != nil {
 		return nil, err
-	}
-	if _, err := h.Exec(pragmas); err != nil {
-		h.Close()
-		return nil, fmt.Errorf("pragmas: %w", err)
 	}
 	esquemas := []string{schema, schemaSecrets, schemaHumans, schemaAgentes, schemaContenido, schemaNoticias, schemaHorario, schemaEventos}
 	for _, s := range esquemas {
@@ -186,6 +193,12 @@ func (d *DB) PutOps(ops []opfmt.Op) (nuevas int, err error) {
 			nuevas++
 		}
 	}
+	if nuevas > 0 {
+		if _, err := tx.Exec(`INSERT INTO meta (k,v) VALUES ('tanda',1)
+			ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1`); err != nil {
+			return 0, err
+		}
+	}
 	return nuevas, tx.Commit()
 }
 
@@ -223,8 +236,33 @@ func (d *DB) OpsDelAparato(id, after uint64) ([]opfmt.Op, error) {
 	return scanOps(rows)
 }
 
-// Ops devuelve todas las operaciones en orden determinista.
+// Ops devuelve todas las operaciones en orden determinista. Son compartidas: quien las pide las
+// lee y no las cambia.
 func (d *DB) Ops() ([]opfmt.Op, error) {
+	// La tanda se mira antes de leer: si alguien escribe entre medias, la próxima vez se vuelve a leer.
+	var tanda int64
+	if err := d.sql.QueryRow(`SELECT COALESCE((SELECT CAST(v AS INTEGER) FROM meta WHERE k='tanda'),0)`).Scan(&tanda); err != nil {
+		return nil, err
+	}
+	d.mu.Lock()
+	todas, vale := d.todas, d.tanda == tanda
+	d.mu.Unlock()
+	if todas != nil && vale {
+		return todas, nil
+	}
+	todas, err := d.leerOps()
+	if err != nil {
+		return nil, err
+	}
+	d.mu.Lock()
+	if tanda >= d.tanda {
+		d.tanda, d.todas = tanda, todas
+	}
+	d.mu.Unlock()
+	return todas, nil
+}
+
+func (d *DB) leerOps() ([]opfmt.Op, error) {
 	rows, err := d.sql.Query(`SELECT author_id,lamport,author_kind,kind,entity_creator,
 		entity_seq,entity_type,field_id,field_version,wall_clock,value
 		FROM ops ORDER BY author_id, lamport`)
@@ -232,7 +270,8 @@ func (d *DB) Ops() ([]opfmt.Op, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	return scanOps(rows)
+	ops, err := scanOps(rows)
+	return slices.Clip(ops), err
 }
 
 // OpsDe devuelve lo que se ha escrito en una sola entidad.

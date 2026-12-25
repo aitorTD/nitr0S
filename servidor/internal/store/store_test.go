@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/merge"
@@ -140,5 +141,94 @@ func TestEventosSoloAnadirYSchemaDesconocido(t *testing.T) {
 	}
 	if n, err := db.CountEvents(); err != nil || n != 2 {
 		t.Fatalf("n=%d err=%v", n, err)
+	}
+}
+
+// El registro se guarda en memoria, y no solo escribe quien lo guarda: `nitr0sd -firmware` publica
+// desde otro proceso con el servidor en marcha.
+func TestElRegistroEnMemoriaSeEnteraDeLoQueEscribeOtro(t *testing.T) {
+	ruta := t.TempDir() + "/n.db"
+	uno, err := store.Open(ruta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer uno.Close()
+	otro, err := store.Open(ruta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer otro.Close()
+
+	cuantas := func(d *store.DB) int {
+		t.Helper()
+		ops, err := d.Ops()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(ops)
+	}
+	pon := func(d *store.DB, lam uint64) {
+		t.Helper()
+		if _, err := d.PutOps([]opfmt.Op{op(1, lam, opfmt.AuthorConsole, 1, 1, 1, lam, []byte("x"))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 1; i <= 6; i++ {
+		escribe := uno
+		if i%2 == 0 {
+			escribe = otro
+		}
+		pon(escribe, uint64(i))
+		if a, b := cuantas(uno), cuantas(otro); a != i || b != i {
+			t.Fatalf("tras %d escrituras, uno ve %d y el otro %d", i, a, b)
+		}
+	}
+	// Mientras no cambia nada no se vuelve a leer, y un reenvío no es un cambio.
+	antes, _ := uno.Ops()
+	pon(otro, 6)
+	despues, _ := uno.Ops()
+	if &antes[0] != &despues[0] {
+		t.Error("se ha vuelto a leer el registro sin que haya cambiado")
+	}
+}
+
+// El aparato sincroniza mientras alguien usa el panel: nadie se queda sin guardar.
+func TestLeerYEscribirElRegistroALaVez(t *testing.T) {
+	d := abrir(t)
+	var quien sync.WaitGroup
+	for h := range 4 {
+		quien.Add(2)
+		go func() {
+			defer quien.Done()
+			for i := range 25 {
+				if _, err := d.PutOps([]opfmt.Op{op(uint64(h+1), uint64(i+1), opfmt.AuthorConsole, 1, 1, 1, 1, nil)}); err != nil {
+					t.Error(err)
+				}
+				if _, err := d.NextLamport(1); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+		go func() {
+			defer quien.Done()
+			van := 0
+			for range 60 {
+				ops, err := d.Ops()
+				if err != nil {
+					t.Error(err)
+				}
+				if len(ops) < van {
+					t.Errorf("el registro ha encogido: de %d a %d", van, len(ops))
+				}
+				van = len(ops)
+			}
+		}()
+	}
+	quien.Wait()
+	if ops, _ := d.Ops(); len(ops) != 100 {
+		t.Errorf("hay %d operaciones y se han escrito 100", len(ops))
+	}
+	if n, _ := d.NextLamport(1); n != 101 {
+		t.Errorf("tras repartir 100 números toca el %d", n)
 	}
 }
