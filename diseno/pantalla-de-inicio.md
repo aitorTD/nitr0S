@@ -21,7 +21,7 @@ es el del tema.
 
 ## Los widgets y la pantalla de apagado
 
-Lo que va debajo de la hora se elige en *Ajustes › Pantalla › Widgets del inicio*: hasta
+Lo que va debajo de la hora se elige en *Ajustes › Pantalla › Widgets de inicio*: hasta
 dos, entre recordatorios, horario, compra, calendario y clima. De fábrica, recordatorios
 solo.
 
@@ -49,7 +49,7 @@ no sabe cuál pinta, así que añadir otro es escribir de dónde salen sus filas
 
 ## El orden de las apps
 
-En *Ajustes › Pantalla › Aplicaciones del inicio*, desde la 0.9.14, sobre la misma rejilla:
+En *Ajustes › Pantalla › Aplicaciones de inicio*, desde la 0.9.14, sobre la misma rejilla:
 OK coge una, las cuatro direcciones se la llevan —las de en medio se corren— y OK la suelta.
 Atrás la deja donde estaba. Solo salen las que están puestas; mantener OK quita la que se
 señala. Desde la 0.9.16 se ponen y se quitan en la **App Store** (ver

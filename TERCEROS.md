@@ -76,7 +76,7 @@ Calendario, salen de **Inter** (<https://github.com/rsms/inter>), OFL 1.1.
 **Jersey 15** (<https://github.com/scfried/soft-type-jersey>), **Liberation Sans**
 (<https://github.com/liberationfonts/liberation-fonts>), **Aoboshi One**
 (<https://github.com/matsuba723/Aoboshi>) y **Space Mono**
-(<https://github.com/googlefonts/spacemono>), todas OFL 1.1.
+(<https://github.com/googlefonts/spacemono>), y de la JetBrains Mono de arriba, todas OFL 1.1.
 
 `firmware/nucleo/fuente_propuesta.c`, el logotipo y las letras del rediseño de los temas, sale
 de **Geist Pixel**, **Literata**, **Inter** y **Jersey 15**; y `fuente_mar.c`, las de Abisal,

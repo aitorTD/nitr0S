@@ -67,7 +67,7 @@
 <li><a href="#comprar">Montarlo</a><span>El dispositivo, la Raspberry Pi y la grabación, paso a paso</span></li>
 <li><a href="#firmware">Entenderlo y modificarlo</a><span>El hardware, el firmware y tu primera aplicación</span></li>
 </ul>
-<p class="nota">Corresponde a la versión 0.9.29. Actualizado el 25 de diciembre de 2026.</p>
+<p class="nota">Corresponde a la versión 0.9.30. Actualizado el 25 de diciembre de 2026.</p>
 </div>
 <figure class="portada-d"><svg class="aparato" viewBox="-64 -54 608 992" aria-hidden="true" aria-label="El dispositivo por delante, con el número de GPIO de cada tecla: 0 en el lado izquierdo; 3 y 7 en el derecho; 9, 8, 5 y 2 abajo.">
 <rect x="-61" y="181" width="20" height="132" rx="6"/><rect x="521" y="181" width="20" height="132" rx="6"/><rect x="521" y="37" width="20" height="60" rx="6"/>
@@ -252,7 +252,7 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 <tr><th>Inferior, tercera y cuarta</th><td data-es="Pulsar">Anterior y siguiente</td><td></td></tr>
 <tr><th>Encendido</th><td></td><td data-es="Mantener">Apagar y encender</td></tr>
 </tbody></table>
-<p>La asignación de teclas se puede modificar en <em>Ajustes › Teclas</em>.</p>
+<p>La asignación de botones se puede modificar en <em>Ajustes › Botones</em>.</p>
 <h3>Doce aplicaciones</h3>
 <p>Tarjetas y Notas no aparecen en la pantalla de inicio hasta que se añaden desde la App Store. Ajustes no se puede quitar. Estadísticas y App Store son secciones de Ajustes.</p>
 <ul class="apps"><li><img src="/docs/img/test.png" width="480" height="800" loading="lazy" alt="Pantalla de Test"><h4>Test</h4><p>Preguntas tipo test de tus propios bancos, con corrección y repaso de errores.</p></li><li><img src="/docs/img/compra.png" width="480" height="800" loading="lazy" alt="Pantalla de Compra"><h4>Compra</h4><p>Lista de la compra. Los artículos marcados pasan a Hechos tras un margen para deshacer.</p></li><li><img src="/docs/img/recordatorios.png" width="480" height="800" loading="lazy" alt="Pantalla de Recordatorios"><h4>Recordatorios</h4><p>Con fecha, hora y repetición diaria, semanal o mensual. A la hora indicada, el aviso ocupa la pantalla hasta que se pulsa una tecla.</p></li><li><img src="/docs/img/noticias.png" width="480" height="800" loading="lazy" alt="Pantalla de Noticias"><h4>Noticias</h4><p>Hasta 40 artículos, añadidos desde el panel o mediante la API. No se obtienen automáticamente.</p></li><li><img src="/docs/img/horario.png" width="480" height="800" loading="lazy" alt="Pantalla de Horario"><h4>Horario</h4><p>Actividad actual, tiempo restante y vista semanal.</p></li><li><img src="/docs/img/clima.png" width="480" height="800" loading="lazy" alt="Pantalla de Clima"><h4>Clima</h4><p>Tiempo actual, previsión por horas y a siete días para una ubicación. Datos de Open-Meteo.</p></li><li><img src="/docs/img/calendario.png" width="480" height="800" loading="lazy" alt="Pantalla de Calendario"><h4>Calendario</h4><p>Vista mensual con los eventos y recordatorios de cada día.</p></li><li><img src="/docs/img/libros.png" width="480" height="800" loading="lazy" alt="Pantalla de Libros"><h4>Libros</h4><p>Hasta 300 libros en EPUB o TXT, sin DRM. Cuatro tamaños de letra.</p></li><li><img src="/docs/img/notas.png" width="480" height="800" loading="lazy" alt="Pantalla de Notas"><h4>Notas</h4><p>Hasta 60 notas, que se pueden leer y ampliar en el dispositivo o en el panel.</p></li><li><img src="/docs/img/tarjetas.png" width="480" height="800" loading="lazy" alt="Pantalla de Tarjetas"><h4>Tarjetas</h4><p>Tarjetas de estudio de dos caras, con registro de aciertos.</p></li><li><img src="/docs/img/pomodoro.png" width="480" height="800" loading="lazy" alt="Pantalla de Pomodoro"><h4>Pomodoro</h4><p>Periodos de concentración y descanso, con historial de 40 días y 12 meses.</p></li><li><img src="/docs/img/ajustes.png" width="480" height="800" loading="lazy" alt="Pantalla de Ajustes"><h4>Ajustes</h4><p>Wifi, sincronización, batería, pantalla, App Store, estadísticas, teclas, teclados y versión.</p></li><li><img src="/docs/img/estadisticas.png" width="480" height="800" loading="lazy" alt="Pantalla de Estadísticas"><h4>Ajustes › Estadísticas</h4><p>Lectura, libros terminados, concentración, tests y uso del resto de aplicaciones.</p></li><li><img src="/docs/img/app-store.png" width="480" height="800" loading="lazy" alt="Pantalla de App Store"><h4>Ajustes › App Store</h4><p>Añade o quita aplicaciones de la pantalla de inicio. Todas están incluidas en el firmware.</p></li></ul>
@@ -463,11 +463,11 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
-    .subtitulo = "La app más corta",
+    .subtitulo = "Ejemplo mínimo",
     .texto = "Cuenta si has pulsado OK.",
-    .novedades = "Es nueva.",
-    .version = "0.9.29",
-    .datos = "Este aparato",
+    .novedades = "Primera versión.",
+    .version = "0.9.30",
+    .datos = "Este dispositivo",
 };
 
 const n0_app_t n0_app_hola = {

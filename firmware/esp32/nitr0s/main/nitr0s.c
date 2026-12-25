@@ -1217,7 +1217,7 @@ static n0_err_t sv_wifi_estado(n0_ctx_t *c, n0_wifi_estado_t *out, char *ssid, i
     *out = n ? N0_WIFI_LISTO : N0_WIFI_SIN_RED;
     if (ssid && cap > 0) {
         if (n == 1) snprintf(ssid, (size_t)cap, "%s", r[0].ssid);
-        else if (n > 1) snprintf(ssid, (size_t)cap, "%d redes guardadas", n);
+        else if (n > 1) snprintf(ssid, (size_t)cap, "Redes guardadas: %d", n);
     }
     memset(r, 0, sizeof(r));  // traen las claves
     return N0_OK;

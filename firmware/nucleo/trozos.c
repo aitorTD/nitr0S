@@ -7,7 +7,7 @@
 #include "vista.h"
 
 const char *n0_trozo_nombre(n0_trozo_que_t que) {
-    static const char *const N[N0_TROZO__N] = {"Nada", "Recordatorios", "Horario", "Compra", "Calendario", "Clima"};
+    static const char *const N[N0_TROZO__N] = {"Ninguno", "Recordatorios", "Horario", "Compra", "Calendario", "Clima"};
     return que < N0_TROZO__N ? N[que] : N[0];
 }
 
@@ -162,6 +162,6 @@ void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfas
         default: return;
     }
     if (t->total > 0 && que != N0_TROZO_CLIMA && que != N0_TROZO_CALENDARIO)
-        snprintf(t->cuenta, sizeof(t->cuenta), "%s: %d", que == N0_TROZO_HORARIO && t->titulo == TITULO[que] ? "QUEDAN" : "PENDIENTES", t->total);
+        snprintf(t->cuenta, sizeof(t->cuenta), "PENDIENTES: %d", t->total);
     if (que == N0_TROZO_HORARIO && t->titulo != TITULO[que]) t->cuenta[0] = 0;
 }

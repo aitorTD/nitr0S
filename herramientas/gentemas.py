@@ -21,7 +21,7 @@ SIGNOS = sorted(set(list(range(32, 127)) + [ord(c) for c in
 CIFRAS = sorted(ord(c) for c in " 0123456789:-—%°")
 # Las muy grandes llevan solo lo que dicen: los minutos del Pomodoro.
 MINUTOS = sorted(map(ord, "0123456789+"))
-# nombre, fichero, ejes, px, umbral, qué es. El umbral dice cómo se pasa a un bit: un número,
+# nombre, fichero, ejes, px (o ancho y alto, si va estrecha), umbral, qué es. El umbral dice cómo se pasa a un bit: un número,
 # ese gris; 0, sin suavizar (las de píxel), y -1, lo que digan las instrucciones de la fuente.
 LETRAS = [
     ("titular", "Literata.ttf", dict(opsz=24, wght=700), 27, 110, "los titulares de Noticias"),
@@ -55,6 +55,10 @@ LETRAS = [
     ("cupertino_contador", "Inter.ttf", dict(opsz=32, wght=300), 140, 128, "tema Cupertino, los minutos"),
     ("ventanas_contador", "LiberationSans-Bold.ttf", None, 144, 128, "tema Windows 95, los minutos"),
     ("hoguera_contador", "AoboshiOne-Regular.ttf", None, 140, 128, "tema Outer Wilds, los minutos"),
+    ("hoguera_estrecha", "SpaceMono-Regular.ttf", None, (13, 17), 85, "tema Outer Wilds, un nombre largo en el inicio"),
+    ("limpia_estrecha", "Inter.ttf", dict(opsz=14, wght=500), (14, 17), 110, "tema Limpio, un nombre largo en el inicio"),
+    ("papel_estrecha", "Literata.ttf", dict(opsz=12, wght=500), (14, 18), 105, "tema Papel, un nombre largo en el inicio"),
+    ("estrecha", "JetBrainsMono-Medium.ttf", None, (12, 16), 110, "tema nitr0S, un nombre largo en el inicio"),
 ]
 
 def glifo(cara, cp, umbral):
@@ -81,7 +85,7 @@ def glifo(cara, cp, umbral):
 
 def main():
     o = ["// GENERADO POR herramientas/gentemas.py. No editar a mano.", "//",
-         "// Procedencia: Literata, Inter, Jersey 10 y 15, Liberation Sans, Aoboshi One y Space Mono. OFL 1.1.", "",
+         "// Procedencia: Literata, Inter, Jersey 10 y 15, Liberation Sans, Aoboshi One, Space Mono y JetBrains Mono. OFL 1.1.", "",
          '#include "fuente.h"', ""]
     for nombre, fichero, ejes, px, umbral, que in LETRAS:
         f = TTFont(os.path.join(sys.argv[1], fichero))
@@ -93,7 +97,7 @@ def main():
         f.save(tmp.name)
         mapa = f.getBestCmap()
         cara = ft2.Face(tmp.name)
-        cara.set_pixel_sizes(0, px)
+        cara.set_pixel_sizes(*(px if isinstance(px, tuple) else (0, px)))
         bits, gl = bytearray(), []
         for cp in (CIFRAS if nombre.endswith("_reloj") else MINUTOS if nombre.endswith("_contador") else SIGNOS):
             if cp not in mapa: sys.exit(f"{fichero}: falta U+{cp:04X}")
@@ -111,7 +115,7 @@ def main():
         asc = max(-g[4] for g in gl if chr(g[0]) in "ÁÉÑÜAbdl0")
         desc = max(g[4] + g[2] for g in gl if chr(g[0]) in "gjpqy0")
         n = f"n0_fuente_{nombre}"
-        o += [f"// {que[0].upper() + que[1:]}: {fichero[:-4]}, {px} px.",
+        o += [f"// {que[0].upper() + que[1:]}: {fichero[:-4]}, {f'{px[0]} por {px[1]}' if isinstance(px, tuple) else px} px.",
               f"static const uint8_t {n}_bits[] = {{"]
         o += ["    " + "".join(f"0x{b:02X}," for b in bits[i:i+16]) for i in range(0, len(bits), 16)]
         o += ["};", f"static const n0_glifo_t {n}_glifos[] = {{"]

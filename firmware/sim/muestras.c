@@ -56,7 +56,7 @@ static void pantalla_tareas(n0_vista_t *v) {
     int16_t p = n0_pantalla(v, "Recordatorios");
     n0_pantalla_bateria(v, "62%", 62, false);
     int16_t l = n0_lista(v, p, 1, 0, 1, N0_LISTA_MARCA);
-    n0_lista_rotulo(v, l, "Por hacer");
+    n0_lista_rotulo(v, l, "Todos");
     n0_lista_contador(v, l, "PENDIENTES: 4/5");
     n0_fila(v, l, "Llamar al médico", "hoy 09:00", N0_MARCA_HECHO);
     n0_fila(v, l, "Sacar la basura", "hoy 21:30", N0_MARCA_NINGUNA);
@@ -128,7 +128,7 @@ static void pantalla_vacia(n0_vista_t *v) {
 static void pantalla_error(n0_vista_t *v) {
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Sincronizar");
-    n0_error(v, p, "NET-01", "El servidor no acepta este aparato.",
+    n0_error(v, p, "NET-01", "El servidor no acepta este dispositivo.",
              "Vuelve a aprovisionarlo con provision.json en la tarjeta.");
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, "Reintentar");
@@ -159,7 +159,7 @@ static void pantalla_estado(n0_vista_t *v) {
     n0_fila(v, l, "Batería", "100% (0 mV)", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Sincronización", "nunca", N0_MARCA_NINGUNA);
     n0_fila(v, l, "Reloj", "dudoso desde el último apagón", N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Último fallo", "ninguno (0 reinicios)", N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Último error", "ninguno (0 reinicios)", N0_MARCA_NINGUNA);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, "Sinc. ya");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -190,7 +190,7 @@ static void barra_inicio(n0_vista_t *v, int16_t t) {
     n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
     n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
-    n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
+    n0_accion(v, b, N0_ACT_ATRAS, "Suspender");
 }
 
 static void pantalla_inicio(n0_vista_t *v) {
@@ -230,14 +230,14 @@ static void pantalla_inicio_lleno(n0_vista_t *v) {
 // la cara larga que cada tecla lleva en la esquina.
 static void pantalla_teclado(n0_vista_t *v) {
     n0_vista_init(v);
-    int16_t p = n0_pantalla(v, "Artículo nuevo");
+    int16_t p = n0_pantalla(v, "Nuevo artículo");
     int16_t l = n0_lista(v, p, 0, 0, 2, N0_LISTA_MARCA);
     n0_lista_rotulo(v, l, "Artículos");
     n0_fila(v, l, "Leche entera", NULL, N0_MARCA_HECHO);
     n0_fila(v, l, "Pan de centeno", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Pilas AAA", NULL, N0_MARCA_HECHO);
     n0_fila(v, l, "Bolsas de basura", NULL, N0_MARCA_NINGUNA);
-    n0_entrada_nodo(v, p, "Artículo nuevo", "Café molido", 4, 11, 24);
+    n0_entrada_nodo(v, p, "Nuevo artículo", "Café molido", 4, 11, 24);
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
     n0_accion(v, b, N0_ACT_DERECHA, "Der.");

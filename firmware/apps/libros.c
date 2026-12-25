@@ -449,15 +449,15 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         // El servicio no existe: esto no es un aparato con tarjeta. Decirlo es
         // distinto de decir «no tienes libros», y la diferencia importa:
         // copiar libros a una tarjeta que no se va a leer es perder la tarde.
-        n0_vacio(v, p, "Sin tarjeta",
-                 "Los libros se leen en el aparato.");
+        n0_vacio(v, p, "Sin tarjeta SD",
+                 "Los libros se leen en el dispositivo.");
         int16_t b0 = n0_barra(v, p);
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
     if (e->n == 0) {
         n0_vacio(v, p, "Sin libros",
-                 "Súbelos en el panel web y sincroniza.");
+                 "Súbelos en el panel web y sincroniza el dispositivo.");
         int16_t b0 = n0_barra(v, p);
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -541,10 +541,9 @@ static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_LECTURA,
-    .subtitulo = "Los libros de tu tarjeta",
-    .texto = "Lee los EPUB y TXT que subas al panel web o que tengas en la tarjeta SD, con sus portadas "
-             "y cuatro tamaños de letra. Se abre por donde lo dejaste, y los empezados salen los primeros.",
-    .novedades = "Caben cientos de libros en la tarjeta SD, ordenados por título.",
+    .subtitulo = "Libros de tu tarjeta SD",
+    .texto = "Lee tus libros allá donde estés, en formato .epub o .txt.",
+    .novedades = "Hasta 400 libros en la tarjeta SD, ordenados por título.",
     .version = "0.9.25",
     .datos = "Tarjeta SD",
 };

@@ -181,9 +181,9 @@ static void releer_wifi(n0_ctx_t *c, estado_t *e);
 static const char *sync_txt(n0_sync_estado_t s) {
     switch (s) {
         case N0_SYNC_NUNCA: return "Nunca";
-        case N0_SYNC_AL_DIA: return "Al día";
+        case N0_SYNC_AL_DIA: return "Sincronizado";
         case N0_SYNC_PENDIENTE: return "Pendiente";
-        case N0_SYNC_FALLANDO: return "Con errores";
+        case N0_SYNC_FALLANDO: return "Error";
     }
     return "?";
 }
@@ -204,7 +204,7 @@ static void releer(n0_ctx_t *c, estado_t *e) {
         snprintf(e->bateria, sizeof(e->bateria), "%d %%%s%s", pct, cargando || h >= 0 ? " · " : "",
                  cargando ? "Cargando" : h >= 0 ? q : "");
     } else {
-        snprintf(e->bateria, sizeof(e->bateria), "Sin lectura");
+        snprintf(e->bateria, sizeof(e->bateria), "No disponible");
     }
 
     n0_sync_estado_t s = N0_SYNC_NUNCA;
@@ -305,7 +305,7 @@ static uint8_t larga_de(uint8_t corta) {
 static const char *larga_nota(uint8_t corta) {
     uint8_t l = larga_de(corta);
     if (corta >= N0_ACT__MAX) return "";
-    if (l == corta) return " (repite)";
+    if (l == corta) return " (repetición)";
     // Que «elegir» y «volver» tengan además una acción larga propia es cosa
     // del núcleo, no se elige aquí y no cambia nada de lo que se ve. Decirlo
     // sería una palabra más por fila para no decidir nada.
@@ -354,9 +354,9 @@ static int primera_mascara(uint32_t m, int desde) {
 }
 
 static void armar_filas(estado_t *e) {
-    snprintf(e->izq[EDIT_IDENT], sizeof(e->izq[0]), "Identificar tecla");
+    snprintf(e->izq[EDIT_IDENT], sizeof(e->izq[0]), "Identificar botón");
     if (e->escuchando == ESCUCHA_IDENT)
-        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa una");
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa un botón");
     else if (e->der[EDIT_IDENT][0] == 0)
         snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa OK");
 
@@ -402,12 +402,12 @@ static void llego_tecla(estado_t *e, uint32_t m) {
     if (modo == ESCUCHA_IDENT) {
         int t = primera_mascara(m, 0);
         if (cuantas_mascara(m) != 1 || t < 0) {
-            snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa solo una");
+            snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa solo uno");
             return;
         }
         // Y además de decirlo, LLEVA hasta su fila: lo que se quiere después
         // de saber cuál es, es cambiarla.
-        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Es «%s»",
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "%s",
                  n0_tecla_str((n0_tecla_t)t));
         e->sel_edit = (int16_t)(EDIT_TECLA0 + t);
         return;
@@ -417,7 +417,7 @@ static void llego_tecla(estado_t *e, uint32_t m) {
         if (i < 0 || i >= N0_COMBOS_MAX) return;
         if (cuantas_mascara(m) != 2) {
             snprintf(e->aviso, sizeof(e->aviso),
-                     "Pulsa dos teclas a la vez. Han llegado %d.",
+                     "Pulsa dos botones a la vez. Han llegado %d.",
                      cuantas_mascara(m));
             return;
         }
@@ -439,7 +439,7 @@ static bool guardar(n0_ctx_t *c, estado_t *e) {
     n0_accion_t falta = N0_ACT__MAX;
     if (!n0_teclas_utilizable(&e->borrador, &falta)) {
         snprintf(e->aviso, sizeof(e->aviso),
-                 "Falta una tecla para «%s».",
+                 "Falta un botón para «%s».",
                  n0_accion_str(falta));
         return false;
     }
@@ -468,7 +468,7 @@ static void armar_redes(estado_t *e) {
     for (int16_t i = 0; i < e->wn && i < WIFI_MAX; i++) {
         const n0_wifi_red_t *r = &e->redes[i];
         if (i == e->wolvidar)
-            snprintf(e->wder[i], sizeof(e->wder[0]), "Mantén para olvidar");
+            snprintf(e->wder[i], sizeof(e->wder[0]), "Mantén para borrar");
         else if (r->lejos)
             snprintf(e->wder[i], sizeof(e->wder[0]), "Guardada");
         else if (r->guardada)
@@ -538,7 +538,7 @@ static void volvio_la_espera(n0_ctx_t *c, estado_t *e) {
         if (e->wn == 0)
             snprintf(e->wnota, sizeof(e->wnota), "Ninguna");
         else
-            snprintf(e->wnota, sizeof(e->wnota), "%d encontradas", (int)e->wn);
+            snprintf(e->wnota, sizeof(e->wnota), e->wn == 1 ? "%d encontrada" : "%d encontradas", (int)e->wn);
         // Dejar el cursor encima de la primera red: es lo que se va a elegir.
         if (e->wn > 0 && e->wsel < WIFI_RED0) e->wsel = WIFI_RED0;
         return;
@@ -555,7 +555,7 @@ static void volvio_la_espera(n0_ctx_t *c, estado_t *e) {
             // fila al texto de la izquierda.
             snprintf(e->wnota, sizeof(e->wnota), "Conectado");
         else
-            snprintf(e->wnota, sizeof(e->wnota), "Clave incorrecta");
+            snprintf(e->wnota, sizeof(e->wnota), "Contraseña incorrecta");
     }
 }
 
@@ -593,7 +593,7 @@ static n0_err_t wifi_elegir(n0_ctx_t *c, estado_t *e) {
         return c->sv->wifi_conectar(c, e->redes[i].ssid, "");
     }
     e->escribiendo = true;
-    snprintf(e->wtitulo, sizeof(e->wtitulo), "Clave de %s", e->redes[i].ssid);
+    snprintf(e->wtitulo, sizeof(e->wtitulo), "Contraseña de %s", e->redes[i].ssid);
     // SIN MAYÚSCULA INICIAL. En una lista de la compra la primera en mayúscula
     // acierta casi siempre; en una contraseña, una mayúscula que no toca es
     // una contraseña mala y encima no se ve por qué. El teclado ya lo tenía
@@ -637,7 +637,7 @@ static n0_err_t olvidar_red(n0_ctx_t *c, estado_t *e) {
     }
     e->wolvidar = -1;
     const bool ok = c->sv->wifi_olvidar(c, e->redes[i].ssid) == N0_OK;
-    snprintf(e->wnota, sizeof(e->wnota), ok ? "Red olvidada" : "Error al olvidar");
+    snprintf(e->wnota, sizeof(e->wnota), ok ? "Red borrada" : "Error al borrar");
     releer_wifi(c, e);
     if (e->wsel >= wifi_filas(e)) e->wsel = (int16_t)(wifi_filas(e) - 1);
     return N0_OK;
@@ -719,8 +719,8 @@ static void pintar_notas(n0_vista_t *v, estado_t *e) {
     } else snprintf(e->ntitulo, sizeof(e->ntitulo), "%s · %s", n0_cambios[k].version, n0_cambios[k].fecha);
     n0_texto_titulo(v, n0_texto(v, p, k < 0 ? g_notas_nueva : n0_cambios[k].cambios, e->nsel, (int16_t)(n0_cambios_n + e->notas_nueva)), e->ntitulo);
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Más nueva");
-    n0_accion(v, b, N0_ACT_DERECHA, "Más vieja");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Más reciente");
+    n0_accion(v, b, N0_ACT_DERECHA, "Más antigua");
     n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
     n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -808,31 +808,30 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     int16_t l = n0_lista(v, p, e->fwsel, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "nitr0S");
     n0_fila(v, l, "Versión actual", f->esta, N0_MARCA_NINGUNA);
-    const char *pregunta = f->corriente ? "OK para confirmar" : "Batería baja";
-    const char *der = "Al día";
+    const char *pregunta = f->corriente ? "OK, confirmar" : "Batería baja";
+    const char *der = "Sincronizado";
     if (f->estado == N0_FW_LISTA) der = f->nueva;
     else if (f->estado == N0_FW_BAJANDO) {
         // Al encender no se baja nada, solo al sincronizar: a cero hay que decir qué hacer.
         snprintf(e->fwder, sizeof(e->fwder), "Descargando %d %%", f->bajado);
-        der = f->bajado ? e->fwder : "Sincroniza antes";
-    } else if (f->estado == N0_FW_NO_FUE) der = "No arrancaba";
+        der = f->bajado ? e->fwder : "Sincroniza para descargar";
+    } else if (f->estado == N0_FW_NO_FUE) der = "Error al iniciar";
     if (e->fwnota[0]) der = e->fwnota;
     n0_fila(v, l, "Actualización",
             e->fwseguro == FW_NUEVA ? pregunta : der, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Notas del parche", NULL, N0_MARCA_NINGUNA);
     if (f->anterior[0])
         n0_fila(v, l, "Versión anterior",
-                // Con ese rótulo la pregunta entera no cabe.
                 e->fwseguro != FW_ANTERIOR ? f->anterior : f->corriente ? "OK, confirmar" : "Batería baja",
                 N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Último fallo", e->fallo, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Último error", e->fallo, N0_MARCA_NINGUNA);
     uint8_t fs[FW__N];
     const int16_t cual = e->fwsel < fw_filas(e, fs) ? fs[e->fwsel] : FW_ESTA;
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
     if (cual == FW_NOTAS) n0_accion(v, b, N0_ACT_ELEGIR, "Leer");
-    else if (fw_se_puede(e, cual)) n0_accion(v, b, N0_ACT_ELEGIR, cual == FW_ANTERIOR ? "Volver" : "Instalar");
+    else if (fw_se_puede(e, cual)) n0_accion(v, b, N0_ACT_ELEGIR, cual == FW_ANTERIOR ? "Restaurar" : "Instalar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
@@ -957,7 +956,7 @@ static n0_err_t ver_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
     return N0_OK;
 }
 
-static const char *ninguno(n0_gusto_t g) { return g == N0_GUSTO_INICIO ? "Nada" : "Logotipo"; }
+static const char *ninguno(n0_gusto_t g) { return g == N0_GUSTO_INICIO ? "Ninguno" : "Logotipo"; }
 
 static const char *cuales(char *out, size_t cap, n0_gusto_t g, uint32_t v) {
     uint8_t q[N0_TROZOS_APAGADO];
@@ -974,9 +973,9 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
         return N0_OK;
     }
     static const char *const SITIO[4][N0_TROZOS_APAGADO] = {
-        {NULL}, {"En uso"}, {"Arriba", "Abajo"}, {"Arriba", "En medio", "Abajo"}};
-    static const char *const TITULO[] = {"", "Pantalla", "Temas", "Widgets", "Al apagar"};
-    static const char *const ROTULO[] = {"", "Aspecto", "Aspecto", "Hasta dos", "Hasta tres"};
+        {NULL}, {"En uso"}, {"Arriba", "Abajo"}, {"Arriba", "Centro", "Abajo"}};
+    static const char *const TITULO[] = {"", "Pantalla", "Temas", "Widgets", "Pantalla de apagado"};
+    static const char *const ROTULO[] = {"", "Aspecto", "Aspecto", "Escoge hasta dos", "Escoge hasta tres"};
     int16_t p = n0_pantalla(v, TITULO[e->ver]);
     // Los temas ya no caben en una página.
     const int16_t n = ver_filas(c, e), fpp = e->fpp > 0 ? e->fpp : n, sel = e->ver == VER_MENU ? e->vsel : e->tsel;
@@ -989,10 +988,10 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
         n0_fila(v, l, "Temas", n0_tema(c->sv->gusto(c, N0_GUSTO_TEMA, -1))->nombre, N0_MARCA_NINGUNA);
         for (int i = 0; i < 2; i++) {
             const n0_gusto_t g = i ? N0_GUSTO_APAGADO : N0_GUSTO_INICIO;
-            n0_fila(v, l, i ? "Pantalla de apagado" : "Widgets del inicio",
+            n0_fila(v, l, i ? "Pantalla de apagado" : "Widgets de inicio",
                     cuales(e->vder[i], sizeof(e->vder[i]), g, (uint32_t)c->sv->gusto(c, g, -1)), N0_MARCA_NINGUNA);
             if (!i)
-                n0_fila(v, l, "Aplicaciones del inicio",
+                n0_fila(v, l, "Aplicaciones de inicio",
                         e->vder[2], N0_MARCA_NINGUNA);
         }
         if (c->sv->pantalla_calibrar) n0_fila(v, l, "Calibrar pantalla", NULL, N0_MARCA_NINGUNA);
@@ -1011,7 +1010,7 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
             for (int k = 0; k < hay; k++)
                 if (q[k] == i) donde = SITIO[hay][k];
             if (donde && i == e->tsel) ok = "Quitar";
-            else if (i == e->tsel) ok = "Poner";
+            else if (i == e->tsel) ok = "Añadir";
             n0_fila(v, l, n0_trozo_nombre((n0_trozo_que_t)i), donde, N0_MARCA_NINGUNA);
         }
     }
@@ -1062,16 +1061,16 @@ static n0_err_t pintar_teclados(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     const bool vale = n0_teclado_rapido_vale(c);
     const int puesto = vale ? c->sv->gusto(c, N0_GUSTO_TECLADO, -1) : T_LETRAS;
     const int16_t p = n0_pantalla(v, "Teclados"), l = n0_lista(v, p, e->tecsel, 0, 1, N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, "Para escribir");
+    n0_lista_rotulo(v, l, "Método de escritura");
     n0_fila(v, l, "Letra a letra", puesto == T_LETRAS ? "En uso" : NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Rápido", !vale ? "Faltan teclas" : puesto == T_RAPIDO ? "En uso" : NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Rápido", !vale ? "Faltan botones" : puesto == T_RAPIDO ? "En uso" : NULL, N0_MARCA_NINGUNA);
     snprintf(e->tecder, sizeof(e->tecder), "%d", n0_pal_propias_n());
-    n0_fila(v, l, "Palabras aprendidas", e->tecolvidar ? "OK, olvidar" : e->tecder, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Palabras aprendidas", e->tecolvidar ? "OK, borrar" : e->tecder, N0_MARCA_NINGUNA);
     const int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
     if (e->tecsel != T_PROPIAS) n0_accion(v, b, N0_ACT_ELEGIR, "Usar");
-    else if (n0_pal_propias_n() > 0) n0_accion(v, b, N0_ACT_ELEGIR, "Olvidar");
+    else if (n0_pal_propias_n() > 0) n0_accion(v, b, N0_ACT_ELEGIR, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
@@ -1118,7 +1117,7 @@ static n0_err_t sinc_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
             const uint32_t plan = (uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1);
             if (cual == N0_SINC_HORA) {
                 const int min = n0_sinc_minuto(plan);
-                n0_elige_hora(&e->eli, "Sincronizar", "Todos los días, también apagado", "Quitar", min < 0 ? 7 * 60 : min);
+                n0_elige_hora(&e->eli, "Sincronizar", "Cada día, incluso apagado", "Quitar", min < 0 ? 7 * 60 : min);
                 break;
             }
             n0_sinc_fijar(c, cual, n0_sinc_otro(cual, n0_sinc_valor(plan, cual)));
@@ -1137,7 +1136,7 @@ static n0_err_t pintar_sinc(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     static const char *const NOMBRE[N0_SINC_FILAS] = {"Automática", "En casa", "Fuera de casa", "Todos los días"};
     const uint32_t plan = (uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1);
     const int16_t p = n0_pantalla(v, "Sincronizar"), l = n0_lista(v, p, e->sincsel, 0, 1, N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, "Con la Pi");
+    n0_lista_rotulo(v, l, "Servidor");
     n0_fila(v, l, "Sincronizar ahora", e->sync, N0_MARCA_NINGUNA);
     for (int k = 0; k + 1 < sinc_filas(c); k++) {
         n0_sinc_dice(e->sincder[k], sizeof(e->sincder[k]), plan, (n0_sinc_campo_t)k);
@@ -1320,8 +1319,8 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     (void)c;
     armar_filas(e);
-    int16_t p = n0_pantalla(v, "Teclas");
-    if (e->aviso[0]) n0_error(v, p, "TEC-01", e->aviso, "Asígnala a otra tecla.");
+    int16_t p = n0_pantalla(v, "Botones");
+    if (e->aviso[0]) n0_error(v, p, "TEC-01", e->aviso, "Asígnala a otro botón.");
     // Las doce filas caben en una página, pero la paginación se queda: el
     // número de filas depende de N0_TECLA__MAX y de N0_COMBOS_MAX, y el día
     // que el aparato tenga una tecla más esto no puede empezar a comerse la
@@ -1346,8 +1345,8 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     // normal es al revés, porque allí no hay eje horizontal que respetar.
     n0_accion(v, b, N0_ACT_ANTERIOR, "Arriba");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Abajo");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "Antes");
-    n0_accion(v, b, N0_ACT_DERECHA, "Después");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Anterior");
+    n0_accion(v, b, N0_ACT_DERECHA, "Siguiente");
     n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
     n0_accion(v, b, N0_ACT_ATRAS, "Guardar");
     return N0_OK;
@@ -1408,7 +1407,7 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
     n0_accion(v, b, N0_ACT_ELEGIR, e->wsel == WIFI_INTERRUPTOR ? "Cambiar" : "Elegir");
-    if (red_olvidable(c, e) >= 0) n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Olvidar");
+    if (red_olvidable(c, e) >= 0) n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
 }
@@ -1420,14 +1419,14 @@ static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     static n0_bateria_historia_t h;
     if (!c->sv->bateria || c->sv->bateria(c, &pct, &mv, &cargando) != N0_OK ||
         c->sv->bateria_historia(c, &h) != N0_OK) {
-        n0_vacio(v, p, "Batería sin lectura", "Reinicia el aparato.");
+        n0_vacio(v, p, "Batería no disponible", "Reinicia el dispositivo.");
     } else {
         const int horas = cargando || !c->sv->bateria_horas ? -1 : c->sv->bateria_horas(c);
         snprintf(e->bnivel, sizeof(e->bnivel), "%d", pct);
         if (horas >= 0) {
             char q[16];
             queda(q, sizeof(q), horas);
-            snprintf(e->bdice, sizeof(e->bdice), "Quedan %s", q);
+            snprintf(e->bdice, sizeof(e->bdice), "%s %s", horas == 1 ? "Queda" : "Quedan", q);
         }
         else snprintf(e->bdice, sizeof(e->bdice), "%s", cargando ? "Cargando" : "");
         // Desde el primer día que se sabe, y nunca menos de uno entero: con una tarde
@@ -1458,7 +1457,7 @@ static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
         }
         snprintf(e->btension, sizeof(e->btension), "%d mV", mv);
         n0_bateria_dato(v, b, "Consumo diario", e->bgasto);
-        n0_bateria_dato(v, b, "Duración", e->bdura);
+        n0_bateria_dato(v, b, "Autonomía", e->bdura);
         n0_bateria_dato(v, b, "Tensión", e->btension);
     }
     int16_t b = n0_barra(v, p);
@@ -1478,7 +1477,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
     int16_t p = n0_pantalla(v, "Ajustes");
     int16_t l = n0_lista(v, p, e->sel, 0, 1, N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, "Aparato");
+    n0_lista_rotulo(v, l, "Dispositivo");
     uint8_t fs[F__N];
     const int16_t n = filas(c, fs);
     for (int16_t i = 0; i < n; i++) {
@@ -1495,7 +1494,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             case F_TIENDA: n0_fila_icono(v, l, "tienda", "App Store", NULL); break;
             case F_ESTADISTICAS: n0_fila_icono(v, l, "estadisticas", "Estadísticas", NULL); break;
             case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
-            case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Teclas", NULL); break;
+            case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Botones", NULL); break;
             case F_TECLADOS:
                 n0_fila_icono(v, l, "aj-teclado", "Teclados",
                               c->sv->gusto(c, N0_GUSTO_TECLADO, -1) == T_RAPIDO && n0_teclado_rapido_vale(c) ? "Rápido" : "Letra a letra");
@@ -1504,7 +1503,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                 n0_fila_icono(v, l, "aj-version", "Versión",
                               e->fws.estado == N0_FW_LISTA ? "Actualización" : e->fws.esta);
                 break;
-            case F_FALLO: n0_fila_icono(v, l, "aj-fallo", "Último fallo", e->fallo); break;
+            case F_FALLO: n0_fila_icono(v, l, "aj-fallo", "Último error", e->fallo); break;
             default: break;
         }
     }

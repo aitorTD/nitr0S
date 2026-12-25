@@ -157,7 +157,7 @@ static void vestida(n0_lienzo_t *l, const char *version, const char *estado, con
             tinta = N0_PAPEL;
             if (apagado) {  // la frase con la que se despedía, dicha de este
                 logo_en(l, cx, (int16_t)(h / 2 - 84), 3, N0_LOGO_CUADRO, N0_PAPEL);
-                en_medio(l, t->f_titulo, (int16_t)(h / 2 - 12), "El aparato", N0_PAPEL);
+                en_medio(l, t->f_titulo, (int16_t)(h / 2 - 12), "El dispositivo", N0_PAPEL);
                 en_medio(l, t->f_titulo, (int16_t)(h / 2 + 28), "está apagado.", N0_PAPEL);
             } else {
                 logo_en(l, cx, (int16_t)(h / 2), 4, N0_LOGO_CUADRO, N0_PAPEL);

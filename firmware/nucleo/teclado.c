@@ -462,8 +462,8 @@ int16_t n0_entrada_vista(n0_vista_t *v, int16_t padre, const n0_entrada_t *e) {
     n0_entrada_rapida(v, n, e->nc && e->elegida < 0 ? e->texto + e->ini : NULL, e->elegida);
     for (int i = 0; e->nc && i < e->nop; i++) n0_fila(v, n, e->op[i], NULL, N0_MARCA_NINGUNA);
     if (e->nc && !e->nop) {
-        n0_fila(v, n, NULL, "No conozco esa palabra.", N0_MARCA_NINGUNA);
-        n0_fila(v, n, NULL, "Mantén la segunda tecla y", N0_MARCA_NINGUNA);
+        n0_fila(v, n, NULL, "Palabra desconocida.", N0_MARCA_NINGUNA);
+        n0_fila(v, n, NULL, "Mantén el segundo botón y", N0_MARCA_NINGUNA);
         n0_fila(v, n, NULL, "elige Letras para escribirla.", N0_MARCA_NINGUNA);
     } else if (!e->nc) {
         n0_fila(v, n, NULL, "Una pulsación por letra.", N0_MARCA_NINGUNA);

@@ -2689,9 +2689,9 @@ static void test_test_entra_por_dos_puertas(void) {
     const n0_nodo_t *psi = fila_con_texto(v, "Test Psicología");
     COMPRUEBA(tai != NULL, "falta la puerta de Test TAI");
     COMPRUEBA(psi != NULL, "falta la puerta de Test Psicología");
-    COMPRUEBA(tai && tai->b && strcmp(tai->b, "2 bancos") == 0,
-              "TAI tenia que decir «2 bancos», dice «%s»", tai && tai->b ? tai->b : "(nada)");
-    COMPRUEBA(psi && psi->b && strcmp(psi->b, "1 banco") == 0,
+    COMPRUEBA(tai && tai->b && strcmp(tai->b, "2 bancos de preguntas") == 0,
+              "TAI tenia que decir «2 bancos de preguntas», dice «%s»", tai && tai->b ? tai->b : "(nada)");
+    COMPRUEBA(psi && psi->b && strcmp(psi->b, "1 banco de preguntas") == 0,
               "Psicología tenia que decir «1 banco», dice «%s»",
               psi && psi->b ? psi->b : "(nada)");
     // Ningún banco se enseña todavía: esta pantalla es de materias.
@@ -4849,7 +4849,7 @@ static void test_el_tablero_dice_la_hora_y_la_sincronizacion(void) {
               "el reloj del tablero pone \"%s\"", reloj->a ? reloj->a : "(nada)");
     COMPRUEBA(reloj->c && strstr(reloj->c, "dic") != NULL,
               "la fecha del tablero pone \"%s\"", reloj->c ? reloj->c : "(nada)");
-    COMPRUEBA(t->d && strstr(t->d, "AL DÍA") && strstr(t->d, "3 MIN"),
+    COMPRUEBA(t->d && strstr(t->d, "SINCRONIZADO") && strstr(t->d, "3 MIN"),
               "el pie pone \"%s\" y tenía que decir al día y hace 3 min",
               t->d ? t->d : "(nada)");
 
@@ -5375,7 +5375,7 @@ static void test_los_temas(void) {
     // Los widgets: OK pone y quita, dos como mucho, y el tercero se queda el sitio del segundo.
     g_ver_p[N0_GUSTO_INICIO] = N0_TROZO_RECORDATORIOS;
     accion_de_prueba(&l, N0_ACT_DERECHA);
-    COMPRUEBA(!strcmp(en_fila(&l, "Widgets del inicio"), "Recordatorios"), "no dice qué widget hay");
+    COMPRUEBA(!strcmp(en_fila(&l, "Widgets de inicio"), "Recordatorios"), "no dice qué widget hay");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     for (int i = 0; i < 2; i++) accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
@@ -5451,7 +5451,7 @@ static void test_el_orden_de_las_apps(void) {
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     ir_a(&l, "Pantalla");
     accion_de_prueba(&l, N0_ACT_ELEGIR);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "10"), "no dice cuántas hay");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones de inicio"), "10"), "no dice cuántas hay");
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_DERECHA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
@@ -5483,7 +5483,7 @@ static void test_el_orden_de_las_apps(void) {
     for (int i = 0; i < 5; i++) accion_de_prueba(&l, N0_ACT_IZQUIERDA);
     accion_de_prueba(&l, N0_ACT_ELEGIR);
     accion_de_prueba(&l, N0_ACT_ATRAS);
-    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones del inicio"), "9"), "no dice cuántas quedan");
+    COMPRUEBA(!strcmp(en_fila(&l, "Aplicaciones de inicio"), "9"), "no dice cuántas quedan");
     accion_de_prueba(&l, N0_ACT_ATRAS);
     accion_de_prueba(&l, N0_ACT_ATRAS);
     // En el inicio: el cursor va con Ajustes a su sitio nuevo, y lo que se abre es lo que se ve.
@@ -5937,7 +5937,7 @@ static void test_pantalla_de_version(void) {
         wf_accion(&l, N0_ACT_ELEGIR, 1);
         pintar_la_de_arriba(&l);
         const n0_nodo_t *t = hay_nodo(N0_NODO_TEXTO);
-        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.29 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
+        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.30 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
         COMPRUEBA(t && !strcmp(t->a, sabe ? "· Un cambio.\n· Y otro." : n0_cambios[0].cambios), "las notas son «%s»", t ? t->a : "");
         wf_accion(&l, N0_ACT_IZQUIERDA, 1);
         pintar_la_de_arriba(&l);
@@ -5950,7 +5950,7 @@ static void test_pantalla_de_version(void) {
     for (int k = 0; k < n0_cambios_n; k++)
         for (int t = 0; t < N0_TEMAS; t++)
             COMPRUEBA(strlen(n0_cambios[k].cambios) < N0_FIRMWARE_NOTAS &&
-                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.29 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
+                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.30 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
                       "las notas de la %s no caben con el tema %d", n0_cambios[k].version, t);
     // Sin nada nuevo no hay nada que elegir.
     g_fw = (n0_fw_t){.estado = N0_FW_AL_DIA, .corriente = true, .esta = "1.0"};
@@ -6107,7 +6107,7 @@ static void test_lo_marcado_se_va_a_completados_tras_su_margen(void) {
               "y lo pendiente no puede estar en las dos listas a la vez");
 
     // 5. Desde allí se devuelve a la lista.
-    COMPRUEBA(accion_con_etiqueta(n0_ultima_vista(), "Devolver") != NULL,
+    COMPRUEBA(accion_con_etiqueta(n0_ultima_vista(), "Restaurar") != NULL,
               "en Completados elegir tiene que devolver a la lista");
     mg_accion(&l, N0_ACT_ELEGIR);
     mg_accion(&l, N0_ACT_ATRAS_LARGO);
@@ -6795,7 +6795,7 @@ static void test_recordatorios_con_fecha(void) {
     pintar_la_de_arriba(&l);
     v = n0_ultima_vista();
     COMPRUEBA(!strcmp(fila_con_texto(v, "Día")->b, "Viernes 3 abr") && !strcmp(fila_con_texto(v, "Hora")->b, "10:30") &&
-                  !strcmp(fila_con_texto(v, "Se repite")->b, "Cada mes"), "la ficha dice «%s» a las «%s»", fila_con_texto(v, "Día")->b, fila_con_texto(v, "Hora")->b);
+                  !strcmp(fila_con_texto(v, "Repetición")->b, "Cada mes"), "la ficha dice «%s» a las «%s»", fila_con_texto(v, "Día")->b, fila_con_texto(v, "Hora")->b);
     COMPRUEBA(al.n == antes, "se guarda antes de salir");
     wf_accion(&l, N0_ACT_ATRAS, 1);
     // Las 10:30 del 3 de abril, que ya es horario de verano.
@@ -6989,7 +6989,7 @@ static void test_ajustes_teclados(void) {
     // Sin las laterales no se puede, y se dice.
     tr_sin_lateral = true;
     pintar_la_de_arriba(&l);
-    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Rápido")->b, "Faltan teclas"), "no dice que faltan teclas");
+    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Rápido")->b, "Faltan botones"), "no dice que faltan botones");
     n0_entrada_t e;
     tr_abrir(&e, NULL, 20);
     COMPRUEBA(!e.rapido, "sin teclas sale el rápido");

@@ -84,7 +84,7 @@ static uint32_t suma(n0_diario_que_t que, int32_t desde, int n) {
 static void hacer_lista(estado_t *e) {
     for (int i = 0; i < N_COSAS && e->hoy; i++) {
         if (i == COSA_LIBROS)
-            snprintf(e->semana[i], sizeof(e->semana[i]), "%u en total", (unsigned)n0_diario_total(N0_DIARIO_LIBROS));
+            snprintf(e->semana[i], sizeof(e->semana[i]), "Total: %u", (unsigned)n0_diario_total(N0_DIARIO_LIBROS));
         else cifra(e->semana[i], sizeof(e->semana[i]), i, suma((n0_diario_que_t)COSAS[i].que, lunes(e->hoy), 7));
     }
 }
@@ -109,7 +109,7 @@ static void hacer_grafica(estado_t *e) {
         }
         v = n0_diario_total(que);
         if (con) segunda = n0_diario_total((n0_diario_que_t)COSAS[e->cosa].de);
-        snprintf(e->periodo, sizeof(e->periodo), "Desde siempre");
+        snprintf(e->periodo, sizeof(e->periodo), "Total");
     } else {
         // Hoy se enseña dentro de su semana.
         const bool mes = e->pestana == 2;
@@ -238,10 +238,10 @@ static void pintar_grafica(estado_t *e, n0_vista_t *v, int16_t p) {
     n0_pomo_grafica(v, d, GRAFICA[e->pestana], e->escala[0] ? e->escala : NULL);
     for (int i = 0; i < e->n; i++) n0_pomo_barra(v, d, e->barra[i], (int16_t)e->alto[i], i == e->ahora);
     const int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ATRAS, "Volver");
-    n0_accion(v, b, N0_ACT_ELEGIR, "Otra");
-    n0_accion(v, b, N0_ACT_IZQUIERDA, "La de antes");
-    n0_accion(v, b, N0_ACT_DERECHA, "Otra");
+    n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
+    n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
+    n0_accion(v, b, N0_ACT_IZQUIERDA, "Dato anterior");
+    n0_accion(v, b, N0_ACT_DERECHA, "Dato siguiente");
     n0_accion(v, b, N0_ACT_ANTERIOR, "Anterior");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Siguiente");
 }
@@ -250,7 +250,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
     const int16_t p = n0_pantalla(v, e->pantalla == P_LIBROS ? "Libros leídos" : "Estadísticas");
     if (!e->hoy) {
-        n0_vacio(v, p, "Sin hora", "Sincroniza para ponerlo en hora.");
+        n0_vacio(v, p, "Sin hora", "Sincroniza para ajustar la hora.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
@@ -260,7 +260,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     const bool libros = e->pantalla == P_LIBROS;
     if (libros && !e->n_libros) {
-        n0_vacio(v, p, "Ninguno todavía", "Al llegar a la última página se apunta aquí.");
+        n0_vacio(v, p, "Sin libros leídos", "Al llegar a la última página se añade aquí.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }

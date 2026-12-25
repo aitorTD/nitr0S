@@ -435,7 +435,7 @@ static void vista_error(n0_vista_t *v, const char *codigo, const char *app, cons
     int16_t p = n0_pantalla(v, "Error");
     n0_error(v, p, codigo, frase, "Vuelve a abrirla. Si se repite, se desactivará.");
     int16_t b = n0_barra(v, p);
-    n0_accion(v, b, N0_ACT_ATRAS, "Al menú");
+    n0_accion(v, b, N0_ACT_ATRAS, "Inicio");
 }
 
 // La pantalla de inicio. La construye el lanzador y cumple las mismas reglas
@@ -563,7 +563,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     if (l->sv && l->sv->sync_estado && l->sv->sync_estado(&l->propio, &se) == N0_OK) {
         const char *que = NULL;
         switch (se) {
-            case N0_SYNC_AL_DIA:     que = "AL DÍA"; break;
+            case N0_SYNC_AL_DIA:     que = "SINCRONIZADO"; break;
             case N0_SYNC_PENDIENTE:  que = "PENDIENTE"; break;
             case N0_SYNC_FALLANDO:   que = "ERROR AL SINCRONIZAR"; break;
             // NUNCA se queda en NULL: el hueco marcado del renderizador ya
@@ -657,7 +657,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     uint8_t cual[N0_MAX_APPS];
     const int n = inicio_apps(l, cual);
     if (n == 0) {
-        n0_vacio(v, t, "Sin apps",
+        n0_vacio(v, t, "Sin aplicaciones",
                  "Vuelve a instalar nitr0S.");
     } else {
         if (l->sel_inicio >= n) l->sel_inicio = (int16_t)(n - 1);
@@ -688,7 +688,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_ANTERIOR, "Fila -");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Fila +");
     n0_accion(v, b, N0_ACT_ELEGIR, "Abrir");
-    n0_accion(v, b, N0_ACT_ATRAS, "Dormir");
+    n0_accion(v, b, N0_ACT_ATRAS, "Suspender");
 }
 
 static n0_vista_t g_ultima;

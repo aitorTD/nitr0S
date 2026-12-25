@@ -205,9 +205,9 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    const int16_t p = n0_pantalla(v, e->escribiendo && e->nueva ? "Nota nueva" : e->vista == VISTA_LISTA ? "Notas" : "Nota");
+    const int16_t p = n0_pantalla(v, e->escribiendo && e->nueva ? "Nueva nota" : e->vista == VISTA_LISTA ? "Notas" : "Nota");
     if (e->vista == VISTA_BORRAR) {
-        n0_vacio(v, p, "¿Borrar esta nota?", "También se borra en el panel.");
+        n0_vacio(v, p, "¿Borrar esta nota?", "También se borrará en el panel web.");
         const int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_ELEGIR, "Borrar");
         n0_accion(v, b, N0_ACT_ATRAS, "No");
@@ -234,7 +234,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->n > 0) {
         const int16_t l = n0_lista(v, p, e->sel, (int16_t)(e->sel / e->fpp), (int16_t)((e->n + e->fpp - 1) / e->fpp), N0_LISTA_ABRE);
         snprintf(e->contador, sizeof(e->contador), "TOTAL: %d", e->n);
-        n0_lista_rotulo(v, l, "Tus notas");
+        n0_lista_rotulo(v, l, "Todas");
         n0_lista_contador(v, l, e->contador);
         for (int i = 0; i < e->n; i++)
             n0_fila(v, l, e->notas[i].titulo[0] ? e->notas[i].titulo : "Sin título", e->notas[i].cuando[0] ? e->notas[i].cuando : NULL,
@@ -263,12 +263,11 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .a_demanda = true,
-    .subtitulo = "Tus notas, a mano",
-    .texto = "Lee aquí las notas que escribes en el panel, apunta otras y añade renglones a las que ya "
-             "tienes. Las últimas que tocas salen las primeras.",
-    .novedades = "Renglones más largos y teclado rápido, que se elige en Ajustes.",
+    .subtitulo = "Notas personales",
+    .texto = "Consulta las notas del panel web, amplíalas o crea otras.",
+    .novedades = "Líneas más largas y teclado rápido.",
     .version = "0.9.17",
-    .datos = "Panel web y aparato",
+    .datos = "Panel y dispositivo",
 };
 
 const n0_app_t n0_app_notas = {

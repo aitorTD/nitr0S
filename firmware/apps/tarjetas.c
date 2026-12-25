@@ -160,7 +160,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 static void pintar_mazos(n0_vista_t *v, estado_t *e) {
     const int16_t p = n0_pantalla(v, "Tarjetas");
     if (e->n == 0) {
-        n0_vacio(v, p, "Sin tarjetas", "Crea un mazo en el panel y sincroniza.");
+        n0_vacio(v, p, "Sin tarjetas", "Crea un mazo en el panel y sincroniza el dispositivo.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return;
     }
@@ -194,14 +194,14 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     const n0_mazo_t *m = &e->mazos[e->sel];
     if (e->vista == VISTA_FIN) {
-        const int16_t pct = (int16_t)(100 * e->sabidas / e->total), p = n0_pantalla(v, "Repaso hecho");
+        const int16_t pct = (int16_t)(100 * e->sabidas / e->total), p = n0_pantalla(v, "Repaso completado");
         snprintf(e->sub[0], sizeof(e->sub[0]), "%d", pct);
         snprintf(e->sub[1], sizeof(e->sub[1]), "%d de %d", e->sabidas, e->total);
         const int16_t nota = n0_nota(v, p, e->sub[0], m->nombre, pct);
-        n0_kv(v, nota, "Las sabías", e->sub[1]);
+        n0_kv(v, nota, "Aciertos", e->sub[1]);
         if (nuevas(m) > 0) {
             snprintf(e->sub[2], sizeof(e->sub[2]), "%d", nuevas(m));
-            n0_kv(v, nota, "Sin estrenar", e->sub[2]);
+            n0_kv(v, nota, "Nuevas", e->sub[2]);
         }
         if (m->hay_plan && n0_estudio_hora(c)) {
             snprintf(e->sub[3], sizeof(e->sub[3]), "%d", m->manana);
@@ -221,7 +221,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     const int16_t p = n0_pantalla(v, e->titulo);
     if (!e->hay_p) {
         const char *por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : NULL;
-        n0_error(v, p, "TAR-01", "No se puede abrir", por_que && por_que[0] ? por_que : "Sincroniza para descargarlo otra vez.");
+        n0_error(v, p, "TAR-01", "No se puede abrir", por_que && por_que[0] ? por_que : "Sincroniza para volver a descargarlo.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
@@ -234,17 +234,16 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     } else {
         n0_accion(v, b, N0_ACT_ELEGIR, "Girar");
     }
-    n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
+    n0_accion(v, b, N0_ACT_ATRAS, "Salir");
     return N0_OK;
 }
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_ESTUDIO,
     .a_demanda = true,
-    .subtitulo = "Repaso a dos caras",
-    .texto = "Lee el anverso, piensa la respuesta y dale la vuelta. Las que no sabías vuelven hasta que "
-             "salen, y las demás te las trae el día que toca.",
-    .novedades = "Aplicación nueva.",
+    .subtitulo = "Tarjetas de estudio",
+    .texto = "Repasa con tarjetas de dos caras. Las falladas se repiten hasta acertarlas.",
+    .novedades = "Primera versión.",
     .version = "0.9.16",
     .datos = "Panel web",
 };

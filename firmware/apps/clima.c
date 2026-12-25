@@ -104,9 +104,9 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 static void vacia(n0_ctx_t *c, n0_vista_t *v, int16_t p) {
     estado_t *e = est(c);
     if (!e->hay)
-        n0_vacio(v, p, "Sin datos", "Sincroniza para descargar el tiempo.");
+        n0_vacio(v, p, "Sin datos", "Sincroniza para descargar la previsión.");
     else if (e->p.n_dias == 0)
-        n0_vacio(v, p, "Sin previsión", "Actualiza la Pi y sincroniza.");
+        n0_vacio(v, p, "Sin previsión", "Actualiza el servidor y sincroniza.");
     else
         n0_vacio(v, p, "Previsión caducada", "Sincroniza para actualizarla.");
     int16_t b = n0_barra(v, p);
@@ -214,9 +214,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
-    .subtitulo = "El tiempo de la semana",
-    .texto = "Temperatura, lluvia, viento y humedad de hoy y de los próximos siete días, hora a hora.",
-    .novedades = "Cambia de aspecto con el tema que elijas.",
+    .subtitulo = "Previsión semanal",
+    .texto = "Temperatura, lluvia, viento y humedad para los próximos siete días.",
+    .novedades = "Diseño adaptado a cada tema.",
     .version = "0.9.12",
     .datos = "Panel web",
 };

@@ -226,7 +226,7 @@ en vez de dónde estaba, nadie miró el orden. Lo que hace cada tecla se cambia
 desde Ajustes; dónde está en el plástico, no.
 
 Qué hace cada acción depende de la pantalla. En el inicio, `ATRAS` es
-«Dormir». En Ajustes, `ELEGIR_LARGO` sobre la fila de la pantalla es «Calibrar
+«Suspender». En Ajustes, `ELEGIR_LARGO` sobre la fila de la pantalla es «Calibrar
 pantalla».
 
 ## La barra de abajo son cuatro huecos, uno por tecla
@@ -275,7 +275,7 @@ se lee como dos cosas distintas.
 
 ## Cambiar el mapa
 
-**Ajustes › Teclas y combinaciones.** Doce filas, una página, el mapa entero a
+**Ajustes › Botones.** Doce filas, una página, el mapa entero a
 la vez: una fila por tecla, una por combinación, una para restaurar fábrica, y
 arriba del todo **«¿Cuál es cuál?»**.
 

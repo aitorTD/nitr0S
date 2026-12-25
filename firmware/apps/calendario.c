@@ -151,7 +151,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     mirar_hora(c);
     int16_t p = n0_pantalla(v, "Calendario");
     if (!e->hoy) {
-        n0_vacio(v, p, "Sin fecha", "Sincroniza para poner el reloj en hora.");
+        n0_vacio(v, p, "Sin fecha", "Sincroniza para ajustar la hora.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
@@ -186,8 +186,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "Eventos y recordatorios",
-    .texto = "Un mes entero con los días que tienen algo, y debajo lo del día que elijas.",
-    .novedades = "Los recordatorios salen en su día, con un aro y una campana. Los diarios no.",
+    .texto = "Echa un vistazo al mes y a tus eventos.",
+    .novedades = "Incluye los recordatorios, excepto los diarios.",
     .version = "0.9.28",
     .datos = "Panel web",
 };

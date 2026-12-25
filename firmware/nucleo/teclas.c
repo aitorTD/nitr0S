@@ -170,13 +170,13 @@ const char *n0_accion_str(n0_accion_t a) {
         case N0_ACT_2: return "Atajo 2";
         case N0_ACT_3: return "Atajo 3";
         case N0_ACT_4: return "Atajo 4";
-        case N0_ACT_ELEGIR_LARGO: return "Elegir (largo)";
-        case N0_ACT_ATRAS_LARGO: return "Atrás (largo)";
+        case N0_ACT_ELEGIR_LARGO: return "Elegir (mantener)";
+        case N0_ACT_ATRAS_LARGO: return "Atrás (mantener)";
         case N0_ACT_SINCRONIZAR: return "Sincronizar";
-        case N0_ACT_PONER_A_PUNTO: return "Poner a punto";
+        case N0_ACT_PONER_A_PUNTO: return "Calibrar pantalla";
         case N0_ACT_IZQUIERDA: return "Izquierda";
         case N0_ACT_DERECHA: return "Derecha";
         case N0_ACT_APAGAR: return "Apagar";
-        default: return "sin uso";
+        default: return "Sin asignar";
     }
 }

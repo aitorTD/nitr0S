@@ -541,7 +541,7 @@ static int16_t pregunta_corregida(n0_vista_t *v, int16_t p, const estado_t *e) {
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    static char sub[MAX_BANCOS][24];
+    static char sub[MAX_BANCOS][32];
     static char titulo[48];
 
     if (e->vista == VISTA_PUERTAS) {
@@ -554,8 +554,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             // adentro. Cero se dice con palabras: un «0» a la derecha se lee
             // como un contador roto.
             if (e->n_puerta[pu] == 0) snprintf(sub[pu], sizeof(sub[pu]), "Vacío");
-            else if (e->n_puerta[pu] == 1) snprintf(sub[pu], sizeof(sub[pu]), "1 banco");
-            else snprintf(sub[pu], sizeof(sub[pu]), "%d bancos", e->n_puerta[pu]);
+            else if (e->n_puerta[pu] == 1) snprintf(sub[pu], sizeof(sub[pu]), "1 banco de preguntas");
+            else snprintf(sub[pu], sizeof(sub[pu]), "%d bancos de preguntas", e->n_puerta[pu]);
             n0_fila(v, l, rotulo_puerta(pu), sub[pu],
                     e->n_puerta[pu] > 0 ? N0_MARCA_PENDIENTE : N0_MARCA_NINGUNA);
         }
@@ -573,8 +573,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             // HUECO MARCADO, y la causa de ESTE hueco y no una genérica.
             // «No hay bancos» y «hay bancos pero no se han bajado» se arreglan
             // en sitios distintos: uno en la consola, el otro sincronizando.
-            n0_vacio(v, p, "Sin bancos",
-                     "Añade preguntas en el panel y sincroniza.");
+            n0_vacio(v, p, "Sin bancos de preguntas",
+                     "Añade preguntas en el panel y sincroniza el dispositivo.");
             int16_t b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
             n0_accion(v, b0, N0_ACT_ATRAS_LARGO, "Materia");
@@ -584,7 +584,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t paginas = (int16_t)((e->n_bancos + fpp - 1) / fpp);
         int16_t pagina = (int16_t)(e->sel_banco / fpp);
         int16_t l = n0_lista(v, p, e->sel_banco, pagina, paginas, N0_LISTA_ABRE);
-        n0_lista_rotulo(v, l, "Bancos");
+        n0_lista_rotulo(v, l, "Bancos de preguntas");
         for (int16_t i = 0; i < e->n_bancos; i++) {
             const banco_t *b = &e->bancos[i];
             if (!b->bajado)
@@ -594,7 +594,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             else if (b->hoy > 0)
                 snprintf(sub[i], sizeof(sub[i]), "%d para hoy", b->hoy);
             else
-                snprintf(sub[i], sizeof(sub[i]), "%d preguntas", b->preguntas);
+                snprintf(sub[i], sizeof(sub[i]), b->preguntas == 1 ? "%d pregunta" : "%d preguntas", b->preguntas);
             // La marca dice de un vistazo si se puede abrir: pendiente es
             // «listo para repasar» y sin entregar es «aún no está aquí».
             n0_fila(v, l, b->nombre, sub[i],
@@ -641,7 +641,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             int16_t p = n0_pantalla(v, rotulo_puerta(e->puerta));
             const char *por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : NULL;
             n0_error(v, p, "TST-01", "No se puede abrir",
-                     por_que && por_que[0] ? por_que : "Sincroniza para descargarlo otra vez.");
+                     por_que && por_que[0] ? por_que : "Sincroniza para volver a descargarlo.");
             int16_t b = n0_barra(v, p);
             n0_accion(v, b, N0_ACT_ELEGIR, "Volver");
             n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -660,7 +660,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
                                   buena < 0 ? "Sin solución" : bien ? "Correcta" : "Incorrecta");
             int16_t b = n0_barra(v, p);
             n0_accion(v, b, N0_ACT_ELEGIR, e->i + 1 < e->n ? "Siguiente" : "Ver nota");
-            n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
+            n0_accion(v, b, N0_ACT_ATRAS, "Salir");
             n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Bancos");
             return N0_OK;
         }
@@ -672,7 +672,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
         n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
         n0_accion(v, b, N0_ACT_ELEGIR, "Responder");
-        n0_accion(v, b, N0_ACT_ATRAS, "Dejarlo");
+        n0_accion(v, b, N0_ACT_ATRAS, "Salir");
         n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Bancos");
         return N0_OK;
     }
@@ -683,7 +683,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t p = n0_pantalla(v, titulo);
         pregunta_corregida(v, p, e);
         int16_t b = n0_barra(v, p);
-        n0_accion(v, b, N0_ACT_ELEGIR, e->i_fallo < fallos ? "Otro" : "Acabar");
+        n0_accion(v, b, N0_ACT_ELEGIR, e->i_fallo < fallos ? "Siguiente" : "Finalizar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Nota");
         return N0_OK;
@@ -722,9 +722,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_ESTUDIO,
     .subtitulo = "Oposiciones y carrera",
-    .texto = "Haz tests de tus bancos de preguntas de TAI y de Psicología. Cada pregunta vuelve el día "
-             "que toca para que no se te olvide, y puedes repasar solo los fallos.",
-    .novedades = "Las preguntas vuelven con el tiempo, y las que fallas, antes.",
+    .texto = "Practica con tus bancos de preguntas de TAI y Psicología, y repasa los fallos.",
+    .novedades = "Repaso espaciado: las preguntas falladas se repiten antes.",
     .version = "0.9.2",
     .datos = "Panel web",
 };

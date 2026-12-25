@@ -166,7 +166,7 @@ static void releer(n0_ctx_t *c) {
     }
     int k = n0_edicion_leer(doc, n, e->ns, N0_NOTICIAS_MAX);
     if (k < 0) {
-        e->por_que = "Actualiza la Pi y sincroniza.";
+        e->por_que = "Actualiza el servidor y sincroniza.";
         return;
     }
     e->n = (int16_t)k;
@@ -343,7 +343,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (cabeza(e) > 0) n0_lectura_noticia(v, t, e->titular, e->detalle);
         b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_IZQUIERDA, "Anterior");
-        n0_accion(v, b, N0_ACT_DERECHA, ultima ? "Terminar" : "Siguiente");
+        n0_accion(v, b, N0_ACT_DERECHA, ultima ? "Finalizar" : "Siguiente");
         n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
         n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
         n0_accion(v, b, N0_ACT_ATRAS, "Cerrar");
@@ -354,7 +354,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->n == 0) {
         if (!c->sv->banco_bytes)
             n0_vacio(v, p, "No disponible",
-                     "Las noticias se leen en el aparato.");
+                     "Las noticias se leen en el dispositivo.");
         else if (e->por_que)
             n0_vacio(v, p, "Sin descargar", e->por_que);
         else
@@ -407,10 +407,9 @@ void n0_noticias_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, i
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_LECTURA,
-    .subtitulo = "El periódico de cada día",
-    .texto = "Los titulares de tus fuentes, con el texto entero para leerlo sin conexión. Lo que ya "
-             "has leído se queda al final.",
-    .novedades = "Los titulares, como en un periódico: con su entradilla.",
+    .subtitulo = "Titulares y artículos",
+    .texto = "Las noticias, listas para leer en cualquier lugar.",
+    .novedades = "Titulares con entradilla.",
     .version = "0.9.6",
     .datos = "Panel web",
 };

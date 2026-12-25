@@ -112,9 +112,9 @@ static void abrir_teclado(n0_ctx_t *c, bool corregir) {
         // Entero, que el de la fila va cortado.
         char todo[N0_ENTRADA_MAX];
         const bool leido = c->sv->texto_leer && c->sv->texto_leer(c, DS_ITEMS, e->editada, todo, sizeof(todo)) == N0_OK;
-        n0_entrada_abrir(c, &e->ed, "Corregir", leido ? todo : e->textos[e->sel], TOPE_ARTICULO);
+        n0_entrada_abrir(c, &e->ed, "Editar", leido ? todo : e->textos[e->sel], TOPE_ARTICULO);
     } else {
-        n0_entrada_abrir(c, &e->ed, "Artículo nuevo", NULL, TOPE_ARTICULO);
+        n0_entrada_abrir(c, &e->ed, "Nuevo artículo", NULL, TOPE_ARTICULO);
     }
 }
 
@@ -247,7 +247,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 // cinco segundos ya cuenta como hecho: el número dice lo que hay guardado.
 static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
     if (e->comp.mirando_hechos)
-        snprintf(e->contador, sizeof(e->contador), "HECHOS: %d/%d", e->total - e->quedan, e->total);
+        snprintf(e->contador, sizeof(e->contador), "COMPLETADOS: %d/%d", e->total - e->quedan, e->total);
     else
         snprintf(e->contador, sizeof(e->contador), "PENDIENTES: %d/%d", e->quedan, e->total);
     n0_lista_rotulo(v, l, "Artículos");
@@ -282,7 +282,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t b0;
         if (e->comp.mirando_hechos) {
             n0_vacio(v, p, "Sin completados",
-                     "Lo que marques aparecerá aquí.");
+                     "Aquí aparecerán los elementos completados.");
             b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
             return N0_OK;
@@ -343,11 +343,10 @@ static n0_err_t parar(n0_ctx_t *c) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "La lista de la compra",
-    .texto = "Apunta lo que falta desde aquí o desde el panel y márcalo en la tienda. Lo comprado se "
-             "guarda en Completados.",
-    .novedades = "Teclado rápido: se elige en Ajustes, en Teclados.",
+    .texto = "Añade elementos.",
+    .novedades = "Compatible con el teclado rápido.",
     .version = "0.9.17",
-    .datos = "Panel web y aparato",
+    .datos = "Panel y dispositivo",
 };
 
 const n0_app_t n0_app_listas = {

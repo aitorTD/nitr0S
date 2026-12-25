@@ -55,7 +55,7 @@ n0_err_t n0_completar_elegir(n0_ctx_t *c, n0_completar_t *k, uint32_t ds, n0_id_
 }
 
 const char *n0_completar_etiqueta(const n0_completar_t *k, n0_id_t id, uint8_t marca) {
-    if (k->mirando_hechos) return "Devolver";
+    if (k->mirando_hechos) return "Restaurar";
     if (en_margen(k, id)) return "Deshacer";
     return marca == N0_MARCA_HECHO ? "Desmarcar" : "Marcar";
 }

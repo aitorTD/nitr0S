@@ -161,7 +161,7 @@ static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
 static void abrir_teclado(n0_ctx_t *c, const char *texto) {
     estado_t *e = est(c);
     e->editando = true;
-    n0_entrada_abrir(c, &e->ed, texto ? "Corregir" : "Recordatorio nuevo", texto, TOPE_RECORDATORIO);
+    n0_entrada_abrir(c, &e->ed, texto ? "Editar" : "Nuevo recordatorio", texto, TOPE_RECORDATORIO);
 }
 
 static void leer_cuando(n0_ctx_t *c, n0_id_t id) {
@@ -425,9 +425,9 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 
 // «■ HOY                    [PENDIENTES: 6]»
 static void encabezar(n0_vista_t *v, int16_t l, estado_t *e) {
-    static const char *const ROTULO[] = {"Hoy", "Próximos días", "Hechos"};
-    snprintf(e->contador, sizeof(e->contador), "%s: %d", e->ver == V_HECHOS ? "HECHOS" : "PENDIENTES", e->cuantos[e->ver]);
-    n0_lista_rotulo(v, l, e->ver == V_HOY && e->sin_hora ? "Por hacer" : ROTULO[e->ver]);
+    static const char *const ROTULO[] = {"Hoy", "Próximos días", "Todos"};
+    snprintf(e->contador, sizeof(e->contador), "%s: %d", e->ver == V_HECHOS ? "TOTAL" : "PENDIENTES", e->cuantos[e->ver]);
+    n0_lista_rotulo(v, l, e->ver == V_HOY && e->sin_hora ? "Todos" : ROTULO[e->ver]);
     n0_lista_contador(v, l, e->contador);
 }
 
@@ -447,7 +447,7 @@ static n0_err_t pintar_ficha(n0_vista_t *v, estado_t *e) {
     }
     static const char *const REPITE[N0_REPITE__N] = {"No", "Cada día", "Cada semana", "Cada mes"};
     const int64_t t = e->q.toca_s;
-    snprintf(e->dia, sizeof(e->dia), "%s", e->q.ahora_s > 0 ? "Sin fecha" : "El reloj no está en hora");
+    snprintf(e->dia, sizeof(e->dia), "%s", e->q.ahora_s > 0 ? "Sin fecha" : "Hora sin ajustar");
     snprintf(e->hora, sizeof(e->hora), "%s", "");
     if (t > 0) {
         const int32_t dia = dia_de(t), hoy = dia_de(e->q.ahora_s);
@@ -458,11 +458,11 @@ static n0_err_t pintar_ficha(n0_vista_t *v, estado_t *e) {
         snprintf(e->hora, sizeof(e->hora), "%02d:%02d", min_de(t) / 60, min_de(t) % 60);
     }
     const int16_t p = n0_pantalla(v, "Recordatorio"), l = n0_lista(v, p, e->fsel, 0, 1, N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, e->nueva ? "Nuevo" : "Cambiar");
+    n0_lista_rotulo(v, l, e->nueva ? "Nuevo" : "Editar");
     n0_fila(v, l, e->texto, NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Día", e->dia, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Hora", t > 0 ? e->hora : NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Se repite", REPITE[e->q.repite < N0_REPITE__N ? e->q.repite : 0], N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Repetición", REPITE[e->q.repite < N0_REPITE__N ? e->q.repite : 0], N0_MARCA_NINGUNA);
     n0_accion(v, barra_de_lista(v, p, "Cambiar", "Guardar"), N0_ACT_ATRAS_LARGO, "Descartar");
     return N0_OK;
 }
@@ -470,9 +470,9 @@ static n0_err_t pintar_ficha(n0_vista_t *v, estado_t *e) {
 static n0_err_t pintar_menu(n0_vista_t *v, estado_t *e) {
     const int16_t p = n0_pantalla(v, "Recordatorios"), l = n0_lista(v, p, e->menusel, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, e->texto);
-    n0_fila(v, l, "Apuntar uno nuevo", NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Cambiar este", NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Borrar este", e->borrar ? "OK, borrar" : NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Añadir", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Editar", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Borrar", e->borrar ? "OK, borrar" : NULL, N0_MARCA_NINGUNA);
     barra_de_lista(v, p, e->borrar ? "Borrar" : "Elegir", "Atrás");
     return N0_OK;
 }
@@ -510,20 +510,20 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t b0;
         if (e->ver == V_HECHOS) {
             n0_vacio(v, p, "Sin completados",
-                     "Lo que marques aparecerá aquí.");
+                     "Aquí aparecerán los elementos completados.");
             b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
             n0_accion(v, b0, N0_ACT_ATRAS_LARGO, otra);
             return N0_OK;
         }
         const int luego = e->cuantos[V_PROXIMOS];
-        if (e->ver == V_PROXIMOS) n0_vacio(v, p, "Sin próximos", "Mantén OK para añadir.");
-        else if (luego > 0) n0_vacio(v, p, "Nada para hoy", "Mantén Atrás para ver los próximos días.");
-        else n0_vacio(v, p, e->cuantos[V_HECHOS] > 0 ? "Todo hecho" : "Sin recordatorios", "Mantén OK para añadir.");
+        if (e->ver == V_PROXIMOS) n0_vacio(v, p, "Sin próximos recordatorios", "Mantén OK para añadir.");
+        else if (luego > 0) n0_vacio(v, p, "Sin recordatorios para hoy", "Mantén Atrás para ver los próximos.");
+        else n0_vacio(v, p, e->cuantos[V_HECHOS] > 0 ? "Todo completado" : "Sin recordatorios", "Mantén OK para añadir.");
         b0 = n0_barra(v, p);
         // La barra del estado vacío declara lo de mantener: es la única
         // acción que hay aquí y tiene que verse, no solo leerse en la frase.
-        n0_accion(v, b0, N0_ACT_ELEGIR_LARGO, "Apuntar");
+        n0_accion(v, b0, N0_ACT_ELEGIR_LARGO, "Añadir");
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         if (e->ver == V_PROXIMOS || luego > 0 || e->cuantos[V_HECHOS] > 0) n0_accion(v, b0, N0_ACT_ATRAS_LARGO, otra);
         return N0_OK;
@@ -555,7 +555,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     n0_accion(v, b, N0_ACT_ELEGIR,
               n0_completar_etiqueta(&e->comp, e->ids[e->sel], e->marcas[e->sel]));
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Más");
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Opciones");
     n0_accion(v, b, N0_ACT_ATRAS_LARGO, otra);
     return N0_OK;
 }
@@ -567,12 +567,11 @@ static n0_err_t parar(n0_ctx_t *c) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
-    .subtitulo = "Recordatorios con su hora",
-    .texto = "Lo que tienes para hoy, y lo de otros días en Próximos. Los que se repiten vuelven solos el día "
-             "que toca.",
-    .novedades = "Al abrirla sale solo lo de hoy. Mantén Atrás para ver los próximos días.",
+    .subtitulo = "Avisos con fecha y hora",
+    .texto = "Consulta los recordatorios de hoy y los próximos. Se pueden repetir cada día, semana o mes.",
+    .novedades = "Muestra primero los recordatorios de hoy.",
     .version = "0.9.24",
-    .datos = "Panel web y aparato",
+    .datos = "Panel y dispositivo",
 };
 
 const n0_app_t n0_app_tareas = {

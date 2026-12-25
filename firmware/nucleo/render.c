@@ -1823,20 +1823,30 @@ static int16_t rotulo(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t y
 }
 
 // Cuánto sitio tiene el nombre de una app: con caja, lo de dentro; suelto, hasta el de al lado.
-extern const n0_fuente_t n0_fuente_ventanas_dato;
+extern const n0_fuente_t n0_fuente_pequena, n0_fuente_estrecha, n0_fuente_hoguera_dato, n0_fuente_hoguera_estrecha,
+    n0_fuente_limpia_dato, n0_fuente_limpia_estrecha, n0_fuente_papel_dato, n0_fuente_papel_estrecha;
+static const n0_fuente_t *const ESTRECHAS[][2] = {
+    {&n0_fuente_pequena, &n0_fuente_estrecha}, {&n0_fuente_hoguera_dato, &n0_fuente_hoguera_estrecha},
+    {&n0_fuente_limpia_dato, &n0_fuente_limpia_estrecha}, {&n0_fuente_papel_dato, &n0_fuente_papel_estrecha},
+};
 static int16_t sitio_nombre(n0_rect_t celda) {
     return (int16_t)(suave() || antiguo() ? celda.w + SOMBRA + TAB_CELDA_HUECO - 1 : celda.w - 4);
 }
 
 // Un nombre de una sola palabra que quepa entero. Si no cabe por poco se aprietan las letras un
-// punto, y si no, va en la letra más estrecha que hay. Devuelve lo que ocupa.
+// punto, y si no, va en la misma letra más estrecha, que tienen los temas que la necesitan: con la
+// de otro tema, «Recordatorios» desentonaba en el inicio. Devuelve lo que ocupa.
 static int16_t nombre_app(const n0_fuente_t **f, const char *nom, int16_t sitio, int16_t *aprieta) {
     int letras = 0;
     for (int i = 0; nom[i]; i++) letras += (nom[i] & 0xC0) != 0x80;
     int16_t w = n0_texto_ancho(*f, nom);
     *aprieta = 0;
     if (w <= sitio - 2) return w;
-    if (w - letras + 1 > sitio) w = n0_texto_ancho(*f = &n0_fuente_ventanas_dato, nom);
+    if (w - letras + 1 > sitio) {
+        for (size_t i = 0; i < sizeof(ESTRECHAS) / sizeof(ESTRECHAS[0]); i++)
+            if (*f == ESTRECHAS[i][0]) { *f = ESTRECHAS[i][1]; break; }
+        w = n0_texto_ancho(*f, nom);
+    }
     if (w <= sitio) return w;
     *aprieta = 1;
     return (int16_t)(w - letras + 1);
@@ -3176,7 +3186,7 @@ static void semana(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, c
     const int nb = los_bloques(v, elegido, b);
     if (nb == 0)
         n0_texto_pintar(l, m->f_cuerpo, xi, base_en(m->f_cuerpo, (int16_t)(y + FILA / 2)),
-                        "Nada apuntado.", N0_TINTA);
+                        "Sin actividades.", N0_TINTA);
     // Si no caben, se empieza por lo que toca ahora: lo pasado sobra.
     int desde = 0;
     while (nb - desde > FILAS && b[desde]->modo == N0_BLOQUE_PASADO) desde++;
@@ -3349,7 +3359,7 @@ static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
     if (n->paginas < 0) return;
     if (n->hijo < 0) {
         n0_texto_pintar(l, m->f_cuerpo, (int16_t)(x0 + 4), base_en(m->f_cuerpo, (int16_t)(y + CITA / 2)),
-                        "Nada este día.", N0_TINTA);
+                        "Sin eventos.", N0_TINTA);
         return;
     }
     int faltan = n->paginas;
@@ -3429,7 +3439,7 @@ static void bateria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
     const int puntos = n->b ? (int)(strlen(n->b) / 2) : 0, tramos = puntos > 1 ? puntos - 1 : 1;
     bool cable = false;
     for (int i = 0; i < puntos; i++) cable |= (hexa(n->b[2 * i]) & 8) != 0;
-    y = (int16_t)(rotulo(l, fp, x0, y, (int16_t)(w + SOMBRA), "Últimos días", cable ? "GRIS: CON CABLE" : NULL) + 6);
+    y = (int16_t)(rotulo(l, fp, x0, y, (int16_t)(w + SOMBRA), "Últimos días", cable ? "GRIS: EN CARGA" : NULL) + 6);
     int16_t hg = (int16_t)(yd - AIRE - SOMBRA - y);
     if (hg > 320) hg = 320;
     yd = (int16_t)(y + hg + SOMBRA + AIRE);
@@ -4133,7 +4143,7 @@ static void destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const ch
 }
 
 void n0_pomo_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *titulo) {
-    destello(l, m, cuadro, "¡Tiempo!", titulo);
+    destello(l, m, cuadro, "00:00", titulo);
 }
 
 void n0_alarma_destello(n0_lienzo_t *l, const n0_maqueta_t *m, int cuadro, const char *hora) {
@@ -4407,7 +4417,7 @@ static void a_cuadros(n0_lienzo_t *l, n0_rect_t r, int16_t radio) {
 static void pomo_datos(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *p,
                        const n0_nodo_t *n) {
     static const char *const PERIODO[N0_POMO_PESTANAS] = {"Hoy", "Semana", "Mes", "Todo"};
-    static const char *const TITULO[N0_POMO_PESTANAS] = {"Hoy", "Esta semana", "Este mes", "Desde siempre"};
+    static const char *const TITULO[N0_POMO_PESTANAS] = {"Hoy", "Esta semana", "Este mes", "Total"};
     const n0_fuente_t *fp = f_valor(m), *ff = f_fuerte(m);
     const int16_t x0 = NOCHE_X, w = (int16_t)(l->ancho - 2 * NOCHE_X), PAD = 20;
     n0_rect_lleno(l, (n0_rect_t){0, 0, l->ancho, l->alto}, PIZARRA);

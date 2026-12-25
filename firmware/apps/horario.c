@@ -31,7 +31,7 @@ typedef struct {
 
     // Los textos. El árbol solo guarda punteros.
     char horas[7][N0_HORARIO_MAX][12];
-    char corto[7][16], largo[7][40], cuanto[7][16];
+    char corto[7][16], largo[7][40], cuanto[7][24];
     char titulo[48], detalle[80], queda[24], luego[24];
 } estado_t;
 
@@ -179,7 +179,7 @@ static void rotular(estado_t *e, int i) {
     snprintf(e->corto[i], sizeof(e->corto[i]), "%s %d", may, dd);
     const int n = e->dias[i].n;
     if (n == 0) snprintf(e->cuanto[i], sizeof(e->cuanto[i]), "LIBRE");
-    else snprintf(e->cuanto[i], sizeof(e->cuanto[i]), "%d %s", n, n == 1 ? "COSA" : "COSAS");
+    else snprintf(e->cuanto[i], sizeof(e->cuanto[i]), "%d %s", n, n == 1 ? "ACTIVIDAD" : "ACTIVIDADES");
 }
 
 static void ahora(estado_t *e, n0_vista_t *v, int16_t h, const n0_horario_dia_t *d) {
@@ -195,7 +195,8 @@ static void ahora(estado_t *e, n0_vista_t *v, int16_t h, const n0_horario_dia_t 
         hora(x, b->ini);
         hora(y, b->fin);
         snprintf(e->detalle, sizeof(e->detalle), "%s-%s%s%s", x, y, b->lugar[0] ? " · " : "", b->lugar);
-        duracion(e->queda, sizeof(e->queda), "Quedan ", b->fin - m5);
+        const int32_t queda = b->fin - m5;
+        duracion(e->queda, sizeof(e->queda), queda > 55 && queda < 116 ? "Queda " : "Quedan ", queda);
         const int32_t lleva = m5 > b->ini ? m5 - b->ini : 0;
         va = (int16_t)(lleva * 1000 / (b->fin - b->ini));
     } else if (s >= 0) {
@@ -204,13 +205,13 @@ static void ahora(estado_t *e, n0_vista_t *v, int16_t h, const n0_horario_dia_t 
         snprintf(e->detalle, sizeof(e->detalle), "Hasta las %s", x);
         duracion(e->queda, sizeof(e->queda), "", d->b[s].ini - m5);
     } else {
-        que = "Nada más por hoy";
-        snprintf(e->detalle, sizeof(e->detalle), "%s", e->manana.n ? "" : "Mañana, libre");
+        que = "Sin más actividades";
+        snprintf(e->detalle, sizeof(e->detalle), "%s", e->manana.n ? "" : "Mañana libre");
     }
     if (s >= 0) {
         char x[6];
         hora(x, d->b[s].ini);
-        snprintf(e->luego, sizeof(e->luego), "Luego %s", x);
+        snprintf(e->luego, sizeof(e->luego), "Después %s", x);
         luego = d->b[s].titulo;
     } else if (a < 0 && e->manana.n) {
         char x[6];
@@ -233,8 +234,8 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     int16_t p = n0_pantalla(v, "Horario");
     const char *falta = !e->hoy ? "Sin fecha" : "Sin horario";
     if (!e->hoy || !e->hay) {
-        n0_vacio(v, p, falta, !e->hoy ? "Sincroniza para poner el reloj en hora."
-                                      : "Créalo en el panel web y sincroniza.");
+        n0_vacio(v, p, falta, !e->hoy ? "Sincroniza para ajustar la hora."
+                                      : "Añádelo en el panel web y sincroniza el dispositivo.");
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -265,7 +266,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (es_hoy && d->n) ahora(e, v, h, d);
         bloques(e, v, h, i);
         if (d->n == 0) n0_vacio(v, p, "Día libre",
-                                "Sin nada en el horario.");
+                                "Sin actividades.");
     }
 
     int16_t b = n0_barra(v, p);
@@ -280,10 +281,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_ESTUDIO,
-    .subtitulo = "Tu día, hora a hora",
-    .texto = "Mira de un vistazo qué toca ahora, cuánto le queda y qué viene después. También se ve la "
-             "semana entera.",
-    .novedades = "Vista de la semana, y días con un horario propio.",
+    .subtitulo = "Agenda diaria y semanal",
+    .texto = "Revisa de un vistazo tu horario, cuánto queda y lo que viene después. También se ve la semana entera.",
+    .novedades = "Vista semanal y días con horario propio.",
     .version = "0.9.4",
     .datos = "Panel web",
 };

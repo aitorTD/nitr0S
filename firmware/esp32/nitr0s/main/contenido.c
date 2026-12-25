@@ -90,7 +90,7 @@ bool contenido_init(void) {
     g_hay_cache = false;
     if (!tarjeta_montada()) {
         ESP_LOGW(ETQ, "sin tarjeta: los bancos no se pueden guardar");
-        porque("Falta la tarjeta.");
+        porque("Inserta la tarjeta SD.");
         return false;
     }
     // Los dos niveles, uno a uno: mkdir no crea padres y FAT no se queja de
@@ -100,7 +100,7 @@ bool contenido_init(void) {
         struct stat st;
         if (stat(CACHE_DIR, &st) != 0) {
             ESP_LOGE(ETQ, "no se pudo crear %s", CACHE_DIR);
-            porque("Error al escribir en la tarjeta.");
+            porque("Error al escribir en la tarjeta SD.");
             return false;
         }
     }
@@ -127,7 +127,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
         return g_buf;
     }
     if (!g_hay_cache) {
-        porque("Falta la tarjeta.");
+        porque("Inserta la tarjeta SD.");
         return NULL;
     }
     if (!reservar()) return NULL;
@@ -147,7 +147,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
     if (!entero) {
         // No cabe: es un banco más grande que el tope, no un fichero roto.
         ESP_LOGE(ETQ, "el banco %s no cabe en %u bytes", hash64, (unsigned)CONTENIDO_MAX);
-        porque("Demasiado grande.");
+        porque("El archivo es demasiado grande.");
         g_cargado[0] = 0;
         return NULL;
     }
@@ -180,12 +180,12 @@ static bool bajar_uno(const char *h) {
     size_t n = 0;
     int http = 0;
     if (red_bajar(ruta, (uint8_t *)g_buf, CONTENIDO_MAX, &n, &http) != 0) {
-        porque("Sin conexión con la Pi.");
+        porque("Sin conexión con el servidor.");
         return false;
     }
     if (http != 200) {
         ESP_LOGW(ETQ, "el banco %s dio HTTP %d", h, http);
-        porque("No está en la Pi.");
+        porque("No disponible en el servidor.");
         return false;
     }
     if (!resumen_cuadra(g_buf, n, h)) {
@@ -203,7 +203,7 @@ static bool bajar_uno(const char *h) {
     snprintf(tmp, sizeof(tmp), "%s/bajando.tmp", CACHE_DIR);
     FILE *f = fopen(tmp, "wb");
     if (!f) {
-        porque("Error al escribir en la tarjeta.");
+        porque("Error al escribir en la tarjeta SD.");
         return false;
     }
     size_t puesto = fwrite(g_buf, 1, n, f);
@@ -212,7 +212,7 @@ static bool bajar_uno(const char *h) {
         remove(tmp);
         ESP_LOGE(ETQ, "se escribieron %u de %u bytes del banco %s", (unsigned)puesto,
                  (unsigned)n, h);
-        porque("Tarjeta llena.");
+        porque("Tarjeta SD llena.");
         return false;
     }
     char destino[160];
@@ -220,7 +220,7 @@ static bool bajar_uno(const char *h) {
     remove(destino);  // FAT no renombra encima de lo que ya hay
     if (rename(tmp, destino) != 0) {
         remove(tmp);
-        porque("Error al escribir en la tarjeta.");
+        porque("Error al escribir en la tarjeta SD.");
         return false;
     }
     ESP_LOGI(ETQ, "banco %.8s… bajado, %u bytes", h, (unsigned)n);
