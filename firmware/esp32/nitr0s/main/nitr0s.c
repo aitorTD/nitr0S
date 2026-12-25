@@ -2138,6 +2138,10 @@ static int sv_gusto(n0_ctx_t *c, n0_gusto_t cual, int poner) {
     return g_tema;
 }
 
+#ifdef NITR0S_MEDIR
+#include "medir.h"
+#endif
+
 void app_main(void) {
     // 1. La contabilidad primero: un reinicio por cuelgue tiene que quedar
     //    contado aunque todo lo de abajo falle.
@@ -2690,6 +2694,10 @@ void app_main(void) {
     // Los libros y sus portadas, a la memoria, con la pantalla ya puesta: así la
     // estantería se abre sin esperar a la tarjeta.
     if (!nada_nuevo && tarjeta_montada()) libroteca_calentar();
+
+#ifdef NITR0S_MEDIR
+    medir();
+#endif
 
     // --- El bucle ------------------------------------------------------------
     // Por qué minuto iba el reloj la última vez que se pintó. -1 es «todavía

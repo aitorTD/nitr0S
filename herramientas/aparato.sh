@@ -31,6 +31,7 @@
 #                                         (qué: nitr0s —por omisión— o diagnostico)
 #   herramientas/aparato.sh pantallas     la consola, guardando las pantallas
 #   herramientas/aparato.sh botones       escucha qué pata es cada tecla
+#   herramientas/aparato.sh medir         cuánto tarda en todo, pulsándose solo
 #
 # Variables:
 #   PUERTO=/dev/cu.usbmodemXXXX   si hay más de uno, o si no lo adivina
@@ -420,6 +421,21 @@ FIN
     "$PY" "$RAIZ/herramientas/escuchar-botones.py" "$P" "${SEGUNDOS:-900}" || true
 }
 
+# EL BANCO DE MEDIDAS: ver main/medir.h. Graba un nitr0S que se pulsa solo durante un minuto y
+# enseña lo que dice. Se compila aparte, y al acabar hay que volver a poner el de verdad.
+cmd_medir() {
+    necesita_esptool
+    P=$(busca_puerto)
+    comprueba_respaldo
+    titulo "compilando el banco de medidas"
+    ( cd "$NITROS" && idf.py -B build-medir -DNITR0S_MEDIR=1 build >/dev/null ) || morir "la compilación falló"
+    BIN="$NITROS/build-medir/nitr0s.bin"
+    verde "compilado: $(wc -c < "$BIN" | tr -d ' ') bytes"
+    graba_en_app1 "$P"
+    "$(python_con_serial)" "$RAIZ/herramientas/capturar-arranque.py" "${SEGUNDOS:-90}" "$P" | grep -a "MEDIR\|panel:\|arranque:\|sincronizar al\|abort\|Guru" || true
+    rojo "El dispositivo lleva puesto el banco de medidas. Para volver: $0 nitr0s"
+}
+
 # La consola guardada a fichero y pasada por el extractor, que es lo que hace
 # falta para MIRAR las pantallas en vez de leer bloques de texto. No usa
 # `idf.py monitor`: ese se come la salida con su propio formato y lo que hay que
@@ -447,6 +463,7 @@ case "${1:-}" in
     pantallas)   cmd_pantallas ;;
     publicar)    cmd_publicar "${2:-}" ;;
     botones)     cmd_botones ;;
+    medir)       cmd_medir ;;
     ayuda|-h|--help|"")
         sed -n '/^# Uso:/,/^# *RESPALDO=/p' "$0" | sed 's/^# \{0,1\}//'
         printf '\nCómo se graba, qué no se hace nunca y qué hacer si algo va mal:\n'

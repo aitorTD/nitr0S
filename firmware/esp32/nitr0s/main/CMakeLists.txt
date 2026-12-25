@@ -200,3 +200,8 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
 # desbordar. Con -O2 el compilador lo ve a través de las funciones y lo daba por
 # error. Sigue avisando; solo aquí deja de impedir compilar.
 set_source_files_properties(epub.c PROPERTIES COMPILE_OPTIONS -Wno-error=format-truncation)
+
+# El banco de medidas, solo si se pide: idf.py -DNITR0S_MEDIR=1 build. Ver medir.h.
+if(NITR0S_MEDIR)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE NITR0S_MEDIR)
+endif()

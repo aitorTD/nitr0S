@@ -29,6 +29,7 @@ provision.json
 
 # Construcción del firmware del ESP32
 /firmware/esp32/*/build/
+/firmware/esp32/*/build-medir/
 /firmware/esp32/*/sdkconfig
 /firmware/esp32/*/sdkconfig.old
 /firmware/esp32/*/dependencies.lock
