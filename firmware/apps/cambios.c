@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.34", "25 dic 2026",
+     "· La pantalla responde antes: cada pulsación se completa en un tercio menos de tiempo.\n· En casa, el dispositivo se conecta al servidor dos segundos antes.\n· El firmware ocupa un 38 % menos, y las actualizaciones se descargan en menos tiempo."},
     {"0.9.33", "25 dic 2026",
      "· Pomodoro: cada tema tiene su propia animación al terminar el enfoque o el descanso.\n· El aviso indica en grande si ha terminado el enfoque o el descanso, y permanece hasta que se pulsa un botón."},
     {"0.9.32", "25 dic 2026",

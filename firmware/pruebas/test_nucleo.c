@@ -5941,7 +5941,7 @@ static void test_pantalla_de_version(void) {
         wf_accion(&l, N0_ACT_ELEGIR, 1);
         pintar_la_de_arriba(&l);
         const n0_nodo_t *t = hay_nodo(N0_NODO_TEXTO);
-        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.33 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
+        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.34 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
         COMPRUEBA(t && !strcmp(t->a, sabe ? "· Un cambio.\n· Y otro." : n0_cambios[0].cambios), "las notas son «%s»", t ? t->a : "");
         wf_accion(&l, N0_ACT_IZQUIERDA, 1);
         pintar_la_de_arriba(&l);
@@ -5954,7 +5954,7 @@ static void test_pantalla_de_version(void) {
     for (int k = 0; k < n0_cambios_n; k++)
         for (int t = 0; t < N0_TEMAS; t++)
             COMPRUEBA(strlen(n0_cambios[k].cambios) < N0_FIRMWARE_NOTAS &&
-                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.33 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
+                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.34 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
                       "las notas de la %s no caben con el tema %d", n0_cambios[k].version, t);
     // Sin nada nuevo no hay nada que elegir.
     g_fw = (n0_fw_t){.estado = N0_FW_AL_DIA, .corriente = true, .esta = "1.0"};

@@ -1,4 +1,11 @@
 [
+  {"version": "0.9.34", "fecha": "2026-12-25",
+   "aparato": [
+     "La pantalla responde antes: cada pulsación se completa en un tercio menos de tiempo.",
+     "En casa, el dispositivo se conecta al servidor dos segundos antes.",
+     "El firmware ocupa un 38 % menos, y las actualizaciones se descargan en menos tiempo."
+   ],
+   "panel": []},
   {"version": "0.9.33", "fecha": "2026-12-25",
    "aparato": [
      "Pomodoro: cada tema tiene su propia animación al terminar el enfoque o el descanso.",
