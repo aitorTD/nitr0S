@@ -91,8 +91,9 @@ static void medir(void) {
         printf("MEDIR buscar %s us %d (%s)\n", QUE[k], (int)(esp_timer_get_time() - t), op[0]);
     }
     printf("MEDIR psram_libre %u\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-    // La radio, dos veces: la primera puede no saber dónde entró la última vez.
+    // La radio. La última, tras un rato apagada: hay routers que entonces tardan más.
     for (int k = 0; k < 3; k++) {
+        if (k == 2) vTaskDelay(pdMS_TO_TICKS(40000));
         t = esp_timer_get_time();
         const bool si = red_encender();
         const int ms = (int)((esp_timer_get_time() - t) / 1000);

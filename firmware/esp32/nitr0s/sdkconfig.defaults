@@ -216,9 +216,6 @@ CONFIG_SPIRAM_MEMTEST=n
 # Al recibir una dirección, lwIP pregunta por la red si ya la tiene otro: entre uno y dos
 # segundos, y la acaba de dar el router, que es quien lleva la cuenta.
 CONFIG_LWIP_DHCP_DOES_NOT_CHECK_OFFERED_IP=y
-# Y se le pide la de la última vez, que la da al momento. Una nueva la prueba antes en su red, y
-# son dos segundos más: medido el 25-12-2026. Si es otra red, red.c la olvida antes.
-CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
 # La sesión TLS se guarda mientras el aparato no se apague, y la siguiente vez el saludo
 # es el corto: sin volver a comprobar la cadena de certificados, que es CPU.
 CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS=y

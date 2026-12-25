@@ -23,11 +23,12 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_net_stack.h"
+#include "esp_rtc_time.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
-#include "netif/dhcp_state.h"
+#include "lwip/dhcp.h"
 #include "reloj.h"
 
 static const char *ETQ = "red";
@@ -331,15 +332,54 @@ static bool mirar_canales(const ajustes_red_t *redes, int n, punto_t *donde) {
     return true;
 }
 
+// LA DIRECCIÓN DE CASA, SIN VOLVER A PEDIRLA. El router la presta por horas, pero si hace un
+// rato que nadie le preguntaba tarda dos segundos en contestar: medido el 25-12-2026, más que
+// todo lo demás de una sincronización en casa. Mientras dure el préstamo la dirección es del
+// aparato y puede ponérsela sin preguntar, que es lo que se hace; hasta la mitad, que es cuando
+// tocaría renovarla.
+//
+// Solo en casa, donde se comprueba en el acto: si con ella la Pi no contesta, se pide como
+// siempre (pedir_direccion). En la RTC, como `g_ultima`.
+#define PRESTAMO_MAX_S (12u * 3600u)
+static RTC_DATA_ATTR struct {
+    uint64_t hasta_us;  // en el reloj de la RTC, que nadie pone en hora. 0: no hay
+    uint8_t bssid[6];
+    esp_netif_ip_info_t ip;
+    esp_netif_dns_info_t dns;
+} g_prestamo;
+static bool g_prestada;  // la de ahora es esa
+
+static void apuntar_prestamo(void) {
+    const struct netif *n = esp_netif_get_netif_impl(g_netif);
+    const struct dhcp *d = n ? netif_dhcp_data(n) : NULL;
+    g_prestamo.hasta_us = 0;
+    if (!g_por_casa || !d || esp_netif_get_ip_info(g_netif, &g_prestamo.ip) != ESP_OK ||
+        esp_netif_get_dns_info(g_netif, ESP_NETIF_DNS_MAIN, &g_prestamo.dns) != ESP_OK)
+        return;
+    uint32_t s = d->offered_t0_lease / 2;
+    if (s > PRESTAMO_MAX_S) s = PRESTAMO_MAX_S;
+    if (s < 60) return;
+    memcpy(g_prestamo.bssid, g_ultima.p.bssid, 6);
+    g_prestamo.hasta_us = esp_rtc_get_time_us() + (uint64_t)s * 1000000u;
+}
+
+// Antes de entrar por `p`: la prestada si vale para ahí, o que la dé el router.
+static void poner_direccion(const punto_t *p) {
+    g_prestada = p && g_prestamo.hasta_us > esp_rtc_get_time_us() && memcmp(p->bssid, g_prestamo.bssid, 6) == 0;
+    if (g_prestada) {
+        esp_netif_dhcpc_stop(g_netif);
+        g_prestada = esp_netif_set_ip_info(g_netif, &g_prestamo.ip) == ESP_OK &&
+                     esp_netif_set_dns_info(g_netif, ESP_NETIF_DNS_MAIN, &g_prestamo.dns) == ESP_OK;
+    }
+    if (!g_prestada) esp_netif_dhcpc_start(g_netif);
+}
+
 // Entrar en una red con la radio ya arriba. `p` nulo es «no sé por dónde». Con `tiro` no se
 // insiste: un intento, y ese rato como mucho para que el punto de acceso conteste.
 static bool entrar(const char *ssid, const char *clave, const punto_t *p, int tiro_ms) {
     // Lo que quedara del intento anterior.
     g_conectando = false;
     if (!tiro_ms) esp_wifi_disconnect();
-    // Al router se le pide la dirección de la última vez (CONFIG_LWIP_DHCP_RESTORE_LAST_IP), y en
-    // otra red eso es perder tres segundos esperando a que nadie conteste.
-    if (g_ultima.ssid[0] && strcmp(g_ultima.ssid, ssid) != 0) dhcp_ip_addr_erase(esp_netif_get_netif_impl(g_netif));
 
     // NO con snprintf: estos campos NO son cadenas con cero al final, son
     // arrays de 32 y 64 bytes exactos. Un SSID de 32 caracteres es legal y
@@ -372,6 +412,7 @@ static bool entrar(const char *ssid, const char *clave, const punto_t *p, int ti
     memset(&wc, 0, sizeof(wc));
     if (!puesta) return false;
 
+    poner_direccion(p);
     g_intentos = 0;
     g_intentos_max = tiro_ms ? 1 : 3;
     xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO | BIT_DENTRO);
@@ -414,6 +455,22 @@ static bool entrar_directo(const ajustes_red_t *redes, int n) {
     g_ultima.p.canal = 0;
     g_habia = false;
     return false;
+}
+
+// Ya dentro, pero con la dirección prestada no contesta la Pi: que dé una el router.
+static bool pedir_direccion(void) {
+    ESP_LOGW(ETQ, "la dirección de la última vez ya no vale: se pide otra");
+    g_prestamo.hasta_us = 0;
+    g_prestada = g_con_ip = false;
+    xEventGroupClearBits(g_ev, BIT_IP | BIT_FALLO);
+    esp_netif_dhcpc_start(g_netif);
+    for (int ms = 0; ms < RED_ESPERA_MS && !g_con_ip && !hay_prisa(); ms += 100) {
+        const EventBits_t b = xEventGroupWaitBits(g_ev, BIT_IP | BIT_FALLO, pdFALSE, pdFALSE, pdMS_TO_TICKS(100));
+        g_con_ip = (b & BIT_IP) != 0;
+        if (b & BIT_FALLO) break;
+    }
+    if (g_con_ip) mirar_si_en_casa();
+    return g_con_ip;
 }
 
 bool red_encender(void) {
@@ -460,12 +517,16 @@ bool red_encender(void) {
     }
     memset(redes, 0, sizeof(redes));
     if (entro) {
+        mirar_si_en_casa();
+        if (g_prestada && !g_por_casa) entro = pedir_direccion();
+    }
+    if (entro) {
+        if (!g_prestada) apuntar_prestamo();
         decir_dns();
         // Sin hora no se puede mirar si el certificado ha caducado: entonces, y solo
         // entonces, se pregunta antes de hablar con la Pi, que son hasta cuatro segundos.
         // Con hora la trae la propia respuesta; y si la Pi falla, se pregunta después.
         if (!reloj_fiable()) reloj_poner_en_hora_por_red();
-        mirar_si_en_casa();
         return true;
     }
     ESP_LOGW(ETQ, "%s", g_habia ? "no se pudo entrar en ninguna red" : "ninguna red conocida a la vista");

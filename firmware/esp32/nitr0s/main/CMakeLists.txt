@@ -84,11 +84,12 @@ idf_component_register(
 # con -Werror desde el primer día y no se le van a bajar aquí.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)
 
-# Lo que se paga en cada pulsación, deprisa; lo demás va a -Os (sdkconfig.defaults).
+# Lo que recorre puntos o bytes en cada pulsación, deprisa; lo demás va a -Os
+# (sdkconfig.defaults). render.c no está: con -O2 son 27 KB más, con aviso.c, final.c y tapa.c,
+# por tres décimas de milisegundo. Medido el 25-12-2026.
 set_source_files_properties(${NUCLEO}/gfx.c ${NUCLEO}/fuente.c ${NUCLEO}/cuentas.c ${NUCLEO}/prensado.c
-                            ${NUCLEO}/render.c ${NUCLEO}/cielo.c ${NUCLEO}/mar.c ${NUCLEO}/surcos.c ${NUCLEO}/patio.c
-                            ${NUCLEO}/aviso.c ${NUCLEO}/final.c ${NUCLEO}/fusion.c ${NUCLEO}/sha256.c
-                            panel_transponer.c tapa.c
+                            ${NUCLEO}/cielo.c ${NUCLEO}/mar.c ${NUCLEO}/surcos.c ${NUCLEO}/patio.c
+                            ${NUCLEO}/fusion.c ${NUCLEO}/sha256.c panel_transponer.c
                             PROPERTIES COMPILE_OPTIONS -O2)
 
 # Lo que cuenta nitr0S por la consola es de nivel INFO, y ESP-IDF se queda en los avisos.
