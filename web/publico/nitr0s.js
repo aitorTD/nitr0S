@@ -296,13 +296,13 @@ function aumento(p) {
   return 96;
 }
 const LISTOS = GRANOS.map(g => g.map(() => [0, 0, 0, 0, 0, 0]));
-// Al empezar a separarse hay miles de puntos en pantalla y solo catorce distintos: el vacío y los trece
-// dibujos de granos. Se hacen una vez por fotograma y se estampan. Cada uno, en los dieciséis sitios en
-// los que puede caer entre un punto de la pantalla y el siguiente, para que no bailen.
-const MUCHOS = 34, moldes = document.createElement('canvas');
+// En una pantalla grande, al empezar a separarse hay miles de puntos y solo catorce distintos: el vacío y
+// los trece dibujos de granos. Se hacen una vez por fotograma y se estampan. Cada uno, en los dieciséis
+// sitios en los que puede caer entre un punto de la pantalla y el siguiente, para que no bailen.
+const MUCHOS = 2000, HASTA = 34, moldes = document.createElement('canvas');
 function estampar(c, s, r, n, forma, x0, x1, y0, y1, X, Y, blanco) {
   const d = c.getTransform().a, L = Math.ceil(d * (s + 3)) + 1, M = L >> 1, m = moldes.getContext('2d');
-  const grande = Math.ceil(d * (MUCHOS + 3)) + 1;
+  const grande = Math.ceil(d * (HASTA + 3)) + 1;
   if (moldes.width !== grande * 14) { moldes.width = grande * 14; moldes.height = grande * 16; }
   else m.clearRect(0, 0, L * 14, L * 16);
   const aro = new Path2D(), claro = new Path2D(), oscuro = new Path2D();
@@ -347,7 +347,7 @@ function pintarLupa(s, p) {
   const blanco = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : bitsLupa[y * 60 + (x >> 3)] >> (7 - (x & 7)) & 1 ^ 1;
   const claro = new Path2D(), oscuro = new Path2D(), aro = new Path2D(), lleno = new Path2D(), estrella = new Path2D();
   const vuelta = tramo(p, .62, .8), r = mezcla(.5, .46, forma) * s;
-  const aMolde = forma > 0 && s < MUCHOS && !vuelta && !apaga;
+  const aMolde = forma > 0 && s < HASTA && !vuelta && !apaga && (x1 - x0) * (y1 - y0) > MUCHOS;
   const n = s < 34 ? 12 : 24, gordo = s < 34 ? 1.5 : 1;
   // Los granos de un punto quieto, que son casi todos: se calculan una vez y valen para los que son iguales.
   if (forma > 0) GRANOS.forEach((g, v) => {
