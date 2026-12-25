@@ -3,6 +3,9 @@
 const $ = (s, d = document) => d.querySelector(s);
 const $$ = (s, d = document) => [...d.querySelectorAll(s)];
 document.documentElement.classList.add('js');
+// Lo que más tarda en llegar, lo primero que se pide.
+const programa = fetch('/nitr0s.wasm');
+programa.catch(() => {});
 
 const W = 480, H = 800, BYTES = 48000;
 const TINTA = [13, 17, 16], PAPEL = [226, 231, 226];
@@ -22,48 +25,70 @@ for (let i = 0; i < 256; i++) {
   const c = k => Math.round(mezcla(TINTA[k], PAPEL[k], i / 255));
   RAMPA[i] = 0xff000000 | c(2) << 16 | c(1) << 8 | c(0);
 }
+// Los ocho puntos de cada byte, ya en su color. Y una hoja para todos los cristales: cada uno pinta en
+// ella lo que cambia y se lo lleva.
+const OCHO = new Uint32Array(2048).map((_, i) => RAMPA[i >> 3 >> (7 - (i & 7)) & 1 ? 0 : 255]);
+const borrador = new ImageData(W, H), px = new Uint32Array(borrador.data.buffer);
 class Cristal {
   constructor(lienzo) {
     this.c = lienzo.getContext('2d');
-    this.im = this.c.createImageData(W, lienzo.height);
-    this.px = new Uint32Array(this.im.data.buffer);
-    this.ya = new Uint8Array(this.px.length);      // lo que hay
-    this.va = new Uint8Array(this.px.length);      // a lo que va
+    this.alto = lienzo.height;
+    this.ya = new Uint8Array(this.alto * 60).fill(255);  // lo que hay, como en el aparato: un bit por punto y el uno es tinta
+    this.va = new Uint8Array(this.alto * 60);            // a lo que va
     this.t0 = 0;
-  }
-  // `bits` es el lienzo del aparato: un bit por punto y el uno es tinta.
-  cargar(bits, desde = 0) {
-    const v = this.va;
-    for (let i = 0, n = v.length >> 3; i < n; i++) {
-      const b = bits[i + desde * 60];
-      for (let k = 0; k < 8; k++) v[i * 8 + k] = b >> (7 - k) & 1 ? 0 : 255;
-    }
+    this.todo = true;                                    // hay que pintarlo entero, y no solo lo que cambia
   }
   poner(bits, modo = 'rapido', desde = 0) {
-    if (this.t0) this.ya.set(this.va);
-    this.cargar(bits, desde);
-    if (modo === 'directo' || quieto) { this.ya.set(this.va); this.t0 = 0; this.pintar(1); return; }
+    const { ya, va, alto } = this;
+    if (this.t0) { ya.set(va); this.todo = true; }
+    let x0 = 60, x1 = -1, y0 = -1, y1 = -1;
+    for (let y = 0, i = 0, j = desde * 60; y < alto; y++) for (let x = 0; x < 60; x++, i++, j++) {
+      if ((va[i] = bits[j]) === ya[i]) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y0 < 0) y0 = y;
+      y1 = y;
+    }
+    this.caja = [x0, y0, x1, y1];
+    this.nivel = -1;
+    if (modo === 'directo' || quieto) return this.acabar();
     this.modo = modo;
     this.t0 = performance.now();
-    despertar();
+    despertar(false);
   }
+  acabar() { this.t0 = 0; this.pintar(256); this.ya.set(this.va); }
   get cambiando() { return this.t0 > 0; }
   paso(ahora) {
     if (!this.t0) return;
-    const t = (ahora - this.t0) / (this.modo === 'completo' ? 420 : 240);
-    if (t >= 1) { this.ya.set(this.va); this.t0 = 0; this.pintar(1); return; }
+    let t = (ahora - this.t0) / (this.modo === 'completo' ? 420 : 240);
+    if (t >= 1) return this.acabar();
     if (this.modo === 'completo') {
-      if (t < .3) this.px.fill(RAMPA[0]);
-      else if (t < .55) this.px.fill(RAMPA[255]);
-      else return this.pintar(tramo(t, .55, 1));
-      this.c.putImageData(this.im, 0, 0);
-    } else this.pintar(t);
+      if (t < .3) return this.llenar(TINTA);
+      if (t < .55) return this.llenar(PAPEL);
+      t = tramo(t, .55, 1);
+    }
+    this.pintar(t < .4 ? 90 : t < .75 ? 200 : 240);
   }
-  pintar(t) {
-    const { px, ya, va } = this, q = t >= 1 ? 256 : t < .4 ? 90 : t < .75 ? 200 : 240;
-    if (q === 256) for (let i = 0; i < px.length; i++) px[i] = RAMPA[va[i]];
-    else for (let i = 0; i < px.length; i++) px[i] = RAMPA[ya[i] === va[i] ? va[i] : ya[i] + ((va[i] - ya[i]) * q >> 8)];
-    this.c.putImageData(this.im, 0, 0);
+  llenar(color) {
+    if (this.nivel === color) return;
+    this.nivel = color;
+    this.c.fillStyle = css(color);
+    this.c.fillRect(0, 0, W, this.alto);
+    this.todo = true;
+  }
+  // El gris no va cambiando: son tres escalones y el final. Con `q` a 256, lo que se queda.
+  pintar(q) {
+    if (this.nivel === q) return;
+    this.nivel = q;
+    const { ya, va } = this, [x0, y0, x1, y1] = this.todo ? [0, 0, 59, this.alto - 1] : this.caja;
+    this.todo = false;
+    if (x1 < x0) return;
+    const sube = RAMPA[255 * q >> 8], baja = RAMPA[255 + (-255 * q >> 8)];
+    for (let y = y0; y <= y1; y++) for (let x = x0, i = y * 60 + x0, j = i * 8; x <= x1; x++, i++, j += 8) {
+      const b = va[i], a = q === 256 ? b : ya[i];
+      for (let k = 0; k < 8; k++) px[j + k] = (a ^ b) & 128 >> k ? (b & 128 >> k ? baja : sube) : OCHO[b * 8 + k];
+    }
+    this.c.putImageData(borrador, 0, 0, x0 * 8, y0, (x1 - x0 + 1) * 8, y1 - y0 + 1);
   }
 }
 
@@ -78,9 +103,8 @@ async function cargar() {
     ahora_ms: () => Date.now() - new Date().getTimezoneOffset() * 60000,
     avisar: ms => { clearTimeout(avisoEn); avisoEn = setTimeout(() => { n0.plazo(); if (enNitro()) ver(); }, ms); },
   };
-  const r = fetch('/nitr0s.wasm');
   let m;
-  try { m = await WebAssembly.instantiateStreaming(r, { env }); }
+  try { m = await WebAssembly.instantiateStreaming(programa, { env }); }
   catch { m = await WebAssembly.instantiate(await (await fetch('/nitr0s.wasm')).arrayBuffer(), { env }); }
   const e = m.instance.exports;
   memoria = e.memory;
@@ -122,8 +146,8 @@ function pulsar(k, larga = false) {
 // --- El recorrido ------------------------------------------------------------
 // Cada parada dice dónde está el punto (fx, fy) de la pantalla del aparato y a qué tamaño.
 const sec = Object.fromEntries($$('main > section').map(s => [s.id, s]));
-let vw, vh, movil, paradas = [], tope = {}, reposo, revelado, quietud, suyo, sueltaAviso, altoLupa, finServidor, finMuneca;
-const cielo = $('#cielo'), lupa = $('#lupa'), cl = lupa.getContext('2d');
+let vw, vh, movil, paradas = [], tope = {}, reposo, revelado, quietud, suyo, sueltaAviso, altoLupa, finServidor, finMuneca, bajada, largoTira, medido;
+const cielo = $('#cielo'), lupa = $('#lupa'), cl = lupa.getContext('2d'), tira = $('.tira');
 
 // Dónde empieza y acaba algo dentro de su `.fijo`, sin contar lo que lo mueva una transición.
 function arriba(x) { let y = 0; for (; x && !x.classList.contains('fijo'); x = x.offsetParent) y += x.offsetTop; return y; }
@@ -179,12 +203,15 @@ function medir() {
     [en('yo', .14), fuera(suyo, 1)], [en('yo', .27), suyo], [fin('yo'), suyo], seVa(suyo, fin('yo')),
   ];
   pintarCielo();
-  const d = Math.min(devicePixelRatio || 1, 2);
   lupa.style.display = 'block';
   altoLupa = lupa.offsetHeight;
-  lupa.width = vw * d; lupa.height = altoLupa * d;
-  cl.setTransform(d, 0, 0, d, 0, 0);
+  lupa.dibujada = lupa.lista = false;
+  // Lo que se mira en cada fotograma se mide aquí: preguntárselo entonces obligaría a colocar la página otra vez.
+  bajada = document.documentElement.scrollHeight - vh;
+  largoTira = tira.scrollWidth - tira.clientWidth;
+  medido = tamano();
 }
+const tamano = () => `${document.body.offsetWidth} ${document.body.offsetHeight}`;
 function sitio(y) {
   let i = paradas.findIndex(p => p[0] > y);
   if (i < 0) return { ...paradas.at(-1)[1], oculto: true };
@@ -255,8 +282,15 @@ function aumento(p) {
   }
   return 96;
 }
+const LISTOS = GRANOS.map(g => g.map(() => [0, 0, 0, 0, 0, 0]));
 function pintarLupa(s, p) {
   const c = cl, X = vw / 2, Y = vh / 2, forma = tramo(s, 16, 27), apaga = tramo(p, .8, .97);
+  if (!lupa.lista) {
+    lupa.lista = true;
+    const d = Math.min(devicePixelRatio || 1, 2);
+    lupa.width = vw * d; lupa.height = altoLupa * d;
+    c.setTransform(d, 0, 0, d, 0, 0);
+  }
   c.globalAlpha = 1;
   c.fillStyle = css(TINTA);
   c.fillRect(0, 0, vw, altoLupa);
@@ -264,18 +298,39 @@ function pintarLupa(s, p) {
   const blanco = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : bitsLupa[y * 60 + (x >> 3)] >> (7 - (x & 7)) & 1 ^ 1;
   const claro = new Path2D(), oscuro = new Path2D(), aro = new Path2D(), lleno = new Path2D(), estrella = new Path2D();
   const vuelta = tramo(p, .62, .8), r = mezcla(.5, .46, forma) * s;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  const n = s < 34 ? 12 : 24, gordo = s < 34 ? 1.5 : 1;
+  // Los granos de un punto quieto, que son casi todos: se calculan una vez y valen para los que son iguales.
+  if (forma > 0) GRANOS.forEach((g, v) => {
+    for (let i = 0; i < n; i++) {
+      const [gx, gy, gt] = g[i], t = gt * 2 * s * gordo, q = LISTOS[v][i];
+      q[0] = gx * s - t / 2; q[1] = gy * s - t / 2; q[2] = t; q[3] = -gy * s * .9; q[4] = gx * s * .9; q[5] = t * .4;
+    }
+  });
+  // El impulso recorre la pantalla: cada punto se da la vuelta y luego vuelve.
+  const ondas = [];
+  for (let x = x0; x <= x1; x++) { const a = .55 * (x - x0) / (x1 - x0); ondas.push(Math.sin(Math.PI * tramo(vuelta, a, a + .45))); }
+  for (let y = y0; y <= y1; y++) for (let x = x0, seguidos = 0; x <= x1; x++) {
     const h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0, u = (h >>> 8 & 1023) / 1023;
-    const cx = X + (x + .5 - foco.x) * s, cy = Y + (y + .5 - foco.y) * s, b = blanco(x, y);
-    // El impulso recorre la pantalla: cada punto se da la vuelta y luego vuelve.
-    const onda = Math.sin(Math.PI * tramo(vuelta, .55 * (x - x0) / (x1 - x0), .55 * (x - x0) / (x1 - x0) + .45));
-    let v = b ? 1 - onda : onda;
-    v *= 1 - tramo(apaga, u * .7, u * .7 + .3);
-    if (forma < 1 && v > .5) lleno.rect(cx - s / 2 - .3, cy - s / 2 - .3, s + .6, s + .6);
+    const cx = X + (x + .5 - foco.x) * s, cy = Y + (y + .5 - foco.y) * s, onda = ondas[x - x0];
+    let v = blanco(x, y) ? 1 - onda : onda;
+    if (apaga > 0) v *= 1 - tramo(apaga, u * .7, u * .7 + .3);
+    // Los que van seguidos, de una vez.
+    if (forma < 1) {
+      if (v > .5) seguidos++;
+      if (seguidos && (v <= .5 || x === x1)) {
+        const hasta = v > .5 ? cx + s / 2 + .3 : cx - s / 2 + .3, ancho = seguidos * s + .6;
+        lleno.rect(hasta - ancho, cy - s / 2 - .3, ancho, s + .6);
+        seguidos = 0;
+      }
+    }
     if (forma > 0) {
       aro.moveTo(cx + r, cy); aro.arc(cx, cy, r, 0, 6.283);
-      const g = GRANOS[h % 13], n = s < 34 ? 12 : 24, gordo = s < 34 ? 1.5 : 1;
-      for (let i = 0; i < n; i++) {
+      const g = GRANOS[h % 13];
+      if (v > 1 - 1e-9) for (let i = 0, l = LISTOS[h % 13]; i < n; i++) {
+        const q = l[i];
+        claro.rect(cx + q[0], cy + q[1], q[2], q[2]);
+        if (i % 3 === 0) oscuro.rect(cx + q[3], cy + q[4], q[5], q[5]);
+      } else if (v > 1e-9) for (let i = 0; i < n; i++) {
         const [gx, gy, gt, gu] = g[i], sube = tramo(v, gu * .5, gu * .5 + .5);
         const t = gt * 2 * s * gordo;
         if (sube > .02) claro.rect(cx + gx * s - t * sube / 2, cy + gy * s - t * sube / 2 + (1 - sube) * s * .16, t * sube, t * sube);
@@ -347,9 +402,9 @@ function lista(p) {
   guion = GUION[app].map(([ms, k, larga]) => setTimeout(() => pulsar(k, larga), ms));
 }
 
-let pintado = 0;
-function montar(ahora) {
-  const y = scrollY, m = vh * .5;
+let pintado = 0, montadoEn = -1;
+function montar() {
+  const y = montadoEn = scrollY, m = vh * .5;
   // La escena manda mientras su sección tenga el aparato.
   const cual = y < tope.lista.y - m ? 'mar' : y < tope.prueba.y - m ? 'lista' : y < tope.prueba.y + tope.prueba.h - m ? 'prueba'
     : y < tope.polvo.y - vh ? 'temas' : y < tope.casa.y ? 'polvo'
@@ -398,37 +453,47 @@ function montar(ahora) {
   aparato.classList.toggle('llena', !visto || llena);
   if (visto) aparato.style.transform = `translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) scale(${l.s.toFixed(4)})`;
   aparato.classList.toggle('cerca', l.s * (devicePixelRatio || 1) > 2);
-  cielo.style.transform = `translate3d(0, ${(-vh * .1 * y / (document.documentElement.scrollHeight - vh)).toFixed(1)}px, 0)`;
+  cielo.style.transform = `translate3d(0, ${(-vh * .1 * y / bajada).toFixed(1)}px, 0)`;
   // Hacen falta unos puntos seguidos en el mismo sentido: con cada temblor del dedo parpadearía.
   if (Math.abs(y - ultimaY) > (y > ultimaY ? 12 : 40)) { cabeza.classList.toggle('fuera', y > ultimaY && y > vh * .3); ultimaY = y; }
   else if (cabeza.classList.contains('fuera') === y > ultimaY) ultimaY = y;
 
-  // La noche se mueve a doce imágenes por segundo, y solo si se ve.
-  const finVisto = y + vh > tope.fin.y;
-  if (n0 && !quieto && ahora - pintado > 82 && (escena === 'mar' || finVisto)) {
-    pintado = ahora;
-    const b = leer(n0.noche(ahora / 100 | 0));
-    if (escena === 'mar' && visto) cristal.poner(b, 'directo');
-    if (finVisto) marFinal.poner(b, 'directo', 240);
-  }
-  return (escena === 'mar' || finVisto) && !quieto && n0;
+  nocheArriba = escena === 'mar' && visto;
+  nocheAbajo = y + vh > tope.fin.y;
 }
-let marFinal, corriendo = false, sucio = true;
+// La noche se mueve a doce imágenes por segundo, y solo si se ve.
+let marFinal, nocheArriba = false, nocheAbajo = false;
+const NOCHE = 82;
+function moverNoche(ahora) {
+  pintado = ahora;
+  const b = leer(n0.noche(ahora / 100 | 0));
+  if (nocheArriba) cristal.poner(b, 'directo');
+  if (nocheAbajo) marFinal.poner(b, 'directo', 240);
+}
+// Cada fotograma, solo lo que toque: si no se ha bajado, no se vuelve a montar nada.
+let cuadro = 0, siesta = 0, sucio = true;
 const vivos = new Set();
 function tic(ahora) {
-  const sigue = montar(ahora);
-  sucio = false;
+  cuadro = 0;
+  if (sucio || scrollY !== montadoEn) { montar(); sucio = false; }
+  const noche = n0 && !quieto && (nocheArriba || nocheAbajo);
+  if (noche && ahora - pintado > NOCHE) moverNoche(ahora);
   cristal.paso(ahora);
   for (const c of vivos) { c.paso(ahora); if (!c.cambiando) vivos.delete(c); }
-  if (sigue || cristal.cambiando || vivos.size || sucio) requestAnimationFrame(tic);
-  else corriendo = false;
+  if (cristal.cambiando || vivos.size || sucio) despertar(false);
+  // Con todo quieto menos la noche, se duerme hasta un poco antes de la imagen siguiente.
+  else if (noche) siesta = setTimeout(despertar, pintado + NOCHE - 4 - performance.now(), false);
 }
-function despertar() { sucio = true; if (!corriendo) { corriendo = true; requestAnimationFrame(tic); } }
+function despertar(todo = true) {
+  if (todo) sucio = true;
+  if (cuadro) return;
+  clearTimeout(siesta);
+  cuadro = requestAnimationFrame(tic);
+}
 
 // --- Los temas ---------------------------------------------------------------
 // Seis, que con todos la tira se hace muy larga. El número es el que tienen en el firmware.
 const TEMAS = [[0, 'nitr0S'], [5, 'Windows 95'], [6, 'Outer Wilds'], [7, 'Abisal'], [8, 'Vinilo'], [9, 'Alhambra']];
-const tira = $('.tira');
 function ponerTema(i) {
   tema = i;
   n0?.tema(i);
@@ -467,7 +532,7 @@ function pintarTiras() {
 }
 function llevarTira(p) {
   if (!vista && n0 && !tira.puesta) { tira.puesta = true; pintarTiras(); }
-  if (!tiraMano) tira.scrollLeft = (tira.scrollWidth - tira.clientWidth) * tramo(p, .06, .94);
+  if (!tiraMano) tira.scrollLeft = largoTira * tramo(p, .06, .94);
 }
 for (const ev of ['wheel', 'touchstart', 'pointerdown', 'focusin']) tira.addEventListener(ev, e => {
   if (ev !== 'wheel' || Math.abs(e.deltaX) > Math.abs(e.deltaY)) tiraMano = true;
@@ -515,7 +580,8 @@ items.forEach((li, i) => {
 
 // --- Así lo uso yo -----------------------------------------------------------
 // Todo sale del punto de la página en que se está: así da igual ir, volver o llegar de un salto.
-const tramos = $$('.relato > div'), reloj = $('#reloj'), servidor = $('#servidor'), recados = $('#recados');
+const tramos = $$('.relato > div'), reloj = $('#reloj'), servidor = $('#servidor'), recados = $('#recados'), recado = $('#recado');
+const esferaHora = $('.hora', reloj), esferaChat = $('.chat', reloj), respuesta = $('.suya', reloj);
 const RECADO = 'Quita el arroz, apunta hielo y pon pilas recargables';
 const CAMBIOS = [['Sin arroz', () => n0.compra_quitar(8)], ['Hielo', () => { buzon('Hielo'); n0.anadir_compra(); }], ['Pilas recargables', () => { buzon('Pilas recargables'); n0.compra_cambiar(5); }]];
 let marcada = false, puestos = 0;
@@ -554,12 +620,12 @@ function yo(p) {
   reloj.style.visibility = va < 1 ? 'visible' : 'hidden';
   reloj.style.transform = `translate(${X - 174 * s}px, ${Y - 210 * s}px) scale(${s})`;
   const escribe = p > .38;
-  $('.hora', reloj).style.display = escribe ? 'none' : '';
-  $('.chat', reloj).style.display = escribe ? '' : 'none';
+  esferaHora.style.display = escribe ? 'none' : '';
+  esferaChat.style.display = escribe ? '' : 'none';
   const dicho = quieto ? RECADO : RECADO.slice(0, Math.round(RECADO.length * tramo(p, .41, .56)));
-  if ($('#recado').textContent !== dicho) $('#recado').textContent = dicho;
+  if (recado.textContent !== dicho) recado.textContent = dicho;
   // «inherit» y no «visible», que se vería aunque el reloj esté escondido.
-  $('.suya', reloj).style.visibility = p > .6 ? 'inherit' : 'hidden';
+  respuesta.style.visibility = p > .6 ? 'inherit' : 'hidden';
   servidor.classList.toggle('hay', p > .62);
   const n = [.77, .82, .87, .92].filter(x => p > x).length;
   llenarServidor(n);
@@ -619,12 +685,22 @@ function montarCarteles() {
     return c;
   });
 }
-function pintarCarteles() {
-  carteles.forEach((c, k) => {
-    buzon(ejemplo(TEMAS[k][0]));
-    n0.aviso(TEMAS[k][0], -1, minuto());
-    c.poner(leer(n0.lienzo()), 'directo');
-  });
+// Llevan la hora: solo se rehacen si ha cambiado.
+function pintarCartel(c, k) {
+  const m = minuto();
+  if (c.de === m) return;
+  c.de = m;
+  buzon(ejemplo(TEMAS[k][0]));
+  n0.aviso(TEMAS[k][0], -1, m);
+  c.poner(leer(n0.lienzo()), 'directo');
+}
+const pintarCarteles = () => carteles.forEach(pintarCartel);
+// Los seis de golpe se notan al bajar: se dejan hechos antes, de uno en uno y en los ratos libres.
+const enUnHueco = window.requestIdleCallback ? f => requestIdleCallback(f) : f => setTimeout(f, 50);
+function adelantarCarteles(k = 0) {
+  if (k === carteles.length || escena === 'avisos') return;
+  pintarCartel(carteles[k], k);
+  enUnHueco(() => adelantarCarteles(k + 1));
 }
 
 $('#copiar').onclick = async e => {
@@ -687,21 +763,22 @@ document.fonts.ready.then(() => {
   medir();
   titular();
 });
-addEventListener('scroll', despertar, { passive: true });
+addEventListener('scroll', () => despertar(), { passive: true });
 let ancho = innerWidth, alto = innerHeight;
-const mide = new ResizeObserver(() => { medir(); lupa.dibujada = false; despertar(); });
+const mide = new ResizeObserver(() => { if (tamano() !== medido) { medir(); despertar(); } });
 mide.observe(document.body);
 addEventListener('resize', () => {
   // En el teléfono la barra del navegador sube y baja: eso no es otro tamaño.
   if (innerWidth === ancho && Math.abs(innerHeight - alto) < 120 && movil) return;
   ancho = innerWidth; alto = innerHeight;
-  medir(); lupa.dibujada = false; despertar();
+  medir(); despertar();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) despertar(); });
 cargar().then(() => {
   if (quieto) { const b = leer(n0.noche(15)); cristal.poner(b, 'directo'); marFinal.poner(b, 'directo', 240); }
   escena = '';
   despertar();
+  setTimeout(enUnHueco, 1000, () => adelantarCarteles());
   // El reloj y el Pomodoro: una mirada por segundo, y solo se repinta si algo ha cambiado.
   let minuto = -1;
   setInterval(() => {
