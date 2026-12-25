@@ -2,7 +2,7 @@
 
 <!-- Hecho por herramientas/textos.py: no se toca a mano. -->
 
-Los 817 textos que puede enseñar el firmware, sacados del código con
+Los 806 textos que puede enseñar el firmware, sacados del código con
 `python3 herramientas/textos.py`. No se corrige aquí: se corrige en el fichero y la línea que
 dice «Dónde», dentro de `firmware/`, y se vuelve a sacar.
 
@@ -63,46 +63,48 @@ el cable.
 | PENDIENTES: %d | nucleo/trozos.c:165 |
 | El dispositivo | nucleo/portada.c:151 |
 | está apagado. | nucleo/portada.c:152 |
-| Página | nucleo/render.c:1078 |
-| PÁGINA | nucleo/render.c:1078 |
-| App | nucleo/render.c:1080 |
-| Día | nucleo/render.c:1081 |
-| DÍA | nucleo/render.c:1081 |
-| Semana | nucleo/render.c:1083, 4079 |
-| SEMANA | nucleo/render.c:1083 |
-| SIN EMPEZAR | nucleo/render.c:1301 |
-| TERMINADO | nucleo/render.c:1302 |
-| LEÍDO %d%% | nucleo/render.c:1303 |
-|   sin datos todavía | nucleo/render.c:2163 |
-| Sin datos de tiempo | nucleo/render.c:2279 |
-| SIN DATOS DE TIEMPO | nucleo/render.c:2521 |
-| Inicio | nucleo/render.c:2639 |
-|   SIN SINCRONIZAR | nucleo/render.c:2644, 2649 |
-| DATOS: %s | nucleo/render.c:2713 |
-| Por horas | nucleo/render.c:2768 |
-| La semana | nucleo/render.c:2787 |
-| Ahora | nucleo/render.c:2847 |
-| Sin actividades. | nucleo/render.c:3136 |
-| Y %d MÁS | nucleo/render.c:3144, 3320 |
-| Sin eventos. | nucleo/render.c:3309 |
-| Últimos días | nucleo/render.c:3389 |
-| GRIS: EN CARGA | nucleo/render.c:3389 |
-| Tamaño de letra | nucleo/render.c:3598 |
-| Aa | nucleo/render.c:3606, 3608 |
-| Enfoque | nucleo/render.c:3939 |
-| Descanso | nucleo/render.c:3939 |
-| Descanso largo | nucleo/render.c:3939 |
-| Pomodoro | nucleo/render.c:3950, 4084 |
-| Pulsa cualquier botón | nucleo/render.c:4020 |
-| Hoy | nucleo/render.c:4079, 4080 |
-| Mes | nucleo/render.c:4079 |
-| Todo | nucleo/render.c:4079 |
-| Esta semana | nucleo/render.c:4080 |
-| Este mes | nucleo/render.c:4080 |
-| Total | nucleo/render.c:4080 |
-| Abrir | nucleo/render.c:4315 |
-| Obtener | nucleo/render.c:4315 |
-| %d de %d | nucleo/render.c:4743 |
+| Página | nucleo/render.c:1075 |
+| PÁGINA | nucleo/render.c:1075 |
+| App | nucleo/render.c:1077 |
+| Día | nucleo/render.c:1078 |
+| DÍA | nucleo/render.c:1078 |
+| Semana | nucleo/render.c:1080, 4070 |
+| SEMANA | nucleo/render.c:1080 |
+| SIN EMPEZAR | nucleo/render.c:1298 |
+| TERMINADO | nucleo/render.c:1299 |
+| LEÍDO %d%% | nucleo/render.c:1300 |
+| Aquí aparecen palabras sugeridas. | nucleo/render.c:1980 |
+| Para elegir una, sube hasta ella. | nucleo/render.c:1981 |
+|   sin datos todavía | nucleo/render.c:2154 |
+| Sin datos de tiempo | nucleo/render.c:2270 |
+| SIN DATOS DE TIEMPO | nucleo/render.c:2512 |
+| Inicio | nucleo/render.c:2630 |
+|   SIN SINCRONIZAR | nucleo/render.c:2635, 2640 |
+| DATOS: %s | nucleo/render.c:2704 |
+| Por horas | nucleo/render.c:2759 |
+| La semana | nucleo/render.c:2778 |
+| Ahora | nucleo/render.c:2838 |
+| Sin actividades. | nucleo/render.c:3127 |
+| Y %d MÁS | nucleo/render.c:3135, 3311 |
+| Sin eventos. | nucleo/render.c:3300 |
+| Últimos días | nucleo/render.c:3380 |
+| GRIS: EN CARGA | nucleo/render.c:3380 |
+| Tamaño de letra | nucleo/render.c:3589 |
+| Aa | nucleo/render.c:3597, 3599 |
+| Enfoque | nucleo/render.c:3930 |
+| Descanso | nucleo/render.c:3930 |
+| Descanso largo | nucleo/render.c:3930 |
+| Pomodoro | nucleo/render.c:3941, 4075 |
+| Pulsa cualquier botón | nucleo/render.c:4011 |
+| Hoy | nucleo/render.c:4070, 4071 |
+| Mes | nucleo/render.c:4070 |
+| Todo | nucleo/render.c:4070 |
+| Esta semana | nucleo/render.c:4071 |
+| Este mes | nucleo/render.c:4071 |
+| Total | nucleo/render.c:4071 |
+| Abrir | nucleo/render.c:4306 |
+| Obtener | nucleo/render.c:4306 |
+| %d de %d | nucleo/render.c:4734 |
 | Ant | nucleo/vista.h:250 |
 | Sig | nucleo/vista.h:251 |
 
@@ -116,7 +118,7 @@ el cable.
 | Error | apps/estado.c:186 |
 | %d días | apps/estado.c:192 |
 | %d h | apps/estado.c:193 |
-| Cargando | apps/estado.c:205, 1431 |
+| Cargando | apps/estado.c:205, 1424 |
 | No disponible | apps/estado.c:207, 525 |
 | En hora | apps/estado.c:216 |
 | Sin ajustar | apps/estado.c:216 |
@@ -157,11 +159,11 @@ el cable.
 | %.*s · Sin instalar | apps/estado.c:718 |
 | Más reciente | apps/estado.c:722 |
 | Más antigua | apps/estado.c:723 |
-| Atrás | apps/estado.c:726, 835, 910, 1025, 1074, 1149, 1411, 1464, 1516 |
+| Atrás | apps/estado.c:726, 835, 910, 1025, 1067, 1142, 1404, 1457, 1508 |
 | Instalando %s | apps/estado.c:775 |
 | Error al instalar | apps/estado.c:790 |
-| Versión | apps/estado.c:802, 1503 |
-| Espera | apps/estado.c:805, 1373 |
+| Versión | apps/estado.c:802, 1495 |
+| Espera | apps/estado.c:805, 1366 |
 | nitr0S | apps/estado.c:809 |
 | Versión actual | apps/estado.c:810 |
 | OK, confirmar | apps/estado.c:811, 825 |
@@ -169,88 +171,87 @@ el cable.
 | Descargando %d %% | apps/estado.c:816 |
 | Sincroniza para descargar | apps/estado.c:817 |
 | Error al iniciar | apps/estado.c:818 |
-| Actualización | apps/estado.c:820, 1504 |
+| Actualización | apps/estado.c:820, 1496 |
 | Versión anterior | apps/estado.c:824 |
-| Último error | apps/estado.c:827, 1506 |
-| Subir | apps/estado.c:831, 1018, 1070, 1146, 1407, 1511 |
-| Bajar | apps/estado.c:832, 1019, 1071, 1147, 1408, 1512 |
+| Último error | apps/estado.c:827, 1498 |
+| Subir | apps/estado.c:831, 1018, 1063, 1139, 1400, 1503 |
+| Bajar | apps/estado.c:832, 1019, 1064, 1140, 1401, 1504 |
 | Leer | apps/estado.c:833 |
 | Instalar | apps/estado.c:834 |
 | Mover  | apps/estado.c:895 |
 | Aplicaciones | apps/estado.c:896 |
 | Izq. | apps/estado.c:904 |
 | Der. | apps/estado.c:905 |
-| Arriba | apps/estado.c:906, 976, 976, 1346 |
-| Abajo | apps/estado.c:907, 976, 976, 1347 |
+| Arriba | apps/estado.c:906, 976, 976, 1339 |
+| Abajo | apps/estado.c:907, 976, 976, 1340 |
 | Soltar | apps/estado.c:908 |
 | Mover | apps/estado.c:908 |
-| Quitar | apps/estado.c:909, 1012, 1120 |
+| Quitar | apps/estado.c:909, 1012, 1113 |
 | Cancelar | apps/estado.c:910 |
 | Logotipo | apps/estado.c:959 |
 | %s y %d más | apps/estado.c:965 |
-| En uso | apps/estado.c:976, 1001, 1007, 1065, 1066 |
+| En uso | apps/estado.c:976, 1001, 1007 |
 | Centro | apps/estado.c:976 |
-| Pantalla | apps/estado.c:977, 1492 |
+| Pantalla | apps/estado.c:977, 1485 |
 | Temas | apps/estado.c:977, 988 |
 | Widgets | apps/estado.c:977 |
 | Pantalla de apagado | apps/estado.c:977, 991 |
 | Aspecto | apps/estado.c:978, 978 |
 | Escoge hasta dos | apps/estado.c:978 |
 | Escoge hasta tres | apps/estado.c:978 |
-| Elegir | apps/estado.c:984, 1409, 1515 |
+| Elegir | apps/estado.c:984, 1402, 1507 |
 | Widgets de inicio | apps/estado.c:991 |
 | Aplicaciones de inicio | apps/estado.c:994 |
 | Calibrar pantalla | apps/estado.c:997 |
 | Aplicar | apps/estado.c:1002 |
 | Añadir | apps/estado.c:1013 |
-| Teclados | apps/estado.c:1063, 1499 |
-| Método de escritura | apps/estado.c:1064 |
-| Letra a letra | apps/estado.c:1065, 1500 |
-| Rápido | apps/estado.c:1066, 1500 |
-| Faltan botones | apps/estado.c:1066 |
-| Palabras aprendidas | apps/estado.c:1068 |
-| OK, borrar | apps/estado.c:1068 |
-| Usar | apps/estado.c:1072 |
-| Borrar | apps/estado.c:1073, 1410 |
-| Sincronizar | apps/estado.c:1120, 1138, 1489 |
-| Cada día, incluso apagado | apps/estado.c:1120 |
-| Automática | apps/estado.c:1136 |
-| En casa | apps/estado.c:1136 |
-| Fuera de casa | apps/estado.c:1136 |
-| Todos los días | apps/estado.c:1136 |
-| Servidor | apps/estado.c:1139 |
-| Sincronizar ahora | apps/estado.c:1140 |
-| Cambiar | apps/estado.c:1148, 1350, 1409 |
-| Ahora | apps/estado.c:1148 |
-| Botones | apps/estado.c:1322, 1497 |
-| Asígnala a otro botón. | apps/estado.c:1323 |
-| Funciones | apps/estado.c:1337 |
-| Anterior | apps/estado.c:1348 |
-| Siguiente | apps/estado.c:1349 |
-| Guardar | apps/estado.c:1351 |
-| Conectar | apps/estado.c:1360 |
-| Wifi | apps/estado.c:1364, 1393, 1486 |
-| Redes | apps/estado.c:1385 |
-| Desactivado | apps/estado.c:1390, 1486 |
-| Activado | apps/estado.c:1391 |
-| Sin conexión | apps/estado.c:1392, 1487 |
-| Buscar redes | apps/estado.c:1401 |
-| Batería | apps/estado.c:1416, 1490 |
-| Batería no disponible | apps/estado.c:1422 |
-| Reinicia el dispositivo. | apps/estado.c:1422 |
-| Queda | apps/estado.c:1429 |
-| Quedan | apps/estado.c:1429 |
-| %d,%d días | apps/estado.c:1453 |
-| Midiendo | apps/estado.c:1455, 1456 |
-| %d mV | apps/estado.c:1458 |
-| Consumo diario | apps/estado.c:1459 |
-| Autonomía | apps/estado.c:1460 |
-| Tensión | apps/estado.c:1461 |
-| Ajustes | apps/estado.c:1478, 1529 |
-| Dispositivo | apps/estado.c:1480 |
-| App Store | apps/estado.c:1494 |
-| Estadísticas | apps/estado.c:1495 |
-| Reloj | apps/estado.c:1496 |
+| Teclado | apps/estado.c:1058, 1492 |
+| Sugerir palabras | apps/estado.c:1059 |
+| Sí | apps/estado.c:1059 |
+| No | apps/estado.c:1059 |
+| Palabras aprendidas | apps/estado.c:1061 |
+| OK, borrar | apps/estado.c:1061 |
+| Cambiar | apps/estado.c:1065, 1141, 1343, 1402 |
+| Borrar | apps/estado.c:1066, 1403 |
+| Sincronizar | apps/estado.c:1113, 1131, 1482 |
+| Cada día, incluso apagado | apps/estado.c:1113 |
+| Automática | apps/estado.c:1129 |
+| En casa | apps/estado.c:1129 |
+| Fuera de casa | apps/estado.c:1129 |
+| Todos los días | apps/estado.c:1129 |
+| Servidor | apps/estado.c:1132 |
+| Sincronizar ahora | apps/estado.c:1133 |
+| Ahora | apps/estado.c:1141 |
+| Botones | apps/estado.c:1315, 1490 |
+| Asígnala a otro botón. | apps/estado.c:1316 |
+| Funciones | apps/estado.c:1330 |
+| Anterior | apps/estado.c:1341 |
+| Siguiente | apps/estado.c:1342 |
+| Guardar | apps/estado.c:1344 |
+| Conectar | apps/estado.c:1353 |
+| Wifi | apps/estado.c:1357, 1386, 1479 |
+| Redes | apps/estado.c:1378 |
+| Desactivado | apps/estado.c:1383, 1479 |
+| Activado | apps/estado.c:1384 |
+| Sin conexión | apps/estado.c:1385, 1480 |
+| Buscar redes | apps/estado.c:1394 |
+| Batería | apps/estado.c:1409, 1483 |
+| Batería no disponible | apps/estado.c:1415 |
+| Reinicia el dispositivo. | apps/estado.c:1415 |
+| Queda | apps/estado.c:1422 |
+| Quedan | apps/estado.c:1422 |
+| %d,%d días | apps/estado.c:1446 |
+| Midiendo | apps/estado.c:1448, 1449 |
+| %d mV | apps/estado.c:1451 |
+| Consumo diario | apps/estado.c:1452 |
+| Autonomía | apps/estado.c:1453 |
+| Tensión | apps/estado.c:1454 |
+| Ajustes | apps/estado.c:1471, 1521 |
+| Dispositivo | apps/estado.c:1473 |
+| App Store | apps/estado.c:1487 |
+| Estadísticas | apps/estado.c:1488 |
+| Reloj | apps/estado.c:1489 |
+| Con sugerencias | apps/estado.c:1492 |
 | Lateral izquierda | nucleo/teclas.c:138 |
 | Lateral derecha | nucleo/teclas.c:139 |
 | Inferior 1 | nucleo/teclas.c:140 |
@@ -447,7 +448,7 @@ el cable.
 | Volver | apps/listas.c:326 |
 | La lista de la compra | apps/listas.c:345 |
 | Añade elementos. | apps/listas.c:346 |
-| Compatible con el teclado rápido. | apps/listas.c:347 |
+| El teclado sugiere palabras. | apps/listas.c:347 |
 | Panel y dispositivo | apps/listas.c:349 |
 | Compra | apps/listas.c:361 |
 
@@ -842,32 +843,20 @@ el cable.
 | Nueva | apps/notas.c:258 |
 | Notas personales | apps/notas.c:266 |
 | Consulta las notas del panel web, amplíalas o crea otras. | apps/notas.c:267 |
-| Líneas más largas y teclado rápido. | apps/notas.c:268 |
+| El teclado sugiere palabras. | apps/notas.c:268 |
 | Panel y dispositivo | apps/notas.c:270 |
 
-## Teclados
+## Teclado
 
 | Texto | Dónde |
 |---|---|
-| Palabra desconocida. | nucleo/teclado.c:465 |
-| Mantén el segundo botón y | nucleo/teclado.c:466 |
-| elige Letras para escribirla. | nucleo/teclado.c:467 |
-| Una pulsación por letra. | nucleo/teclado.c:469 |
-| Lado derecho: aceptar o cambiar. | nucleo/teclado.c:470 |
-| Lado izquierdo: borrar. | nucleo/teclado.c:471 |
-| Punto | nucleo/teclado.c:479 |
-| Coma | nucleo/teclado.c:479 |
-| Letras | nucleo/teclado.c:479 |
-| Borrar | nucleo/teclado.c:481, 495 |
-| Palabra | nucleo/teclado.c:482 |
-| Volver | nucleo/teclado.c:483, 496 |
-| Signos | nucleo/teclado.c:483 |
-| Izq. | nucleo/teclado.c:489 |
-| Der. | nucleo/teclado.c:490 |
-| Arriba | nucleo/teclado.c:491 |
-| Abajo | nucleo/teclado.c:492 |
-| Escribir | nucleo/teclado.c:493 |
-| Mayúscula | nucleo/teclado.c:494 |
+| Izq. | nucleo/teclado.c:384 |
+| Der. | nucleo/teclado.c:385 |
+| Arriba | nucleo/teclado.c:386 |
+| Abajo | nucleo/teclado.c:387 |
+| Escribir | nucleo/teclado.c:388 |
+| Mayúscula | nucleo/teclado.c:389 |
+| Borrar | nucleo/teclado.c:390 |
 | Hoy ·  | nucleo/elegir.c:80 |
 | Mañana ·  | nucleo/elegir.c:80 |
 | Menos | nucleo/elegir.c:96 |

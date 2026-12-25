@@ -110,7 +110,7 @@ aplicaciones. Lleva el mismo tema que el aparato y se maneja igual de bien desde
 </p>
 <p align="center">
   <img src="capturas/aparato-ajustes.png" width="190" alt="Los ajustes del aparato">
-  <img src="capturas/aparato-teclado.png" width="190" alt="El teclado rápido, con las palabras que propone">
+  <img src="capturas/aparato-teclado.png" width="190" alt="El teclado, con las palabras que sugiere">
   <img src="capturas/aparato-notas.png" width="190" alt="Una nota abierta">
   <img src="capturas/aparato-bateria.png" width="190" alt="La batería de los últimos días">
 </p>
@@ -127,9 +127,9 @@ aplicaciones. Lleva el mismo tema que el aparato y se maneja igual de bien desde
   trate y el otro queda apuntado en *Conflictos*.
 * **Es tuyo de punta a punta.** El servidor está en tu casa y no hay telemetría. Hacia fuera solo se
   pregunta la hora, y el tiempo a [Open-Meteo](https://open-meteo.com).
-* **Se escribe con cuatro botones.** Hay un teclado normal y otro rápido: una pulsación por letra, y
-  un diccionario de casi 33 000 palabras que adivina cuál es.
-* **Un asistente puede escribir en él.** La [API para agentes](diseno/api-del-agente.md) deja que un
+* **Se escribe con los botones.** Se elige cada letra con el cursor y, mientras, el teclado sugiere
+  palabras de un diccionario de casi 33 000: con un par de letras suele bastar.
+* **Tu asistente de IA puede tomar el control.** La [API para agentes](diseno/api-del-agente.md) deja que un
   programa tuyo añada recordatorios, eventos o noticias. Cada uno lleva su propio token, todo lo que
   hace queda registrado y se le puede cortar el paso al momento.
 * **Las versiones nuevas llegan sin cable**, y las instalas tú cuando quieras. Se puede volver a la
@@ -303,6 +303,6 @@ cd ../servidor && go vet ./... && go test ./...
 
 ## Licencia
 
-[MIT](LICENSE). Las tipografías son de sus autores (OFL 1.1) y las palabras del teclado rápido van con
+[MIT](LICENSE). Las tipografías son de sus autores (OFL 1.1) y las palabras que sugiere el teclado van con
 CC BY-SA 4.0: el inventario está en [TERCEROS.md](TERCEROS.md). Los temas que recuerdan a Windows 95, a
 Apple o a Outer Wilds imitan un estilo y no llevan material suyo; las marcas son de sus dueños.

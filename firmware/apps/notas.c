@@ -265,7 +265,7 @@ static const n0_ficha_t FICHA = {
     .a_demanda = true,
     .subtitulo = "Notas personales",
     .texto = "Consulta las notas del panel web, amplíalas o crea otras.",
-    .novedades = "Líneas más largas y teclado rápido.",
+    .novedades = "El teclado sugiere palabras.",
     .version = "0.9.17",
     .datos = "Panel y dispositivo",
 };

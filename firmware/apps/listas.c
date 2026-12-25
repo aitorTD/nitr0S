@@ -344,7 +344,7 @@ static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "La lista de la compra",
     .texto = "Añade elementos.",
-    .novedades = "Compatible con el teclado rápido.",
+    .novedades = "El teclado sugiere palabras.",
     .version = "0.9.17",
     .datos = "Panel y dispositivo",
 };

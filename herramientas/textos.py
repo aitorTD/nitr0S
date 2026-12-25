@@ -31,7 +31,7 @@ APARTADOS = [
     ("Calendario", ["apps/calendario.c", "nucleo/calendario.c"]),
     ("Tarjetas", ["apps/tarjetas.c", "apps/estudio.c"]),
     ("Notas", ["apps/notas.c"]),
-    ("Teclados", ["nucleo/teclado.c", "nucleo/elegir.c", "apps/completar.c"]),
+    ("Teclado", ["nucleo/teclado.c", "nucleo/elegir.c", "apps/completar.c"]),
 ]
 # Datos, no textos: los dibujos, las letras, el diccionario y las notas de cada versión. Y lo
 # que solo habla por el cable: el registro, el alta y los nombres de los protocolos.

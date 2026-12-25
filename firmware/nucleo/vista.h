@@ -285,10 +285,9 @@ int16_t n0_error(n0_vista_t *v, int16_t padre, const char *codigo, const char *f
 // propósito y un tope invisible es una pared en la oscuridad.
 int16_t n0_entrada_nodo(n0_vista_t *v, int16_t padre, const char *etiqueta,
                         const char *texto, int16_t celda, int16_t usados, int16_t tope);
-// Con el teclado rápido en vez de la rejilla. `compone` es la parte del texto que aún no es
-// firme, o NULL; `elegida`, la opción que se ha puesto, o -1. Las opciones se cuelgan como
-// filas; una fila sin texto y con secundario es una indicación.
-void n0_entrada_rapida(n0_vista_t *v, int16_t entrada, const char *compone, int16_t elegida);
+// Con sitio para las palabras sugeridas encima de la rejilla, que se cuelgan como filas. La k es
+// la celda N0_TECLADO_CELDAS + k.
+void n0_entrada_sugiere(n0_vista_t *v, int16_t entrada);
 int16_t n0_barra(n0_vista_t *v, int16_t padre);
 int16_t n0_accion(n0_vista_t *v, int16_t barra, n0_accion_t a, const char *etiqueta);
 

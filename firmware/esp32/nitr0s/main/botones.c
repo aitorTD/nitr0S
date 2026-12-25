@@ -13,7 +13,7 @@
 
 static const char *ETQ = "botones";
 
-// Cuántos eventos caben sin que nadie los recoja. Con el teclado rápido se pulsa
+// Cuántos eventos caben sin que nadie los recoja. Escribiendo se pulsa
 // una letra tras otra sin mirar, así que caben las de varios refrescos; si se
 // llenara, se pierde lo MÁS VIEJO y no lo más nuevo, porque lo último que pulsó es
 // lo que espera ver.

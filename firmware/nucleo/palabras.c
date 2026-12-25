@@ -2,14 +2,12 @@
 
 #include <string.h>
 
-const char *const n0_pal_grupos[4] = {"abcdef", "ghijkl", "mnñopqr", "stuvwxyz"};
-
-// La letra sin tilde y en minúscula; la eñe es 'n' + 1000. O -1.
+// La letra sin tilde y en minúscula; la eñe es 'n' + 1000. O -1. `n`, lo que ocupa.
 static int letra(const char *s, int *n) {
     const unsigned char a = (unsigned char)s[0];
     int c = -1;
     *n = 1;
-    if (a == 0xC3) {
+    if (a == 0xC3 && s[1]) {
         *n = 2;
         // Las mayúsculas van 0x20 antes que las suyas.
         const unsigned char b = (unsigned char)((unsigned char)s[1] | 0x20u);
@@ -18,45 +16,31 @@ static int letra(const char *s, int *n) {
     return c;
 }
 
-int n0_pal_tecla(const char *s, int *n) {
-    const int c = letra(s, n) % 1000;
-    if (c < 0) return -1;
-    return c <= 'f' ? 0 : c <= 'l' ? 1 : c <= 'r' ? 2 : 3;
+int n0_pal_inicio(const char *t, int n) {
+    int i = n;
+    while (i > 0) {
+        int k = i - 1, va;
+        while (k > 0 && ((unsigned char)t[k] & 0xC0u) == 0x80u) k--;
+        if (letra(t + k, &va) < 0) break;
+        i = k;
+    }
+    return i;
 }
 
-bool n0_pal_cifras(const char *p, char out[N0_PAL_LETRAS + 1]) {
-    int k = 0;
-    for (int n; *p; p += n) {
-        const int t = n0_pal_tecla(p, &n);
-        if (t < 0 || k == N0_PAL_LETRAS) return false;
-        out[k++] = (char)('0' + t);
+typedef enum { ANTES = -1, IGUAL = 0, SIGUE = 1, DETRAS = 2 } comparada_t;
+
+// Una palabra contra lo empezado. Por orden alfabético la eñe es una ene; una eñe escrita, en
+// cambio, solo la cumple otra: `vale` dice si lo hace.
+static comparada_t comparar(const char *w, const char *empezada, bool *vale) {
+    *vale = true;
+    int nw, ne;
+    for (; *empezada; empezada += ne, w += nw) {
+        if (!*w) return ANTES;
+        const int a = letra(w, &nw), b = letra(empezada, &ne);
+        if (a % 1000 != b % 1000) return a % 1000 < b % 1000 ? ANTES : DETRAS;
+        if (b >= 1000 && a != b) *vale = false;
     }
-    out[k] = 0;
-    return k > 0;
-}
-
-// --- El diccionario -----------------------------------------------------------
-// Cada palabra lleva delante lo que se usa, de '0' a '@'. Eso, un salto de línea o el cero acaban
-// la de antes.
-
-static bool acaba(char c) { return (unsigned char)c <= '@'; }
-
-// La que empieza en `p`, contra unas cifras: <0 va antes, 0 es la misma, 1 empieza así y es más
-// larga, 2 va detrás. Deja `*p` en la siguiente.
-static int comparar(const char **p, const char *cifras) {
-    const char *q = *p;
-    int r = 0;
-    for (; !acaba(*q); cifras += *cifras != 0) {
-        int n;
-        const int t = n0_pal_tecla(q, &n);
-        q += n;
-        if (r) continue;
-        if (!*cifras) r = 1;
-        else if (t != *cifras - '0') r = t < *cifras - '0' ? -1 : 2;
-    }
-    if (!r && *cifras) r = -1;
-    *p = q;
-    return r;
+    return *w ? SIGUE : IGUAL;
 }
 
 static void copiar(char out[N0_PAL_MAX], const char *p, size_t n) {
@@ -65,79 +49,87 @@ static void copiar(char out[N0_PAL_MAX], const char *p, size_t n) {
     out[n] = 0;
 }
 
-static bool esta(char (*out)[N0_PAL_MAX], int n, const char *p, size_t k) {
-    for (int i = 0; i < n; i++)
-        if (strlen(out[i]) == k && memcmp(out[i], p, k) == 0) return true;
-    return false;
+// --- El diccionario -----------------------------------------------------------
+
+bool n0_pal_leer(const char **p, char palabra[N0_PAL_MAX], int *uso) {
+    const char *q = *p;
+    if (!*q) return false;
+    *uso = *q++ - '#';
+    int n = *q++ - '0';
+    while ((unsigned char)*q > '@' && n < N0_PAL_MAX - 1) palabra[n++] = *q++;
+    palabra[n] = 0;
+    *p = q;
+    return true;
 }
 
-// La misma, tildes y mayúsculas aparte.
-static bool parecidas(const char *a, const char *b) {
-    int na, nb;
-    for (; *a && *b; a += na, b += nb)
-        if (letra(a, &na) != letra(b, &nb)) return false;
-    return *a == *b;
+// El último bloque que empieza antes que ella.
+static int bloque_de(const char *empezada) {
+    int a = 0, b = n0_palabras_n - 1;
+    while (a < b) {
+        const int m = (a + b + 1) / 2;
+        const char *p = n0_palabras[m];
+        char w[N0_PAL_MAX];
+        int uso;
+        bool vale;
+        n0_pal_leer(&p, w, &uso);
+        if (comparar(w, empezada, &vale) == ANTES) a = m;
+        else b = m - 1;
+    }
+    return a;
 }
 
 static char g_propias[N0_PAL_PROPIAS];
 static bool g_nuevas;
 
-int n0_pal_buscar(const char *cifras, char out[N0_PAL_OPCIONES][N0_PAL_MAX], int *enteras) {
-    int n = 0;
-    *enteras = 0;
-    if (!cifras[0]) return 0;
-    // El último bloque que empieza antes que ellas.
-    int a = 0, b = n0_palabras_n - 1;
-    while (a < b) {
-        const int m = (a + b + 1) / 2;
-        const char *p = n0_palabras[m] + 1;
-        if (comparar(&p, cifras) < 0) a = m;
-        else b = m - 1;
+// La misma, aunque una lleve la primera en mayúscula, que es cosa de dónde va.
+static bool ya_escrita(const char *w, const char *empezada) {
+    int nw, ne;
+    return letra(w, &nw) == letra(empezada, &ne) && nw == ne && strcmp(w + nw, empezada + ne) == 0 &&
+           (nw == 1 || (w[1] | 0x20) == (empezada[1] | 0x20));
+}
+
+int n0_pal_buscar(const char *empezada, char out[N0_PAL_OPCIONES][N0_PAL_MAX]) {
+    static const char *const CORRIENTES[N0_PAL_OPCIONES] = {"de", "la", "que", "el", "en", "y"};
+    if (!empezada[0]) {
+        for (int i = 0; i < N0_PAL_OPCIONES; i++) copiar(out[i], CORRIENTES[i], strlen(CORRIENTES[i]));
+        return N0_PAL_OPCIONES;
     }
-    // Las que empiezan así, de más a menos usadas, y de iguales la más corta.
-    struct { const char *p; size_t n; char uso; } largas[N0_PAL_OPCIONES];
-    int nl = 0;
-    bool sigue = true;
-    for (; sigue && a < n0_palabras_n; a++) {
-        for (const char *p = n0_palabras[a]; *p && sigue;) {
-            const char uso = *p++, *ini = p;
-            const int r = comparar(&p, cifras);
-            if (r == 0 && n < N0_PAL_OPCIONES - 1) copiar(out[n++], ini, (size_t)(p - ini));
-            else if (r == 1) {
-                int k = nl;
-                while (k > 0 && largas[k - 1].uso < uso) k--;
-                if (k == N0_PAL_OPCIONES) continue;
-                if (nl < N0_PAL_OPCIONES) nl++;
-                memmove(&largas[k + 1], &largas[k], (size_t)(nl - 1 - k) * sizeof(largas[0]));
-                largas[k].p = ini;
-                largas[k].n = (size_t)(p - ini);
-                largas[k].uso = uso;
-            } else if (r == 2) sigue = false;
+    // Lo que puntúa cada una: lo que se usa y, de iguales, la más corta.
+    int puntos[N0_PAL_OPCIONES], n = 0;
+    bool sigue = true, vale;
+    for (int b = bloque_de(empezada); sigue && b < n0_palabras_n; b++) {
+        const char *p = n0_palabras[b];
+        char w[N0_PAL_MAX];
+        for (int uso; sigue && n0_pal_leer(&p, w, &uso);) {
+            const comparada_t r = comparar(w, empezada, &vale);
+            if (r == DETRAS) sigue = false;
+            if (r == ANTES || r == DETRAS || !vale || ya_escrita(w, empezada)) continue;
+            const int largo = (int)strlen(w), puntua = (r == IGUAL ? 1000 : 0) + uso * 100 - largo;
+            int k = n;
+            while (k > 0 && puntos[k - 1] < puntua) k--;
+            if (k == N0_PAL_OPCIONES) continue;
+            if (n < N0_PAL_OPCIONES) n++;
+            memmove(&out[k + 1], &out[k], (size_t)(n - 1 - k) * sizeof(out[0]));
+            memmove(&puntos[k + 1], &puntos[k], (size_t)(n - 1 - k) * sizeof(puntos[0]));
+            copiar(out[k], w, (size_t)largo);
+            puntos[k] = puntua;
         }
     }
-    // Las aprendidas, detrás de la más corriente: son menos que las veces que se quiere esa.
-    int mias = n > 0;
-    for (const char *p = g_propias; *p;) {
-        const char *ini = p, *fin = strchr(p, '\n');
-        const size_t k = (size_t)(fin - ini);
-        const int r = comparar(&p, cifras);
-        p = fin + 1;
-        if (r != 0 || mias == N0_PAL_OPCIONES || esta(out, n, ini, k)) continue;
-        if (n == N0_PAL_OPCIONES) n--;
-        memmove(out[mias + 1], out[mias], (size_t)(n - mias) * sizeof(out[0]));
-        copiar(out[mias++], ini, k);
-        n++;
+    // Las dos últimas aprendidas, detrás de la primera.
+    const char *mias[2] = {NULL, NULL};
+    char w[N0_PAL_MAX];
+    for (const char *p = g_propias; *p; p = strchr(p, '\n') + 1) {
+        copiar(w, p, (size_t)(strchr(p, '\n') - p));
+        const comparada_t r = comparar(w, empezada, &vale);
+        if ((r != SIGUE && r != IGUAL) || !vale || ya_escrita(w, empezada)) continue;
+        mias[1] = mias[0];
+        mias[0] = p;
     }
-    *enteras = n;
-    // Una letra no da para adivinar el resto.
-    if (!cifras[1]) return n;
-    for (const char *p = g_propias; *p && n < N0_PAL_OPCIONES;) {
-        const char *ini = p, *fin = strchr(p, '\n');
-        if (comparar(&p, cifras) == 1) copiar(out[n++], ini, (size_t)(fin - ini));
-        p = fin + 1;
+    for (int i = 0, k = n > 0; i < 2 && mias[i]; i++, k++) {
+        if (n < N0_PAL_OPCIONES) n++;
+        memmove(&out[k + 1], &out[k], (size_t)(n - 1 - k) * sizeof(out[0]));
+        copiar(out[k], mias[i], (size_t)(strchr(mias[i], '\n') - mias[i]));
     }
-    for (int i = 0; i < nl && n < N0_PAL_OPCIONES; i++)
-        if (!esta(out, n, largas[i].p, largas[i].n)) copiar(out[n++], largas[i].p, largas[i].n);
     return n;
 }
 
@@ -171,14 +163,34 @@ int n0_pal_propias_n(void) {
     return n;
 }
 
+// Si está, tildes, eñes y mayúsculas aparte.
+static bool conocida(const char *palabra) {
+    char w[N0_PAL_MAX];
+    bool vale;
+    for (int b = bloque_de(palabra); b < n0_palabras_n; b++) {
+        const char *p = n0_palabras[b];
+        for (int uso; n0_pal_leer(&p, w, &uso);) {
+            const comparada_t r = comparar(w, palabra, &vale);
+            if (r != ANTES) return r == IGUAL;
+        }
+    }
+    return false;
+}
+
 bool n0_pal_aprender(const char *palabra) {
-    char cifras[N0_PAL_LETRAS + 1], hay[N0_PAL_OPCIONES][N0_PAL_MAX];
     const size_t k = strlen(palabra);
-    int enteras;
-    if (k >= N0_PAL_MAX || !n0_pal_cifras(palabra, cifras) || !cifras[1]) return false;
-    n0_pal_buscar(cifras, hay, &enteras);
-    for (int i = 0; i < enteras; i++)
-        if (parecidas(hay[i], palabra)) return false;
+    int letras = 0;
+    for (int i = 0, va; palabra[i]; i += va, letras++)
+        if (letra(palabra + i, &va) < 0) return false;
+    if (k >= N0_PAL_MAX || letras < 3 || conocida(palabra)) return false;
+    for (const char *p = g_propias; *p;) {
+        char w[N0_PAL_MAX];
+        bool vale;
+        const char *fin = strchr(p, '\n');
+        copiar(w, p, (size_t)(fin - p));
+        if (comparar(w, palabra, &vale) == IGUAL) return false;
+        p = fin + 1;
+    }
     size_t n = strlen(g_propias);
     while (n + k + 2 > sizeof(g_propias)) {
         const char *resto = strchr(g_propias, '\n') + 1;

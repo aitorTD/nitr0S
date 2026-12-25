@@ -47,7 +47,7 @@ eso ninguna app sabe qué tema hay puesto. El conjunto de nodos es cerrado y est
 | `almacen.c`, `opfmt.c`, `fusion.c` | Los datos: se guardan operaciones y se fusionan por campo |
 | `sinc.c`, `sha256.c` | El sobre firmado y el ciclo de sincronización |
 | `arbitro.c`, `agenda.c` | Cuándo se duerme y cuándo se busca red |
-| `teclas.c`, `teclado.c`, `palabras.c` | Qué hace cada tecla y los dos teclados |
+| `teclas.c`, `teclado.c`, `palabras.c` | Qué hace cada tecla, el teclado y las palabras que sugiere |
 | `banco.c`, `planificador.c`, `repasos.c` | Los tests y cuándo vuelve a tocar cada pregunta |
 | `lectura.c` | Componer la página de un libro |
 

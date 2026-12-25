@@ -186,267 +186,174 @@ static void borra(n0_entrada_t *e) {
     e->texto[e->n] = '\0';
 }
 
-// --- El teclado rápido --------------------------------------------------------
-
-static const uint8_t DE_GRUPO[4] = {N0_ACT_ATRAS, N0_ACT_ELEGIR, N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE};
-
-bool n0_teclado_rapido_vale(n0_ctx_t *c) {
-    static const uint8_t HACEN_FALTA[] = {N0_ACT_ATRAS, N0_ACT_ELEGIR, N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE, N0_ACT_IZQUIERDA, N0_ACT_DERECHA};
-    n0_teclas_t t;
-    n0_teclas_defecto(&t);
-    if (c->sv->teclas_leer) c->sv->teclas_leer(c, &t);
-    for (unsigned i = 0; i < sizeof(HACEN_FALTA); i++) {
-        bool esta = false;
-        for (int k = 0; k < N0_TECLA__MAX; k++) esta = esta || t.corta[k] == HACEN_FALTA[i];
-        if (!esta) return false;
-    }
-    return true;
-}
-
-void n0_entrada_abrir(n0_ctx_t *c, n0_entrada_t *e, const char *etiqueta, const char *inicial, int16_t tope) {
-    n0_entrada_init(e, etiqueta, inicial, tope, true);
-    e->elegida = -1;
-    e->rapido = c->sv->gusto && c->sv->gusto(c, N0_GUSTO_TECLADO, -1) == 1 && n0_teclado_rapido_vale(c);
-}
+// --- Las sugerencias ----------------------------------------------------------
 
 static void cortar(n0_entrada_t *e, int16_t n) {
     e->n = n;
     e->texto[n] = 0;
 }
 
-// Un espacio si lo que hay lo pide. Falso si no cabe.
-static bool separar(n0_entrada_t *e) {
-    if (e->n == 0 || strchr(" (/-@_", e->texto[e->n - 1])) return true;
-    if (n0_entrada_caracteres(e) >= e->tope || e->n + 1 >= N0_ENTRADA_MAX) return false;
-    e->texto[e->n] = ' ';
-    cortar(e, (int16_t)(e->n + 1));
-    return true;
-}
-
-// Deja `palabra` donde la de ahora. Si no cabe no toca nada.
-static bool poner_palabra(n0_entrada_t *e, const char *palabra) {
-    char antes[N0_PAL_MAX + 4];
-    const int16_t n = e->n;
-    memcpy(antes, e->texto + e->ini, (size_t)(n - e->ini) + 1);
-    cortar(e, e->ini);
-    int k;
-    n0_pal_tecla(palabra, &k);
-    char primera[3] = {palabra[0], k == 2 ? palabra[1] : 0, 0};
-    const char *p = toca_mayuscula(e) ? mayuscula(primera) : primera;
-    const size_t largo = strlen(palabra), np = strlen(p);
-    if (e->ini + (int)largo < N0_ENTRADA_MAX) {
-        memcpy(e->texto + e->ini, p, np);
-        memcpy(e->texto + e->ini + np, palabra + k, largo - (size_t)k + 1);
-        e->n = (int16_t)(e->ini + (int)largo);
-        if (n0_entrada_caracteres(e) <= e->tope) return true;
+// Las de lo que hay escrito ahora. Con la palabra sin empezar, las más corrientes, que son casi
+// la mitad de una frase; detrás de un punto no.
+static void sugerir(n0_entrada_t *e) {
+    e->nop = 0;
+    if (!e->sugiere) return;
+    const int i = n0_pal_inicio(e->texto, e->n);
+    if (e->n - i >= N0_PAL_MAX) return;
+    if (i == e->n && (e->n < 2 || e->texto[e->n - 1] != ' ' || n0_pal_inicio(e->texto, e->n - 1) == e->n - 1)) return;
+    e->nop = (int8_t)n0_pal_buscar(e->texto + i, e->op);
+    // Con la mayúscula con que se ha empezado.
+    if (i == e->n) return;
+    const char *p = e->texto + i;
+    const bool alta = (p[0] >= 'A' && p[0] <= 'Z') || ((unsigned char)p[0] == 0xC3 && (unsigned char)p[1] < 0xA0);
+    for (int k = 0; alta && k < e->nop; k++) {
+        const int va = (unsigned char)e->op[k][0] == 0xC3 ? 2 : 1;
+        char primera[3] = {e->op[k][0], va == 2 ? e->op[k][1] : 0, 0};
+        memcpy(e->op[k], mayuscula(primera), (size_t)va);
     }
-    memcpy(e->texto + e->ini, antes, (size_t)(n - e->ini) + 1);
-    e->n = n;
-    return false;
 }
 
-// Lo que se lleva pulsado, en el texto. Sin ninguna palabra que empiece así, un «?» por letra.
-static bool componer(n0_entrada_t *e) {
-    int enteras;
-    char ver[N0_PAL_MAX];
-    e->elegida = -1;
-    e->nop = (int8_t)n0_pal_buscar(e->cifras, e->op, &enteras);
-    e->enteras = (int8_t)enteras;
-    size_t b = 0;
-    if (e->nop) {
-        for (int i = 0, k; i < e->nc; i++, b += (size_t)k) n0_pal_tecla(e->op[0] + b, &k);
-        memcpy(ver, e->op[0], b);
-    } else {
-        for (; b < (size_t)e->nc; b++) ver[b] = '?';
-    }
-    ver[b] = 0;
-    return poner_palabra(e, ver);
+// La que se acaba de terminar, si se ha escrito aquí.
+static void aprender(const n0_entrada_t *e) {
+    if (!e->sugiere) return;
+    const int i = n0_pal_inicio(e->texto, e->n), k = e->n - i;
+    char w[N0_PAL_MAX];
+    if (i < e->desde || k == 0 || k >= N0_PAL_MAX) return;
+    memcpy(w, e->texto + i, (size_t)k + 1);
+    // La mayúscula de principio de frase no es suya.
+    const bool sola = w[0] >= 'A' && w[0] <= 'Z' && !(w[1] >= 'A' && w[1] <= 'Z');
+    if (sola && (i == 0 || (i >= 2 && strchr(".?", e->texto[i - 2])))) w[0] = (char)(w[0] | 0x20);
+    n0_pal_aprender(w);
 }
 
-static void soltar(n0_entrada_t *e) {
-    e->nc = e->nop = 0;
-    e->cifras[0] = 0;
-    e->elegida = -1;
-}
-
-static void grupo(n0_entrada_t *e, int g, int16_t veces) {
-    for (; veces > 0; veces--) {
-        if (e->elegida >= 0) soltar(e);
-        if (e->nc == 0) {
-            if (!separar(e)) return;
-            e->ini = e->n;
-        }
-        if (e->nc == N0_PAL_LETRAS) return;
-        e->cifras[e->nc++] = (char)('0' + g);
-        e->cifras[e->nc] = 0;
-        if (componer(e)) continue;
-        e->cifras[--e->nc] = 0;  // no cabe otra letra
-        if (e->nc) componer(e);
+static void poner_sugerida(n0_entrada_t *e, int k) {
+    const int16_t n = e->n, i = (int16_t)n0_pal_inicio(e->texto, n);
+    const int largo = (int)strlen(e->op[k]);
+    char antes[N0_PAL_MAX];
+    memcpy(antes, e->texto + i, (size_t)(n - i) + 1);
+    if (i + largo >= N0_ENTRADA_MAX) return;
+    memcpy(e->texto + i, e->op[k], (size_t)largo + 1);
+    e->n = (int16_t)(i + largo);
+    if (n0_entrada_caracteres(e) > e->tope) {  // no cabe: como si nada
+        memcpy(e->texto + i, antes, (size_t)(n - i) + 1);
+        e->n = n;
         return;
     }
+    const int16_t sin = e->n;
+    escribe(e, " ");
+    e->suelto = e->n > sin;
+    e->ini = i;
+    memcpy(e->antes, antes, sizeof(antes));
+    e->deshace = true;
 }
 
-// La palabra, y con más veces las siguientes opciones, dando la vuelta.
-static void palabra(n0_entrada_t *e, int16_t veces) {
-    if (e->nc == 0) {
-        separar(e);
+static void teclear(n0_entrada_t *e, const char *s) {
+    const bool suelto = e->suelto;
+    e->suelto = e->deshace = false;
+    if (suelto && s[0] == ' ') return;  // ya está puesto
+    if (suelto && s[1] == 0 && strchr(".,:;?)", s[0])) {
+        cortar(e, (int16_t)(e->n - 1));
+        escribe(e, s);
+        escribe(e, " ");
+        e->suelto = e->texto[e->n - 1] == ' ';
         return;
     }
-    for (int i = 0; e->nop && i < veces; i++) {
-        // La que no quepa se salta.
-        for (int k = 0; k < e->nop; k++) {
-            e->elegida = (int8_t)((e->elegida + 1) % e->nop);
-            if (poner_palabra(e, e->op[e->elegida])) break;
-        }
-    }
-    if (e->nop) separar(e);
+    const int k = (int)strlen(s);
+    if (n0_pal_inicio(s, k) == k) aprender(e);  // no es una letra: la palabra se ha acabado
+    escribe(e, s);
 }
 
-static void borrar_rapido(n0_entrada_t *e, int16_t veces) {
-    for (; veces > 0; veces--) {
-        if (e->nc && e->elegida < 0) {
-            e->cifras[--e->nc] = 0;
-            if (e->nc) componer(e);
-            else cortar(e, e->ini);
+static void borrar(n0_entrada_t *e) {
+    if (e->deshace) {
+        cortar(e, e->ini);
+        const size_t k = strlen(e->antes);
+        memcpy(e->texto + e->n, e->antes, k + 1);
+        e->n = (int16_t)(e->n + (int)k);
+    } else borra(e);
+    e->suelto = e->deshace = false;
+}
+
+static void acabar(n0_entrada_t *e) {
+    aprender(e);
+    while (e->sugiere && e->n > 0 && e->texto[e->n - 1] == ' ') cortar(e, (int16_t)(e->n - 1));
+    e->estado = N0_ENTRADA_HECHA;
+}
+
+void n0_entrada_abrir(n0_ctx_t *c, n0_entrada_t *e, const char *etiqueta, const char *inicial, int16_t tope) {
+    n0_entrada_init(e, etiqueta, inicial, tope, true);
+    e->desde = e->n;
+    e->sugiere = !c->sv->gusto || c->sv->gusto(c, N0_GUSTO_TECLADO, -1) != N0_SIN_SUGERENCIAS;
+    sugerir(e);
+}
+
+// El cursor por la rejilla y por las sugerencias, que son dos filas más por arriba.
+static void mover(n0_entrada_t *e, uint8_t accion, int16_t paso) {
+    enum { S = N0_TECLADO_SUGIERE_COLS, C = N0_TECLADO_COLS, ULTIMA = N0_TECLADO_CELDAS - N0_TECLADO_COLS };
+    static const int8_t BAJA[S] = {1, 4, 7};  // la columna de debajo del medio de cada una
+    if (e->nop == 0) {
+        e->celda = n0_teclado_mover(e->celda, accion, paso);
+        return;
+    }
+    const int filas = (e->nop + S - 1) / S;
+    for (; paso > 0; paso--) {
+        int k = e->celda - N0_TECLADO_CELDAS;
+        const bool sube = accion == N0_ACT_ANTERIOR, baja = accion == N0_ACT_SIGUIENTE;
+        if (k < 0) {
+            if ((sube && e->celda < C) || (baja && e->celda >= ULTIMA)) {
+                k = (sube ? filas - 1 : 0) * S + e->celda % C * S / C;
+                if (k >= e->nop) k = e->nop - 1;
+                e->celda = (int16_t)(N0_TECLADO_CELDAS + k);
+            } else e->celda = n0_teclado_mover(e->celda, accion, 1);
             continue;
         }
-        soltar(e);
-        if (e->n == 0) {
-            e->estado = N0_ENTRADA_CANCELADA;
-            return;
+        const int f = k / S, de = f * S, hay = e->nop - de < S ? e->nop - de : S;
+        if (sube && f == 0) e->celda = (int16_t)(ULTIMA + BAJA[k % S]);
+        else if (baja && f == filas - 1) e->celda = BAJA[k % S];
+        else {
+            if (sube) k -= S;
+            else if (baja) k = k + S < e->nop ? k + S : e->nop - 1;
+            else k = de + (k - de + (accion == N0_ACT_DERECHA ? 1 : hay - 1)) % hay;
+            e->celda = (int16_t)(N0_TECLADO_CELDAS + k);
         }
-        // Lo que ya está puesto se va por palabras: letra a letra no se acaba nunca.
-        int16_t n = e->n;
-        while (n > 0 && e->texto[n - 1] == ' ') n--;
-        while (n > 0 && e->texto[n - 1] != ' ') n--;
-        cortar(e, n);
     }
-}
-
-static void signo(n0_entrada_t *e, char s) {
-    soltar(e);
-    if (e->n == 0) return;
-    if (e->texto[e->n - 1] == ' ') cortar(e, (int16_t)(e->n - 1));
-    const char t[2] = {s, 0};
-    escribe(e, t);
-    separar(e);
-}
-
-static void a_las_letras(n0_entrada_t *e) {
-    soltar(e);
-    if (separar(e)) {
-        e->ini = e->n;
-        e->celda = 0;
-        e->letras = true;
-    }
-}
-
-// De vuelta de la rejilla: las palabras que se han escrito en ella, para la próxima.
-static void de_las_letras(n0_entrada_t *e) {
-    e->letras = false;
-    for (int16_t i = e->ini < e->n ? e->ini : e->n; i < e->n;) {
-        char w[N0_PAL_MAX];
-        int16_t f = i;
-        while (f < e->n && e->texto[f] != ' ') f++;
-        // Sin el signo de detrás.
-        int16_t fin = f;
-        while (fin > i && strchr(".,:;?)", e->texto[fin - 1])) fin--;
-        if (fin - i < N0_PAL_MAX) {
-            memcpy(w, e->texto + i, (size_t)(fin - i));
-            w[fin - i] = 0;
-            // La mayúscula de principio de frase no es suya.
-            const bool sola = w[0] >= 'A' && w[0] <= 'Z' && !(w[1] >= 'A' && w[1] <= 'Z');
-            if (sola && (i == 0 || (i >= 2 && strchr(".?", e->texto[i - 2])))) w[0] = (char)(w[0] | 0x20);
-            n0_pal_aprender(w);
-        }
-        i = (int16_t)(f + 1);
-    }
-    separar(e);
-}
-
-static bool evento_rapido(n0_entrada_t *e, const n0_evento_t *ev, int16_t paso) {
-    int g = -1;
-    for (int i = 0; i < 4; i++)
-        if (DE_GRUPO[i] == ev->accion) g = i;
-    if (e->signos) {
-        e->signos = false;
-        // Lo compuesto se da por bueno; lo que no es ninguna palabra se quita.
-        if (g >= 0 && e->nc && e->elegida < 0) {
-            if (e->nop) palabra(e, 1);
-            else cortar(e, e->ini);
-        }
-        if (g == 3) a_las_letras(e);
-        else if (g >= 0) signo(e, ".,?"[g]);
-        if (g >= 0 || ev->accion == N0_ACT_IZQUIERDA || ev->accion == N0_ACT_DERECHA || ev->accion == N0_ACT_ELEGIR_LARGO) return true;
-    }
-    if (g >= 0) grupo(e, g, paso);
-    else if (ev->accion == N0_ACT_DERECHA) palabra(e, paso);
-    else if (ev->accion == N0_ACT_IZQUIERDA) borrar_rapido(e, paso);
-    else if (ev->accion == N0_ACT_ELEGIR_LARGO) e->signos = true;
-    else if (ev->accion == N0_ACT_ATRAS_LARGO) {
-        if (e->nc && e->elegida < 0) {
-            if (e->nop) palabra(e, 1);
-            else {
-                // Lo que no es ninguna palabra no se guarda, y se ve que se ha ido.
-                cortar(e, e->ini);
-                soltar(e);
-                if (e->n) return true;
-            }
-        }
-        while (e->n > 0 && e->texto[e->n - 1] == ' ') cortar(e, (int16_t)(e->n - 1));
-        e->estado = e->n > 0 ? N0_ENTRADA_HECHA : N0_ENTRADA_CANCELADA;
-    } else return false;
-    return true;
 }
 
 bool n0_entrada_evento(n0_entrada_t *e, const n0_evento_t *ev) {
     if (!e || !ev || ev->tipo != N0_EV_ACCION) return false;
     if (e->estado != N0_ENTRADA_ESCRIBIENDO) return false;
-    int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
-    const n0_celda_t *c = n0_teclado_celda(e->celda);
-
-    if (e->rapido && !e->letras) return evento_rapido(e, ev, paso);
-    // Prestada, lo que cerraría el campo devuelve al otro teclado.
-    if (e->letras && (ev->accion == N0_ACT_ATRAS_LARGO || (ev->accion == N0_ACT_ATRAS && e->n == 0) ||
-                      (ev->accion == N0_ACT_ELEGIR && c->tipo == N0_CELDA_HECHO))) {
-        de_las_letras(e);
-        return true;
-    }
+    const int16_t paso = (int16_t)(ev->repeat > 0 ? ev->repeat : 1);
 
     switch (ev->accion) {
         case N0_ACT_ANTERIOR:
         case N0_ACT_SIGUIENTE:
         case N0_ACT_IZQUIERDA:
         case N0_ACT_DERECHA:
-            e->celda = n0_teclado_mover(e->celda, ev->accion, paso);
+            mover(e, ev->accion, paso);
             return true;
 
         case N0_ACT_ELEGIR:
-        case N0_ACT_ELEGIR_LARGO:
-            switch (c->tipo) {
-                case N0_CELDA_BORRAR: borra(e); break;
-                case N0_CELDA_HECHO: e->estado = N0_ENTRADA_HECHA; break;
-                default:
-                    // Mantener sobre una celda sin cara larga escribe la
-                    // corta. La alternativa era no hacer nada, y «no pasa
-                    // nada» con el dedo puesto se lee como aparato colgado.
-                    escribe(e, (ev->accion == N0_ACT_ELEGIR_LARGO && c->alt) ? c->alt : c->car);
-                    break;
-            }
-            return true;
+        case N0_ACT_ELEGIR_LARGO: {
+            const n0_celda_t *c = n0_teclado_celda(e->celda);
+            if (e->celda >= N0_TECLADO_CELDAS) poner_sugerida(e, e->celda - N0_TECLADO_CELDAS);
+            else if (c->tipo == N0_CELDA_BORRAR) borrar(e);
+            else if (c->tipo == N0_CELDA_HECHO) acabar(e);
+            // Mantener sobre una celda sin cara larga escribe la corta. La alternativa era no
+            // hacer nada, y «no pasa nada» con el dedo puesto se lee como aparato colgado.
+            else teclear(e, ev->accion == N0_ACT_ELEGIR_LARGO && c->alt ? c->alt : c->car);
+            break;
+        }
 
         case N0_ACT_ATRAS:
             // Atrás borra, y con el campo vacío cierra. Es lo que hace
             // cualquier teléfono y ahorra gastar otra tecla en «cancelar».
-            if (e->n == 0)
-                e->estado = N0_ENTRADA_CANCELADA;
-            else
-                borra(e);
-            return true;
+            if (e->n == 0) e->estado = N0_ENTRADA_CANCELADA;
+            else borrar(e);
+            break;
 
         case N0_ACT_ATRAS_LARGO:
-            e->estado = e->n > 0 ? N0_ENTRADA_HECHA : N0_ENTRADA_CANCELADA;
-            return true;
+            acabar(e);
+            if (e->n == 0) e->estado = N0_ENTRADA_CANCELADA;
+            break;
 
         default:
             // Lo que no es del teclado —sincronizar, apagar— no lo toca: lo
@@ -454,36 +361,24 @@ bool n0_entrada_evento(n0_entrada_t *e, const n0_evento_t *ev) {
             // llegara, devolver false es lo correcto.
             return false;
     }
+    sugerir(e);
+    // Con menos que antes, el cursor se queda en la última; sin ninguna, baja a las letras.
+    if (e->celda >= N0_TECLADO_CELDAS + e->nop)
+        e->celda = (int16_t)(e->nop ? N0_TECLADO_CELDAS + e->nop - 1 : 0);
+    return true;
 }
 
 int16_t n0_entrada_vista(n0_vista_t *v, int16_t padre, const n0_entrada_t *e) {
     const int16_t n = n0_entrada_nodo(v, padre, e->etiqueta, e->texto, e->celda, n0_entrada_caracteres(e), e->tope);
-    if (!e->rapido || e->letras) return n;
-    n0_entrada_rapida(v, n, e->nc && e->elegida < 0 ? e->texto + e->ini : NULL, e->elegida);
-    for (int i = 0; e->nc && i < e->nop; i++) n0_fila(v, n, e->op[i], NULL, N0_MARCA_NINGUNA);
-    if (e->nc && !e->nop) {
-        n0_fila(v, n, NULL, "Palabra desconocida.", N0_MARCA_NINGUNA);
-        n0_fila(v, n, NULL, "Mantén el segundo botón y", N0_MARCA_NINGUNA);
-        n0_fila(v, n, NULL, "elige Letras para escribirla.", N0_MARCA_NINGUNA);
-    } else if (!e->nc) {
-        n0_fila(v, n, NULL, "Una pulsación por letra.", N0_MARCA_NINGUNA);
-        n0_fila(v, n, NULL, "Lado derecho: aceptar o cambiar.", N0_MARCA_NINGUNA);
-        n0_fila(v, n, NULL, "Lado izquierdo: borrar.", N0_MARCA_NINGUNA);
-    }
+    if (!e->sugiere) return n;
+    n0_entrada_sugiere(v, n);
+    for (int i = 0; i < e->nop; i++) n0_fila(v, n, e->op[i], NULL, N0_MARCA_NINGUNA);
     return n;
 }
 
 void n0_entrada_barra(n0_vista_t *v, int16_t padre, const n0_entrada_t *e, const char *hecho) {
+    (void)e;
     const int16_t b = n0_barra(v, padre);
-    if (e->rapido && !e->letras) {
-        static const char *const SIGNOS[4] = {"Punto", "Coma", "?", "Letras"};
-        for (int i = 0; i < 4; i++) n0_accion(v, b, (n0_accion_t)DE_GRUPO[i], e->signos ? SIGNOS[i] : n0_pal_grupos[i]);
-        n0_accion(v, b, N0_ACT_IZQUIERDA, "Borrar");
-        n0_accion(v, b, N0_ACT_DERECHA, "Palabra");
-        n0_accion(v, b, N0_ACT_ELEGIR_LARGO, e->signos ? "Volver" : "Signos");
-        n0_accion(v, b, N0_ACT_ATRAS_LARGO, hecho);
-        return;
-    }
     // Las dos laterales no se pintan —la barra son las cuatro de abajo—, pero se declaran: son
     // acciones que la pantalla acepta.
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Izq.");
@@ -493,5 +388,5 @@ void n0_entrada_barra(n0_vista_t *v, int16_t padre, const n0_entrada_t *e, const
     n0_accion(v, b, N0_ACT_ELEGIR, "Escribir");
     n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Mayúscula");
     n0_accion(v, b, N0_ACT_ATRAS, "Borrar");
-    n0_accion(v, b, N0_ACT_ATRAS_LARGO, e->letras ? "Volver" : hecho);
+    n0_accion(v, b, N0_ACT_ATRAS_LARGO, hecho);
 }

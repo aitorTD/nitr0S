@@ -457,11 +457,8 @@ int16_t n0_entrada_nodo(n0_vista_t *v, int16_t padre, const char *etiqueta,
     return i;
 }
 
-void n0_entrada_rapida(n0_vista_t *v, int16_t i, const char *compone, int16_t elegida) {
-    if (i < 0) return;
-    v->nodos[i].modo = 1;
-    v->nodos[i].c = compone;
-    v->nodos[i].sel = elegida;
+void n0_entrada_sugiere(n0_vista_t *v, int16_t i) {
+    if (i >= 0) v->nodos[i].modo = 1;
 }
 
 static bool vacio_str(const char *s) { return s == NULL || s[0] == '\0'; }

@@ -26,6 +26,10 @@
 #define N0_TECLADO_FILAS 5
 #define N0_TECLADO_CELDAS (N0_TECLADO_COLS * N0_TECLADO_FILAS)
 
+// Las palabras sugeridas van encima, en filas de tres. Son celdas también: la k es la
+// N0_TECLADO_CELDAS + k.
+#define N0_TECLADO_SUGIERE_COLS 3
+
 // La barra espaciadora ocupa las ocho primeras columnas de la última fila. El
 // espacio es, de largo, el carácter más frecuente, y así se llega a él
 // bajando desde cualquier columna de la fila de los números sin apuntar.
@@ -86,34 +90,29 @@ typedef struct {
     uint8_t mayus_inicial;
     const char *etiqueta;
 
-    // --- El teclado rápido ---
-    bool rapido;          // cuatro teclas y diccionario en vez de la rejilla
-    bool signos;          // las cuatro teclas son signos, por una vez
-    bool letras;          // la rejilla, prestada: al acabar se vuelve
-    int16_t ini;          // dónde empieza la palabra de ahora, o lo prestado
-    char cifras[N0_PAL_LETRAS + 1];
-    int16_t nc;           // letras pulsadas de la que se compone; 0, ninguna
+    // --- Las sugerencias ---
+    bool sugiere;
+    int16_t desde;        // lo que ya había al abrir: de ahí no se aprende
     char op[N0_PAL_OPCIONES][N0_PAL_MAX];
-    int8_t nop, enteras;
-    int8_t elegida;       // la opción puesta, o -1 si se está componiendo
+    int8_t nop;
+    bool suelto;          // el último espacio lo ha puesto una sugerencia
+    int16_t ini;          // dónde ha ido la última, y qué había: Borrar la deshace
+    char antes[N0_PAL_MAX];
+    bool deshace;
 } n0_entrada_t;
 
-// EL TECLADO RÁPIDO: cuatro teclas, una pulsación por letra, y la palabra la pone el
-// diccionario (palabras.h). En qué se convierte cada acción:
+// LAS SUGERENCIAS. Se escribe con la rejilla, letra a letra, y encima salen las palabras que
+// empiezan por lo que se lleva: se sube a ellas con el cursor y «Escribir» pone la palabra entera,
+// con sus tildes y un espacio detrás. No hay ningún botón que cambie de oficio.
 //
-//   atrás, elegir, anterior, siguiente   los cuatro grupos de letras
-//   derecha                              pone la palabra; otra vez, la siguiente opción
-//   izquierda                            borra: una letra, o la palabra si ya está puesta
-//   elegir largo                         punto, coma, interrogación, o la rejilla
-//   atrás largo                          guarda; con el campo vacío, cierra
+// Un signo detrás de una de esas se pega a ella, y Borrar recién puesta la deshace. Lo que se
+// escribe entero y no está en el diccionario se aprende.
 //
-// Lo que se compone ya está en `texto`, desde `ini`, para que quien lo pinte no sepa nada.
-//
-// Es una opción de Ajustes, y necesita que las seis teclas tengan esas acciones. Falso si no.
-bool n0_teclado_rapido_vale(n0_ctx_t *c);
+// Con N0_GUSTO_TECLADO en N0_SIN_SUGERENCIAS no salen.
+#define N0_SIN_SUGERENCIAS 2
 
-// Abrir un campo con el teclado que haya elegido quien lo usa. Una contraseña va siempre con
-// n0_entrada_init, que es la rejilla.
+// Abrir un campo en el que se escriben palabras. Una contraseña va siempre con n0_entrada_init,
+// que ni sugiere ni aprende.
 void n0_entrada_abrir(n0_ctx_t *c, n0_entrada_t *e, const char *etiqueta, const char *inicial, int16_t tope);
 
 void n0_entrada_init(n0_entrada_t *e, const char *etiqueta, const char *inicial,

@@ -1,6 +1,6 @@
 # Teclado en el aparato
 
-**CONSTRUIDO el 16-12-2026; el rápido, a elegir en Ajustes, el 23-12-2026.** La primera mitad
+**CONSTRUIDO el 16-12-2026; con palabras sugeridas desde el 25-12-2026.** La primera mitad
 de esta página —alcance, qué mueve en el modelo— se escribió antes de que el
 aparato pintara un píxel, para que el renderizador y el árbol de vista no se
 diseñaran de una forma que lo impidiera después. La segunda mitad es del
@@ -283,48 +283,43 @@ Un recordatorio escrito en el aparato **va sin hora**. Ponerle una inventada
 sería peor que no ponerle ninguna; la hora se pone desde la consola, que es
 donde hay con qué elegirla.
 
-### El teclado rápido (23-12-2026)
+### Las palabras sugeridas (25-12-2026)
 
 La rejilla cuesta unas cuatro pulsaciones por letra, y una frase de setenta son casi
-trescientas. Con Notas ya se escriben frases, así que hay otro teclado, **a elegir en
-Ajustes › Teclados**. De fábrica sigue puesta la rejilla.
+trescientas. Encima de ella salen **hasta seis palabras que empiezan por lo que se lleva
+escrito**, en dos filas de tres. Se sube con el cursor, «Escribir» pone la palabra entera y su
+espacio, y se sigue.
 
-**Una pulsación por letra.** Las cuatro teclas de abajo son cuatro trozos del abecedario y
-qué palabra es lo decide un diccionario de 32 944 que va en el firmware:
+* **Nada cambia de oficio.** Los seis botones hacen lo mismo que en la rejilla, y lo que se
+  teclea es lo que se ve: escribir una letra nunca toca las de antes. Quien no mire las
+  sugerencias escribe como siempre.
+* **Ahorran un 46 % de las pulsaciones**, en las frases de `test_teclado_sugiere`. Una
+  fila de tres ahorraba menos, y tres filas de dos, lo mismo que dos de tres.
+* **Las tildes y las eñes las pone el diccionario**: «manan» sugiere «mañana». La que ya está
+  escrita entera y solo le falta la tilde sale la primera.
+* **Con la palabra sin empezar salen las seis más corrientes** (de, la, que, el, en, y), que son
+  casi la mitad de una frase. Detrás de un punto, no.
+* **Un punto o una coma se pegan a la palabra sugerida**, y Borrar recién puesta la deshace y
+  vuelve a las letras que había.
+* **Lo que no conoce se aprende** al acabar de escribirlo, y la próxima vez sale detrás de la
+  primera. Caben 1 KB; cuando no caben se van las primeras. Se guardan en el aparato, no se
+  sincronizan, y en Ajustes › Teclado se pueden olvidar.
+* **Las contraseñas ni sugieren ni aprenden**: no están en ningún diccionario, y no tienen que
+  acabar en la lista de aprendidas.
+* Se pueden quitar en Ajustes › Teclado.
 
-| Tecla | Pulsada | Mantenida |
-|---|---|---|
-| Inferior 1 | `abcdef` | guarda |
-| Inferior 2 | `ghijkl` | signos: punto, coma, `?` o la rejilla |
-| Inferior 3 | `mnñopqr` | |
-| Inferior 4 | `stuvwxyz` | |
-| Lateral derecha | pone la palabra; otra vez, la siguiente opción | |
-| Lateral izquierda | borra una letra, o la palabra entera si ya está puesta | |
+El diccionario son 32 944 palabras en orden alfabético y en bloques de 64; de cada una se guarda
+solo lo que no comparte con la de antes. Son 154 KB, la mitad que enteras.
 
-* **El reparto está medido.** De todos los cortes del abecedario en cuatro, este es el que más
-  veces acierta a la primera: el 86 % de las palabras, contadas por lo que se usan
-  (`herramientas/palabras.py --medir`). Y va en orden, que es lo que se encuentra sin buscar.
-* **Las seis opciones están siempre a la vista**: primero las que tienen esas letras justas,
-  de más a menos corriente, y luego las que empiezan así. La opción N son N pulsaciones de la lateral derecha.
-* **Las tildes las pone el diccionario**, y la mayúscula de los nombres propios también. El
-  espacio entre palabras sale solo.
-* **Lo que no conoce lo dice**, con un `?` por letra, y no lo guarda a medias. Se escribe con la
-  rejilla —segunda tecla mantenida, «Letras»— y **se aprende**: la próxima vez sale. Caben 1 KB
-  de palabras aprendidas; cuando no caben se van las primeras. Se guardan en el aparato, no se
-  sincronizan, y en Ajustes › Teclados se pueden olvidar.
-* **Las contraseñas van siempre con la rejilla.** No están en ningún diccionario, y no tienen
-  que acabar en la lista de aprendidas.
-* **Necesita las seis teclas.** Si en el mapa de alguien falta una de las seis acciones, Ajustes
-  dice «Faltan teclas» y se usa la rejilla: nadie se queda sin poder escribir.
-
-En las seis frases de la prueba salen menos de 1,25 pulsaciones por letra, contando el espacio
-y elegir. Lo prueba `test_teclado_rapido_escribe`; en la mano está por ver.
+**Hubo otro, el rápido, del 23 al 25-12-2026**: una pulsación por letra en cuatro teclas de seis u
+ocho letras cada una, y el diccionario decidía la palabra. Gastaba la mitad de pulsaciones que
+este y no se entendía: pulsabas la de la C y ponía «Católica», y había que fiarse de que al final
+saldría lo que querías. Se quitó en cuanto se usó un rato. **Menos pulsaciones no es más rápido si
+hay que pararse a pensar en cada una.**
 
 ### Lo que queda
 
-**El catálogo como atajo**: enseñar encima del teclado hasta tres sugerencias de los artículos
-frecuentes. Elegir «Leche» de una lista son dos pulsaciones y teclearlo, bastantes más. El teclado
-sigue siendo el último recurso, no el primero.
+**El catálogo como atajo**: que en Compra las sugerencias sean primero los artículos frecuentes.
 
 Lo que tarda el cristal en repintar una tecla está medido en
 [fantasmas y refresco](fantasmas-y-refresco.md#medido-en-el-cristal-la-cuenta-de-arriba-estaba-mal-20-12-2026-por-la-noche).

@@ -1,4 +1,12 @@
 [
+  {"version": "0.9.32", "fecha": "2026-12-25",
+   "aparato": [
+     "El teclado sugiere palabras a partir de las primeras letras. Para añadir una, sube hasta ella y pulsa Escribir.",
+     "Aprende las palabras nuevas que escribes.",
+     "Se retira el teclado rápido.",
+     "Las sugerencias se pueden desactivar en Ajustes › Teclado."
+   ],
+   "panel": []},
   {"version": "0.9.31", "fecha": "2026-12-25",
    "aparato": [
      "Avisos de los recordatorios rediseñados: cada tema tiene su propia animación y su propia pantalla.",

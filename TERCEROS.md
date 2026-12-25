@@ -96,7 +96,7 @@ logotipos ni letras de Apple, Microsoft o Mobius Digital; las marcas son de sus 
 (<https://github.com/nothings/stb>), dominio público o MIT, a elegir. Está tal cual
 se publicó, con su licencia al final del fichero. Abre las portadas de los libros.
 
-## Las palabras del teclado rápido
+## Las palabras que sugiere el teclado
 
 `firmware/nucleo/palabras_datos.c` lo escribe `herramientas/palabras.py` a partir de
 **wordfreq**, de Robyn Speer (<https://github.com/rspeer/wordfreq>): qué palabras hay en

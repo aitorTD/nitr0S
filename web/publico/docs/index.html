@@ -67,7 +67,7 @@
 <li><a href="#comprar">Montarlo</a><span>El dispositivo, la Raspberry Pi y la grabación, paso a paso</span></li>
 <li><a href="#firmware">Entenderlo y modificarlo</a><span>El hardware, el firmware y tu primera aplicación</span></li>
 </ul>
-<p class="nota">Corresponde a la versión 0.9.31. Actualizado el 25 de diciembre de 2026.</p>
+<p class="nota">Corresponde a la versión 0.9.32. Actualizado el 25 de diciembre de 2026.</p>
 </div>
 <figure class="portada-d"><svg class="aparato" viewBox="-64 -54 608 992" aria-hidden="true" aria-label="El dispositivo por delante, con el número de GPIO de cada tecla: 0 en el lado izquierdo; 3 y 7 en el derecho; 9, 8, 5 y 2 abajo.">
 <rect x="-61" y="181" width="20" height="132" rx="6"/><rect x="521" y="181" width="20" height="132" rx="6"/><rect x="521" y="37" width="20" height="60" rx="6"/>
@@ -264,7 +264,7 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 <h3>Widgets</h3>
 <p>La pantalla de inicio admite dos widgets: recordatorios, horario, compra, calendario o clima. La pantalla de apagado admite tres y se mantiene visible sin consumir batería.</p>
 <h3>Teclado</h3>
-<p>El modo <strong>Letra a letra</strong> muestra una cuadrícula de caracteres. El modo <strong>Rápido</strong> distribuye el alfabeto entre las cuatro teclas inferiores y predice la palabra con un diccionario de 32 944 entradas; acierta en la primera sugerencia el 86 % de las veces, ponderado por frecuencia de uso. Las palabras desconocidas se introducen letra a letra y quedan guardadas en el dispositivo. Las contraseñas se introducen siempre letra a letra.</p>
+<p>Los caracteres se muestran en una cuadrícula. Al escribir, aparecen encima hasta seis palabras sugeridas, con sus tildes, tomadas de un diccionario de 32 944 entradas. Para añadir una palabra completa, se sube hasta ella con el cursor y se pulsa <em>Escribir</em>. Con las sugerencias se necesitan casi la mitad de pulsaciones. Las palabras que no están en el diccionario se guardan en el dispositivo y se sugieren la próxima vez. En las contraseñas no hay sugerencias. Se pueden desactivar en <em>Ajustes › Teclado</em>.</p>
 <h3>Wifi y batería</h3>
 <p>El dispositivo guarda hasta cuatro redes. El interruptor de la wifi funciona como modo avión. La sección <em>Batería</em> muestra una gráfica de catorce días y estima la autonomía restante a partir del consumo real, tras un descenso de al menos el 5 %.</p>
 <h3>El panel web</h3>
@@ -379,9 +379,9 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 
 <section id="peso" aria-labelledby="t-peso">
 <h2 id="t-peso">Tamaño</h2>
-<p>El firmware completo ocupa <strong>2 455 184 bytes</strong>, unos 2,3 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 6 %. Algo más de la mitad corresponde al código y los datos de nitr0S; el resto, al sistema de Espressif.</p>
-<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>1 100 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:42.4%"></i></dd><dd>466 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:27.5%"></i></dd><dd>302 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:15.6%"></i></dd><dd>172 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:14.5%"></i></dd><dd>160 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:12.5%"></i></dd><dd>137 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:6.9%"></i></dd><dd>76 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:4.1%"></i></dd><dd>45 KB</dd></div></dl>
-<p class="nota">Versión 0.9.31. El desglose es aproximado y se ha calculado a partir de los objetos compilados. La barra rayada corresponde a código ajeno a nitr0S.</p>
+<p>El firmware completo ocupa <strong>2 305 312 bytes</strong>, unos 2,2 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 12 %. Algo más de la mitad corresponde al código y los datos de nitr0S; el resto, al sistema de Espressif.</p>
+<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>1 100 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:42.4%"></i></dd><dd>466 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:15.6%"></i></dd><dd>172 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:14.5%"></i></dd><dd>160 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:14.1%"></i></dd><dd>155 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:12.5%"></i></dd><dd>137 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:6.9%"></i></dd><dd>76 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:4.1%"></i></dd><dd>45 KB</dd></div></dl>
+<p class="nota">Versión 0.9.32. El desglose es aproximado y se ha calculado a partir de los objetos compilados. La barra rayada corresponde a código ajeno a nitr0S.</p>
 <table>
 <thead><tr><th>Otros datos</th><th class="n">Tamaño</th></tr></thead><tbody>
 <tr><th>RAM interna reservada al arrancar</th><td class="n">207 de 342 KB</td></tr>
@@ -468,7 +468,7 @@ static const n0_ficha_t FICHA = {
     .subtitulo = "Ejemplo mínimo",
     .texto = "Cuenta si has pulsado OK.",
     .novedades = "Primera versión.",
-    .version = "0.9.31",
+    .version = "0.9.32",
     .datos = "Este dispositivo",
 };
 

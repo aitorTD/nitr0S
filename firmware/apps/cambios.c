@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.32", "25 dic 2026",
+     "· El teclado sugiere palabras a partir de las primeras letras. Para añadir una, sube hasta ella y pulsa Escribir.\n· Aprende las palabras nuevas que escribes.\n· Se retira el teclado rápido.\n· Las sugerencias se pueden desactivar en Ajustes › Teclado."},
     {"0.9.31", "25 dic 2026",
      "· Avisos de los recordatorios rediseñados: cada tema tiene su propia animación y su propia pantalla.\n· El texto del recordatorio se muestra en grande.\n· Se retira el tema Menhir. Si estaba en uso, el dispositivo pasa al tema nitr0S."},
     {"0.9.30", "25 dic 2026",

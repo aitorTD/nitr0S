@@ -14,6 +14,7 @@
 #include "../nucleo/aviso.h"
 #include "../nucleo/diario.h"
 #include "../nucleo/lanzador.h"
+#include "../nucleo/teclado.h"
 #include "../apps/registro.h"
 #include "pbm.h"
 
@@ -336,8 +337,76 @@ static void sembrar_diario(void) {
     n0_diario_publicar();
 }
 
+// Escribir como lo haría alguien: el cursor hasta la letra, y la palabra en cuanto se sugiere. La
+// que ya está escrita entera no se vuelve a buscar.
+static const n0_nodo_t *entrada_de(n0_lanzador_t *l, const n0_vista_t **v) {
+    static uint8_t bits[ANCHO * ALTO / 8];
+    n0_lienzo_t lz;
+    n0_lienzo_init(&lz, bits, ANCHO, ALTO);
+    n0_pintar(l, &lz, &n0_maqueta_densa);
+    *v = n0_ultima_vista();
+    for (int16_t i = (*v)->nodos[0].hijo; i >= 0; i = (*v)->nodos[i].hermano)
+        if ((*v)->nodos[i].tipo == N0_NODO_ENTRADA) return &(*v)->nodos[i];
+    return NULL;
+}
+
+static void al_teclado(n0_lanzador_t *l, n0_accion_t a) {
+    const n0_evento_t ev = {N0_EV_ACCION, (uint8_t)a, 1, 0};
+    n0_evento(l, &ev);
+}
+
+static void cursor_a(n0_lanzador_t *l, int celda) {
+    const n0_vista_t *v;
+    const bool arriba = celda >= N0_TECLADO_CELDAS;
+    const int base = arriba ? N0_TECLADO_CELDAS : 0, cols = arriba ? N0_TECLADO_SUGIERE_COLS : N0_TECLADO_COLS;
+    for (int i = 0; i < 40; i++) {
+        const n0_nodo_t *n = entrada_de(l, &v);
+        if (!n || n->sel == celda) return;
+        const int esta = n->sel - base, quiere = celda - base;
+        if ((n->sel >= N0_TECLADO_CELDAS) != arriba) al_teclado(l, arriba ? N0_ACT_ANTERIOR : N0_ACT_SIGUIENTE);
+        else if (esta / cols != quiere / cols) al_teclado(l, esta > quiere ? N0_ACT_ANTERIOR : N0_ACT_SIGUIENTE);
+        else al_teclado(l, N0_ACT_DERECHA);
+    }
+}
+
+static void escribir(n0_lanzador_t *l, const char *t) {
+    const n0_vista_t *v;
+    while (*t) {
+        size_t k = 0;
+        while (t[k] && t[k] != ' ' && t[k] != '.') k++;
+        const n0_nodo_t *n = entrada_de(l, &v);
+        if (!n) return;
+        int va = -1, i = 0;
+        const int ini = n0_pal_inicio(n->b, (int)strlen(n->b));
+        const size_t hay = strlen(n->b + ini);
+        for (int16_t h = n->hijo; h >= 0 && k && t[k]; h = v->nodos[h].hermano, i++) {
+            const char *o = v->nodos[h].a;
+            // Lo que falta de la palabra es la cola de la sugerida, que puede traer antes una tilde.
+            if (strlen(o) >= hay + k && strlen(o) <= hay + k + 1 && !strncmp(o + strlen(o) - k, t, k) && !strncmp(o, n->b + ini, 1))
+                va = N0_TECLADO_CELDAS + i;
+        }
+        // La eñe, con una ene: ya la pone la sugerencia.
+        const bool enie = !strncmp(t, "ñ", 2);
+        size_t come = enie ? 2 : 1;
+        if (va >= 0) come = k + (t[k] == ' ');
+        else
+            for (int c = 0; c < N0_TECLADO_CELDAS && va < 0; c++) {
+                const n0_celda_t *q = n0_teclado_celda((int16_t)c);
+                if (q->car[0] && !strncmp(enie ? "n" : t, q->car, 1)) va = c;
+                else if (q->car[0] >= 'a' && q->alt && t[0] == q->alt[0]) va = c;
+            }
+        if (va < 0) {
+            fprintf(stderr, "  no sé escribir «%s»\n", t);
+            return;
+        }
+        cursor_a(l, va);
+        al_teclado(l, N0_ACT_ELEGIR);
+        t += come;
+    }
+}
+
 typedef struct {
-    const char *app;      // abrir esta app, o NULL para seguir
+    const char *app;      // abrir esta app, o NULL para seguir; con «=» delante, escribir lo que sigue
     n0_accion_t accion;
     uint8_t repeat;
     int cerrar;
@@ -746,14 +815,12 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "94d-nota-anadir"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "94e-nota-borrar"},
-        // Los teclados: se elige el rápido y se sigue la nota con él.
+        // El teclado: su ajuste, y se sigue la nota aceptando sugerencias.
         {NULL, 0, 0, 1, 0, NULL},
         {NULL, 0, 0, 1, 0, NULL},
         {"estado", 0, 0, 0, 0, NULL},
-        {NULL, N0_ACT_IZQUIERDA, 2, 0, 0, "95-ajustes-teclados"},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "95b-teclados"},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "95c-teclados-rapido"},
+        {NULL, N0_ACT_IZQUIERDA, 2, 0, 0, "95-ajustes-teclado"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "95b-teclado"},
         {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
         {NULL, N0_ACT_DERECHA, 3, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, "95d-sincronizar"},
@@ -766,61 +833,13 @@ int guion_ejecutar(const char *dir, int tema) {
         {NULL, 0, 0, 1, 0, NULL},
         {"notas", 0, 0, 0, 0, NULL},
         {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "96-rapido-vacio"},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, "96b-rapido-a-medias"},
-        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, "96c-rapido-puesta"},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, "96d-rapido-opciones"},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, "96e-rapido-la-segunda"},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_DERECHA, 0, 0, 0, NULL},
-        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ANTERIOR, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL}, {NULL, N0_ACT_ATRAS, 0, 0, 0, "96f-rapido-frase-larga"},
-        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, "96g-rapido-signos"},
-        {NULL, N0_ACT_ATRAS, 0, 0, 0, NULL},
-        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, NULL}, {NULL, N0_ACT_ELEGIR, 0, 0, 0, "96h-rapido-no-la-conoce"},
-        {NULL, N0_ACT_ELEGIR_LARGO, 0, 0, 0, NULL},
-        {NULL, N0_ACT_SIGUIENTE, 0, 0, 0, "96i-rapido-letras"},
-        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, NULL},
-        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "96j-nota-seguida"},
+        {NULL, N0_ACT_ELEGIR, 0, 0, 0, "96-teclado-vacio"},
+        {"=Pre", 0, 0, 0, 0, "96b-teclado-sugiere"},
+        {"=guntar ", 0, 0, 0, 0, "96c-teclado-puesta"},
+        {"=si la bibl", 0, 0, 0, 0, NULL},
+        {NULL, N0_ACT_ANTERIOR, 2, 0, 0, "96d-teclado-eligiendo"},
+        {"=ioteca abre el sabado por la mañana. Llevar el carnet y los libros que faltan", 0, 0, 0, 0, "96e-teclado-frase-larga"},
+        {NULL, N0_ACT_ATRAS_LARGO, 0, 0, 0, "96f-nota-seguida"},
     };
     const int N = (int)(sizeof(GUION) / sizeof(GUION[0]));
 
@@ -828,7 +847,9 @@ int guion_ejecutar(const char *dir, int tema) {
     for (int i = 0; i < N; i++) {
         const paso_t *p = &GUION[i];
         if (p->plazo > 1) g_adelanto += p->plazo;
-        if (p->app) {
+        if (p->app && p->app[0] == '=') {
+            escribir(&l, p->app + 1);
+        } else if (p->app) {
             n0_err_t e = n0_abrir(&l, p->app, true);
             if (e != N0_OK) fprintf(stderr, "  abrir %s dio %s\n", p->app, n0_err_codigo(e));
         } else if (p->cerrar) {

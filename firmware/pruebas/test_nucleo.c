@@ -5938,7 +5938,7 @@ static void test_pantalla_de_version(void) {
         wf_accion(&l, N0_ACT_ELEGIR, 1);
         pintar_la_de_arriba(&l);
         const n0_nodo_t *t = hay_nodo(N0_NODO_TEXTO);
-        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.31 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
+        COMPRUEBA(t && !strcmp(t->b, sabe ? "1.1 · Sin instalar" : "0.9.32 · 25 dic 2026"), "la primera es «%s»", t ? t->b : "");
         COMPRUEBA(t && !strcmp(t->a, sabe ? "· Un cambio.\n· Y otro." : n0_cambios[0].cambios), "las notas son «%s»", t ? t->a : "");
         wf_accion(&l, N0_ACT_IZQUIERDA, 1);
         pintar_la_de_arriba(&l);
@@ -5951,7 +5951,7 @@ static void test_pantalla_de_version(void) {
     for (int k = 0; k < n0_cambios_n; k++)
         for (int t = 0; t < N0_TEMAS; t++)
             COMPRUEBA(strlen(n0_cambios[k].cambios) < N0_FIRMWARE_NOTAS &&
-                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.31 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
+                      n0_texto_pagina(n0_tema(t), N0_PANEL_ANCHO, N0_PANEL_ALTO, "0.9.32 · 25 dic 2026", n0_cambios[k].cambios) == strlen(n0_cambios[k].cambios),
                       "las notas de la %s no caben con el tema %d", n0_cambios[k].version, t);
     // Sin nada nuevo no hay nada que elegir.
     g_fw = (n0_fw_t){.estado = N0_FW_AL_DIA, .corriente = true, .esta = "1.0"};
@@ -6321,94 +6321,138 @@ static void test_nadie_se_queda_con_atras_para_siempre(void) {
     n0_almacen_activar(NULL);
 }
 
-// --- El teclado rápido -------------------------------------------------------
+// --- Las sugerencias del teclado ----------------------------------------------
 
-static const uint8_t TR_GRUPO[4] = {N0_ACT_ATRAS, N0_ACT_ELEGIR, N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE};
 static int tr_puesto;
-static bool tr_sin_lateral;
 static int tr_gusto(n0_ctx_t *c, n0_gusto_t g, int poner) {
     (void)c;
     if (g != N0_GUSTO_TECLADO) return g == N0_GUSTO_INICIO ? 1 : 0;
     if (poner >= 0) tr_puesto = poner;
     return tr_puesto;
 }
-static n0_err_t tr_teclas(n0_ctx_t *c, n0_teclas_t *t) {
-    (void)c;
-    n0_teclas_defecto(t);
-    if (tr_sin_lateral) t->corta[N0_TECLA_LAT_DER] = N0_ACT__MAX;
-    return N0_OK;
-}
 static void tr_abrir(n0_entrada_t *e, const char *inicial, int16_t tope) {
     static n0_servicios_t sv;
     static n0_ctx_t c = {"prueba", N0_CAP_STORE, &sv, NULL, NULL, 0, 0, NULL};
     sv.gusto = tr_gusto;
-    sv.teclas_leer = tr_teclas;
-    tr_puesto = 1;
     n0_entrada_abrir(&c, e, "x", inicial, tope);
 }
 
-// Escribe como lo haría alguien: una pulsación por letra y la lateral hasta que salga la palabra.
-// Devuelve cuántas ha costado, o -1 si alguna no sale.
+// Lleva el cursor a una celda por el camino más corto y la elige. Devuelve las pulsaciones, o -1
+// si no se puede llegar.
+static int tr_a(n0_entrada_t *e, int celda, uint8_t con) {
+    static const uint8_t D[4] = {N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE, N0_ACT_IZQUIERDA, N0_ACT_DERECHA};
+    enum { TODAS = N0_TECLADO_CELDAS + N0_PAL_OPCIONES };
+    int de[TODAS], cola[TODAS], n = 1;
+    uint8_t con_que[TODAS] = {0}, camino[TODAS];
+    memset(de, -1, sizeof(de));
+    cola[0] = e->celda;
+    de[e->celda] = e->celda;
+    const int16_t sale = e->celda;
+    for (int i = 0; i < n && de[celda] < 0; i++)
+        for (int d = 0; d < 4; d++) {
+            e->celda = (int16_t)cola[i];
+            escribe_en(e, D[d]);
+            const int va = e->celda;
+            if (de[va] >= 0) continue;
+            de[va] = cola[i];
+            con_que[va] = D[d];
+            cola[n++] = va;
+        }
+    e->celda = sale;
+    if (de[celda] < 0) return -1;
+    int k = 0;
+    for (int x = celda; x != sale; x = de[x]) camino[k++] = con_que[x];
+    for (int i = k - 1; i >= 0; i--) escribe_en(e, camino[i]);
+    if (e->celda != celda) return -1;
+    escribe_en(e, con);
+    return k + 1;
+}
+
+static int tr_letra(n0_entrada_t *e, char c) {
+    for (int i = 0; i < N0_TECLADO_CELDAS; i++)
+        if (n0_teclado_celda((int16_t)i)->car[0] == c) return tr_a(e, i, N0_ACT_ELEGIR);
+    return -1;
+}
+
+// Escribe como lo haría alguien: letra a letra, sin tildes ni eñes, y la palabra en cuanto sale.
+// La primera de la frase puede ir en mayúscula. Devuelve cuánto ha costado, o -1.
 static int tr_escribir(n0_entrada_t *e, const char *frase) {
     int n = 0;
     while (*frase) {
-        char w[N0_PAL_MAX], cifras[N0_PAL_LETRAS + 1];
         const size_t k = strcspn(frase, " ");
+        char w[N0_PAL_MAX];
         memcpy(w, frase, k);
         w[k] = 0;
         frase += k + (frase[k] != 0);
-        if (!n0_pal_cifras(w, cifras)) return -1;
-        for (const char *q = cifras; *q; q++, n++) escribe_en(e, TR_GRUPO[*q - '0']);
-        for (int i = 0;; i++) {
-            if (i > N0_PAL_OPCIONES) return -1;
-            escribe_en(e, N0_ACT_DERECHA);
-            n++;
-            // Igual, o con la primera en mayúscula.
-            if (e->n <= (int)k) continue;
-            const char *q = e->texto + e->n - 1 - k;
-            const size_t m = (unsigned char)w[0] >= 0xC0 ? 1 : 0;  // el byte que cambia
-            if (!strncmp(q, w, m) && (q[m] == w[m] || (unsigned char)q[m] + 32 == (unsigned char)w[m]) &&
-                !strncmp(q + m + 1, w + m + 1, k - m - 1)) break;
+        bool puesta = false;
+        for (const char *p = w; !puesta;) {
+            for (int i = 0; i < e->nop && !puesta; i++)
+                if (!strcmp(e->op[i], w)) {
+                    const int va = tr_a(e, N0_TECLADO_CELDAS + i, N0_ACT_ELEGIR);
+                    if (va < 0) return -1;
+                    n += va;
+                    puesta = true;
+                }
+            if (puesta) break;
+            if (!*p) {
+                n += tr_letra(e, ' ');
+                break;
+            }
+            // Á es C3 81; la eñe, C3 B1.
+            char c = (char)(*p | 0x20);
+            if ((unsigned char)*p == 0xC3) {
+                const char *q = strchr("\xA1" "a\xA9" "e\xAD" "i\xB3" "o\xBA" "u\xB1n", p[1]);
+                if (!q) return -1;
+                c = q[1];
+                p++;
+            }
+            p++;
+            const int va = tr_letra(e, c);
+            if (va < 0) return -1;
+            n += va;
         }
     }
     return n;
 }
 
 static void test_diccionario(void) {
-    char antes[N0_PAL_LETRAS + 1] = "", c[N0_PAL_LETRAS + 1], op[N0_PAL_OPCIONES][N0_PAL_MAX];
+    char w[N0_PAL_MAX], op[N0_PAL_OPCIONES][N0_PAL_MAX];
     int palabras = 0, mal = 0, sin = 0;
     n0_pal_propias_poner("");
-    for (int b = 0; b < n0_palabras_n; b++)
-        for (const char *p = n0_palabras[b]; *p;) {
-            char w[N0_PAL_MAX];
-            const char uso = *p++;
-            size_t k = 0;
-            while (p[k] && (unsigned char)p[k] > '@') k++;
-            if (uso < '0' || uso > '@' || k == 0 || k >= sizeof(w)) { mal++; break; }
-            memcpy(w, p, k);
-            w[k] = 0;
-            p += k;
+    for (int b = 0; b < n0_palabras_n; b++) {
+        const char *p = n0_palabras[b];
+        for (int uso, i = 0; n0_pal_leer(&p, w, &uso); i++) {
+            const int k = (int)strlen(w);
             palabras++;
-            if (!n0_pal_cifras(w, c) || strcmp(antes, c) > 0) mal++;
-            strcpy(antes, c);
-            // Buscarla: sale, o hay cinco más corrientes. Una de cada cuatro, que con todas no acaba.
-            if (palabras % 4) continue;
-            int enteras;
-            const int n = n0_pal_buscar(c, op, &enteras);
+            if (uso < 0 || uso > 29 || k == 0 || n0_pal_inicio(w, k) != 0) mal++;
+            // Buscarla con todas sus letras menos la última: sale, o hay otras más corrientes. Con
+            // todas no acaba.
+            if (palabras % 16 || k < 7) continue;
+            char casi[N0_PAL_MAX];
+            strcpy(casi, w);
+            int va = k - 1;
+            while ((casi[va] & 0xC0) == 0x80) va--;
+            casi[va] = 0;
+            const int n = n0_pal_buscar(casi, op);
             bool esta = false;
-            for (int i = 0; i < n; i++) esta = esta || !strcmp(op[i], w);
-            if (!esta && enteras < N0_PAL_OPCIONES - 1) sin++;
+            for (int o = 0; o < n; o++) esta = esta || !strcmp(op[o], w);
+            if (!esta && n < N0_PAL_OPCIONES) sin++;
+            if (n0_pal_aprender(w)) sin++;  // ya la sabe
         }
+    }
     COMPRUEBA(palabras > 30000 && !mal && !sin, "de %d palabras, %d mal puestas y %d que no se encuentran", palabras, mal, sin);
-    int n;
-    COMPRUEBA(n0_pal_tecla("a", &n) == 0 && n0_pal_tecla("Ñ", &n) == 2 && n == 2 && n0_pal_tecla("ú", &n) == 3 &&
-              n0_pal_tecla("L", &n) == 1 && n0_pal_tecla("3", &n) < 0 && n0_pal_tecla("€", &n) < 0, "las letras no van a su tecla");
+    COMPRUEBA(n0_pal_inicio("Hola, mañana", 13) == 6 && n0_pal_inicio("Hola ", 5) == 5 && n0_pal_inicio("", 0) == 0 && n0_pal_inicio("4b", 2) == 1 &&
+              n0_pal_inicio("€uro", 6) == 3, "no sabe dónde empieza la palabra");
+    // La que se ha escrito entera y sin su tilde, la primera; y una ene vale por una eñe, pero al revés no.
+    n0_pal_buscar("cancion", op);
+    COMPRUEBA(!strcmp(op[0], "canción"), "de «cancion» sale «%s»", op[0]);
+    n0_pal_buscar("manan", op);
+    COMPRUEBA(!strcmp(op[0], "mañana"), "de «manan» sale «%s»", op[0]);
+    for (int i = 0, n = n0_pal_buscar("añ", op); i < n; i++) COMPRUEBA(!strncmp(op[i], "añ", 3), "de «añ» sale «%s»", op[i]);
+    COMPRUEBA(n0_pal_buscar("xqz", op) == 0, "de «xqz» sale «%s»", op[0]);
 }
 
-static void test_teclado_rapido_escribe(void) {
-    n0_entrada_t e;
-    tr_abrir(&e, NULL, 240);
-    COMPRUEBA(e.rapido, "no sale el rápido");
+static void test_teclado_sugiere(void) {
     static const char *const F[] = {
         "Preguntar en secretaría si la matrícula se puede pagar en dos plazos",
         "Llamar al dentista para cambiar la cita del jueves por la tarde",
@@ -6416,79 +6460,100 @@ static void test_teclado_rapido_escribe(void) {
         "La biblioteca cierra a las nueve pero los sábados solo abre por la mañana",
         "Mirar vuelos a Lisboa para el puente de mayo y preguntar precios de hotel",
         "Devolver el libro que me prestó Carlos y pedirle los apuntes de estadística"};
-    int letras = 0, teclas = 0;
-    for (unsigned i = 0; i < sizeof(F) / sizeof(F[0]); i++) {
-        tr_abrir(&e, NULL, 240);
-        const int n = tr_escribir(&e, F[i]);
-        escribe_en(&e, N0_ACT_ATRAS_LARGO);
-        COMPRUEBA(n > 0 && e.estado == N0_ENTRADA_HECHA && !strcmp(e.texto, F[i]), "sale «%s»", e.texto);
-        letras += n0_entrada_caracteres(&e);
-        teclas += n;
-    }
-    COMPRUEBA(teclas * 100 < letras * 125, "%d pulsaciones para %d letras", teclas, letras);
+    n0_entrada_t e;
+    n0_pal_propias_poner("");
+    int con = 0, sin = 0;
+    for (int modo = 0; modo < 2; modo++)
+        for (unsigned i = 0; i < sizeof(F) / sizeof(F[0]); i++) {
+            tr_puesto = modo ? N0_SIN_SUGERENCIAS : 1;  // el 1 era el rápido: también las tiene
+            tr_abrir(&e, NULL, 240);
+            const int n = tr_escribir(&e, F[i]);
+            escribe_en(&e, N0_ACT_ATRAS_LARGO);
+            COMPRUEBA(n > 0 && e.estado == N0_ENTRADA_HECHA && (modo || !strcmp(e.texto, F[i])), "sale «%s»", e.texto);
+            COMPRUEBA(!modo || e.nop == 0, "sugiere sin que se lo pidan");
+            *(modo ? &sin : &con) += n;
+        }
+    tr_puesto = 0;
+    COMPRUEBA(con * 100 < sin * 65, "%d pulsaciones con sugerencias y %d sin ellas", con, sin);
 
-    // Componiendo se ve lo que va a salir, y borrar quita una letra.
+    // Lo que se teclea es lo que se ve: escribir una letra nunca cambia las de antes.
     tr_abrir(&e, NULL, 40);
+    tr_letra(&e, 'c');
+    COMPRUEBA(!strcmp(e.texto, "C") && e.nop == N0_PAL_OPCIONES && e.op[0][0] == 'C', "con una letra pone «%s» y sugiere «%s»", e.texto, e.op[0]);
+    tr_letra(&e, 'a');
+    tr_letra(&e, 's');
+    COMPRUEBA(!strcmp(e.texto, "Cas"), "va «%s»", e.texto);
+    int casa = -1;
+    for (int i = 0; i < e.nop; i++) if (!strcmp(e.op[i], "Casa")) casa = i;
+    COMPRUEBA(casa >= 0, "«Cas» no sugiere «Casa»");
+    if (casa < 0) return;
+    // Elegida, trae su espacio. Borrar vuelve a lo que había.
+    tr_a(&e, N0_TECLADO_CELDAS + casa, N0_ACT_ELEGIR);
+    COMPRUEBA(!strcmp(e.texto, "Casa "), "puesta queda «%s»", e.texto);
     escribe_en(&e, N0_ACT_ATRAS);
-    COMPRUEBA(!strcmp(e.texto, "A") && e.nc == 1, "con una letra pone «%s»", e.texto);
+    COMPRUEBA(!strcmp(e.texto, "Cas"), "borrar la deja en «%s»", e.texto);
     escribe_en(&e, N0_ACT_ATRAS);
-    escribe_en(&e, N0_ACT_IZQUIERDA);
-    COMPRUEBA(!strcmp(e.texto, "A") && e.nc == 1, "borrar deja «%s»", e.texto);
-    // La lateral derecha pone la palabra, y otra vez la cambia en su sitio.
-    escribe_en(&e, N0_ACT_DERECHA);
-    COMPRUEBA(!strcmp(e.texto, "A "), "puesta queda «%s»", e.texto);
-    escribe_en(&e, N0_ACT_DERECHA);
-    COMPRUEBA(!strcmp(e.texto, "E "), "la siguiente es «%s»", e.texto);
-    // Lo puesto se borra entero, y con el campo vacío se cierra.
-    escribe_en(&e, N0_ACT_IZQUIERDA);
-    COMPRUEBA(e.n == 0 && e.estado == N0_ENTRADA_ESCRIBIENDO, "borrar lo puesto deja «%s»", e.texto);
-    escribe_en(&e, N0_ACT_IZQUIERDA);
-    COMPRUEBA(e.estado == N0_ENTRADA_CANCELADA, "con el campo vacío no se cierra");
+    COMPRUEBA(!strcmp(e.texto, "Ca"), "y otra vez en «%s»", e.texto);
+    // Un signo se pega a ella, el espacio que ya está no se repite, y detrás de un punto no se sugiere nada.
+    tr_letra(&e, 's');
+    for (casa = 0; casa < e.nop && strcmp(e.op[casa], "Casa");) casa++;
+    tr_a(&e, N0_TECLADO_CELDAS + casa, N0_ACT_ELEGIR);
+    tr_letra(&e, ' ');
+    COMPRUEBA(!strcmp(e.texto, "Casa "), "el espacio se repite: «%s»", e.texto);
+    escribe_en(&e, N0_ACT_ATRAS);
+    COMPRUEBA(!strcmp(e.texto, "Casa"), "borrar el espacio deja «%s»", e.texto);
+    tr_letra(&e, ' ');
+    COMPRUEBA(e.nop == N0_PAL_OPCIONES && !strcmp(e.op[0], "de"), "detrás de una palabra sugiere %d", e.nop);
+    tr_a(&e, N0_TECLADO_CELDAS, N0_ACT_ELEGIR);
+    tr_letra(&e, '.');
+    COMPRUEBA(!strcmp(e.texto, "Casa de. ") && e.nop == 0 && e.celda < N0_TECLADO_CELDAS, "el punto deja «%s» y %d sugeridas", e.texto, e.nop);
+    tr_letra(&e, 'e');
+    COMPRUEBA(!strcmp(e.texto, "Casa de. E"), "tras el punto va «%s»", e.texto);
+    // Al guardar no queda ningún espacio colgando.
+    tr_a(&e, N0_TECLADO_CELDAS, N0_ACT_ELEGIR);
+    escribe_en(&e, N0_ACT_ATRAS_LARGO);
+    COMPRUEBA(e.estado == N0_ENTRADA_HECHA && e.texto[e.n - 1] != ' ', "guarda «%s»", e.texto);
 
-    // Los signos se pegan a la palabra, y detrás de un punto va mayúscula. «Él», con su tilde.
-    tr_abrir(&e, "Hola", 40);
-    escribe_en(&e, N0_ACT_ELEGIR_LARGO);
-    escribe_en(&e, N0_ACT_ATRAS);
-    COMPRUEBA(!strcmp(e.texto, "Hola. "), "el punto deja «%s»", e.texto);
-    COMPRUEBA(tr_escribir(&e, "él") > 0 && !strcmp(e.texto, "Hola. Él "), "sale «%s»", e.texto);
-    escribe_en(&e, N0_ACT_ELEGIR);  // sin aceptarla: el signo la da por buena
-    escribe_en(&e, N0_ACT_ATRAS);
-    escribe_en(&e, N0_ACT_ELEGIR_LARGO);
-    escribe_en(&e, N0_ACT_ELEGIR);
-    COMPRUEBA(e.texto[e.n - 2] == ',' && e.texto[e.n - 3] != ' ' && !e.nc, "la coma deja «%s»", e.texto);
-
-    // El tope para, y no deja nada a medias.
-    tr_abrir(&e, NULL, 5);
-    for (int i = 0; i < 12; i++) escribe_en(&e, N0_ACT_ATRAS);
-    COMPRUEBA(n0_entrada_caracteres(&e) == 5 && e.nc == 5, "con tope 5 lleva «%s»", e.texto);
+    // La que no cabe no se pone.
+    tr_abrir(&e, "Año", 5);
+    for (int i = 0; i < e.nop; i++) {
+        tr_a(&e, N0_TECLADO_CELDAS + i, N0_ACT_ELEGIR);
+        COMPRUEBA(n0_entrada_caracteres(&e) <= 5, "con tope 5 lleva «%s»", e.texto);
+        tr_abrir(&e, "Año", 5);
+    }
+    // Una contraseña ni sugiere ni aprende.
+    n0_entrada_init(&e, "x", NULL, 40, false);
+    for (const char *q = "zuzuki "; *q; q++) tr_letra(&e, *q);
+    escribe_en(&e, N0_ACT_ATRAS_LARGO);
+    COMPRUEBA(e.nop == 0 && !n0_pal_propias_n() && !strcmp(e.texto, "zuzuki "), "en una contraseña sugiere %d y aprende %d", e.nop, n0_pal_propias_n());
 }
 
-static void test_teclado_rapido_aprende(void) {
+static void test_teclado_aprende(void) {
     n0_entrada_t e;
-    char c[N0_PAL_LETRAS + 1];
+    char op[N0_PAL_OPCIONES][N0_PAL_MAX];
     n0_pal_propias_poner("");
     n0_pal_propias_guardar();
-    // Una que no está: se dice, no se guarda a medias, y se escribe letra a letra.
-    tr_abrir(&e, "Ver a", 40);
-    n0_pal_cifras("zuzuki", c);
-    for (const char *q = c; *q; q++) escribe_en(&e, TR_GRUPO[*q - '0']);
-    COMPRUEBA(e.nop == 0 && !strcmp(e.texto, "Ver a ??????"), "sin saberla pone «%s»", e.texto);
+    // Escrita entera, con el espacio de detrás ya se sabe; y la mayúscula de principio de frase no es suya.
+    tr_abrir(&e, NULL, 40);
+    for (const char *q = "zuzuki "; *q; q++) tr_letra(&e, *q);
+    COMPRUEBA(!strcmp(e.texto, "Zuzuki ") && !strcmp(n0_pal_propias(), "zuzuki\n") && n0_pal_propias_guardar() && !n0_pal_propias_guardar(),
+              "de «%s» aprende «%s»", e.texto, n0_pal_propias());
+    n0_pal_buscar("zu", op);
+    COMPRUEBA(!strcmp(op[1], "zuzuki"), "no la sugiere: «%s»", op[1]);
+    // La última, al guardar. Lo que ya estaba al abrir no se aprende.
+    tr_abrir(&e, "Ver xerez", 40);
+    for (const char *q = "ok wuwu"; *q; q++) tr_letra(&e, *q);
     escribe_en(&e, N0_ACT_ATRAS_LARGO);
-    COMPRUEBA(e.estado == N0_ENTRADA_ESCRIBIENDO && !strcmp(e.texto, "Ver a "), "guardar deja «%s»", e.texto);
-    escribe_en(&e, N0_ACT_ELEGIR_LARGO);
-    escribe_en(&e, N0_ACT_SIGUIENTE);
-    COMPRUEBA(e.letras, "no salen las letras");
-    for (const char *q = "zuzuki"; *q; q++) {
-        e.celda = (int16_t)(*q - 'a');
-        escribe_en(&e, N0_ACT_ELEGIR);
-    }
-    escribe_en(&e, N0_ACT_ATRAS_LARGO);
-    COMPRUEBA(!e.letras && e.estado == N0_ENTRADA_ESCRIBIENDO && !strcmp(e.texto, "Ver a zuzuki "), "al volver hay «%s»", e.texto);
-    COMPRUEBA(!strcmp(n0_pal_propias(), "zuzuki\n") && n0_pal_propias_guardar() && !n0_pal_propias_guardar(), "aprende «%s»", n0_pal_propias());
-    // Y a la siguiente ya sale.
-    COMPRUEBA(tr_escribir(&e, "zuzuki") == 7, "no la ha aprendido: «%s»", e.texto);
-    // Lo que ya está, con otra mayúscula o sin su tilde, no se aprende; un número tampoco.
-    COMPRUEBA(!n0_pal_aprender("Casa") && !n0_pal_aprender("camion") && !n0_pal_aprender("4b") && !n0_pal_aprender("z") && !n0_pal_aprender(""), "aprende de más: %s", n0_pal_propias());
+    COMPRUEBA(!strcmp(n0_pal_propias(), "zuzuki\nwuwu\n"), "aprende «%s»", n0_pal_propias());
+    // Lo que ya está, con otra mayúscula o sin su tilde, no se aprende; un número o dos letras tampoco.
+    COMPRUEBA(!n0_pal_aprender("Casa") && !n0_pal_aprender("camion") && !n0_pal_aprender("4bcd") && !n0_pal_aprender("zq") &&
+              !n0_pal_aprender("Zuzuki") && !n0_pal_aprender(""), "aprende de más: %s", n0_pal_propias());
+    // Muchas parecidas: dos como mucho, las últimas, y sin salirse.
+    n0_pal_propias_poner("cazuki\ncazuka\ncazuko\ncazukos\n\n3\ncorta");
+    COMPRUEBA(n0_pal_propias_n() == 4, "de la flash salen %d", n0_pal_propias_n());
+    COMPRUEBA(n0_pal_buscar("ca", op) == N0_PAL_OPCIONES && !strcmp(op[1], "cazukos") && !strcmp(op[2], "cazuko") && strcmp(op[3], "cazuka"),
+              "salen «%s», «%s» y «%s»", op[1], op[2], op[3]);
+    COMPRUEBA(n0_pal_buscar("cazuk", op) == 2, "de «cazuk» no salen dos");
     // No crece sin fin, y se quedan las últimas.
     char w[8] = "zzaaaa";
     for (int i = 0; i < 400; i++) {
@@ -6496,30 +6561,25 @@ static void test_teclado_rapido_aprende(void) {
         w[3] = (char)('a' + i / 26);
         n0_pal_aprender(w);
     }
-    COMPRUEBA(strlen(n0_pal_propias()) < N0_PAL_PROPIAS && !strstr(n0_pal_propias(), "zuzuki") && strstr(n0_pal_propias(), w), "guarda %zu bytes", strlen(n0_pal_propias()));
+    COMPRUEBA(strlen(n0_pal_propias()) < N0_PAL_PROPIAS && !strstr(n0_pal_propias(), "cazuki") && strstr(n0_pal_propias(), w), "guarda %zu bytes", strlen(n0_pal_propias()));
     char copia[N0_PAL_PROPIAS];
     snprintf(copia, sizeof(copia), "%s", n0_pal_propias());
     n0_pal_propias_poner(copia);
     COMPRUEBA(!strcmp(copia, n0_pal_propias()), "al volver a ponerlas cambian");
-    // Muchas que se escriben igual.
-    n0_pal_propias_poner("zuzuki\nyuyuki\nxuxuki\nvuvuki\nwuwuki\ntutugi\nsususi\nzututi\n\n3\ncorta");
-    char op[N0_PAL_OPCIONES][N0_PAL_MAX];
-    int ent;
-    COMPRUEBA(n0_pal_buscar(c, op, &ent) <= N0_PAL_OPCIONES && ent >= 5, "de las iguales salen %d", ent);
     n0_pal_propias_poner("");
 }
 
-// Lo que sea en cualquier orden: el texto siempre vale, y siempre se puede salir.
-static void test_teclado_rapido_no_se_rompe(void) {
-    static const uint8_t A[] = {N0_ACT_ATRAS, N0_ACT_ELEGIR, N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE, N0_ACT_IZQUIERDA, N0_ACT_DERECHA, N0_ACT_ELEGIR_LARGO, N0_ACT_ATRAS_LARGO};
+// Lo que sea en cualquier orden: el texto siempre vale, el cursor también, y siempre se puede salir.
+static void test_teclado_sugiere_no_se_rompe(void) {
+    static const uint8_t A[] = {N0_ACT_ELEGIR, N0_ACT_ANTERIOR, N0_ACT_SIGUIENTE, N0_ACT_IZQUIERDA, N0_ACT_DERECHA, N0_ACT_ELEGIR_LARGO, N0_ACT_ATRAS, N0_ACT_ATRAS_LARGO};
     uint32_t azar = 7;
     int mal = 0, cerradas = 0;
     n0_entrada_t e;
     tr_abrir(&e, NULL, 30);
     for (int i = 0; i < 30000; i++) {
         azar = azar * 1103515245u + 12345u;
-        const int k = (int)(azar >> 16) % 40;
-        const n0_evento_t ev = {N0_EV_ACCION, A[k < 24 ? k % 4 : k < 37 ? 4 + k % 3 : 7], (uint8_t)(1 + (azar >> 24) % 3), 0};
+        const int k = (int)(azar >> 16) % 80;
+        const n0_evento_t ev = {N0_EV_ACCION, A[k < 24 ? 0 : k < 70 ? 1 + k % 4 : k < 74 ? 5 : k < 79 ? 6 : 7], (uint8_t)(1 + (azar >> 24) % 3), 0};
         n0_entrada_evento(&e, &ev);
         int car = 0;
         for (int b = 0; b < e.n; car++) {
@@ -6528,7 +6588,7 @@ static void test_teclado_rapido_no_se_rompe(void) {
             if (va <= 0 || b + va > e.n) { mal++; break; }
             b += va;
         }
-        if (e.n < 0 || e.n >= N0_ENTRADA_MAX || (int)strlen(e.texto) != e.n || car > e.tope || (e.nc && e.ini > e.n)) mal++;
+        if (e.n < 0 || e.n >= N0_ENTRADA_MAX || (int)strlen(e.texto) != e.n || car > e.tope || e.celda < 0 || e.celda >= N0_TECLADO_CELDAS + e.nop) mal++;
         if (e.estado != N0_ENTRADA_ESCRIBIENDO) {
             cerradas++;
             tr_abrir(&e, cerradas % 3 ? NULL : "Año nuevo, ", (int16_t)(cerradas % 2 ? 30 : 240));
@@ -6959,7 +7019,7 @@ static void test_ajustes_sincronizar(void) {
     n0_almacen_activar(NULL);
 }
 
-static void test_ajustes_teclados(void) {
+static void test_ajustes_teclado(void) {
     static uint8_t log[8192], val[4096];
     static n0_almacen_t al;
     static n0_lanzador_t l;
@@ -6967,17 +7027,18 @@ static void test_ajustes_teclados(void) {
     wf_hasta_la_fila(&l, &sv, log, sizeof(log), val, sizeof(val), &al);
     n0_cerrar(&l);
     sv.gusto = tr_gusto;
-    sv.teclas_leer = tr_teclas;
     tr_puesto = 0;
+    n0_pal_propias_poner("");
     n0_abrir(&l, "estado", true);
-    ir_a(&l, "Teclados");
+    ir_a(&l, "Teclado");
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     pintar_la_de_arriba(&l);
-    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Letra a letra")->b, "En uso"), "de fábrica no es la rejilla");
-    wf_accion(&l, N0_ACT_DERECHA, 1);
+    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Sugerir palabras")->b, "Sí"), "de fábrica no sugiere");
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     pintar_la_de_arriba(&l);
-    COMPRUEBA(tr_puesto == 1 && !strcmp(fila_con_texto(n0_ultima_vista(), "Rápido")->b, "En uso"), "no se elige el rápido");
+    COMPRUEBA(tr_puesto == N0_SIN_SUGERENCIAS && !strcmp(fila_con_texto(n0_ultima_vista(), "Sugerir palabras")->b, "No"), "no se quitan");
+    wf_accion(&l, N0_ACT_ELEGIR, 1);
+    COMPRUEBA(tr_puesto != N0_SIN_SUGERENCIAS, "no se vuelven a poner");
     // Olvidar pide confirmar, y Atrás es que no.
     n0_pal_aprender("zuzuki");
     wf_accion(&l, N0_ACT_DERECHA, 1);
@@ -6987,27 +7048,19 @@ static void test_ajustes_teclados(void) {
     COMPRUEBA(n0_pal_propias_n() == 1, "olvida sin preguntar");
     wf_accion(&l, N0_ACT_ELEGIR, 1);
     COMPRUEBA(n0_pal_propias_n() == 0, "no olvida");
-    // Sin las laterales no se puede, y se dice.
-    tr_sin_lateral = true;
-    pintar_la_de_arriba(&l);
-    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Rápido")->b, "Faltan botones"), "no dice que faltan botones");
-    n0_entrada_t e;
-    tr_abrir(&e, NULL, 20);
-    COMPRUEBA(!e.rapido, "sin teclas sale el rápido");
-    tr_sin_lateral = false;
     wf_accion(&l, N0_ACT_ATRAS, 1);
     pintar_la_de_arriba(&l);
-    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Teclados")->b, "Rápido"), "Ajustes no dice cuál hay");
+    COMPRUEBA(!strcmp(fila_con_texto(n0_ultima_vista(), "Teclado")->b, "Con sugerencias"), "Ajustes no dice cómo está");
     n0_cerrar(&l);
 
-    // Con él, las apps que escriben guardan, y de ninguna se queda uno sin salir.
+    // Las apps que escriben guardan, y de ninguna se queda uno sin salir.
     static const struct { const char *id, *sale; } APPS[] = {{"listas", "A"}, {"tareas", "A"}};
     for (int i = 0; i < 2; i++) {
         n0_abrir(&l, APPS[i].id, true);
         wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
-        wf_accion(&l, N0_ACT_ATRAS, 1);
+        wf_accion(&l, N0_ACT_ELEGIR, 1);
         pintar_la_de_arriba(&l);
-        COMPRUEBA(hay_nodo(N0_NODO_ENTRADA) && hay_nodo(N0_NODO_ENTRADA)->modo == 1, "«%s» no abre el rápido", APPS[i].id);
+        COMPRUEBA(hay_nodo(N0_NODO_ENTRADA) && hay_nodo(N0_NODO_ENTRADA)->modo == 1, "«%s» no sugiere", APPS[i].id);
         wf_accion(&l, N0_ACT_ATRAS_LARGO, 1);
         pintar_la_de_arriba(&l);
         COMPRUEBA(fila_con_texto(n0_ultima_vista(), APPS[i].sale), "«%s» no guarda", APPS[i].id);
@@ -7017,7 +7070,7 @@ static void test_ajustes_teclados(void) {
         if (n0_abrir(&l, l.apps[i].app->id, true) != N0_OK) continue;
         wf_accion(&l, N0_ACT_ELEGIR_LARGO, 1);
         for (int k = 0; k < 6 && n0_activa(&l) >= 0; k++) wf_accion(&l, k % 2 ? N0_ACT_ATRAS_LARGO : N0_ACT_ATRAS, 1);
-        COMPRUEBA(n0_activa(&l) < 0, "«%s» se queda encerrada con el rápido", l.apps[i].app->id);
+        COMPRUEBA(n0_activa(&l) < 0, "«%s» se queda encerrada", l.apps[i].app->id);
         n0_desenrollar(&l);
     }
     n0_almacen_activar(NULL);
@@ -7534,11 +7587,11 @@ int main(void) {
     test_teclado_respeta_el_tope();
     test_teclado_cierra_y_cancela();
     test_diccionario();
-    test_teclado_rapido_escribe();
-    test_teclado_rapido_aprende();
-    test_teclado_rapido_no_se_rompe();
+    test_teclado_sugiere();
+    test_teclado_aprende();
+    test_teclado_sugiere_no_se_rompe();
     test_ajustes_sincronizar();
-    test_ajustes_teclados();
+    test_ajustes_teclado();
     test_la_barra_ensena_lo_que_hace_mantener();
     test_la_rejilla_de_inicio_se_mueve_en_cruz();
     test_el_tablero_dice_la_hora_y_la_sincronizacion();

@@ -119,7 +119,7 @@ typedef struct {
     int16_t nsel;
     char ntitulo[48];
 
-    // --- los teclados ---
+    // --- el teclado ---
     bool tec, tecolvidar;  // olvidar se elige dos veces
     int16_t tecsel;
     char tecder[24];
@@ -1026,50 +1026,43 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     return N0_OK;
 }
 
-// --- Los teclados ---------------------------------------------------------------
+// --- El teclado -----------------------------------------------------------------
 //
-// Con cuál se escribe en las listas y en las notas. Las contraseñas van siempre letra a letra,
-// que en el diccionario no están. Ver teclado.h.
-enum { T_LETRAS = 0, T_RAPIDO, T_PROPIAS, T__N };
+// Si sugiere palabras en las listas y en las notas, y olvidar las que ha aprendido. Ver teclado.h.
+enum { T_SUGIERE = 0, T_PROPIAS, T__N };
+
+static bool sugiere(n0_ctx_t *c) { return c->sv->gusto(c, N0_GUSTO_TECLADO, -1) != N0_SIN_SUGERENCIAS; }
 
 static n0_err_t tec_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
-    const int16_t paso = (int16_t)((ev->repeat > 0 ? ev->repeat : 1) % T__N);
     const bool olvidar = e->tecolvidar;
     e->tecolvidar = false;
     switch (ev->accion) {
         case N0_ACT_DERECHA:
-        case N0_ACT_SIGUIENTE: e->tecsel = (int16_t)((e->tecsel + paso) % T__N); break;
+        case N0_ACT_SIGUIENTE:
         case N0_ACT_IZQUIERDA:
-        case N0_ACT_ANTERIOR: e->tecsel = (int16_t)((e->tecsel - paso + T__N) % T__N); break;
+        case N0_ACT_ANTERIOR: e->tecsel = (int16_t)((e->tecsel + ev->repeat) % T__N); break;
         case N0_ACT_ATRAS:
             if (!olvidar) e->tec = false;
             break;
         case N0_ACT_ELEGIR:
-            if (e->tecsel == T_PROPIAS) {
-                if (olvidar) n0_pal_propias_poner("");
-                else e->tecolvidar = n0_pal_propias_n() > 0;
-            } else if (e->tecsel == T_LETRAS || n0_teclado_rapido_vale(c)) {
-                c->sv->gusto(c, N0_GUSTO_TECLADO, e->tecsel);
-            }
+            if (e->tecsel == T_SUGIERE) c->sv->gusto(c, N0_GUSTO_TECLADO, sugiere(c) ? N0_SIN_SUGERENCIAS : 0);
+            else if (olvidar) n0_pal_propias_poner("");
+            else e->tecolvidar = n0_pal_propias_n() > 0;
             break;
         default: break;
     }
     return N0_OK;
 }
 
-static n0_err_t pintar_teclados(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
-    const bool vale = n0_teclado_rapido_vale(c);
-    const int puesto = vale ? c->sv->gusto(c, N0_GUSTO_TECLADO, -1) : T_LETRAS;
-    const int16_t p = n0_pantalla(v, "Teclados"), l = n0_lista(v, p, e->tecsel, 0, 1, N0_LISTA_ABRE);
-    n0_lista_rotulo(v, l, "Método de escritura");
-    n0_fila(v, l, "Letra a letra", puesto == T_LETRAS ? "En uso" : NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Rápido", !vale ? "Faltan botones" : puesto == T_RAPIDO ? "En uso" : NULL, N0_MARCA_NINGUNA);
+static n0_err_t pintar_teclado(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
+    const int16_t p = n0_pantalla(v, "Teclado"), l = n0_lista(v, p, e->tecsel, 0, 1, N0_LISTA_ABRE);
+    n0_fila(v, l, "Sugerir palabras", sugiere(c) ? "Sí" : "No", N0_MARCA_NINGUNA);
     snprintf(e->tecder, sizeof(e->tecder), "%d", n0_pal_propias_n());
     n0_fila(v, l, "Palabras aprendidas", e->tecolvidar ? "OK, borrar" : e->tecder, N0_MARCA_NINGUNA);
     const int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_IZQUIERDA, "Subir");
     n0_accion(v, b, N0_ACT_DERECHA, "Bajar");
-    if (e->tecsel != T_PROPIAS) n0_accion(v, b, N0_ACT_ELEGIR, "Usar");
+    if (e->tecsel == T_SUGIERE) n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
     else if (n0_pal_propias_n() > 0) n0_accion(v, b, N0_ACT_ELEGIR, "Borrar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
@@ -1301,7 +1294,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
         case F_TECLADOS:
             e->tec = true;
             e->tecolvidar = false;
-            e->tecsel = c->sv->gusto(c, N0_GUSTO_TECLADO, -1) == T_RAPIDO ? T_RAPIDO : T_LETRAS;
+            e->tecsel = T_SUGIERE;
             return N0_OK;
         case F_VERSION:
             e->fw = true;
@@ -1472,7 +1465,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     if (e->bat) return pintar_bateria(c, v, e);
     if (e->fw) return pintar_version(c, v, e);
     if (e->ver) return pintar_ver(c, v, e);
-    if (e->tec) return pintar_teclados(c, v, e);
+    if (e->tec) return pintar_teclado(c, v, e);
     if (e->sinc) return pintar_sinc(c, v, e);
 
     int16_t p = n0_pantalla(v, "Ajustes");
@@ -1496,8 +1489,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
             case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Botones", NULL); break;
             case F_TECLADOS:
-                n0_fila_icono(v, l, "aj-teclado", "Teclados",
-                              c->sv->gusto(c, N0_GUSTO_TECLADO, -1) == T_RAPIDO && n0_teclado_rapido_vale(c) ? "Rápido" : "Letra a letra");
+                n0_fila_icono(v, l, "aj-teclado", "Teclado", sugiere(c) ? "Con sugerencias" : NULL);
                 break;
             case F_VERSION:
                 n0_fila_icono(v, l, "aj-version", "Versión",
