@@ -126,7 +126,7 @@ bool energia_init(void) {
 
 bool energia_leer(energia_t *out) {
     if (!out) return false;
-    out->pct = 0;
+    out->pct = out->parte = 0;
     out->mv = 0;
     out->estimado = false;
     // ALTA MIENTRAS CARGA, dice el perfil de la placa. Si no se pudo abrir la
@@ -150,6 +150,7 @@ bool energia_leer(energia_t *out) {
     int soc = r[2];
     if (soc >= 0 && soc <= 100) {
         out->pct = soc;
+        out->parte = r[3];
     } else {
         // El medidor no tiene un porcentaje que dar —le falta el perfil, o
         // acaba de arrancar—. La tensión sí la mide siempre, porque eso es un

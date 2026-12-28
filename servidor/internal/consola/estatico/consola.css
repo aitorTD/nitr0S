@@ -259,6 +259,9 @@ th { font-size: 12px; font-weight: 600; text-align: left; padding: 8px 14px; col
 td { padding: 10px 14px; border-bottom: 1px solid var(--raya); vertical-align: top; overflow-wrap: anywhere; }
 tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.seguido, td .seguido { white-space: nowrap; }
+.muchas th { vertical-align: bottom; }
+.muchas th.num { white-space: normal; }
 
 pre { overflow-x: auto; font: 400 12px/1.5 var(--mono); padding: 12px; background: var(--pozo); margin: 0 0 12px; }
 code { font-family: var(--mono); font-size: .92em; }
@@ -370,6 +373,7 @@ textarea.nota-texto + .nota { margin: 6px 0 0; }
 .ley .lleno { background: var(--tinta); }
 .ley .rayado { background: repeating-linear-gradient(135deg, var(--tinta) 0 1px, transparent 1px 4px); }
 .ley .suave { background: var(--raya); border-color: var(--tenue); }
+.ley .puntos { height: 0; border: 0; border-top: 2px dotted var(--tinta); }
 .graf output { position: absolute; top: 0; padding: 5px 9px; background: var(--sel); color: var(--sel-tinta);
                font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2; }
 .barra-nota { display: block; height: 8px; margin-top: 7px; border: 1px solid var(--tinta); max-width: 420px; }

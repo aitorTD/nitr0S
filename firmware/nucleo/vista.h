@@ -60,8 +60,8 @@ typedef enum {
     N0_NODO_POMO_BARRA,
     N0_NODO_POMO_CICLO,
     N0_NODO_POMO_GRAFICA,
-    // La batería: el nivel (`a`), qué dice de él (`d`) y la gráfica (`b`, dos cifras
-    // hexadecimales por punto, los bytes de autonomia.h). Dentro, los datos (KV) y las
+    // La batería: el nivel (`a`), qué dice de él (`d`) y la gráfica (`b`, dos cifras por punto,
+    // los de autonomia.h entre 16 y su resto: de 0 a 9 y de la a en adelante). Dentro, los datos (KV) y las
     // medianoches (DIA: `a` el rótulo, `pagina` dónde cae, en milésimas).
     N0_NODO_BATERIA,
     // El horario de un día: `a` cuál es, `b` cuánto hay, `sel` el minuto de ahora (-1 si

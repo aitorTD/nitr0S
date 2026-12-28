@@ -742,7 +742,7 @@ static n0_err_t sv_bateria_historia(n0_ctx_t *c, n0_bateria_historia_t *out) {
     n0_niveles_en_orden(&g_niveles, out->niveles);
     const int64_t fin = (int64_t)g_niveles.ultimo * N0_NIVELES_S;
     out->fin_local_s = fin + reloj_desfase_s(fin);
-    out->gasto_dia = n0_autonomia_gasto_dia(&g_autonomia);
+    for (int k = 0; k < N0_MODOS; k++) out->gasto_dia[k] = n0_autonomia_gasto_dia(&g_autonomia, (n0_modo_t)k);
     return N0_OK;
 }
 
@@ -751,22 +751,21 @@ static int sv_bateria_horas(n0_ctx_t *c) {
     return n0_autonomia_horas(&g_autonomia);
 }
 
-// El gasto, apuntado solo. Se mira como mucho una vez por minuto; se guarda cuando toca.
-static void bateria_vuelta(void) {
-    static int64_t mirado;
-    const int64_t t = esp_timer_get_time();
-    if (mirado && t - mirado < 60LL * 1000 * 1000) return;
+// El gasto, apuntado solo; se guarda cuando toca. Además de cada poco mientras se usa, al apagar,
+// cada vez que se despierta apagado y al encender: así se sabe qué se fue apagado.
+static bool bateria_apuntar(bool apagado) {
     energia_t e;
-    if (!energia_leer(&e)) return;
-    mirado = t;
+    if (!energia_leer(&e)) return false;
     const n0_contabilidad_t *k = sueno_contabilidad();
     n0_nivel_t m = {
         .hora_s = reloj_fiable() ? reloj_ahora_s() : 0,
         .pct = (uint8_t)e.pct,
+        .parte = (uint8_t)e.parte,
         .mv = (uint16_t)e.mv,
         .cargando = e.cargando,
         .cable = usb_serial_jtag_is_connected(),
         .estimado = e.estimado,
+        .apagado = apagado,
         // Lo apuntado es hasta la última vez que durmió; si no es una cabezada, se suma lo
         // que lleva ahora.
         .ms_despierto = k->ms_despierto_total +
@@ -777,11 +776,20 @@ static void bateria_vuelta(void) {
         .forzados = k->suenos_forzados,
     };
     for (int i = 0; i < N0_DESPERTAR__MAX; i++) m.despertares += k->despertares[i];
-    n0_niveles_apunta(&g_niveles, m.hora_s, m.pct, m.cable || m.cargando);
-    if (!n0_autonomia_mira(&g_autonomia, &m)) return;
+    n0_niveles_apunta(&g_niveles, &m);
+    if (!n0_autonomia_mira(&g_autonomia, &m)) return true;
     repasos_anotar_muestra(&m);
-    ESP_LOGI(ETQ, "estado: batería %d%%, %d mV%s, quedan %d h", e.pct, e.mv,
-             m.cable || m.cargando ? ", con cable" : "", n0_autonomia_horas(&g_autonomia));
+    ESP_LOGI(ETQ, "estado: batería %d%% y %d/256, %d mV%s%s, quedan %d h", e.pct, e.parte, e.mv,
+             m.cable || m.cargando ? ", con cable" : "", apagado ? ", apagado" : "", n0_autonomia_horas(&g_autonomia));
+    return true;
+}
+
+// Como mucho una vez por minuto.
+static void bateria_vuelta(void) {
+    static int64_t mirado;
+    const int64_t t = esp_timer_get_time();
+    if (mirado && t - mirado < 60LL * 1000 * 1000) return;
+    if (bateria_apuntar(false)) mirado = t;
 }
 
 // ¿Se acaba de enchufar, o hace ya un rato de la última? Entonces, ahora: busca las redes
@@ -1609,6 +1617,7 @@ static int64_t faltan_apagado_s(void) {
 static void dejar_apagado(void);
 static void apagar_de_verdad(void) {
     ESP_LOGI(ETQ, "apagando (%s)", NITR0S_VERSION);
+    bateria_apuntar(true);
     n0_alarma_quitar(&g_alarma);
     recoger();
 
@@ -1643,6 +1652,8 @@ static void dejar_apagado(void) {
     // junto, y el aparato no va a volver a mirarla.
     red_apagar();
     panel_dormir();
+    // Lo que ha estado despierto, a la cuenta: si no, la muestra siguiente dice menos que la de antes.
+    n0_arbitro_dormir(&S.arb, N0_DORMIR_PROFUNDO);
     sueno_apagar(despertar_en(faltan_apagado_s()));  // no vuelve
 }
 
@@ -1668,6 +1679,7 @@ static void volver_a_apagado(void) {
 // horario, la compra— ya no es lo mismo. Vuelve como la de arriba.
 static void ponerse_al_dia_apagado(void) {
     ESP_LOGI(ETQ, "apagado, y es la hora de sincronizar");
+    bateria_apuntar(true);  // antes, y sube en esta misma
     const bool ok = sincronizar_ahora(SINC_APAGADO);
     ESP_LOGI(ETQ, "sincronizado: %s", ok ? "sí" : "no");
     volver_a_apagado();
@@ -1677,6 +1689,7 @@ static void ponerse_al_dia_apagado(void) {
 // que está apagado. No espera a nadie: quedarse despierto gastaría lo que apagarlo quería ahorrar.
 static void sonar_apagado(void) {
     g_alarma.apagado = true;
+    bateria_apuntar(true);
     alarma_vuelta();
     volver_a_apagado();
 }
@@ -2251,8 +2264,8 @@ void app_main(void) {
     // quedarse sin sitio para un banco apagase los libros.
     contenido_init();
     repasos_init(S.device_id);
-    // Sin corriente se pierde el resumen de la gráfica: se rehace con lo de la tarjeta.
-    if (g_niveles.ultimo == 0) repasos_niveles(&g_niveles);
+    // Sin corriente, y al cambiar de versión, se pierde lo medido: se rehace con lo de la tarjeta.
+    if (g_niveles.ultimo == 0) repasos_bateria(&g_niveles, &g_autonomia);
 
     n0_lanzador_init(&S.lanz, &S.sv, reloj_ahora_us);
     n0_lanzador_arbitro(&S.lanz, &S.arb);
@@ -2317,6 +2330,8 @@ void app_main(void) {
     // Dormido con el cartel puesto, lo que lo despierta lo quita. Sea la tecla que sea.
     if (causa == N0_DESPERTAR_BOTON) cartel_tecla();
     const bool sonando = por_alarma && g_alarma.hasta_s;
+    // Hasta aquí ha gastado apagado. Antes de sincronizar, que así sube ya.
+    if (causa == N0_DESPERTAR_ARRANQUE) bateria_apuntar(false);
 
     // AL ENCENDER SE SINCRONIZA, Y LA PANTALLA PRINCIPAL SALE YA AL DÍA.
     //

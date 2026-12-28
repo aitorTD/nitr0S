@@ -3356,7 +3356,22 @@ static void calendario(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *
 
 // --- La batería ------------------------------------------------------------------
 
-static int hexa(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+static int cifra(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+
+// Un tramo de la gráfica. Usándolo, una raya gruesa; apagado, a puntos.
+static void tramo_bateria(n0_lienzo_t *l, int16_t x0, int16_t y0, int16_t x1, int16_t y1, bool apagado) {
+    if (!apagado) {
+        for (int16_t k = -1; k <= 1; k++) {
+            n0_linea(l, x0, (int16_t)(y0 + k), x1, (int16_t)(y1 + k), N0_TINTA);
+            n0_linea(l, (int16_t)(x0 + k), y0, (int16_t)(x1 + k), y1, N0_TINTA);
+        }
+        return;
+    }
+    const int dx = x1 - x0, dy = y1 - y0, ady = dy < 0 ? -dy : dy;  // los días van hacia la derecha
+    const int largo = dx > ady ? dx : ady > 0 ? ady : 1;
+    for (int k = 0; k <= largo; k += 7)
+        n0_rect_lleno(l, (n0_rect_t){(int16_t)(x0 + dx * k / largo - 1), (int16_t)(y0 + dy * k / largo - 1), 3, 3}, N0_TINTA);
+}
 
 static void bateria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, const n0_nodo_t *n,
                     int16_t y0, int16_t alto) {
@@ -3382,22 +3397,24 @@ static void bateria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
 
     // 2. La gráfica.
     const int puntos = n->b ? (int)(strlen(n->b) / 2) : 0, tramos = puntos > 1 ? puntos - 1 : 1;
-    bool cable = false;
-    for (int i = 0; i < puntos; i++) cable |= (hexa(n->b[2 * i]) & 8) != 0;
-    y = (int16_t)(rotulo(l, fp, x0, y, (int16_t)(w + SOMBRA), "Últimos días", cable ? "GRIS: EN CARGA" : NULL) + 6);
+#define PUNTO(i) (cifra(n->b[2 * (i)]) * 16 + cifra(n->b[2 * (i) + 1]))
+    int hay = 0;
+    for (int i = 0; i < puntos; i++) hay |= PUNTO(i);
+    y = (int16_t)(rotulo(l, fp, x0, y, (int16_t)(w + SOMBRA), "Últimos días", NULL) + 6);
     int16_t hg = (int16_t)(yd - AIRE - SOMBRA - y);
     if (hg > 320) hg = 320;
     yd = (int16_t)(y + hg + SOMBRA + AIRE);
     tarjeta(l, (n0_rect_t){x0, y, w, hg}, false);
     const int16_t gx = (int16_t)(x0 + 12 + n0_texto_ancho(fp, "100") + 6);
     const int16_t gw = (int16_t)(x0 + w - 14 - gx);
-    const int16_t gy = (int16_t)(y + 18), gh = (int16_t)(hg - 18 - 12 - fp->alto_linea - 6);
+    const bool leyenda = hay & (N0_NIVEL_CABLE | N0_NIVEL_APAGADO);
+    const int16_t gy = (int16_t)(y + 18);
+    const int16_t gh = (int16_t)(hg - 18 - 12 - fp->alto_linea - 6 - (leyenda ? fp->alto_linea + 4 : 0));
     const int16_t suelo = (int16_t)(gy + gh);
 #define X_DE(i) ((int16_t)(gx + (int32_t)(i) * gw / tramos))
     // Con cable, tramado: el gris de aquí.
     for (int i = 0; i < puntos; i++) {
-        const int b = hexa(n->b[2 * i]) * 16 + hexa(n->b[2 * i + 1]);
-        if (!(b & 0x80)) continue;
+        if (!(PUNTO(i) & N0_NIVEL_CABLE)) continue;
         const int16_t fin = i + 1 < puntos ? X_DE(i + 1) : (int16_t)(gx + gw + 1);
         for (int16_t py = gy; py < suelo; py++)
             for (int16_t px = X_DE(i); px < fin; px++)
@@ -3422,21 +3439,35 @@ static void bateria(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m, 
             n0_texto_pintar(l, fp, tx, (int16_t)(suelo + 9 + fp->ascenso), d->a, N0_TINTA);
     }
     int16_t ax = -1, ay = 0;
+    bool apagado = false;
     for (int i = 0; i < puntos; i++) {
-        const int b = (hexa(n->b[2 * i]) * 16 + hexa(n->b[2 * i + 1])) & 0x7F;
+        const int b = PUNTO(i) & N0_NIVEL_PCT;
         if (b == 0) continue;  // dormido entre dos: se unen con una recta
         const int16_t px = X_DE(i), py = (int16_t)(suelo - (int32_t)gh * (b - 1) / 100);
-        if (ax >= 0)
-            for (int16_t k = -1; k <= 1; k++) {
-                n0_linea(l, ax, (int16_t)(ay + k), px, (int16_t)(py + k), N0_TINTA);
-                n0_linea(l, (int16_t)(ax + k), ay, (int16_t)(px + k), py, N0_TINTA);
-            }
+        if (ax >= 0) tramo_bateria(l, ax, ay, px, py, apagado);
         ax = px;
         ay = py;
+        apagado = PUNTO(i) & N0_NIVEL_APAGADO;
     }
     // Dónde está ahora.
     if (ax >= 0) n0_rect_lleno(l, (n0_rect_t){(int16_t)(ax - 5), (int16_t)(ay - 5), 10, 10}, N0_TINTA);
 #undef X_DE
+#undef PUNTO
+    // Qué es cada cosa, debajo de los días.
+    if (leyenda) {
+        const int16_t by = (int16_t)(suelo + 9 + 4 + fp->alto_linea + fp->ascenso), cy = (int16_t)(by - n0_texto_subida(fp, "E") / 2);
+        int16_t lx = gx;
+        if (hay & N0_NIVEL_CABLE) {
+            for (int16_t py = (int16_t)(cy - 7); py < cy + 7; py++)
+                for (int16_t px = lx; px < lx + 24; px++)
+                    if (px % 2 == 0 && py % 2 == 0) n0_punto(l, px, py, N0_TINTA);
+            lx = (int16_t)(lx + 32 + n0_texto_pintar(l, fp, (int16_t)(lx + 32), by, "En carga", N0_TINTA) + 26);
+        }
+        if (hay & N0_NIVEL_APAGADO) {
+            tramo_bateria(l, (int16_t)(lx + 1), cy, (int16_t)(lx + 23), cy, true);
+            n0_texto_pintar(l, fp, (int16_t)(lx + 32), by, "Apagado", N0_TINTA);
+        }
+    }
 
     if (!datos) return;
     tarjeta(l, (n0_rect_t){x0, yd, w, hd}, false);

@@ -94,7 +94,7 @@ typedef struct {
 
     // --- la pantalla de la batería ---
     bool bat;
-    char bnivel[8], bdice[24], bgasto[16], bdura[24], btension[16];
+    char bnivel[8], bdice[32], bgasto[N0_MODOS][24], bdura[24], btension[16];
     char bpuntos[2 * N0_NIVELES + 1];
     char bdia[N0_NIVELES / 12 + 2][12];
 
@@ -1405,15 +1405,20 @@ static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
         if (horas >= 0) {
             char q[16];
             queda(q, sizeof(q), horas);
-            snprintf(e->bdice, sizeof(e->bdice), "%s %s", horas == 1 ? "Queda" : "Quedan", q);
+            snprintf(e->bdice, sizeof(e->bdice), "%s %s de uso", horas == 1 ? "Queda" : "Quedan", q);
         }
         else snprintf(e->bdice, sizeof(e->bdice), "%s", cargando ? "Cargando" : "");
         // Desde el primer día que se sabe, y nunca menos de uno entero: con una tarde
         // estirada a todo lo ancho, bajar un 1 % parecería una caída.
         int f = 0;
         while (f < N0_NIVELES - 13 && h.niveles[f] == 0) f++;
-        for (int i = f; i < N0_NIVELES; i++)
-            snprintf(e->bpuntos + 2 * (i - f), 3, "%02x", h.niveles[i]);
+        static const char CIFRAS[] = "0123456789abcdefghijklmnopqrstuv";
+        char *q = e->bpuntos;
+        for (int i = f; i < N0_NIVELES; i++) {
+            *q++ = CIFRAS[h.niveles[i] >> 4 & 31];
+            *q++ = CIFRAS[h.niveles[i] & 15];
+        }
+        *q = 0;
         int16_t b = n0_bateria(v, p, e->bnivel, e->bdice, e->bpuntos);
 
         const int64_t largo = (int64_t)(N0_NIVELES - 1 - f) * N0_NIVELES_S, ini = h.fin_local_s - largo;
@@ -1427,15 +1432,18 @@ static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
             if (k % cada == 0) snprintf(e->bdia[k], sizeof(e->bdia[k]), "%d %s", dd, N0_MESES_CORTOS[mm - 1]);
             n0_bateria_dia(v, b, e->bdia[k], (int16_t)((d * 86400 - ini) * 1000 / largo));
         }
-        if (h.gasto_dia > 0) {
-            snprintf(e->bgasto, sizeof(e->bgasto), "%d,%d %%", h.gasto_dia / 10, h.gasto_dia % 10);
-            snprintf(e->bdura, sizeof(e->bdura), "%d,%d días", 9000 / h.gasto_dia / 10, 9000 / h.gasto_dia % 10);
-        } else {
-            snprintf(e->bgasto, sizeof(e->bgasto), "Midiendo");
-            snprintf(e->bdura, sizeof(e->bdura), "Midiendo");
+        for (int m = 0; m < N0_MODOS; m++) {
+            const int g = h.gasto_dia[m];
+            if (g < 0) snprintf(e->bgasto[m], sizeof(e->bgasto[m]), "Midiendo");
+            else snprintf(e->bgasto[m], sizeof(e->bgasto[m]), "%d,%d %% al día", g / 10, g % 10);
         }
+        // Lo que dura una carga es usándolo: apagado gasta otra cosa, y se dice aparte.
+        const int g = h.gasto_dia[N0_ENCENDIDO];
+        if (g > 0) snprintf(e->bdura, sizeof(e->bdura), "%d,%d días de uso", 9000 / g / 10, 9000 / g % 10);
+        else snprintf(e->bdura, sizeof(e->bdura), "Midiendo");
         snprintf(e->btension, sizeof(e->btension), "%d mV", mv);
-        n0_bateria_dato(v, b, "Consumo diario", e->bgasto);
+        n0_bateria_dato(v, b, "Consumo encendido", e->bgasto[N0_ENCENDIDO]);
+        n0_bateria_dato(v, b, "Consumo apagado", e->bgasto[N0_APAGADO]);
         n0_bateria_dato(v, b, "Autonomía", e->bdura);
         n0_bateria_dato(v, b, "Tensión", e->btension);
     }

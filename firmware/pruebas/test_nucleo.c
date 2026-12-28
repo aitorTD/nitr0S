@@ -2885,14 +2885,14 @@ static void test_repaso_codificado(void) {
     COMPRUEBA(n0_repaso_numero(segundo, 0xD0) == 0, "da por bueno uno roto");
 }
 
-static uint8_t g_pc_nivel;
+static uint16_t g_pc_nivel;
 static n0_err_t bat_p(n0_ctx_t *c, int *pct, int *mv, bool *cargando) {
     (void)c; *pct = 72; *mv = 3900; *cargando = false; return N0_OK;
 }
 static n0_err_t hist_p(n0_ctx_t *c, n0_bateria_historia_t *o) {
     (void)c; memset(o, 0, sizeof(*o));
     o->niveles[N0_NIVELES - 1] = g_pc_nivel;
-    o->fin_local_s = 1766404800; o->gasto_dia = -1; return N0_OK;
+    o->fin_local_s = 1766404800; o->gasto_dia[N0_ENCENDIDO] = -1; o->gasto_dia[N0_APAGADO] = 6; return N0_OK;
 }
 
 // Ajustes > Batería: se abre con lo más vacío y lo más lleno que hay, y Atrás vuelve.
@@ -2904,20 +2904,86 @@ static void test_pantalla_de_bateria(void) {
     static n0_lanzador_t l;
     n0_lanzador_init(&l, &sv, NULL);
     n0_registrar_apps(&l);
-    static const uint8_t NIVELES[] = {0, 73, 101 | N0_NIVEL_CABLE};
-    for (size_t i = 0; i < sizeof(NIVELES); i++) {
+    static const uint16_t NIVELES[] = {0, 73, 101 | N0_NIVEL_CABLE, 101 | N0_NIVEL_CABLE | N0_NIVEL_APAGADO, 1 | N0_NIVEL_APAGADO};
+    static const char *const PUNTOS[] = {"00", "49", "e5", "u5", "g1"};
+    for (size_t i = 0; i < sizeof(NIVELES) / sizeof(NIVELES[0]); i++) {
         g_pc_nivel = NIVELES[i];
         COMPRUEBA(n0_abrir(&l, "estado", true) == N0_OK, "no abre Ajustes");
         ir_a(&l, "Batería");
         accion_de_prueba(&l, N0_ACT_ELEGIR);
         pintar_la_de_arriba(&l);
         const n0_nodo_t *b = nodo_de(N0_NODO_BATERIA, 0);
-        COMPRUEBA(b && !strcmp(b->a, "72") && strlen(b->b) == 2 * 13, "no enseña la batería");
+        COMPRUEBA(b && !strcmp(b->a, "72") && strlen(b->b) == 2 * 13 && !strcmp(b->b + 24, PUNTOS[i]),
+                  "no enseña la batería");
+        const n0_nodo_t *k = nodo_de(N0_NODO_KV, 0), *q = nodo_de(N0_NODO_KV, 1);
+        COMPRUEBA(k && q && !strcmp(k->b, "Midiendo") && !strcmp(q->a, "Consumo apagado") && !strcmp(q->b, "0,6 % al día"),
+                  "no dice los dos consumos");
         accion_de_prueba(&l, N0_ACT_ATRAS);
         pintar_la_de_arriba(&l);
         COMPRUEBA(n0_activa(&l) >= 0 && fila_con_texto(n0_ultima_vista(), "Batería"), "Atrás no vuelve a Ajustes");
         n0_cerrar(&l);
     }
+}
+
+// Encendido se va un 8 % al día; apagado, un 0,5 %. Tienen que salir los dos, se mezclen como se mezclen.
+static void test_autonomia_apagado(void) {
+    static const struct { const char *que; bool lo_dice, parte; int dias, on_h, cambios; } CASOS[] = {
+        {"cuatro días seguidos apagado", true, true, 7, 0, 0},
+        {"lo mismo, con muestras de las de antes", false, true, 7, 0, 0},
+        {"ocho horas apagado cada noche", true, true, 10, 16, 1},
+        {"encendido y apagado cuatro veces al día", true, true, 10, 12, 4},
+        {"y si el medidor no da las partes de un 1 %, más a ojo", true, false, 10, 16, 1},
+    };
+    for (size_t k = 0; k < sizeof(CASOS) / sizeof(CASOS[0]); k++) {
+        n0_autonomia_t a = {0};
+        n0_niveles_t r = {0};
+        const int64_t t0 = 1766000000;
+        double nivel = 100;
+        bool antes = false;
+        int apuntadas = 0;
+        n0_autonomia_mira(&a, &(n0_nivel_t){.hora_s = t0 - 60, .pct = 100, .cable = true});
+        for (int min = 0; min < CASOS[k].dias * 1440; min++) {
+            const int h = min / 60;
+            const bool off = CASOS[k].cambios ? h % (24 / CASOS[k].cambios) >= CASOS[k].on_h / CASOS[k].cambios
+                                              : h >= 36 && h < 36 + 96;
+            nivel -= (off ? 0.5 : 8.0) / 1440;
+            // Encendido se mira cada diez minutos; apagado, al apagar, a las siete y al encender.
+            const bool toca = off != antes || (off ? min % 1440 == 420 : min % 10 == 0);
+            if (toca && (CASOS[k].lo_dice || !off)) {
+                const n0_nivel_t m = {.hora_s = t0 + (int64_t)min * 60, .pct = (uint8_t)nivel,
+                                      .parte = CASOS[k].parte ? (uint8_t)((nivel - (int)nivel) * 256) : 0,
+                                      .apagado = off && CASOS[k].lo_dice};
+                n0_niveles_apunta(&r, &m);
+                apuntadas += n0_autonomia_mira(&a, &m);
+            }
+            antes = off;
+        }
+        const int on = n0_autonomia_gasto_dia(&a, N0_ENCENDIDO), off = n0_autonomia_gasto_dia(&a, N0_APAGADO);
+        const int quedan = n0_autonomia_horas(&a), deben = (int)(nivel / 8 * 24), pasa = CASOS[k].parte ? 2 : 12;
+        COMPRUEBA(abs(on - 80) <= pasa && abs(off - 5) <= (CASOS[k].parte ? 1 : 10) && abs(quedan - deben) <= deben * pasa / 80 + 3,
+                  "%s: %d encendido, %d apagado, quedan %d h de %d", CASOS[k].que, on, off, quedan, deben);
+        COMPRUEBA(apuntadas <= CASOS[k].dias * 34, "%s: apunta %d", CASOS[k].que, apuntadas);
+        uint16_t o[N0_NIVELES];
+        n0_niveles_en_orden(&r, o);
+        bool dice = false;
+        for (int i = 0; i < N0_NIVELES; i++) dice |= (o[i] & N0_NIVEL_APAGADO) != 0;
+        COMPRUEBA(dice, "%s: la gráfica no lo dice", CASOS[k].que);
+    }
+
+    // Se carga apagado, sin que nadie mire: es otra carga, y mientras tanto vale lo de la anterior.
+    n0_autonomia_t a = {0};
+    n0_nivel_t m = {.hora_s = 1766000000, .pct = 90};
+    n0_autonomia_mira(&a, &m);
+    for (int i = 0; i < 20; i++) {
+        m.hora_s += 2 * 3600;
+        m.pct--;
+        n0_autonomia_mira(&a, &m);
+    }
+    m.apagado = true;
+    n0_autonomia_mira(&a, &m);
+    m = (n0_nivel_t){.hora_s = m.hora_s + 4 * 3600, .pct = 85};
+    COMPRUEBA(n0_autonomia_mira(&a, &m) && n0_autonomia_gasto_dia(&a, N0_ENCENDIDO) == 120 && !a.va[1].s &&
+              n0_autonomia_horas(&a) == 170, "cargarlo apagado: %d h", n0_autonomia_horas(&a));
 }
 
 static void test_autonomia(void) {
@@ -2940,7 +3006,8 @@ static void test_autonomia(void) {
         n0_autonomia_mira(&a, &m);
         if (i == 4) COMPRUEBA(n0_autonomia_horas(&a) == -1, "se atreve con un 4 %%");
     }
-    COMPRUEBA(n0_autonomia_gasto_dia(&a) == 240, "gasta %d", n0_autonomia_gasto_dia(&a));
+    COMPRUEBA(n0_autonomia_gasto_dia(&a, N0_ENCENDIDO) == 240 && n0_autonomia_gasto_dia(&a, N0_APAGADO) == -1,
+              "gasta %d", n0_autonomia_gasto_dia(&a, N0_ENCENDIDO));
     COMPRUEBA(n0_autonomia_horas(&a) == 90, "quedan %d h", n0_autonomia_horas(&a));
     // El medidor bailando entre dos valores no llena la tarjeta ni cambia la cuenta.
     guardadas = 0;
@@ -2955,30 +3022,40 @@ static void test_autonomia(void) {
     COMPRUEBA(!n0_autonomia_mira(&a, &m) && n0_autonomia_horas(&a) == 90, "sin hora cambia algo");
     m.hora_s = 1764300000;
     m.pct = 85;
-    COMPRUEBA(n0_autonomia_mira(&a, &m) && n0_autonomia_horas(&a) == -1, "el reloj atrás no reinicia");
+    // El ritmo es el de la carga que acaba, hasta que la nueva dé para saberlo.
+    COMPRUEBA(n0_autonomia_mira(&a, &m) && !a.va[0].s && n0_autonomia_horas(&a) == 85, "el reloj atrás no reinicia");
     m.cargando = true;
     n0_autonomia_mira(&a, &m);
-    COMPRUEBA(n0_autonomia_horas(&a) == -1, "cargando dice cuánto queda");
+    COMPRUEBA(n0_autonomia_horas(&a) == -1 && n0_autonomia_gasto_dia(&a, N0_ENCENDIDO) == 240,
+              "cargando dice cuánto queda, o se olvida del ritmo");
 
     // La rueda de la gráfica.
     static n0_niveles_t r;
-    uint8_t o[N0_NIVELES];
+    uint16_t o[N0_NIVELES];
     memset(&r, 0, sizeof(r));
     const int64_t t0 = 1764300000 / N0_NIVELES_S * N0_NIVELES_S;
-    n0_niveles_apunta(&r, 0, 50, false);
+#define APUNTA(s, p, c) n0_niveles_apunta(&r, &(n0_nivel_t){.hora_s = (s), .pct = (uint8_t)(p), .cable = (c)})
+    APUNTA(0, 50, false);
     COMPRUEBA(r.ultimo == 0, "sin hora apunta");
-    for (int i = 0; i < 400; i++) n0_niveles_apunta(&r, t0 + (int64_t)i * N0_NIVELES_S, i % 100, i % 2);
-    n0_niveles_apunta(&r, t0 + 402LL * N0_NIVELES_S, 100, true);  // tres horas y pico dormido
+    for (int i = 0; i < 400; i++) APUNTA(t0 + (int64_t)i * N0_NIVELES_S, i % 100, i % 2);
+    APUNTA(t0 + 402LL * N0_NIVELES_S, 100, true);  // tres horas y pico dormido
     n0_niveles_en_orden(&r, o);
     COMPRUEBA(o[N0_NIVELES - 1] == (101 | N0_NIVEL_CABLE) && !o[N0_NIVELES - 2] && !o[N0_NIVELES - 3] &&
               o[N0_NIVELES - 4] == (100 | N0_NIVEL_CABLE) && o[0] == (402 - 167) % 100 + 1 + N0_NIVEL_CABLE,
               "la rueda no gira bien: %d %d %d", o[N0_NIVELES - 1], o[N0_NIVELES - 4], o[0]);
-    n0_niveles_apunta(&r, t0 + 400LL * N0_NIVELES_S, 7, false);  // el reloj, un poco atrás
+    APUNTA(t0 + 400LL * N0_NIVELES_S, 7, false);  // el reloj, un poco atrás
     n0_niveles_en_orden(&r, o);
     COMPRUEBA(o[N0_NIVELES - 3] == 8 && o[N0_NIVELES - 1], "el reloj atrás borra lo nuevo");
-    n0_niveles_apunta(&r, t0, 60, false);  // y mucho: otro reloj
+    APUNTA(t0, 60, false);  // y mucho: otro reloj
     n0_niveles_en_orden(&r, o);
     COMPRUEBA(o[N0_NIVELES - 1] == 61 && !o[0] && !o[N0_NIVELES - 2], "no empieza de nuevo");
+    // Doce horas sin saber nada es una noche; más, es que estaba apagado.
+    APUNTA(t0 + 6 * N0_NIVELES_S, 59, false);
+    APUNTA(t0 + 13 * N0_NIVELES_S, 58, false);
+#undef APUNTA
+    n0_niveles_en_orden(&r, o);
+    COMPRUEBA(o[N0_NIVELES - 14] == 61 && o[N0_NIVELES - 8] == (60 | N0_NIVEL_APAGADO) && o[N0_NIVELES - 1] == 59,
+              "no reconoce que estaba apagado");
 
     // Los bytes que lee servidor/internal/bateria: un día y pico gastando y luego el cable.
     uint8_t b[4 * N0_REPASO_BYTES], leido[sizeof(b)];
@@ -2988,14 +3065,13 @@ static void test_autonomia(void) {
             .hora_s = 1764300000 + i * 12 * h, .pct = (uint8_t)(i < 3 ? 80 - 5 * i : 71),
             .mv = (uint16_t)(4000 - 20 * i), .cargando = i == 3, .cable = i == 3,
             .ms_despierto = 1000000 + k * 600000, .ms_radio = k * 30000, .pintados = 7 + k * 50,
-            .despertares = k * 9, .forzados = 1};
+            .despertares = k * 9, .forzados = 1, .parte = (uint8_t)(i * 64), .apagado = i == 2};
         n0_nivel_codificar(b + i * N0_REPASO_BYTES, N0_REPASO_BYTES, &x, 0xD0, 20u + k);
         COMPRUEBA(n0_repaso_numero(b + i * N0_REPASO_BYTES, 0xD0) == 20u + k, "sin número");
-        int64_t s;
-        int pct;
-        bool cable;
-        COMPRUEBA(n0_nivel_leer(b + i * N0_REPASO_BYTES, 0xD0, &s, &pct, &cable) && s == x.hora_s &&
-                  pct == x.pct && cable == x.cable, "no se relee");
+        n0_nivel_t y;
+        COMPRUEBA(n0_nivel_leer(b + i * N0_REPASO_BYTES, 0xD0, &y) && y.hora_s == x.hora_s && y.pct == x.pct &&
+                  y.parte == x.parte && y.mv == x.mv && y.cable == x.cable && y.cargando == x.cargando &&
+                  y.apagado == x.apagado && !y.estimado, "no se relee");
     }
     if (getenv("ESCRIBIR_REPASOS")) {
         FILE *w = fopen("pruebas/datos/muestras.bin", "wb");
@@ -7683,6 +7759,7 @@ int main(void) {
     test_letra_de_leer_alineada();
     test_repaso_codificado();
     test_autonomia();
+    test_autonomia_apagado();
     test_pantalla_de_bateria();
     test_subir_repasos();
     test_un_banco_grande_sale_entero();

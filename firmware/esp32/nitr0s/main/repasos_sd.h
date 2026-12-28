@@ -21,8 +21,8 @@ bool repasos_anotar(const n0_respuesta_t *r);
 // Y una muestra de batería, al mismo sitio y por la misma cola.
 bool repasos_anotar_muestra(const n0_nivel_t *m);
 
-// Rehace el resumen de la gráfica con las muestras guardadas.
-void repasos_niveles(n0_niveles_t *h);
+// Rehace el resumen de la gráfica y la cuenta de la autonomía con las muestras guardadas.
+void repasos_bateria(n0_niveles_t *h, n0_autonomia_t *a);
 
 // Cuándo toca cada pregunta. La primera vez lee el registro entero; después se lleva al día
 // con cada respuesta. NULL sin tarjeta.

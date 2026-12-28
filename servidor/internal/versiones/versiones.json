@@ -1,4 +1,13 @@
 [
+  {"version": "0.9.37", "fecha": "2026-12-28",
+   "aparato": [
+     "Batería: el consumo con el dispositivo apagado se mide aparte y ya no altera la autonomía.",
+     "En la gráfica, los periodos apagado aparecen con una línea de puntos."
+   ],
+   "panel": [
+     "Batería: consumo encendido y apagado por separado, también en los días ya registrados.",
+     "Corregido un error que contaba de más el tiempo activo, la wifi y los refrescos después de cada apagado."
+   ]},
   {"version": "0.9.36", "fecha": "2026-12-25",
    "aparato": [
      "Clima: nuevos iconos para la lluvia entre claros y para la calima de noche."

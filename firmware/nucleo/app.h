@@ -160,11 +160,11 @@ typedef enum {
     N0_WIFI_LISTO,
 } n0_wifi_estado_t;
 
-// El nivel de los últimos días, para dibujarlo. Los bytes, como en autonomia.h.
+// El nivel de los últimos días, para dibujarlo. Los puntos, como en autonomia.h.
 typedef struct {
-    uint8_t niveles[N0_NIVELES];  // del más viejo al más nuevo
-    int64_t fin_local_s;          // cuándo es el último, en hora local
-    int gasto_dia;                // décimas de % al día, -1 si no se sabe
+    uint16_t niveles[N0_NIVELES];  // del más viejo al más nuevo
+    int64_t fin_local_s;           // cuándo es el último, en hora local
+    int gasto_dia[N0_MODOS];       // décimas de % al día, -1 si no se sabe
 } n0_bateria_historia_t;
 
 // Las versiones del propio nitr0S.
@@ -405,7 +405,7 @@ typedef struct {
     // porcentaje que sube no se distingue de uno que baja sin saber si hay
     // cable, y quien pinta la pila necesita los dos a la vez o pinta mentiras.
     n0_err_t (*bateria)(n0_ctx_t *, int *pct, int *mv, bool *cargando);
-    // Las horas que quedan al ritmo medido, o -1 si aún no se sabe.
+    // Las horas que quedan usándolo, al ritmo medido, o -1 si aún no se sabe.
     int (*bateria_horas)(n0_ctx_t *);
     // Cómo se quiere ver el aparato. Con `poner` a -1 solo pregunta. La app no pinta
     // distinto por esto: lo mira quien pinta.

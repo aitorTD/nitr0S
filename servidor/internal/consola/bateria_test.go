@@ -26,7 +26,9 @@ func TestBateria(t *testing.T) {
 		}
 	}
 	_, html := f.get("/bateria")
-	for _, q := range []string{"9.0 días", "10.0%", "80 → 70%", "<polyline points=\"62.0,", "con cable", "</html>"} {
+	for _, q := range []string{"9.5 días", "9.5%", "80 → 70%", "<polyline points=\"62.0,", "con cable", "</html>",
+		// La tercera la apuntó apagándose: de ahí a la siguiente, a puntos.
+		"stroke-dasharray", "· apagado", "</i>Apagado</span>"} {
 		if !strings.Contains(html, q) {
 			t.Errorf("falta %q", q)
 		}

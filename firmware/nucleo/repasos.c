@@ -58,13 +58,14 @@ size_t n0_nivel_codificar(uint8_t *dst, size_t cap, const n0_nivel_t *m, uint64_
     p = pon(p, 0, 1);  // versión
     p = pon(p, m->pct, 1);
     p = pon(p, m->mv, 2);
-    p = pon(p, (m->cargando ? 1u : 0u) | (m->cable ? 2u : 0u) | (m->estimado ? 4u : 0u), 1);
+    p = pon(p, (m->cargando ? 1u : 0u) | (m->cable ? 2u : 0u) | (m->estimado ? 4u : 0u) | (m->apagado ? 8u : 0u), 1);
     p = pon(p, (uint64_t)m->hora_s, 8);
     p = pon(p, m->ms_despierto, 4);
     p = pon(p, m->ms_radio, 4);
     p = pon(p, m->pintados, 4);
     p = pon(p, m->despertares, 4);
-    pon(p, m->forzados, 4);
+    p = pon(p, m->forzados, 4);
+    pon(p, m->parte, 1);
     return cerrar(dst, cap, N0_TIPO_MUESTRA, v, aparato, lamport, m->hora_s);
 }
 
@@ -84,12 +85,11 @@ uint64_t n0_repaso_numero(const uint8_t *reg, uint64_t aparato) {
     return lee(reg + 4 + 11, 8);
 }
 
-bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, int64_t *hora_s, int *pct, bool *cable) {
+bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, n0_nivel_t *m) {
     if (n0_repaso_numero(reg, aparato) == 0 || lee(reg + 4 + 27, 2) != N0_TIPO_MUESTRA) return false;
     const uint8_t *v = reg + 4 + N0_OP_CARGA;
-    *pct = v[1];
-    *cable = (v[4] & 3) != 0;
-    *hora_s = (int64_t)lee(v + 5, 8);
+    *m = (n0_nivel_t){.hora_s = (int64_t)lee(v + 5, 8), .pct = v[1], .parte = v[33], .mv = (uint16_t)lee(v + 2, 2),
+                      .cargando = v[4] & 1, .cable = v[4] & 2, .estimado = v[4] & 4, .apagado = v[4] & 8};
     return true;
 }
 

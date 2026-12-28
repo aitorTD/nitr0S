@@ -29,8 +29,9 @@ size_t n0_repaso_codificar(uint8_t *dst, size_t cap, const n0_respuesta_t *r, ui
 size_t n0_nivel_codificar(uint8_t *dst, size_t cap, const n0_nivel_t *m, uint64_t aparato,
                             uint64_t lamport);
 
-// Lo que la gráfica necesita de una muestra guardada. Falso si no lo es.
-bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, int64_t *hora_s, int *pct, bool *cable);
+// Lo que la gráfica y la autonomía necesitan de una muestra guardada: los contadores no se leen.
+// Falso si no lo es.
+bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, n0_nivel_t *m);
 
 // Lo que el planificador necesita de una respuesta guardada. Falso si no lo es.
 bool n0_repaso_leer(const uint8_t *reg, uint64_t aparato, uint64_t *question_id, bool *acierto,

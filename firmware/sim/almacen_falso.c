@@ -145,17 +145,20 @@ static int bateria_horas(n0_ctx_t *c) { (void)c; return 107; }
 
 static n0_err_t bateria_historia(n0_ctx_t *c, n0_bateria_historia_t *out) {
     if (!(c->capacidades & N0_CAP_POWER_READ)) return N0_ERR_SIN_CAP;
-    // Nueve días: carga, cinco de uso, otra carga, y lo que va de esta.
+    // Nueve días: carga, cinco de uso, otra carga, y de esta, dos días apagado en medio.
     for (int i = 0; i < N0_NIVELES; i++) {
         const int k = i - (N0_NIVELES - 108);
-        const bool cable = (k >= 0 && k < 2) || (k >= 62 && k < 65);
-        int pct = k < 2 ? 100 : k < 62 ? 100 - (k - 2) * 8 / 5 : k < 65 ? 4 + (k - 61) * 32 : 100 - (k - 64) * 2 / 3;
+        const bool cable = (k >= 0 && k < 2) || (k >= 62 && k < 65), apagado = k >= 76 && k < 100;
+        int pct = k < 2 ? 100 : k < 62 ? 100 - (k - 2) * 8 / 5 : k < 65 ? 4 + (k - 61) * 32
+                : 100 - ((k < 76 ? k : k < 100 ? 76 : k - 24) - 64) * 4 / 3 - (k >= 88 ? 1 : 0);
         if (pct > 100) pct = 100;
-        out->niveles[i] = k < 0 || i % 12 == 2 || i % 12 == 3 ? 0 : (uint8_t)((pct + 1) | (cable ? N0_NIVEL_CABLE : 0));
+        const bool nada = k < 0 || i % 12 == 2 || i % 12 == 3 || (apagado && k != 76 && k != 88);
+        out->niveles[i] = nada ? 0 : (uint16_t)((pct + 1) | (cable ? N0_NIVEL_CABLE : 0) | (apagado ? N0_NIVEL_APAGADO : 0));
     }
     out->niveles[N0_NIVELES - 1] = 73;
     out->fin_local_s = 1766404800 + 12 * 3600;
-    out->gasto_dia = 161;
+    out->gasto_dia[N0_ENCENDIDO] = 161;
+    out->gasto_dia[N0_APAGADO] = 6;
     return N0_OK;
 }
 

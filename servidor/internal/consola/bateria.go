@@ -3,7 +3,6 @@ package consola
 import (
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/bateria"
@@ -29,8 +28,15 @@ type marcaGraf struct {
 	Texto string
 }
 
+// Un trozo de la línea: usándolo, o apagado.
+type trazoGraf struct {
+	Puntos  string
+	Apagado bool
+}
+
 type grafica struct {
-	Linea         string
+	Linea         []trazoGraf
+	HayApagado    bool
 	Puntos        []puntoGraf
 	Cable         []bandaGraf
 	Dias, Alturas []marcaGraf
@@ -42,7 +48,6 @@ func dibujar(ms []bateria.Muestra, desde, hasta time.Time) grafica {
 		return grafIzq + (grafDer-grafIzq)*float64(t.Sub(desde))/float64(hasta.Sub(desde))
 	}
 	y := func(pct int) float64 { return grafAbajo - (grafAbajo-grafArriba)*float64(pct)/100 }
-	var linea strings.Builder
 	for i, m := range ms {
 		p := puntoGraf{x(m.Cuando), y(m.Pct), fmt.Sprintf("%s · %d%% · %d mV",
 			m.Cuando.Local().Format("02-01 15:04"), m.Pct, m.MV)}
@@ -59,10 +64,19 @@ func dibujar(ms []bateria.Muestra, desde, hasta time.Time) grafica {
 				g.Cable = append(g.Cable, bandaGraf{p.X, fin - p.X})
 			}
 		}
+		if m.Apagado && !m.Cable {
+			p.Dice += " · apagado"
+			g.HayApagado = true
+		}
 		g.Puntos = append(g.Puntos, p)
-		fmt.Fprintf(&linea, "%.1f,%.1f ", p.X, p.Y)
+		aqui := fmt.Sprintf("%.1f,%.1f ", p.X, p.Y)
+		if n := len(g.Linea); n > 0 {
+			g.Linea[n-1].Puntos += aqui
+		}
+		if n := len(g.Linea); n == 0 || g.Linea[n-1].Apagado != m.Apagado {
+			g.Linea = append(g.Linea, trazoGraf{aqui, m.Apagado})
+		}
 	}
-	g.Linea = linea.String()
 	for _, p := range []int{0, 50, 100} {
 		g.Alturas = append(g.Alturas, marcaGraf{y(p), fmt.Sprintf("%d%%", p)})
 	}
@@ -80,15 +94,15 @@ func dibujar(ms []bateria.Muestra, desde, hasta time.Time) grafica {
 	return g
 }
 
-// quedan son los días hasta el 10 % al ritmo de ahora; cero si no hay con qué saberlo. El
-// ritmo es el de lo que va de carga o, recién cargado, el de la anterior.
+// quedan son los días de uso hasta el 10 % al ritmo de ahora; cero si no hay con qué saberlo. El
+// ritmo es el de lo que va de carga o, recién cargado, el de la anterior. Lo de apagado no cuenta.
 func quedan(r bateria.Resumen) float64 {
 	if len(r.Muestras) == 0 || r.Ultima().Cable {
 		return 0
 	}
 	for _, u := range r.Usos {
 		if u.Medible() {
-			return max(0, float64(r.Ultima().Pct-10)/u.PorDia())
+			return max(0, float64(r.Ultima().Pct-10)/u.Encendido.PorDia())
 		}
 	}
 	return 0
@@ -105,17 +119,25 @@ func (c *Consola) verBateria(w http.ResponseWriter, r *http.Request) {
 	// Los tramos de unos minutos entre dos enchufes solo estorban.
 	var usos []bateria.Uso
 	for _, u := range res.Usos {
-		if u.Medible() && len(usos) < 12 {
+		if (u.Medible() || u.ApagadoMedible()) && len(usos) < 12 {
 			usos = append(usos, u)
 		}
 	}
 	datos := map[string]any{"Usos": usos, "Dias": diasGrafica}
-	if n := len(usos); n > 0 {
-		var dura, wifi float64
-		for _, u := range usos {
-			dura, wifi = dura+u.Duracion(), wifi+u.RadioDia()
+	var dura, medidas float64
+	var apagado bateria.Tramo
+	for _, u := range usos {
+		if u.Medible() {
+			dura, medidas = dura+u.Duracion(), medidas+1
 		}
-		datos["Dura"], datos["Wifi"] = dura/float64(n), wifi/float64(n)
+		apagado.Tiempo += u.Apagado.Tiempo
+		apagado.Gasto += u.Apagado.Gasto
+	}
+	if medidas > 0 {
+		datos["Dura"] = dura / medidas
+	}
+	if (bateria.Uso{Apagado: apagado}).ApagadoMedible() {
+		datos["Apagado"] = apagado.PorDia()
 	}
 	if n := len(res.Muestras); n > 0 {
 		if p := res.Muestras[0].Cuando; hasta.Sub(p) < 13*24*time.Hour {

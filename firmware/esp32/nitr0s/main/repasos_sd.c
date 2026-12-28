@@ -91,7 +91,7 @@ void repasos_init(uint64_t aparato) {
     g_hay = true;
 }
 
-void repasos_niveles(n0_niveles_t *h) {
+void repasos_bateria(n0_niveles_t *h, n0_autonomia_t *a) {
     FILE *f = g_hay ? fopen(FICHERO, "rb") : NULL;
     if (!f) return;
     // Catorce días de muestras, una por hora, con sitio para las respuestas de en medio.
@@ -100,11 +100,10 @@ void repasos_niveles(n0_niveles_t *h) {
     if (fseek(f, desde * REG, SEEK_SET) == 0)
         while ((n = fread(g_lote, REG, POR_LOTE, f)) > 0)
             for (size_t i = 0; i < n; i++) {
-                int64_t s;
-                int pct;
-                bool cable;
-                if (n0_nivel_leer(g_lote + i * REG, g_aparato, &s, &pct, &cable))
-                    n0_niveles_apunta(h, s, pct, cable);
+                n0_nivel_t m;
+                if (!n0_nivel_leer(g_lote + i * REG, g_aparato, &m)) continue;
+                n0_niveles_apunta(h, &m);
+                n0_autonomia_mira(a, &m);
             }
     fclose(f);
 }

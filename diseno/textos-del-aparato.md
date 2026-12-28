@@ -2,7 +2,7 @@
 
 <!-- Hecho por herramientas/textos.py: no se toca a mano. -->
 
-Los 809 textos que puede enseñar el firmware, sacados del código con
+Los 813 textos que puede enseñar el firmware, sacados del código con
 `python3 herramientas/textos.py`. No se corrige aquí: se corrige en el fichero y la línea que
 dice «Dónde», dentro de `firmware/`, y se vuelve a sacar.
 
@@ -68,7 +68,7 @@ el cable.
 | App | nucleo/render.c:1079 |
 | Día | nucleo/render.c:1080 |
 | DÍA | nucleo/render.c:1080 |
-| Semana | nucleo/render.c:1082, 4018 |
+| Semana | nucleo/render.c:1082, 4049 |
 | SEMANA | nucleo/render.c:1082 |
 | SIN EMPEZAR | nucleo/render.c:1295 |
 | TERMINADO | nucleo/render.c:1296 |
@@ -88,24 +88,25 @@ el cable.
 | Sin actividades. | nucleo/render.c:3134 |
 | Y %d MÁS | nucleo/render.c:3142, 3318 |
 | Sin eventos. | nucleo/render.c:3307 |
-| Últimos días | nucleo/render.c:3387 |
-| GRIS: EN CARGA | nucleo/render.c:3387 |
-| Tamaño de letra | nucleo/render.c:3587 |
-| Aa | nucleo/render.c:3595, 3597 |
-| Enfoque | nucleo/render.c:3917 |
-| Descanso | nucleo/render.c:3917 |
-| Descanso largo | nucleo/render.c:3917 |
-| Pomodoro | nucleo/render.c:3928, 4023 |
-| Pulsa cualquier botón | nucleo/render.c:3998 |
-| Hoy | nucleo/render.c:4018, 4019 |
-| Mes | nucleo/render.c:4018 |
-| Todo | nucleo/render.c:4018 |
-| Esta semana | nucleo/render.c:4019 |
-| Este mes | nucleo/render.c:4019 |
-| Total | nucleo/render.c:4019 |
-| Abrir | nucleo/render.c:4254 |
-| Obtener | nucleo/render.c:4254 |
-| %d de %d | nucleo/render.c:4665 |
+| Últimos días | nucleo/render.c:3403 |
+| En carga | nucleo/render.c:3464 |
+| Apagado | nucleo/render.c:3468 |
+| Tamaño de letra | nucleo/render.c:3618 |
+| Aa | nucleo/render.c:3626, 3628 |
+| Enfoque | nucleo/render.c:3948 |
+| Descanso | nucleo/render.c:3948 |
+| Descanso largo | nucleo/render.c:3948 |
+| Pomodoro | nucleo/render.c:3959, 4054 |
+| Pulsa cualquier botón | nucleo/render.c:4029 |
+| Hoy | nucleo/render.c:4049, 4050 |
+| Mes | nucleo/render.c:4049 |
+| Todo | nucleo/render.c:4049 |
+| Esta semana | nucleo/render.c:4050 |
+| Este mes | nucleo/render.c:4050 |
+| Total | nucleo/render.c:4050 |
+| Abrir | nucleo/render.c:4285 |
+| Obtener | nucleo/render.c:4285 |
+| %d de %d | nucleo/render.c:4696 |
 | Ant | nucleo/vista.h:250 |
 | Sig | nucleo/vista.h:251 |
 
@@ -160,10 +161,10 @@ el cable.
 | %.*s · Sin instalar | apps/estado.c:718 |
 | Más reciente | apps/estado.c:722 |
 | Más antigua | apps/estado.c:722 |
-| Atrás | apps/estado.c:723, 831, 905, 1015, 1056, 1130, 1390, 1443, 1491 |
+| Atrás | apps/estado.c:723, 831, 905, 1015, 1056, 1130, 1390, 1451, 1499 |
 | Instalando %s | apps/estado.c:772 |
 | Error al instalar | apps/estado.c:787 |
-| Versión | apps/estado.c:799, 1481 |
+| Versión | apps/estado.c:799, 1489 |
 | Espera | apps/estado.c:802, 1353 |
 | nitr0S | apps/estado.c:806 |
 | Versión actual | apps/estado.c:807 |
@@ -172,11 +173,11 @@ el cable.
 | Descargando %d %% | apps/estado.c:813 |
 | Sincroniza para descargar | apps/estado.c:814 |
 | Error al iniciar | apps/estado.c:815 |
-| Actualización | apps/estado.c:817, 1482 |
+| Actualización | apps/estado.c:817, 1490 |
 | Versión anterior | apps/estado.c:821 |
-| Último error | apps/estado.c:824, 1484 |
-| Subir | apps/estado.c:828, 1013, 1053, 1128, 1387, 1489 |
-| Bajar | apps/estado.c:828, 1013, 1053, 1128, 1387, 1489 |
+| Último error | apps/estado.c:824, 1492 |
+| Subir | apps/estado.c:828, 1013, 1053, 1128, 1387, 1497 |
+| Bajar | apps/estado.c:828, 1013, 1053, 1128, 1387, 1497 |
 | Leer | apps/estado.c:829 |
 | Instalar | apps/estado.c:830 |
 | Mover  | apps/estado.c:891 |
@@ -193,20 +194,20 @@ el cable.
 | %s y %d más | apps/estado.c:960 |
 | En uso | apps/estado.c:971, 996, 1002 |
 | Centro | apps/estado.c:971 |
-| Pantalla | apps/estado.c:972, 1471 |
+| Pantalla | apps/estado.c:972, 1479 |
 | Temas | apps/estado.c:972, 983 |
 | Widgets | apps/estado.c:972 |
 | Pantalla de apagado | apps/estado.c:972, 986 |
 | Aspecto | apps/estado.c:973, 973 |
 | Escoge hasta dos | apps/estado.c:973 |
 | Escoge hasta tres | apps/estado.c:973 |
-| Elegir | apps/estado.c:979, 1388, 1490 |
+| Elegir | apps/estado.c:979, 1388, 1498 |
 | Widgets de inicio | apps/estado.c:986 |
 | Aplicaciones de inicio | apps/estado.c:989 |
 | Calibrar pantalla | apps/estado.c:992 |
 | Aplicar | apps/estado.c:997 |
 | Añadir | apps/estado.c:1008 |
-| Teclado | apps/estado.c:1048, 1478 |
+| Teclado | apps/estado.c:1048, 1486 |
 | Sugerir palabras | apps/estado.c:1049 |
 | Sí | apps/estado.c:1049 |
 | No | apps/estado.c:1049 |
@@ -214,7 +215,7 @@ el cable.
 | OK, borrar | apps/estado.c:1051 |
 | Cambiar | apps/estado.c:1054, 1129, 1330, 1388 |
 | Borrar | apps/estado.c:1055, 1389 |
-| Sincronizar | apps/estado.c:1102, 1120, 1468 |
+| Sincronizar | apps/estado.c:1102, 1120, 1476 |
 | Cada día, incluso apagado | apps/estado.c:1102 |
 | Automática | apps/estado.c:1118 |
 | En casa | apps/estado.c:1118 |
@@ -223,36 +224,39 @@ el cable.
 | Servidor | apps/estado.c:1121 |
 | Sincronizar ahora | apps/estado.c:1122 |
 | Ahora | apps/estado.c:1129 |
-| Botones | apps/estado.c:1303, 1476 |
+| Botones | apps/estado.c:1303, 1484 |
 | Asígnala a otro botón. | apps/estado.c:1304 |
 | Funciones | apps/estado.c:1318 |
 | Anterior | apps/estado.c:1329 |
 | Siguiente | apps/estado.c:1329 |
 | Guardar | apps/estado.c:1331 |
 | Conectar | apps/estado.c:1340 |
-| Wifi | apps/estado.c:1344, 1373, 1465 |
+| Wifi | apps/estado.c:1344, 1373, 1473 |
 | Redes | apps/estado.c:1365 |
-| Desactivado | apps/estado.c:1370, 1465 |
+| Desactivado | apps/estado.c:1370, 1473 |
 | Activado | apps/estado.c:1371 |
-| Sin conexión | apps/estado.c:1372, 1466 |
+| Sin conexión | apps/estado.c:1372, 1474 |
 | Buscar redes | apps/estado.c:1381 |
-| Batería | apps/estado.c:1395, 1469 |
+| Batería | apps/estado.c:1395, 1477 |
 | Batería no disponible | apps/estado.c:1401 |
 | Reinicia el dispositivo. | apps/estado.c:1401 |
+| %s %s de uso | apps/estado.c:1408 |
 | Queda | apps/estado.c:1408 |
 | Quedan | apps/estado.c:1408 |
-| %d,%d días | apps/estado.c:1432 |
-| Midiendo | apps/estado.c:1434, 1435 |
-| %d mV | apps/estado.c:1437 |
-| Consumo diario | apps/estado.c:1438 |
-| Autonomía | apps/estado.c:1439 |
-| Tensión | apps/estado.c:1440 |
-| Ajustes | apps/estado.c:1457, 1504 |
-| Dispositivo | apps/estado.c:1459 |
-| App Store | apps/estado.c:1473 |
-| Estadísticas | apps/estado.c:1474 |
-| Reloj | apps/estado.c:1475 |
-| Con sugerencias | apps/estado.c:1478 |
+| Midiendo | apps/estado.c:1437, 1443 |
+| %d,%d %% al día | apps/estado.c:1438 |
+| %d,%d días de uso | apps/estado.c:1442 |
+| %d mV | apps/estado.c:1444 |
+| Consumo encendido | apps/estado.c:1445 |
+| Consumo apagado | apps/estado.c:1446 |
+| Autonomía | apps/estado.c:1447 |
+| Tensión | apps/estado.c:1448 |
+| Ajustes | apps/estado.c:1465, 1512 |
+| Dispositivo | apps/estado.c:1467 |
+| App Store | apps/estado.c:1481 |
+| Estadísticas | apps/estado.c:1482 |
+| Reloj | apps/estado.c:1483 |
+| Con sugerencias | apps/estado.c:1486 |
 | Lateral izquierda | nucleo/teclas.c:138 |
 | Lateral derecha | nucleo/teclas.c:139 |
 | Inferior 1 | nucleo/teclas.c:140 |
@@ -900,8 +904,8 @@ el cable.
 | Descarga dañada. Sincroniza otra vez. | esp32/nitr0s/main/contenido.c:198 |
 | Tarjeta SD llena. | esp32/nitr0s/main/contenido.c:215 |
 | Libro | esp32/nitr0s/main/librospi.c:73 |
-| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1377 |
-| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1377 |
-| APAGADO | esp32/nitr0s/main/nitr0s.c:1630, 1657, 1688, 1953 |
-| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1688, 1953, 2334 |
+| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1385 |
+| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1385 |
+| APAGADO | esp32/nitr0s/main/nitr0s.c:1639, 1668, 1701, 1966 |
+| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1701, 1966, 2349 |
 | Redes guardadas: %d | esp32/nitr0s/main/redes.c:37 |

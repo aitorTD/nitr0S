@@ -22,6 +22,7 @@
 
 typedef struct {
     int pct;         // 0..100
+    int parte;       // y las 256.as partes de un 1 % que van detrás; 0 si no las da
     int mv;          // milivoltios de la celda
     bool cargando;   // la línea STAT del cargador
     bool estimado;   // el % no lo dio el medidor: sale de la tensión
