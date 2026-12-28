@@ -174,19 +174,32 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request) {
 // authenticate lee el sobre, busca los secretos vigentes del remitente que el
 // propio sobre declara y verifica el HMAC. Un aparato desconocido y una firma
 // mala dan el MISMO 401: no se filtra si el aparato existe.
-func (s *Server) authenticate(body []byte) (wire.Envelope, []opfmt.Op, error) {
+//
+// Devuelve también con qué secreto ha firmado, que es con el que hay que contestarle: recién dado
+// de alta otra vez, el aparato sigue con el de antes hasta que se le pone el nuevo. Y en cuanto usa
+// el nuevo, los de antes dejan de valer: si no, el de un aparato perdido valdría para siempre.
+func (s *Server) authenticate(body []byte) (wire.Envelope, []opfmt.Op, []byte, error) {
 	peek, err := wire.PeekSender(body)
 	if err != nil {
-		return wire.Envelope{}, nil, err
+		return wire.Envelope{}, nil, nil, err
 	}
-	secrets, err := s.db.Secrets(peek)
+	secretos, err := s.db.Secrets(peek)
 	if err != nil {
-		return wire.Envelope{}, nil, err
+		return wire.Envelope{}, nil, nil, err
 	}
-	if len(secrets) == 0 {
-		return wire.Envelope{}, nil, wire.ErrAuth
+	for i, secreto := range secretos {
+		env, ops, err := wire.Unmarshal(body, [][]byte{secreto})
+		if errors.Is(err, wire.ErrAuth) {
+			continue
+		}
+		if err == nil && i == 0 && len(secretos) > 1 {
+			if _, err := s.db.RetirarSecretos(peek, secreto); err != nil {
+				return wire.Envelope{}, nil, nil, err
+			}
+		}
+		return env, ops, secreto, err
 	}
-	return wire.Unmarshal(body, secrets)
+	return wire.Envelope{}, nil, nil, wire.ErrAuth
 }
 
 // accept hace las comprobaciones de sobre con el contador persistido. Si el
@@ -234,20 +247,20 @@ func (s *Server) propias(env wire.Envelope, ops []opfmt.Op) ([]opfmt.Op, error) 
 	return out, nil
 }
 
-func (s *Server) readEnvelope(w http.ResponseWriter, r *http.Request) (wire.Envelope, []opfmt.Op, bool) {
+func (s *Server) readEnvelope(w http.ResponseWriter, r *http.Request) (wire.Envelope, []opfmt.Op, []byte, bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBody))
 	if err != nil {
 		s.fail(w, http.StatusRequestEntityTooLarge, "SYS-03", "cuerpo demasiado grande")
-		return wire.Envelope{}, nil, false
+		return wire.Envelope{}, nil, nil, false
 	}
-	env, ops, err := s.authenticate(body)
+	env, ops, secreto, err := s.authenticate(body)
 	switch {
 	case errors.Is(err, wire.ErrAuth), errors.Is(err, wire.ErrMagic), errors.Is(err, wire.ErrShort):
 		s.deny(w, "NET-01", "firma no válida o aparato desconocido")
-		return wire.Envelope{}, nil, false
+		return wire.Envelope{}, nil, nil, false
 	case err != nil:
 		s.fail(w, http.StatusBadRequest, "NET-02", "sobre ilegible")
-		return wire.Envelope{}, nil, false
+		return wire.Envelope{}, nil, nil, false
 	}
 	switch err := s.accept(env); {
 	case errors.Is(err, wire.ErrProtoUnsupported):
@@ -255,11 +268,11 @@ func (s *Server) readEnvelope(w http.ResponseWriter, r *http.Request) (wire.Enve
 		s.fail(w, http.StatusConflict, "SYS-04",
 			fmt.Sprintf("versión de protocolo %d no soportada; este servidor habla %v",
 				env.ProtoVersion, wire.SupportedVersions()))
-		return wire.Envelope{}, nil, false
+		return wire.Envelope{}, nil, nil, false
 	case errors.Is(err, wire.ErrDataset):
 		s.fail(w, http.StatusConflict, "SYS-05",
 			"dataset_id distinto: no se fusiona nada")
-		return wire.Envelope{}, nil, false
+		return wire.Envelope{}, nil, nil, false
 	case errors.Is(err, wire.ErrReplay):
 		// El cuerpo lleva el último envelope_seq visto para que el aparato
 		// pueda ponerse al día y reintentar UNA vez, igual que el 401 lleva la
@@ -274,18 +287,18 @@ func (s *Server) readEnvelope(w http.ResponseWriter, r *http.Request) (wire.Enve
 		visto, _ := s.db.PeerSeq(env.SenderID)
 		s.failSeq(w, http.StatusConflict, "NET-03",
 			"envelope_seq no es estrictamente mayor que el último visto", visto)
-		return wire.Envelope{}, nil, false
+		return wire.Envelope{}, nil, nil, false
 	case err != nil:
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
-		return wire.Envelope{}, nil, false
+		return wire.Envelope{}, nil, nil, false
 	}
-	return env, ops, true
+	return env, ops, secreto, true
 }
 
 // --- C2: fusión del registro de operaciones ---------------------------------
 
 func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
-	env, ops, ok := s.readEnvelope(w, r)
+	env, ops, secreto, ok := s.readEnvelope(w, r)
 	if !ok {
 		return
 	}
@@ -293,7 +306,7 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	// Un aparato que ha perdido su registro pide lo suyo, y acked_through es aquí por dónde
 	// va de eso. Es la misma ruta a propósito: en el Funnel cada ruta se abre a mano.
 	if r.URL.Query().Get("mias") == "1" {
-		s.devolver(w, r, env)
+		s.devolver(w, r, env, secreto)
 		return
 	}
 
@@ -344,11 +357,6 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
 		return
 	}
-	secrets, err := s.db.Secrets(env.SenderID)
-	if err != nil || len(secrets) == 0 {
-		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
-		return
-	}
 	var maxLam uint64
 	for _, op := range ops {
 		if op.Lamport > maxLam {
@@ -368,7 +376,7 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	// aparato no se detecta, se corta, y el HMAC deja de cuadrar. Lo que sobre
 	// se lo lleva en el ciclo siguiente, que es para lo que está la marca de
 	// agua: el aparato dirá hasta dónde recibió y OpsDeSalida seguirá por ahí.
-	out, metidas, err := wire.MarshalUpTo(resp, pendientes, secrets[0],
+	out, metidas, err := wire.MarshalUpTo(resp, pendientes, secreto,
 		wire.TopeDe(r.URL.Query().Get("tope")))
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
@@ -389,25 +397,20 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(out)
 }
 
-func (s *Server) devolver(w http.ResponseWriter, r *http.Request, env wire.Envelope) {
+func (s *Server) devolver(w http.ResponseWriter, r *http.Request, env wire.Envelope, secreto []byte) {
 	suyas, err := s.db.OpsDelAparato(env.SenderID, env.AckedThrough)
-	s.responder(w, r, env, suyas, err)
+	s.responder(w, r, env, secreto, suyas, err)
 }
 
 // responder manda operaciones en un sobre firmado, las que quepan.
-func (s *Server) responder(w http.ResponseWriter, r *http.Request, env wire.Envelope, ops []opfmt.Op, err error) {
+func (s *Server) responder(w http.ResponseWriter, r *http.Request, env wire.Envelope, secreto []byte, ops []opfmt.Op, err error) {
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
 		return
 	}
-	secrets, err := s.db.Secrets(env.SenderID)
-	if err != nil || len(secrets) == 0 {
-		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
-		return
-	}
 	out, _, err := wire.MarshalUpTo(wire.Envelope{ProtoVersion: wire.ProtoVersion, DatasetID: s.cfg.DatasetID,
 		SenderID: s.cfg.ServerID, SenderKind: opfmt.AuthorConsole, EnvelopeSeq: env.EnvelopeSeq},
-		ops, secrets[0], wire.TopeDe(r.URL.Query().Get("tope")))
+		ops, secreto, wire.TopeDe(r.URL.Query().Get("tope")))
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
 		return
@@ -428,7 +431,7 @@ const (
 )
 
 func (s *Server) syncEvents(w http.ResponseWriter, r *http.Request) {
-	env, ops, ok := s.readEnvelope(w, r)
+	env, ops, secreto, ok := s.readEnvelope(w, r)
 	if !ok {
 		return
 	}
@@ -437,7 +440,7 @@ func (s *Server) syncEvents(w http.ResponseWriter, r *http.Request) {
 	// que en syncOps: en el Funnel cada una se abre a mano.
 	if r.URL.Query().Get("mias") == "1" {
 		suyos, err := s.db.EventosParaElAparato(env.SenderID, tipoRepaso, registroBytes, env.AckedThrough, registrosTope)
-		s.responder(w, r, env, suyos, err)
+		s.responder(w, r, env, secreto, suyos, err)
 		return
 	}
 	nuevos, llegan := 0, len(ops)

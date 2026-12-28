@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.38", "28 dic 2026",
+     "· Test: el progreso se recupera del servidor al cambiar de tarjeta SD o de dispositivo.\n· Corregido un error por el que algunas respuestas podían no llegar al servidor tras restablecer el dispositivo.\n· Mejoras de seguridad en la sincronización."},
     {"0.9.37", "28 dic 2026",
      "· Batería: el consumo con el dispositivo apagado se mide aparte y ya no altera la autonomía.\n· En la gráfica, los periodos apagado aparecen con una línea de puntos."},
     {"0.9.36", "25 dic 2026",

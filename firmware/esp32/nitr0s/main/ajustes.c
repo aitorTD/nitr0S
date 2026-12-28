@@ -75,6 +75,8 @@ bool ajustes_fijar_identidad(uint64_t device_id, const uint8_t *secreto, size_t 
     if (!secreto || n == 0 || n > AJUSTES_MAX_SECRETO) return false;
     nvs_handle_t h;
     if (!con_nvs(true, &h)) return false;
+    // Otra Pi, o la misma restaurada de una copia: puede faltarle algo de lo que ya se subió.
+    nvs_erase_key(h, "rep_cotejo");
     bool ok = nvs_set_u64(h, "dev_id", device_id) == ESP_OK &&
               nvs_set_blob(h, "secreto", secreto, n) == ESP_OK &&
               nvs_commit(h) == ESP_OK;

@@ -179,7 +179,7 @@ sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user <usuario>
 > vengas de Windows o de donde sea: lo único distinto es cómo llegas hasta ahí.
 
 Pide la contraseña por la entrada estándar, así que no queda en el historial.
-Mínimo diez caracteres.
+Mínimo doce caracteres.
 
 **Comprobación:** desde tu ordenador, con un túnel,
 
@@ -200,6 +200,9 @@ para tus dispositivos en `https://<tu-nombre>.ts.net`, y las rutas del aparato, 
 
 **Comprobación:** `https://<tu-nombre>.ts.net` abre el panel desde el teléfono, con Tailscale
 encendido en él.
+
+Si además vas a abrir el panel a internet, activa antes la verificación en dos pasos en *Ajustes ›
+Seguridad*.
 
 ---
 

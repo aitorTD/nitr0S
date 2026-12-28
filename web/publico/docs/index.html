@@ -67,7 +67,7 @@
 <li><a href="#comprar">Montarlo</a><span>El dispositivo, la Raspberry Pi y la grabación, paso a paso</span></li>
 <li><a href="#firmware">Entenderlo y modificarlo</a><span>El hardware, el firmware y tu primera aplicación</span></li>
 </ul>
-<p class="nota">Corresponde a la versión 0.9.37. Actualizado el 28 de diciembre de 2026.</p>
+<p class="nota">Corresponde a la versión 0.9.38. Actualizado el 28 de diciembre de 2026.</p>
 </div>
 <figure class="portada-d"><svg class="aparato" viewBox="-64 -54 608 992" aria-hidden="true" aria-label="El dispositivo por delante, con el número de GPIO de cada tecla: 0 en el lado izquierdo; 3 y 7 en el derecho; 9, 8, 5 y 2 abajo.">
 <rect x="-61" y="181" width="20" height="132" rx="6"/><rect x="521" y="181" width="20" height="132" rx="6"/><rect x="521" y="37" width="20" height="60" rx="6"/>
@@ -113,7 +113,7 @@ go run . -escala 1 /tmp/pantallas/*.pbm</code></pre></div>
 <div class="orden-doc"><pre><code>./nitr0sim /tmp/pantallas -guion 6
 make consola M=tareas</code></pre></div>
 <h3>El panel web, en local</h3>
-<p>El primer comando de <code>nitr0sd</code> crea el usuario y solicita una contraseña de al menos diez caracteres. El segundo inicia el servidor.</p>
+<p>El primer comando de <code>nitr0sd</code> crea el usuario y solicita una contraseña de al menos doce caracteres. El segundo inicia el servidor.</p>
 <div class="orden-doc"><pre><code>cd nitr0S/servidor
 go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre
 go run ./cmd/nitr0sd -db /tmp/nitr0s.db</code></pre></div>
@@ -231,10 +231,17 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 <div class="orden-doc"><pre><code>herramientas/aparato.sh publicar usuario@nitr0s.local</code></pre></div>
 <p>Compila los cambios incluidos en un commit y publica la versión en la Raspberry Pi. El dispositivo la descarga al sincronizar y se instala desde <em>Ajustes › Versión</em>, donde también se consultan las notas del parche. Si la nueva versión falla en tres arranques consecutivos, en el cuarto se restaura la anterior.</p>
 <p>Si se interrumpe la alimentación durante la instalación, el dispositivo inicia el firmware de fábrica y es necesario volver a grabar nitr0S por cable.</p>
+<h3 id="dos-pasos">Verificación en dos pasos</h3>
+<p>Se activa en el panel, en <em>Ajustes › Seguridad</em>, con cualquier app de autenticación: Contraseñas en iPhone, Google Authenticator o similar. Es imprescindible si el panel está publicado en internet. Al activarla se muestran diez códigos de recuperación de un solo uso; guárdalos fuera del teléfono.</p>
+<p>Si pierdes el teléfono y los códigos, desactívala desde la Raspberry Pi:</p>
+<div class="orden-doc"><pre><code>sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -quitar-dos-pasos tu-nombre</code></pre></div>
+<h3>Pérdida del dispositivo</h3>
+<p>Este comando, en la Raspberry Pi, impide que el dispositivo vuelva a sincronizar. Sustituye <code>1</code> por su identificador, que aparece en <em>Ajustes</em> del panel. Cambia también la contraseña de la red wifi, que se guarda sin cifrar en su memoria.</p>
+<div class="orden-doc"><pre><code>sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -baja 1</code></pre></div>
 <h3>Copia de seguridad diaria</h3>
 <p>Disponible en macOS. Se conservan en <code>~/nitr0S-copias</code> las 30 últimas copias y la primera de cada mes.</p>
 <div class="orden-doc"><pre><code>./despliegue/copia.sh --cada-dia usuario@nitr0s.local</code></pre></div>
-<p>No incluye los libros ni ningún secreto. Para restaurarla en otra Raspberry Pi, sigue <a href="https://github.com/aitorTD/nitr0S/blob/main/despliegue/README.md#restaurar-en-una-pi-nueva">estos pasos</a>.</p>
+<p>No incluye los libros ni ningún secreto. El progreso de los tests también se conserva en la tarjeta del dispositivo; si se cambia la tarjeta o el dispositivo, se recupera del servidor al sincronizar. Para restaurar la copia en otra Raspberry Pi, sigue <a href="https://github.com/aitorTD/nitr0S/blob/main/despliegue/README.md#restaurar-en-una-pi-nueva">estos pasos</a>.</p>
 <h3>Restaurar el firmware de fábrica</h3>
 <div class="orden-doc"><pre><code>herramientas/aparato.sh fabrica</code></pre></div>
 <p>Este comando solo cambia el firmware que se inicia. nitr0S permanece grabado en su partición.</p>
@@ -372,7 +379,7 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 <h3>Rutas del servidor</h3>
 <table>
 <thead><tr><th>Ruta</th><th>Cliente</th><th>Protección</th></tr></thead><tbody>
-<tr><th><code>/</code></th><td>Panel web</td><td>Usuario y contraseña, sin autenticación en dos pasos</td></tr>
+<tr><th><code>/</code></th><td>Panel web</td><td>Usuario, contraseña y verificación en dos pasos, si está activada</td></tr>
 <tr><th><code>/v1/sync/…</code></th><td>El dispositivo</td><td>Firma HMAC</td></tr>
 <tr><th><code>/v1/content/{hash}</code></th><td>El dispositivo</td><td>Requiere conocer el hash del contenido</td></tr>
 <tr><th><code>/v1/agente/…</code></th><td>Aplicaciones externas</td><td>Token revocable</td></tr>
@@ -471,7 +478,7 @@ static const n0_ficha_t FICHA = {
     .subtitulo = "Ejemplo mínimo",
     .texto = "Cuenta si has pulsado OK.",
     .novedades = "Primera versión.",
-    .version = "0.9.37",
+    .version = "0.9.38",
     .datos = "Este dispositivo",
 };
 
@@ -528,7 +535,6 @@ tailscale funnel status</code></pre></div>
 <li>Solo está disponible en español.</li>
 <li>Está diseñado para un usuario y un dispositivo. No admite listas compartidas.</li>
 <li>No emite sonidos ni vibraciones. Los recordatorios solo se muestran en la pantalla.</li>
-<li>El panel no dispone de autenticación en dos pasos. Se recomienda limitar el acceso a la red de Tailscale.</li>
 <li>La previsión del tiempo cubre los municipios de España. El detalle por horas llega hasta el día siguiente.</li>
 </ul>
 <p>El código se distribuye con licencia MIT; las tipografías, con OFL 1.1; la lista de palabras, con CC BY-SA 4.0; y los datos de los municipios, con CC BY 4.0. El detalle está en <a href="https://github.com/aitorTD/nitr0S/blob/main/TERCEROS.md">TERCEROS.md</a>. nitr0S es un proyecto independiente, sin relación con Xteink. Las marcas pertenecen a sus respectivos propietarios.</p>

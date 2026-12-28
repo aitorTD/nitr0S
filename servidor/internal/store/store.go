@@ -444,7 +444,8 @@ func (d *DB) CountEvents() (int, error) {
 // La Pi es la autoridad sobre la validez y la revocación del secreto del
 // aparato; el aparato solo lo guarda (tabla de propiedad del estado del brief).
 // Se admiten DOS secretos válidos a la vez: es la ventana de solape de la
-// rotación de claves, sin la cual rotar deja al aparato fuera sin teclado.
+// rotación de claves, sin la cual rotar deja al aparato fuera sin teclado. Se
+// cierra sola en cuanto el aparato usa el nuevo.
 
 const schemaSecrets = `
 CREATE TABLE IF NOT EXISTS device_secrets (
@@ -461,19 +462,24 @@ CREATE TABLE IF NOT EXISTS counters (
 );
 `
 
-// AddSecret da de alta un secreto para un aparato.
+// AddSecret da de alta un secreto para un aparato. Queda el primero, también si el de antes es
+// de este mismo segundo.
 func (d *DB) AddSecret(deviceID uint64, secret []byte) error {
-	_, err := d.sql.Exec(`INSERT OR REPLACE INTO device_secrets
-		(device_id,secret,valid_from) VALUES (?,?,?)`,
+	_, err := d.sql.Exec(`INSERT OR REPLACE INTO device_secrets (device_id,secret,valid_from)
+		VALUES (?1,?2,MAX(?3,(SELECT COALESCE(MAX(valid_from),0)+1 FROM device_secrets WHERE device_id=?1)))`,
 		int64(deviceID), secret, time.Now().Unix())
 	return err
 }
 
-// RevokeSecret lo marca revocado. No se borra: queda el rastro de que existió.
-func (d *DB) RevokeSecret(deviceID uint64, secret []byte) error {
-	_, err := d.sql.Exec(`UPDATE device_secrets SET revoked_at=? WHERE device_id=? AND secret=?`,
-		time.Now().Unix(), int64(deviceID), secret)
-	return err
+// RetirarSecretos deja de aceptar los secretos de un aparato menos `vigente`; con nil, todos. No se
+// borran: queda el rastro de que existieron. Dice cuántos ha retirado.
+func (d *DB) RetirarSecretos(deviceID uint64, vigente []byte) (int64, error) {
+	r, err := d.sql.Exec(`UPDATE device_secrets SET revoked_at=? WHERE device_id=? AND revoked_at=0 AND secret<>?`,
+		time.Now().Unix(), int64(deviceID), append([]byte{}, vigente...))
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
 }
 
 // Secrets devuelve los secretos vigentes, el más nuevo primero. Son los que el

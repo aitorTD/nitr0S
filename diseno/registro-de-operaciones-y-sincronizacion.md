@@ -196,6 +196,22 @@ El arreglo es el mismo también: **el cuerpo del `409` lleva `last_envelope_seq`
 
 **Implementado así, con dos precisiones:** *todos* los 401 llevan la hora, y un aparato desconocido y una firma mala dan el **mismo** 401, para no filtrar si el aparato existe. Y `/hello` va **sin autenticar** a propósito: es lo primero que necesita un aparato que ha perdido el reloj, y no entrega nada secreto, porque el autenticador es el HMAC.
 
+**Lo que se añadió el 28-12-2026**, con la consola ya abierta a internet:
+
+* **Un aparato solo escribe en su nombre.** La firma dice quién manda el sobre, no quién escribió cada
+  operación de dentro. Las que digan ser de la consola, de un agente o de un autor que no es un aparato
+  se descartan y se apunta en el registro; se cuentan como aceptadas para que no las reintente.
+* **Mirar el contador y subirlo es una sola orden** en la base. Antes eran dos, y el mismo sobre
+  mandado dos veces a la vez podía entrar dos veces.
+* **El aparato comprueba que le contestan a él:** la respuesta lleva el `envelope_seq` de la petición
+  y viene de otro emisor. Con la firma sola valdría una respuesta de otro día, o su propia petición
+  devuelta.
+* **La ventana de solape se cierra sola.** Un alta añadía un secreto y nadie retiraba el anterior, que
+  valía para siempre. Ahora, en cuanto el aparato firma con el nuevo, los demás dejan de valer; hasta
+  entonces se le contesta con el que ha usado él. Y `nitr0sd -baja <n>` los retira todos.
+* **El cuerpo no pasa de 256 KB.** Se lee entero antes de poder comprobar la firma, así que es lo que
+  cualquiera puede hacer que la Pi guarde en memoria. El aparato manda 32 KB como mucho.
+
 ### 5.3. Versiones y el contrato congelado
 
 El servidor soporta `proto_version` N y N-1. Ante una no soportada, el aparato **avisa y sigue funcionando sin red**, que es su modo normal y no una degradación.

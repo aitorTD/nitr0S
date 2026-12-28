@@ -1,4 +1,16 @@
 [
+  {"version": "0.9.38", "fecha": "2026-12-28",
+   "aparato": [
+     "Test: el progreso se recupera del servidor al cambiar de tarjeta SD o de dispositivo.",
+     "Corregido un error por el que algunas respuestas podían no llegar al servidor tras restablecer el dispositivo.",
+     "Mejoras de seguridad en la sincronización."
+   ],
+   "panel": [
+     "Verificación en dos pasos con una app de autenticación, en Ajustes › Seguridad. Incluye códigos de recuperación.",
+     "Ajustes › Seguridad: cambio de contraseña, sesiones abiertas y actividad reciente.",
+     "Las contraseñas nuevas requieren al menos 12 caracteres.",
+     "Refuerzo de la seguridad del servidor y de la API."
+   ]},
   {"version": "0.9.37", "fecha": "2026-12-28",
    "aparato": [
      "Batería: el consumo con el dispositivo apagado se mide aparte y ya no altera la autonomía.",

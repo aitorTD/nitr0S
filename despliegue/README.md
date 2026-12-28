@@ -31,8 +31,17 @@ En la Pi:
 sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -add-user <usuario>
 ```
 
-Pide la contraseña por la entrada estándar, así que no queda en el historial. Diez caracteres como
+Pide la contraseña por la entrada estándar, así que no queda en el historial. Doce caracteres como
 mínimo. Con el mismo nombre se cambia, y cambiarla cierra las sesiones abiertas.
+
+En el panel, *Ajustes › Seguridad* activa la **verificación en dos pasos** con cualquier app de
+autenticación, y enseña qué sesiones hay abiertas y quién ha entrado. Al activarla da diez códigos de
+recuperación, que valen una vez cada uno: guárdalos fuera del teléfono. Si pierdes las dos cosas, se
+quita desde la Pi:
+
+```sh
+sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -quitar-dos-pasos <usuario>
+```
 
 ## 3. Abrirlo con Tailscale
 
@@ -79,9 +88,9 @@ sudo tailscale funnel --bg 8080     # lo abre a internet
 sudo tailscale serve  --bg 8080     # lo vuelve a cerrar: la misma dirección, solo tus dispositivos
 ```
 
-Abierto, lo único que lo protege es la contraseña. A los cinco fallos hay que esperar un cuarto de
-hora, y si se juntan cuarenta se cierra una hora para internet; en casa y con Tailscale se sigue
-entrando. **No hay segundo factor**: que sea larga y que no la uses en otro sitio.
+**Antes de abrirlo, activa la verificación en dos pasos** ([paso 2](#2-crear-tu-usuario)). A los cinco
+fallos hay que esperar un cuarto de hora, y si se juntan cuarenta se cierra una hora para internet; en
+casa y con Tailscale se sigue entrando. Con los códigos, diez fallos al día desde internet.
 
 ## 4. Dar de alta el aparato
 
@@ -92,12 +101,24 @@ certificado, que `instalar.sh` deja en `/etc/nitr0s/ca.crt`, y `nitr0s-alta`, qu
 En casa el aparato habla directamente con la Pi por el puerto 9443, sin salir a internet. Si la Pi
 cambia de dirección, el certificado deja de valer para la nueva: resérvale una fija en el router.
 
+### Si pierdes el aparato
+
+En la Pi, con su número (`1` si seguiste la guía):
+
+```sh
+sudo -u nitr0s nitr0sd -db /var/lib/nitr0s/nitr0s.db -baja 1
+```
+
+Deja de poder sincronizar en el acto. Cambia también la clave de tu wifi, que la lleva guardada sin
+cifrar. Si lo recuperas, dalo de alta otra vez. Un alta nueva retira el secreto de antes en cuanto el
+aparato usa el suyo.
+
 ## Qué queda instalado
 
-* El servicio `nitr0sd`, con su propio usuario y sin privilegios. Solo puede escribir en
-  `/var/lib/nitr0s` y no puede pasar de 256 MB. Si falla, se reinicia.
-* Escucha en `127.0.0.1:8080` y, con su propio certificado, en `0.0.0.0:9443`. La clave no sale de
-  la Pi.
+* El servicio `nitr0sd`, con su propio usuario y sin ningún permiso especial. Solo puede escribir en
+  `/var/lib/nitr0s`, no ve los demás procesos y no puede pasar de 256 MB. Si falla, se reinicia.
+* Escucha en `127.0.0.1:8080` y, con su propio certificado, en `0.0.0.0:9443`. Las claves no
+  salen de la Pi, y la de la CA solo la puede leer root.
 * Tres comandos que quien desplegó puede usar sin contraseña: `nitr0s-alta` (dar de alta un
   aparato), `nitr0s-copia` (una copia sin secretos) y `nitr0s-firmware` (publicar una versión). Para
   quitarlos, borra `/etc/sudoers.d/nitr0s-*`.
@@ -147,9 +168,9 @@ aviso.
 **No llevan los libros**, que son lo que más pesa y tienes el fichero del que salieron. Al restaurar,
 vuelve a subirlos.
 
-**No llevan secretos.** Ni los de los aparatos, ni la contraseña de la consola, ni los
-tokens, ni las claves de los certificados, que no salen de la Pi. Por eso restaurar
-acaba con un alta.
+**No llevan secretos.** Ni los de los aparatos, ni la contraseña de la consola, ni la
+verificación en dos pasos, ni los tokens, ni las claves de los certificados, que no salen de la Pi.
+Por eso restaurar acaba con un alta.
 
 ### Restaurar en una Pi nueva
 
@@ -164,14 +185,15 @@ acaba con un alta.
    sudo systemctl start nitr0sd
    ```
 
-3. Crea el usuario del panel y los tokens que uses.
+3. Crea el usuario del panel, activa la verificación en dos pasos y crea los tokens que uses.
 4. El aparato, por cable: la Pi nueva tiene otro certificado, así que hay que copiar su
    `ca.crt` al firmware, grabar y darlo de alta con `herramientas/aprovisionar.py`. Los pasos,
    en [su documento](../firmware/esp32/README.md).
 
 La copia lleva los contadores adelantados, así que el aparato no toma por repetido lo
-que la Pi escriba a partir de ahí. **Lo que el aparato subió entre la copia y la avería
-sigue en el aparato, pero no vuelve a subir solo** hasta que se cambie.
+que la Pi escriba a partir de ahí. Las respuestas de los tests que falten las vuelve a subir él al
+sincronizar. **Lo demás que subiera entre la copia y la avería sigue en el aparato, pero no vuelve a
+subir solo** hasta que se cambie.
 
 ## Si algo no va
 

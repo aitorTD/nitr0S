@@ -13,6 +13,14 @@
 > planificador viajan como «no se sabe». En la tarjeta está en `/nitr0s/datos/repasos.log`. Código:
 > `firmware/nucleo/repasos.c`, `esp32/nitr0s/main/repasos_sd.c`, `servidor/internal/repasos`.
 >
+> **Vuelven de la Pi (2026-12-28).** Con otra tarjeta, con otro dispositivo o con la NVS borrada, el
+> aparato pide a `/v1/sync/events?mias=1` todo lo suyo y lo contestado en cualquier otro, lo baja
+> entero a un fichero aparte —por trozos, y por donde se quedó— y le añade lo que él tenga y la Pi no.
+> Lo que use un número que en la Pi es de otra respuesta se lleva uno nuevo: la Pi lo había descartado
+> por repetido sin decir nada. El registro de antes se queda en `repasos.viejo`. Se aparta así de §2,
+> «no se fusiona nada»: cada registro dice de qué aparato es, así que uno ajeno se distingue siempre.
+> Después de un alta también se coteja, por si la Pi viene de una copia. La prueba es `make repasos`.
+>
 > **El planificador** está en `firmware/nucleo/planificador.c`: SM-2 con enteros, versión 1, y sigue
 > siendo provisional (T0). Se aparta de lo de abajo en cinco cosas: el estado se saca del registro
 > al entrar en los tests y **no hay caché** (§5); los campos del planificador en el evento siguen

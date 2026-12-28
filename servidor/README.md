@@ -11,7 +11,7 @@ Para instalarlo, [`despliegue/README.md`](../despliegue/README.md).
 Con Go 1.24 o posterior, desde esta carpeta:
 
 ```sh
-go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre     # pide una contraseña de diez o más
+go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre     # pide una contraseña de doce o más
 go run ./cmd/nitr0sd -db /tmp/nitr0s.db                         # http://127.0.0.1:8080
 ```
 
@@ -29,7 +29,7 @@ go vet ./...
 
 | Rutas | Para quién | Qué las protege |
 | --- | --- | --- |
-| `/` | El panel | Usuario y contraseña, con tope de intentos |
+| `/` | El panel | Usuario, contraseña y, si se activa, verificación en dos pasos, con tope de intentos |
 | `/v1/agente/…` | [Los agentes](../diseno/api-del-agente.md) | Un token por agente |
 | `/v1/sync/ops`, `/v1/sync/events` | El aparato | Firma HMAC y un contador que no admite repeticiones |
 | `/v1/content/{hash}` | El aparato | Nada: el nombre es el SHA-256 de lo que hay. Ahí no va nada secreto |
@@ -46,7 +46,9 @@ aparato que se haya quedado atrás para ponerse al día.
 | `-listen` | Por defecto, `127.0.0.1:8080` |
 | `-listen-tls`, `-tls-cert`, `-tls-key` | La segunda puerta, con certificado propio |
 | `-add-user <nombre>` | Crea un usuario del panel o le cambia la contraseña, y cierra sus sesiones |
+| `-quitar-dos-pasos <nombre>` | Le quita la verificación en dos pasos y cierra sus sesiones, por si pierde el teléfono y los códigos |
 | `-provision <n>` | Da de alta el aparato *n* con un secreto nuevo y escribe `provision.json`. Lo usa `herramientas/aprovisionar.py` |
+| `-baja <n>` | Deja de aceptar al aparato *n*, por si se pierde |
 | `-provision-out`, `-provision-url` | Dónde dejar ese fichero y qué dirección lleva |
 | `-firmware <fichero>` | Publica una versión para el aparato; `-` la lee de la entrada estándar |
 | `-copia <fichero>` | Una copia de la base sin secretos |
@@ -63,6 +65,7 @@ aparato que se haya quedado atrás para ponerse al día.
 | `opfmt`, `merge` | El formato del registro y la fusión por campo. Hacen lo mismo, byte a byte, que `opfmt.c` y `fusion.c` |
 | `wire`, `api` | El sobre firmado y las rutas del aparato |
 | `consola` | El panel: páginas, temas, entrada y avisos en directo |
+| `dospasos` | Los códigos de la app de autenticación, su QR y los de recuperación |
 | `agente` | La API de los agentes |
 | `banco`, `bancos`, `repasos` | Validar y publicar preguntas, y sus resultados |
 | `calendario`, `horario`, `repetir` | Lo que tiene fecha |

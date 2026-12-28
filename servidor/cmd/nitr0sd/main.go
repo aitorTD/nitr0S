@@ -80,6 +80,7 @@ func main() {
 		firm      = flag.String("firmware", "", "publica este nitr0s.bin para el aparato («-»: la entrada estándar) y sale")
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
 		sinPasos  = flag.String("quitar-dos-pasos", "", "desactiva la verificación en dos pasos de ese usuario, cierra sus sesiones y sale")
+		baja      = flag.Uint64("baja", 0, "deja de aceptar a ese aparato, por si se pierde, y sale")
 		deviceID  = flag.Uint64("device-id", 0, "aparato del que habla la consola; 0, el último que se conectó")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
 		listenTLS = flag.String("listen-tls", "", "dirección adicional donde escuchar con TLS propio, p.ej. 0.0.0.0:9443")
@@ -91,7 +92,7 @@ func main() {
 	o := opciones{
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
-		statusOnly: *status, copia: *copia, firmware: *firm, addUser: *addUser, sinPasos: *sinPasos, deviceID: *deviceID, secureCookie: *secureCk,
+		statusOnly: *status, copia: *copia, firmware: *firm, addUser: *addUser, sinPasos: *sinPasos, baja: *baja, deviceID: *deviceID, secureCookie: *secureCk,
 		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
 	if err := run(o); err != nil {
@@ -103,7 +104,7 @@ func main() {
 type opciones struct {
 	dbPath, listen, outDir, serverURL, copia, firmware string
 	addUser, sinPasos, listenTLS, tlsCert, tlsKey      string
-	serverID, datasetID, provisionDev, deviceID        uint64
+	serverID, datasetID, provisionDev, deviceID, baja  uint64
 	statusOnly, secureCookie                           bool
 }
 
@@ -133,6 +134,9 @@ func run(o opciones) error {
 	}
 	if o.sinPasos != "" {
 		return quitarDosPasos(h, o.sinPasos)
+	}
+	if o.baja != 0 {
+		return darDeBaja(h, o.baja)
 	}
 	if o.provisionDev != 0 {
 		return provisionar(h, o.provisionDev, o.outDir, o.serverURL)
@@ -329,6 +333,19 @@ func crearUsuario(h *store.DB, nombre string) error {
 	if s, err := h.DosPasos(nombre); err == nil && s != nil {
 		fmt.Println("sigue con la verificación en dos pasos; se quita con -quitar-dos-pasos")
 	}
+	return nil
+}
+
+// darDeBaja es para un aparato perdido: lo que lleva dentro deja de servir para entrar aquí.
+func darDeBaja(h *store.DB, aparato uint64) error {
+	n, err := h.RetirarSecretos(aparato, nil)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("el aparato %d no está dado de alta", aparato)
+	}
+	fmt.Printf("el aparato %d ya no puede sincronizar. Vuelve a poder si se da de alta otra vez\n", aparato)
 	return nil
 }
 

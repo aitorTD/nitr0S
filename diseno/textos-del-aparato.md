@@ -904,8 +904,8 @@ el cable.
 | Descarga dañada. Sincroniza otra vez. | esp32/nitr0s/main/contenido.c:198 |
 | Tarjeta SD llena. | esp32/nitr0s/main/contenido.c:215 |
 | Libro | esp32/nitr0s/main/librospi.c:73 |
-| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1385 |
-| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1385 |
-| APAGADO | esp32/nitr0s/main/nitr0s.c:1639, 1668, 1701, 1966 |
-| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1701, 1966, 2349 |
+| Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1386 |
+| Fin del descanso | esp32/nitr0s/main/nitr0s.c:1386 |
+| APAGADO | esp32/nitr0s/main/nitr0s.c:1640, 1669, 1702, 1967 |
+| ENCENDIENDO | esp32/nitr0s/main/nitr0s.c:1702, 1967, 2350 |
 | Redes guardadas: %d | esp32/nitr0s/main/redes.c:37 |

@@ -261,6 +261,24 @@ static void test_la_numeracion_perdida(void) {
     entero("sin la numeración, y después");
 }
 
+// La Pi se restaura de una copia de hace días y se da de alta el aparato otra vez.
+static void test_la_pi_restaurada(void) {
+    g_pregunta = 0;
+    de_cero();
+    contestar(40);
+    sincronizar();
+    const int copia = g_n_pi;
+    contestar(25);
+    sincronizar();
+    g_n_pi = copia;
+    ajustes_fijar_repasos_cotejados(false);  // lo hace ajustes_fijar_identidad()
+    encender();
+    contestar(3);
+    sincronizar();
+    entero("con la Pi restaurada");
+    COMPRUEBA(g_n_pi == 68, "en la Pi hay %d", g_n_pi);
+}
+
 static void test_se_corta(void) {
     g_pregunta = 0;
     de_cero();
@@ -383,6 +401,7 @@ int main(void) {
     test_otra_tarjeta();
     test_otro_dispositivo();
     test_la_numeracion_perdida();
+    test_la_pi_restaurada();
     test_se_corta();
     test_no_es_la_pi_de_ahora();
     test_al_azar();

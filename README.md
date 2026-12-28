@@ -196,7 +196,7 @@ En `/tmp/pantallas` quedan las pantallas de muestra de los diez temas, en PNG.
 
 ```sh
 cd servidor
-go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre    # te pide una contraseña de diez o más
+go run ./cmd/nitr0sd -db /tmp/nitr0s.db -add-user tu-nombre    # te pide una contraseña de doce o más
 go run ./cmd/nitr0sd -db /tmp/nitr0s.db
 ```
 
@@ -258,8 +258,8 @@ La versión publicada aparece en *Ajustes › Versión* la próxima vez que el a
 * **No avisa.** No suena ni vibra: enseña lo que toca cuando lo miras.
 * **La tinta es lenta.** Cambiar de pantalla lleva algo más de medio segundo.
 * **Libros en EPUB o en texto**, sin protección anticopia. De un EPUB se leen el texto y la portada.
-* **El panel no tiene segundo factor.** Si lo abres a internet, su contraseña es lo único que lo
-  protege. Lo normal es dejarlo en tu red de Tailscale.
+* **El secreto y las claves wifi están sin cifrar en la memoria del aparato.** Quien lo tenga en la mano
+  y sepa leerla puede sacarlos. [Qué hacer si lo pierdes](despliegue/README.md#si-pierdes-el-aparato).
 * **Un apagón en plena actualización** deja el aparato en el firmware de fábrica, y hay que volver a
   grabar nitr0S con el cable. Son unos segundos, y siempre los empiezas tú.
 

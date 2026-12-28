@@ -303,23 +303,34 @@ func TestRotacionDeClaves(t *testing.T) {
 	if err := f.db.AddSecret(devID, nuevoSecreto); err != nil {
 		t.Fatal(err)
 	}
-	// Durante la ventana de solape los dos valen.
-	for i, s := range [][]byte{secreto, nuevoSecreto} {
-		resp := f.post("/v1/sync/ops", sobre(uint64(i+1), 0), nil, s)
+	// Hasta que el aparato usa el nuevo vale el de antes, y se le contesta con el que ha usado.
+	seq := uint64(0)
+	for _, s := range [][]byte{secreto, secreto, nuevoSecreto} {
+		seq++
+		resp := f.post("/v1/sync/ops", sobre(seq, 0), nil, s)
 		if resp.StatusCode != 200 {
-			t.Fatalf("secreto %d debería valer, salió %d", i, resp.StatusCode)
+			t.Fatalf("%q debería valer, salió %d", s, resp.StatusCode)
+		}
+		if _, _, err := wire.Unmarshal(leerTodo(t, resp.Body), [][]byte{s}); err != nil {
+			t.Fatalf("a %q se le contesta con otro: %v", s, err)
 		}
 		resp.Body.Close()
 	}
-	// Revocado el viejo, deja de valer.
-	if err := f.db.RevokeSecret(devID, secreto); err != nil {
-		t.Fatal(err)
+	// En cuanto usa el nuevo, el de antes deja de valer. Y retirados todos, ninguno.
+	no := func(s []byte) {
+		t.Helper()
+		seq++
+		resp := f.post("/v1/sync/ops", sobre(seq, 0), nil, s)
+		defer resp.Body.Close()
+		if resp.StatusCode != 401 {
+			t.Fatalf("%q no debe valer, salió %d", s, resp.StatusCode)
+		}
 	}
-	resp := f.post("/v1/sync/ops", sobre(3, 0), nil, secreto)
-	defer resp.Body.Close()
-	if resp.StatusCode != 401 {
-		t.Fatalf("un secreto revocado no debe valer, salió %d", resp.StatusCode)
+	no(secreto)
+	if n, err := f.db.RetirarSecretos(devID, nil); n != 1 || err != nil {
+		t.Fatalf("retira %d (%v)", n, err)
 	}
+	no(nuevoSecreto)
 }
 
 func TestProtocoloYDatasetRechazados(t *testing.T) {
