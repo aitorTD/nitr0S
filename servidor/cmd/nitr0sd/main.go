@@ -191,6 +191,8 @@ func run(o opciones) error {
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
+		// Lo que cualquiera puede hacer que se guarde antes de saber quién es. De fábrica, 1 MB.
+		MaxHeaderBytes: 16 << 10,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -242,6 +244,7 @@ func run(o opciones) error {
 			ReadTimeout:       srv.ReadTimeout,
 			WriteTimeout:      srv.WriteTimeout,
 			IdleTimeout:       srv.IdleTimeout,
+			MaxHeaderBytes:    srv.MaxHeaderBytes,
 		}
 	}
 

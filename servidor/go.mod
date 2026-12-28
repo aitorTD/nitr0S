@@ -2,6 +2,10 @@ module github.com/aitorTD/nitr0S/servidor
 
 go 1.24
 
+// El servidor puede estar abierto a internet, y su HTTP y su TLS son los de Go: que no se compile
+// con una versión sin los últimos arreglos de seguridad. Go se baja solo la que falte.
+toolchain go1.27.5
+
 require (
 	modernc.org/sqlite v1.34.5
 	rsc.io/qr v0.2.0

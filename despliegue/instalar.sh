@@ -93,6 +93,11 @@ EXTFIN
     echo "  generado. El firmware necesita $TLSDIR/ca.crt clavado dentro."
 fi
 
+# La clave de la CA solo hace falta para firmar, y eso lo hace este guion como root. El servicio no
+# la necesita, así que no la puede leer: con ella, quien se colara en él podría hacerse pasar por
+# la Pi ante el aparato para siempre.
+[ ! -f "$TLSDIR/ca.key" ] || { chown root:root "$TLSDIR/ca.key" && chmod 0600 "$TLSDIR/ca.key"; }
+
 # Y una copia del certificado de la CA donde se pueda LEER sin ser root.
 #
 # $TLSDIR vive dentro de /var/lib/nitr0s, que es 0750 del usuario nitr0s para
@@ -183,7 +188,7 @@ systemctl --no-pager --lines=10 status nitr0sd || true
 
 echo
 echo "Comprobación:"
-HELLO="$(curl -sS http://127.0.0.1:8080/hello || true)"
+HELLO="$(curl -sS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8080/hello || true)"
 echo "$HELLO"
 
 # Que lo que CORRE sea lo que se acaba de copiar. El servicio puede reiniciar

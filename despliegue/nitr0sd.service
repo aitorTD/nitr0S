@@ -26,21 +26,37 @@ RestartSec=5
 # certificado para una IP de casa. El autenticador sigue siendo el HMAC; el
 # TLS es para que lo que se sincroniza no viaje legible por el wifi.
 
-# Endurecimiento. La Pi es un aparato de casa sin vigilancia, así que el
-# servicio solo puede tocar su propio directorio de datos.
+# Endurecimiento. La consola puede estar abierta a internet: si alguien encontrara por dónde
+# colarse, que se quede en su directorio de datos, sin permisos de nada y sin ver el resto de la Pi.
+# Lo que puntúa lo dice `systemd-analyze security nitr0sd`.
 NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
 PrivateTmp=yes
+PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/var/lib/nitr0s
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
+# Lo que necesita un servicio corriente. Lo demás falla con «no permitido» en vez de matarlo.
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
 
 # Una Pi 3 tiene 1 GB. Si algo se desmadra, que lo pague el servicio y no el
 # sistema entero.
