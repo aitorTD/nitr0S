@@ -79,6 +79,7 @@ func main() {
 		copia     = flag.String("copia", "", "deja en este fichero una copia de la base, sin secretos, y sale")
 		firm      = flag.String("firmware", "", "publica este nitr0s.bin para el aparato («-»: la entrada estándar) y sale")
 		addUser   = flag.String("add-user", "", "crea o cambia un usuario de la consola y sale")
+		sinPasos  = flag.String("quitar-dos-pasos", "", "desactiva la verificación en dos pasos de ese usuario, cierra sus sesiones y sale")
 		deviceID  = flag.Uint64("device-id", 0, "aparato del que habla la consola; 0, el último que se conectó")
 		secureCk  = flag.Bool("secure-cookie", false, "marca la cookie de sesión como Secure (ponlo detrás de Funnel)")
 		listenTLS = flag.String("listen-tls", "", "dirección adicional donde escuchar con TLS propio, p.ej. 0.0.0.0:9443")
@@ -90,7 +91,7 @@ func main() {
 	o := opciones{
 		dbPath: *db, listen: *listen, serverID: *serverID, datasetID: *datasetID,
 		provisionDev: *provision, outDir: *outDir, serverURL: *serverURL,
-		statusOnly: *status, copia: *copia, firmware: *firm, addUser: *addUser, deviceID: *deviceID, secureCookie: *secureCk,
+		statusOnly: *status, copia: *copia, firmware: *firm, addUser: *addUser, sinPasos: *sinPasos, deviceID: *deviceID, secureCookie: *secureCk,
 		listenTLS: *listenTLS, tlsCert: *tlsCert, tlsKey: *tlsKey,
 	}
 	if err := run(o); err != nil {
@@ -100,10 +101,10 @@ func main() {
 }
 
 type opciones struct {
-	dbPath, listen, outDir, serverURL, copia, firmware, addUser string
-	listenTLS, tlsCert, tlsKey                                  string
-	serverID, datasetID, provisionDev, deviceID                 uint64
-	statusOnly, secureCookie                                    bool
+	dbPath, listen, outDir, serverURL, copia, firmware string
+	addUser, sinPasos, listenTLS, tlsCert, tlsKey      string
+	serverID, datasetID, provisionDev, deviceID        uint64
+	statusOnly, secureCookie                           bool
 }
 
 func run(o opciones) error {
@@ -129,6 +130,9 @@ func run(o opciones) error {
 	}
 	if o.addUser != "" {
 		return crearUsuario(h, o.addUser)
+	}
+	if o.sinPasos != "" {
+		return quitarDosPasos(h, o.sinPasos)
 	}
 	if o.provisionDev != 0 {
 		return provisionar(h, o.provisionDev, o.outDir, o.serverURL)
@@ -312,13 +316,33 @@ func crearUsuario(h *store.DB, nombre string) error {
 		return err
 	}
 	clave = strings.TrimRight(clave, "\r\n")
-	if len(clave) < 10 {
-		return errors.New("la contraseña tiene que tener al menos 10 caracteres")
+	if err := store.ClaveVale(nombre, clave); err != nil {
+		return err
 	}
 	if err := h.AddUser(nombre, clave); err != nil {
 		return err
 	}
 	fmt.Printf("usuario %q listo\n", nombre)
+	if s, err := h.DosPasos(nombre); err == nil && s != nil {
+		fmt.Println("sigue con la verificación en dos pasos; se quita con -quitar-dos-pasos")
+	}
+	return nil
+}
+
+// quitarDosPasos es la salida para quien ha perdido el teléfono y los códigos de recuperación.
+// Quien puede ejecutar esto en la Pi ya tiene la base de datos entera delante.
+func quitarDosPasos(h *store.DB, nombre string) error {
+	habia, err := h.QuitarDosPasos(nombre)
+	if err != nil {
+		return err
+	}
+	if !habia {
+		return fmt.Errorf("%q no tiene la verificación en dos pasos", nombre)
+	}
+	if err := h.CerrarOtras(nombre, nil); err != nil {
+		return err
+	}
+	fmt.Printf("%q entra solo con la contraseña. Actívala otra vez en Ajustes › Seguridad\n", nombre)
 	return nil
 }
 

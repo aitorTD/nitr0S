@@ -126,6 +126,8 @@ type Consola struct {
 	mu     sync.Mutex
 	freno  *freno
 	avisos map[string]aviso // por sesión: lo que hay que decir en la página siguiente
+	medias map[string]*aMedias
+	altas  map[string]alta // por sesión
 }
 
 func New(db *store.DB, cfg Config) (*Consola, error) {
@@ -172,7 +174,7 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, freno: nuevoFreno(),
+	c := &Consola{cfg: cfg, db: db, tmpl: t, avisos: map[string]aviso{}, medias: map[string]*aMedias{}, altas: map[string]alta{}, freno: nuevoFreno(),
 		noticias:       noticias.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		bancos:         bancos.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
 		libros:         libros.Nuevo(db, cfg.Schema, cfg.ServerID, cfg.Now),
@@ -185,7 +187,16 @@ func New(db *store.DB, cfg Config) (*Consola, error) {
 func (c *Consola) Rutas(mux *http.ServeMux) {
 	mux.HandleFunc("GET /login", puerta(c.loginForm))
 	mux.HandleFunc("POST /login", puerta(c.login))
+	mux.HandleFunc("GET /login/codigo", puerta(c.codigoForm))
+	mux.HandleFunc("POST /login/codigo", puerta(c.codigoEntrar))
 	mux.HandleFunc("POST /logout", puerta(c.logout))
+	mux.HandleFunc("GET /seguridad", c.proteger(c.seguridad))
+	mux.HandleFunc("POST /seguridad/clave", c.proteger(c.cambiarClave))
+	mux.HandleFunc("POST /seguridad/sesion", c.proteger(c.cerrarSesion))
+	mux.HandleFunc("GET /seguridad/dos-pasos", c.proteger(c.dosPasosForm))
+	mux.HandleFunc("POST /seguridad/dos-pasos", c.proteger(c.dosPasosEmpezar))
+	mux.HandleFunc("POST /seguridad/dos-pasos/confirmar", c.proteger(c.dosPasosConfirmar))
+	mux.HandleFunc("POST /seguridad/dos-pasos/cambiar", c.proteger(c.dosPasosCambiar))
 	mux.HandleFunc("GET /{$}", c.proteger(c.panel))
 	mux.HandleFunc("GET /letra/{fichero}", letra)
 	mux.HandleFunc("GET /estatico/{fichero}", estatico)
@@ -264,13 +275,14 @@ func (c *Consola) proteger(h http.HandlerFunc) http.HandlerFunc {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-		if _, ok := c.db.Session(tok); !ok {
+		usuario, ok := c.db.Session(tok)
+		if !ok {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
 		// Antes de leer nada: si algo cambia mientras se pinta, la página sale ya vieja y lo sabe.
 		marca, _, _ := c.cfg.Cambios.Va()
-		h(w, r.WithContext(context.WithValue(r.Context(), claveMarca{}, marca)))
+		h(w, r.WithContext(context.WithValue(conQuien(r.Context(), usuario, tok), claveMarca{}, marca)))
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			c.cfg.Cambios.Toca()
 		}
@@ -282,7 +294,11 @@ type claveMarca struct{}
 
 func (c *Consola) loginForm(w http.ResponseWriter, r *http.Request) {
 	malo := ""
-	if r.URL.Query().Get("error") != "" {
+	switch r.URL.Query().Get("error") {
+	case "":
+	case "2":
+		malo = "Escribe otra vez la contraseña para pedir otro código."
+	default:
 		malo = "Usuario o contraseña incorrectos."
 	}
 	c.render(w, r, "login.html", map[string]any{"Error": malo})
@@ -290,14 +306,9 @@ func (c *Consola) loginForm(w http.ResponseWriter, r *http.Request) {
 
 // esperar es la página de entrar cuando se ha probado demasiado.
 func (c *Consola) esperar(w http.ResponseWriter, r *http.Request, falta time.Duration) {
-	min := int(falta/time.Minute) + 1
-	cuanto := fmt.Sprintf("%d minutos", min)
-	if min == 1 {
-		cuanto = "un minuto"
-	}
-	w.Header().Set("Retry-After", strconv.Itoa(min*60))
+	w.Header().Set("Retry-After", strconv.Itoa(int(falta/time.Second)+1))
 	c.renderCon(w, r, http.StatusTooManyRequests, "login.html",
-		map[string]any{"Error": "Demasiados intentos. Espera " + cuanto + "."})
+		map[string]any{"Error": "Demasiados intentos. Espera " + cuantoFalta(falta) + "."})
 }
 
 func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
@@ -322,31 +333,31 @@ func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
 		c.esperar(w, r, e)
 		return
 	}
-	tok, err := c.db.Login(r.Context(), usuario, clave, sesionTTL)
+	err := c.db.Comprobar(r.Context(), usuario, clave)
 	if r.Context().Err() != nil {
 		return // ya no hay nadie al otro lado
 	}
 	if errors.Is(err, store.ErrBadLogin) {
 		c.freno.fallo(v, c.cfg.Now())
+		c.apuntar(r, store.AccesoClave)
 		// Sin el usuario: a veces lo que se escribe ahí es la contraseña.
 		log.Printf("consola: intento de entrar fallido desde %s (internet: %t)", v.Sitio, v.Fuera)
 		http.Redirect(w, r, "/login?error=1", http.StatusSeeOther)
 		return
 	}
 	if err != nil {
-		c.fallo(w, err)
+		c.falloDeEntrar(w, err)
 		return
 	}
-	c.freno.acierto(v)
-	// MaxAge y no Expires: una fecha absoluta se compara contra el reloj del
-	// NAVEGADOR, así que un reloj desviado en el portátil tiraría una sesión
-	// perfectamente válida. MaxAge es relativo y no depende de ningún reloj.
-	http.SetCookie(w, &http.Cookie{
-		Name: cookieNombre, Value: hex.EncodeToString(tok), Path: "/",
-		HttpOnly: true, Secure: c.cfg.SecureCookie || segura(r), SameSite: http.SameSiteLaxMode,
-		MaxAge: int(sesionTTL.Seconds()),
-	})
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	// Con la contraseña buena no se perdonan los fallos hasta que también lo sea el código.
+	switch secreto, err := c.db.DosPasos(usuario); {
+	case err != nil:
+		c.falloDeEntrar(w, err)
+	case secreto != nil:
+		c.pedirCodigo(w, r, usuario)
+	default:
+		c.abrir(w, r, usuario, store.AccesoEntra, nil)
+	}
 }
 
 func (c *Consola) logout(w http.ResponseWriter, r *http.Request) {
@@ -366,6 +377,7 @@ func (c *Consola) logout(w http.ResponseWriter, r *http.Request) {
 // la navegación. La lista y los recordatorios comparten plantilla y ponen el suyo.
 var titulos = map[string]string{
 	"login.html":        "Entrar",
+	"codigo.html":       "Entrar",
 	"panel.html":        "Inicio",
 	"conflictos.html":   "Conflictos",
 	"bancos.html":       "Preguntas tests",
@@ -373,6 +385,8 @@ var titulos = map[string]string{
 	"bateria.html":      "Batería",
 	"estadisticas.html": "Estadísticas",
 	"ajustes.html":      "Ajustes",
+	"seguridad.html":    "Seguridad",
+	"dospasos.html":     "Verificación en dos pasos",
 	"horario.html":      "Horario",
 	"calendario.html":   "Calendario",
 	"noticias.html":     "Noticias",
@@ -392,6 +406,8 @@ var titulos = map[string]string{
 var padres = map[string]*enlace{
 	"agentes.html":   {Ruta: "/ajustes", Rotulo: "Ajustes"},
 	"versiones.html": {Ruta: "/ajustes", Rotulo: "Ajustes"},
+	"seguridad.html": {Ruta: "/ajustes", Rotulo: "Ajustes"},
+	"dospasos.html":  {Ruta: "/seguridad", Rotulo: "Seguridad"},
 	"banco.html":     {Ruta: "/bancos", Rotulo: "Preguntas tests"},
 	"app.html":       {Ruta: "/apps", Rotulo: "App Store"},
 }
@@ -424,7 +440,8 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/conflictos", Rotulo: "Conflictos", Icono: "conflictos", N: choques},
 		{Ruta: "/ajustes", Rotulo: "Ajustes", Icono: "ajustes"},
 	}
-	if titulo == "Agentes" || titulo == "Versiones" {
+	switch titulo {
+	case "Agentes", "Versiones", "Seguridad", "Verificación en dos pasos":
 		titulo = "Ajustes" // se llega desde ahí
 	}
 	for i := range n {
@@ -442,6 +459,8 @@ type aviso struct {
 	Volver *deshacer
 	Agente string
 	Token  string
+	// Los de recuperación: como el token, se enseñan una vez.
+	Codigos []string
 	// Lo que se había escrito y no se ha guardado, para que siga en su formulario: el de la
 	// cosa que dice De o, sin ella, el de añadir.
 	Borrador, De string
@@ -502,8 +521,9 @@ func (c *Consola) renderCon(w http.ResponseWriter, r *http.Request, codigo int, 
 	if datos["Titulo"] == nil {
 		datos["Titulo"] = titulos[nombre]
 	}
-	datos["Entrar"] = nombre == "login.html" // la entrada se centra, no lleva nav
-	if nombre != "login.html" {
+	entrar := nombre == "login.html" || nombre == "codigo.html" // la entrada se centra, no lleva nav
+	datos["Entrar"] = entrar
+	if !entrar {
 		choques := 0
 		if nombre != "cascaron.html" { // ese se guarda en el navegador: sin nada de nadie
 			cs, _ := c.db.Conflicts(topeConflictos)

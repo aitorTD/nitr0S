@@ -24,6 +24,9 @@ func TestLaCopiaSeRestauraYNoLlevaSecretos(t *testing.T) {
 	secreto := bytes.Repeat([]byte("S3CRETO!"), 4)
 	falla(t, db.AddSecret(0xD0, secreto))
 	falla(t, db.AddUser("quien-sea", "una contraseña larga"))
+	pasos, uno := bytes.Repeat([]byte("DOSPASOS"), 3), bytes.Repeat([]byte("RESCATE!"), 4)
+	falla(t, db.PonerDosPasos("quien-sea", pasos, 1, [][]byte{uno}))
+	falla(t, db.ApuntarAcceso(store.Acceso{Cuando: time.Now(), Que: store.AccesoEntra, Desde: "203.0.113.99"}))
 	_, token, err := db.CrearAgente("asistente", store.AmbitoCompleto())
 	falla(t, err)
 	_, err = db.PutOps([]opfmt.Op{
@@ -51,8 +54,10 @@ func TestLaCopiaSeRestauraYNoLlevaSecretos(t *testing.T) {
 	}
 	bruto, err := os.ReadFile(ruta)
 	falla(t, err)
-	if bytes.Contains(bruto, secreto) || bytes.Contains(bruto, []byte("quien-sea")) {
-		t.Fatal("quedan secretos en los bytes de la copia")
+	for _, x := range [][]byte{secreto, []byte("quien-sea"), pasos, uno, []byte("203.0.113.99")} {
+		if bytes.Contains(bruto, x) {
+			t.Fatalf("queda %q en los bytes de la copia", x)
+		}
 	}
 
 	c, err := store.Open(ruta)

@@ -148,6 +148,42 @@ var pasos = []paso{
 			return n, nil
 		},
 	},
+	{
+		// Las sesiones se guardaban con su token tal cual. Las que haya siguen abiertas, por su
+		// huella. Las ya cambiadas se distinguen en que llevan la fecha en que se abrieron.
+		nombre: "sesiones-en-huella",
+		hacer: func(tx *sql.Tx) (int64, error) {
+			filas, err := tx.Query(`SELECT token,expires_at FROM sessions WHERE abierta_en=0`)
+			if err != nil {
+				return 0, err
+			}
+			type vieja struct {
+				token []byte
+				hasta int64
+			}
+			var vs []vieja
+			for filas.Next() {
+				var v vieja
+				if err := filas.Scan(&v.token, &v.hasta); err != nil {
+					filas.Close()
+					return 0, err
+				}
+				vs = append(vs, v)
+			}
+			filas.Close()
+			if err := filas.Err(); err != nil {
+				return 0, err
+			}
+			const duraban = 30 * 24 * 60 * 60
+			for _, v := range vs {
+				if _, err := tx.Exec(`UPDATE sessions SET token=?, abierta_en=?, vista_en=? WHERE token=?`,
+					huellaDe(v.token), v.hasta-duraban, v.hasta-duraban, v.token); err != nil {
+					return 0, err
+				}
+			}
+			return int64(len(vs)), nil
+		},
+	},
 }
 
 // darPasos corre los que falten. Devuelve lo que ha hecho, para decirlo en voz

@@ -81,7 +81,7 @@ self.addEventListener('fetch', e => {
 
 // Con el armazón solo se abren las páginas que se sabe que lo son; lo demás va a la Pi.
 var trabajadorListo = func() []byte {
-	rutas := []string{"/buscar", "/bancos/ver", "/agentes", "/versiones"}
+	rutas := []string{"/buscar", "/bancos/ver", "/agentes", "/versiones", "/seguridad"}
 	for _, e := range navegacion("", 0) {
 		rutas = append(rutas, e.Ruta)
 	}

@@ -39,6 +39,10 @@ func (c *Consola) ajustes(w http.ResponseWriter, r *http.Request) {
 		"TamanoDB": c.tamanoDB(), "Agentes": agentes, "Operaciones": ops, "Eventos": ev,
 		"Arch": runtime.GOOS + "/" + runtime.GOARCH,
 	}
+	q := deQuien(r)
+	secreto, _ := c.db.DosPasos(q.usuario)
+	abiertas, _, _ := c.db.Sesiones(q.usuario, q.token)
+	datos["DosPasos"], datos["Abiertas"] = secreto != nil, len(abiertas)
 	if c.cfg.Tiempo != nil {
 		datos["Lugar"] = c.cfg.Tiempo.Lugar()
 	}

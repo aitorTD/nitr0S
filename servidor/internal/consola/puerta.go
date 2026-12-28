@@ -10,14 +10,19 @@ import (
 )
 
 // LA PUERTA. La consola se puede abrir a internet con Funnel, y entonces lo único que hay
-// delante es una contraseña. Aquí está lo que la sostiene: cuántas veces se puede probar,
-// y que otra página no pueda mandar formularios en nombre de quien ha entrado.
+// delante es una contraseña y, si se activa, un código. Aquí está lo que los sostiene:
+// cuántas veces se puede probar, y que otra página no pueda mandar formularios en nombre de
+// quien ha entrado.
 
 const (
 	fallosPorSitio = 5  // desde una misma dirección, cada ventanaSitio
 	fallosDeFuera  = 40 // entre todos los que llegan de internet, cada ventanaFuera
 	ventanaSitio   = 15 * time.Minute
 	ventanaFuera   = time.Hour
+	// Códigos mal con la contraseña bien, desde internet. Muchos menos: en cada intento valen
+	// tres códigos de un millón, y quien llega hasta aquí ya sabe la contraseña.
+	fallosDeCodigo = 10
+	ventanaCodigo  = 24 * time.Hour
 	esperaTurno    = 15 * time.Second
 )
 
@@ -50,6 +55,12 @@ func deDonde(r *http.Request) visita {
 	return v
 }
 
+// porTailscale dice si la petición la trae Tailscale, que habla desde loopback.
+func porTailscale(r *http.Request) bool {
+	a, err := netip.ParseAddrPort(r.RemoteAddr)
+	return err == nil && a.Addr().Unmap().IsLoopback()
+}
+
 // sitio junta las direcciones que da un mismo contrato: en IPv6 son un /64 entero.
 func sitio(ip netip.Addr) string {
 	ip = ip.Unmap().WithZone("")
@@ -72,6 +83,7 @@ type freno struct {
 	mu     sync.Mutex
 	sitios map[string]cuenta
 	fuera  cuenta
+	codigo cuenta
 	// Comprobar una contraseña le cuesta a la Pi más de un segundo, a propósito. De una en
 	// una, y los de internet en su propia cola para que no hagan esperar a los de casa. Quien
 	// cuelga sale de la cola.
@@ -112,6 +124,30 @@ func (f *freno) espera(v visita, ahora time.Time) time.Duration {
 		e = max(e, f.fuera.hasta.Sub(ahora))
 	}
 	return max(e, 0)
+}
+
+// esperaCodigo es lo mismo para quien ya ha acertado la contraseña.
+func (f *freno) esperaCodigo(v visita, ahora time.Time) time.Duration {
+	e := f.espera(v, ahora)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if v.Fuera && f.codigo.n >= fallosDeCodigo {
+		e = max(e, f.codigo.hasta.Sub(ahora))
+	}
+	return e
+}
+
+func (f *freno) falloCodigo(v visita, ahora time.Time) {
+	f.fallo(v, ahora)
+	if !v.Fuera {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !ahora.Before(f.codigo.hasta) {
+		f.codigo = cuenta{hasta: ahora.Add(ventanaCodigo)}
+	}
+	f.codigo.n++
 }
 
 func (f *freno) fallo(v visita, ahora time.Time) {
@@ -172,6 +208,16 @@ func puerta(h http.HandlerFunc) http.HandlerFunc {
 		k.Set("X-Content-Type-Options", "nosniff")
 		k.Set("Referrer-Policy", "same-origin")
 		k.Set("X-Robots-Tag", "noindex, nofollow")
+		k.Set("Cross-Origin-Opener-Policy", "same-origin")
+		k.Set("Cross-Origin-Resource-Policy", "same-origin")
+		k.Set("Permissions-Policy", "geolocation=(self), camera=(), microphone=(), payment=(), usb=()")
+		// Las páginas ponen la suya; lo demás —un error, un JSON— no carga nada.
+		k.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		// Solo por Tailscale, que tiene un certificado de los de todos. En la red de casa va el
+		// nuestro, y con esto un navegador que no lo conozca no dejaría ni entrar.
+		if r.Header.Get("X-Forwarded-Proto") == "https" && porTailscale(r) {
+			k.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		if deOtraPagina(r) {
 			http.Error(w, "Ese formulario viene de otra página.", http.StatusForbidden)
 			return

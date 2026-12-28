@@ -52,6 +52,17 @@
 
   <div class="pila">
     <section class="marco">
+      <header><h2>Seguridad</h2></header>
+      <div class="dentro">
+        <dl class="pares">
+          <div><dt>Verificación en dos pasos</dt><dd>{{if .DosPasos}}Activada{{else}}Desactivada{{end}}</dd></div>
+          <div><dt>Sesiones abiertas</dt><dd>{{.Abiertas}}</dd></div>
+        </dl>
+      </div>
+      <a class="ir" href="/seguridad">{{if .DosPasos}}Contraseña, sesiones y actividad{{else}}Activar la verificación en dos pasos{{end}}</a>
+    </section>
+
+    <section class="marco">
       <header><h2>Aparato</h2></header>
       <div class="dentro">
         <dl class="pares">

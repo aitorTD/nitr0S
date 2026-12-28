@@ -1,0 +1,26 @@
+{{template "cabeza" .}}
+<div class="titulo"><h1>Verificación en dos pasos</h1></div>
+<div class="dos igual">
+  <section class="marco">
+    <header><h2>1. Añádela a tu app</h2></header>
+    <div class="dentro">
+      <p>Escanea el código con la app de autenticación del teléfono: Contraseñas en iPhone, Google Authenticator, Microsoft Authenticator u otra.</p>
+      <svg class="qr" viewBox="0 0 {{.Lado}} {{.Lado}}" role="img" aria-label="Código QR para la app de autenticación"><path fill="#fff" d="M0 0h{{.Lado}}v{{.Lado}}H0z"/><path d="{{.Trazo}}"/></svg>
+      <p class="nota">En este mismo teléfono, abre la app desde aquí o copia la clave.</p>
+      <p class="token" id="clave-app">{{.Clave}}</p>
+      <div class="botones"><a class="boton" href="{{.URL}}">Abrir en la app</a><button class="con-guion" type="button" data-copia="clave-app">Copiar la clave</button></div>
+    </div>
+  </section>
+  <section class="marco">
+    <header><h2>2. Confirma el código</h2></header>
+    <form class="dentro" method="post" action="/seguridad/dos-pasos/confirmar">
+      <div class="campo">
+        <label for="codigo">Código de verificación</label>
+        <input class="cifras-codigo" id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
+        <p class="nota">Las seis cifras que muestra ahora la app.</p>
+      </div>
+      <div class="botones"><button class="fuerte" type="submit">Activar</button><a class="boton" href="/seguridad">Cancelar</a></div>
+    </form>
+  </section>
+</div>
+{{template "pie" .}}

@@ -518,10 +518,39 @@ CREATE TABLE IF NOT EXISTS users (
   hash512    BLOB
 );
 
+-- token es la huella del de verdad, que solo está en la cookie. abierta_en a cero es de cuando
+-- se guardaba tal cual: ver el paso «sesiones-en-huella».
 CREATE TABLE IF NOT EXISTS sessions (
   token      BLOB PRIMARY KEY,
   username   TEXT NOT NULL,
-  expires_at INTEGER NOT NULL
+  expires_at INTEGER NOT NULL,
+  abierta_en INTEGER NOT NULL DEFAULT 0,
+  vista_en   INTEGER NOT NULL DEFAULT 0,
+  fuera      INTEGER NOT NULL DEFAULT 0,
+  con        TEXT NOT NULL DEFAULT ''
+);
+
+-- ultimo es el intervalo del último código usado: cada uno vale una vez.
+CREATE TABLE IF NOT EXISTS dos_pasos (
+  username  TEXT PRIMARY KEY,
+  secreto   BLOB NOT NULL,
+  puesto_en INTEGER NOT NULL,
+  ultimo    INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS codigos_recuperacion (
+  username TEXT NOT NULL,
+  huella   BLOB NOT NULL,
+  PRIMARY KEY (username, huella)
+);
+
+CREATE TABLE IF NOT EXISTS accesos (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  cuando INTEGER NOT NULL,
+  que    TEXT NOT NULL,
+  desde  TEXT NOT NULL,
+  con    TEXT NOT NULL,
+  fuera  INTEGER NOT NULL DEFAULT 0
 );
 `
 

@@ -1,0 +1,23 @@
+{{template "cabeza" .}}
+<h1 class="portada" aria-label="nitr0S"><span class="logo">nitr<i>0</i><b>S</b></span></h1>
+{{if .Error}}<p class="aviso malo" role="alert">{{.Error}}</p>{{end}}
+<div class="marco">
+  <form class="dentro" method="post" action="/login/codigo">
+    {{if .Recuperar}}<input type="hidden" name="recuperar" value="1">
+    <div class="campo">
+      <label for="codigo">Código de recuperación</label>
+      <input id="codigo" name="codigo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx" maxlength="40" required autofocus>
+      <p class="nota">Cada uno vale una sola vez.</p>
+    </div>
+    {{else}}<div class="campo">
+      <label for="codigo">Código de verificación</label>
+      <input class="cifras-codigo" id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus>
+      <p class="nota">Son las seis cifras que muestra tu app de autenticación.</p>
+    </div>{{end}}
+    <button class="fuerte ancho" type="submit">Verificar</button>
+  </form>
+  {{if .Recuperar}}<a class="ir" href="/login/codigo">Usar la app de autenticación</a>
+  {{else}}<a class="ir" href="/login/codigo?recuperar=1">Usar un código de recuperación</a>{{end}}
+  <a class="ir" href="/login">Entrar con otro usuario</a>
+</div>
+{{template "pie" .}}
