@@ -15,8 +15,8 @@ SIM     := sim/main.c sim/muestras.c sim/pbm.c sim/guion.c sim/almacen_falso.c \
            sim/transporte.c sim/sincronizar.c sim/completo.c sim/catalogo.c
 PRUEBAS := pruebas/test_nucleo.c sim/muestras.c
 
-.PHONY: todo catalogo botones sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub librospi
-todo: sim pruebas botones arbitro transponer bm8563 tapa epub cruzado catalogo
+.PHONY: todo catalogo botones sim pruebas cruzado arbitro transponer e2e consola limpiar bm8563 tapa epub librospi repasos
+todo: sim pruebas botones arbitro transponer bm8563 tapa epub librospi repasos cruzado catalogo
 
 sim: $(NUCLEO) $(APPS) $(SIM)
 	$(CC) $(CFLAGS) -o nitr0sim $(NUCLEO) $(APPS) $(SIM)
@@ -70,6 +70,15 @@ librospi: $(NUCLEO) $(LIBROSPI)
 	./nitr0librospi
 	rm -rf tarjeta-de-prueba
 
+# El registro de respuestas de la tarjeta: que vuelva entero de la Pi. Lo que va contando se queda
+# en registro-de-prueba.txt, y ahí se miran los FALLO.
+REPASOS_SD := esp32/nitr0s/main/repasos_sd.c pruebas/test_repasos_sd.c
+repasos: $(NUCLEO) $(REPASOS_SD)
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -g -Iesp32/cabeceras-de-mentira -DTARJETA_RAIZ='"registro-de-prueba"' \
+		-o nitr0repasos $(NUCLEO) $(REPASOS_SD) -lm
+	./nitr0repasos || { grep FALLO registro-de-prueba.txt | head -20; exit 1; }
+	rm -rf registro-de-prueba registro-de-prueba.txt
+
 # Fusiona el mismo registro que el servidor y compara el estado. El material lo
 # genera el servidor con:
 #   NITR0S_FIXTURE=$(PWD)/pruebas/datos go test ../servidor/internal/merge/ -run Fixture
@@ -95,4 +104,4 @@ e2e: sim
 	./pruebas/e2e.sh
 
 limpiar:
-	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0tapa nitr0epub nitr0librospi nitr0botones nitr0mirar *.pbm
+	rm -f nitr0sim nitr0test nitr0cruzado nitr0arbitro nitr0transponer nitr0bm8563 nitr0tapa nitr0epub nitr0librospi nitr0repasos nitr0botones nitr0mirar *.pbm

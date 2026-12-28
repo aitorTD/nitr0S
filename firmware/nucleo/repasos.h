@@ -33,12 +33,20 @@ size_t n0_nivel_codificar(uint8_t *dst, size_t cap, const n0_nivel_t *m, uint64_
 // Falso si no lo es.
 bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, n0_nivel_t *m);
 
-// Lo que el planificador necesita de una respuesta guardada. Falso si no lo es.
+// Lo que el planificador necesita de una respuesta guardada. Falso si no lo es. Con `aparato` a
+// cero vale la de cualquiera: lo que se contestó en el dispositivo de antes también cuenta.
 bool n0_repaso_leer(const uint8_t *reg, uint64_t aparato, uint64_t *question_id, bool *acierto,
                     int64_t *hora_s);
 
 // El número (lamport) de un registro de N0_REPASO_BYTES, o 0 si está roto, no es
-// nuestro o es de otro aparato.
+// nuestro o es de otro aparato. Con `aparato` a cero, el de cualquiera.
 uint64_t n0_repaso_numero(const uint8_t *reg, uint64_t aparato);
+
+// Le pone otro número. Una sesión se llama como su primera respuesta, así que si cambia el de esa
+// hay que cambiarla en las demás: `s` lo recuerda de una a la siguiente.
+typedef struct {
+    uint64_t era, es;
+} n0_sesion_t;
+void n0_repaso_renumerar(uint8_t *reg, uint64_t numero, n0_sesion_t *s);
 
 #endif

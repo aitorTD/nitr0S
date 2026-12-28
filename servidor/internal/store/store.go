@@ -6,6 +6,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"math"
 	"slices"
 	"sync"
 	"time"
@@ -395,11 +396,21 @@ func (d *DB) PeerSeq(peerID uint64) (uint64, error) {
 	return uint64(v), err
 }
 
-func (d *DB) SetPeerSeq(peerID, seq uint64) error {
-	_, err := d.sql.Exec(`INSERT INTO peers (peer_id,last_envelope_seq,last_seen) VALUES (?,?,?)
+// SetPeerSeq apunta el último envelope_seq de un aparato. Falso si no es mayor que el que había:
+// mirar y apuntar es una sola orden, así que el mismo sobre mandado dos veces a la vez entra una.
+func (d *DB) SetPeerSeq(peerID, seq uint64) (bool, error) {
+	return d.uno(`INSERT INTO peers (peer_id,last_envelope_seq,last_seen) VALUES (?,?,?)
 		ON CONFLICT(peer_id) DO UPDATE SET last_envelope_seq=excluded.last_envelope_seq,
-		last_seen=excluded.last_seen`, int64(peerID), int64(seq), time.Now().Unix())
-	return err
+		last_seen=excluded.last_seen WHERE excluded.last_envelope_seq>peers.last_envelope_seq`,
+		int64(peerID), int64(seq), time.Now().Unix())
+}
+
+// EsAparato dice si ese identificador es el de un aparato dado de alta alguna vez, aunque ya no lo
+// esté.
+func (d *DB) EsAparato(id uint64) (bool, error) {
+	var n int
+	err := d.sql.QueryRow(`SELECT COUNT(*) FROM device_secrets WHERE device_id=?`, int64(id)).Scan(&n)
+	return n > 0, err
 }
 
 // AppendEvent guarda un evento de la clase C3 tal cual, sin interpretarlo.
@@ -698,6 +709,37 @@ func (d *DB) Conflicts(limit int) ([]Conflicto, error) {
 func (d *DB) AckConflict(id int64) error {
 	_, err := d.sql.Exec(`UPDATE conflicts SET acknowledged=1 WHERE id=?`, id)
 	return err
+}
+
+// EventosParaElAparato es lo que un aparato necesita para rehacer su registro: todo lo suyo y, de
+// los demás, solo lo del tipo `ajeno` —lo que se ha contestado vale en cualquier aparato; la
+// batería, no—. Solo lo que ocupa `tam`, que es lo que mide un registro en la tarjeta.
+//
+// En el orden en que llegó, que es el de los hechos también cuando cambia de aparato, y a partir de
+// `desde`: solo se añade, así que cuántos se tienen dice por dónde se iba.
+func (d *DB) EventosParaElAparato(aparato uint64, ajeno uint16, tam int, desde uint64, tope int) ([]opfmt.Op, error) {
+	// El tipo va en los bytes 27 y 28 de la carga, detrás de los cuatro de la longitud.
+	rows, err := d.sql.Query(`SELECT payload FROM events
+		WHERE interpreted=1 AND length(payload)=? AND (author_id=? OR substr(payload,32,2)=?)
+		ORDER BY received_at, author_id, lamport LIMIT ? OFFSET ?`,
+		tam, int64(aparato), []byte{byte(ajeno), byte(ajeno >> 8)}, tope, int64(desde&math.MaxInt64))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []opfmt.Op
+	for rows.Next() {
+		var b []byte
+		if err := rows.Scan(&b); err != nil {
+			return nil, err
+		}
+		op, _, err := opfmt.Decode(b)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, op)
+	}
+	return out, rows.Err()
 }
 
 // Eventos devuelve las cargas tal como se guardaron, por autor y en el orden en que pasaron.

@@ -31,6 +31,10 @@ const n0_plan_tabla_t *repasos_plan(void);
 // La cola, a la tarjeta. Sin nada pendiente no hace nada.
 void repasos_vaciar(void);
 
+// Trae del servidor lo que falte aquí: con una tarjeta nueva, con un dispositivo nuevo y la primera
+// vez que se conecta. Después no hace nada. Va antes de subir.
+void repasos_recuperar(n0_sinc_t *s, const n0_transporte_t *t, bool (*prisa)(void));
+
 // Sube lo que el servidor no tenga. Con la radio ya encendida.
 void repasos_subir(n0_sinc_t *s, const n0_transporte_t *t, bool (*prisa)(void));
 

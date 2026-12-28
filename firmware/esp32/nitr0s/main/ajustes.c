@@ -309,6 +309,8 @@ uint64_t ajustes_repasos_techo(void) { return leer_u64("rep_techo"); }
 bool ajustes_fijar_repasos_techo(uint64_t v) { return fijar_u64("rep_techo", v); }
 uint64_t ajustes_repasos_subido(void) { return leer_u64("rep_subido"); }
 bool ajustes_fijar_repasos_subido(uint64_t v) { return fijar_u64("rep_subido", v); }
+bool ajustes_repasos_cotejados(void) { return leer_u64("rep_cotejo") == 1; }
+bool ajustes_fijar_repasos_cotejados(bool si) { return fijar_u64("rep_cotejo", si); }
 
 // LA CLAVE LLEVA NÚMERO, y hay que subirlo cada vez que cambie el SIGNIFICADO
 // de lo guardado. Un mapa es un montón de bytes, y cada byte es un n0_accion_t

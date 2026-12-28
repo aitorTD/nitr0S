@@ -27,9 +27,10 @@ import (
 	"github.com/aitorTD/nitr0S/servidor/internal/wire"
 )
 
-// MaxBody acota el cuerpo de una petición. Un lote de 7 días de desconexión con
-// operaciones de 78 bytes no llega ni de lejos.
-const MaxBody = 8 << 20
+// MaxBody acota el cuerpo de una petición, que se lee entero ANTES de poder comprobar la
+// firma: es lo que un desconocido puede hacer que la Pi guarde en memoria. El aparato manda
+// como mucho 32 KB de una vez y lo que falte en el viaje siguiente.
+const MaxBody = 256 << 10
 
 type Config struct {
 	ServerID  uint64 // autor de las operaciones del lado del servidor
@@ -198,14 +199,39 @@ func (s *Server) accept(env wire.Envelope) error {
 	if env.DatasetID != s.cfg.DatasetID {
 		return wire.ErrDataset
 	}
-	last, err := s.db.PeerSeq(env.SenderID)
-	if err != nil {
-		return err
-	}
-	if env.EnvelopeSeq <= last {
+	if env.EnvelopeSeq == 0 {
 		return wire.ErrReplay
 	}
-	return s.db.SetPeerSeq(env.SenderID, env.EnvelopeSeq)
+	nuevo, err := s.db.SetPeerSeq(env.SenderID, env.EnvelopeSeq)
+	if err == nil && !nuevo {
+		err = wire.ErrReplay
+	}
+	return err
+}
+
+// propias deja fuera lo que un aparato no puede escribir: lo que diga ser de la consola o de un
+// agente. Su secreto está en un aparato que se puede perder, y firmar vale para lo suyo, no para
+// hablar en nombre de los demás. Lo de otro aparato sí: es el mismo, dado de alta de nuevo.
+func (s *Server) propias(env wire.Envelope, ops []opfmt.Op) ([]opfmt.Op, error) {
+	vale := map[uint64]bool{env.SenderID: true, s.cfg.ServerID: false}
+	out := make([]opfmt.Op, 0, len(ops))
+	for _, op := range ops {
+		ok, visto := vale[op.AuthorID]
+		if !visto {
+			var err error
+			if ok, err = s.db.EsAparato(op.AuthorID); err != nil {
+				return nil, err
+			}
+			vale[op.AuthorID] = ok
+		}
+		if ok && op.AuthorKind == opfmt.AuthorDevice {
+			out = append(out, op)
+		}
+	}
+	if n := len(ops) - len(out); n > 0 {
+		log.Printf("el aparato %d firma %d operaciones de otro autor: no se guardan", env.SenderID, n)
+	}
+	return out, nil
 }
 
 func (s *Server) readEnvelope(w http.ResponseWriter, r *http.Request) (wire.Envelope, []opfmt.Op, bool) {
@@ -271,6 +297,11 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ops, err := s.propias(env, ops)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
+		return
+	}
 	nuevas, err := s.db.PutOps(ops)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "STORE-01", "no se pudo guardar el lote")
@@ -360,6 +391,11 @@ func (s *Server) syncOps(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) devolver(w http.ResponseWriter, r *http.Request, env wire.Envelope) {
 	suyas, err := s.db.OpsDelAparato(env.SenderID, env.AckedThrough)
+	s.responder(w, r, env, suyas, err)
+}
+
+// responder manda operaciones en un sobre firmado, las que quepan.
+func (s *Server) responder(w http.ResponseWriter, r *http.Request, env wire.Envelope, ops []opfmt.Op, err error) {
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
 		return
@@ -371,7 +407,7 @@ func (s *Server) devolver(w http.ResponseWriter, r *http.Request, env wire.Envel
 	}
 	out, _, err := wire.MarshalUpTo(wire.Envelope{ProtoVersion: wire.ProtoVersion, DatasetID: s.cfg.DatasetID,
 		SenderID: s.cfg.ServerID, SenderKind: opfmt.AuthorConsole, EnvelopeSeq: env.EnvelopeSeq},
-		suyas, secrets[0], wire.TopeDe(r.URL.Query().Get("tope")))
+		ops, secrets[0], wire.TopeDe(r.URL.Query().Get("tope")))
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "SYS-01", "fallo interno")
 		return
@@ -383,12 +419,33 @@ func (s *Server) devolver(w http.ResponseWriter, r *http.Request, env wire.Envel
 
 // --- C3: eventos que solo se añaden ----------------------------------------
 
+// Lo que ocupa en la tarjeta un registro de los que guarda el aparato, y cuántos se leen para una
+// respuesta: más de los que caben. Son N0_REPASO_BYTES y N0_TIPO_REPASO de firmware/nucleo/repasos.h.
+const (
+	registroBytes = 123
+	tipoRepaso    = 60
+	registrosTope = 600
+)
+
 func (s *Server) syncEvents(w http.ResponseWriter, r *http.Request) {
 	env, ops, ok := s.readEnvelope(w, r)
 	if !ok {
 		return
 	}
-	nuevos := 0
+	// Un aparato con una tarjeta nueva, o que es nuevo él, pide lo que se ha contestado hasta
+	// hoy. acked_through es aquí cuántos registros tiene ya, y la ruta es la de subir por lo mismo
+	// que en syncOps: en el Funnel cada una se abre a mano.
+	if r.URL.Query().Get("mias") == "1" {
+		suyos, err := s.db.EventosParaElAparato(env.SenderID, tipoRepaso, registroBytes, env.AckedThrough, registrosTope)
+		s.responder(w, r, env, suyos, err)
+		return
+	}
+	nuevos, llegan := 0, len(ops)
+	ops, err := s.propias(env, ops)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "STORE-02", "no se pudo leer el registro")
+		return
+	}
 	for _, op := range ops {
 		// Se guardan TAL CUAL, sin interpretarlos: guardar el hecho y derivar
 		// después es lo que permite cambiar de planificador sin volver a
@@ -409,6 +466,6 @@ func (s *Server) syncEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"accepted": len(ops), "new": nuevos, "server_time": s.cfg.Now().Unix(),
+		"accepted": llegan, "new": nuevos, "server_time": s.cfg.Now().Unix(),
 	})
 }

@@ -81,6 +81,7 @@ const char *n0_sobre_str(n0_sobre_err_t e) {
         case N0_SOBRE_CORTO: return "corto: llegó a medias o no cabía";
         case N0_SOBRE_MAGIC_MAL: return "no es un sobre: lo que contestó es otra cosa";
         case N0_SOBRE_FIRMA: return "firma: el sobre es bueno pero el secreto no es el mismo";
+        case N0_SOBRE_OTRO: return "no contesta a lo que se ha preguntado";
     }
     return "?";
 }
@@ -97,6 +98,17 @@ const char *n0_sinc_str(n0_sinc_res_t r) {
 }
 
 // Cuenta cuántas operaciones hay en un trozo de registro.
+// Abre la respuesta a lo último que se mandó. Que la firma sea buena no basta: también lo es la de
+// una respuesta de otro día, y la de nuestra propia petición devuelta tal cual.
+static n0_sobre_err_t abrir(n0_sinc_t *s, const uint8_t *r, size_t n, n0_sobre_t *sob,
+                            const uint8_t **ops, size_t *n_ops) {
+    s->ultimo_n_resp = n;
+    s->ultimo_sobre = n0_sobre_desempaquetar(r, n, sob, ops, n_ops, s->secreto, s->n_secreto);
+    if (s->ultimo_sobre == N0_SOBRE_OK && (sob->sobre_seq != s->sobre_seq || sob->emisor == s->device_id))
+        s->ultimo_sobre = N0_SOBRE_OTRO;
+    return s->ultimo_sobre;
+}
+
 // Saca un entero detrás de una clave de un JSON plano. No es un analizador de
 // JSON: los cuerpos de error los escribe nuestro propio servidor.
 static int64_t leer_num(const char *txt, size_t n, const char *clave) {
@@ -204,10 +216,7 @@ n0_sinc_res_t n0_sinc_respuesta(n0_sinc_t *s, n0_almacen_t *a,
     const uint8_t *ops = NULL;
     size_t n_ops = 0;
     n0_sobre_t rsob;
-    s->ultimo_n_resp = n;
-    s->ultimo_sobre = n0_sobre_desempaquetar(resp, n, &rsob, &ops, &n_ops,
-                                             s->secreto, s->n_secreto);
-    if (s->ultimo_sobre != N0_SOBRE_OK) {
+    if (abrir(s, resp, n, &rsob, &ops, &n_ops) != N0_SOBRE_OK) {
         s->fallos_seguidos++;
         return N0_SINC_RESPUESTA_MALA;
     }
@@ -322,8 +331,7 @@ n0_sinc_res_t n0_sinc_mias(n0_sinc_t *s, uint8_t *dst, size_t cap, size_t *n, co
         if (r != N0_SINC_OK) return r;
         n0_sobre_t sob;
         const uint8_t *ops = NULL;
-        if (n0_sobre_desempaquetar(resp, n_resp, &sob, &ops, &n_ops, s->secreto, s->n_secreto) != N0_SOBRE_OK)
-            return N0_SINC_RESPUESTA_MALA;
+        if (abrir(s, resp, n_resp, &sob, &ops, &n_ops) != N0_SOBRE_OK) return N0_SINC_RESPUESTA_MALA;
         n_ops = n0_op_recuperar(ops, n_ops, NULL, NULL);
         if (n_ops == 0) return N0_SINC_OK;
         if (*n + n_ops > cap) return N0_SINC_RECHAZADO;
@@ -337,4 +345,16 @@ n0_sinc_res_t n0_sinc_mias(n0_sinc_t *s, uint8_t *dst, size_t cap, size_t *n, co
         memcpy(dst + *n, ops, n_ops);
         *n += n_ops;
     }
+}
+
+n0_sinc_res_t n0_sinc_recuperar(n0_sinc_t *s, uint64_t desde, const uint8_t **ops, size_t *n,
+                                const n0_transporte_t *t) {
+    size_t n_resp = 0;
+    *n = 0;
+    n0_sinc_res_t r = mandar(s, "/v1/sync/events?mias=1&tope=" TOPE(N0_SINC_TOPE), NULL, 0, desde, t, &n_resp, false);
+    if (r != N0_SINC_OK) return r;
+    n0_sobre_t sob;
+    if (abrir(s, resp, n_resp, &sob, ops, n) != N0_SOBRE_OK) return N0_SINC_RESPUESTA_MALA;
+    *n = n0_op_recuperar(*ops, *n, NULL, NULL);
+    return N0_SINC_OK;
 }

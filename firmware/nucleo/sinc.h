@@ -58,6 +58,7 @@ typedef enum {
     N0_SOBRE_CORTO,
     N0_SOBRE_MAGIC_MAL,
     N0_SOBRE_FIRMA,
+    N0_SOBRE_OTRO,
 } n0_sobre_err_t;
 
 // El nombre de cada causa, para poder decirla por la consola.
@@ -149,6 +150,12 @@ n0_sinc_res_t n0_sinc_eventos(n0_sinc_t *s, const uint8_t *ops, size_t n, const 
 // perdido: ver n0_almacen_conciliar(). N0_SINC_RECHAZADO también si el servidor es de antes
 // de esto, o si no cabe.
 n0_sinc_res_t n0_sinc_mias(n0_sinc_t *s, uint8_t *dst, size_t cap, size_t *n, const n0_transporte_t *t);
+
+// Lo que se ha contestado hasta hoy, según el servidor: el trozo que empieza en el registro número
+// `desde`, en el mismo orden siempre. *ops apunta dentro del búfer y dura hasta la llamada
+// siguiente; *n a cero es que ya está todo. N0_SINC_RESPUESTA_MALA con un servidor de antes de esto.
+n0_sinc_res_t n0_sinc_recuperar(n0_sinc_t *s, uint64_t desde, const uint8_t **ops, size_t *n,
+                                const n0_transporte_t *t);
 
 // --- El ciclo partido por el transporte --------------------------------------
 //

@@ -76,6 +76,9 @@ uint64_t ajustes_repasos_techo(void);
 bool ajustes_fijar_repasos_techo(uint64_t v);
 uint64_t ajustes_repasos_subido(void);
 bool ajustes_fijar_repasos_subido(uint64_t v);
+// Si lo que hay en la tarjeta ya está cotejado con lo que guarda el servidor.
+bool ajustes_repasos_cotejados(void);
+bool ajustes_fijar_repasos_cotejados(bool si);
 
 // Cómo se quieren los tests: lo empaqueta y lo entiende apps/tests.c.
 bool ajustes_tests(uint32_t *v);

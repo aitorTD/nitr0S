@@ -151,6 +151,15 @@ int sincronizar(const char *ruta_provision, const char *host, const char *puerto
         if (r != N0_SINC_OK) return 1;
     }
 
+    // Y vuelven tal cual, para quien estrene tarjeta; a partir de la última ya no hay más.
+    const uint8_t *vuelve;
+    size_t n_vuelve;
+    r = n0_sinc_recuperar(&s, 0, &vuelve, &n_vuelve, t);
+    const bool iguales = r == N0_SINC_OK && n_vuelve == n_rep && memcmp(vuelve, rep, n_rep) == 0;
+    if (r == N0_SINC_OK) r = n0_sinc_recuperar(&s, 2, &vuelve, &n_vuelve, t);
+    printf("respuestas recuperadas: %s\n", iguales && r == N0_SINC_OK && n_vuelve == 0 ? "las dos, iguales" : "NO");
+    if (!iguales || r != N0_SINC_OK || n_vuelve != 0) return 1;
+
     // El aparato pierde su registro y tacha algo: la Pi lo da por repetido hasta que concilia.
     static n0_almacen_t roto, sano;
     static uint8_t l2[64 * 1024], v2[32 * 1024], l3[64 * 1024], v3[32 * 1024], suyo[64 * 1024];

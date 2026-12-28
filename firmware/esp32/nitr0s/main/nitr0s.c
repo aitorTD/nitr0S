@@ -672,6 +672,7 @@ static n0_intento_t ciclo_de_sincronizacion(motivo_t motivo) {
         // vuelve a intentar en el ciclo siguiente sin que cueste nada, porque
         // lo que ya está en la cache no se vuelve a pedir.
         if (ok && !(prisa && prisa())) contenido_bajar_pendientes();
+        if (ok && !(prisa && prisa())) repasos_recuperar(&S.sinc, red_transporte(), prisa);
         if (ok && !(prisa && prisa())) repasos_subir(&S.sinc, red_transporte(), prisa);
         // Los libros que se hayan subido al panel: son megas, y una tecla los deja para luego.
         // Al encender no, que hay alguien esperando.

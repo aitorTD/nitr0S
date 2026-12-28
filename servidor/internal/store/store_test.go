@@ -118,7 +118,7 @@ func TestConflictosYMarcasDeAgua(t *testing.T) {
 	if seq, err := db.PeerSeq(0xD0); err != nil || seq != 0 {
 		t.Fatalf("un par desconocido empieza en 0: seq=%d err=%v", seq, err)
 	}
-	if err := db.SetPeerSeq(0xD0, 42); err != nil {
+	if ok, err := db.SetPeerSeq(0xD0, 42); err != nil || !ok {
 		t.Fatal(err)
 	}
 	if seq, err := db.PeerSeq(0xD0); err != nil || seq != 42 {

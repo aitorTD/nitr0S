@@ -81,8 +81,20 @@ uint64_t n0_repaso_numero(const uint8_t *reg, uint64_t aparato) {
     const size_t n = N0_REPASO_BYTES - 4;
     if (lee(reg, 4) != n - 4 || lee(reg + n, 4) != n0_crc32(reg, n)) return 0;
     const uint64_t tipo = lee(reg + 4 + 27, 2);
-    if (lee(reg + 4 + 2, 8) != aparato || (tipo != N0_TIPO_REPASO && tipo != N0_TIPO_MUESTRA)) return 0;
+    if ((aparato && lee(reg + 4 + 2, 8) != aparato) || (tipo != N0_TIPO_REPASO && tipo != N0_TIPO_MUESTRA)) return 0;
     return lee(reg + 4 + 11, 8);
+}
+
+void n0_repaso_renumerar(uint8_t *reg, uint64_t numero, n0_sesion_t *s) {
+    const uint64_t antes = lee(reg + 4 + 11, 8);
+    pon(reg + 4 + 11, numero, 8);
+    pon(reg + 4 + 37, numero, 8);  // la entidad, que es él mismo
+    if (lee(reg + 4 + 27, 2) == N0_TIPO_REPASO) {
+        uint8_t *sesion = reg + 4 + N0_OP_CARGA + 13;
+        if (lee(sesion, 8) == antes) *s = (n0_sesion_t){antes, numero};
+        if (lee(sesion, 8) == s->era) pon(sesion, s->es, 8);
+    }
+    pon(reg + N0_REPASO_BYTES - 4, n0_crc32(reg, N0_REPASO_BYTES - 4), 4);
 }
 
 bool n0_nivel_leer(const uint8_t *reg, uint64_t aparato, n0_nivel_t *m) {
