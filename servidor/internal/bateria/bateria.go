@@ -122,7 +122,7 @@ func Resumir(db *store.DB, aparato uint64, desde time.Time) (Resumen, error) {
 			u, lleno = &r.Usos[len(r.Usos)-1], m.nivel()
 		// Mientras no baja sigue lleno y enchufado, con el cargador ya parado: no es uso.
 		case m.nivel() >= lleno:
-			*u = Uso{Desde: m.Cuando, Hasta: m.Cuando, Empieza: m.Pct, Acaba: m.Pct}
+			*u, lleno = Uso{Desde: m.Cuando, Hasta: m.Cuando, Empieza: m.Pct, Acaba: m.Pct}, m.nivel()
 		default:
 			t := &u.Encendido
 			if antes.Apagado || hueco {
