@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Docs de nitr0S: compra, instalación y desarrollo</title>
+<title>Documentación de nitr0S: compra, instalación y desarrollo</title>
 <meta name="description" content="Documentación de nitr0S: qué dispositivo comprar, cómo probarlo sin él, instalación del servidor, grabación del firmware, arquitectura interna y tamaño.">
 <meta name="theme-color" content="#0d1110">
 <link rel="canonical" href="https://nitr0s.vercel.app/docs">
 <meta property="og:type" content="article">
 <meta property="og:locale" content="es_ES">
 <meta property="og:url" content="https://nitr0s.vercel.app/docs">
-<meta property="og:title" content="Docs de nitr0S">
+<meta property="og:title" content="Documentación de nitr0S">
 <meta property="og:description" content="Compra, instalación, funcionamiento interno y desarrollo.">
 <meta property="og:image" content="https://nitr0s.vercel.app/img/tarjeta.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -27,8 +27,8 @@
 <header class="barra">
   <a class="logo" href="/" aria-label="nitr0S, a la portada">nitr0<b>S</b></a>
   <nav aria-label="Principal">
-    <a href="/#prueba">Pruébalo</a>
-    <a href="/docs" aria-current="page">Docs</a>
+    <a href="/#prueba">Demostración</a>
+    <a href="/docs" aria-current="page">Documentación</a>
     <a href="https://github.com/aitorTD/nitr0S">GitHub<svg class="fuera-de-aqui" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.500 9.500 2.500M3.500 2.500h6v6"/></svg></a>
   </nav>
 </header>
@@ -60,11 +60,11 @@
 <main class="texto" id="contenido" tabindex="-1">
 <div class="apertura">
 <div>
-<h1>Docs</h1>
-<p class="entrada">Documentación completa para montar nitr0S por tu cuenta: qué comprar, cómo instalarlo, cómo funciona internamente y cómo modificarlo.</p>
+<h1>Documentación</h1>
+<p class="entrada">Guía completa para instalar nitr0S: materiales necesarios, instalación, funcionamiento interno y desarrollo.</p>
 <ul class="rutas">
 <li><a href="#sin-dispositivo">Probarlo</a><span>En el navegador o en tu ordenador, sin necesidad del dispositivo</span></li>
-<li><a href="#comprar">Montarlo</a><span>El dispositivo, la Raspberry Pi y la grabación, paso a paso</span></li>
+<li><a href="#comprar">Instalarlo</a><span>El dispositivo, la Raspberry Pi y la grabación del firmware, paso a paso</span></li>
 <li><a href="#firmware">Entenderlo y modificarlo</a><span>El hardware, el firmware y tu primera aplicación</span></li>
 </ul>
 <p class="nota">Corresponde a la versión 0.9.38. Actualizado el 28 de diciembre de 2026.</p>
@@ -261,8 +261,8 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 </tbody></table>
 <p>La asignación de botones se puede modificar en <em>Ajustes › Botones</em>.</p>
 <h3>Doce aplicaciones</h3>
-<p>Tarjetas y Notas no aparecen en la pantalla de inicio hasta que se añaden desde la App Store. Ajustes no se puede quitar. Estadísticas y App Store son secciones de Ajustes.</p>
-<ul class="apps"><li><img src="/docs/img/test.png" width="480" height="800" loading="lazy" alt="Pantalla de Test"><h4>Test</h4><p>Preguntas tipo test de tus propios bancos, con corrección y repaso de errores.</p></li><li><img src="/docs/img/compra.png" width="480" height="800" loading="lazy" alt="Pantalla de Compra"><h4>Compra</h4><p>Lista de la compra. Los artículos marcados pasan a Hechos tras un margen para deshacer.</p></li><li><img src="/docs/img/recordatorios.png" width="480" height="800" loading="lazy" alt="Pantalla de Recordatorios"><h4>Recordatorios</h4><p>Con fecha, hora y repetición diaria, semanal o mensual. A la hora indicada, el aviso ocupa la pantalla hasta que se pulsa una tecla.</p></li><li><img src="/docs/img/noticias.png" width="480" height="800" loading="lazy" alt="Pantalla de Noticias"><h4>Noticias</h4><p>Hasta 40 artículos, añadidos desde el panel o mediante la API. No se obtienen automáticamente.</p></li><li><img src="/docs/img/horario.png" width="480" height="800" loading="lazy" alt="Pantalla de Horario"><h4>Horario</h4><p>Actividad actual, tiempo restante y vista semanal.</p></li><li><img src="/docs/img/clima.png" width="480" height="800" loading="lazy" alt="Pantalla de Clima"><h4>Clima</h4><p>Tiempo actual, previsión por horas y a siete días para un municipio de España. Datos de AEMET.</p></li><li><img src="/docs/img/calendario.png" width="480" height="800" loading="lazy" alt="Pantalla de Calendario"><h4>Calendario</h4><p>Vista mensual con los eventos y recordatorios de cada día.</p></li><li><img src="/docs/img/libros.png" width="480" height="800" loading="lazy" alt="Pantalla de Libros"><h4>Libros</h4><p>Hasta 300 libros en EPUB o TXT, sin DRM. Cuatro tamaños de letra.</p></li><li><img src="/docs/img/notas.png" width="480" height="800" loading="lazy" alt="Pantalla de Notas"><h4>Notas</h4><p>Hasta 60 notas, que se pueden leer y ampliar en el dispositivo o en el panel.</p></li><li><img src="/docs/img/tarjetas.png" width="480" height="800" loading="lazy" alt="Pantalla de Tarjetas"><h4>Tarjetas</h4><p>Tarjetas de estudio de dos caras, con registro de aciertos.</p></li><li><img src="/docs/img/pomodoro.png" width="480" height="800" loading="lazy" alt="Pantalla de Pomodoro"><h4>Pomodoro</h4><p>Periodos de concentración y descanso, con historial de 40 días y 12 meses.</p></li><li><img src="/docs/img/ajustes.png" width="480" height="800" loading="lazy" alt="Pantalla de Ajustes"><h4>Ajustes</h4><p>Wifi, sincronización, batería, pantalla, App Store, estadísticas, teclas, teclados y versión.</p></li><li><img src="/docs/img/estadisticas.png" width="480" height="800" loading="lazy" alt="Pantalla de Estadísticas"><h4>Ajustes › Estadísticas</h4><p>Lectura, libros terminados, concentración, tests y uso del resto de aplicaciones.</p></li><li><img src="/docs/img/app-store.png" width="480" height="800" loading="lazy" alt="Pantalla de App Store"><h4>Ajustes › App Store</h4><p>Añade o quita aplicaciones de la pantalla de inicio. Todas están incluidas en el firmware.</p></li></ul>
+<p>Tarjetas y Notas no aparecen en la pantalla de inicio hasta que se añaden desde Ajustes › Aplicaciones. Ajustes no se puede quitar. Estadísticas y Aplicaciones son secciones de Ajustes.</p>
+<ul class="apps"><li><img src="/docs/img/test.png" width="480" height="800" loading="lazy" alt="Pantalla de Test"><h4>Test</h4><p>Preguntas tipo test de tus propios bancos, con corrección y repaso de errores.</p></li><li><img src="/docs/img/compra.png" width="480" height="800" loading="lazy" alt="Pantalla de Compra"><h4>Compra</h4><p>Lista de la compra. Los artículos marcados pasan a Hechos tras un margen para deshacer.</p></li><li><img src="/docs/img/recordatorios.png" width="480" height="800" loading="lazy" alt="Pantalla de Recordatorios"><h4>Recordatorios</h4><p>Con fecha, hora y repetición diaria, semanal o mensual. A la hora indicada, el aviso ocupa la pantalla hasta que se pulsa una tecla.</p></li><li><img src="/docs/img/noticias.png" width="480" height="800" loading="lazy" alt="Pantalla de Noticias"><h4>Noticias</h4><p>Hasta 40 artículos, añadidos desde el panel o mediante la API. No se obtienen automáticamente.</p></li><li><img src="/docs/img/horario.png" width="480" height="800" loading="lazy" alt="Pantalla de Horario"><h4>Horario</h4><p>Actividad actual, tiempo restante y vista semanal.</p></li><li><img src="/docs/img/clima.png" width="480" height="800" loading="lazy" alt="Pantalla de Tiempo"><h4>Tiempo</h4><p>Tiempo actual, previsión por horas y a siete días para un municipio de España. Datos de AEMET.</p></li><li><img src="/docs/img/calendario.png" width="480" height="800" loading="lazy" alt="Pantalla de Calendario"><h4>Calendario</h4><p>Vista mensual con los eventos y recordatorios de cada día.</p></li><li><img src="/docs/img/libros.png" width="480" height="800" loading="lazy" alt="Pantalla de Libros"><h4>Libros</h4><p>Hasta 300 libros en EPUB o TXT, sin DRM. Cuatro tamaños de letra.</p></li><li><img src="/docs/img/notas.png" width="480" height="800" loading="lazy" alt="Pantalla de Notas"><h4>Notas</h4><p>Hasta 60 notas, que se pueden leer y ampliar en el dispositivo o en el panel.</p></li><li><img src="/docs/img/tarjetas.png" width="480" height="800" loading="lazy" alt="Pantalla de Tarjetas"><h4>Tarjetas</h4><p>Tarjetas de estudio de dos caras, con registro de aciertos.</p></li><li><img src="/docs/img/pomodoro.png" width="480" height="800" loading="lazy" alt="Pantalla de Pomodoro"><h4>Pomodoro</h4><p>Periodos de concentración y descanso, con historial de 40 días y 12 meses.</p></li><li><img src="/docs/img/ajustes.png" width="480" height="800" loading="lazy" alt="Pantalla de Ajustes"><h4>Ajustes</h4><p>Wifi, sincronización, batería, pantalla, aplicaciones, estadísticas, teclas, teclados y versión.</p></li><li><img src="/docs/img/estadisticas.png" width="480" height="800" loading="lazy" alt="Pantalla de Estadísticas"><h4>Ajustes › Estadísticas</h4><p>Lectura, libros terminados, concentración, tests y uso del resto de aplicaciones.</p></li><li><img src="/docs/img/app-store.png" width="480" height="800" loading="lazy" alt="Pantalla de Aplicaciones"><h4>Ajustes › Aplicaciones</h4><p>Añade o quita aplicaciones de la pantalla de inicio. Todas están incluidas en el firmware.</p></li></ul>
 <h3>Diez temas</h3>
 <p>Modifican el aspecto del dispositivo y del panel. Se seleccionan en <em>Ajustes › Pantalla › Temas</em>.</p>
 <ul class="temas"><li><img src="/docs/img/tema-0.png" width="480" height="800" loading="lazy" alt=""><span>nitr0S</span></li><li><img src="/docs/img/tema-1.png" width="480" height="800" loading="lazy" alt=""><span>Limpio</span></li><li><img src="/docs/img/tema-2.png" width="480" height="800" loading="lazy" alt=""><span>Papel</span></li><li><img src="/docs/img/tema-3.png" width="480" height="800" loading="lazy" alt=""><span>Clásico</span></li><li><img src="/docs/img/tema-4.png" width="480" height="800" loading="lazy" alt=""><span>Cupertino</span></li><li><img src="/docs/img/tema-5.png" width="480" height="800" loading="lazy" alt=""><span>Windows 95</span></li><li><img src="/docs/img/tema-6.png" width="480" height="800" loading="lazy" alt=""><span>Outer Wilds</span></li><li><img src="/docs/img/tema-7.png" width="480" height="800" loading="lazy" alt=""><span>Abisal</span></li><li><img src="/docs/img/tema-8.png" width="480" height="800" loading="lazy" alt=""><span>Vinilo</span></li><li><img src="/docs/img/tema-9.png" width="480" height="800" loading="lazy" alt=""><span>Alhambra</span></li></ul>
@@ -390,7 +390,7 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 <section id="peso" aria-labelledby="t-peso">
 <h2 id="t-peso">Tamaño</h2>
 <p>El firmware completo ocupa <strong>1 432 720 bytes</strong>, unos 1,4 MB. Cada espacio de 2,5 MB conserva un margen aproximado del 45 %. Dos quintas partes corresponden al código y los datos de nitr0S; el resto, al sistema de Espressif. Las tipografías, el diccionario, los dibujos y las capturas van comprimidos.</p>
-<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>851 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:19.3%"></i></dd><dd>164 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:15.4%"></i></dd><dd>131 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:10.9%"></i></dd><dd>93 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:8.6%"></i></dd><dd>73 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:5.9%"></i></dd><dd>50 KB</dd></div><div><dt>Capturas de la App Store</dt><dd><i style="width:3.1%"></i></dd><dd>26 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:1.4%"></i></dd><dd>12 KB</dd></div></dl>
+<dl class="reparto"><div class=ajeno><dt>ESP-IDF: wifi, TLS y sistema</dt><dd><i style="width:100.0%"></i></dd><dd>851 KB</dd></div><div><dt>Núcleo</dt><dd><i style="width:19.3%"></i></dd><dd>164 KB</dd></div><div><dt>Tipografías</dt><dd><i style="width:15.4%"></i></dd><dd>131 KB</dd></div><div><dt>Código propio del ESP32</dt><dd><i style="width:10.9%"></i></dd><dd>93 KB</dd></div><div><dt>Diccionario del teclado</dt><dd><i style="width:8.6%"></i></dd><dd>73 KB</dd></div><div><dt>Las catorce aplicaciones</dt><dd><i style="width:5.9%"></i></dd><dd>50 KB</dd></div><div><dt>Capturas de “Aplicaciones”</dt><dd><i style="width:3.1%"></i></dd><dd>26 KB</dd></div><div><dt>Dibujos de los temas</dt><dd><i style="width:1.4%"></i></dd><dd>12 KB</dd></div></dl>
 <p class="nota">Versión 0.9.34. El desglose es aproximado y se ha calculado a partir de los objetos compilados. La barra rayada corresponde a código ajeno a nitr0S.</p>
 <table>
 <thead><tr><th>Otros datos</th><th class="n">Tamaño</th></tr></thead><tbody>
@@ -408,7 +408,7 @@ espefuse --port &lt;puerto&gt; summary</code></pre></div>
 
 <section id="api" aria-labelledby="t-api">
 <h2 id="t-api">API</h2>
-<p>La API permite que scripts, atajos del móvil o agentes de IA añadan y modifiquen contenido. El token se crea en el panel, en <em>Ajustes › Escritores de fuera</em>. Solo se muestra una vez y se puede revocar.</p>
+<p>La API permite que scripts, atajos del móvil o agentes de IA añadan y modifiquen contenido. El token se crea en el panel, en <em>Ajustes › Agentes</em>. Solo se muestra una vez y se puede revocar.</p>
 <div class="orden-doc"><pre><code>curl -X POST https://&lt;tu-nombre&gt;.ts.net:8443/v1/agente/recordatorios \
   -H "Authorization: Bearer nitr0s_…" \
   -H "Content-Type: application/json" \

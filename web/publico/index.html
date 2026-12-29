@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>nitr0S: sal de casa sin el móvil</title>
-<meta name="description" content="nitr0S es un sistema open source para un lector de tinta electrónica de bolsillo: la compra, los recordatorios, el horario, los apuntes y un libro, sin conexión. Pruébalo en el navegador.">
+<meta name="description" content="nitr0S es un sistema de código abierto para un lector de tinta electrónica de bolsillo: lista de la compra, recordatorios, horario, apuntes y libros, sin conexión. Se puede probar en el navegador.">
 <meta name="theme-color" content="#0d1110">
 <link rel="canonical" href="https://nitr0s.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_ES">
 <meta property="og:url" content="https://nitr0s.vercel.app/">
 <meta property="og:title" content="nitr0S: sal de casa sin el móvil">
-<meta property="og:description" content="Un sistema open source para un lector de tinta electrónica de bolsillo. Pruébalo en el navegador.">
+<meta property="og:description" content="Sistema de código abierto para un lector de tinta electrónica de bolsillo. Se puede probar en el navegador.">
 <meta property="og:image" content="https://nitr0s.vercel.app/img/tarjeta.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -28,10 +28,10 @@
 <header class="cabeza">
   <a class="logo" href="#mar" aria-label="nitr0S, al principio">nitr0<b>S</b></a>
   <nav aria-label="Principal">
-    <a href="#lista">Qué hace</a>
-    <a href="#prueba">Pruébalo</a>
+    <a href="#lista">Funciones</a>
+    <a href="#prueba">Demostración</a>
     <a href="#casa">Cómo funciona</a>
-    <a href="/docs">Docs</a>
+    <a href="/docs">Documentación</a>
     <a href="https://github.com/aitorTD/nitr0S">GitHub<svg class="fuera-de-aqui" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.500 9.500 2.500M3.500 2.500h6v6"/></svg></a>
   </nav>
 </header>
@@ -39,7 +39,7 @@
 <canvas id="cielo" aria-hidden="true"></canvas>
 <canvas id="lupa" aria-hidden="true"></canvas>
 
-<div id="aparato" role="group" aria-label="El dispositivo. Flechas para moverte, Intro para elegir, Escape para volver">
+<div id="aparato" role="group" aria-label="El dispositivo, con sus siete botones. También con el teclado: flechas para moverte, Intro para elegir, Escape para volver">
   <div class="cuerpo">
     <canvas id="cristal" width="480" height="800" role="img" aria-label="La pantalla del dispositivo"></canvas>
     <button type="button" class="tecla enc" data-tecla="enc" aria-label="Encender o apagar" tabindex="-1"></button>
@@ -49,6 +49,9 @@
     <button type="button" class="tecla inf" data-tecla="3" aria-label="Elegir" tabindex="-1"></button>
     <button type="button" class="tecla inf" data-tecla="4" aria-label="Página anterior" tabindex="-1"></button>
     <button type="button" class="tecla inf" data-tecla="5" aria-label="Página siguiente" tabindex="-1"></button>
+    <div class="rotulos" aria-hidden="true"><span data-de="enc">Encender</span><span data-de="0">Anterior</span><span data-de="1">Siguiente</span><span data-de="2">Atrás</span><span data-de="3">Elegir</span><span data-de="4">Subir</span><span data-de="5">Bajar</span></div>
+    <p class="no-tactil" role="status"></p>
+    <svg class="mano" viewBox="0 0 16 19" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0d1110" d="M5 0h2v1h-2zM4 1h1v1h-1zM7 1h1v1h-1zM4 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM4 4h1v1h-1zM7 4h1v1h-1zM4 5h1v1h-1zM7 5h3v1h-3zM4 6h1v1h-1zM7 6h1v1h-1zM10 6h3v1h-3zM4 7h1v1h-1zM7 7h1v1h-1zM10 7h1v1h-1zM13 7h2v1h-2zM1 8h2v1h-2zM4 8h1v1h-1zM7 8h1v1h-1zM10 8h1v1h-1zM13 8h1v1h-1zM15 8h1v1h-1zM0 9h1v1h-1zM3 9h2v1h-2zM13 9h1v1h-1zM15 9h1v1h-1zM0 10h1v1h-1zM4 10h1v1h-1zM15 10h1v1h-1zM1 11h1v1h-1zM4 11h1v1h-1zM15 11h1v1h-1zM2 12h1v1h-1zM15 12h1v1h-1zM2 13h1v1h-1zM15 13h1v1h-1zM3 14h1v1h-1zM14 14h1v1h-1zM3 15h1v1h-1zM14 15h1v1h-1zM4 16h1v1h-1zM13 16h1v1h-1zM4 17h1v1h-1zM13 17h1v1h-1zM4 18h10v1h-10z"/><path fill="#e2e7e2" d="M5 1h2v1h-2zM5 2h2v1h-2zM5 3h2v1h-2zM5 4h2v1h-2zM5 5h2v1h-2zM5 6h2v1h-2zM8 6h2v1h-2zM5 7h2v1h-2zM8 7h2v1h-2zM11 7h2v1h-2zM5 8h2v1h-2zM8 8h2v1h-2zM11 8h2v1h-2zM14 8h1v1h-1zM1 9h2v1h-2zM5 9h8v1h-8zM14 9h1v1h-1zM1 10h3v1h-3zM5 10h10v1h-10zM2 11h2v1h-2zM5 11h10v1h-10zM3 12h12v1h-12zM3 13h12v1h-12zM4 14h10v1h-10zM4 15h10v1h-10zM5 16h8v1h-8zM5 17h8v1h-8z"/></svg>
   </div>
 </div>
 
@@ -58,16 +61,16 @@
       <div class="portada ve">
         <h1>Sal de casa sin el móvil</h1>
         <div class="oferta">
-          <p>nitr0S convierte un lector de tinta electrónica en una libreta que se pone al día sola: la compra, los recordatorios, el horario, tus apuntes o un libro.</p>
+          <p>nitr0S es un sistema de código abierto para un lector de tinta electrónica de bolsillo. Reúne la compra, los recordatorios, el horario, los apuntes y los libros, y se sincroniza de forma automática.</p>
           <p class="botones">
-            <a class="boton" href="#prueba">Pruébalo aquí</a>
-            <a class="boton hueco" href="https://github.com/aitorTD/nitr0S">Ver el código</a>
+            <a class="boton" href="#prueba">Probar la demostración</a>
+            <a class="boton hueco" href="https://github.com/aitorTD/nitr0S">Ver el código fuente</a>
           </p>
         </div>
       </div>
       <div class="revela">
         <h2>Esa ballena cabe en el bolsillo.</h2>
-        <p>Era la pantalla de un Xteink X4 Classic, apagado: 480 × 800 puntos, blancos o negros. nitr0S cambia el sistema que lleva dentro. Es libre, en español y listo para usarlo a diario.</p>
+        <p>Es la pantalla de apagado de un Xteink X4 Classic: 480 × 800 píxeles en blanco o negro. nitr0S sustituye su sistema de fábrica por otro libre, en español y listo para el uso diario.</p>
       </div>
     </div>
   </section>
@@ -75,16 +78,16 @@
   <section id="lista" class="papel">
     <div class="fijo">
       <div class="columna">
-        <h2>Para qué sacas el móvil</h2>
+        <h2>Lo que ya no necesita el móvil</h2>
         <ol class="necesidades">
-          <li data-app="listas"><button type="button">Ver qué falta en casa</button><p><b>Compra.</b> Marcas lo que ya llevas y se quita para no molestar. Tienes cinco segundos para arrepentirte.</p></li>
-          <li data-app="tareas"><button type="button">Acordarte de algo</button><p><b>Recordatorios.</b> Con su fecha y hora, repetidos cada día, cada semana o cada mes.</p></li>
-          <li data-app="horario"><button type="button">Saber qué toca ahora</button><p><b>Horario y Calendario.</b> El día y la semana hora a hora, para saber lo que te toca en cada momento.</p></li>
-          <li data-app="clima"><button type="button">Mirar si va a llover</button><p><b>Clima.</b> Ahora, por horas y la semana. Con la previsión de <a href="https://www.aemet.es">AEMET</a>.</p></li>
-          <li data-app="tests"><button type="button">Repasar para un examen</button><p><b>Test y Tarjetas.</b> Con repetición espaciada.</p></li>
-          <li data-app="libros"><button type="button">Leer un rato</button><p><b>Libros y Noticias.</b> Tus EPUB, por donde los dejaste, y las noticias que añadas para leer sin conexión.</p></li>
-          <li data-app="pomodoro"><button type="button">Concentrarte</button><p><b>Temporizador Pomodoro.</b> Diseño simple para que no te distraigas.</p></li>
-          <li data-app="notas"><button type="button">Tomar notas</button><p><b>Notas.</b> Escritas en el panel, o desde el dispositivo.</p></li>
+          <li data-app="listas"><button type="button">Hacer la compra</button><p><b>Compra.</b> Los artículos marcados se retiran de la lista. Dispones de cinco segundos para deshacerlo.</p></li>
+          <li data-app="tareas"><button type="button">Recordar una tarea</button><p><b>Recordatorios.</b> Con fecha y hora, y repetición diaria, semanal o mensual.</p></li>
+          <li data-app="horario"><button type="button">Consultar la agenda</button><p><b>Horario y Calendario.</b> El día y la semana, hora a hora, con la actividad actual y la siguiente.</p></li>
+          <li data-app="clima"><button type="button">Consultar la previsión</button><p><b>Tiempo.</b> El tiempo actual, por horas y de los próximos siete días, con la previsión de <a href="https://www.aemet.es">AEMET</a>.</p></li>
+          <li data-app="tests"><button type="button">Preparar un examen</button><p><b>Test y Tarjetas.</b> Con repetición espaciada.</p></li>
+          <li data-app="libros"><button type="button">Leer</button><p><b>Libros y Noticias.</b> Libros en formato EPUB, por la página en la que los dejaste, y noticias para leer sin conexión.</p></li>
+          <li data-app="pomodoro"><button type="button">Concentrarse</button><p><b>Temporizador Pomodoro.</b> Un diseño sencillo, sin distracciones.</p></li>
+          <li data-app="notas"><button type="button">Tomar notas</button><p><b>Notas.</b> Se escriben en el panel o en el propio dispositivo.</p></li>
         </ol>
       </div>
     </div>
@@ -93,28 +96,30 @@
   <section id="prueba" class="tinta">
     <div class="fijo">
       <div class="izq">
-        <h2>Ahora, tócalo</h2>
-        <p>No es un vídeo. Es el mismo código en C que lleva el dispositivo, compilado para tu navegador, con datos de ejemplo. Haz clic en el dispositivo para poder manejarlo.</p>
-        <p class="ayuda">Pulsa sus botones, o la pantalla y sigue con el teclado.</p>
+        <h2>Prueba el dispositivo</h2>
+        <p>La pantalla no es táctil, ni en esta demostración ni en el dispositivo real. Se maneja con los siete botones del marco.</p>
+        <p class="detras">No es un vídeo: es el mismo código C del dispositivo, compilado para el navegador y con datos de ejemplo.</p>
+        <p class="ayuda">También se puede usar el teclado:</p>
         <dl class="teclas">
-          <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Ir de una en una</dd></div>
-          <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Saltar de fila o de página</dd></div>
+          <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Avanzar elemento a elemento</dd></div>
+          <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Cambiar de fila o de página</dd></div>
           <div><dt><kbd>Intro</kbd></dt><dd>Elegir</dd></div>
-          <div><dt><kbd>Esc</kbd></dt><dd>Atrás. Desde el inicio, lo duerme</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Volver. Desde el inicio, apaga el dispositivo</dd></div>
         </dl>
       </div>
       <div class="der">
-        <p>Son doce aplicaciones. Las que van con un punto delante, como «·Añadir», se hacen manteniendo pulsado.</p>
+        <p>Incluye doce aplicaciones. Ábrelas con los botones o accede directamente a una:</p>
         <div class="atajos" role="group" aria-label="Abrir una aplicación">
           <button type="button" data-abrir="listas">Compra</button>
           <button type="button" data-abrir="calendario">Calendario</button>
           <button type="button" data-abrir="noticias">Noticias</button>
           <button type="button" data-abrir="tarjetas">Tarjetas</button>
           <button type="button" data-abrir="estadisticas">Estadísticas</button>
-          <button type="button" data-abrir="tienda">App Store</button>
+          <button type="button" data-abrir="tienda">Aplicaciones</button>
           <button type="button" data-abrir="estado">Ajustes</button>
           <button type="button" data-abrir="">Inicio</button>
         </div>
+        <p>Un punto delante de una función, como en «·Añadir», indica que hay que mantener pulsado el botón situado debajo.</p>
       </div>
     </div>
   </section>
@@ -127,7 +132,7 @@
           <button type="button" data-ver="" aria-pressed="true">Inicio</button>
           <button type="button" data-ver="calendario" aria-pressed="false">Calendario</button>
           <button type="button" data-ver="pomodoro" aria-pressed="false">Pomodoro</button>
-          <button type="button" data-ver="clima" aria-pressed="false">Clima</button>
+          <button type="button" data-ver="clima" aria-pressed="false">Tiempo</button>
           <button type="button" data-ver="listas" aria-pressed="false">Compra</button>
           <button type="button" data-ver="apagado" aria-pressed="false">Apagado</button>
         </div>
@@ -138,21 +143,21 @@
 
   <section id="polvo" class="papel">
     <div class="fijo">
-      <div class="paso ve" data-de="0" data-a=".17"><h2>Apagado, sigue enseñando lo que elijas.</h2><p>Aquí, la compra. Puede ser el horario, el tiempo o una ballena.</p></div>
+      <div class="paso ve" data-de="0" data-a=".17"><h2>Apagado, muestra lo que elijas.</h2><p>En este ejemplo, la lista de la compra. También puede mostrar el horario, el tiempo o una ilustración.</p></div>
       <div class="paso" data-de=".42" data-a=".6"><h2>Porque cada punto es polvo.</h2><p>Blanco y negro, dentro de la pantalla. No hay ninguna luz encendida.</p></div>
-      <div class="paso" data-de=".66" data-a=".82"><h2>Un impulso eléctrico sube uno u otro.</h2><p>Después se quedan quietos, sin gastar batería, hasta el siguiente cambio.</p></div>
-      <div class="paso" data-de=".9" data-a="1.1"><h2>Muy de cerca, parece el cielo.</h2></div>
+      <div class="paso" data-de=".66" data-a=".82"><h2>Un impulso eléctrico eleva uno u otro.</h2><p>Permanecen en su sitio, sin consumir batería, hasta el siguiente cambio.</p></div>
+      <div class="paso" data-de=".9" data-a="1.1"><h2>De cerca, parece el cielo nocturno.</h2></div>
     </div>
   </section>
 
   <section id="casa" class="papel">
     <div class="cabecera">
-      <h2>El panel, en tu casa (o en el móvil)</h2>
-      <p>Una Raspberry Pi guarda tu copia y la abres en el navegador. Lo que apuntes ahí lo sincroniza el dispositivo la próxima vez que tenga wifi.</p>
+      <h2>El panel web, en casa y en el móvil</h2>
+      <p>El panel se aloja en una Raspberry Pi y se abre en el navegador. El dispositivo descarga los cambios la próxima vez que se conecta a la wifi.</p>
     </div>
     <figure class="panel">
       <div class="pantallas">
-        <img src="/img/panel.webp" width="1470" height="750" loading="lazy" decoding="async" alt="El panel web en un ordenador, con el tema Abisal: lo que queda de hoy, la compra y los recordatorios sobre un fondo de noche en el mar">
+        <img src="/img/panel.webp" width="1470" height="750" loading="lazy" decoding="async" alt="El panel web en un ordenador, con el tema Abisal: las próximas actividades de hoy, la compra y los recordatorios sobre un fondo de noche en el mar">
         <div class="iphone">
           <svg viewBox="-4 0 440 904" aria-hidden="true">
             <path class="boton-lado" d="M-2 172h6v34h-6zM-2 238h6v64h-6zM-2 320h6v64h-6zM428 262h6v102h-6z"/>
@@ -169,18 +174,18 @@
           </svg>
         </div>
       </div>
-      <figcaption>El panel web, con el tema Abisal. El tema se sincroniza con el del dispositivo.</figcaption>
+      <figcaption>El panel web con el tema Abisal. El panel y el dispositivo comparten el mismo tema.</figcaption>
     </figure>
   </section>
 
   <section id="no" class="tinta">
     <h2>Lo que no hace</h2>
     <dl>
-      <div><dt>No suena</dt><dd>Ni vibra. Enseña lo que toca cuando lo miras tú.</dd></div>
-      <div><dt>No brilla</dt><dd>Es tinta: se lee con la luz que haya.</dd></div>
-      <div><dt>No te sigue</dt><dd>Sin telemetría. Tus datos están en el dispositivo y en tu casa. Hacia fuera solo pregunta la hora y el tiempo.</dd></div>
-      <div><dt>No pide red</dt><dd>Funciona sin conexión. Enciende la wifi para ponerse al día y la apaga.</dd></div>
-      <div><dt>No se desliza</dt><dd>Siete botones y ninguna pantalla táctil.</dd></div>
+      <div><dt>No suena</dt><dd>Tampoco vibra. Muestra la información cuando la consultas.</dd></div>
+      <div><dt>No brilla</dt><dd>La tinta electrónica se lee con la luz ambiente.</dd></div>
+      <div><dt>No te sigue</dt><dd>Sin telemetría. Los datos se guardan en el dispositivo y en tu servidor. Las únicas consultas externas son la hora y la previsión del tiempo.</dd></div>
+      <div><dt>No pide red</dt><dd>Funciona sin conexión. Solo activa la wifi para sincronizar.</dd></div>
+      <div><dt>No se desliza</dt><dd>Se maneja con siete botones, sin pantalla táctil.</dd></div>
     </dl>
   </section>
 
@@ -188,7 +193,7 @@
     <div class="fijo">
       <div class="columna">
         <h2>No hace ruido.<br>Hace cine.</h2>
-        <p>Una bonita animación ocupará la pantalla entera cuando llegue la hora de un recordatorio, da igual si el dispositivo está apagado, y solo se va si pulsas un botón. Cada tema tiene una animación personalizada.</p>
+        <p>A la hora de un recordatorio, una animación ocupa toda la pantalla, incluso con el dispositivo apagado, y permanece hasta que se pulsa un botón. Cada tema tiene la suya.</p>
         <div class="carteles" role="group" aria-label="El aviso en algunos temas"></div>
       </div>
     </div>
@@ -197,8 +202,8 @@
   <section id="mas" class="papel">
     <div class="agente">
       <div>
-        <h2>Tu asistente de IA puede tomar el control</h2>
-        <p>Añade, modifica o borra cosas de la compra, los recordatorios o las notas con una petición. Lleva su propio token, todo lo que hace queda registrado y se le corta el paso al momento.</p>
+        <h2>Compatible con tu asistente de IA</h2>
+        <p>Mediante la API, puede añadir, modificar o borrar elementos de la compra, los recordatorios y las notas. Utiliza un token propio, toda su actividad queda registrada y el acceso se puede revocar en cualquier momento.</p>
       </div>
       <pre tabindex="0" aria-label="Ejemplo de petición"><code>POST /v1/agente/recordatorios
 Authorization: Bearer nitr0s_…
@@ -207,23 +212,23 @@ Authorization: Bearer nitr0s_…
  "cuando": "2026-12-24T09:00:00Z"}</code></pre>
     </div>
     <div class="dos">
-      <div><h3>Se actualiza sin cable</h3><p>Las versiones nuevas llegan por wifi y las instalas tú. Si una no arranca bien, vuelve sola a la anterior.</p></div>
-      <div><h3>El firmware de fábrica sigue ahí</h3><p>nitr0S ocupa la mitad libre de la memoria y no toca la otra. Volver al firmware original se puede hacer con 1 comando.</p></div>
+      <div><h3>Actualización inalámbrica</h3><p>Las versiones nuevas se descargan por wifi y tú decides cuándo instalarlas. Si una no se instala correctamente, se restaura la anterior.</p></div>
+      <div><h3>El firmware de fábrica se conserva</h3><p>nitr0S se instala en la mitad libre de la memoria y no modifica la otra. Se puede volver al firmware original con un solo comando en la terminal.</p></div>
     </div>
   </section>
 
   <section id="yo" class="tinta">
     <div class="fijo">
       <div class="mio">
-        <h2>Así lo uso yo</h2>
-        <p class="firma">El caso de Aitor, desarrollador de nitr0S.</p>
+        <h2>Un caso de uso real</h2>
+        <p class="firma">Aitor, desarrollador de nitr0S.</p>
         <div class="relato">
-          <div class="ve" data-de="0" data-a=".16"><h3>En la muñeca, el Apple Watch.</h3><p>Estoy localizable, puedo seguir disfrutando de mi música y mis podcasts.</p></div>
-          <div data-de=".16" data-a=".38"><h3>En el bolsillo, nitr0S.</h3><p>Las aplicaciones adictivas ya no salen de casa.</p></div>
-          <div data-de=".38" data-a=".7"><h3>Lo que se me ocurre, lo añado por iMessage.</h3><p>Lo recibe <a href="https://instinct.com">Instinct</a>, mi asistente de IA, que añade, cambia o borra cosas en mi servidor a través de la API.</p></div>
-          <div data-de=".7" data-a="1.1"><h3>Y se sincroniza solo.</h3><p>Cuando el dispositivo encuentra una red WiFi que conoce, sube lo que he cambiado en él y baja lo que cambió Instinct.</p></div>
+          <div class="ve" data-de="0" data-a=".16"><h3>En la muñeca, el Apple Watch.</h3><p>Permite seguir localizable, escuchar música y pódcast.</p></div>
+          <div data-de=".16" data-a=".38"><h3>En el bolsillo, nitr0S.</h3><p>Las aplicaciones que distraen se quedan en casa.</p></div>
+          <div data-de=".38" data-a=".7"><h3>Los cambios se envían por iMessage.</h3><p>Los recibe <a href="https://instinct.com">Instinct</a>, un asistente de IA que añade, modifica o borra elementos del servidor mediante la API.</p></div>
+          <div data-de=".7" data-a="1.1"><h3>La sincronización es automática.</h3><p>Cuando el dispositivo encuentra una red wifi guardada, envía sus cambios y descarga los que ha hecho Instinct.</p></div>
         </div>
-        <div class="servidor" id="servidor"><p>En mi servidor</p><ul id="recados"></ul></div>
+        <div class="servidor" id="servidor"><p>En el servidor</p><ul id="recados"></ul></div>
       </div>
       <div id="reloj" aria-hidden="true">
         <svg viewBox="-20 -240 420 900" width="420" height="900">
@@ -258,8 +263,8 @@ Authorization: Bearer nitr0s_…
 
   <section id="codigo" class="tinta">
     <div class="arriba">
-      <h2>Es tuyo</h2>
-      <p>Código abierto con licencia MIT. Clónalo, úsalo y cámbialo a tu gusto.</p>
+      <h2>Código abierto</h2>
+      <p>Se distribuye con licencia MIT: puedes clonarlo, utilizarlo y modificarlo libremente.</p>
     </div>
     <div class="orden">
       <pre tabindex="0" aria-label="Órdenes para clonar y ver las pantallas"><code>git clone https://github.com/aitorTD/nitr0S.git
@@ -271,36 +276,36 @@ mkdir -p /tmp/pantallas
     </div>
     <div class="caminos">
       <div>
-        <h3>Para llevarlo encima</h3>
+        <h3>Requisitos para instalarlo</h3>
         <ul>
           <li>Un Xteink X4 Classic (ESP32-S3) y una microSD</li>
-          <li>Una Raspberry Pi: está probado en una Pi 3</li>
+          <li>Una Raspberry Pi (probado en una Raspberry Pi 3)</li>
           <li>Un ordenador con Go 1.24 y ESP-IDF 6.1</li>
         </ul>
-        <p><a href="/docs#antes">Guía para instalarlo</a></p>
+        <p><a href="/docs#antes">Guía de instalación</a></p>
       </div>
       <div>
-        <h3>Para cambiarlo</h3>
-        <p>El núcleo es C11 sin bibliotecas de fuera; el servidor, Go. Una aplicación dice qué hay en la pantalla y el tema decide cómo se dibuja.</p>
+        <h3>Para desarrollar</h3>
+        <p>El núcleo está escrito en C11, sin bibliotecas externas, y el servidor, en Go. Cada aplicación define qué contiene la pantalla y el tema, cómo se dibuja.</p>
         <p><a href="/docs#cambiar">Cómo añadir una aplicación</a></p>
       </div>
     </div>
-    <p class="ojo"><strong>Antes de hacer nada:</strong> cambia el firmware de un dispositivo comercial. Está probado en una sola unidad del X4 Classic y no vale para el X4 normal (ESP32-C3). Lo haces bajo tu responsabilidad.</p>
+    <p class="ojo"><strong>Importante:</strong> la instalación sustituye el firmware de un dispositivo comercial. Se ha probado en una sola unidad del X4 Classic y no es compatible con el X4 estándar (ESP32-C3). Se realiza bajo tu responsabilidad.</p>
   </section>
 
   <section id="fin" class="tinta">
     <canvas id="noche" width="480" height="320" aria-hidden="true"></canvas>
     <div class="cierre">
       <h2>Deja el móvil en casa</h2>
-      <p class="botones"><a class="boton" href="/docs">Montarlo en casa</a><a class="boton hueco" href="https://github.com/aitorTD/nitr0S">Ver el código</a></p>
+      <p class="botones"><a class="boton" href="/docs">Instalar nitr0S</a><a class="boton hueco" href="https://github.com/aitorTD/nitr0S">Ver el código fuente</a></p>
     </div>
   </section>
 </main>
 
 <footer class="tinta">
   <a class="logo" href="#mar" aria-label="nitr0S, al principio">nitr0<b>S</b></a>
-  <p>Versión 0.9: se usa a diario y todavía puede cambiar. Proyecto independiente, sin relación con Xteink. Las marcas son de sus dueños.</p>
-  <p>Esta página no lleva cookies ni rastreadores.</p>
+  <p>Versión 0.9: apta para el uso diario y todavía en desarrollo. Proyecto independiente, sin relación con Xteink. Las marcas pertenecen a sus respectivos propietarios.</p>
+  <p>Esta página no utiliza cookies ni rastreadores.</p>
 </footer>
 </body>
 </html>

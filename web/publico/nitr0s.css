@@ -88,9 +88,31 @@ section.papel { background: var(--papel); }
 .llena .cuerpo::before, .llena .cuerpo::after, .llena .tecla { display: none; }
 /* Solo entonces: puesto siempre, el navegador se queda con la escala grande y a veces no repinta el marco. */
 #aparato.llena { will-change: transform; }
-.vivo .tecla { pointer-events: auto; }
-.vivo .tecla:hover { background: #6d746f; }
-.vivo .tecla:active, .vivo .tecla.dentro { background: var(--papel); }
+/* Cuando se puede pulsar, los botones van macizos y se hunden. Su sitio llega hasta el nombre que llevan al lado. */
+.vivo .tecla { pointer-events: auto; background: var(--papel); transition: transform .09s; }
+@media (hover: hover) { .vivo .tecla:hover { background: #fff; border-color: #fff; } }
+.vivo .tecla:active, .vivo .tecla.dentro { background: #8b928d; border-color: #8b928d; transform: scale(var(--hunde)); }
+.lat1 { --hunde: .4, 1; transform-origin: 100% 50%; } .lat2, .enc { --hunde: .4, 1; transform-origin: 0 50%; } .inf { --hunde: 1, .6; transform-origin: 50% 100%; }
+.vivo :is(.inf[data-tecla='2'], .inf[data-tecla='4']) { width: 81px; }
+.vivo .lat1::after { inset: -24px -47px -24px -34px; } .vivo .lat2::after { inset: -24px -34px -24px -47px; } .vivo .enc::after { inset: -30px -34px -20px -47px; }
+.vivo .inf::after { inset: -72px 0 -26px; }
+/* Sobre papel, los de los lados se quedan en tinta: claros no se verían. */
+.vivo:not(.probando) :is(.lat1, .lat2, .enc) { background: var(--tinta); border-color: var(--tinta); }
+.rotulos { opacity: 0; transition: opacity .3s; pointer-events: none; font: 600 23px/30px var(--cuerpo); }
+.probando .rotulos { opacity: 1; }
+.rotulos span { position: absolute; translate: -50% -50%; padding: 0 9px 2px; border-radius: 16px; white-space: nowrap; }
+.rotulos .ahora { background: var(--papel); color: var(--tinta); }
+.rotulos [data-de='enc'] { left: 505px; top: 67px; rotate: 90deg; } .rotulos [data-de='0'] { left: -25px; top: 247px; rotate: -90deg; } .rotulos [data-de='1'] { left: 505px; top: 247px; rotate: 90deg; }
+.rotulos [data-de='2'] { left: 97px; top: 852px; } .rotulos [data-de='3'] { left: 181px; top: 852px; } .rotulos [data-de='4'] { left: 300px; top: 852px; } .rotulos [data-de='5'] { left: 384px; top: 852px; }
+/* La mano que enseña cómo se maneja. Se va en cuanto se pulsa algo. */
+.mano { position: absolute; left: 0; top: 0; width: 72px; height: 85.5px; margin: -4px 0 0 -25px; opacity: 0; pointer-events: none; transform: translate(var(--x, 640px), var(--y, 1000px)) scale(var(--aprieta, 1)); transform-origin: 25px 4px; transition: transform .11s, opacity .15s; }
+.ensena .mano { opacity: 1; }
+.mano.va { transition: transform .6s var(--salida), opacity .15s; }
+/* Y lo que se dice a quien toca la pantalla. */
+.no-tactil { position: absolute; left: 24px; right: 24px; bottom: 8px; padding: 18px 20px 22px; border: 3px solid var(--papel); border-radius: 22px; box-shadow: 0 0 0 3px var(--tinta); background: var(--tinta); color: var(--papel); font: 600 28px/1.2 var(--cuerpo); text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.avisa .no-tactil { opacity: 1; }
+.avisa .tecla { animation: mira .36s steps(1) 4; }
+@keyframes mira { 50% { background: var(--tinta); border-color: var(--papel); } }
 
 main .fijo { position: sticky; z-index: 4; top: 0; height: 100vh; height: 100svh; overflow: clip; pointer-events: none; }
 main .fijo a, main .fijo button, main .fijo .tira, main .fijo .atajos, main .fijo :is(h1, h2, p, dl) { pointer-events: auto; }
@@ -289,7 +311,7 @@ footer p { max-width: 36em; }
   .izq { justify-content: flex-start; padding-top: 72px; gap: 8px; }
   .izq h2 { font-size: 34px; }
   .izq p { font-size: 16px; line-height: 1.35; }
-  .teclas, .ayuda, .der p { display: none; }
+  .teclas, .ayuda, .detras, .der p { display: none; }
   .der { justify-content: flex-end; padding-bottom: 14px; }
   .atajos { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 2 * var(--lado)); margin-inline: calc(-1 * var(--lado)); padding: 4px var(--lado); scrollbar-width: none; }
   .atajos button { flex: none; }
@@ -372,7 +394,7 @@ footer p { max-width: 36em; }
   .necesidades { padding-bottom: 52px; }
   .necesidades button { font-size: 6vh; }
   .necesidades p { height: 46px; font-size: 14px; line-height: 1.3; }
-  .teclas, .ayuda, .der p { display: none; }
+  .teclas, .ayuda, .detras, .der p { display: none; }
   #casa .cabecera { padding-top: 76px; }
   .izq, .der { width: 28vw; }
   .atajos, .pestanas { gap: 6px; }

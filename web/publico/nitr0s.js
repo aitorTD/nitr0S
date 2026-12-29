@@ -130,7 +130,7 @@ async function cargar() {
   }
   n0 = e;
 }
-const NOMBRES = { listas: 'Compra', tareas: 'Recordatorios', horario: 'Horario', clima: 'Clima', tests: 'Test', libros: 'Libros', pomodoro: 'Pomodoro', notas: 'Notas', calendario: 'Calendario', noticias: 'Noticias', tarjetas: 'Tarjetas', tienda: 'App Store', estadisticas: 'Estadísticas', estado: 'Ajustes' };
+const NOMBRES = { listas: 'Compra', tareas: 'Recordatorios', horario: 'Horario', clima: 'Tiempo', tests: 'Test', libros: 'Libros', pomodoro: 'Pomodoro', notas: 'Notas', calendario: 'Calendario', noticias: 'Noticias', tarjetas: 'Tarjetas', tienda: 'Aplicaciones', estadisticas: 'Estadísticas', estado: 'Ajustes' };
 const aparato = $('#aparato'), lienzo = $('#cristal');
 const cristal = new Cristal(lienzo);
 function ver(modo) {
@@ -139,12 +139,13 @@ function ver(modo) {
   lienzo.setAttribute('aria-label', `La pantalla del dispositivo: ${avisando ? `aviso, ${ejemplo(tema)}` : n0.dormido() ? 'apagado' : NOMBRES[a] || 'inicio'}`);
 }
 function abrir(app, modo = 'rapido') { n0.abrir(app ? APPS[app] : -1); ver(modo); }
-const TECLAS = $$('.tecla');
+const TECLAS = $$('.tecla'), ROTULOS = $$('.rotulos span');
 function hundir(k, ms = 170) {
-  const b = TECLAS.find(x => x.dataset.tecla === String(k));
+  const b = TECLAS.find(x => x.dataset.tecla === String(k)), r = ROTULOS.find(x => x.dataset.de === String(k));
   b.classList.add('dentro');
+  r.classList.add('ahora');
   clearTimeout(b.suelta);
-  b.suelta = setTimeout(() => b.classList.remove('dentro'), ms);
+  b.suelta = setTimeout(() => { b.classList.remove('dentro'); r.classList.remove('ahora'); }, ms);
 }
 function pulsar(k, larga = false) {
   if (!n0) return;
@@ -192,7 +193,7 @@ function medir() {
   reposo = { s: cabe, X: vw / 2, Y: vh / 2 + (movil ? 62 : 12), fx: 240, fy: 442 };
   revelado = movil ? encaja(abajoDe($('h2', revela)), arriba($('p', revela)), cabe) : reposo;
   quietud = movil ? encaja(abajoDe(pasos[0]), vh, cabe) : reposo;
-  const toca = movil ? encaja(abajoDe($('p', izq)), arriba($('.atajos')), cabe) : reposo;
+  const toca = movil ? encaja(abajoDe($('p', izq)), arriba($('.atajos')) - 22, cabe) : vh < 501 ? { ...reposo, s: (vh - 56) / 984, Y: vh / 2 - 6 } : reposo;  // y debajo, sitio para la mano
   const grande = Math.max(vw / W, vh / (movil ? 430 : 330));
   const mar = { s: grande, X: vw / 2, Y: vh / 2, fx: movil ? 168 : 240, fy: movil ? 446 : 268 + vh / grande / 2 - 32 };
   const lado = movil ? bajoLista : { ...reposo, X: vw * .765 };
@@ -425,6 +426,8 @@ function cambiarEscena(e) {
   tiraMano = sola = false;
   callarAviso();
   aparato.classList.toggle('vivo', e === 'prueba' || e === 'avisos');
+  aparato.classList.toggle('probando', e === 'prueba');
+  quitarMano();
   aparato.tabIndex = e === 'prueba' ? 0 : -1;
   TECLAS.forEach(b => b.tabIndex = e === 'prueba' ? 0 : -1);
   if (!n0) return;
@@ -472,6 +475,7 @@ function montar() {
   if (escena === 'lista') lista(en('lista', y));
   if (y > tope.temas.y - m && y < tope.polvo.y) llevarTira(en('temas', y));
   if (escena === 'yo') yo(en('yo', y));
+  if (escena === 'prueba' && n0 && !mando && !manoFuera && (movil ? y > tope.prueba.y - vh * .1 : en('prueba', y) > .44)) ensenar();
   if (escena === 'avisos' && n0 && !sola && y > tope.avisos.y - vh * .3) { sola = true; pintarCarteles(); avisar(700); }
 
   const pp = en('polvo', y), pol = escena === 'polvo';
@@ -605,7 +609,54 @@ function tecleo(el, k) {
   el.addEventListener('click', () => { if (!largo) pulsar(k); largo = false; });
 }
 TECLAS.forEach(b => tecleo(b, b.dataset.tecla === 'enc' ? 'enc' : +b.dataset.tecla));
-lienzo.addEventListener('click', () => { if (escena === 'prueba') aparato.focus({ preventScroll: true }); });
+// Quien toca la pantalla espera que sea táctil: se le dice que no, y los botones se señalan.
+let calla = 0;
+lienzo.addEventListener('click', () => {
+  if (!aparato.classList.contains('vivo')) return;
+  if (escena === 'prueba') aparato.focus({ preventScroll: true });
+  const dice = $('.no-tactil');
+  dice.textContent = '';
+  aparato.classList.remove('avisa');
+  void aparato.offsetWidth;
+  dice.textContent = 'La pantalla no es táctil. Usa los botones del marco.';
+  aparato.classList.add('avisa');
+  clearTimeout(calla);
+  calla = setTimeout(() => aparato.classList.remove('avisa'), 2800);
+});
+
+// Una mano que enseña a manejarlo: se mueve, abre algo y vuelve. Pulsa de verdad, así que lo que se ve
+// es lo que pasa. En cuanto alguien va a pulsar, se quita y ya no vuelve.
+const mano = $('.mano');
+// A qué botón va, dónde está, y cuánto se mira después lo que ha hecho.
+const LECCION = [[1, 536, 262, 520], [1, 536, 262, 520], [3, 181, 906, 1500], [1, 536, 262, 900], [2, 97, 906, 1300]];
+let mando = false, manoFuera = false, turnoMano = 0;
+function quitarMano() { turnoMano++; manoFuera = false; aparato.classList.remove('ensena'); }
+function tomarMando() { mando = true; aparato.classList.remove('avisa'); quitarMano(); }
+async function ensenar() {
+  manoFuera = true;
+  if (quieto) return;
+  const mio = ++turnoMano, sigue = async ms => { await espera(ms); return mio === turnoMano; };
+  const llevar = (x, y) => { mano.classList.add('va'); mano.style.setProperty('--x', `${x}px`); mano.style.setProperty('--y', `${y}px`); };
+  if (!await sigue(700)) return;
+  aparato.classList.add('ensena');
+  let antes = -1;
+  for (let vuelta = 0; vuelta < 3; vuelta++) for (const [k, x, y, mira] of LECCION) {
+    if (k !== antes) { llevar(x, y); if (!await sigue(680)) return; }
+    antes = k;
+    mano.classList.remove('va');
+    mano.style.setProperty('--aprieta', .86);
+    if (!await sigue(90)) return;
+    pulsar(k);
+    if (!await sigue(150)) return;
+    mano.style.setProperty('--aprieta', 1);
+    if (!await sigue(mira)) return;
+  }
+  llevar(640, 1000);
+  aparato.classList.remove('ensena');
+}
+for (const ev of ['pointerdown', 'keydown']) aparato.addEventListener(ev, e => { if (escena === 'prueba' && e.key !== 'Tab') tomarMando(); }, true);
+// Con el ratón basta con ponerse encima de un botón. Al bajar la página también «pasa» por encima, pero sin moverse.
+TECLAS.forEach(b => b.addEventListener('pointermove', e => { if (escena === 'prueba' && (e.movementX || e.movementY)) tomarMando(); }));
 const POR_TECLA = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 4, ArrowDown: 5, PageUp: 4, PageDown: 5, Escape: 2, Backspace: 2, Enter: 3, ' ': 3 };
 let abajo = {};
 aparato.addEventListener('keydown', e => {
@@ -623,7 +674,7 @@ aparato.addEventListener('keyup', e => {
   delete abajo[k];
   if (!a.larga) pulsar(k);
 });
-$$('[data-abrir]').forEach(b => b.onclick = () => { if (n0) abrir(b.dataset.abrir); });
+$$('[data-abrir]').forEach(b => b.onclick = () => { tomarMando(); if (n0) abrir(b.dataset.abrir); });
 items.forEach((li, i) => {
   const b = $('button', li);
   b.onclick = () => scrollTo({ top: tope.lista.y + (tope.lista.h - vh) * (i + .06) / 8.35 });
