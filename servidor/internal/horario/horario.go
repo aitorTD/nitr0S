@@ -330,11 +330,11 @@ func (s *Servicio) Cambiar(a Autor, f func(*Horario) error) error {
 	}
 	for dia := range h.Dias {
 		if n := len(h.Dia(dia)); dia >= hoy && n > MaxDia {
-			return no("NO-CABE", "el %s se quedaría en %d cosas, contando las de la semana, y al aparato le caben %d", dia, n, MaxDia)
+			return no("NO-CABE", "el %s tendría %d actividades, contando las de la semana, y el máximo es %d", dia, n, MaxDia)
 		}
 	}
 	if n := len(h.componerSemana()); n > opfmt.MaxValueLen {
-		return no("NO-CABE", "la semana entera ocuparía %d bytes y al aparato le caben %d: acorta los textos", n, opfmt.MaxValueLen)
+		return no("NO-CABE", "la semana entera ocuparía %d bytes y el dispositivo admite %d: acorta los textos", n, opfmt.MaxValueLen)
 	}
 	if len(poner) == 0 && len(quitar) == 0 {
 		return nil
@@ -376,7 +376,7 @@ func iguales(a, b []Bloque) bool {
 // preparar limpia, ordena y comprueba los bloques de un día.
 func preparar(bs []Bloque) ([]Bloque, error) {
 	if len(bs) > MaxBloques {
-		return nil, no("NO-CABE", "son %d cosas en un día y caben %d", len(bs), MaxBloques)
+		return nil, no("NO-CABE", "el día tendría %d actividades y el máximo es %d", len(bs), MaxBloques)
 	}
 	out := make([]Bloque, 0, len(bs))
 	for _, b := range bs {
@@ -395,14 +395,14 @@ func preparar(bs []Bloque) ([]Bloque, error) {
 			return nil, no("HORA", "«%s» acaba (%s) antes de empezar (%s); lo que cruza la medianoche se parte en dos días",
 				b.Titulo, Hora(b.Fin), Hora(b.Inicio))
 		case b.Fin-b.Inicio < 5:
-			return nil, no("HORA", "«%s» dura menos de cinco minutos", b.Titulo)
+			return nil, no("HORA", "«%s» debe durar al menos cinco minutos", b.Titulo)
 		}
 		out = append(out, b)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Inicio < out[j].Inicio })
 	for i := 1; i < len(out); i++ {
 		if a, b := out[i-1], out[i]; b.Inicio < a.Fin {
-			return nil, no("SE-PISAN", "«%s» (%s) y «%s» (%s) se pisan", a.Titulo, a.Horas(), b.Titulo, b.Horas())
+			return nil, no("SE-PISAN", "«%s» (%s) y «%s» (%s) coinciden en el horario", a.Titulo, a.Horas(), b.Titulo, b.Horas())
 		}
 	}
 	return out, nil

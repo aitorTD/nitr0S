@@ -405,7 +405,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         n0_libro_t *b = &e->b;
         int16_t p = n0_pantalla(v, b->titulo);
         n0_vacio(v, p, "Preparando el libro…",
-                 "Solo la primera vez.");
+                 "Este paso solo es necesario la primera vez.");
         int16_t b0 = n0_barra(v, p);
         n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -425,9 +425,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t bar = n0_barra(v, p);
         if (e->menu) {
             n0_accion_mover(v, bar, "Letra menor", "Letra mayor", false);
-            n0_accion(v, bar, N0_ACT_ANTERIOR, "Menor");
-            n0_accion(v, bar, N0_ACT_SIGUIENTE, "Mayor");
-            n0_accion(v, bar, N0_ACT_ELEGIR, "Listo");
+            n0_accion(v, bar, N0_ACT_ANTERIOR, "Reducir");
+            n0_accion(v, bar, N0_ACT_SIGUIENTE, "Ampliar");
+            n0_accion(v, bar, N0_ACT_ELEGIR, "Aceptar");
             n0_accion(v, bar, N0_ACT_ATRAS, "Atrás");
             return N0_OK;
         }
@@ -534,8 +534,8 @@ static n0_err_t cambiar_datos(n0_ctx_t *c, uint32_t dataset) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_LECTURA,
-    .subtitulo = "Libros de tu tarjeta SD",
-    .texto = "Lee tus libros allá donde estés, en formato .epub o .txt.",
+    .subtitulo = "Libros de la tarjeta SD",
+    .texto = "Lectura de libros en formato EPUB o TXT, sin conexión.",
     .novedades = "Hasta 400 libros en la tarjeta SD, ordenados por título.",
     .version = "0.9.25",
     .datos = "Tarjeta SD",

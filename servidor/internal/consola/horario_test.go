@@ -27,7 +27,7 @@ func TestElHorarioDesdeElPanel(t *testing.T) {
 	if h := pagina(man + 7); !strings.Contains(h, "&lt;Clase&gt;") || strings.Contains(h, "Médico") {
 		t.Fatal("la semana que viene solo tiene que estar la clase")
 	}
-	if _, h := f.post("/horario/crear", url.Values{"dia": {d}, "titulo": {"Choca"}, "inicio": {"12:15"}, "fin": {"13:00"}}); !strings.Contains(h, "se pisan") {
+	if _, h := f.post("/horario/crear", url.Values{"dia": {d}, "titulo": {"Choca"}, "inicio": {"12:15"}, "fin": {"13:00"}}); !strings.Contains(h, "coinciden en el horario") {
 		t.Error("dos cosas a la vez se han aceptado sin decir nada")
 	}
 	// Quitar la clase solo mañana deja lo demás, y no toca las otras semanas.

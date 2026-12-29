@@ -1,6 +1,6 @@
 {{template "cabeza" .}}
 {{$d := .}}
-<div class="titulo"><div><h1>Notas</h1><p>{{if .Filas}}{{cuenta (len .Filas) "nota" "notas"}}. En el aparato caben {{.Caben}}.{{if .SinEntregar}} {{.SinEntregar}} sin entregar.{{end}}{{else}}Las que escribas aquí se leen en el aparato, y al revés.{{end}}</p></div>
+<div class="titulo"><div><h1>Notas</h1><p>{{if .Filas}}{{cuenta (len .Filas) "nota" "notas"}}. El dispositivo admite hasta {{.Caben}}.{{if .SinEntregar}} {{.SinEntregar}} sin enviar.{{end}}{{else}}Las notas se comparten entre el panel y el dispositivo.{{end}}</p></div>
   {{if .Filas}}<a class="boton en-estrecho" href="#nueva">Nueva nota</a>{{end}}</div>
 <div class="dos">
 <div class="marco">
@@ -12,7 +12,7 @@
         <summary><span class="cuerpo">
           <span class="nombre">{{.Titulo}}</span>
           {{if .Resto}}<span class="meta">{{.Resto}}</span>{{end}}
-          <span class="meta frase">{{.Cuando}}{{if .DeAgente}}{{if .Cuando}} · {{end}}de un agente{{end}}{{if and $d.MarcarEntrega (not .Entregada)}}{{if or .Cuando .DeAgente}} · {{end}}sin entregar{{end}}</span>
+          <span class="meta frase">{{.Cuando}}{{if .DeAgente}}{{if .Cuando}} · {{end}}añadida por un agente{{end}}{{if and $d.MarcarEntrega (not .Entregada)}}{{if or .Cuando .DeAgente}} · {{end}}sin enviar{{end}}</span>
         </span></summary>
         <div class="dentro">
           <form id="f{{.Clave}}" method="post" action="/notas/guardar">
@@ -31,14 +31,14 @@
     {{end}}
   </ul>
   {{else}}
-  <p class="vacio">Todavía no hay ninguna.</p>
+  <p class="vacio">No hay notas.</p>
   {{end}}
 </div>
 
 <section class="marco" id="nueva"{{if .Nueva}} data-borrador{{end}}>
   <header><h2>Nueva nota</h2></header>
   <form class="dentro" method="post" action="/notas/guardar">
-    <div class="campo"><textarea class="nota-texto" name="texto" rows="10" required data-bytes="{{.Max}}" aria-label="Nueva nota" placeholder="El primer renglón es el título">{{.Nueva}}</textarea></div>
+    <div class="campo"><textarea class="nota-texto" name="texto" rows="10" required data-bytes="{{.Max}}" aria-label="Nueva nota" placeholder="La primera línea es el título">{{.Nueva}}</textarea></div>
     <button class="fuerte" type="submit">Guardar</button>
   </form>
 </section>

@@ -16,25 +16,25 @@
     <button class="fuerte sin-guion" type="submit">Buscar</button>
   </form>
   {{template "lugares" .}}
-  {{if .Lugar.Sigue}}<p class="dentro nota">Sigue a un dispositivo. Si eliges un municipio, deja de seguirlo.</p>{{end}}
-  <a class="ir" href="/ajustes#ubicacion">Usar la ubicación de este dispositivo</a>
+  {{if .Lugar.Sigue}}<p class="dentro nota">La ubicación se actualiza desde un móvil u ordenador. Si eliges un municipio, dejará de hacerlo.</p>{{end}}
+  <a class="ir" href="/ajustes#ubicacion">Usar mi ubicación actual</a>
 </details>
 {{end}}
 {{template "cabeza" .}}
 {{if .Ahora}}
 <div class="titulo">
-  <div><h1>{{.Ahora.Ciudad}}</h1><p>Previsión de AEMET, actualizada {{hace .Ahora.Elaborado}}. Es la misma que lleva el aparato.</p></div>
+  <div><h1>{{.Ahora.Ciudad}}</h1><p>Previsión de AEMET, actualizada {{hace .Ahora.Elaborado}}. El dispositivo muestra la misma.</p></div>
   <div class="clima"><svg class="ico" aria-hidden="true"><use href="#i-cielo{{.Cielo}}"/></svg><b>{{.Ahora.Grados}}°</b><span>{{.Nombre}}, humedad {{.Ahora.Humedad}}%</span></div>
 </div>
 {{template "elegir-lugar" .}}
 {{if .Horas}}
 <section class="marco">
-  <header><h2>Próximas horas</h2>{{with index .Dias 0}}<span class="dato">{{if .Amanece}}Sol de {{.Amanece}} a {{.Oculta}}{{end}}</span>{{end}}</header>
+  <header><h2>Próximas horas</h2>{{with index .Dias 0}}<span class="dato">{{if .Amanece}}Salida del sol, {{.Amanece}}; puesta, {{.Oculta}}{{end}}</span>{{end}}</header>
   {{template "horas-cielo" .Horas}}
 </section>
 {{end}}
 <section class="marco">
-  <header><h2>La semana</h2>{{if .Dias}}<span class="dato">Probabilidad de lluvia, mínima y máxima</span>{{end}}</header>
+  <header><h2>Próximos días</h2>{{if .Dias}}<span class="dato">Probabilidad de lluvia, mínima y máxima</span>{{end}}</header>
   {{if .Dias}}<ul class="filas semana-cielo">{{range .Dias}}
     <li><details class="fila">
       <summary><span class="rotulo">{{.Rotulo}}</span>

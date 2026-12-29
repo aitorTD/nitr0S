@@ -156,12 +156,12 @@ static void pintar_reloj(estado_t *e, n0_vista_t *v, int16_t p) {
                                    : f.estado == N0_POMO_CORRIENDO && !f.terminado ? "Pausar" : "Reanudar");
     n0_accion(v, b, N0_ACT_ANTERIOR, "Historial");
     n0_accion(v, b, N0_ACT_SIGUIENTE, "Ajustes");
-    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Saltar");
+    n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Omitir");
     if (f.estado != N0_POMO_LISTO) n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Reiniciar");
 }
 
 static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
-    static const char *const GRAFICA[N0_POMO_PESTANAS] = {"Esta semana", "Día a día", "Día a día", "Mes a mes"};
+    static const char *const GRAFICA[N0_POMO_PESTANAS] = {"Esta semana", "Por días", "Por días", "Por meses"};
     const n0_pomo_t *q = e->p;
     const int32_t hoy = n0_pomo_dia_de(e->ahora, e->desfase);
     const int objetivo = e->pestana == 0 ? q->d.aj[N0_POMO_AJ_OBJETIVO] : 0;
@@ -227,7 +227,7 @@ static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
     n0_kv(v, d, "Descanso", e->cifra[1]);
     if (e->pestana == 1 || e->pestana == 2) {
         n0_duracion(e->cifra[2], sizeof(e->cifra[2]), activos ? s.conc_s / (uint32_t)activos : 0);
-        n0_kv(v, d, "Media/día", e->cifra[2]);  // de los días en que hubo algo
+        n0_kv(v, d, "Media diaria", e->cifra[2]);  // de los días en que hubo algo
     } else {
         int r = n0_pomo_racha(q, hoy);
         snprintf(e->cifra[2], sizeof(e->cifra[2]), r == 1 ? "%d día" : "%d días", r);
@@ -251,7 +251,7 @@ static void pintar_datos(estado_t *e, n0_vista_t *v, int16_t p) {
 
 static void pintar_ajustes(estado_t *e, n0_vista_t *v, int16_t p) {
     static const char *const NOMBRE[N0_POMO_AJ__N] = {"Enfoque", "Descanso", "Descanso largo",
-                                                    "Sesiones por ciclo", "Objetivo diario", "Aviso al acabar"};
+                                                    "Sesiones por ciclo", "Objetivo diario", "Aviso al finalizar"};
     static const char *const AVISO[] = {"Corto", "Normal", "Largo"};
     int16_t l = n0_lista(v, p, e->fila, 0, 1, N0_LISTA_NOCHE);
     n0_lista_rotulo(v, l, "Ajustes");
@@ -280,7 +280,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     mirar_la_hora(c);
     int16_t p = n0_pantalla(v, "Pomodoro");
     if (e->ahora <= 0 && e->pantalla != P_AJUSTES) {
-        n0_vacio(v, p, "Sin hora",
+        n0_vacio(v, p, "Hora sin ajustar",
                  "Sincroniza para ajustar la hora.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
@@ -299,7 +299,7 @@ void n0_pomodoro_al_reloj(n0_ctx_t *c) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_ESTUDIO,
     .subtitulo = "Temporizador de estudio",
-    .texto = "Alterna periodos de enfoque y descanso, con objetivo diario e historial. Sigue activo con la aplicación cerrada.",
+    .texto = "Periodos de enfoque y descanso, con objetivo diario e historial. Continúa activo con la aplicación cerrada.",
     .novedades = "Diseño adaptado a cada tema.",
     .version = "0.9.12",
     .datos = "Este dispositivo",

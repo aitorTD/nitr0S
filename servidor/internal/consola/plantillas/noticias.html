@@ -1,6 +1,6 @@
 {{template "cabeza" .}}
 {{$d := .}}
-<div class="titulo"><div><h1>Noticias</h1><p>{{.SinLeer}} sin leer de {{.Total}}. En el aparato caben {{.Caben}}.</p></div></div>
+<div class="titulo"><div><h1>Noticias</h1><p>{{.SinLeer}} sin leer de {{.Total}}. El dispositivo admite hasta {{.Caben}}.</p></div></div>
 <div class="dos">
 <div class="marco">
   {{if .Filas}}
@@ -10,11 +10,11 @@
       <details class="fila">
         <summary><span class="cuerpo">
           <span class="nombre{{if .Leida}} tenue{{end}}">{{.Titular}}</span>
-          <span class="meta">{{if .Leida}}Leída{{else}}<b>Sin leer</b>{{end}}{{if .Fuente}} · {{.Fuente}}{{end}} · {{.Dia}}{{if .DeAgente}} · de un agente{{end}}</span>
+          <span class="meta">{{if .Leida}}Leída{{else}}<b>Sin leer</b>{{end}}{{if .Fuente}} · {{.Fuente}}{{end}} · {{.Dia}}{{if .DeAgente}} · añadida por un agente{{end}}</span>
         </span></summary>
         <div class="dentro">
           <div class="lectura">{{.Cuerpo}}</div>
-          <details class="corregir"><summary>Corregir o borrar</summary>
+          <details class="corregir"><summary>Editar o borrar</summary>
           <form id="f{{.ID}}" method="post" action="/noticias/editar">
             <input type="hidden" name="id" value="{{.ID}}">
             <div class="campo"><label for="t{{.ID}}">Titular</label>
@@ -50,7 +50,7 @@
     </form>
   </div>
   {{else}}
-  <p class="vacio">No hay ninguna. Las manda un agente, o las escribes tú aquí.</p>
+  <p class="vacio">No hay noticias. Puedes añadirlas aquí o mediante un agente.</p>
   {{end}}
 </div>
 

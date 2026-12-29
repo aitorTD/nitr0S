@@ -1,9 +1,9 @@
 {{template "cabeza" .}}
 {{$d := .}}
-<div class="titulo"><div><h1>Preguntas tests</h1><p>{{if .Publicados}}{{cuenta (len .Publicados) "banco" "bancos"}} en el aparato. Entra en uno para ver y corregir lo que lleva.{{else}}Las preguntas salen en la app Test del aparato, y los mazos en la app Tarjetas.{{end}}</p></div></div>
+<div class="titulo"><div><h1>Preguntas de test</h1><p>{{if .Publicados}}{{cuenta (len .Publicados) "banco" "bancos"}} en el dispositivo. Abre uno para consultar y editar su contenido.{{else}}Las preguntas aparecen en la aplicación Test del dispositivo y los mazos, en Tarjetas.{{end}}</p></div></div>
 {{if .Errores}}
 <div class="problemas" role="alert">
-  No se ha publicado. Hay que corregir:
+  No se ha publicado. Corrige estos errores:
   <ul>{{range .Errores}}<li>{{.}}</li>{{end}}</ul>
 </div>
 {{end}}
@@ -14,17 +14,17 @@
   <ul class="filas">{{range .Publicados}}
     <li><a class="fila fija enlazada" href="/bancos/ver?hash={{.Hash}}"><span class="cuerpo">
       <span class="nombre">{{.Nombre}}</span>
-      <span class="meta">{{if .Clave}}{{.Rotulo}}{{else}}<b>Sin categoría: no sale en el aparato</b>{{end}} · {{.Preguntas}} · {{.CreadoEn.Local.Format "02-01-2006"}}</span></span></a></li>{{end}}
+      <span class="meta">{{if .Clave}}{{.Rotulo}}{{else}}<b>Sin categoría: no aparece en el dispositivo</b>{{end}} · {{.Preguntas}} · {{.CreadoEn.Local.Format "02-01-2006"}}</span></span></a></li>{{end}}
   </ul>
-  {{else}}<p class="vacio">Todavía no hay ninguno.</p>{{end}}
+  {{else}}<p class="vacio">No hay bancos de preguntas ni mazos.</p>{{end}}
 </div>
 
 <details class="marco" id="publicar"{{if or .Editando .Errores}} open{{end}}>
-  <summary><h2>{{if .Editando}}Editar el banco{{else}}Publicar uno en JSON{{end}}</h2></summary>
+  <summary><h2>{{if .Editando}}Editar el banco{{else}}Publicar un banco en JSON{{end}}</h2></summary>
   <div class="dentro">
     <form method="post" action="/bancos">
       <div class="campo">
-        <label for="categoria">Dónde sale</label>
+        <label for="categoria">Destino</label>
         <select id="categoria" name="categoria" required>
           <option value="">Elige</option>
           {{range .Categorias}}<option value="{{.Clave}}"{{if eq .Clave $d.Categoria}} selected{{end}}>{{.Rotulo}}</option>{{end}}
@@ -35,11 +35,11 @@
         <textarea class="codigo" id="json" name="json" rows="14" required spellcheck="false" autocapitalize="none">{{.JSON}}</textarea>
       </div>
       <div class="campo con-guion">
-        <label for="f">O elige un fichero</label>
+        <label for="f">O selecciona un archivo</label>
         <input id="f" type="file" data-vuelca="json" accept=".json,application/json,text/plain">
       </div>
       <button class="fuerte" type="submit">Publicar</button>
-      <p class="nota" style="margin-top:12px">Con el <code>bank_id</code> de uno que ya está, lo sustituye.</p>
+      <p class="nota" style="margin-top:12px">Si el <code>bank_id</code> ya existe, se sustituye ese banco.</p>
     </form>
     <details>
       <summary style="text-decoration:underline;font-size:14px;padding:12px 0">Ver el formato</summary>
@@ -57,8 +57,8 @@
   ]
 }</pre>
       <p class="nota"><code>correcta</code> cuenta desde 0. El <code>question_id</code> no se reutiliza
-        nunca, ni al borrar la pregunta: tu progreso va atado a él.</p>
-      <p class="nota">Un mazo de tarjetas es lo mismo con una sola opción, que es el reverso.</p>
+        nunca, ni al borrar la pregunta: el progreso guardado depende de él.</p>
+      <p class="nota">Un mazo de tarjetas usa el mismo formato con una sola opción: el reverso.</p>
     </details>
   </div>
 </details>
@@ -77,10 +77,10 @@
   <header><h2>Crear un banco de test</h2></header>
   <form class="dentro" method="post" action="/bancos/nuevo">
     <div class="campo"><label for="nombre">Nombre</label><input id="nombre" name="nombre" required autocomplete="off" placeholder="Farmacología, tema 3"></div>
-    <div class="campo"><label for="cat">En qué test sale</label>
+    <div class="campo"><label for="cat">Test de destino</label>
       <select id="cat" name="categoria" required><option value="">Elige</option>
         {{range .DeTest}}<option value="{{.Clave}}">{{.Rotulo}}</option>{{end}}</select></div>
-    <p class="nota">Empieza con una pregunta. Las demás se añaden al entrar en él.</p>
+    <p class="nota">Crea el banco con una pregunta. Podrás añadir las demás después.</p>
     {{template "campos-pregunta" (con "K" "n" "D" .)}}
     <button class="fuerte" type="submit">Crear</button>
   </form>

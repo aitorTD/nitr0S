@@ -5,7 +5,7 @@
 {{if .Nada}}
 <div class="titulo"><h1>Estadísticas</h1></div>
 <div class="marco estrecha">
-  <p class="vacio">Aún no hay nada contado. El aparato apunta lo que lees y lo que haces, y lo sube al sincronizar.</p>
+  <p class="vacio">Aún no hay estadísticas. El dispositivo registra la lectura y la actividad, y las envía al sincronizar.</p>
 </div>
 {{else}}
 <div class="titulo">
@@ -22,38 +22,38 @@
   <a href="/estadisticas?ver=anyo&amp;de={{.De}}"{{if eq .Ver "anyo"}} aria-current="true"{{end}}>Año</a>
 </nav>
 <div class="cifras">
-  <div><b>{{.Lectura.Total}}</b><span>Leyendo</span></div>
-  <div><b>{{or .Media "—"}}</b><span>Al día, los que lees</span></div>
+  <div><b>{{.Lectura.Total}}</b><span>Tiempo de lectura</span></div>
+  <div><b>{{or .Media "—"}}</b><span>Media por día de lectura</span></div>
   <div><b>{{.Paginas}}</b><span>Páginas</span></div>
   <div><b>{{.NLibros}}</b><span>{{if eq .NLibros 1}}Libro terminado{{else}}Libros terminados{{end}}</span></div>
-  <div><b>{{cuenta .Racha "día" "días"}}</b><span>Seguidos leyendo, hasta hoy</span></div>
+  <div><b>{{cuenta .Racha "día" "días"}}</b><span>Racha de lectura, hasta hoy</span></div>
 </div>
 <div class="dos">
   <section class="marco">
     <header><h2>Lectura</h2>{{with .Lectura.Dato}}<span class="dato">{{.}}</span>{{end}}</header>
     {{if .Lectura.G}}<div class="dentro">{{template "barras" (con "G" .Lectura.G "Que" "Tiempo de lectura")}}</div>
-    {{else}}<p class="vacio">Nada en estas fechas.</p>{{end}}
+    {{else}}<p class="vacio">Sin actividad en este periodo.</p>{{end}}
   </section>
   <section class="marco">
     <header><h2>Libros leídos</h2><span class="dato">{{.TotalLibros}} en total</span></header>
     {{if .Libros}}{{template "leidos" .Libros}}
-    {{with .MasLibros}}<details class="mas-libros"><summary class="ir">Ver {{cuenta (len .) "más" "más"}}</summary>{{template "leidos" .}}</details>{{end}}{{else}}<p class="vacio">Ninguno en estas fechas. Se apuntan al llegar a la última página.</p>{{end}}
+    {{with .MasLibros}}<details class="mas-libros"><summary class="ir">Ver {{cuenta (len .) "más" "más"}}</summary>{{template "leidos" .}}</details>{{end}}{{else}}<p class="vacio">Ningún libro terminado en este periodo. Se registran al llegar a la última página.</p>{{end}}
   </section>
 </div>
 <div class="cosas">{{range .Cosas}}
   <section class="marco">
     <header><h2>{{.Nombre}}</h2><span class="dato">{{.Dato}}</span></header>
     <div class="dentro"><b class="cuanto">{{.Total}}</b>
-    {{if .G}}{{template "barras" (con "G" .G "Que" .Nombre)}}{{else}}<p class="nota">Nada en estas fechas.</p>{{end}}</div>
+    {{if .G}}{{template "barras" (con "G" .G "Que" .Nombre)}}{{else}}<p class="nota">Sin actividad en este periodo.</p>{{end}}</div>
   </section>{{end}}
 </div>
 <details class="marco">
-  <summary><h2>Los números</h2></summary>
+  <summary><h2>Datos detallados</h2></summary>
   <table>
-    <thead><tr><th>{{if eq .Ver "anyo"}}Mes{{else}}Día{{end}}</th><th class="num">Lectura</th><th class="num">Páginas</th><th class="num">Enfoque</th><th class="num">Test</th><th class="num">Bien</th><th class="num">Tarjetas</th><th class="num">Recordatorios</th><th class="num">Noticias</th><th class="num">Compra</th></tr></thead>
+    <thead><tr><th>{{if eq .Ver "anyo"}}Mes{{else}}Día{{end}}</th><th class="num">Lectura</th><th class="num">Páginas</th><th class="num">Enfoque</th><th class="num">Test</th><th class="num">Aciertos</th><th class="num">Tarjetas</th><th class="num">Recordatorios</th><th class="num">Noticias</th><th class="num">Compra</th></tr></thead>
     <tbody>{{range .Tramos}}{{if .Algo}}
       <tr><td class="titular">{{.Dice}}</td><td class="num" data-t="Lectura">{{tiempo (index .C 0)}}</td><td class="num" data-t="Páginas">{{index .C 1}}</td><td class="num" data-t="Enfoque">{{tiempo (index .C 2)}}</td>
-        <td class="num" data-t="Test">{{index .C 4}}</td><td class="num" data-t="Bien">{{index .C 5}}</td><td class="num" data-t="Tarjetas">{{index .C 6}}</td><td class="num" data-t="Recordatorios">{{index .C 7}}</td><td class="num" data-t="Noticias">{{index .C 8}}</td><td class="num" data-t="Compra">{{index .C 9}}</td></tr>{{end}}{{end}}
+        <td class="num" data-t="Test">{{index .C 4}}</td><td class="num" data-t="Aciertos">{{index .C 5}}</td><td class="num" data-t="Tarjetas">{{index .C 6}}</td><td class="num" data-t="Recordatorios">{{index .C 7}}</td><td class="num" data-t="Noticias">{{index .C 8}}</td><td class="num" data-t="Compra">{{index .C 9}}</td></tr>{{end}}{{end}}
     </tbody>
   </table>
 </details>

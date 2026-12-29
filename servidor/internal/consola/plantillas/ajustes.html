@@ -2,7 +2,7 @@
 <div class="titulo"><h1>Ajustes</h1></div>
 {{with .Aviso}}{{if .Token}}
 <div class="marco" style="margin-bottom:22px" role="status">
-  <header><h2>Token de «{{.Agente}}»</h2><span class="dato">Se enseña una sola vez</span></header>
+  <header><h2>Token de «{{.Agente}}»</h2><span class="dato">Solo se muestra una vez</span></header>
   <div class="dentro">
     <p class="token" id="token">{{.Token}}</p>
     <div class="botones"><button class="con-guion" type="button" data-copia="token">Copiar</button>
@@ -13,20 +13,20 @@
 <div class="dos igual">
   <div class="pila">
     <section class="marco">
-      <header><h2>Agentes</h2>{{if .Agentes}}<a class="dato" href="/agentes">Ver qué han escrito</a>{{end}}</header>
+      <header><h2>Agentes</h2>{{if .Agentes}}<a class="dato" href="/agentes">Ver actividad</a>{{end}}</header>
       <form class="anadir" method="post" action="/agentes/crear">
-        <input name="nombre" required maxlength="40" autocomplete="off" placeholder="Nombre, p. ej. Instinct" aria-label="Nombre del agente">
-        <button class="fuerte" type="submit">Dar de alta</button>
+        <input name="nombre" required maxlength="40" autocomplete="off" placeholder="Nombre" aria-label="Nombre del agente">
+        <button class="fuerte" type="submit">Crear agente</button>
       </form>
       {{if .Agentes}}
       <ul class="filas">
         {{range .Agentes}}
         <li class="{{if .Revocado}}ido{{end}}"><div class="fila fija">
           <span class="cuerpo"><span class="nombre">{{.Nombre}}</span>
-            <span class="meta">{{if .Revocado}}Revocado{{else if .UsadoEn.IsZero}}No ha entrado nunca{{else}}Entró {{hace .UsadoEn.Unix}}{{end}} · {{cuenta .Escrituras "cambio" "cambios"}}</span></span>
+            <span class="meta">{{if .Revocado}}Revocado{{else if .UsadoEn.IsZero}}Sin accesos{{else}}Último acceso: {{hace .UsadoEn.Unix}}{{end}} · {{cuenta .Escrituras "cambio" "cambios"}}</span></span>
           <!-- Primero se revoca, que apaga el token; borrar solo quita el nombre. -->
           <form method="post" action="/agentes/{{if .Revocado}}borrar{{else}}revocar{{end}}"
-                data-pregunta="{{if .Revocado}}¿Quitarlo de la lista? Lo que escribió se queda, sin su nombre.{{else}}¿Revocar su token? Dejará de poder entrar.{{end}}">
+                data-pregunta="{{if .Revocado}}¿Quitar el agente de la lista? Lo que ha escrito se conserva, sin su nombre.{{else}}¿Revocar el token? El agente perderá el acceso.{{end}}">
             <input type="hidden" name="id" value="{{.AuthorID}}">
             <button type="submit" aria-label="{{if .Revocado}}Borrar{{else}}Revocar{{end}} {{.Nombre}}">{{if .Revocado}}Borrar{{else}}Revocar{{end}}</button>
           </form>
@@ -34,15 +34,15 @@
         {{end}}
       </ul>
       {{end}}
-      <p class="dentro nota" style="margin:0{{if .Agentes}};border-top:1px solid var(--raya){{end}}">Un agente lee, añade, edita y borra
-        en todas las apps por <code>/v1/agente/</code>, con su token.</p>
+      <p class="dentro nota" style="margin:0{{if .Agentes}};border-top:1px solid var(--raya){{end}}">Un agente puede leer, añadir, editar y borrar
+        en todas las aplicaciones mediante <code>/v1/agente/</code>, con su token.</p>
     </section>
 
     {{with .Lugar}}
     <section class="marco" id="ubicacion">
       <header><h2>Ubicación</h2><span class="dato">{{.Nombre}}{{with .Region}}, {{.}}{{end}}</span></header>
       <label class="fija interruptor con-guion">
-        <span class="cuerpo"><span class="nombre">Usar la de este dispositivo</span><span class="meta">El tiempo del panel y del aparato será el de donde estés.</span></span>
+        <span class="cuerpo"><span class="nombre">Usar mi ubicación actual</span><span class="meta">El panel y el dispositivo mostrarán el tiempo de tu ubicación.</span></span>
         <input type="checkbox" role="switch" id="aqui"{{if .Sigue}} data-sigue{{end}}><i aria-hidden="true"></i>
       </label>
       <a class="ir" href="/clima#lugar">Elegir un municipio</a>
@@ -63,33 +63,33 @@
     </section>
 
     <section class="marco">
-      <header><h2>Aparato</h2></header>
+      <header><h2>Dispositivo</h2></header>
       <div class="dentro">
         <dl class="pares">
           <div><dt>Última sincronización</dt><dd>{{fecha .Aparato.Visto}}</dd></div>
           {{if .Aparato.ID}}<div><dt>Identificador</dt><dd class="lit">{{.Aparato.ID}}</dd></div>{{end}}
-          {{with .Firmware}}<div><dt>Versión que se le ofrece</dt><dd class="lit">{{.}}</dd></div>{{end}}
+          {{with .Firmware}}<div><dt>Versión disponible</dt><dd class="lit">{{.}}</dd></div>{{end}}
         </dl>
       </div>
     </section>
 
     <section class="marco">
-      <header><h2>Sincronización</h2>{{if .SincEspera}}<span class="dato">Llega al sincronizar</span>{{end}}</header>
+      <header><h2>Sincronización</h2>{{if .SincEspera}}<span class="dato">Se aplicará al sincronizar</span>{{end}}</header>
       <form class="dentro" method="post" action="/ajustes/sincronizar">
         <div class="sinc">{{range .Sinc}}{{$v := .Puesto}}
           <div class="campo"><label for="s-{{.Clave}}">{{.Nombre}}</label>
             <select id="s-{{.Clave}}" name="{{.Clave}}">{{range .Opciones}}<option value="{{.Valor}}"{{if eq .Valor $v}} selected{{end}}>{{.Texto}}</option>{{end}}</select></div>{{end}}
           <div class="campo"><label for="s-cada">Todos los días</label>
-            <select id="s-cada" name="cada"><option value="1"{{if .SincCada}} selected{{end}}>A una hora</option><option value="0"{{if not .SincCada}} selected{{end}}>No</option></select></div>
+            <select id="s-cada" name="cada"><option value="1"{{if .SincCada}} selected{{end}}>A una hora fija</option><option value="0"{{if not .SincCada}} selected{{end}}>No</option></select></div>
           <div class="campo"><label for="s-hora">A las</label><input id="s-hora" type="time" name="hora" value="{{.SincHora}}"></div>
         </div>
         <div class="botones"><button class="fuerte" type="submit">Guardar</button></div>
-        <p class="nota">«En casa» es la red de la Pi. A la hora de todos los días se pone al día también apagado. Cuanto más a menudo, más batería.</p>
+        <p class="nota">«En casa» es la red del servidor. La sincronización diaria se realiza aunque el dispositivo esté apagado. Una frecuencia mayor consume más batería.</p>
       </form>
     </section>
 
     <section class="marco">
-      <header><h2>Servidor</h2><a class="dato" href="/versiones">Notas del parche</a></header>
+      <header><h2>Servidor</h2><a class="dato" href="/versiones">Notas de la versión</a></header>
       <div class="dentro">
         <dl class="pares">
           <div><dt>Versión</dt><dd class="lit">{{.Version}}</dd></div>

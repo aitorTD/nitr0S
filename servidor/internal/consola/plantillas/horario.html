@@ -79,7 +79,7 @@ li.pasado summary { color: var(--tenue); }
 <div class="marco">
   <header>
     <h2 class="frase">{{.Letra}}</h2>
-    <span class="dato">{{if .EsHoy}}Hoy{{end}}{{if .Dia.Libre}}{{if .EsHoy}} · {{end}}No sigue la semana{{end}}</span>
+    <span class="dato">{{if .EsHoy}}Hoy{{end}}{{if .Dia.Libre}}{{if .EsHoy}} · {{end}}Horario propio{{end}}</span>
   </header>
   {{if .Dia.Cosas}}
   <ul class="filas">
@@ -89,27 +89,27 @@ li.pasado summary { color: var(--tenue); }
         <summary>
           <span class="hora">{{.De}}<span>{{.A}}</span></span>
           <span class="cuerpo"><span class="nombre">{{.Titulo}}</span>
-            <span class="meta">{{if eq .Cuando "ahora"}}<b>Ahora</b> · {{end}}{{if .Lugar}}{{.Lugar}} · {{end}}{{if .DeSemana}}Cada {{$d.Nombre}}{{else}}Solo este día{{end}}</span></span>
+            <span class="meta">{{if eq .Cuando "ahora"}}<b>Ahora</b> · {{end}}{{if .Lugar}}{{.Lugar}} · {{end}}{{if .DeSemana}}Cada {{$d.Nombre}}{{else}}Solo esta fecha{{end}}</span></span>
         </summary>
         <div class="dentro">
           <form id="e{{.Inicio}}" method="post" action="/horario/cambiar">
             <input type="hidden" name="dia" value="{{$d.Dia.F}}">
             <input type="hidden" name="era" value="{{.Original.Inicio}}">
             <input type="hidden" name="ambito" value="{{if .DeSemana}}semana{{else}}dia{{end}}">
-            <div class="campo"><label for="t{{.Inicio}}">Qué</label>
+            <div class="campo"><label for="t{{.Inicio}}">Título</label>
               <input id="t{{.Inicio}}" name="titulo" value="{{.Titulo}}" required maxlength="{{$d.MaxTitulo}}" autocomplete="off"></div>
             <div class="campo de-a">
-              <div><label for="i{{.Inicio}}">Desde</label><input id="i{{.Inicio}}" type="time" name="inicio" value="{{.ODe}}" required></div>
-              <div><label for="f{{.Inicio}}">Hasta</label><input id="f{{.Inicio}}" type="time" name="fin" value="{{.OA}}" required></div>
+              <div><label for="i{{.Inicio}}">Inicio</label><input id="i{{.Inicio}}" type="time" name="inicio" value="{{.ODe}}" required></div>
+              <div><label for="f{{.Inicio}}">Fin</label><input id="f{{.Inicio}}" type="time" name="fin" value="{{.OA}}" required></div>
             </div>
-            <div class="campo"><label for="l{{.Inicio}}">Dónde (opcional)</label>
+            <div class="campo"><label for="l{{.Inicio}}">Lugar (opcional)</label>
               <input id="l{{.Inicio}}" name="lugar" value="{{.Lugar}}" maxlength="{{$d.MaxLugar}}" autocomplete="off"></div>
           </form>
           <div class="botones">
             <button class="fuerte" type="submit" form="e{{.Inicio}}">Guardar{{if .DeSemana}} en todos los {{$d.Plural}}{{end}}</button>
             {{if .DeSemana}}
-            {{if not $d.Pasado}}<button type="submit" form="e{{.Inicio}}" name="quitar" value="salvo" formnovalidate>Quitar solo este día</button>{{end}}
-            <button class="derecha" type="submit" form="e{{.Inicio}}" name="quitar" value="1" formnovalidate>Quitar siempre</button>
+            {{if not $d.Pasado}}<button type="submit" form="e{{.Inicio}}" name="quitar" value="salvo" formnovalidate>Quitar solo de esta fecha</button>{{end}}
+            <button class="derecha" type="submit" form="e{{.Inicio}}" name="quitar" value="1" formnovalidate>Quitar de todas las semanas</button>
             {{else}}
             <button class="derecha" type="submit" form="e{{.Inicio}}" name="quitar" value="1" formnovalidate>Quitar</button>
             {{end}}
@@ -120,18 +120,18 @@ li.pasado summary { color: var(--tenue); }
     {{end}}
   </ul>
   {{else}}
-  <p class="vacio">No hay nada este día.</p>
+  <p class="vacio">No hay actividades este día.</p>
   {{end}}
   {{if not .Pasado}}
-  <form class="paginas" method="post" action="/horario/dia"{{if .Dia.Propio}} data-pregunta="Se quitará lo que solo es de este día." data-si="Quitar"{{end}}>
+  <form class="paginas" method="post" action="/horario/dia"{{if .Dia.Propio}} data-pregunta="Se quitarán las actividades propias de este día." data-si="Quitar"{{end}}>
     <input type="hidden" name="dia" value="{{.Dia.F}}">
     {{if .Dia.Propio}}
-    <span class="tenue">{{if .Dia.Libre}}Este día no cuenta lo que se repite.{{else}}Este día tiene cosas suyas.{{end}}</span>
-    <button type="submit" name="seguir" value="1">Dejarlo como la semana</button>
+    <span class="tenue">{{if .Dia.Libre}}Este día no incluye las actividades semanales.{{else}}Este día tiene actividades propias.{{end}}</span>
+    <button type="submit" name="seguir" value="1">Restaurar el horario semanal</button>
     {{else if .Dia.Cosas}}
-    <span class="tenue">¿Festivo?</span>
-    <button type="submit">Dejar el día libre</button>
-    {{else}}<span class="tenue">Se rellena aquí debajo, o lo hace tu agente.</span>{{end}}
+    <span class="tenue">¿Es festivo?</span>
+    <button type="submit">Marcar como día libre</button>
+    {{else}}<span class="tenue">Añade las actividades en este formulario o mediante un agente.</span>{{end}}
   </form>
   {{end}}
 </div>
@@ -140,20 +140,20 @@ li.pasado summary { color: var(--tenue); }
   <header><h2>Añadir</h2></header>
   <form class="dentro" method="post" action="/horario/crear">
     <input type="hidden" name="dia" value="{{.Dia.F}}">
-    <div class="campo"><label for="titulo">Qué</label>
+    <div class="campo"><label for="titulo">Título</label>
       <input id="titulo" name="titulo" required{{if .Desde}} autofocus{{end}} maxlength="{{.MaxTitulo}}" autocomplete="off" placeholder="Psicología del aprendizaje"></div>
     <div class="campo de-a">
-      <div><label for="inicio">Desde</label><input id="inicio" type="time" name="inicio" required{{with .Desde}} value="{{index . 0}}"{{end}}></div>
-      <div><label for="fin">Hasta</label><input id="fin" type="time" name="fin" required{{with .Desde}} value="{{index . 1}}"{{end}}></div>
+      <div><label for="inicio">Inicio</label><input id="inicio" type="time" name="inicio" required{{with .Desde}} value="{{index . 0}}"{{end}}></div>
+      <div><label for="fin">Fin</label><input id="fin" type="time" name="fin" required{{with .Desde}} value="{{index . 1}}"{{end}}></div>
     </div>
-    <div class="campo"><label for="lugar">Dónde (opcional)</label>
+    <div class="campo"><label for="lugar">Lugar (opcional)</label>
       <input id="lugar" name="lugar" maxlength="{{.MaxLugar}}" autocomplete="off"></div>
     <fieldset>
       <legend>Repetir todas las semanas</legend>
       <div class="cada">
         {{range $i, $x := .Dias}}<label><input type="checkbox" name="cada" value="{{$i}}" aria-label="Cada {{index $d.NombresDias $i}}"><span>{{slice .Corto 0 1}}</span></label>{{end}}
       </div>
-      <p class="nota" style="margin:6px 0 0">Sin marcar ninguno, solo el {{.Letra}}.</p>
+      <p class="nota" style="margin:6px 0 0">Si no marcas ningún día, se añade solo el {{.Letra}}.</p>
     </fieldset>
     <button class="fuerte" type="submit">Añadir</button>
   </form>

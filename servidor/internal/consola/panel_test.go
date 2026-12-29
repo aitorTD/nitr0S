@@ -52,7 +52,7 @@ func TestElAparatoEsElQueSeConecta(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, h := f.get("/")
-		if !strings.Contains(h, "Todo entregado") || !strings.Contains(h, "Se sincronizó ahora mismo") {
+		if !strings.Contains(h, "Todo sincronizado") || !strings.Contains(h, "Última sincronización: ahora mismo") {
 			t.Errorf("con -device-id %d no ve al aparato", fijo)
 		}
 		srv.Close()
@@ -72,7 +72,7 @@ func TestElParteDelTiempoNoCuentaComoPorEntregar(t *testing.T) {
 	if err := f.db.SetPeerAcked(devID, 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, h := f.get("/"); !strings.Contains(h, "Todo entregado") {
+	if _, h := f.get("/"); !strings.Contains(h, "Todo sincronizado") {
 		t.Error("el parte del tiempo sale como pendiente de entregar")
 	}
 }
@@ -108,7 +108,7 @@ func TestUnaCorreccionNoEsUnConflicto(t *testing.T) {
 	escribe(t, f, devID, opfmt.AuthorDevice, 2, 1, 1, consola.TipoItem, 1, "pan")
 	escribe(t, f, serverID, opfmt.AuthorConsole, 50, 1, 2, consola.TipoItem, 1, "pan integral")
 	fusionar(t, f)
-	if _, h := f.get("/conflictos"); !strings.Contains(h, "No hay ningún conflicto") {
+	if _, h := f.get("/conflictos"); !strings.Contains(h, "No hay conflictos sin revisar") {
 		t.Error("una edición normal sale como conflicto")
 	}
 	// Y dos que escriben a la vez, sí. Lo que se perdió se puede poner.
@@ -139,7 +139,7 @@ func TestLoCreadoEnElAparatoNoEsDeUnAgente(t *testing.T) {
 		}
 	}
 	_, h := f.get("/recordatorios")
-	if !strings.Contains(h, "Sacar la basura") || strings.Contains(h, "de un agente") {
+	if !strings.Contains(h, "Sacar la basura") || strings.Contains(h, "añadido por un agente") {
 		t.Error("lo escrito en el aparato sale como de un agente")
 	}
 }
@@ -197,7 +197,7 @@ func TestRetirarUnBanco(t *testing.T) {
 	}
 	f.post("/bancos/retirar", url.Values{"hash": {p[0].Hash}})
 	f.get("/bancos")
-	if _, h := f.get("/bancos"); !strings.Contains(h, "Todavía no hay ninguno") {
+	if _, h := f.get("/bancos"); !strings.Contains(h, "No hay bancos de preguntas ni mazos") {
 		t.Error("sigue en la lista")
 	}
 }
@@ -214,7 +214,7 @@ func TestLoLargoQueYaEstabaSeDejaCambiarDeHora(t *testing.T) {
 	if !strings.Contains(h, "04-01-2099, 10:30") {
 		t.Error("no ha guardado la hora")
 	}
-	if _, h = f.post("/recordatorios/crear", url.Values{"texto": {largo}}); !strings.Contains(h, "demasiado largo") {
+	if _, h = f.post("/recordatorios/crear", url.Values{"texto": {largo}}); !strings.Contains(h, "supera el máximo") {
 		t.Error("lo nuevo que no cabe tiene que avisar")
 	}
 }

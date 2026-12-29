@@ -1,11 +1,11 @@
 {{define "obtener"}}<form method="post" action="/apps/poner">
   <input type="hidden" name="id" value="{{.App.ID}}"><input type="hidden" name="hecho" value="{{if .App.Puesta}}0{{else}}1{{end}}">
   <input type="hidden" name="a" value="{{.A}}">
-  <button{{if not .App.Puesta}} class="fuerte"{{end}} type="submit" aria-label="{{if .App.Puesta}}Quitar{{else}}Obtener{{end}} {{.App.Nombre}}">{{if .App.Puesta}}Quitar{{else}}Obtener{{end}}</button>
+  <button{{if not .App.Puesta}} class="fuerte"{{end}} type="submit" aria-label="{{if .App.Puesta}}Quitar{{else}}Añadir{{end}} {{.App.Nombre}}">{{if .App.Puesta}}Quitar{{else}}Añadir{{end}}</button>
 </form>{{end}}
 {{template "cabeza" .}}
 <div class="titulo">
-  <div><h1>App Store</h1><p>{{cuenta .Puestas "aplicación" "aplicaciones"}} en el aparato, además de Ajustes.</p></div>
+  <div><h1>Aplicaciones</h1><p>{{cuenta .Puestas "aplicación" "aplicaciones"}} en el dispositivo.</p></div>
 </div>
 <div class="pila">
 {{range .Estantes}}

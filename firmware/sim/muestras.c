@@ -119,7 +119,7 @@ static void pantalla_vacia(n0_vista_t *v) {
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Compra");
     n0_vacio(v, p, "Lista vacía",
-             "Mantén OK para añadir.");
+             "Mantén pulsado OK para añadir.");
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ELEGIR, "Añadir");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
@@ -173,7 +173,7 @@ static void rejilla_apps(n0_vista_t *v, int16_t t, int16_t sel, const char *cont
     static const char *const ids[] = {"tests", "listas", "tareas", "noticias",
                                       "horario", "clima", "estado", "pomodoro", "libros", "calendario"};
     static const char *const nom[] = {"Test", "Compra", "Recordatorios", "Noticias",
-                                      "Horario", "Clima", "Ajustes", "Pomodoro", "Libros", "Calendario"};
+                                      "Horario", "Tiempo", "Ajustes", "Pomodoro", "Libros", "Calendario"};
     int16_t r = n0_rejilla(v, t, "APLICACIONES", contador, sel);
     for (int i = 0; i < 10; i++)
         n0_celda(v, r, nom[i], ids[i], NULL, N0_MARCA_NINGUNA);

@@ -2,7 +2,7 @@
 {{$t := .Tema}}{{$v := .Capturas}}
 {{with .App}}
 <div class="una-app">
-  <img class="pantalla" src="/captura/{{.ID}}-{{$t}}.png?v={{$v}}" width="480" height="800" alt="{{.Nombre}} en el aparato">
+  <img class="pantalla" src="/captura/{{.ID}}-{{$t}}.png?v={{$v}}" width="480" height="800" alt="{{.Nombre}} en el dispositivo">
   <div class="pila">
     <div class="presenta">
       <span class="app-ico">{{template "ico" .Icono}}</span>
@@ -10,7 +10,7 @@
       {{template "obtener" (con "App" . "A" "ficha")}}
     </div>
     <section class="marco">
-      <header><h2>Qué hace</h2></header>
+      <header><h2>Descripción</h2></header>
       <div class="dentro"><p class="lectura">{{.Texto}}</p>
         {{if .Ruta}}<div class="botones"><a class="boton" href="{{.Ruta}}">Abrir en el panel</a></div>{{end}}</div>
     </section>
@@ -21,9 +21,9 @@
     <section class="marco">
       <header><h2>Información</h2></header>
       <div class="dentro"><dl class="pares">
-        <div><dt>En el aparato</dt><dd>{{if .Puesta}}{{if .Espera}}Sale al sincronizar{{else}}Puesta{{end}}{{else}}{{if .Espera}}Se quita al sincronizar{{else}}No está{{end}}{{end}}</dd></div>
+        <div><dt>En el dispositivo</dt><dd>{{if .Puesta}}{{if .Espera}}Se añadirá al sincronizar{{else}}Añadida{{end}}{{else}}{{if .Espera}}Se quitará al sincronizar{{else}}No añadida{{end}}{{end}}</dd></div>
         <div><dt>Categoría</dt><dd>{{.Categoria}}</dd></div>
-        <div><dt>Sus datos</dt><dd>{{.Datos}}</dd></div>
+        <div><dt>Origen de los datos</dt><dd>{{.Datos}}</dd></div>
       </dl></div>
     </section>
   </div>

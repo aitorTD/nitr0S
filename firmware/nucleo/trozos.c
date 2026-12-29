@@ -7,7 +7,7 @@
 #include "vista.h"
 
 const char *n0_trozo_nombre(n0_trozo_que_t que) {
-    static const char *const N[N0_TROZO__N] = {"Ninguno", "Recordatorios", "Horario", "Compra", "Calendario", "Clima"};
+    static const char *const N[N0_TROZO__N] = {"Ninguno", "Recordatorios", "Horario", "Compra", "Calendario", "Tiempo"};
     return que < N0_TROZO__N ? N[que] : N[0];
 }
 
@@ -142,7 +142,7 @@ static void clima(n0_trozo_t *t, int32_t hoy, int max) {
 
 void n0_trozo(n0_trozo_t *t, n0_trozo_que_t que, int64_t ahora_s, int32_t desfase_s, n0_trozo_fila_t *f, int max,
               bool solo) {
-    static const char *const TITULO[N0_TROZO__N] = {"", "RECORDATORIOS", "HORARIO DE HOY", "COMPRA", "CALENDARIO", "CLIMA"};
+    static const char *const TITULO[N0_TROZO__N] = {"", "RECORDATORIOS", "HORARIO DE HOY", "COMPRA", "CALENDARIO", "TIEMPO"};
     if (que >= N0_TROZO__N) que = N0_TROZO_NADA;
     memset(t, 0, sizeof(*t));
     memset(f, 0, sizeof(*f) * (size_t)max);

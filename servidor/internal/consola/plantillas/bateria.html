@@ -1,11 +1,11 @@
 {{template "cabeza" .}}
-<div class="titulo"><div><h1>Batería</h1>{{with .Ultima}}<p>Medida {{hace .Cuando.Unix}}</p>{{end}}</div></div>
+<div class="titulo"><div><h1>Batería</h1>{{with .Ultima}}<p>Última medida: {{hace .Cuando.Unix}}</p>{{end}}</div></div>
 {{if .G}}
 <div class="cifras">
-  <div><b>{{.Ultima.Pct}}%</b><span>{{if .Ultima.Cable}}Con cable{{else if .Ultima.Apagado}}Nivel, apagado{{else}}Nivel{{end}}</span></div>
-  <div><b>{{if .Quedan}}{{printf "%.1f" .Quedan}} días{{else}}—{{end}}</b><span>De uso hasta el 10%</span></div>
-  <div><b>{{if .Dura}}{{printf "%.1f" .Dura}} días{{else}}—{{end}}</b><span>De uso por carga</span></div>
-  <div><b>{{if .Apagado}}{{printf "%.1f" .Apagado}}%{{else}}—{{end}}</b><span>Al día, apagado</span></div>
+  <div><b>{{.Ultima.Pct}}%</b><span>{{if .Ultima.Cable}}En carga{{else if .Ultima.Apagado}}Nivel, apagado{{else}}Nivel{{end}}</span></div>
+  <div><b>{{if .Quedan}}{{printf "%.1f" .Quedan}} días{{else}}—{{end}}</b><span>De uso restante, hasta el 10%</span></div>
+  <div><b>{{if .Dura}}{{printf "%.1f" .Dura}} días{{else}}—{{end}}</b><span>De autonomía por carga</span></div>
+  <div><b>{{if .Apagado}}{{printf "%.1f" .Apagado}}%{{else}}—{{end}}</b><span>Consumo diario apagado</span></div>
 </div>
 {{end}}
 <div class="marco">
@@ -24,25 +24,25 @@
         <circle class="cruz" r="5" fill="var(--tinta)" stroke="var(--base)" stroke-width="2" visibility="hidden"/>
       </svg>
       <output hidden></output>
-      {{if or .G.Cable .G.HayApagado}}<p class="nota ley">{{if .G.Cable}}<span><i class="suave"></i>Con cable</span>{{end}}{{if .G.HayApagado}}<span><i class="puntos"></i>Apagado</span>{{end}}</p>{{end}}
+      {{if or .G.Cable .G.HayApagado}}<p class="nota ley">{{if .G.Cable}}<span><i class="suave"></i>En carga</span>{{end}}{{if .G.HayApagado}}<span><i class="puntos"></i>Apagado</span>{{end}}</p>{{end}}
     </div>
   {{else}}
-    <p class="vacio">Aún no hay medidas de estos {{.Dias}} días. El aparato las apunta solo y las sube al sincronizar.</p>
+    <p class="vacio">No hay medidas de los últimos {{.Dias}} días. El dispositivo las registra y las envía al sincronizar.</p>
   {{end}}
   </div>
 </div>
 
 <div class="marco">
-  <header><h2>Cada carga</h2><span class="dato">De un enchufe al siguiente</span></header>
+  <header><h2>Historial de cargas</h2><span class="dato">Desde una carga hasta la siguiente</span></header>
   {{if .Usos}}
   <table class="muchas">
-    <thead><tr><th>Cuándo</th><th>Nivel</th><th class="num">Encendido</th><th class="num">Gasto al día</th><th class="num">Del 100 al 10%</th>
-      <th class="num">Activo al día</th><th class="num">Wifi al día</th><th class="num">Refrescos al día</th><th class="num">Apagado</th></tr></thead>
+    <thead><tr><th>Cuándo</th><th>Nivel</th><th class="num">Encendido</th><th class="num">Consumo diario</th><th class="num">Del 100 al 10%</th>
+      <th class="num">Actividad diaria</th><th class="num">Wifi diaria</th><th class="num">Refrescos diarios</th><th class="num">Apagado</th></tr></thead>
     <tbody>{{range .Usos}}
       <tr><td class="titular"><span class="seguido">{{.Desde.Local.Format "02-01 15:04"}} a</span> <span class="seguido">{{.Hasta.Local.Format "02-01 15:04"}}</span></td>
         <td class="seguido" data-t="Nivel">{{.Empieza}} → {{.Acaba}}%</td><td class="num" data-t="Encendido">{{printf "%.1f" .Encendido.Dias}} días</td>
-        {{if .Medible}}<td class="num" data-t="Gasto al día">{{printf "%.1f" .Encendido.PorDia}}%</td><td class="num" data-t="Del 100 al 10%"><b>{{printf "%.1f" .Duracion}} días</b></td>
-        <td class="num" data-t="Activo al día">{{printf "%.0f" .DespiertoDia}} min</td><td class="num" data-t="Wifi al día">{{printf "%.1f" .RadioDia}} min</td><td class="num" data-t="Refrescos al día">{{printf "%.0f" .PintadosDia}}</td>{{else}}<td class="num" data-t="Gasto al día">—</td><td class="num" data-t="Del 100 al 10%">—</td><td class="num" data-t="Activo al día">—</td><td class="num" data-t="Wifi al día">—</td><td class="num" data-t="Refrescos al día">—</td>{{end}}
+        {{if .Medible}}<td class="num" data-t="Consumo diario">{{printf "%.1f" .Encendido.PorDia}}%</td><td class="num" data-t="Del 100 al 10%"><b>{{printf "%.1f" .Duracion}} días</b></td>
+        <td class="num" data-t="Actividad diaria">{{printf "%.0f" .DespiertoDia}} min</td><td class="num" data-t="Wifi diaria">{{printf "%.1f" .RadioDia}} min</td><td class="num" data-t="Refrescos diarios">{{printf "%.0f" .PintadosDia}}</td>{{else}}<td class="num" data-t="Consumo diario">—</td><td class="num" data-t="Del 100 al 10%">—</td><td class="num" data-t="Actividad diaria">—</td><td class="num" data-t="Wifi diaria">—</td><td class="num" data-t="Refrescos diarios">—</td>{{end}}
         <td class="num" data-t="Apagado">{{if .Apagado.Tiempo}}{{printf "%.1f" .Apagado.Dias}} días{{if .ApagadoMedible}}, al {{printf "%.1f" .Apagado.PorDia}}%{{end}}{{else}}—{{end}}</td></tr>{{end}}
     </tbody>
   </table>

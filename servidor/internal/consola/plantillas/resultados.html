@@ -10,24 +10,24 @@
       {{if gt .AltoBien 0.0}}<rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YBien}}" width="{{printf "%.1f" .Ancho}}" height="{{printf "%.1f" .AltoBien}}" fill="var(--tinta)"/>{{end}}</g>{{end}}
   </svg>
   <output hidden></output>
-  {{if .Dos}}<p class="nota ley"><span><i class="lleno"></i>Bien</span><span><i class="rayado"></i>Mal</span></p>{{end}}
+  {{if .Dos}}<p class="nota ley"><span><i class="lleno"></i>Aciertos</span><span><i class="rayado"></i>Fallos</span></p>{{end}}
 </div>{{end}}{{end}}
 {{template "cabeza" .}}
 {{if not .R.Todo.Total}}
 <div class="titulo"><h1>Resultados</h1></div>
 <div class="marco estrecha">
-  <p class="vacio">Aún no ha llegado ninguna respuesta. El aparato las sube al sincronizar.</p>
+  <p class="vacio">Aún no hay respuestas. El dispositivo las envía al sincronizar.</p>
 </div>
 {{else}}
-<div class="titulo"><div><h1>Resultados</h1><p>{{.R.Todo.Total}} respuestas · {{.R.Todo.Nota}}% bien desde el principio</p></div></div>
+<div class="titulo"><div><h1>Resultados</h1><p>{{.R.Todo.Total}} respuestas · {{.R.Todo.Nota}}% de aciertos en total</p></div></div>
 <div class="cifras">
   <div><b>{{.R.Semana.Total}}</b><span>Preguntas en 7 días</span></div>
-  <div><b>{{if .R.Semana.Total}}{{.R.Semana.Nota}}%{{else}}—{{end}}</b><span>Bien en 7 días</span></div>
-  <div><b>{{len .R.Bancos}}</b><span>{{if eq (len .R.Bancos) 1}}Banco empezado{{else}}Bancos empezados{{end}}</span></div>
+  <div><b>{{if .R.Semana.Total}}{{.R.Semana.Nota}}%{{else}}—{{end}}</b><span>Aciertos en 7 días</span></div>
+  <div><b>{{len .R.Bancos}}</b><span>{{if eq (len .R.Bancos) 1}}Banco iniciado{{else}}Bancos iniciados{{end}}</span></div>
 </div>
 {{with .G}}
 <section class="marco">
-  <header><h2>Preguntas de cada día</h2><span class="dato">Últimos {{$.NDias}} días</span></header>
+  <header><h2>Preguntas por día</h2><span class="dato">Últimos {{$.NDias}} días</span></header>
   <div class="dentro">
     {{template "barras" (con "G" . "Que" "Preguntas contestadas cada día, bien y mal")}}
   </div>
@@ -37,10 +37,10 @@
 <div class="dos igual">
 <div class="pila">
 <section class="marco">
-  <header><h2>Por banco</h2></header>
+  <header><h2>Resultados por banco</h2></header>
   <ul class="filas">{{range .R.Bancos}}
     <li><div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Nombre}}</span>
-      <span class="meta">{{.Total}} respuestas · {{.Mal}} mal</span><span class="barra-nota"><i style="width:{{.Nota}}%"></i></span></span>
+      <span class="meta">{{.Total}} respuestas · {{cuenta .Mal "fallo" "fallos"}}</span><span class="barra-nota"><i style="width:{{.Nota}}%"></i></span></span>
       <b class="nota-de">{{.Nota}}%</b></div></li>{{end}}
   </ul>
 </section>
@@ -57,11 +57,11 @@
 
 {{if .R.Falladas}}
 <div class="marco">
-  <header><h2>Las que más fallas</h2></header>
+  <header><h2>Preguntas con más fallos</h2></header>
   <ul class="filas">{{range .R.Falladas}}
     <li><details class="fila">
       <summary><span class="cuerpo"><span class="nombre">{{.Enunciado}}</span>
-        <span class="meta">Fallada {{.Mal}} de {{.Total}} · {{.Banco}}</span></span></summary>
+        <span class="meta">{{cuenta .Mal "fallo" "fallos"}} en {{cuenta .Total "respuesta" "respuestas"}} · {{.Banco}}</span></span></summary>
       <div class="dentro"><p><b>{{.Correcta}}</b></p></div>
     </details></li>{{end}}
   </ul>

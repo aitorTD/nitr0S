@@ -91,7 +91,7 @@ func TestPonerseAlDiaNoGastaElAviso(t *testing.T) {
 	b := new(strings.Builder)
 	_, _ = bufio.NewReader(resp.Body).WriteTo(b)
 	resp.Body.Close()
-	noDebe(t, b.String(), "sin texto")
+	noDebe(t, b.String(), "Escribe un texto")
 	_, h := f.get("/listas")
-	debe(t, h, "sin texto")
+	debe(t, h, "Escribe un texto")
 }

@@ -2,7 +2,7 @@
 {{define "campos-pregunta"}}
 <div class="campo"><label for="e{{.K}}">Pregunta</label>
   <textarea id="e{{.K}}" name="enunciado" rows="3" required maxlength="{{.D.MaxEnunciado}}">{{with .P}}{{.Enunciado}}{{end}}</textarea></div>
-<fieldset class="respuestas"><legend>Respuestas. Marca la letra de la correcta.</legend>
+<fieldset class="respuestas"><legend>Respuestas. Marca la letra de la respuesta correcta.</legend>
   {{$n := 0}}{{$D := .D}}
   {{with .P}}{{$p := .}}{{range $i, $o := .Opciones}}
   <div class="opcion"><label><input type="radio" name="correcta" value="{{$i}}" required{{if $p.Es $i}} checked{{end}} aria-label="La {{letra $i}} es la correcta"><span>{{letra $i}}</span></label>
@@ -21,18 +21,18 @@
   <textarea id="r{{.K}}" name="reverso" rows="4" required data-bytes="767">{{with .P}}{{range .Opciones}}{{.}}{{end}}{{end}}</textarea></div>
 {{end}}
 {{define "campo-varias"}}
-<div class="campo"><label for="v{{.K}}">Tarjetas, una por renglón</label>
+<div class="campo"><label for="v{{.K}}">Tarjetas, una por línea</label>
   <textarea id="v{{.K}}" name="varias" rows="7" required placeholder="Francia | París&#10;Italia | Roma">{{.Texto}}</textarea>
-  <p class="nota">El anverso y el reverso se separan con una barra. También vale pegarlas de una hoja de cálculo de dos columnas.</p></div>
+  <p class="nota">El anverso y el reverso se separan con una barra vertical. También puedes pegar dos columnas de una hoja de cálculo.</p></div>
 {{end}}
 {{template "cabeza" .}}
 {{$d := .}}
 <div class="titulo">
-  <div><h1>{{.P.Nombre}}</h1><p>{{if .P.Clave}}{{.P.Rotulo}}{{else}}Sin categoría: no sale en el aparato{{end}} · {{.P.Preguntas}} · del {{.P.CreadoEn.Local.Format "02-01-2006"}}</p></div>
+  <div><h1>{{.P.Nombre}}</h1><p>{{if .P.Clave}}{{.P.Rotulo}}{{else}}Sin categoría: no aparece en el dispositivo{{end}} · {{.P.Preguntas}} · del {{.P.CreadoEn.Local.Format "02-01-2006"}}</p></div>
 </div>
 <div class="dos">
   <section class="marco">
-    <header><h2>{{if .P.Mazo}}Tarjetas{{else}}Preguntas{{end}}</h2><span class="dato">Toca una para corregirla</span></header>
+    <header><h2>{{if .P.Mazo}}Tarjetas{{else}}Preguntas{{end}}</h2><span class="dato">Selecciona una para editarla</span></header>
     <ul class="filas">{{range $i, $q := .B.Preguntas}}
       <li id="p{{.QuestionID}}"{{if eq .QuestionID $d.Mira}} class="mira"{{end}}><details class="fila">
         <summary><span class="cuerpo"><span class="nombre">{{.Enunciado}}</span><span class="meta">{{if $d.P.Mazo}}{{range .Opciones}}{{.}}{{end}}{{else}}{{range $j, $o := .Opciones}}{{if $q.Es $j}}{{letra $j}}. {{$o}}{{end}}{{end}}{{end}}</span></span></summary>
@@ -59,7 +59,7 @@
       </form>
     </section>
     {{if .P.Mazo}}<details class="marco"{{if .Varias}} open data-borrador{{end}}>
-      <summary><h2>Añadir varias de golpe</h2></summary>
+      <summary><h2>Añadir varias a la vez</h2></summary>
       <form class="dentro" method="post" action="/bancos/varias">
         <input type="hidden" name="hash" value="{{.P.Hash}}">
         {{template "campo-varias" (con "K" "mas" "Texto" .Varias)}}
@@ -72,14 +72,14 @@
         <form id="nombre" method="post" action="/bancos/nombre">
           <input type="hidden" name="hash" value="{{.P.Hash}}">
           <div class="campo"><label for="nom">Nombre</label><input id="nom" name="nombre" value="{{.P.Nombre}}" required autocomplete="off"></div>
-          {{if not .P.Mazo}}<div class="campo"><label for="cat">En qué test sale</label>
+          {{if not .P.Mazo}}<div class="campo"><label for="cat">Test de destino</label>
             <select id="cat" name="categoria" required>{{if not .P.Clave}}<option value="">Elige</option>{{end}}
               {{range .DeTest}}<option value="{{.Clave}}"{{if eq .Clave $d.P.Clave}} selected{{end}}>{{.Rotulo}}</option>{{end}}</select></div>{{end}}
         </form>
         <div class="botones">
           <button class="fuerte" type="submit" form="nombre">Guardar</button>
           <a class="boton" href="/bancos?editar={{.P.Hash}}#publicar">Ver el JSON</a>
-          <form class="derecha" method="post" action="/bancos/retirar" data-pregunta="¿Retirar este {{if .P.Mazo}}mazo{{else}}banco{{end}} del aparato? Sus resultados se quedan.">
+          <form class="derecha" method="post" action="/bancos/retirar" data-pregunta="¿Retirar este {{if .P.Mazo}}mazo{{else}}banco{{end}} del dispositivo? Sus resultados se conservarán.">
             <input type="hidden" name="hash" value="{{.P.Hash}}"><button type="submit">Retirar</button>
           </form>
         </div>

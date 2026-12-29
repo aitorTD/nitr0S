@@ -11,7 +11,7 @@ import (
 func TestBateria(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
-	if _, html := f.get("/bateria"); !strings.Contains(html, "Aún no hay medidas") || !strings.Contains(html, "</html>") {
+	if _, html := f.get("/bateria"); !strings.Contains(html, "No hay medidas de los últimos") || !strings.Contains(html, "</html>") {
 		t.Fatal("sin medidas no lo dice")
 	}
 	crudo, err := os.ReadFile("../../../firmware/pruebas/datos/muestras.bin")

@@ -48,7 +48,7 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 	// una vez. Es la misma razón por la que Validar devuelve todos los errores
 	// y no el primero.
 	if _, ok := bancos.Rotulo(cat); !ok {
-		errs = append(errs, "hay que elegir dónde salen: Test TAI, Test Psicología o Tarjetas")
+		errs = append(errs, "Elige el destino: Test TAI, Test Psicología o Tarjetas.")
 	}
 	if errs != nil {
 		c.pintarBancos(w, r, map[string]any{
@@ -63,7 +63,7 @@ func (c *Consola) bancosPublicar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Se redirige, y así recargar la página no lo publica otra vez.
-	c.avisar(r, aviso{Texto: fmt.Sprintf("«%s» publicado en %s, con %s. El aparato se lo baja al sincronizar.",
+	c.avisar(r, aviso{Texto: fmt.Sprintf("«%s» publicado en %s, con %s. El dispositivo lo descargará al sincronizar.",
 		b.Nombre, rotuloCategoria(cat), cuantas(len(b.Preguntas), cat == bancos.Tarjetas))})
 	http.Redirect(w, r, "/bancos", http.StatusSeeOther)
 }
@@ -97,7 +97,7 @@ func (c *Consola) bancosRetirar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if hay {
-		c.avisar(r, aviso{Texto: nombre + " retirado. Desaparece del aparato al sincronizar; sus resultados se quedan."})
+		c.avisar(r, aviso{Texto: nombre + " retirado. Se quitará del dispositivo al sincronizar. Sus resultados se conservan."})
 	}
 	http.Redirect(w, r, "/bancos", http.StatusSeeOther)
 }

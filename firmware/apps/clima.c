@@ -106,15 +106,15 @@ static void vacia(n0_ctx_t *c, n0_vista_t *v, int16_t p) {
     else if (e->p.n_dias == 0)
         n0_vacio(v, p, "Sin previsión", "Actualiza el servidor y sincroniza.");
     else
-        n0_vacio(v, p, "Previsión caducada", "Sincroniza para actualizarla.");
+        n0_vacio(v, p, "Previsión desactualizada", "Sincroniza para actualizarla.");
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
 }
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
-    if (e->p.ciudad[0]) snprintf(e->pantalla, sizeof(e->pantalla), "Clima · %s", e->p.ciudad);
-    else snprintf(e->pantalla, sizeof(e->pantalla), "Clima");
+    if (e->p.ciudad[0]) snprintf(e->pantalla, sizeof(e->pantalla), "Tiempo · %s", e->p.ciudad);
+    else snprintf(e->pantalla, sizeof(e->pantalla), "Tiempo");
     int16_t p = n0_pantalla(v, e->pantalla);
     if (e->n == 0) {
         vacia(c, v, p);
@@ -234,7 +234,7 @@ const n0_app_t n0_app_clima = {
     .ficha = &FICHA,
     .api_required = 1,
     .id = "clima",
-    .nombre = "Clima",
+    .nombre = "Tiempo",
     .capacidades = N0_CAP_STORE | N0_CAP_TIME_STATUS,
     .al_arrancar = arrancar,
     .al_evento = evento,

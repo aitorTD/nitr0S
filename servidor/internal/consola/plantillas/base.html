@@ -51,7 +51,7 @@
 </svg>
 <header class="arriba">
   <a class="logo" href="/" aria-label="nitr0S, inicio">nitr<i>0</i><b>S</b></a>
-  <span class="sinc">{{if not .Aparato}}&nbsp;{{else if .Aparato.Visto}}Sincronizado {{hace .Aparato.Visto}}{{else}}Sin conectar{{end}}</span>
+  <span class="sinc">{{if not .Aparato}}&nbsp;{{else if .Aparato.Visto}}Sincronizado {{hace .Aparato.Visto}}{{else}}Sin sincronizar{{end}}</span>
 </header>
 <!-- En el teléfono: cómo se llama la página cuando su título ya no se ve, y por dónde se vuelve. -->
 <div class="tope" aria-hidden="true">{{with .Padre}}<a href="{{.Ruta}}" tabindex="-1">{{.Rotulo}}</a>{{end}}<b></b></div>
@@ -68,9 +68,9 @@
   </nav>
   <div class="mandos">
     <button id="modo" type="button">Modo</button>
-    <form method="post" action="/logout"><button type="submit">Salir</button></form>
+    <form method="post" action="/logout"><button type="submit">Cerrar sesión</button></form>
   </div>
-  <p class="version lit"><a href="/versiones" title="Qué trajo cada versión">{{.Version}}</a></p>
+  <p class="version lit"><a href="/versiones" title="Novedades de cada versión">{{.Version}}</a></p>
 </aside>
 <a class="velo" href="#" aria-label="Cerrar" tabindex="-1"></a>
 <nav class="abajo" aria-label="Principales">

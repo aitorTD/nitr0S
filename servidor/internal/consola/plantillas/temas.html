@@ -2,7 +2,7 @@
 {{$d := .}}
 <div class="titulo">
   <div><h1>Temas</h1>
-    <p>{{if .Solo}}El panel ya lo lleva. El aparato todavía no tiene este tema y sigue con el suyo.{{else if .Espera}}El panel ya lo lleva. El aparato, al sincronizar.{{else}}Se cambia a la vez en el panel y en el aparato.{{end}}</p></div>
+    <p>{{if .Solo}}El tema solo está aplicado en el panel. El dispositivo aún no lo incluye y conserva el anterior.{{else if .Espera}}El tema ya está aplicado en el panel. En el dispositivo se aplicará al sincronizar.{{else}}El tema se aplica al panel y al dispositivo.{{end}}</p></div>
 </div>
 <form class="temas" method="post" action="/temas">
   {{range .Temas}}

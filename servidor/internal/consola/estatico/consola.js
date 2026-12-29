@@ -93,7 +93,7 @@
     if (p && p.ok && p.html) return pintar(p, u, puesta ? { callado: !!g, sigue: true } : como);
     if (p && p.ok) { location.href = url; return; }
     if (!puesta) poner();
-    if (g || !$('main > .hueco')) decir((p ? 'La Pi no ha podido abrir la página' : 'No hay conexión con la Pi') + ': esto es lo último que se vio.');
+    if (g || !$('main > .hueco')) decir((p ? 'El servidor no ha podido abrir la página' : 'No hay conexión con el servidor') + '. Se muestra la última versión guardada.');
     else sinPagina(p && p.texto.trim());
   }
   window.ir = ir;
@@ -108,7 +108,7 @@
       if (!p.html) { decir(p.texto.trim() || 'No se ha podido guardar.'); return false; }
       if (yo === turno) pintar(p, new URL(p.url), { envio: true, forma });
       return true;
-    }).catch(() => { decir('No hay conexión con la Pi: no se ha guardado.'); return false; })
+    }).catch(() => { decir('No hay conexión con el servidor. El cambio no se ha guardado.'); return false; })
       .finally(() => { enviando--; preparar(2500); });
     return cola;
   }
@@ -131,7 +131,7 @@
       olvidar();
       if (html && location.pathname === casa) pintar({ texto: x.responseText, url: x.responseURL, cuando: Date.now() }, new URL(x.responseURL), { envio: true, forma: f });
     };
-    x.onerror = () => fin('Se ha cortado la conexión con la Pi: no se ha subido.');
+    x.onerror = () => fin('Se ha interrumpido la conexión con el servidor. La subida no se ha completado.');
     x.open('POST', f.getAttribute('action'));
     x.send(new FormData(f));
   }
@@ -327,7 +327,7 @@
   }
   let insiste;
   function sinPagina(texto) {
-    const c = crea('div', 'marco estrecha sin-pagina'), p = crea('p', 'vacio', texto || 'No hay conexión con la Pi.'), b = crea('button', 'fuerte', 'Reintentar');
+    const c = crea('div', 'marco estrecha sin-pagina'), p = crea('p', 'vacio', texto || 'No hay conexión con el servidor.'), b = crea('button', 'fuerte', 'Reintentar');
     b.type = 'button';
     b.onclick = () => { b.disabled = true; otraVez(); };
     c.append(p, b);
@@ -639,7 +639,7 @@
   function paleta() {
     if ($('dialog[open]')) return;
     const q = crea('dialog', 'marco paleta'), i = crea('input'), l = crea('ul');
-    i.type = 'search'; i.placeholder = 'Buscar, ir a una página o apuntar algo'; i.autocomplete = 'off'; i.spellcheck = false;
+    i.type = 'search'; i.placeholder = 'Buscar, abrir una página o añadir un elemento'; i.autocomplete = 'off'; i.spellcheck = false;
     i.setAttribute('aria-label', i.placeholder); i.setAttribute('role', 'combobox'); i.setAttribute('aria-expanded', 'true'); i.setAttribute('aria-controls', 'paleta');
     l.id = 'paleta'; l.setAttribute('role', 'listbox');
     q.append(i, l); d.body.append(q);
@@ -748,7 +748,7 @@
     };
     if (t.length < 2) return pon();
     fetch('/clima/lugares?q=' + encodeURIComponent(t)).then(r => r.text())
-      .then(h => pon(...$$('#lugares > *', new DOMParser().parseFromString(h, 'text/html'))), () => pon(crea('li', 'vacio', 'No hay conexión con la Pi.')));
+      .then(h => pon(...$$('#lugares > *', new DOMParser().parseFromString(h, 'text/html'))), () => pon(crea('li', 'vacio', 'No hay conexión con el servidor.')));
   }
   const deLugar = i => i.closest && i.closest('#lugar [type=search]');
   d.addEventListener('input', e => { if (deLugar(e.target)) { clearTimeout(busca); busca = setTimeout(lugares, 120, e.target); } });
@@ -766,7 +766,7 @@
   // mano, manda ese y aquí se apaga.
   const mirado = () => { try { return +localStorage.sigue || 0; } catch (e) { return 0; } };
   const seguir = v => { try { if (v) localStorage.sigue = v; else localStorage.removeItem('sigue'); } catch (e) { /* sin memoria, vale para esta vez */ } };
-  const PIDE = 'El tiempo del panel y del aparato será el de donde estés.';
+  const PIDE = 'El panel y el dispositivo mostrarán el tiempo de tu ubicación.';
   let mirando = false, intento = 0, porque = '';
 
   // Le dice a la Pi dónde está. Si no se puede, el error lleva lo que hay que contar, y «fuera» si es
@@ -775,13 +775,13 @@
     const mal = (texto, fuera) => Object.assign(new Error(texto), { fuera }), que = new URLSearchParams({ activa });
     if (activa !== 0) {
       const c = await new Promise((si, no) => navigator.geolocation.getCurrentPosition(p => si(p.coords), e => no(e.code === 1
-        ? mal('El navegador no tiene permiso para usar la ubicación. Dáselo en sus ajustes y vuelve a activarlo.', true)
-        : mal('No se ha podido saber dónde está este dispositivo.')), { maximumAge: activa ? 0 : 600000, timeout: 20000 }));
-      if (c.accuracy > 30000) throw mal('Este dispositivo solo sabe dónde está con un margen de ' + Math.round(c.accuracy / 1000) + ' km.');
+        ? mal('El navegador no tiene permiso para usar la ubicación. Concédelo en sus ajustes y vuelve a activar esta opción.', true)
+        : mal('No se ha podido obtener la ubicación.')), { maximumAge: activa ? 0 : 600000, timeout: 20000 }));
+      if (c.accuracy > 30000) throw mal('La ubicación tiene un margen de error de ' + Math.round(c.accuracy / 1000) + ' km. Es demasiado para elegir el municipio.');
       que.set('lat', c.latitude.toFixed(2)); que.set('lon', c.longitude.toFixed(2));  // un kilómetro basta
     }
-    const r = await fetch('/clima/aqui', { method: 'POST', body: que }).catch(() => { throw mal('No hay conexión con la Pi.'); });
-    if (r.redirected) throw mal('Hay que volver a entrar en el panel.');
+    const r = await fetch('/clima/aqui', { method: 'POST', body: que }).catch(() => { throw mal('No hay conexión con el servidor.'); });
+    if (r.redirected) throw mal('La sesión ha caducado. Inicia sesión de nuevo.');
     if (!r.ok) throw mal((await r.text()).trim(), r.status === 409);
     const l = await r.json();
     if (l.cambia) tiempo = null;
@@ -799,7 +799,7 @@
     if (!mirando && mirado() && !i.hasAttribute('data-sigue')) seguir(0);
     i.checked = puede && (mirando || mirado() > 0);
     i.disabled = !puede || mirando;
-    $('.meta', i.closest('label')).textContent = !puede ? 'Hace falta entrar en el panel por https.' : mirando ? 'Buscando dónde estás…'
+    $('.meta', i.closest('label')).textContent = !puede ? 'Para usar la ubicación, abre el panel mediante HTTPS.' : mirando ? 'Obteniendo la ubicación…'
       : porque || (i.checked ? 'Activada. Se comprueba al abrir el panel.' : PIDE);
   }
   d.addEventListener('change', async e => {
@@ -830,7 +830,7 @@
     try {
       const l = await mirar('');
       seguir(Date.now());
-      if (l.cambia) decir('El tiempo es ahora el de ' + l.nombre + '.', true);
+      if (l.cambia) decir('La previsión corresponde ahora a ' + l.nombre + '.', true);
     } catch (x) { if (x.fuera) { seguir(0); porque = x.message; } }
     mirando = false;
     ubicacion();
@@ -940,8 +940,8 @@
     let n = t.nextElementSibling;
     if (!n || !n.classList.contains('cuenta')) { if (b < tope * .8) return; t.after(n = crea('p', 'nota cuenta')); }
     n.hidden = b < tope * .8;
-    n.textContent = sobra > 0 ? 'Se pasa en ' + sobra + ' de lo que cabe en el aparato.' : 'Quedan ' + -sobra + ' letras.';
-    t.setCustomValidity(sobra > 0 ? 'Es demasiado larga para el aparato.' : '');
+    n.textContent = sobra > 0 ? 'Supera en ' + sobra + ' el máximo del dispositivo.' : 'Quedan ' + -sobra + ' caracteres.';
+    t.setCustomValidity(sobra > 0 ? 'La nota supera el tamaño máximo del dispositivo.' : '');
   }
   d.addEventListener('input', e => { if (e.target.dataset.bytes) contar(e.target); });
 

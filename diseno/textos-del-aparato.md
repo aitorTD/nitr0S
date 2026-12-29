@@ -2,7 +2,7 @@
 
 <!-- Hecho por herramientas/textos.py: no se toca a mano. -->
 
-Los 813 textos que puede enseñar el firmware, sacados del código con
+Los 807 textos que puede enseñar el firmware, sacados del código con
 `python3 herramientas/textos.py`. No se corrige aquí: se corrige en el fichero y la línea que
 dice «Dónde», dentro de `firmware/`, y se vuelve a sacar.
 
@@ -17,15 +17,14 @@ el cable.
 | Texto | Dónde |
 |---|---|
 | OK | nucleo/lanzador.c:26 |
-| «%s» se ha cerrado (%s). | nucleo/lanzador.c:433 |
+| «%s» se ha cerrado por un error (%s). | nucleo/lanzador.c:433 |
 | Error | nucleo/lanzador.c:435 |
-| Vuelve a abrirla. Si se repite, se desactivará. | nucleo/lanzador.c:436 |
+| Ábrela de nuevo. Si el error se repite, la aplicación se desactivará. | nucleo/lanzador.c:436 |
 | Inicio | nucleo/lanzador.c:438 |
 | AHORA MISMO | nucleo/lanzador.c:458 |
 | HACE %d MIN | nucleo/lanzador.c:459 |
 | HACE %d H | nucleo/lanzador.c:460 |
 | HACE %d DÍAS | nucleo/lanzador.c:461 |
-| PENDIENTE | nucleo/lanzador.c:567 |
 | ERROR AL SINCRONIZAR | nucleo/lanzador.c:568 |
 | nitr0S | nucleo/lanzador.c:585, 710 |
 | DESPEJADO | nucleo/lanzador.c:619 |
@@ -49,7 +48,7 @@ el cable.
 | Horario | nucleo/trozos.c:10 |
 | Compra | nucleo/trozos.c:10 |
 | Calendario | nucleo/trozos.c:10 |
-| Clima | nucleo/trozos.c:10 |
+| Tiempo | nucleo/trozos.c:10 |
 | mañana %s | nucleo/trozos.c:80 |
 | HORARIO DE MAÑANA | nucleo/trozos.c:87 |
 | hoy | nucleo/trozos.c:112 |
@@ -59,7 +58,7 @@ el cable.
 | HORARIO DE HOY | nucleo/trozos.c:145 |
 | COMPRA | nucleo/trozos.c:145 |
 | CALENDARIO | nucleo/trozos.c:145 |
-| CLIMA | nucleo/trozos.c:145 |
+| TIEMPO | nucleo/trozos.c:145 |
 | PENDIENTES: %d | nucleo/trozos.c:165 |
 | El dispositivo | nucleo/portada.c:151 |
 | está apagado. | nucleo/portada.c:152 |
@@ -73,11 +72,11 @@ el cable.
 | SIN EMPEZAR | nucleo/render.c:1295 |
 | TERMINADO | nucleo/render.c:1296 |
 | LEÍDO %d%% | nucleo/render.c:1297 |
-| Aquí aparecen palabras sugeridas. | nucleo/render.c:1979 |
-| Para elegir una, sube hasta ella. | nucleo/render.c:1980 |
+| Las palabras sugeridas aparecen aquí. | nucleo/render.c:1979 |
+| Para elegir una, pulsa Arriba. | nucleo/render.c:1980 |
 |   sin datos todavía | nucleo/render.c:2153 |
-| Sin datos de tiempo | nucleo/render.c:2269 |
-| SIN DATOS DE TIEMPO | nucleo/render.c:2511 |
+| Sin datos meteorológicos | nucleo/render.c:2269 |
+| SIN DATOS METEOROLÓGICOS | nucleo/render.c:2511 |
 | Inicio | nucleo/render.c:2629 |
 |   SIN SINCRONIZAR | nucleo/render.c:2634, 2639 |
 | Durante el día | nucleo/render.c:2760 |
@@ -105,7 +104,7 @@ el cable.
 | Este mes | nucleo/render.c:4050 |
 | Total | nucleo/render.c:4050 |
 | Abrir | nucleo/render.c:4285 |
-| Obtener | nucleo/render.c:4285 |
+| Añadir | nucleo/render.c:4285 |
 | %d de %d | nucleo/render.c:4696 |
 | Ant | nucleo/vista.h:250 |
 | Sig | nucleo/vista.h:251 |
@@ -129,21 +128,21 @@ el cable.
 | Ninguno | apps/estado.c:225, 228, 954 |
 |  (repetición) | apps/estado.c:308 |
 | Identificar botón | apps/estado.c:357 |
-| Pulsa un botón | apps/estado.c:359 |
+| Pulsa el botón | apps/estado.c:359 |
 | Pulsa OK | apps/estado.c:361, 399 |
 | Combinación %d | apps/estado.c:374 |
 | Pulsa dos a la vez | apps/estado.c:376 |
 | Mantén OK | apps/estado.c:382 |
 | Valores de fábrica | apps/estado.c:389 |
 | Restaurar | apps/estado.c:390, 830 |
-| Pulsa solo uno | apps/estado.c:405 |
-| Pulsa dos botones a la vez. Han llegado %d. | apps/estado.c:420 |
-| Falta un botón para «%s». | apps/estado.c:442 |
+| Pulsa un solo botón | apps/estado.c:405 |
+| Pulsa dos botones a la vez. Se han detectado %d. | apps/estado.c:420 |
+| Ningún botón tiene la función «%s». | apps/estado.c:442 |
 | No se ha podido guardar. | apps/estado.c:447 |
 | Señal buena | apps/estado.c:458 |
 | Señal media | apps/estado.c:459 |
 | Señal débil | apps/estado.c:460 |
-| Mantén para borrar | apps/estado.c:471 |
+| Mantén pulsado para borrar | apps/estado.c:471 |
 | Guardada | apps/estado.c:473 |
 | Guardada · %s | apps/estado.c:475 |
 | Abierta · %s | apps/estado.c:480 |
@@ -157,7 +156,7 @@ el cable.
 | Contraseña de %s | apps/estado.c:596 |
 | Red borrada | apps/estado.c:640 |
 | Error al borrar | apps/estado.c:640 |
-| Notas del parche | apps/estado.c:713, 819 |
+| Notas de la versión | apps/estado.c:713, 819 |
 | %.*s · Sin instalar | apps/estado.c:718 |
 | Más reciente | apps/estado.c:722 |
 | Más antigua | apps/estado.c:722 |
@@ -165,13 +164,13 @@ el cable.
 | Instalando %s | apps/estado.c:772 |
 | Error al instalar | apps/estado.c:787 |
 | Versión | apps/estado.c:799, 1489 |
-| Espera | apps/estado.c:802, 1353 |
+| En curso | apps/estado.c:802, 1353 |
 | nitr0S | apps/estado.c:806 |
 | Versión actual | apps/estado.c:807 |
-| OK, confirmar | apps/estado.c:808, 822 |
+| Pulsa OK para confirmar | apps/estado.c:808, 822 |
 | Batería baja | apps/estado.c:808, 822 |
 | Descargando %d %% | apps/estado.c:813 |
-| Sincroniza para descargar | apps/estado.c:814 |
+| Sincroniza para descargarla | apps/estado.c:814 |
 | Error al iniciar | apps/estado.c:815 |
 | Actualización | apps/estado.c:817, 1490 |
 | Versión anterior | apps/estado.c:821 |
@@ -181,7 +180,7 @@ el cable.
 | Leer | apps/estado.c:829 |
 | Instalar | apps/estado.c:830 |
 | Mover  | apps/estado.c:891 |
-| Aplicaciones | apps/estado.c:892 |
+| Aplicaciones | apps/estado.c:892, 1481 |
 | Izq. | apps/estado.c:900 |
 | Der. | apps/estado.c:900 |
 | Arriba | apps/estado.c:901, 971, 971, 1327 |
@@ -199,8 +198,8 @@ el cable.
 | Widgets | apps/estado.c:972 |
 | Pantalla de apagado | apps/estado.c:972, 986 |
 | Aspecto | apps/estado.c:973, 973 |
-| Escoge hasta dos | apps/estado.c:973 |
-| Escoge hasta tres | apps/estado.c:973 |
+| Elige hasta dos | apps/estado.c:973 |
+| Elige hasta tres | apps/estado.c:973 |
 | Elegir | apps/estado.c:979, 1388, 1498 |
 | Widgets de inicio | apps/estado.c:986 |
 | Aplicaciones de inicio | apps/estado.c:989 |
@@ -212,11 +211,11 @@ el cable.
 | Sí | apps/estado.c:1049 |
 | No | apps/estado.c:1049 |
 | Palabras aprendidas | apps/estado.c:1051 |
-| OK, borrar | apps/estado.c:1051 |
+| Pulsa OK para borrar | apps/estado.c:1051 |
 | Cambiar | apps/estado.c:1054, 1129, 1330, 1388 |
 | Borrar | apps/estado.c:1055, 1389 |
 | Sincronizar | apps/estado.c:1102, 1120, 1476 |
-| Cada día, incluso apagado | apps/estado.c:1102 |
+| Todos los días, aunque esté apagado | apps/estado.c:1102 |
 | Automática | apps/estado.c:1118 |
 | En casa | apps/estado.c:1118 |
 | Fuera de casa | apps/estado.c:1118 |
@@ -225,7 +224,7 @@ el cable.
 | Sincronizar ahora | apps/estado.c:1122 |
 | Ahora | apps/estado.c:1129 |
 | Botones | apps/estado.c:1303, 1484 |
-| Asígnala a otro botón. | apps/estado.c:1304 |
+| Asigna esa función a un botón. | apps/estado.c:1304 |
 | Funciones | apps/estado.c:1318 |
 | Anterior | apps/estado.c:1329 |
 | Siguiente | apps/estado.c:1329 |
@@ -243,7 +242,7 @@ el cable.
 | %s %s de uso | apps/estado.c:1408 |
 | Queda | apps/estado.c:1408 |
 | Quedan | apps/estado.c:1408 |
-| Midiendo | apps/estado.c:1437, 1443 |
+| Calculando | apps/estado.c:1437, 1443 |
 | %d,%d %% al día | apps/estado.c:1438 |
 | %d,%d días de uso | apps/estado.c:1442 |
 | %d mV | apps/estado.c:1444 |
@@ -253,12 +252,11 @@ el cable.
 | Tensión | apps/estado.c:1448 |
 | Ajustes | apps/estado.c:1465, 1512 |
 | Dispositivo | apps/estado.c:1467 |
-| App Store | apps/estado.c:1481 |
 | Estadísticas | apps/estado.c:1482 |
 | Reloj | apps/estado.c:1483 |
 | Con sugerencias | apps/estado.c:1486 |
-| Lateral izquierda | nucleo/teclas.c:138 |
-| Lateral derecha | nucleo/teclas.c:139 |
+| Lateral izquierdo | nucleo/teclas.c:138 |
+| Lateral derecho | nucleo/teclas.c:139 |
 | Inferior 1 | nucleo/teclas.c:140 |
 | Inferior 2 | nucleo/teclas.c:141 |
 | Inferior 3 | nucleo/teclas.c:142 |
@@ -303,16 +301,16 @@ el cable.
 |---|---|
 | Estudio | apps/tienda.c:26 |
 | Lectura | apps/tienda.c:26 |
-| Día a día | apps/tienda.c:26 |
-| App Store | apps/tienda.c:107, 143 |
+| Uso diario | apps/tienda.c:26 |
+| Aplicaciones | apps/tienda.c:107, 143 |
 | Novedades | apps/tienda.c:114 |
 | Versión | apps/tienda.c:115 |
-| Tus datos | apps/tienda.c:116 |
+| Origen de los datos | apps/tienda.c:116 |
 | Subir | apps/tienda.c:130 |
 | Bajar | apps/tienda.c:130 |
 | Ver | apps/tienda.c:134 |
 | Abrir | apps/tienda.c:134 |
-| Obtener | apps/tienda.c:134 |
+| Añadir | apps/tienda.c:134 |
 | Quitar | apps/tienda.c:135 |
 | Atrás | apps/tienda.c:136 |
 
@@ -341,21 +339,21 @@ el cable.
 | TOTAL: %d | apps/estadisticas.c:159 |
 | Estadísticas | apps/estadisticas.c:225, 243, 279 |
 | Mejor día | apps/estadisticas.c:227 |
-| Media/día | apps/estadisticas.c:227, 227 |
+| Media diaria | apps/estadisticas.c:227, 227 |
 | Mejor mes | apps/estadisticas.c:227 |
 | Racha | apps/estadisticas.c:229 |
-| Día a día | apps/estadisticas.c:230, 230 |
-| Mes a mes | apps/estadisticas.c:230 |
+| Por días | apps/estadisticas.c:230, 230 |
+| Por meses | apps/estadisticas.c:230 |
 | Atrás | apps/estadisticas.c:234, 246, 256, 272 |
 | Cambiar | apps/estadisticas.c:235 |
 | Dato anterior | apps/estadisticas.c:236 |
 | Dato siguiente | apps/estadisticas.c:236 |
 | Anterior | apps/estadisticas.c:237 |
 | Siguiente | apps/estadisticas.c:238 |
-| Sin hora | apps/estadisticas.c:245 |
+| Hora sin ajustar | apps/estadisticas.c:245 |
 | Sincroniza para ajustar la hora. | apps/estadisticas.c:245 |
 | Sin libros leídos | apps/estadisticas.c:255 |
-| Al llegar a la última página se añade aquí. | apps/estadisticas.c:255 |
+| Los libros se añaden al llegar a la última página. | apps/estadisticas.c:255 |
 | Terminados | apps/estadisticas.c:263 |
 | Subir | apps/estadisticas.c:270 |
 | Bajar | apps/estadisticas.c:270 |
@@ -369,7 +367,7 @@ el cable.
 | Test TAI | apps/tests.c:211 |
 | Test | apps/tests.c:548, 736 |
 | Materias | apps/tests.c:550 |
-| Vacío | apps/tests.c:556, 592 |
+| Sin preguntas | apps/tests.c:556, 592 |
 | 1 banco de preguntas | apps/tests.c:557 |
 | %d bancos de preguntas | apps/tests.c:558 |
 | Subir | apps/tests.c:563, 604, 630, 669 |
@@ -387,7 +385,7 @@ el cable.
 | Elegir | apps/tests.c:605 |
 | Opciones | apps/tests.c:616 |
 | Fallos | apps/tests.c:620 |
-| Al azar | apps/tests.c:620 |
+| Orden aleatorio | apps/tests.c:620 |
 | Pendientes | apps/tests.c:620 |
 | Repasar | apps/tests.c:623 |
 | Todas (%d) | apps/tests.c:624 |
@@ -398,22 +396,20 @@ el cable.
 | No | apps/tests.c:627 |
 | Empezar | apps/tests.c:628, 631 |
 | Cambiar | apps/tests.c:631 |
-| No se puede abrir | apps/tests.c:640 |
+| No se ha podido abrir | apps/tests.c:640 |
 | Sincroniza para volver a descargarlo. | apps/tests.c:641 |
 | Volver | apps/tests.c:643 |
 | Pregunta %d de %d | apps/tests.c:650 |
-| Sin solución | apps/tests.c:657 |
+| Sin respuesta correcta | apps/tests.c:657 |
 | Correcta | apps/tests.c:657 |
 | Incorrecta | apps/tests.c:657 |
 | Siguiente | apps/tests.c:659, 682 |
-| Ver nota | apps/tests.c:659 |
+| Resultado | apps/tests.c:659, 684, 691 |
 | Salir | apps/tests.c:660, 671 |
 | Bancos | apps/tests.c:661, 672, 714 |
 | Responder | apps/tests.c:670 |
 | Fallo %d de %d | apps/tests.c:678 |
 | Finalizar | apps/tests.c:682 |
-| Nota | apps/tests.c:684 |
-| Resultado | apps/tests.c:691 |
 | Sin nota | apps/tests.c:693 |
 | Aciertos | apps/tests.c:696 |
 | Preguntas vistas | apps/tests.c:700 |
@@ -421,9 +417,9 @@ el cable.
 | Sin guardar | apps/tests.c:709 |
 | Ver fallos | apps/tests.c:712 |
 | Otro banco | apps/tests.c:712 |
-| Oposiciones y carrera | apps/tests.c:720 |
-| Practica con tus bancos de preguntas de TAI y Psicología, y repasa los fallos. | apps/tests.c:721 |
-| Repaso espaciado: las preguntas falladas se repiten antes. | apps/tests.c:722 |
+| Oposiciones y universidad | apps/tests.c:720 |
+| Bancos de preguntas de TAI y Psicología, con corrección y repaso de los fallos. | apps/tests.c:721 |
+| Repetición espaciada: las preguntas falladas se repiten antes. | apps/tests.c:722 |
 | Panel web | apps/tests.c:724 |
 
 ## Compra
@@ -436,20 +432,19 @@ el cable.
 | PENDIENTES: %d/%d | apps/listas.c:254 |
 | Artículos | apps/listas.c:255 |
 | Completados | apps/listas.c:262 |
-| Lista de la compra | apps/listas.c:262 |
+| Lista de la compra | apps/listas.c:262, 327 |
 | Guardar | apps/listas.c:272 |
 | Sin completados | apps/listas.c:281 |
-| Aquí aparecerán los elementos completados. | apps/listas.c:282 |
+| Los artículos completados aparecerán aquí. | apps/listas.c:282 |
 | Atrás | apps/listas.c:284, 293, 303 |
 | Lista vacía | apps/listas.c:288 |
-| Mantén OK para añadir. | apps/listas.c:288 |
+| Mantén pulsado OK para añadir. | apps/listas.c:288 |
 | Añadir | apps/listas.c:292, 311 |
 | Hechos | apps/listas.c:294, 316 |
 | Subir | apps/listas.c:300 |
 | Bajar | apps/listas.c:300 |
 | Volver | apps/listas.c:308 |
-| La lista de la compra | apps/listas.c:327 |
-| Añade elementos. | apps/listas.c:328 |
+| Añade artículos y márcalos al comprarlos. | apps/listas.c:328 |
 | El teclado sugiere palabras. | apps/listas.c:329 |
 | Panel y dispositivo | apps/listas.c:331 |
 | Compra | apps/listas.c:343 |
@@ -485,7 +480,7 @@ el cable.
 | Recordatorios | apps/tareas.c:478, 491, 560 |
 | Añadir | apps/tareas.c:480, 525 |
 | Borrar | apps/tareas.c:482, 483 |
-| OK, borrar | apps/tareas.c:482 |
+| Pulsa OK para borrar | apps/tareas.c:482 |
 | Elegir | apps/tareas.c:483 |
 | Atrás | apps/tareas.c:483, 514, 526, 536 |
 | Próximos | apps/tareas.c:491, 494 |
@@ -493,16 +488,16 @@ el cable.
 | Hechos | apps/tareas.c:494 |
 | Volver | apps/tareas.c:495 |
 | Sin completados | apps/tareas.c:511 |
-| Aquí aparecerán los elementos completados. | apps/tareas.c:512 |
+| Los recordatorios completados aparecerán aquí. | apps/tareas.c:512 |
 | Sin próximos recordatorios | apps/tareas.c:519 |
-| Mantén OK para añadir. | apps/tareas.c:519, 521 |
+| Mantén pulsado OK para añadir. | apps/tareas.c:519, 521 |
 | Sin recordatorios para hoy | apps/tareas.c:520 |
-| Mantén Atrás para ver los próximos. | apps/tareas.c:520 |
+| Mantén pulsado Atrás para ver los próximos. | apps/tareas.c:520 |
 | Todo completado | apps/tareas.c:521 |
 | Sin recordatorios | apps/tareas.c:521 |
 | Opciones | apps/tareas.c:537 |
 | Avisos con fecha y hora | apps/tareas.c:549 |
-| Consulta los recordatorios de hoy y los próximos. Se pueden repetir cada día, semana o mes. | apps/tareas.c:550 |
+| Recordatorios de hoy y de los próximos días, con repetición diaria, semanal o mensual. | apps/tareas.c:550 |
 | Muestra primero los recordatorios de hoy. | apps/tareas.c:551 |
 | Panel y dispositivo | apps/tareas.c:553 |
 | cada día | nucleo/repetir.c:11 |
@@ -541,7 +536,7 @@ el cable.
 | Sin leer | apps/noticias.c:378 |
 | Leída | apps/noticias.c:378 |
 | Titulares y artículos | apps/noticias.c:404 |
-| Las noticias, listas para leer en cualquier lugar. | apps/noticias.c:405 |
+| Artículos disponibles para leer sin conexión. | apps/noticias.c:405 |
 | Titulares con entradilla. | apps/noticias.c:406 |
 | Panel web | apps/noticias.c:408 |
 
@@ -563,7 +558,7 @@ el cable.
 | Quedan  | apps/horario.c:197 |
 | Hasta las %s | apps/horario.c:203 |
 | Sin más actividades | apps/horario.c:206 |
-| Mañana libre | apps/horario.c:207 |
+| Mañana, sin actividades | apps/horario.c:207 |
 | Después %s | apps/horario.c:212 |
 | Mañana %s | apps/horario.c:217 |
 | Mañana a las %s | apps/horario.c:219 |
@@ -582,7 +577,7 @@ el cable.
 | Día | apps/horario.c:272 |
 | Semana | apps/horario.c:272 |
 | Agenda diaria y semanal | apps/horario.c:279 |
-| Revisa de un vistazo tu horario, cuánto queda y lo que viene después. También se ve la semana entera. | apps/horario.c:280 |
+| Actividad actual, tiempo restante y actividad siguiente. Incluye una vista semanal. | apps/horario.c:280 |
 | Vista semanal y días con horario propio. | apps/horario.c:281 |
 | Panel web | apps/horario.c:283 |
 
@@ -594,11 +589,11 @@ el cable.
 | Sincroniza para descargar la previsión. | apps/clima.c:105 |
 | Sin previsión | apps/clima.c:107 |
 | Actualiza el servidor y sincroniza. | apps/clima.c:107 |
-| Previsión caducada | apps/clima.c:109 |
+| Previsión desactualizada | apps/clima.c:109 |
 | Sincroniza para actualizarla. | apps/clima.c:109 |
 | Atrás | apps/clima.c:111, 220 |
-| Clima · %s | apps/clima.c:116 |
-| Clima | apps/clima.c:117, 237 |
+| Tiempo · %s | apps/clima.c:116 |
+| Tiempo | apps/clima.c:117, 237 |
 | Hoy | apps/clima.c:130, 219 |
 | Mañana | apps/clima.c:130, 186 |
 | AEMET | apps/clima.c:154, 230 |
@@ -670,17 +665,17 @@ el cable.
 | Reanudar | apps/pomodoro.c:156 |
 | Historial | apps/pomodoro.c:157 |
 | Ajustes | apps/pomodoro.c:158, 257 |
-| Saltar | apps/pomodoro.c:159 |
+| Omitir | apps/pomodoro.c:159 |
 | Reiniciar | apps/pomodoro.c:160 |
 | Esta semana | apps/pomodoro.c:164 |
-| Día a día | apps/pomodoro.c:164, 164 |
-| Mes a mes | apps/pomodoro.c:164 |
+| Por días | apps/pomodoro.c:164, 164 |
+| Por meses | apps/pomodoro.c:164 |
 | %d de %d sesión | apps/pomodoro.c:215 |
 | %d de %d sesiones | apps/pomodoro.c:215 |
 | Enfoque | apps/pomodoro.c:221, 253 |
 | Sesiones | apps/pomodoro.c:224 |
 | Descanso | apps/pomodoro.c:227, 253 |
-| Media/día | apps/pomodoro.c:230 |
+| Media diaria | apps/pomodoro.c:230 |
 | %d día | apps/pomodoro.c:233 |
 | %d días | apps/pomodoro.c:233 |
 | Racha | apps/pomodoro.c:234 |
@@ -691,7 +686,7 @@ el cable.
 | Descanso largo | apps/pomodoro.c:253 |
 | Sesiones por ciclo | apps/pomodoro.c:254 |
 | Objetivo diario | apps/pomodoro.c:254 |
-| Aviso al acabar | apps/pomodoro.c:254 |
+| Aviso al finalizar | apps/pomodoro.c:254 |
 | Corto | apps/pomodoro.c:255 |
 | Normal | apps/pomodoro.c:255 |
 | Largo | apps/pomodoro.c:255 |
@@ -704,10 +699,10 @@ el cable.
 | Menos | apps/pomodoro.c:272 |
 | Más | apps/pomodoro.c:273 |
 | Pomodoro | apps/pomodoro.c:281, 312 |
-| Sin hora | apps/pomodoro.c:283 |
+| Hora sin ajustar | apps/pomodoro.c:283 |
 | Sincroniza para ajustar la hora. | apps/pomodoro.c:284 |
 | Temporizador de estudio | apps/pomodoro.c:301 |
-| Alterna periodos de enfoque y descanso, con objetivo diario e historial. Sigue activo con la aplicación cerrada. | apps/pomodoro.c:302 |
+| Periodos de enfoque y descanso, con objetivo diario e historial. Continúa activo con la aplicación cerrada. | apps/pomodoro.c:302 |
 | Diseño adaptado a cada tema. | apps/pomodoro.c:303 |
 | Este dispositivo | apps/pomodoro.c:305 |
 
@@ -716,13 +711,13 @@ el cable.
 | Texto | Dónde |
 |---|---|
 | Preparando el libro… | apps/libros.c:407 |
-| Solo la primera vez. | apps/libros.c:408 |
+| Este paso solo es necesario la primera vez. | apps/libros.c:408 |
 | Atrás | apps/libros.c:410, 431, 451, 458, 474 |
 | Letra menor | apps/libros.c:427 |
 | Letra mayor | apps/libros.c:427 |
-| Menor | apps/libros.c:428 |
-| Mayor | apps/libros.c:429 |
-| Listo | apps/libros.c:430 |
+| Reducir | apps/libros.c:428 |
+| Ampliar | apps/libros.c:429 |
+| Aceptar | apps/libros.c:430 |
 | Anterior | apps/libros.c:436 |
 | Siguiente | apps/libros.c:436 |
 | Letra | apps/libros.c:437 |
@@ -736,8 +731,8 @@ el cable.
 | Subir | apps/libros.c:472 |
 | Bajar | apps/libros.c:472 |
 | Leer | apps/libros.c:473 |
-| Libros de tu tarjeta SD | apps/libros.c:537 |
-| Lee tus libros allá donde estés, en formato .epub o .txt. | apps/libros.c:538 |
+| Libros de la tarjeta SD | apps/libros.c:537 |
+| Lectura de libros en formato EPUB o TXT, sin conexión. | apps/libros.c:538 |
 | Hasta 400 libros en la tarjeta SD, ordenados por título. | apps/libros.c:539 |
 | Tarjeta SD | apps/libros.c:541 |
 
@@ -762,7 +757,7 @@ el cable.
 | Próximo | apps/calendario.c:177 |
 | Hoy | apps/calendario.c:177, 178 |
 | Eventos y recordatorios | apps/calendario.c:185 |
-| Echa un vistazo al mes y a tus eventos. | apps/calendario.c:186 |
+| Consulta el mes y los eventos de cada día. | apps/calendario.c:186 |
 | Incluye los recordatorios, excepto los diarios. | apps/calendario.c:187 |
 | Panel web | apps/calendario.c:189 |
 | Enero | nucleo/calendario.c:69 |
@@ -783,12 +778,11 @@ el cable.
 | Texto | Dónde |
 |---|---|
 | Tarjetas | apps/tarjetas.c:161, 252 |
-| Sin tarjetas | apps/tarjetas.c:163 |
+| Sin tarjetas | apps/tarjetas.c:163, 173 |
 | Crea un mazo en el panel y sincroniza el dispositivo. | apps/tarjetas.c:163 |
 | Atrás | apps/tarjetas.c:164, 183, 213, 222 |
 | Mazos | apps/tarjetas.c:168, 212 |
 | Sin descargar | apps/tarjetas.c:172 |
-| Vacío | apps/tarjetas.c:173 |
 | %d para hoy | apps/tarjetas.c:174 |
 | %d nueva | apps/tarjetas.c:175 |
 | %d nuevas | apps/tarjetas.c:175 |
@@ -805,16 +799,16 @@ el cable.
 | Tarjeta %d de %d | apps/tarjetas.c:216 |
 | Queda %d | apps/tarjetas.c:217 |
 | Quedan %d | apps/tarjetas.c:217 |
-| No se puede abrir | apps/tarjetas.c:221 |
+| No se ha podido abrir | apps/tarjetas.c:221 |
 | Sincroniza para volver a descargarlo. | apps/tarjetas.c:221 |
-| ¿La sabías? | apps/tarjetas.c:226 |
+| ¿Has acertado? | apps/tarjetas.c:226 |
 | No | apps/tarjetas.c:229 |
 | Sí | apps/tarjetas.c:230 |
-| Girar | apps/tarjetas.c:232 |
+| Reverso | apps/tarjetas.c:232 |
 | Salir | apps/tarjetas.c:234 |
 | Tarjetas de estudio | apps/tarjetas.c:241 |
-| Repasa con tarjetas de dos caras. Las falladas se repiten hasta acertarlas. | apps/tarjetas.c:242 |
-| Primera versión. | apps/tarjetas.c:243 |
+| Repaso con tarjetas de dos caras. Las falladas se repiten hasta acertarlas. | apps/tarjetas.c:242 |
+| Versión inicial. | apps/tarjetas.c:243 |
 | Panel web | apps/tarjetas.c:245 |
 | (sin nombre) | apps/estudio.c:70 |
 
@@ -837,13 +831,13 @@ el cable.
 | Todas | apps/notas.c:237 |
 | Sin título | apps/notas.c:240 |
 | Sin notas | apps/notas.c:243 |
-| Mantén OK para escribir una. | apps/notas.c:243 |
+| Mantén pulsado OK para escribir una. | apps/notas.c:243 |
 | Subir | apps/notas.c:252 |
 | Bajar | apps/notas.c:252 |
 | Leer | apps/notas.c:253 |
 | Nueva | apps/notas.c:255 |
 | Notas personales | apps/notas.c:263 |
-| Consulta las notas del panel web, amplíalas o crea otras. | apps/notas.c:264 |
+| Consulta y amplía las notas del panel web o crea otras nuevas. | apps/notas.c:264 |
 | El teclado sugiere palabras. | apps/notas.c:265 |
 | Panel y dispositivo | apps/notas.c:267 |
 
@@ -898,10 +892,10 @@ el cable.
 | Error al escribir en la tarjeta SD. | esp32/nitr0s/main/contenido.c:103, 206, 223 |
 | Sincroniza para descargarlo. | esp32/nitr0s/main/contenido.c:122, 140 |
 | El archivo es demasiado grande. | esp32/nitr0s/main/contenido.c:150 |
-| Archivo dañado. Sincroniza otra vez. | esp32/nitr0s/main/contenido.c:160 |
+| El archivo está dañado. Sincroniza de nuevo. | esp32/nitr0s/main/contenido.c:160 |
 | Sin conexión con el servidor. | esp32/nitr0s/main/contenido.c:183 |
 | No disponible en el servidor. | esp32/nitr0s/main/contenido.c:188 |
-| Descarga dañada. Sincroniza otra vez. | esp32/nitr0s/main/contenido.c:198 |
+| La descarga está dañada. Sincroniza de nuevo. | esp32/nitr0s/main/contenido.c:198 |
 | Tarjeta SD llena. | esp32/nitr0s/main/contenido.c:215 |
 | Libro | esp32/nitr0s/main/librospi.c:73 |
 | Fin del enfoque | esp32/nitr0s/main/nitr0s.c:1386 |

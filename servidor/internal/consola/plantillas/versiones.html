@@ -5,7 +5,7 @@
   <section class="marco" id="v{{.Numero}}">
     <header><h2>{{.Numero}}</h2><span class="dato">{{.Cuando}}{{with .Donde}} · {{.}}{{end}}</span></header>
     <div class="dentro cambios">
-      {{if .Aparato}}<div><h3>Aparato</h3><ul>{{range .Aparato}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+      {{if .Aparato}}<div><h3>Dispositivo</h3><ul>{{range .Aparato}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
       {{if .Panel}}<div><h3>Panel</h3><ul>{{range .Panel}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
     </div>
   </section>

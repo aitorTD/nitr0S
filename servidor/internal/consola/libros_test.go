@@ -40,15 +40,15 @@ func TestLibrosSeSubenYSeQuitan(t *testing.T) {
 	}
 	f.entrar()
 	html := f.sube("El <perro>.txt", "foto.jpg")
-	for _, q := range []string{"«El &lt;perro&gt;» se descarga", "«foto.jpg» tiene que ser", "1 KB", "Se descarga al sincronizar"} {
+	for _, q := range []string{"«El &lt;perro&gt;» se ha subido", "No se ha subido «foto.jpg». El archivo debe ser EPUB o TXT.", "1 KB", "Se descarga al sincronizar"} {
 		if !strings.Contains(html, q) {
 			t.Errorf("no dice %q", q)
 		}
 	}
-	if html = f.sube(); !strings.Contains(html, "Elige antes") {
+	if html = f.sube(); !strings.Contains(html, "Selecciona al menos un libro") {
 		t.Error("sin fichero no dice nada")
 	}
-	if html = f.sube("a.txt", "b.txt"); !strings.Contains(html, "2 libros subidos") || !strings.Contains(html, "3 libros") {
+	if html = f.sube("a.txt", "b.txt"); !strings.Contains(html, "Se han subido 2 libros") || !strings.Contains(html, "3 libros") {
 		t.Error("varios a la vez")
 	}
 	hash := regexp.MustCompile(`name="hash" value="([0-9a-f]{64})"`).FindStringSubmatch(html)

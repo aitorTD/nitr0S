@@ -183,7 +183,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "Eventos y recordatorios",
-    .texto = "Echa un vistazo al mes y a tus eventos.",
+    .texto = "Consulta el mes y los eventos de cada día.",
     .novedades = "Incluye los recordatorios, excepto los diarios.",
     .version = "0.9.28",
     .datos = "Panel web",

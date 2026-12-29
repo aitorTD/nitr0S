@@ -52,7 +52,7 @@ var cosasDiario = []struct {
 	{"Enfoque", diario.Enfoque, true},
 	{"Preguntas de test", diario.Preguntas, false},
 	{"Tarjetas", diario.Tarjetas, false},
-	{"Recordatorios hechos", diario.Recordatorios, false},
+	{"Recordatorios completados", diario.Recordatorios, false},
 	{"Noticias leídas", diario.Noticias, false},
 	{"Artículos comprados", diario.Compra, false},
 }
@@ -224,7 +224,7 @@ func (c *Consola) verEstadisticas(w http.ResponseWriter, r *http.Request) {
 			v.Dato = m + " de media"
 		}
 		if x.Que == diario.Preguntas && suma[x.Que] > 0 {
-			v.Dato = fmt.Sprintf("%d%% bien", suma[diario.Aciertos]*100/suma[x.Que])
+			v.Dato = fmt.Sprintf("%d%% de aciertos", suma[diario.Aciertos]*100/suma[x.Que])
 		}
 		if x.Que == diario.Enfoque && suma[x.Que] > 0 {
 			v.Dato = tantas(suma[diario.Sesiones], "sesión", "sesiones")

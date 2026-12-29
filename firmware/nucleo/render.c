@@ -888,7 +888,7 @@ static void cabecera(n0_lienzo_t *l, const n0_maqueta_t *m, const n0_nodo_t *p, 
     {  // un título que no cabe en grande va en la letra de las filas, y se lee entero
         char largo[96];
         rotular(largo, (int)sizeof(largo), p->a);
-        if (f != f_fuerte(m) && n0_texto_ancho(f, largo) > l->ancho - m->margen_x - (ventana ? 200 : 130)) f = f_fuerte(m);
+        if (f != f_fuerte(m) && n0_texto_ancho(f, largo) > l->ancho - m->margen_x - (ventana ? 222 : 130)) f = f_fuerte(m);
     }
     // Debajo de la regla queda aire hasta el cuerpo; eso ya no es franja.
     int16_t alto = (int16_t)(m->alto_cabecera - 8);
@@ -1976,8 +1976,8 @@ static void escrito_con_sugerencias(n0_lienzo_t *l, const n0_vista_t *v, const n
         if (n->sel == N0_TECLADO_CELDAS + i) invertir_tarjeta(l, r, SUGERIDA);
     }
     if (i == 0 && !txt[0]) {
-        n0_texto_pintar_ancho(l, fa, x0, (int16_t)(y_op + 24), "Aquí aparecen palabras sugeridas.", ancho, N0_TINTA);
-        n0_texto_pintar_ancho(l, fa, x0, (int16_t)(y_op + 24 + fa->alto_linea + 8), "Para elegir una, sube hasta ella.", ancho, N0_TINTA);
+        n0_texto_pintar_ancho(l, fa, x0, (int16_t)(y_op + 24), "Las palabras sugeridas aparecen aquí.", ancho, N0_TINTA);
+        n0_texto_pintar_ancho(l, fa, x0, (int16_t)(y_op + 24 + fa->alto_linea + 8), "Para elegir una, pulsa Arriba.", ancho, N0_TINTA);
     }
 }
 
@@ -2266,7 +2266,7 @@ static int16_t cabecera_telefono(n0_lienzo_t *l, const n0_maqueta_t *m, const n0
     const int16_t base = (int16_t)(y + 66);
     en_medio(l, m->f_reloj, base, reloj && reloj->a ? reloj->a : "--:--", N0_TINTA);
     char cielo[48];
-    n0_frase(cielo, (int)sizeof(cielo), tiempo && tiempo->b ? tiempo->b : "Sin datos de tiempo");
+    n0_frase(cielo, (int)sizeof(cielo), tiempo && tiempo->b ? tiempo->b : "Sin datos meteorológicos");
     char lugar[48] = "";
     if (reloj && reloj->b) n0_frase(lugar, (int)sizeof(lugar), reloj->b);
     snprintf(buf, sizeof(buf), "%s%s%s%s%s", tiempo && tiempo->a ? tiempo->a : "", tiempo && tiempo->a ? "  " : "", cielo,
@@ -2508,7 +2508,7 @@ static void tablero(n0_lienzo_t *l, const n0_vista_t *v, const n0_maqueta_t *m) 
         const char *hora = (reloj && reloj->a) ? reloj->a : "--:--";
         const char *lugar = reloj ? reloj->b : NULL;
         const char *temp = (tiempo && tiempo->a) ? tiempo->a : TAB_SIN_DATO;
-        const char *cielo = (tiempo && tiempo->b) ? tiempo->b : "SIN DATOS DE TIEMPO";
+        const char *cielo = (tiempo && tiempo->b) ? tiempo->b : "SIN DATOS METEOROLÓGICOS";
         const char *fecha = (reloj && reloj->c) ? reloj->c : TAB_SIN_DATO;
 
         // La altura la fija un DÍGITO, no la cadena de hoy: con "--:--" los
@@ -4282,7 +4282,7 @@ static void insignia(n0_lienzo_t *l, int16_t x, int16_t y, int16_t lado, const c
 // `x` es su lado derecho, o el izquierdo con `a_la_izquierda`. Devuelve lo que mide.
 static int16_t boton_app(n0_lienzo_t *l, const n0_fuente_t *f, int16_t x, int16_t cy, bool puesta, bool a_la_izquierda) {
     char t[16];
-    rotular(t, (int)sizeof(t), puesta ? "Abrir" : "Obtener");
+    rotular(t, (int)sizeof(t), puesta ? "Abrir" : "Añadir");
     const int16_t w = (int16_t)(n0_texto_ancho(f, t) + 26), h = 32;
     const n0_rect_t r = {a_la_izquierda ? x : (int16_t)(x - w), (int16_t)(cy - h / 2), w, h};
     if (g_tema->cajas == N0_CAJA_GRUPO || g_tema->cajas == N0_CAJA_REDONDA || marino() || vinilo()) {

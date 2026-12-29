@@ -36,7 +36,7 @@ func (c *Consola) versiones(w http.ResponseWriter, r *http.Request) {
 			donde = append(donde, "En este panel")
 		}
 		if v.Numero == publicada {
-			donde = append(donde, "Publicada para el aparato")
+			donde = append(donde, "Publicada para el dispositivo")
 		}
 		out = append(out, versionVista{v, dia.Format("2/1/2006"), strings.Join(donde, " · ")})
 	}

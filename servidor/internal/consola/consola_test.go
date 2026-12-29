@@ -129,7 +129,7 @@ func TestClaveMalaNoAbreSesion(t *testing.T) {
 	if resp.Request.URL.Path != "/login" {
 		t.Fatalf("debería seguir en /login, está en %s", resp.Request.URL.Path)
 	}
-	if !strings.Contains(cuerpo, "incorrectos") {
+	if !strings.Contains(cuerpo, "no son correctos") {
 		t.Fatal("debería decir que son incorrectos")
 	}
 }
@@ -243,18 +243,18 @@ func TestEstadosDeEntrega(t *testing.T) {
 	// Con TODO sin entregar lo dice la cabecera una vez y las filas se quedan
 	// limpias: repetir la misma insignia en cada fila no distingue nada.
 	_, c := f.get("/listas")
-	if !strings.Contains(c, "1 sin entregar") {
+	if !strings.Contains(c, "1 sin enviar") {
 		t.Fatalf("recién escrito, el aparato no lo tiene y hay que decirlo:\n%s", c)
 	}
-	if strings.Contains(c, "sin entregar</span>") {
-		t.Fatal("si todo está sin entregar, la insignia por artículo sobra")
+	if strings.Contains(c, "sin enviar</span>") {
+		t.Fatal("si todo está sin enviar, la insignia por artículo sobra")
 	}
 	if err := f.db.SetPeerAcked(devID, 0); err != nil { // se ha conectado, y aún no lo tiene
 		t.Fatal(err)
 	}
 	_, p := f.get("/")
-	if !strings.Contains(p, "1 cambio por entregar") {
-		t.Fatalf("el panel debe decir cuántas están guardadas sin entregar:\n%s", p)
+	if !strings.Contains(p, "1 cambio sin enviar") {
+		t.Fatalf("el panel debe decir cuántas están guardadas sin enviar:\n%s", p)
 	}
 
 	// El aparato confirma hasta el lamport 2.
@@ -262,12 +262,12 @@ func TestEstadosDeEntrega(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, c2 := f.get("/listas")
-	if strings.Contains(c2, "sin entregar") {
+	if strings.Contains(c2, "sin enviar") {
 		t.Fatal("confirmado por el aparato, debe salir como entregado")
 	}
 	_, p2 := f.get("/")
-	if !strings.Contains(p2, "Todo entregado") {
-		t.Fatalf("ya no debe quedar nada sin entregar:\n%s", p2)
+	if !strings.Contains(p2, "Todo sincronizado") {
+		t.Fatalf("ya no debe quedar nada sin enviar:\n%s", p2)
 	}
 }
 
@@ -299,15 +299,15 @@ func TestLosConflictosSeVenYSePuedenMarcar(t *testing.T) {
 
 	_, c := f.get("/conflictos")
 	if !strings.Contains(c, "leche entera") || !strings.Contains(c, "leche") {
-		t.Fatal("la consola debe mostrar lo que se intentó escribir y lo que quedó")
+		t.Fatal("el panel debe mostrar lo que se intentó escribir y lo que quedó")
 	}
-	if !strings.Contains(c, "de la consola") {
+	if !strings.Contains(c, "Valor descartado, del panel") {
 		t.Fatalf("debe decir de quién era lo que se perdió:\n%s", c)
 	}
 
 	cs, _ := f.db.Conflicts(10)
 	f.post("/conflictos/visto", url.Values{"id": {strconv.FormatInt(cs[0].ID, 10)}})
-	if _, c2 := f.get("/conflictos"); !strings.Contains(c2, "No hay ningún conflicto") {
+	if _, c2 := f.get("/conflictos"); !strings.Contains(c2, "No hay conflictos sin revisar") {
 		t.Fatal("marcado como visto debería desaparecer de la lista")
 	}
 }
@@ -422,7 +422,7 @@ func TestUnRecordatorioSinTextoNoSeCrea(t *testing.T) {
 	if ops, _ := f.db.Ops(); len(ops) != 0 {
 		t.Fatalf("no debería haber escrito nada, y hay %d operaciones", len(ops))
 	}
-	if !strings.Contains(c, "sin texto") {
+	if !strings.Contains(c, "Escribe un texto") {
 		t.Errorf("y tiene que decir por qué:\n%s", c)
 	}
 }
@@ -538,7 +538,7 @@ func TestLaPaginaNoOfreceElegirPermisos(t *testing.T) {
 	f.post("/agentes/crear", url.Values{"nombre": {"Instinct"}})
 
 	_, body := f.get("/ajustes")
-	body = body[strings.Index(body, "<h2>Agentes"):strings.Index(body, "<h2>Aparato")]
+	body = body[strings.Index(body, "<h2>Agentes"):strings.Index(body, "<h2>Dispositivo")]
 	for _, rastro := range []string{`name="ambito"`, "<select", "details class=\"ambitos\""} {
 		if strings.Contains(body, rastro) {
 			t.Errorf("la página sigue ofreciendo elegir el alcance: aparece %q", rastro)

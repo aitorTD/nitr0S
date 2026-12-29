@@ -3,23 +3,23 @@
 <div class="titulo">
   <div>
     <h1>{{.Letra}}</h1>
-    <p>{{if .Aparato.Visto}}{{if .Faltan}}{{cuenta .Faltan "cambio" "cambios"}} por entregar al aparato:
-      {{range $i, $c := .Clases}}{{if $i}}, {{end}}{{cuenta $c.N $c.Uno $c.Varios}}{{end}}.{{else}}El aparato lo tiene todo.{{end}}{{else}}Cuando el aparato sincronice por primera vez se verá aquí.{{end}}</p>
+    <p>{{if .Aparato.Visto}}{{if .Faltan}}{{cuenta .Faltan "cambio" "cambios"}} sin enviar al dispositivo:
+      {{range $i, $c := .Clases}}{{if $i}}, {{end}}{{cuenta $c.N $c.Uno $c.Varios}}{{end}}.{{else}}El dispositivo está al día.{{end}}{{else}}El estado del dispositivo aparecerá aquí tras la primera sincronización.{{end}}</p>
   </div>
   <a class="clima" id="clima" href="/clima" hidden><svg class="ico" aria-hidden="true"><use href="#i-cielo2"/></svg><b></b><span></span></a>
 </div>
 
 <div class="cifras">
-  <a href="/ajustes"{{if .Faltan}} class="llena"{{end}}>{{if .Aparato.Visto}}<b>{{if .Faltan}}{{.Faltan}} por entregar{{else}}Todo entregado{{end}}</b><span>Se sincronizó {{hace .Aparato.Visto}}</span>
-    {{- else}}<b>Aún no se ha conectado</b><span>{{if .Faltan}}{{cuenta .Faltan "cambio" "cambios"}} por entregar{{else}}El aparato{{end}}</span>{{end}}</a>
-  <a href="/bateria">{{with .Bateria}}<b>{{.Pct}}%</b><span>{{if .Cable}}Cargando{{else if $d.Quedan}}Batería, para {{printf "%.0f" $d.Quedan}} días{{else}}Batería, {{hace .Cuando.Unix}}{{end}}</span>{{else}}<b>—</b><span>Batería, sin medidas</span>{{end}}</a>
+  <a href="/ajustes"{{if .Faltan}} class="llena"{{end}}>{{if .Aparato.Visto}}<b>{{if .Faltan}}{{.Faltan}} sin enviar{{else}}Todo sincronizado{{end}}</b><span>Última sincronización: {{hace .Aparato.Visto}}</span>
+    {{- else}}<b>Aún no se ha conectado</b><span>{{if .Faltan}}{{cuenta .Faltan "cambio" "cambios"}} sin enviar{{else}}El dispositivo{{end}}</span>{{end}}</a>
+  <a href="/bateria">{{with .Bateria}}<b>{{.Pct}}%</b><span>{{if .Cable}}Cargando{{else if $d.Quedan}}Batería, para {{printf "%.0f" $d.Quedan}} días{{else}}Batería, {{hace .Cuando.Unix}}{{end}}</span>{{else}}<b>—</b><span>Batería: sin medidas</span>{{end}}</a>
   <a href="/noticias"><b>{{.SinLeer}}</b><span>{{if eq .SinLeer 1}}Noticia sin leer{{else}}Noticias sin leer{{end}}</span></a>
-  <a href="/resultados">{{with .Tests}}{{if .Semana.Total}}<b>{{.Semana.Nota}}% bien</b><span>{{cuenta .Semana.Total "pregunta" "preguntas"}} en 7 días</span>{{else}}<b>0</b><span>Preguntas en 7 días</span>{{end}}{{end}}</a>
+  <a href="/resultados">{{with .Tests}}{{if .Semana.Total}}<b>{{.Semana.Nota}}% de aciertos</b><span>{{cuenta .Semana.Total "pregunta" "preguntas"}} en 7 días</span>{{else}}<b>0</b><span>Preguntas en 7 días</span>{{end}}{{end}}</a>
 </div>
 
 <div class="dos tres columnas">
   <section class="marco">
-    <header><h2>{{if .EsHoy}}Lo que queda de hoy{{else}}Mañana{{end}}</h2>{{if .Tira}}<span class="dato">{{cuenta (len .Tira) "cosa" "cosas"}}</span>{{end}}</header>
+    <header><h2>{{if .EsHoy}}Próximas actividades de hoy{{else}}Mañana{{end}}</h2>{{if .Tira}}<span class="dato">{{cuenta (len .Tira) "actividad" "actividades"}}</span>{{end}}</header>
     {{if .Tira}}
     <ul class="dia">{{range .Tira}}
       <li class="{{.Clase}} {{.Estado}}">
@@ -30,7 +30,7 @@
         {{if .Ruta}}</a>{{else}}</div>{{end}}
       </li>{{end}}
     </ul>
-    {{else}}<p class="vacio">No hay nada para hoy ni para mañana.</p>{{end}}
+    {{else}}<p class="vacio">No hay actividades previstas para hoy ni para mañana.</p>{{end}}
     <div class="paginas"><a class="boton" href="/calendario#nuevo">Añadir evento</a><a class="boton" href="/horario">Ver el horario</a></div>
   </section>
 
@@ -38,29 +38,29 @@
       <header><h2>Compra</h2><span class="dato">{{cuenta .NCompra "pendiente" "pendientes"}}</span></header>
       <form class="anadir" method="post" action="/listas/crear">
         <input type="hidden" name="a" value="{{.Inicio}}">
-        <input id="nueva-compra" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done" placeholder="Qué hay que comprar" aria-label="Qué hay que comprar">
+        <input id="nueva-compra" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done" placeholder="Añadir un artículo" aria-label="Añadir un artículo">
         <button class="fuerte" type="submit">Añadir</button>
       </form>
       {{if .Compra}}<ul class="filas">{{range .Compra}}
         <li data-k="{{.Clave}}">{{template "marcar" (con "Ruta" "/listas" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
           <div class="fila fija"><span class="nombre">{{.Texto}}</span></div></li>{{end}}
-      </ul>{{else}}<p class="vacio">No queda nada por comprar.</p>{{end}}
-      <a class="ir" href="/listas">{{if gt .MasCompra 0}}Ver {{cuenta .MasCompra "artículo" "artículos"}} más{{else}}Abrir la lista{{end}}</a>
+      </ul>{{else}}<p class="vacio">No hay artículos pendientes.</p>{{end}}
+      <a class="ir" href="/listas">{{if gt .MasCompra 0}}Ver {{cuenta .MasCompra "artículo" "artículos"}} más{{else}}Ver la lista completa{{end}}</a>
     </section>
 
     <section class="marco">
       <header><h2>Recordatorios</h2><span class="dato">{{cuenta .NRecordatorios "pendiente" "pendientes"}}</span></header>
       <form class="anadir en-dos" method="post" action="/recordatorios/crear">
         <input type="hidden" name="a" value="{{.Inicio}}">
-        <input id="nuevo-recordatorio" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done" placeholder="Qué hay que recordar" aria-label="Qué hay que recordar">
-        <input type="datetime-local" name="cuando" aria-label="Cuándo (opcional)">
+        <input id="nuevo-recordatorio" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done" placeholder="Añadir un recordatorio" aria-label="Añadir un recordatorio">
+        <input type="datetime-local" name="cuando" aria-label="Fecha y hora (opcional)">
         <button class="fuerte" type="submit">Añadir</button>
       </form>
       {{if .Recordatorios}}<ul class="filas">{{range .Recordatorios}}
         <li data-k="{{.Clave}}">{{template "marcar" (con "Ruta" "/recordatorios" "Clave" .Clave "Texto" .Texto "A" $d.Inicio)}}
           <div class="fila fija"><span class="cuerpo"><span class="nombre">{{.Texto}}</span>{{if .Hora}}<span class="meta">{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{if .Cada}} · {{.Cada}}{{end}}</span>{{end}}</span></div></li>{{end}}
-      </ul>{{else}}<p class="vacio">{{if .NRecordatorios}}Todos son de hoy.{{else}}No hay nada pendiente.{{end}}</p>{{end}}
-      <a class="ir" href="/recordatorios">{{if gt .MasRecordatorios 0}}Ver {{cuenta .MasRecordatorios "recordatorio" "recordatorios"}} más{{else}}Abrir los recordatorios{{end}}</a>
+      </ul>{{else}}<p class="vacio">{{if .NRecordatorios}}Todos los recordatorios pendientes son de hoy.{{else}}No hay recordatorios pendientes.{{end}}</p>{{end}}
+      <a class="ir" href="/recordatorios">{{if gt .MasRecordatorios 0}}Ver {{cuenta .MasRecordatorios "recordatorio" "recordatorios"}} más{{else}}Ver todos los recordatorios{{end}}</a>
     </section>
 </div>
 

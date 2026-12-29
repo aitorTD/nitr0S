@@ -19,7 +19,7 @@ static void texto(const char *clave, const char *s, const char *fin) {
 }
 
 int catalogo(void) {
-    static const char *const CATEGORIA[N0_CAT__N] = {"Estudio", "Lectura", "Día a día"};
+    static const char *const CATEGORIA[N0_CAT__N] = {"Estudio", "Lectura", "Uso diario"};
     printf("{\n  \"temas\": [");
     for (int i = 0; i < N0_TEMAS; i++) printf("%s\"%s\"", i ? ", " : "", n0_tema(i)->nombre);
     printf("],\n  \"apps\": [\n");

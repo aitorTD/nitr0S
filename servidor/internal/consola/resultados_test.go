@@ -11,7 +11,7 @@ import (
 func TestResultadosDeLosTests(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
-	if _, html := f.get("/resultados"); !strings.Contains(html, "Aún no ha llegado ninguna respuesta") {
+	if _, html := f.get("/resultados"); !strings.Contains(html, "Aún no hay respuestas") {
 		t.Fatal("sin respuestas no lo dice")
 	}
 	crudo, err := os.ReadFile("../../../firmware/pruebas/datos/repasos.bin")
@@ -26,7 +26,7 @@ func TestResultadosDeLosTests(t *testing.T) {
 		}
 	}
 	_, html := f.get("/resultados")
-	for _, q := range []string{"3 respuestas · 33% bien", "Banco retirado", "1 de 2", "sin hora", "</html>"} {
+	for _, q := range []string{"3 respuestas · 33% de aciertos", "Banco retirado", "1 de 2", "sin hora", "</html>"} {
 		if !strings.Contains(html, q) {
 			t.Errorf("falta %q", q)
 		}

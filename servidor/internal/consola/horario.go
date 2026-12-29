@@ -142,7 +142,7 @@ func (c *Consola) cambiarHorario(w http.ResponseWriter, r *http.Request, bien st
 	var no *horario.Error
 	switch {
 	case errors.As(err, &no):
-		c.ir(w, r, destino, "No se ha guardado: "+no.Mensaje+".")
+		c.ir(w, r, destino, "No se ha guardado. "+frase(no.Mensaje))
 	case err != nil:
 		c.fallo(w, err)
 	default:
@@ -187,7 +187,7 @@ func (c *Consola) crearBloque(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-var errYaNoEsta = &horario.Error{Codigo: "NO-ESTA", Mensaje: "eso ya no está en el horario"}
+var errYaNoEsta = &horario.Error{Codigo: "NO-ESTA", Mensaje: "esa actividad ya no está en el horario"}
 
 // quitarDe saca el que empieza a esa hora. No puede haber dos.
 func quitarDe(bs []horario.Bloque, inicio int) ([]horario.Bloque, error) {
@@ -253,9 +253,9 @@ func (c *Consola) tocarBloque(w http.ResponseWriter, r *http.Request) {
 // diaHorarioA deja el día sin la semana, o lo devuelve a ella.
 func (c *Consola) diaHorarioA(w http.ResponseWriter, r *http.Request) {
 	seguir := r.FormValue("seguir") != ""
-	bien := "Ese día no sigue la semana."
+	bien := "Ese día queda libre. El horario semanal no se aplica."
 	if seguir {
-		bien = "Ese día vuelve a seguir la semana."
+		bien = "Se ha restaurado el horario semanal en ese día."
 	}
 	c.cambiarHorario(w, r, bien, func(h *horario.Horario) error {
 		f, err := horario.LeerFecha(r.FormValue("dia"), c.horario.Hoy())

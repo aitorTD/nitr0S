@@ -223,7 +223,7 @@ func (c *Consola) trasEvento(w http.ResponseWriter, r *http.Request, dia, bien s
 	var no *calendario.Error
 	switch {
 	case errors.As(err, &no):
-		c.ir(w, r, destino, "No se ha guardado: "+no.Mensaje+".")
+		c.ir(w, r, destino, "No se ha guardado. "+frase(no.Mensaje))
 	case err != nil:
 		c.fallo(w, err)
 	default:

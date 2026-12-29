@@ -2916,7 +2916,7 @@ static void test_pantalla_de_bateria(void) {
         COMPRUEBA(b && !strcmp(b->a, "72") && strlen(b->b) == 2 * 13 && !strcmp(b->b + 24, PUNTOS[i]),
                   "no enseña la batería");
         const n0_nodo_t *k = nodo_de(N0_NODO_KV, 0), *q = nodo_de(N0_NODO_KV, 1);
-        COMPRUEBA(k && q && !strcmp(k->b, "Midiendo") && !strcmp(q->a, "Consumo apagado") && !strcmp(q->b, "0,6 % al día"),
+        COMPRUEBA(k && q && !strcmp(k->b, "Calculando") && !strcmp(q->a, "Consumo apagado") && !strcmp(q->b, "0,6 % al día"),
                   "no dice los dos consumos");
         accion_de_prueba(&l, N0_ACT_ATRAS);
         pintar_la_de_arriba(&l);
@@ -6089,7 +6089,7 @@ static void test_pantalla_de_version(void) {
     snprintf(dentro, sizeof(dentro), "%s · %s", n0_cambios[0].version, n0_cambios[0].fecha);
     for (int sabe = 0; sabe < 2; sabe++) {
         if (sabe) mete_campo_firmware(&al, 9, 5, "· Un cambio.\n· Y otro.", 24);
-        ir_a(&l, "Notas del parche");
+        ir_a(&l, "Notas de la versión");
         wf_accion(&l, N0_ACT_ELEGIR, 1);
         pintar_la_de_arriba(&l);
         const n0_nodo_t *t = hay_nodo(N0_NODO_TEXTO);
@@ -6100,7 +6100,7 @@ static void test_pantalla_de_version(void) {
         COMPRUEBA(!strncmp(hay_nodo(N0_NODO_TEXTO)->b, "0.9.0 ", 6), "antes de la primera va «%s»", hay_nodo(N0_NODO_TEXTO)->b);
         wf_accion(&l, N0_ACT_ATRAS, 1);
         pintar_la_de_arriba(&l);
-        COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Notas del parche"), "atrás no vuelve a Versión");
+        COMPRUEBA(fila_con_texto(n0_ultima_vista(), "Notas de la versión"), "atrás no vuelve a Versión");
     }
     // Cada una cabe en su página, en todos los temas: no hay una segunda.
     for (int k = 0; k < n0_cambios_n; k++)

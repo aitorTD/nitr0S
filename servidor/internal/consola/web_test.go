@@ -48,10 +48,10 @@ func TestElInicioSeUsa(t *testing.T) {
 	debe(t, h, "Pan</span>", "1 pendiente<")
 	resp, h = f.post("/listas/hecho", url.Values{"id": {"1-1"}, "hecho": {"1"}, "a": {"inicio"}})
 	esInicio(resp)
-	debe(t, h, "No queda nada por comprar", "Deshacer", `name="a" value="inicio"`)
+	debe(t, h, "No hay artículos pendientes", "Deshacer", `name="a" value="inicio"`)
 	resp, h = f.post("/listas/crear", url.Values{"texto": {" "}, "a": {"inicio"}})
 	esInicio(resp)
-	debe(t, h, "sin texto")
+	debe(t, h, "Escribe un texto")
 	// Otra dirección no cuela.
 	if resp, _ = f.post("/listas/crear", url.Values{"texto": {"x"}, "a": {"//otro.sitio"}}); resp.Request.URL.Path != "/listas" {
 		t.Errorf("acaba en %s", resp.Request.URL)
@@ -66,7 +66,7 @@ func TestLaTiraDelDia(t *testing.T) {
 	d := func(n int) string { return hoy.AddDate(0, 0, n).Format("2006-01-02") }
 	hora := func(n int) string { return hoy.Add(time.Duration(n) * time.Hour).Format("15:04") }
 	_, h := f.get("/")
-	debe(t, h, "No hay nada para hoy ni para mañana")
+	debe(t, h, "No hay actividades previstas para hoy ni para mañana")
 	f.post("/calendario/crear", url.Values{"titulo": {"Dentista"}, "dia": {d(1)}, "inicio": {"10:00"}, "fin": {"11:00"}})
 	_, h = f.get("/")
 	debe(t, h, "<h2>Mañana</h2>", "Dentista")
@@ -78,7 +78,7 @@ func TestLaTiraDelDia(t *testing.T) {
 	f.post("/horario/crear", url.Values{"titulo": {"Clase"}, "dia": {d(0)}, "inicio": {hora(-1)}, "fin": {hora(1)}})
 	f.post("/recordatorios/crear", url.Values{"texto": {"Pastilla"}, "cuando": {d(0) + "T" + hora(2)}})
 	_, h = f.get("/")
-	debe(t, h, "Lo que queda de hoy", "<b>Ahora</b>", "Todos son de hoy")
+	debe(t, h, "Próximas actividades de hoy", "<b>Ahora</b>", "Todos los recordatorios pendientes son de hoy")
 	tira := h[strings.Index(h, `<ul class="dia">`):]
 	tira = tira[:strings.Index(tira, "</ul>")]
 	noDebe(t, tira, "Pasado", "Dentista")
@@ -101,7 +101,7 @@ func TestBuscarEnTodo(t *testing.T) {
 	_, h = f.get("/buscar?q=diputados")
 	debe(t, h, "Preguntas", "/bancos/ver?hash=")
 	_, h = f.get("/buscar?q=" + url.QueryEscape("<script>x"))
-	debe(t, h, "Nada para «&lt;script&gt;x»")
+	debe(t, h, "Sin resultados para «&lt;script&gt;x»")
 	if resp, _ := f.get("/buscar"); resp.StatusCode != http.StatusOK {
 		t.Error("sin nada que buscar no abre")
 	}
@@ -129,7 +129,7 @@ func TestCorregirUnBancoPregunta(t *testing.T) {
 		return hash, b
 	}
 	_, h := f.post("/bancos/nuevo", url.Values{"nombre": {"Redes"}, "categoria": {"tai"}, "enunciado": {"¿Uno?"}, "opcion": {"a", "b"}})
-	debe(t, h, "marca cuál es la correcta")
+	debe(t, h, "Marca cuál es la correcta")
 	_, h = f.post("/bancos/nuevo", url.Values{"nombre": {"Redes"}, "categoria": {"tai"}, "enunciado": {"¿Uno?"}, "opcion": {"a", "", "b < c & d"}, "correcta": {"2"}})
 	debe(t, h, "Banco creado", "B. b &lt; c &amp; d")
 	hash, b := vigente()
@@ -155,7 +155,7 @@ func TestCorregirUnBancoPregunta(t *testing.T) {
 	}
 	// Con la página de antes abierta no se pisa lo nuevo.
 	_, h = f.post("/bancos/pregunta", mas(url.Values{"hash": {viejo}}))
-	debe(t, h, "ha cambiado")
+	debe(t, h, "se ha modificado")
 	// Corregir conserva el número, que es a lo que va atado el progreso.
 	f.post("/bancos/pregunta", mas(url.Values{"id": {fmt.Sprint(uno)}, "enunciado": {"¿Uno, bien?"}}))
 	hash, b = vigente()
@@ -173,7 +173,7 @@ func TestCorregirUnBancoPregunta(t *testing.T) {
 	f.post("/bancos/pregunta", mas(url.Values{"id": {fmt.Sprint(b.Preguntas[1].QuestionID)}, "quitar": {"1"}}))
 	hash, _ = vigente()
 	_, h = f.post("/bancos/pregunta", mas(url.Values{"id": {fmt.Sprint(uno)}, "quitar": {"1"}}))
-	debe(t, h, "Es la única que queda")
+	debe(t, h, "Es la única pregunta del banco")
 	_, h = f.post("/bancos/nombre", url.Values{"hash": {hash}, "nombre": {"Redes 2"}, "categoria": {"psicologia"}})
 	debe(t, h, "<h1>Redes 2</h1>", "Test Psicología")
 	f.post("/bancos/nuevo", url.Values{"nombre": {"Otro"}, "categoria": {"tai"}, "enunciado": {"¿?"}, "opcion": {"a", "b"}, "correcta": {"0"}})
@@ -201,7 +201,7 @@ func TestCambiarElLugar(t *testing.T) {
 	f.entrar()
 	_, h := f.get("/clima")
 	debe(t, h, "Granada, Andalucía", "Previsión de AEMET", `href="https://www.aemet.es/"`)
-	noDebe(t, h, `name="codigo"`, "deja de seguirlo")
+	noDebe(t, h, `name="codigo"`, "dejará de hacerlo")
 	_, h = f.get("/clima?q=ja%C3%A9n")
 	debe(t, h, `id="lugar" style="margin-bottom:22px" open`, `name="codigo" value="23050" aria-label="Jaén, Andalucía"`)
 	// Según se escribe sale solo la lista, y es la misma.
@@ -250,7 +250,7 @@ func TestSeguirLaUbicacion(t *testing.T) {
 	_, h = f.get("/ajustes")
 	debe(t, h, `id="aqui" data-sigue>`)
 	_, h = f.get("/clima")
-	debe(t, h, "deja de seguirlo")
+	debe(t, h, "dejará de hacerlo")
 	manda("", "37.18", "-3.6", 200, `"codigo":"18087"`)
 	manda("0", "", "", 200, `"codigo":"18087"`) // se queda donde estaba
 	manda("", "37.77", "-3.79", 409, "a mano")
@@ -264,10 +264,10 @@ func TestCuandoSeSincroniza(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 	_, h := f.get("/ajustes")
-	debe(t, h, `<option value="1" selected>Cada 30 min`, `<option value="1" selected>A una hora`, `name="hora" value="07:00"`)
-	noDebe(t, h, "Llega al sincronizar")
+	debe(t, h, `<option value="1" selected>Cada 30 min`, `<option value="1" selected>A una hora fija`, `name="hora" value="07:00"`)
+	noDebe(t, h, "Se aplicará al sincronizar")
 	_, h = f.post("/ajustes/sincronizar", url.Values{"sola": {"1"}, "casa": {"0"}, "fuera": {"5"}, "cada": {"1"}, "hora": {"22:35"}})
-	debe(t, h, `<option value="0" selected>Cada 15 min`, `<option value="5" selected>Una vez al día`, `name="hora" value="22:35"`, "Llega al sincronizar")
+	debe(t, h, `<option value="0" selected>Cada 15 min`, `<option value="5" selected>Una vez al día`, `name="hora" value="22:35"`, "Se aplicará al sincronizar")
 	_, h = f.post("/ajustes/sincronizar", url.Values{"cada": {"1"}, "hora": {"25:00"}})
 	debe(t, h, "no es una hora", `name="hora" value="22:35"`)
 	_, h = f.post("/ajustes/sincronizar", url.Values{"casa": {"9"}})
@@ -299,7 +299,7 @@ func TestElTiempo(t *testing.T) {
 	_, h = f.get("/clima")
 	debe(t, h, "Granada", "Nieve", ">hoy<", ">mañana<", " · 2,5 mm · viento 19 km/h · sol de 08:20 a 17:55")
 	noDebe(t, h, "255", "6553", "Llovizna</b>", ">12°<") // el de ayer, y las doce de hoy
-	horas, resto, _ := strings.Cut(h, "La semana")
+	horas, resto, _ := strings.Cut(h, "Próximos días")
 	_, horas, _ = strings.Cut(horas, "Próximas horas")
 	debe(t, horas, "--n:8", ">Ahora<", "<b>7°</b><span>13%</span>", ">18:00<", ">00:00<", ">20°<")                                                                                                                  // y un día por delante
 	debe(t, horas, `<span>18:00</span><svg class="ico" role="img" aria-label="Despejado"><use href="#i-cielo0n"/>`, `<span>00:00</span><svg class="ico" role="img" aria-label="Despejado"><use href="#i-cielo0"/>`) // de ese día no se sabe el sol

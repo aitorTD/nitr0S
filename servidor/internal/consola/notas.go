@@ -99,7 +99,7 @@ func (c *Consola) guardarNota(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	no := func(de, porque string) {
-		c.avisar(r, aviso{Texto: "No se ha guardado: " + porque + ".", Malo: true, Borrador: t, De: de})
+		c.avisar(r, aviso{Texto: "No se ha guardado. " + frase(porque), Malo: true, Borrador: t, De: de})
 		destino := deNotas.Ruta
 		if de != "" {
 			destino += "?mira=" + url.QueryEscape(de)
@@ -123,10 +123,10 @@ func (c *Consola) guardarNota(w http.ResponseWriter, r *http.Request) {
 	e, err := c.buscar(r, deNotas)
 	switch {
 	case err != nil || e.Deleted():
-		no("", "esa nota ya no está. Lo que habías escrito está en «Nueva nota»")
+		no("", "la nota ya no existe. El texto se ha conservado en «Nueva nota»")
 		return
 	case r.FormValue("version") != versionNota(e):
-		no("", "la nota ha cambiado mientras escribías. Lo tuyo está en «Nueva nota», para que lo juntes")
+		no("", "la nota se ha modificado mientras la editabas. Tu texto está en «Nueva nota» para que puedas combinarlos")
 		return
 	}
 	k := clave(e.ID)
@@ -150,7 +150,7 @@ func (c *Consola) guardarNota(w http.ResponseWriter, r *http.Request) {
 func (c *Consola) borrarNota(w http.ResponseWriter, r *http.Request) {
 	e, err := c.buscar(r, deNotas)
 	if err != nil || e.Deleted() {
-		c.ir(w, r, deNotas.Ruta, "Esa nota ya no está.")
+		c.ir(w, r, deNotas.Ruta, "Esa nota ya no existe.")
 		return
 	}
 	if err := c.emitir(opfmt.OpDelete, e.ID, notas.Tipo, campoBorrado, []byte{1}); err != nil {

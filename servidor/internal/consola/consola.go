@@ -36,8 +36,11 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/ajustes"
 	"github.com/aitorTD/nitr0S/servidor/internal/bancos"
@@ -299,7 +302,7 @@ func (c *Consola) loginForm(w http.ResponseWriter, r *http.Request) {
 	case "2":
 		malo = "Escribe otra vez la contraseña para pedir otro código."
 	default:
-		malo = "Usuario o contraseña incorrectos."
+		malo = "El usuario o la contraseña no son correctos."
 	}
 	c.render(w, r, "login.html", map[string]any{"Error": malo})
 }
@@ -308,7 +311,7 @@ func (c *Consola) loginForm(w http.ResponseWriter, r *http.Request) {
 func (c *Consola) esperar(w http.ResponseWriter, r *http.Request, falta time.Duration) {
 	w.Header().Set("Retry-After", strconv.Itoa(int(falta/time.Second)+1))
 	c.renderCon(w, r, http.StatusTooManyRequests, "login.html",
-		map[string]any{"Error": "Demasiados intentos. Espera " + cuantoFalta(falta) + "."})
+		map[string]any{"Error": "Has superado el número de intentos. Vuelve a intentarlo en " + cuantoFalta(falta) + "."})
 }
 
 func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
@@ -319,12 +322,12 @@ func (c *Consola) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Antes de ponerse a la cola: hasta que no se ha leído todo, el servidor no se entera de que el
-	// navegador ha colgado, y quien pulsaba «Entrar» tres veces se esperaba a sí mismo.
+	// navegador ha colgado, y quien pulsaba «Iniciar sesión» tres veces se esperaba a sí mismo.
 	usuario, clave := r.FormValue("usuario"), r.FormValue("clave")
 	soltar, ok := c.freno.turno(r, v)
 	if !ok {
 		c.renderCon(w, r, http.StatusServiceUnavailable, "login.html",
-			map[string]any{"Error": "La Pi está ocupada. Vuelve a intentarlo."})
+			map[string]any{"Error": "El servidor está ocupado. Vuelve a intentarlo."})
 		return
 	}
 	defer soltar()
@@ -376,11 +379,11 @@ func (c *Consola) logout(w http.ResponseWriter, r *http.Request) {
 // El título de cada página, en un sitio: lo usan la pestaña del navegador y la marca de
 // la navegación. La lista y los recordatorios comparten plantilla y ponen el suyo.
 var titulos = map[string]string{
-	"login.html":        "Entrar",
-	"codigo.html":       "Entrar",
+	"login.html":        "Iniciar sesión",
+	"codigo.html":       "Iniciar sesión",
 	"panel.html":        "Inicio",
 	"conflictos.html":   "Conflictos",
-	"bancos.html":       "Preguntas tests",
+	"bancos.html":       "Preguntas de test",
 	"resultados.html":   "Resultados",
 	"bateria.html":      "Batería",
 	"estadisticas.html": "Estadísticas",
@@ -396,10 +399,10 @@ var titulos = map[string]string{
 	"versiones.html":    "Versiones",
 	"clima.html":        "Tiempo",
 	"buscar.html":       "Buscar",
-	"banco.html":        "Preguntas tests",
+	"banco.html":        "Preguntas de test",
 	"temas.html":        "Temas",
-	"apps.html":         "App Store",
-	"app.html":          "App Store",
+	"apps.html":         "Aplicaciones",
+	"app.html":          "Aplicaciones",
 }
 
 // De dónde cuelgan las páginas que no están en el menú.
@@ -408,8 +411,8 @@ var padres = map[string]*enlace{
 	"versiones.html": {Ruta: "/ajustes", Rotulo: "Ajustes"},
 	"seguridad.html": {Ruta: "/ajustes", Rotulo: "Ajustes"},
 	"dospasos.html":  {Ruta: "/seguridad", Rotulo: "Seguridad"},
-	"banco.html":     {Ruta: "/bancos", Rotulo: "Preguntas tests"},
-	"app.html":       {Ruta: "/apps", Rotulo: "App Store"},
+	"banco.html":     {Ruta: "/bancos", Rotulo: "Preguntas de test"},
+	"app.html":       {Ruta: "/apps", Rotulo: "Aplicaciones"},
 }
 
 type enlace struct {
@@ -423,7 +426,7 @@ type enlace struct {
 func navegacion(titulo string, choques int) []enlace {
 	n := []enlace{
 		{Ruta: "/", Rotulo: "Inicio", Icono: "inicio", Abajo: true},
-		{Ruta: "/listas", Rotulo: "Compra", Icono: "compra", Abajo: true, Grupo: "Cada día"},
+		{Ruta: "/listas", Rotulo: "Compra", Icono: "compra", Abajo: true, Grupo: "Uso diario"},
 		{Ruta: "/recordatorios", Rotulo: "Recordatorios", Icono: "recordatorios", Abajo: true},
 		{Ruta: "/calendario", Rotulo: "Calendario", Icono: "calendario", Abajo: true},
 		{Ruta: "/horario", Rotulo: "Horario", Icono: "horario"},
@@ -432,9 +435,9 @@ func navegacion(titulo string, choques int) []enlace {
 		{Ruta: "/noticias", Rotulo: "Noticias", Icono: "noticias"},
 		{Ruta: "/libros", Rotulo: "Libros", Icono: "libros"},
 		{Ruta: "/estadisticas", Rotulo: "Estadísticas", Icono: "estadisticas"},
-		{Ruta: "/bancos", Rotulo: "Preguntas tests", Icono: "bancos", Grupo: "Estudio"},
+		{Ruta: "/bancos", Rotulo: "Preguntas de test", Icono: "bancos", Grupo: "Estudio"},
 		{Ruta: "/resultados", Rotulo: "Resultados", Icono: "resultados"},
-		{Ruta: "/apps", Rotulo: "App Store", Icono: "tienda", Grupo: "Aparato"},
+		{Ruta: "/apps", Rotulo: "Aplicaciones", Icono: "tienda", Grupo: "Dispositivo"},
 		{Ruta: "/temas", Rotulo: "Temas", Icono: "temas"},
 		{Ruta: "/bateria", Rotulo: "Batería", Icono: "bateria"},
 		{Ruta: "/conflictos", Rotulo: "Conflictos", Icono: "conflictos", N: choques},
@@ -579,4 +582,10 @@ var huellaGuion = func() string {
 
 func (c *Consola) fallo(w http.ResponseWriter, err error) {
 	http.Error(w, "SYS-01: "+err.Error(), http.StatusInternalServerError)
+}
+
+// frase escribe el motivo de un error como una frase: con mayúscula y con su punto.
+func frase(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + strings.TrimSuffix(s[n:], ".") + "."
 }

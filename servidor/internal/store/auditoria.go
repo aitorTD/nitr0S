@@ -189,13 +189,13 @@ func accionDe(kind opfmt.OpKind, tipo, field uint16, valor []byte) string {
 	case field == 1:
 		return "cambió el texto"
 	case field == 2 && len(valor) > 0 && valor[0] == 1:
-		return "lo marcó como hecho"
+		return "lo marcó como completado"
 	case field == 2:
 		return "lo desmarcó"
 	case field == 3:
 		return "lo movió de lista"
 	case field == 4 && len(valor) == 0:
-		return "le quitó la hora"
+		return "eliminó la hora"
 	case field == 4:
 		return "le puso hora"
 	case field == 5 && len(valor) > 0 && valor[0] != 0:

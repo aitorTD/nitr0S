@@ -22,7 +22,7 @@ func fichaEPUB(datos []byte) (titulo, autor string, err error) {
 		porNombre[f.Name] = f
 		// Los libros comprados con protección llevan dentro su licencia.
 		if n := strings.ToLower(f.Name); n == "meta-inf/rights.xml" || n == "meta-inf/sinf.xml" || n == "meta-inf/license.lcpl" {
-			return "", "", Error("está protegido contra copia y el aparato no puede abrirlo")
+			return "", "", Error("está protegido contra copia y el dispositivo no puede abrirlo")
 		}
 	}
 	var indice struct {

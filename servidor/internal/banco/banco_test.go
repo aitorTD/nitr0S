@@ -30,8 +30,8 @@ func TestElValidadorEsConservador(t *testing.T) {
 	casos := []struct {
 		nombre, json, espera string
 	}{
-		{"json roto", `{"bank_id":`, "no se puede leer"},
-		{"campo desconocido", `{"bank_id":1,"nombre":"x","preguntas":[],"colorcito":"azul"}`, "no se puede leer"},
+		{"json roto", `{"bank_id":`, "No se ha podido interpretar"},
+		{"campo desconocido", `{"bank_id":1,"nombre":"x","preguntas":[],"colorcito":"azul"}`, "No se ha podido interpretar"},
 		{"sin bank_id", `{"nombre":"x","preguntas":[{"question_id":1,"bank_id":0,"enunciado":"e","opciones":["a","b"],"correcta":0}]}`, "bank_id es obligatorio"},
 		{"sin preguntas", `{"bank_id":1,"nombre":"x","preguntas":[]}`, "no tiene ninguna pregunta"},
 		{"id repetido", `{"bank_id":1,"nombre":"x","preguntas":[

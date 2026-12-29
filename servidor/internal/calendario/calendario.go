@@ -233,7 +233,7 @@ func (s *Servicio) preparar(e *Evento) error {
 	hoy := s.Hoy()
 	switch {
 	case e.Titulo == "":
-		return no("SIN-TITULO", "el evento no dice qué es: falta «titulo»")
+		return no("SIN-TITULO", "falta el título del evento")
 	case len(e.Titulo) > MaxTitulo:
 		return no("DEMASIADO-LARGO", "«%s» ocupa %d bytes y el tope del título son %d", e.Titulo, len(e.Titulo), MaxTitulo)
 	case len(e.Lugar) > MaxLugar:
@@ -245,12 +245,12 @@ func (s *Servicio) preparar(e *Evento) error {
 	case e.Hasta-e.Dia > MaxDias:
 		return no("LEJOS", "«%s» dura más de %d días", e.Titulo, MaxDias)
 	case e.Inicio == SinHora && e.Fin != SinHora:
-		return no("HORA", "«%s» dice a qué hora acaba y no a cuál empieza", e.Titulo)
+		return no("HORA", "falta la hora de inicio de «%s»", e.Titulo)
 	case e.Inicio != SinHora && (e.Inicio < 0 || e.Inicio >= horario.Medianoche),
 		e.Fin != SinHora && (e.Fin < 0 || e.Fin > horario.Medianoche):
 		return no("HORA", "«%s» se sale del día", e.Titulo)
 	case e.Fin != SinHora && e.Dia == e.Hasta && e.Fin <= e.Inicio:
-		return no("HORA", "«%s» acaba (%s) antes de empezar (%s); si acaba al día siguiente, dilo con la fecha del final",
+		return no("HORA", "«%s» termina (%s) antes de empezar (%s). Si termina al día siguiente, indica la fecha de fin",
 			e.Titulo, horario.Hora(e.Fin), horario.Hora(e.Inicio))
 	}
 	return nil

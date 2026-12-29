@@ -146,9 +146,9 @@ func (s *Servicio) Anadir(fichero string, datos []byte) (Libro, error) {
 	if len(ls) >= Max || total > MaxTotal {
 		_ = s.db.BorrarContenido(clase, l.Hash)
 		if total > MaxTotal {
-			return l, Error(fmt.Sprintf("no cabe: entre todos pasan de %d GB", MaxTotal>>30))
+			return l, Error(fmt.Sprintf("no cabe: entre todos superan los %d GB", MaxTotal>>30))
 		}
-		return l, Error(fmt.Sprintf("no caben más de %d; quita antes alguno", Max))
+		return l, Error(fmt.Sprintf("supera el máximo de %d libros; elimina antes alguno", Max))
 	}
 	return l, s.escribir(id, append([]Libro{l}, ls...))
 }
@@ -342,7 +342,7 @@ func mirar(fichero string, datos []byte) (Libro, []byte, error) {
 	l := Libro{EPUB: ext == ".epub"}
 	switch {
 	case ext != ".epub" && ext != ".txt":
-		return l, nil, Error("tiene que ser un .epub o un .txt")
+		return l, nil, Error("debe ser EPUB o TXT")
 	case len(datos) == 0:
 		return l, nil, Error("está vacío")
 	case len(datos) > MaxBytes:

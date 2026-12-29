@@ -157,7 +157,7 @@ const char *contenido_abrir(const char *hash64, size_t *n) {
         // que el banco no se volviera a bajar nunca.
         ESP_LOGE(ETQ, "el fichero %s no cuadra con su hash: se tira", hash64);
         remove(ruta);
-        porque("Archivo dañado. Sincroniza otra vez.");
+        porque("El archivo está dañado. Sincroniza de nuevo.");
         g_cargado[0] = 0;
         return NULL;
     }
@@ -195,7 +195,7 @@ static bool bajar_uno(const char *h) {
         // comprobación es la que hace que el canal pueda ir sin firmar.
         ESP_LOGE(ETQ, "el banco %s llegó con otro resumen (%u bytes): no se guarda", h,
                  (unsigned)n);
-        porque("Descarga dañada. Sincroniza otra vez.");
+        porque("La descarga está dañada. Sincroniza de nuevo.");
         return false;
     }
 

@@ -479,7 +479,7 @@ static n0_err_t pintar_menu(n0_vista_t *v, estado_t *e) {
     n0_lista_rotulo(v, l, e->texto);
     n0_fila(v, l, "Añadir", NULL, N0_MARCA_NINGUNA);
     n0_fila(v, l, "Editar", NULL, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Borrar", e->borrar ? "OK, borrar" : NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Borrar", e->borrar ? "Pulsa OK para borrar" : NULL, N0_MARCA_NINGUNA);
     barra_de_lista(v, p, e->borrar ? "Borrar" : "Elegir", "Atrás");
     return N0_OK;
 }
@@ -509,16 +509,16 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t b0;
         if (e->ver == V_HECHOS) {
             n0_vacio(v, p, "Sin completados",
-                     "Aquí aparecerán los elementos completados.");
+                     "Los recordatorios completados aparecerán aquí.");
             b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
             n0_accion(v, b0, N0_ACT_ATRAS_LARGO, otra);
             return N0_OK;
         }
         const int luego = e->cuantos[V_PROXIMOS];
-        if (e->ver == V_PROXIMOS) n0_vacio(v, p, "Sin próximos recordatorios", "Mantén OK para añadir.");
-        else if (luego > 0) n0_vacio(v, p, "Sin recordatorios para hoy", "Mantén Atrás para ver los próximos.");
-        else n0_vacio(v, p, e->cuantos[V_HECHOS] > 0 ? "Todo completado" : "Sin recordatorios", "Mantén OK para añadir.");
+        if (e->ver == V_PROXIMOS) n0_vacio(v, p, "Sin próximos recordatorios", "Mantén pulsado OK para añadir.");
+        else if (luego > 0) n0_vacio(v, p, "Sin recordatorios para hoy", "Mantén pulsado Atrás para ver los próximos.");
+        else n0_vacio(v, p, e->cuantos[V_HECHOS] > 0 ? "Todo completado" : "Sin recordatorios", "Mantén pulsado OK para añadir.");
         b0 = n0_barra(v, p);
         // La barra del estado vacío declara lo de mantener: es la única
         // acción que hay aquí y tiene que verse, no solo leerse en la frase.
@@ -547,7 +547,7 @@ static n0_err_t parar(n0_ctx_t *c) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .subtitulo = "Avisos con fecha y hora",
-    .texto = "Consulta los recordatorios de hoy y los próximos. Se pueden repetir cada día, semana o mes.",
+    .texto = "Recordatorios de hoy y de los próximos días, con repetición diaria, semanal o mensual.",
     .novedades = "Muestra primero los recordatorios de hoy.",
     .version = "0.9.24",
     .datos = "Panel y dispositivo",

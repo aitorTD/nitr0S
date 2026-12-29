@@ -87,7 +87,7 @@ done
 $CURL -b "$TMP/ck" "http://127.0.0.1:$PUERTO/listas?ver=hechos" | grep -q "Leche entera" ||
     { echo "FALLO: lo marcado en el aparato no llegó a la consola"; exit 1; }
 echo "   la consola muestra lo que se marcó en el aparato"
-$CURL -c "$TMP/ck" -b "$TMP/ck" "http://127.0.0.1:$PUERTO/resultados" | grep -q "2 respuestas · 50% bien" ||
+$CURL -c "$TMP/ck" -b "$TMP/ck" "http://127.0.0.1:$PUERTO/resultados" | grep -q "2 respuestas · 50% de aciertos" ||
     { echo "FALLO: las respuestas de los tests no llegaron a la consola"; exit 1; }
 echo "   la consola muestra las respuestas de los tests"
 

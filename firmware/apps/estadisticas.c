@@ -224,10 +224,10 @@ static void pintar_grafica(estado_t *e, n0_vista_t *v, int16_t p) {
     const int16_t d = n0_pomo_datos(v, p, e->pestana, e->total, e->periodo, 0, 0);
     n0_pomo_datos_titulo(v, d, "Estadísticas", COSAS[e->cosa].nombre);
     if (COSAS[e->cosa].con) n0_kv(v, d, COSAS[e->cosa].con, e->cifra[0]);
-    static const char *const SEGUNDA[N0_POMO_PESTANAS] = {"Mejor día", "Media/día", "Media/día", "Mejor mes"};
+    static const char *const SEGUNDA[N0_POMO_PESTANAS] = {"Mejor día", "Media diaria", "Media diaria", "Mejor mes"};
     n0_kv(v, d, SEGUNDA[e->pestana], e->cifra[1]);  // la media, de los días en que hubo algo
     n0_kv(v, d, "Racha", e->cifra[2]);
-    static const char *const GRAFICA[N0_POMO_PESTANAS] = {"Esta semana", "Día a día", "Día a día", "Mes a mes"};
+    static const char *const GRAFICA[N0_POMO_PESTANAS] = {"Esta semana", "Por días", "Por días", "Por meses"};
     n0_pomo_grafica(v, d, GRAFICA[e->pestana], e->escala[0] ? e->escala : NULL);
     for (int i = 0; i < e->n; i++) n0_pomo_barra(v, d, e->barra[i], (int16_t)e->alto[i], i == e->ahora);
     const int16_t b = n0_barra(v, p);
@@ -242,7 +242,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     estado_t *e = est(c);
     const int16_t p = n0_pantalla(v, e->pantalla == P_LIBROS ? "Libros leídos" : "Estadísticas");
     if (!e->hoy) {
-        n0_vacio(v, p, "Sin hora", "Sincroniza para ajustar la hora.");
+        n0_vacio(v, p, "Hora sin ajustar", "Sincroniza para ajustar la hora.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
@@ -252,7 +252,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     const bool libros = e->pantalla == P_LIBROS;
     if (libros && !e->n_libros) {
-        n0_vacio(v, p, "Sin libros leídos", "Al llegar a la última página se añade aquí.");
+        n0_vacio(v, p, "Sin libros leídos", "Los libros se añaden al llegar a la última página.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }

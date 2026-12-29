@@ -204,7 +204,7 @@ static void ahora(estado_t *e, n0_vista_t *v, int16_t h, const n0_horario_dia_t 
         duracion(e->queda, sizeof(e->queda), "", d->b[s].ini - m5);
     } else {
         que = "Sin más actividades";
-        snprintf(e->detalle, sizeof(e->detalle), "%s", e->manana.n ? "" : "Mañana libre");
+        snprintf(e->detalle, sizeof(e->detalle), "%s", e->manana.n ? "" : "Mañana, sin actividades");
     }
     if (s >= 0) {
         char x[6];
@@ -277,7 +277,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_ESTUDIO,
     .subtitulo = "Agenda diaria y semanal",
-    .texto = "Revisa de un vistazo tu horario, cuánto queda y lo que viene después. También se ve la semana entera.",
+    .texto = "Actividad actual, tiempo restante y actividad siguiente. Incluye una vista semanal.",
     .novedades = "Vista semanal y días con horario propio.",
     .version = "0.9.4",
     .datos = "Panel web",

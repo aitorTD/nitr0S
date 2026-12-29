@@ -430,10 +430,10 @@ void n0_desenrollar(n0_lanzador_t *l) {
 // hacer, y ofrece acciones.
 static void vista_error(n0_vista_t *v, const char *codigo, const char *app, const char *gancho) {
     static char frase[128];
-    snprintf(frase, sizeof(frase), "«%s» se ha cerrado (%s).", app ? app : "?", gancho ? gancho : "?");
+    snprintf(frase, sizeof(frase), "«%s» se ha cerrado por un error (%s).", app ? app : "?", gancho ? gancho : "?");
     n0_vista_init(v);
     int16_t p = n0_pantalla(v, "Error");
-    n0_error(v, p, codigo, frase, "Vuelve a abrirla. Si se repite, se desactivará.");
+    n0_error(v, p, codigo, frase, "Ábrela de nuevo. Si el error se repite, la aplicación se desactivará.");
     int16_t b = n0_barra(v, p);
     n0_accion(v, b, N0_ACT_ATRAS, "Inicio");
 }
@@ -564,7 +564,7 @@ static void vista_inicio(n0_lanzador_t *l, n0_vista_t *v) {
         const char *que = NULL;
         switch (se) {
             case N0_SYNC_AL_DIA:     que = "SINCRONIZADO"; break;
-            case N0_SYNC_PENDIENTE:  que = "PENDIENTE"; break;
+            case N0_SYNC_PENDIENTE:  que = "SINCRONIZACIÓN PENDIENTE"; break;
             case N0_SYNC_FALLANDO:   que = "ERROR AL SINCRONIZAR"; break;
             // NUNCA se queda en NULL: el hueco marcado del renderizador ya
             // dice «SIN SINCRONIZAR», y repetirlo aquí sería escribir el mismo

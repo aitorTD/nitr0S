@@ -402,7 +402,7 @@ void n0_noticias_fijar_caja(n0_ctx_t *c, const n0_maqueta_t *m, int16_t ancho, i
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_LECTURA,
     .subtitulo = "Titulares y artículos",
-    .texto = "Las noticias, listas para leer en cualquier lugar.",
+    .texto = "Artículos disponibles para leer sin conexión.",
     .novedades = "Titulares con entradilla.",
     .version = "0.9.6",
     .datos = "Panel web",

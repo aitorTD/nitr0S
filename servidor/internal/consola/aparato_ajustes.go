@@ -164,9 +164,9 @@ func (c *Consola) ponerApp(w http.ResponseWriter, r *http.Request) {
 		c.fallo(w, err)
 		return
 	}
-	dicho, vuelta := a.Nombre+" se quita del aparato al sincronizar. Lo que has escrito se queda.", "1"
+	dicho, vuelta := a.Nombre+" se quitará del dispositivo al sincronizar. Los datos se conservan.", "1"
 	if pon {
-		dicho, vuelta = a.Nombre+" sale en el aparato al sincronizar.", "0"
+		dicho, vuelta = a.Nombre+" se añadirá al dispositivo al sincronizar.", "0"
 	}
 	c.avisar(r, aviso{Texto: dicho, Volver: &deshacer{Ruta: "/apps/poner", ID: a.ID, Hecho: vuelta, A: a2}})
 	c.ir(w, r, destino, "")

@@ -83,7 +83,7 @@ func Revisar(set *merge.Set, id opfmt.EntityID, texto string) error {
 	case texto == "":
 		return fmt.Errorf("la nota está vacía")
 	case len(texto) > Max:
-		return fmt.Errorf("la nota ocupa %d bytes y en el aparato caben %d; pártela en dos", len(texto), Max)
+		return fmt.Errorf("la nota ocupa %d bytes y el dispositivo admite %d; divídela en dos", len(texto), Max)
 	}
 	n, bytes, tenia := 1, len(texto), 0
 	for _, e := range set.Entities() {
@@ -99,9 +99,9 @@ func Revisar(set *merge.Set, id opfmt.EntityID, texto string) error {
 	}
 	switch {
 	case id == (opfmt.EntityID{}) && n > Cuantas:
-		return fmt.Errorf("ya hay %d notas, que son las que caben en el aparato; borra alguna", Cuantas)
+		return fmt.Errorf("ya hay %d notas, que son las que caben en el dispositivo; borra alguna", Cuantas)
 	case bytes > MaxTodas && len(texto) > tenia: // acortar una siempre se puede
-		return fmt.Errorf("entre todas las notas pasarían de los %d KB que caben en el aparato; borra alguna", MaxTodas/1024)
+		return fmt.Errorf("entre todas las notas pasarían de los %d KB que caben en el dispositivo; borra alguna", MaxTodas/1024)
 	}
 	return nil
 }

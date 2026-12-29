@@ -279,13 +279,13 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t b0;
         if (e->comp.mirando_hechos) {
             n0_vacio(v, p, "Sin completados",
-                     "Aquí aparecerán los elementos completados.");
+                     "Los artículos completados aparecerán aquí.");
             b0 = n0_barra(v, p);
             n0_accion(v, b0, N0_ACT_ATRAS, "Atrás");
             return N0_OK;
         }
         n0_vacio(v, p,
-                 "Lista vacía", "Mantén OK para añadir.");
+                 "Lista vacía", "Mantén pulsado OK para añadir.");
         b0 = n0_barra(v, p);
         // La barra del estado vacío declara lo de mantener: es la única
         // acción que hay aquí y tiene que verse, no solo leerse en la frase.
@@ -324,8 +324,8 @@ static n0_err_t parar(n0_ctx_t *c) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
-    .subtitulo = "La lista de la compra",
-    .texto = "Añade elementos.",
+    .subtitulo = "Lista de la compra",
+    .texto = "Añade artículos y márcalos al comprarlos.",
     .novedades = "El teclado sugiere palabras.",
     .version = "0.9.17",
     .datos = "Panel y dispositivo",

@@ -67,14 +67,14 @@ func ValidarMazo(crudo []byte, yaUsados map[uint64]bool) (*Banco, []string) {
 
 func validar(crudo []byte, yaUsados map[uint64]bool, mazo bool) (*Banco, []string) {
 	if len(crudo) > MaxBytes {
-		return nil, []string{fmt.Sprintf("el banco ocupa %d bytes y al aparato le caben %d; pártelo en varios, cada uno con su bank_id",
+		return nil, []string{fmt.Sprintf("El banco ocupa %d bytes y el dispositivo admite %d. Divídelo en varios, cada uno con su propio bank_id.",
 			len(crudo), MaxBytes)}
 	}
 	var b Banco
 	dec := json.NewDecoder(strings.NewReader(string(crudo)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&b); err != nil {
-		return nil, []string{fmt.Sprintf("el JSON no se puede leer: %v", err)}
+		return nil, []string{fmt.Sprintf("No se ha podido interpretar el JSON: %v", err)}
 	}
 
 	var errs []string
@@ -174,7 +174,7 @@ func validar(crudo []byte, yaUsados map[uint64]bool, mazo bool) (*Banco, []strin
 // deTarjeta mira lo que una tarjeta tiene distinto: el reverso.
 func deTarjeta(donde string, p Pregunta) (errs []string) {
 	if n := len(p.Enunciado); n > MaxAnverso {
-		errs = append(errs, fmt.Sprintf("%s: el anverso ocupa %d bytes y en el aparato caben %d", donde, n, MaxAnverso))
+		errs = append(errs, fmt.Sprintf("%s: el anverso ocupa %d bytes y el dispositivo admite %d", donde, n, MaxAnverso))
 	}
 	switch {
 	case len(p.Opciones) != 1:
@@ -182,7 +182,7 @@ func deTarjeta(donde string, p Pregunta) (errs []string) {
 	case p.Opciones[0] == "":
 		errs = append(errs, donde+": el reverso está vacío")
 	case len(p.Opciones[0]) > MaxReverso:
-		errs = append(errs, fmt.Sprintf("%s: el reverso ocupa %d bytes y en el aparato caben %d", donde, len(p.Opciones[0]), MaxReverso))
+		errs = append(errs, fmt.Sprintf("%s: el reverso ocupa %d bytes y el dispositivo admite %d", donde, len(p.Opciones[0]), MaxReverso))
 	}
 	if p.Correcta != nil && *p.Correcta != 0 {
 		errs = append(errs, donde+": en una tarjeta, correcta es 0 o no se pone")

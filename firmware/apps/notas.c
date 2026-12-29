@@ -240,7 +240,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             n0_fila(v, l, e->notas[i].titulo[0] ? e->notas[i].titulo : "Sin título", e->notas[i].cuando[0] ? e->notas[i].cuando : NULL,
                     N0_MARCA_NINGUNA);
     } else if (!e->escribiendo) {
-        n0_vacio(v, p, "Sin notas", "Mantén OK para escribir una.");
+        n0_vacio(v, p, "Sin notas", "Mantén pulsado OK para escribir una.");
     }
     if (e->escribiendo) {
         n0_entrada_vista(v, p, &e->ed);
@@ -261,7 +261,7 @@ static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_DIA,
     .a_demanda = true,
     .subtitulo = "Notas personales",
-    .texto = "Consulta las notas del panel web, amplíalas o crea otras.",
+    .texto = "Consulta y amplía las notas del panel web o crea otras nuevas.",
     .novedades = "El teclado sugiere palabras.",
     .version = "0.9.17",
     .datos = "Panel y dispositivo",

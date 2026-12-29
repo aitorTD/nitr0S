@@ -75,12 +75,12 @@ func TestLaAppStorePoneYQuita(t *testing.T) {
 			t.Errorf("%s: sin dibujo %v", a.ID, m)
 		}
 	}
-	quitar, obtener := `aria-label="Quitar Notas"`, `aria-label="Obtener Notas"`
+	quitar, obtener := `aria-label="Quitar Notas"`, `aria-label="Añadir Notas"`
 	if !strings.Contains(html, obtener) {
 		t.Error("Notas no viene puesta")
 	}
 	_, html = f.post("/apps/poner", url.Values{"id": {"notas"}, "hecho": {"1"}, "a": {"lista"}})
-	if !strings.Contains(html, quitar) || !strings.Contains(html, "Sale al sincronizar") || !strings.Contains(html, "Deshacer") {
+	if !strings.Contains(html, quitar) || !strings.Contains(html, " se añadirá al dispositivo al sincronizar.") || !strings.Contains(html, "Deshacer") {
 		t.Error("no la ha puesto, o no lo dice")
 	}
 	// El Deshacer del aviso desde la ficha vuelve a la ficha.

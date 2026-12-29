@@ -219,11 +219,11 @@ func (c *Consola) gastarCodigo(usuario, escrito string) (como string, ok bool, e
 func (c *Consola) confirmar(r *http.Request, clave, codigo string) (malo string, err error) {
 	v, usuario := deDonde(r), deQuien(r).usuario
 	if e := c.freno.esperaCodigo(v, c.cfg.Now()); e > 0 {
-		return "Demasiados intentos. Espera " + cuantoFalta(e) + ".", nil
+		return "Has superado el número de intentos. Vuelve a intentarlo en " + cuantoFalta(e) + ".", nil
 	}
 	soltar, ok := c.freno.turno(r, v)
 	if !ok {
-		return "La Pi está ocupada. Vuelve a intentarlo.", nil
+		return "El servidor está ocupado. Vuelve a intentarlo.", nil
 	}
 	err = c.db.Comprobar(r.Context(), usuario, clave)
 	soltar()

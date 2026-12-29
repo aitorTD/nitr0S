@@ -53,7 +53,7 @@ func (c *Consola) aNoticias(w http.ResponseWriter, r *http.Request, bien string,
 	var no *noticias.Error
 	switch {
 	case errors.As(err, &no):
-		c.ir(w, r, "/noticias", "No se ha guardado: "+no.Mensaje)
+		c.ir(w, r, "/noticias", "No se ha guardado. "+frase(no.Mensaje))
 		return
 	case err != nil:
 		c.fallo(w, err)

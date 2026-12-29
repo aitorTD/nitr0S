@@ -356,7 +356,7 @@ static int primera_mascara(uint32_t m, int desde) {
 static void armar_filas(estado_t *e) {
     snprintf(e->izq[EDIT_IDENT], sizeof(e->izq[0]), "Identificar botón");
     if (e->escuchando == ESCUCHA_IDENT)
-        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa un botón");
+        snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa el botón");
     else if (e->der[EDIT_IDENT][0] == 0)
         snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa OK");
 
@@ -402,7 +402,7 @@ static void llego_tecla(estado_t *e, uint32_t m) {
     if (modo == ESCUCHA_IDENT) {
         int t = primera_mascara(m, 0);
         if (cuantas_mascara(m) != 1 || t < 0) {
-            snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa solo uno");
+            snprintf(e->der[EDIT_IDENT], sizeof(e->der[0]), "Pulsa un solo botón");
             return;
         }
         // Y además de decirlo, LLEVA hasta su fila: lo que se quiere después
@@ -417,7 +417,7 @@ static void llego_tecla(estado_t *e, uint32_t m) {
         if (i < 0 || i >= N0_COMBOS_MAX) return;
         if (cuantas_mascara(m) != 2) {
             snprintf(e->aviso, sizeof(e->aviso),
-                     "Pulsa dos botones a la vez. Han llegado %d.",
+                     "Pulsa dos botones a la vez. Se han detectado %d.",
                      cuantas_mascara(m));
             return;
         }
@@ -439,7 +439,7 @@ static bool guardar(n0_ctx_t *c, estado_t *e) {
     n0_accion_t falta = N0_ACT__MAX;
     if (!n0_teclas_utilizable(&e->borrador, &falta)) {
         snprintf(e->aviso, sizeof(e->aviso),
-                 "Falta un botón para «%s».",
+                 "Ningún botón tiene la función «%s».",
                  n0_accion_str(falta));
         return false;
     }
@@ -468,7 +468,7 @@ static void armar_redes(estado_t *e) {
     for (int16_t i = 0; i < e->wn && i < WIFI_MAX; i++) {
         const n0_wifi_red_t *r = &e->redes[i];
         if (i == e->wolvidar)
-            snprintf(e->wder[i], sizeof(e->wder[0]), "Mantén para borrar");
+            snprintf(e->wder[i], sizeof(e->wder[0]), "Mantén pulsado para borrar");
         else if (r->lejos)
             snprintf(e->wder[i], sizeof(e->wder[0]), "Guardada");
         else if (r->guardada)
@@ -710,7 +710,7 @@ static void notas_evento(estado_t *e, const n0_evento_t *ev) {
 }
 
 static void pintar_notas(n0_vista_t *v, estado_t *e) {
-    const int16_t p = n0_pantalla(v, "Notas del parche");
+    const int16_t p = n0_pantalla(v, "Notas de la versión");
     const int k = e->nsel - e->notas_nueva;
     // El número a secas: el commit, que va detrás del más, no le dice nada a nadie.
     if (k < 0) {
@@ -799,27 +799,27 @@ static n0_err_t pintar_version(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     int16_t p = n0_pantalla(v, "Versión");
     if (e->fwespera) {
         n0_ocupado(v, p, e->fwnota, 0, 0);
-        n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Espera");
+        n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "En curso");
         return N0_OK;
     }
     int16_t l = n0_lista(v, p, e->fwsel, 0, 1, N0_LISTA_ABRE);
     n0_lista_rotulo(v, l, "nitr0S");
     n0_fila(v, l, "Versión actual", f->esta, N0_MARCA_NINGUNA);
-    const char *pregunta = f->corriente ? "OK, confirmar" : "Batería baja";
+    const char *pregunta = f->corriente ? "Pulsa OK para confirmar" : "Batería baja";
     const char *der = "Sincronizado";
     if (f->estado == N0_FW_LISTA) der = f->nueva;
     else if (f->estado == N0_FW_BAJANDO) {
         // Al encender no se baja nada, solo al sincronizar: a cero hay que decir qué hacer.
         snprintf(e->fwder, sizeof(e->fwder), "Descargando %d %%", f->bajado);
-        der = f->bajado ? e->fwder : "Sincroniza para descargar";
+        der = f->bajado ? e->fwder : "Sincroniza para descargarla";
     } else if (f->estado == N0_FW_NO_FUE) der = "Error al iniciar";
     if (e->fwnota[0]) der = e->fwnota;
     n0_fila(v, l, "Actualización",
             e->fwseguro == FW_NUEVA ? pregunta : der, N0_MARCA_NINGUNA);
-    n0_fila(v, l, "Notas del parche", NULL, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Notas de la versión", NULL, N0_MARCA_NINGUNA);
     if (f->anterior[0])
         n0_fila(v, l, "Versión anterior",
-                e->fwseguro != FW_ANTERIOR ? f->anterior : f->corriente ? "OK, confirmar" : "Batería baja",
+                e->fwseguro != FW_ANTERIOR ? f->anterior : f->corriente ? "Pulsa OK para confirmar" : "Batería baja",
                 N0_MARCA_NINGUNA);
     n0_fila(v, l, "Último error", e->fallo, N0_MARCA_NINGUNA);
     uint8_t fs[FW__N];
@@ -970,7 +970,7 @@ static n0_err_t pintar_ver(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     static const char *const SITIO[4][N0_TROZOS_APAGADO] = {
         {NULL}, {"En uso"}, {"Arriba", "Abajo"}, {"Arriba", "Centro", "Abajo"}};
     static const char *const TITULO[] = {"", "Pantalla", "Temas", "Widgets", "Pantalla de apagado"};
-    static const char *const ROTULO[] = {"", "Aspecto", "Aspecto", "Escoge hasta dos", "Escoge hasta tres"};
+    static const char *const ROTULO[] = {"", "Aspecto", "Aspecto", "Elige hasta dos", "Elige hasta tres"};
     int16_t p = n0_pantalla(v, TITULO[e->ver]);
     // Los temas ya no caben en una página.
     const int16_t n = ver_filas(c, e), fpp = e->fpp > 0 ? e->fpp : n, sel = e->ver == VER_MENU ? e->vsel : e->tsel;
@@ -1048,7 +1048,7 @@ static n0_err_t pintar_teclado(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     const int16_t p = n0_pantalla(v, "Teclado"), l = n0_lista(v, p, e->tecsel, 0, 1, N0_LISTA_ABRE);
     n0_fila(v, l, "Sugerir palabras", sugiere(c) ? "Sí" : "No", N0_MARCA_NINGUNA);
     snprintf(e->tecder, sizeof(e->tecder), "%d", n0_pal_propias_n());
-    n0_fila(v, l, "Palabras aprendidas", e->tecolvidar ? "OK, borrar" : e->tecder, N0_MARCA_NINGUNA);
+    n0_fila(v, l, "Palabras aprendidas", e->tecolvidar ? "Pulsa OK para borrar" : e->tecder, N0_MARCA_NINGUNA);
     const int16_t b = n0_barra(v, p);
     n0_accion_mover(v, b, "Subir", "Bajar", false);
     if (e->tecsel == T_SUGIERE) n0_accion(v, b, N0_ACT_ELEGIR, "Cambiar");
@@ -1099,7 +1099,7 @@ static n0_err_t sinc_evento(n0_ctx_t *c, estado_t *e, const n0_evento_t *ev) {
             const uint32_t plan = (uint32_t)c->sv->gusto(c, N0_GUSTO_SINC, -1);
             if (cual == N0_SINC_HORA) {
                 const int min = n0_sinc_minuto(plan);
-                n0_elige_hora(&e->eli, "Sincronizar", "Cada día, incluso apagado", "Quitar", min < 0 ? 7 * 60 : min);
+                n0_elige_hora(&e->eli, "Sincronizar", "Todos los días, aunque esté apagado", "Quitar", min < 0 ? 7 * 60 : min);
                 break;
             }
             n0_sinc_fijar(c, cual, n0_sinc_otro(cual, n0_sinc_valor(plan, cual)));
@@ -1301,7 +1301,7 @@ static n0_err_t pintar_editor(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     (void)c;
     armar_filas(e);
     int16_t p = n0_pantalla(v, "Botones");
-    if (e->aviso[0]) n0_error(v, p, "TEC-01", e->aviso, "Asígnala a otro botón.");
+    if (e->aviso[0]) n0_error(v, p, "TEC-01", e->aviso, "Asigna esa función a un botón.");
     // Las doce filas caben en una página, pero la paginación se queda: el
     // número de filas depende de N0_TECLA__MAX y de N0_COMBOS_MAX, y el día
     // que el aparato tenga una tecla más esto no puede empezar a comerse la
@@ -1350,7 +1350,7 @@ static n0_err_t pintar_wifi(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
     if (e->wespera != WESPERA_NO) {
         n0_ocupado(v, p, e->wnota, 0, 0);
         int16_t be = n0_barra(v, p);
-        n0_accion(v, be, N0_ACT_ATRAS, "Espera");
+        n0_accion(v, be, N0_ACT_ATRAS, "En curso");
         return N0_OK;
     }
 
@@ -1434,13 +1434,13 @@ static n0_err_t pintar_bateria(n0_ctx_t *c, n0_vista_t *v, estado_t *e) {
         }
         for (int m = 0; m < N0_MODOS; m++) {
             const int g = h.gasto_dia[m];
-            if (g < 0) snprintf(e->bgasto[m], sizeof(e->bgasto[m]), "Midiendo");
+            if (g < 0) snprintf(e->bgasto[m], sizeof(e->bgasto[m]), "Calculando");
             else snprintf(e->bgasto[m], sizeof(e->bgasto[m]), "%d,%d %% al día", g / 10, g % 10);
         }
         // Lo que dura una carga es usándolo: apagado gasta otra cosa, y se dice aparte.
         const int g = h.gasto_dia[N0_ENCENDIDO];
         if (g > 0) snprintf(e->bdura, sizeof(e->bdura), "%d,%d días de uso", 9000 / g / 10, 9000 / g % 10);
-        else snprintf(e->bdura, sizeof(e->bdura), "Midiendo");
+        else snprintf(e->bdura, sizeof(e->bdura), "Calculando");
         snprintf(e->btension, sizeof(e->btension), "%d mV", mv);
         n0_bateria_dato(v, b, "Consumo encendido", e->bgasto[N0_ENCENDIDO]);
         n0_bateria_dato(v, b, "Consumo apagado", e->bgasto[N0_APAGADO]);
@@ -1478,7 +1478,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             case F_PANTALLA:
                 n0_fila_icono(v, l, "aj-pantalla", "Pantalla", n0_tema(c->sv->gusto(c, N0_GUSTO_TEMA, -1))->nombre);
                 break;
-            case F_TIENDA: n0_fila_icono(v, l, "tienda", "App Store", NULL); break;
+            case F_TIENDA: n0_fila_icono(v, l, "tienda", "Aplicaciones", NULL); break;
             case F_ESTADISTICAS: n0_fila_icono(v, l, "estadisticas", "Estadísticas", NULL); break;
             case F_RELOJ: n0_fila_icono(v, l, "aj-reloj", "Reloj", e->reloj); break;
             case F_TECLAS: n0_fila_icono(v, l, "aj-teclas", "Botones", NULL); break;

@@ -250,11 +250,11 @@ func (s *Servicio) cambiar(a Autor, hay, poner []store.Noticia, quitar []uint64)
 	if len(poner) > 0 {
 		const ayuda = "; borra antes las viejas, o manda la edición entera con PUT"
 		if len(futuro) > MaxNoticias {
-			return nil, &Error{"NO-CABE", fmt.Sprintf("quedarían %d noticias y al aparato le caben %d%s",
+			return nil, &Error{"NO-CABE", fmt.Sprintf("quedarían %d noticias y el dispositivo admite %d%s",
 				len(futuro), MaxNoticias, ayuda)}
 		}
 		if n := len(Componer(futuro)); n > MaxEdicion {
-			return nil, &Error{"NO-CABE", fmt.Sprintf("entre todas ocuparían %d bytes y al aparato le caben %d%s",
+			return nil, &Error{"NO-CABE", fmt.Sprintf("entre todas ocuparían %d bytes y el dispositivo admite %d%s",
 				n, MaxEdicion, ayuda)}
 		}
 	}

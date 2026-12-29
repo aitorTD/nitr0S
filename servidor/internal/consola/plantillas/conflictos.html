@@ -1,6 +1,6 @@
 {{template "cabeza" .}}
-<div class="titulo"><div><h1>Conflictos</h1>{{if .Conflictos}}<p>{{len .Conflictos}} sin revisar. Se cambió lo mismo en dos sitios antes de sincronizar: se quedó
-  un valor, y el otro está aquí por si era el bueno.</p>{{end}}</div></div>
+<div class="titulo"><div><h1>Conflictos</h1>{{if .Conflictos}}<p>{{len .Conflictos}} sin revisar. El mismo dato se modificó en dos lugares antes de sincronizar.
+  Se conservó un valor y aquí puedes recuperar el otro.</p>{{end}}</div></div>
 <div class="marco estrecha">
   {{if .Conflictos}}
   <ul class="filas">
@@ -9,27 +9,27 @@
       <span class="nombre">{{.Que}}</span>
       <span class="meta" style="margin-bottom:10px">{{.Campo}} · {{hace .Cuando}}</span>
       <dl class="pares" style="margin-bottom:14px">
-        <div><dt>Se quedó</dt><dd class="tal-cual">{{.Quedo}}</dd></div>
-        <div><dt>Se perdió, de {{.Quien}}</dt><dd class="tal-cual">{{.Perdio}}</dd></div>
+        <div><dt>Valor conservado</dt><dd class="tal-cual">{{.Quedo}}</dd></div>
+        <div><dt>Valor descartado, {{.Quien}}</dt><dd class="tal-cual">{{.Perdio}}</dd></div>
       </dl>
       <div class="botones">
         <form method="post" action="/conflictos/visto">
-          <input type="hidden" name="id" value="{{.ID}}"><button type="submit">Dejarlo así</button>
+          <input type="hidden" name="id" value="{{.ID}}"><button type="submit">Mantener el valor actual</button>
         </form>
         {{if .SePuedeVolver}}<form method="post" action="/conflictos/recuperar">
-          <input type="hidden" name="id" value="{{.ID}}"><button type="submit">Poner lo que se perdió</button>
+          <input type="hidden" name="id" value="{{.ID}}"><button type="submit">Recuperar el valor descartado</button>
         </form>{{end}}
       </div>
     </div></li>
     {{end}}
   </ul>
   {{if gt (len .Conflictos) 1}}
-  <form class="paginas" method="post" action="/conflictos/visto" data-pregunta="¿Dejarlos todos como están?" data-si="Dejarlos">
-    <input type="hidden" name="id" value="todos"><button type="submit">Dejarlos todos así</button>
+  <form class="paginas" method="post" action="/conflictos/visto" data-pregunta="¿Mantener todos los valores actuales?" data-si="Mantener">
+    <input type="hidden" name="id" value="todos"><button type="submit">Mantener todos</button>
   </form>
   {{end}}
   {{else}}
-  <p class="vacio">No hay ningún conflicto sin revisar.</p>
+  <p class="vacio">No hay conflictos sin revisar.</p>
   {{end}}
 </div>
 {{template "pie" .}}

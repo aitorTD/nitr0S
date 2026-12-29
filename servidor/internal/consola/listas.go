@@ -2,6 +2,7 @@ package consola
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -31,9 +32,9 @@ type lista struct {
 
 var (
 	compra = lista{Ruta: "/listas", Titulo: "Compra", tipo: TipoItem,
-		Nuevo: "Qué hay que comprar", Vacia: "No queda nada por comprar."}
+		Nuevo: "Añadir un artículo", Vacia: "No hay artículos pendientes."}
 	tareas = lista{Ruta: "/recordatorios", Titulo: "Recordatorios", tipo: TipoRecordatorio,
-		Nuevo: "Qué hay que recordar", Vacia: "No hay nada pendiente.", ConHora: true}
+		Nuevo: "Añadir un recordatorio", Vacia: "No hay recordatorios pendientes.", ConHora: true}
 )
 
 // PorPagina es cuántos artículos trae una página de la lista.
@@ -155,7 +156,7 @@ func agrupar(fs []fila, ahora time.Time) {
 		case n == 1:
 			g = "Mañana"
 		case n < 7:
-			g = "Los próximos días"
+			g = "Próximos días"
 		}
 		if g != antes {
 			fs[i].Grupo, antes = g, g
@@ -287,7 +288,7 @@ func (c *Consola) buscar(r *http.Request, l lista) (*merge.Entity, error) {
 	}
 	e, ok := set.Entity(id)
 	if !ok || e.Type != l.tipo {
-		return nil, fmt.Errorf("eso ya no está en la lista")
+		return nil, errors.New("Ese elemento ya no está en la lista.")
 	}
 	return e, nil
 }
@@ -341,18 +342,18 @@ func leer(r *http.Request, l lista, actual string) (txt string, hora []byte, rep
 	txt = limpio(r.FormValue("texto"))
 	switch {
 	case txt == "":
-		return "", nil, rep, "No se ha guardado: estaba sin texto."
+		return "", nil, rep, "No se ha guardado. Escribe un texto."
 	case len(txt) > maxTexto && txt != actual:
-		return "", nil, rep, "No se ha guardado: es demasiado largo para la pantalla del aparato."
+		return "", nil, rep, "No se ha guardado. El texto supera el máximo que admite el dispositivo."
 	}
 	if l.ConHora {
 		var err error
 		if hora, err = horaDeFormulario(r.FormValue("cuando")); err != nil {
-			return "", nil, rep, "No se ha guardado: esa hora no se entiende."
+			return "", nil, rep, "No se ha guardado. La fecha o la hora no son válidas."
 		}
 		rep, _ = repetir.Leer(r.FormValue("repetir"))
 		if rep != repetir.No && hora == nil {
-			return "", nil, rep, "No se ha guardado: para que se repita, dile cuándo toca la primera vez."
+			return "", nil, rep, "No se ha guardado. Para repetir un recordatorio, indica la fecha y la hora de la primera vez."
 		}
 	}
 	return txt, hora, rep, ""
@@ -426,7 +427,7 @@ func (c *Consola) marcarEn(w http.ResponseWriter, r *http.Request, l lista) {
 	if c.marcarRepetido(w, r, l, e) {
 		return
 	}
-	v, contrario, dice := byte(0), "1", "vuelve a la lista"
+	v, contrario, dice := byte(0), "1", "marcado como pendiente"
 	if r.FormValue("hecho") == "1" {
 		v, contrario, dice = 1, "0", "completado"
 	}
@@ -454,14 +455,14 @@ func (c *Consola) marcarRepetido(w http.ResponseWriter, r *http.Request, l lista
 	var atras *deshacer
 	if r.FormValue("hecho") == "1" {
 		t = repetir.Siguiente(modo, dia, era, c.cfg.Now().Unix(), time.Local)
-		dice = "hecho. La próxima vez, " + cuando(c.cfg.Now(), time.Unix(t, 0))
+		dice = "completado. Se repetirá " + cuando(c.cfg.Now(), time.Unix(t, 0))
 		atras = &deshacer{Ruta: l.Ruta + "/hecho", ID: clave(e.ID), Hecho: "0", Cuando: era, A: r.FormValue("a")}
 	} else {
 		var err error
 		if t, err = strconv.ParseInt(r.FormValue("cuando"), 10, 64); err != nil || t <= 0 {
 			return false
 		}
-		dice = "vuelve a su hora"
+		dice = "se ha restaurado la hora anterior"
 	}
 	if err := c.emitir(opfmt.OpSetField, e.ID, l.tipo, CampoCuando, binary.BigEndian.AppendUint64(nil, uint64(t))); err != nil {
 		c.fallo(w, err)
@@ -493,7 +494,7 @@ func (c *Consola) borrarEn(w http.ResponseWriter, r *http.Request, l lista) {
 func (c *Consola) recuperarEn(w http.ResponseWriter, r *http.Request, l lista) {
 	e, err := c.buscar(r, l)
 	if err != nil || !e.Deleted() {
-		c.ir(w, r, l.Ruta, "Eso no estaba borrado.")
+		c.ir(w, r, l.Ruta, "Ese elemento no estaba borrado.")
 		return
 	}
 	var campos []cambio

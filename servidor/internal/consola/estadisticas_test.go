@@ -32,7 +32,7 @@ func (f *fix) diario(mes int, dias map[int]diario.Cuentas, libros string) {
 func TestEstadisticas(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
-	if _, h := f.get("/estadisticas"); !strings.Contains(h, "Aún no hay nada contado") {
+	if _, h := f.get("/estadisticas"); !strings.Contains(h, "Aún no hay estadísticas") {
 		t.Error("sin datos no lo dice")
 	}
 	// El reloj de las pruebas está en el viernes 28 de noviembre de 2025.
@@ -57,13 +57,13 @@ func TestEstadisticas(t *testing.T) {
 		}
 		return h
 	}
-	h := dice("/estadisticas", "24 al 30 de noviembre", "<b>2 h 00</b>", "1 h 00", "<b>81</b>", "2 días", "Rayuel", "75% bien", "2 sesiones", "jueves 27 · 1 h 30", "15 de 20 bien", "2 en total")
+	h := dice("/estadisticas", "24 al 30 de noviembre", "<b>2 h 00</b>", "1 h 00", "<b>81</b>", "2 días", "Rayuel", "75% de aciertos", "2 sesiones", "jueves 27 · 1 h 30", "15 de 20 bien", "2 en total")
 	if strings.Contains(h, "Niebla") || strings.Contains(h, "El siguiente") {
 		t.Error("en la semana sale lo de fuera de ella, o se puede ir al futuro")
 	}
 	dice("/estadisticas?ver=mes", "noviembre de 2025", "<b>2 h 10</b>", "&lt;Niebla&gt;", "Rayuel")
 	dice("/estadisticas?ver=anyo", ">2025</h1>", "<b>2 h 30</b>", "octubre · 20 min")
-	dice("/estadisticas?ver=mes&de=2025-10-31", "octubre de 2025", "<b>20 min</b>", "El siguiente", "Ninguno en estas fechas")
+	dice("/estadisticas?ver=mes&de=2025-10-31", "octubre de 2025", "<b>20 min</b>", "El siguiente", "Ningún libro terminado en este periodo")
 	dice("/estadisticas?ver=semana&de=2025-10-29", "27 de octubre al 2 de noviembre")
 	for _, q := range []string{"?ver=nada&de=nada", "?ver=mes&de=0001-01-01", "?ver=anyo&de=9999-12-31", "?de=%00"} {
 		dice("/estadisticas" + q)

@@ -170,7 +170,7 @@ static void pintar_mazos(n0_vista_t *v, estado_t *e) {
         const n0_mazo_t *m = &e->mazos[i];
         const int16_t nue = nuevas(m);
         if (!m->bajado) snprintf(e->sub[i], sizeof(e->sub[i]), "Sin descargar");
-        else if (m->preguntas <= 0) snprintf(e->sub[i], sizeof(e->sub[i]), "Vacío");
+        else if (m->preguntas <= 0) snprintf(e->sub[i], sizeof(e->sub[i]), "Sin tarjetas");
         else if (m->hoy > 0) snprintf(e->sub[i], sizeof(e->sub[i]), "%d para hoy", m->hoy);
         else if (nue > 0) snprintf(e->sub[i], sizeof(e->sub[i]), nue == 1 ? "%d nueva" : "%d nuevas", nue);
         else snprintf(e->sub[i], sizeof(e->sub[i]), "Al día");
@@ -218,18 +218,18 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     const int16_t p = n0_pantalla(v, e->titulo);
     if (!e->hay_p) {
         const char *por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : NULL;
-        n0_error(v, p, "TAR-01", "No se puede abrir", por_que && por_que[0] ? por_que : "Sincroniza para volver a descargarlo.");
+        n0_error(v, p, "TAR-01", "No se ha podido abrir", por_que && por_que[0] ? por_que : "Sincroniza para volver a descargarlo.");
         n0_accion(v, n0_barra(v, p), N0_ACT_ATRAS, "Atrás");
         return N0_OK;
     }
     const bool vuelta = e->vista == VISTA_REVERSO;
-    n0_tarjeta(v, p, e->p.enunciado, vuelta ? e->p.opciones[0] : NULL, vuelta ? "¿La sabías?" : m->nombre);
+    n0_tarjeta(v, p, e->p.enunciado, vuelta ? e->p.opciones[0] : NULL, vuelta ? "¿Has acertado?" : m->nombre);
     const int16_t b = n0_barra(v, p);
     if (vuelta) {
         n0_accion(v, b, N0_ACT_ANTERIOR, "No");
         n0_accion(v, b, N0_ACT_SIGUIENTE, "Sí");
     } else {
-        n0_accion(v, b, N0_ACT_ELEGIR, "Girar");
+        n0_accion(v, b, N0_ACT_ELEGIR, "Reverso");
     }
     n0_accion(v, b, N0_ACT_ATRAS, "Salir");
     return N0_OK;
@@ -239,8 +239,8 @@ static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_ESTUDIO,
     .a_demanda = true,
     .subtitulo = "Tarjetas de estudio",
-    .texto = "Repasa con tarjetas de dos caras. Las falladas se repiten hasta acertarlas.",
-    .novedades = "Primera versión.",
+    .texto = "Repaso con tarjetas de dos caras. Las falladas se repiten hasta acertarlas.",
+    .novedades = "Versión inicial.",
     .version = "0.9.16",
     .datos = "Panel web",
 };

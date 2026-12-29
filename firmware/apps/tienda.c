@@ -23,7 +23,7 @@ typedef struct {
 } estado_t;
 _Static_assert(sizeof(estado_t) <= N0_ARENA_TIENDA, "no cabe en su arena");
 
-static const char *const CATEGORIA[N0_CAT__N] = {"Estudio", "Lectura", "Día a día"};
+static const char *const CATEGORIA[N0_CAT__N] = {"Estudio", "Lectura", "Uso diario"};
 
 static n0_err_t arrancar(n0_ctx_t *c, bool frio) {
     (void)frio;
@@ -104,7 +104,7 @@ static n0_err_t evento(n0_ctx_t *c, const n0_evento_t *ev) {
 
 static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     const estado_t *e = (const estado_t *)c->estado;
-    const int16_t p = n0_pantalla(v, "App Store");
+    const int16_t p = n0_pantalla(v, "Aplicaciones");
     const bool puesta = n0_inicio_tiene(c, e->cual[e->sel]);
     if (e->ficha) {
         const n0_app_t *a = esta(e);
@@ -113,7 +113,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (n >= 0) v->nodos[n].pagina = e->sel, v->nodos[n].paginas = e->n;
         n0_kv(v, n, "Novedades", f->novedades);
         n0_kv(v, n, "Versión", f->version);
-        n0_kv(v, n, "Tus datos", f->datos);
+        n0_kv(v, n, "Origen de los datos", f->datos);
     } else {
         const int pag = e->pagina[e->sel];
         const int16_t primera = primera_de(e, pag);
@@ -131,7 +131,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
     }
     n0_accion(v, b, N0_ACT_ANTERIOR, N0_ETQ_PAG_ANT);
     n0_accion(v, b, N0_ACT_SIGUIENTE, N0_ETQ_PAG_SIG);
-    n0_accion(v, b, N0_ACT_ELEGIR, !e->ficha ? "Ver" : puesta ? "Abrir" : "Obtener");
+    n0_accion(v, b, N0_ACT_ELEGIR, !e->ficha ? "Ver" : puesta ? "Abrir" : "Añadir");
     if (e->ficha && puesta) n0_accion(v, b, N0_ACT_ELEGIR_LARGO, "Quitar");
     n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
     return N0_OK;
@@ -140,7 +140,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 const n0_app_t n0_app_tienda = {
     .api_required = 1,
     .id = "tienda",
-    .nombre = "App Store",
+    .nombre = "Aplicaciones",
     .en_ajustes = true,
     .al_arrancar = arrancar,
     .al_evento = evento,

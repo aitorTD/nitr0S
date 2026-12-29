@@ -7,7 +7,6 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/aitorTD/nitr0S/servidor/internal/horario"
@@ -127,7 +126,7 @@ func (c *Consola) ponerLugar(w http.ResponseWriter, r *http.Request) {
 	}
 	switch _, err := c.cfg.Tiempo.Poner(r.FormValue("codigo"), false); {
 	case errors.Is(err, tiempo.ErrLugar):
-		c.ir(w, r, "/clima", frase(err))
+		c.ir(w, r, "/clima", frase(err.Error()))
 	case err != nil:
 		c.fallo(w, err)
 	default:
@@ -164,7 +163,7 @@ func (c *Consola) ponerAqui(w http.ResponseWriter, r *http.Request) {
 		l, err = c.cfg.Tiempo.Poner(l.Codigo, activa != "0")
 	}
 	if errors.Is(err, tiempo.ErrLugar) {
-		http.Error(w, frase(err), http.StatusBadRequest)
+		http.Error(w, frase(err.Error()), http.StatusBadRequest)
 		return
 	}
 	if err != nil {
@@ -177,12 +176,6 @@ func (c *Consola) ponerAqui(w http.ResponseWriter, r *http.Request) {
 		tiempo.Lugar
 		Cambia bool `json:"cambia"`
 	}{l, l.Codigo != antes.Codigo})
-}
-
-// frase es un error que se puede enseñar, escrito como una frase.
-func frase(err error) string {
-	s := err.Error()
-	return strings.ToUpper(s[:1]) + s[1:] + "."
 }
 
 // Los ratos que se enseñan juntos: un día.

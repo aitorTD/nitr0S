@@ -41,7 +41,7 @@ func TestNotas(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 	_, h := f.get("/notas")
-	debe(t, h, "Todavía no hay ninguna")
+	debe(t, h, "No hay notas")
 
 	_, h = f.post("/notas/guardar", url.Values{"texto": {"  Matrícula <b>\r\n\r\nLlevar el DNI.\t \r\n"}})
 	debe(t, h, "Nota guardada", `<span class="nombre">Matrícula &lt;b&gt;</span>`, `<span class="meta">Llevar el DNI.</span>`, "1 nota.")
@@ -63,7 +63,7 @@ func TestNotas(t *testing.T) {
 	}
 	// La página de antes ya no vale: lo escrito no pisa nada y tampoco se pierde.
 	_, h = f.post("/notas/guardar", url.Values{"id": {"1-1"}, "version": {version}, "texto": {"Lo mío"}})
-	debe(t, h, "ha cambiado mientras escribías", `placeholder="El primer renglón es el título">Lo mío</textarea>`)
+	debe(t, h, "se ha modificado mientras la editabas", `placeholder="La primera línea es el título">Lo mío</textarea>`)
 	if s := notas.Texto(f.nota(id)); s != "Matrícula\nHecha" {
 		t.Errorf("la ha pisado: %q", s)
 	}
@@ -73,9 +73,9 @@ func TestNotas(t *testing.T) {
 	version = trozo(t, h, `name="version" value="`, `"`)
 	larga := strings.Repeat("ñ", 1000)
 	_, h = f.post("/notas/guardar", url.Values{"id": {"1-1"}, "version": {version}, "texto": {larga}})
-	debe(t, h, "caben 1999", `open data-borrador`, larga+"</textarea>")
+	debe(t, h, "admite 1999", `open data-borrador`, larga+"</textarea>")
 	_, h = f.post("/notas/guardar", url.Values{"texto": {larga}})
-	debe(t, h, "caben 1999", `id="nueva" data-borrador`, larga+"</textarea>")
+	debe(t, h, "admite 1999", `id="nueva" data-borrador`, larga+"</textarea>")
 	_, h = f.post("/notas/guardar", url.Values{"texto": {" \n "}})
 	debe(t, h, "está vacía")
 
@@ -83,15 +83,15 @@ func TestNotas(t *testing.T) {
 	debe(t, h, "<h2>Notas</h2>", `/notas?mira=1-1`)
 
 	_, h = f.post("/notas/borrar", url.Values{"id": {"1-1"}})
-	debe(t, h, "«Matrícula» borrada", "Deshacer", "Todavía no hay ninguna")
+	debe(t, h, "«Matrícula» borrada", "Deshacer", "No hay notas")
 	_, h = f.post("/notas/guardar", url.Values{"id": {"1-1"}, "version": {version}, "texto": {"Tarde"}})
-	debe(t, h, "ya no está", ">Tarde</textarea>")
+	debe(t, h, "La nota ya no existe", ">Tarde</textarea>")
 	_, h = f.post("/notas/recuperar", url.Values{"id": {"1-1"}})
 	debe(t, h, "«Matrícula» recuperada", `<span class="nombre">Matrícula</span>`)
 	// Por este camino no se toca lo que no es una nota.
 	f.post("/listas/crear", url.Values{"texto": {"Pan"}})
 	_, h = f.post("/notas/borrar", url.Values{"id": {"1-3"}})
-	debe(t, h, "ya no está")
+	debe(t, h, "Esa nota ya no existe")
 }
 
 func TestNoCabenMasNotasQueEnElAparato(t *testing.T) {
@@ -102,7 +102,7 @@ func TestNoCabenMasNotasQueEnElAparato(t *testing.T) {
 		f.post("/notas/guardar", url.Values{"texto": {larga}})
 	}
 	_, h := f.post("/notas/guardar", url.Values{"texto": {larga}})
-	debe(t, h, "entre todas las notas pasarían", "sin entregar")
+	debe(t, h, "Entre todas las notas pasarían", "sin enviar")
 	version := trozo(t, h, `name="version" value="`, `"`)
 	k := trozo(t, h, `name="id" value="`, `"`)
 	_, h = f.post("/notas/guardar", url.Values{"id": {k}, "version": {version}, "texto": {"corta"}})
@@ -134,25 +134,25 @@ func TestUnaNotaQueChoca(t *testing.T) {
 		t.Fatalf("salen %d conflictos: %+v", len(cs), cs)
 	}
 	_, h := f.get("/conflictos")
-	debe(t, h, "La nota", "Una\ndel aparato", "Poner lo que se perdió")
+	debe(t, h, "La nota", "Una\ndel aparato", "Recuperar el valor descartado")
 	_, h = f.post("/conflictos/recuperar", url.Values{"id": {trozo(t, h, `name="id" value="`, `"`)}})
-	debe(t, h, "«Una» cambiado")
+	debe(t, h, "«Una» guardado")
 }
 
 func TestMazos(t *testing.T) {
 	f := nuevo(t)
 	f.entrar()
 	_, h := f.post("/bancos/mazo", url.Values{"nombre": {"Capitales"}, "varias": {"Francia | París\nItalia"}})
-	debe(t, h, "al renglón 2 le falta una cara", `value="Capitales"`, "Francia | París\nItalia</textarea>")
+	debe(t, h, "En la línea 2 falta el anverso o el reverso", `value="Capitales"`, "Francia | París\nItalia</textarea>")
 	_, h = f.post("/bancos/mazo", url.Values{"nombre": {"Capitales"}, "varias": {"Francia | París\r\n\r\nItalia\tRoma; o lo que sea\r\nUno;Dos"}})
-	debe(t, h, "Mazo creado, con 3 tarjetas", "<h2>Tarjetas</h2>", "Añadir varias de golpe", "Roma; o lo que sea", ">París<")
-	noDebe(t, h, "En qué test sale", "Pregunta</label>")
+	debe(t, h, "Mazo creado, con 3 tarjetas", "<h2>Tarjetas</h2>", "Añadir varias a la vez", "Roma; o lo que sea", ">París<")
+	noDebe(t, h, "Test de destino", "Pregunta</label>")
 	hash := func() string { return trozo(t, h, `name="hash" value="`, `"`) }
 
 	_, h = f.post("/bancos/pregunta", url.Values{"hash": {hash()}, "enunciado": {"España"}, "reverso": {"Madrid\r\nla villa"}})
 	debe(t, h, "Tarjeta añadida", "Madrid\nla villa</textarea>")
 	_, h = f.post("/bancos/pregunta", url.Values{"hash": {hash()}, "enunciado": {"Portugal"}, "reverso": {" "}})
-	debe(t, h, "falta el reverso")
+	debe(t, h, "Falta el reverso")
 	_, h = f.post("/bancos/pregunta", url.Values{"hash": {hash()}, "enunciado": {"Portugal"}, "reverso": {strings.Repeat("ñ", 400)}})
 	debe(t, h, "el reverso ocupa 800 bytes")
 	_, h = f.post("/bancos/varias", url.Values{"hash": {hash()}, "varias": {"a|b\nc|d"}})
@@ -162,7 +162,7 @@ func TestMazos(t *testing.T) {
 
 	// Un mazo no pasa a ser un test, ni un test un mazo.
 	_, h = f.post("/bancos/nombre", url.Values{"hash": {hash()}, "nombre": {"Capitales"}, "categoria": {"tai"}})
-	debe(t, h, "no vale de mazo")
+	debe(t, h, "no puede convertirse en un mazo")
 	_, h = f.post("/bancos/nombre", url.Values{"hash": {hash()}, "nombre": {"Capitales de Europa"}})
 	debe(t, h, "Guardado", "Capitales de Europa")
 	_, h = f.get("/buscar?q=madrid")

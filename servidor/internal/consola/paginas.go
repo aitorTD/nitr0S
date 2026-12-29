@@ -131,7 +131,7 @@ func (c *Consola) tamanoDB() string {
 func (c *Consola) crearAgente(w http.ResponseWriter, r *http.Request) {
 	nombre := limpio(r.FormValue("nombre"))
 	if nombre == "" {
-		c.ir(w, r, "/ajustes", "Ponle nombre: hace falta para saber a quién revocas.")
+		c.ir(w, r, "/ajustes", "Escribe un nombre. Permite identificar al agente cuando se revoca.")
 		return
 	}
 	_, token, err := c.db.CrearAgente(nombre, store.AmbitoCompleto())
@@ -241,7 +241,7 @@ type choque struct {
 	ID            int64
 	Que, Campo    string
 	Perdio, Quedo string
-	Quien         string // de quién es lo que se perdió
+	Quien         string // de quién es lo que se perdió, con su preposición
 	Cuando        int64
 	SePuedeVolver bool
 }
@@ -259,13 +259,13 @@ func (c *Consola) conflictos(w http.ResponseWriter, r *http.Request) {
 	}
 	var out []choque
 	for _, k := range cs {
-		x := choque{ID: k.ID, Que: "Algo que ya no existe", Campo: "Un dato", Cuando: k.CreatedAt,
-			Perdio: legible(0, 0, k.LoserValue), Quedo: legible(0, 0, k.WinnerVal), Quien: "la consola"}
+		x := choque{ID: k.ID, Que: "Elemento eliminado", Campo: "Un dato", Cuando: k.CreatedAt,
+			Perdio: legible(0, 0, k.LoserValue), Quedo: legible(0, 0, k.WinnerVal), Quien: "del panel"}
 		switch k.LoserKind {
 		case opfmt.AuthorDevice:
-			x.Quien = "el aparato"
+			x.Quien = "del dispositivo"
 		case opfmt.AuthorAgent:
-			x.Quien = "un agente"
+			x.Quien = "de un agente"
 		}
 		if e, ok := set.Entity(k.Entity); ok {
 			if n := nombreDe(e); n != "" {
@@ -297,7 +297,7 @@ func nombreCampo(tipo, campo uint16) string {
 		case CampoTexto:
 			return "El texto"
 		case CampoHecho:
-			return "Si está hecho"
+			return "Estado"
 		case CampoCuando:
 			return "La hora"
 		}
@@ -387,7 +387,7 @@ func (c *Consola) conflictoRecuperar(w http.ResponseWriter, r *http.Request) {
 			c.fallo(w, err)
 			return
 		}
-		c.avisar(r, aviso{Texto: "«" + nombreDe(e) + "» cambiado. El aparato lo tendrá al sincronizar."})
+		c.avisar(r, aviso{Texto: "«" + nombreDe(e) + "» guardado. El dispositivo lo aplicará al sincronizar."})
 	}
 	c.ir(w, r, "/conflictos", "")
 }

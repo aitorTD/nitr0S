@@ -135,8 +135,8 @@ int n0_tecla_de_accion(const n0_teclas_t *t, n0_accion_t a) {
 
 const char *n0_tecla_str(n0_tecla_t t) {
     switch (t) {
-        case N0_TECLA_LAT_IZQ: return "Lateral izquierda";
-        case N0_TECLA_LAT_DER: return "Lateral derecha";
+        case N0_TECLA_LAT_IZQ: return "Lateral izquierdo";
+        case N0_TECLA_LAT_DER: return "Lateral derecho";
         case N0_TECLA_INF_1: return "Inferior 1";
         case N0_TECLA_INF_2: return "Inferior 2";
         case N0_TECLA_INF_3: return "Inferior 3";

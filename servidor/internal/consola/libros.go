@@ -69,29 +69,33 @@ func (c *Consola) subirLibros(w http.ResponseWriter, r *http.Request) {
 	}
 	cortado := ""
 	if mucho := (*http.MaxBytesError)(nil); errors.As(err, &mucho) {
-		cortado = "Lo demás no se ha subido: es demasiado de una vez. Súbelos en varias tandas."
+		cortado = "El resto no se ha subido porque supera el tamaño máximo por envío. Súbelo en varias partes."
 	} else if err != io.EOF {
-		cortado = "Lo demás no se ha subido: ha llegado a medias. Prueba otra vez."
+		cortado = "El resto no se ha subido porque el envío se ha interrumpido. Vuelve a intentarlo."
 	}
 	if cortado != "" && len(bien)+len(mal) == 0 {
-		cortado = strings.Replace(cortado, "Lo demás no", "No", 1)
+		cortado = strings.Replace(cortado, "El resto no", "No", 1)
 	}
 	a := aviso{Malo: len(mal) > 0 || cortado != ""}
 	switch len(bien) {
 	case 0:
 	case 1:
-		a.Texto = bien[0] + " se descarga en la SD del aparato al sincronizar. "
+		a.Texto = bien[0] + " se ha subido. El dispositivo lo descargará en la próxima sincronización. "
 	default:
-		a.Texto = fmt.Sprintf("%d libros subidos. Se descargan en la SD del aparato al sincronizar. ", len(bien))
+		a.Texto = fmt.Sprintf("Se han subido %d libros. El dispositivo los descargará en la próxima sincronización. ", len(bien))
 	}
 	if n := len(mal) - 5; n > 0 {
 		mal = append(mal[:5], fmt.Sprintf("y %d más", n))
 	}
-	if len(mal) > 0 {
-		a.Texto += "No se ha subido: " + strings.Join(mal, "; ") + ". "
+	switch len(mal) {
+	case 0:
+	case 1:
+		a.Texto += "No se ha subido " + strings.Replace(mal[0], "» ", "». El archivo ", 1) + ". "
+	default:
+		a.Texto += "No se han subido: " + strings.Join(mal, "; ") + ". "
 	}
 	if a.Texto += cortado; a.Texto == "" {
-		a = aviso{Texto: "Elige antes un libro.", Malo: true}
+		a = aviso{Texto: "Selecciona al menos un libro.", Malo: true}
 	}
 	c.avisar(r, a)
 	c.ir(w, r, "/libros", "")

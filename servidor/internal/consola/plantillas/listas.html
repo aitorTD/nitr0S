@@ -2,19 +2,19 @@
 {{define "marcar"}}<form method="post" action="{{.Ruta}}/hecho">
   <input type="hidden" name="id" value="{{.Clave}}"><input type="hidden" name="hecho" value="{{if .Hecho}}0{{else}}1{{end}}">
   {{if .A}}<input type="hidden" name="a" value="{{.A}}">{{else}}<input type="hidden" name="ver" value="{{.Ver}}"><input type="hidden" name="p" value="{{.Pagina}}">{{end}}
-  <button class="casilla" type="submit" title="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}" aria-label="{{if .Hecho}}Devolver a la lista{{else}}Marcar como hecho{{end}}: {{.Texto}}"><i>{{if .Hecho}}&#10003;{{end}}</i></button>
+  <button class="casilla" type="submit" title="{{if .Hecho}}Marcar como pendiente{{else}}Marcar como completado{{end}}" aria-label="{{if .Hecho}}Marcar como pendiente{{else}}Marcar como completado{{end}}: {{.Texto}}"><i>{{if .Hecho}}&#10003;{{end}}</i></button>
 </form>{{end}}
 {{template "cabeza" .}}
 {{$d := .}}
 <div class="titulo">
-  <div><h1>{{.Titulo}}</h1>{{if .SinEntregar}}<p>{{.SinEntregar}} sin entregar al aparato</p>{{end}}</div>
+  <div><h1>{{.Titulo}}</h1>{{if .SinEntregar}}<p>{{.SinEntregar}} sin enviar al dispositivo</p>{{end}}</div>
 </div>
 <div class="marco estrecha">
   <form class="anadir{{if .L.ConHora}} con-hora{{end}}" method="post" action="{{.L.Ruta}}/crear">
     <input id="nuevo" name="texto" required maxlength="{{.MaxTexto}}" autocomplete="off" enterkeyhint="done"
            placeholder="{{.L.Nuevo}}" aria-label="{{.L.Nuevo}}"{{if .Seguir}} autofocus{{end}}>
-    {{if .L.ConHora}}<div class="cuando"><label for="cuando">Cuándo (opcional)</label><input id="cuando" type="datetime-local" name="cuando"></div>
-    <div class="cuando repite"><label for="repetir">Se repite</label><select id="repetir" name="repetir" aria-label="Se repite">{{template "repetir" ""}}</select></div>{{end}}
+    {{if .L.ConHora}}<div class="cuando"><label for="cuando">Fecha y hora (opcional)</label><input id="cuando" type="datetime-local" name="cuando"></div>
+    <div class="cuando repite"><label for="repetir">Repetición</label><select id="repetir" name="repetir" aria-label="Repetición">{{template "repetir" ""}}</select></div>{{end}}
     <button class="fuerte" type="submit">Añadir</button>
   </form>
 
@@ -50,7 +50,7 @@
           <span class="cuerpo">
             <span class="nombre">{{.Texto}}</span>
             {{if or .Hora .DeAgente (and (not .Entregado) $d.MarcarEntrega)}}
-            <span class="meta">{{if .Hora}}{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{if .Cada}} · {{.Cada}}{{end}}{{end}}{{if .DeAgente}}{{if .Hora}} · {{end}}de un agente{{end}}{{if and (not .Entregado) $d.MarcarEntrega}}{{if or .Hora .DeAgente}} · {{end}}sin entregar{{end}}</span>
+            <span class="meta">{{if .Hora}}{{if .Vencido}}<b>Vencido</b> · {{end}}{{.Hora}}{{if .Cada}} · {{.Cada}}{{end}}{{end}}{{if .DeAgente}}{{if .Hora}} · {{end}}añadido por un agente{{end}}{{if and (not .Entregado) $d.MarcarEntrega}}{{if or .Hora .DeAgente}} · {{end}}sin enviar{{end}}</span>
             {{end}}
           </span>
         </summary>
@@ -68,7 +68,7 @@
               <input id="h{{.Clave}}" type="datetime-local" name="cuando" value="{{.CampoHora}}">
             </div>
             <div class="campo cuando">
-              <label for="r{{.Clave}}">Se repite</label>
+              <label for="r{{.Clave}}">Repetición</label>
               <select id="r{{.Clave}}" name="repetir">{{template "repetir" .Repite}}</select>
             </div>
             {{end}}
@@ -88,7 +88,7 @@
     {{end}}
   </ul>
   {{else}}
-  <p class="vacio">{{if eq .Ver "hechos"}}Lo que marques como hecho aparece aquí.{{else if eq .Ver "borrados"}}No hay nada borrado.{{else}}{{.L.Vacia}}{{end}}</p>
+  <p class="vacio">{{if eq .Ver "hechos"}}Los elementos completados aparecerán aquí.{{else if eq .Ver "borrados"}}No hay elementos borrados.{{else}}{{.L.Vacia}}{{end}}</p>
   {{end}}
 
   {{if gt .Paginas 1}}
@@ -100,7 +100,7 @@
   {{end}}
 
   {{if and (eq .Ver "hechos") .Filas}}
-  <form class="paginas" method="post" action="{{.L.Ruta}}/vaciar" data-pregunta="¿Borrar todo lo completado?" data-si="Borrar">
+  <form class="paginas" method="post" action="{{.L.Ruta}}/vaciar" data-pregunta="¿Borrar todos los elementos completados?" data-si="Borrar">
     <button type="submit">Borrar los completados</button>
   </form>
   {{end}}

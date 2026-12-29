@@ -1589,3 +1589,14 @@
 }
 @media (max-width: 900px) { :is([data-piel=inmersion], [data-piel=vinilo]) .cifras { row-gap: 14px; } }
 @media (max-width: 359px) { [data-piel=win95] .arriba .logo { font-size: 40px; } }
+
+/* «Preguntas de test» es el rótulo más largo del menú: donde va debajo del icono, en dos líneas centradas. */
+@media (min-width: 901px) {
+  :is([data-piel=clasico], [data-piel=win95]) .lado nav a { text-align: center; }
+  [data-piel=clasico] .lado nav a[href="/bancos"] { padding-inline: 6px; }
+  [data-piel=win95] .lado nav a[href="/bancos"][aria-current=page]::after { height: 36px; }
+}
+@media (min-width: 1191px) { [data-piel=cupertino] .lado nav a[href="/bancos"] { white-space: normal; text-align: center; letter-spacing: -.015em; } }
+/* «Todo sincronizado», sin partir la palabra. */
+@media (max-width: 900px) { :is([data-piel=papel], [data-piel=clasico], [data-piel=cupertino]) .cifras > a[href="/ajustes"] b { font-size: min(20px, 4.8vw); letter-spacing: -.03em; } }
+@media (max-width: 359px) { [data-piel] .cifras > a[href="/ajustes"] b { font-size: min(20px, 4.8vw); letter-spacing: -.03em; } }

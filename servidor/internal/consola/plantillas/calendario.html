@@ -1,15 +1,15 @@
 {{define "campos-evento"}}
-<div class="campo"><label for="t{{.K}}">Qué</label>
+<div class="campo"><label for="t{{.K}}">Título</label>
   <input id="t{{.K}}" name="titulo" value="{{.E.Titulo}}" required maxlength="{{.D.MaxTitulo}}" autocomplete="off"{{if not .E.ID}} placeholder="Cumpleaños de Marta"{{end}}></div>
 <div class="campo de-a">
-  <div><label for="d{{.K}}">Empieza</label><input id="d{{.K}}" type="date" name="dia" value="{{.E.Dia}}" required></div>
+  <div><label for="d{{.K}}">Inicio</label><input id="d{{.K}}" type="date" name="dia" value="{{.E.Dia}}" required></div>
   <div><label for="i{{.K}}">Hora (opcional)</label><input id="i{{.K}}" type="time" name="inicio" value="{{.E.DeHora}}"></div>
 </div>
 <div class="campo de-a">
-  <div><label for="h{{.K}}">Acaba</label><input id="h{{.K}}" type="date" name="hasta" value="{{.E.Hasta}}"></div>
+  <div><label for="h{{.K}}">Fin</label><input id="h{{.K}}" type="date" name="hasta" value="{{.E.Hasta}}"></div>
   <div><label for="f{{.K}}">Hora (opcional)</label><input id="f{{.K}}" type="time" name="fin" value="{{.E.AHora}}"></div>
 </div>
-<div class="campo"><label for="l{{.K}}">Dónde (opcional)</label>
+<div class="campo"><label for="l{{.K}}">Lugar (opcional)</label>
   <input id="l{{.K}}" name="lugar" value="{{.E.Lugar}}" maxlength="{{.D.MaxLugar}}" autocomplete="off"></div>
 {{end}}
 {{define "de-que"}}{{if .Aviso}}<span class="redondo de-campana" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2.5a1.6 1.6 0 0 1 1.6 1.7A6.2 6.2 0 0 1 18.2 10v4.4l1.9 2.6v1H3.9v-1l1.9-2.6V10a6.2 6.2 0 0 1 4.6-5.8A1.6 1.6 0 0 1 12 2.5ZM9.7 19.4h4.6a2.3 2.3 0 0 1-4.6 0Z"/></svg></span>{{else}}<span class="redondo" aria-hidden="true">{{inicial .Titulo}}</span>{{end}}{{end}}
@@ -102,22 +102,22 @@
     </li>{{end}}
     {{end}}
   </ul>
-  {{else}}<p class="vacio">No hay nada este día.</p>{{end}}
-  {{if .NoLlega}}<p class="paginas tenue">El aparato tiene el calendario hasta el {{.Hasta}}.</p>{{end}}
+  {{else}}<p class="vacio">No hay eventos este día.</p>{{end}}
+  {{if .NoLlega}}<p class="paginas tenue">El dispositivo tiene el calendario hasta el {{.Hasta}}.</p>{{end}}
 </div>
 
 <section class="marco" id="nuevo">
   <header><h2>Añadir evento</h2></header>
   <form class="dentro" method="post" action="/calendario/crear">
     {{template "campos-evento" (con "E" .Nuevo "K" "n" "D" .)}}
-    <p class="nota">Sin hora, dura todo el día.</p>
+    <p class="nota">Sin hora de inicio, el evento ocupa todo el día.</p>
     <button class="fuerte" type="submit">Añadir</button>
   </form>
 </section>
 </div>
 {{if .Proximos}}
 <section class="marco">
-  <header><h2>Lo que viene después</h2></header>
+  <header><h2>Próximos eventos</h2></header>
   <ul class="filas">{{range .Proximos}}
     <li><a class="fila fija enlazada" href="/calendario?dia={{.Dia}}">{{template "de-que" .}}
       <span class="cuerpo"><span class="nombre">{{.Titulo}}</span><span class="meta frase">{{.EnLetra}}{{if .Aviso}} · recordatorio{{end}}{{if .Lugar}} · {{.Lugar}}{{end}}</span></span>

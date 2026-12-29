@@ -553,7 +553,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             // por cuál entrar, así que va en la fila y no una pantalla más
             // adentro. Cero se dice con palabras: un «0» a la derecha se lee
             // como un contador roto.
-            if (e->n_puerta[pu] == 0) snprintf(sub[pu], sizeof(sub[pu]), "Vacío");
+            if (e->n_puerta[pu] == 0) snprintf(sub[pu], sizeof(sub[pu]), "Sin preguntas");
             else if (e->n_puerta[pu] == 1) snprintf(sub[pu], sizeof(sub[pu]), "1 banco de preguntas");
             else snprintf(sub[pu], sizeof(sub[pu]), "%d bancos de preguntas", e->n_puerta[pu]);
             n0_fila(v, l, rotulo_puerta(pu), sub[pu],
@@ -589,7 +589,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             if (!b->bajado)
                 snprintf(sub[i], sizeof(sub[i]), "Sin descargar");
             else if (b->preguntas <= 0)
-                snprintf(sub[i], sizeof(sub[i]), "Vacío");
+                snprintf(sub[i], sizeof(sub[i]), "Sin preguntas");
             else if (b->hoy > 0)
                 snprintf(sub[i], sizeof(sub[i]), "%d para hoy", b->hoy);
             else
@@ -617,7 +617,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         const modo_t m = modo_de(bk);
         const int hay = m == SOLO_FALLOS ? bk->falladas : bk->preguntas;
         const int cuenta = m == SOLO_FALLOS ? bk->falladas : m == LO_QUE_TOCA ? bk->hoy : 0;
-        const char *que = m == SOLO_FALLOS ? "Fallos" : m == AL_AZAR ? "Al azar" : "Pendientes";
+        const char *que = m == SOLO_FALLOS ? "Fallos" : m == AL_AZAR ? "Orden aleatorio" : "Pendientes";
         if (cuenta > 0) snprintf(sub[1], sizeof(sub[1]), "%s (%d)", que, cuenta);
         else snprintf(sub[1], sizeof(sub[1]), "%s", que);
         n0_fila(v, l, "Repasar", sub[1], N0_MARCA_NINGUNA);
@@ -637,7 +637,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         if (!e->hay_p) {
             int16_t p = n0_pantalla(v, rotulo_puerta(e->puerta));
             const char *por_que = c->sv->banco_por_que ? c->sv->banco_por_que(c) : NULL;
-            n0_error(v, p, "TST-01", "No se puede abrir",
+            n0_error(v, p, "TST-01", "No se ha podido abrir",
                      por_que && por_que[0] ? por_que : "Sincroniza para volver a descargarlo.");
             int16_t b = n0_barra(v, p);
             n0_accion(v, b, N0_ACT_ELEGIR, "Volver");
@@ -654,9 +654,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
             const bool bien = buena == e->respuestas[e->i];
             int16_t q = pregunta_corregida(v, p, e);
             n0_pregunta_veredicto(v, q, buena < 0 ? N0_MARCA_NINGUNA : bien ? N0_MARCA_HECHO : N0_MARCA_MAL,
-                                  buena < 0 ? "Sin solución" : bien ? "Correcta" : "Incorrecta");
+                                  buena < 0 ? "Sin respuesta correcta" : bien ? "Correcta" : "Incorrecta");
             int16_t b = n0_barra(v, p);
-            n0_accion(v, b, N0_ACT_ELEGIR, e->i + 1 < e->n ? "Siguiente" : "Ver nota");
+            n0_accion(v, b, N0_ACT_ELEGIR, e->i + 1 < e->n ? "Siguiente" : "Resultado");
             n0_accion(v, b, N0_ACT_ATRAS, "Salir");
             n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Bancos");
             return N0_OK;
@@ -681,7 +681,7 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
         int16_t b = n0_barra(v, p);
         n0_accion(v, b, N0_ACT_ELEGIR, e->i_fallo < fallos ? "Siguiente" : "Finalizar");
         n0_accion(v, b, N0_ACT_ATRAS, "Atrás");
-        n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Nota");
+        n0_accion(v, b, N0_ACT_ATRAS_LARGO, "Resultado");
         return N0_OK;
     }
 
@@ -717,9 +717,9 @@ static n0_err_t pintar(n0_ctx_t *c, n0_vista_t *v) {
 
 static const n0_ficha_t FICHA = {
     .categoria = N0_CAT_ESTUDIO,
-    .subtitulo = "Oposiciones y carrera",
-    .texto = "Practica con tus bancos de preguntas de TAI y Psicología, y repasa los fallos.",
-    .novedades = "Repaso espaciado: las preguntas falladas se repiten antes.",
+    .subtitulo = "Oposiciones y universidad",
+    .texto = "Bancos de preguntas de TAI y Psicología, con corrección y repaso de los fallos.",
+    .novedades = "Repetición espaciada: las preguntas falladas se repiten antes.",
     .version = "0.9.2",
     .datos = "Panel web",
 };

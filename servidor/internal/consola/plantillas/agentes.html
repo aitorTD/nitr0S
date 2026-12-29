@@ -1,6 +1,6 @@
 {{template "cabeza" .}}
 {{$d := .}}
-<div class="titulo"><h1>Qué han escrito los agentes</h1></div>
+<div class="titulo"><h1>Actividad de los agentes</h1></div>
 <div class="marco estrecha">
   {{if .Agentes}}
   <nav class="pestanas" aria-label="De quién">
@@ -14,12 +14,12 @@
     <li><div class="fila fija"><span class="cuerpo">
       <span class="nombre{{if not .Valor}} frase{{end}}">{{if .Valor}}{{.Valor}}{{else}}{{.Accion}}{{end}}</span>
       <span class="meta">{{if .Borrado}}#{{.AuthorID}} (borrado){{else}}{{.Agente}}{{end}}{{if .Valor}} {{.Accion}}{{end}} · {{fecha .Cuando.Unix}}</span>
-      {{if .Perdio}}<span class="meta"><b>No se quedó:</b> a la vez se cambió en el aparato{{if .GanoOtro}} por «{{.GanoOtro}}»{{end}}</span>{{end}}
+      {{if .Perdio}}<span class="meta"><b>No se aplicó:</b> el dispositivo lo cambió a la vez{{if .GanoOtro}} por «{{.GanoOtro}}»{{end}}</span>{{end}}
     </span></div></li>
     {{end}}
   </ul>
   {{else}}
-  <p class="vacio">{{if .Agentes}}Todavía no ha escrito nada.{{else}}No hay ningún agente dado de alta.{{end}}</p>
+  <p class="vacio">{{if .Agentes}}Aún no hay actividad.{{else}}No hay agentes registrados.{{end}}</p>
   {{end}}
 </div>
 {{template "pie" .}}

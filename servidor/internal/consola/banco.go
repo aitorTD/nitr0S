@@ -48,7 +48,7 @@ func (c *Consola) verBanco(w http.ResponseWriter, r *http.Request) {
 			"MaxEnunciado": banco.MaxEnunciado, "MaxOpcion": banco.MaxOpcion, "Huecos": make([]struct{}, huecosNueva)})
 		return
 	}
-	c.ir(w, r, "/bancos", "Ese banco ha cambiado o ya no está. Ábrelo otra vez desde aquí.")
+	c.ir(w, r, "/bancos", "El banco se ha modificado o ya no existe. Ábrelo de nuevo desde esta página.")
 }
 
 // borrador es lo que se había escrito en «varias» y no se pudo guardar. No se lo lleva: de
@@ -107,7 +107,7 @@ func deVarias(texto string) ([]banco.Pregunta, string) {
 			}
 		}
 		if p.Enunciado == "" || len(p.Opciones) == 0 {
-			return nil, fmt.Sprintf("al renglón %d le falta una cara. Son «anverso | reverso»", i+1)
+			return nil, fmt.Sprintf("en la línea %d falta el anverso o el reverso. El formato es «anverso | reverso»", i+1)
 		}
 		out = append(out, p)
 	}
@@ -170,7 +170,7 @@ func (c *Consola) republicar(w http.ResponseWriter, r *http.Request, b banco.Ban
 		return
 	}
 	if _, errs := bancos.Validar(crudo, cat); errs != nil {
-		c.avisar(r, aviso{Texto: "No se ha guardado: " + errs[0] + ".", Malo: true, Borrador: r.FormValue("varias"), De: limpio(r.FormValue("nombre"))})
+		c.avisar(r, aviso{Texto: "No se ha guardado. " + frase(errs[0]), Malo: true, Borrador: r.FormValue("varias"), De: limpio(r.FormValue("nombre"))})
 		c.ir(w, r, atras, "")
 		return
 	}
@@ -200,7 +200,7 @@ func (c *Consola) vigente(w http.ResponseWriter, r *http.Request) (b banco.Banco
 		b, ok = c.leerBanco(hash)
 	}
 	if !ok {
-		c.ir(w, r, "/bancos", "No se ha guardado: ese banco ha cambiado o ya no está.")
+		c.ir(w, r, "/bancos", "No se ha guardado. El banco se ha modificado o ya no existe.")
 	}
 	return b, cat, ok
 }
@@ -240,7 +240,7 @@ func (c *Consola) bancoPregunta(w http.ResponseWriter, r *http.Request) {
 		}
 		if r.FormValue("quitar") != "" {
 			if len(b.Preguntas) == 1 {
-				c.ir(w, r, atras, "Es la única que queda. Para quitar el banco entero, retíralo.")
+				c.ir(w, r, atras, "Es la única pregunta del banco. Si no la necesitas, retira el banco completo.")
 				return
 			}
 			b.Preguntas = append(b.Preguntas[:i:i], b.Preguntas[i+1:]...)
@@ -256,7 +256,7 @@ func (c *Consola) bancoPregunta(w http.ResponseWriter, r *http.Request) {
 		c.republicar(w, r, b, cat, atras, id, cosa+" guardada.")
 		return
 	}
-	c.ir(w, r, atras, "No se ha guardado: eso ya no está en el banco.")
+	c.ir(w, r, atras, "No se ha guardado. Ese elemento ya no está en el banco.")
 }
 
 // incompleta dice qué falta, en palabras de quien rellena un formulario y no de quien
@@ -264,17 +264,17 @@ func (c *Consola) bancoPregunta(w http.ResponseWriter, r *http.Request) {
 func incompleta(p banco.Pregunta, mazo bool) string {
 	switch {
 	case mazo && p.Enunciado == "":
-		return "No se ha guardado: falta el anverso."
+		return "No se ha guardado. Falta el anverso."
 	case mazo && len(p.Opciones) == 0:
-		return "No se ha guardado: falta el reverso."
+		return "No se ha guardado. Falta el reverso."
 	case mazo:
 		return ""
 	case p.Enunciado == "":
-		return "No se ha guardado: falta la pregunta."
+		return "No se ha guardado. Falta la pregunta."
 	case len(p.Opciones) < banco.MinOpciones:
-		return fmt.Sprintf("No se ha guardado: hacen falta al menos %d respuestas.", banco.MinOpciones)
+		return fmt.Sprintf("No se ha guardado. Hacen falta al menos %d respuestas.", banco.MinOpciones)
 	case p.Correcta == nil:
-		return "No se ha guardado: marca cuál es la correcta."
+		return "No se ha guardado. Marca cuál es la correcta."
 	}
 	return ""
 }
@@ -288,12 +288,12 @@ func (c *Consola) bancoNombre(w http.ResponseWriter, r *http.Request) {
 	atras := rutaBanco(r.FormValue("hash"))
 	nombre, nueva := limpio(r.FormValue("nombre")), r.FormValue("categoria")
 	if nombre == "" {
-		c.ir(w, r, atras, "No se ha guardado: estaba sin nombre.")
+		c.ir(w, r, atras, "No se ha guardado. Escribe un nombre.")
 		return
 	}
 	if _, ok := bancos.Rotulo(nueva); ok && nueva != cat {
 		if (nueva == bancos.Tarjetas) != (cat == bancos.Tarjetas) {
-			c.ir(w, r, atras, "No se ha guardado: un banco de test no vale de mazo de tarjetas, ni al revés.")
+			c.ir(w, r, atras, "No se ha guardado. Un banco de test no puede convertirse en un mazo de tarjetas, ni viceversa.")
 			return
 		}
 		cat = nueva
@@ -317,14 +317,14 @@ func (c *Consola) bancoNuevo(w http.ResponseWriter, r *http.Request) {
 	cat, p := r.FormValue("categoria"), deFormulario(r)
 	nombre := limpio(r.FormValue("nombre"))
 	if _, ok := bancos.Rotulo(cat); !ok || nombre == "" || cat == bancos.Tarjetas {
-		c.ir(w, r, "/bancos", "No se ha creado: ponle nombre y elige en qué test sale.")
+		c.ir(w, r, "/bancos", "No se ha creado. Escribe un nombre y elige el test de destino.")
 		return
 	}
 	if malo := incompleta(p, false); malo != "" {
 		c.ir(w, r, "/bancos", malo)
 		return
 	}
-	c.crearBanco(w, r, nombre, cat, []banco.Pregunta{p}, "Banco creado. El aparato se lo baja al sincronizar.")
+	c.crearBanco(w, r, nombre, cat, []banco.Pregunta{p}, "Banco creado. El dispositivo lo descargará al sincronizar.")
 }
 
 func (c *Consola) crearBanco(w http.ResponseWriter, r *http.Request, nombre, cat string, ps []banco.Pregunta, bien string) {
@@ -354,11 +354,11 @@ func (c *Consola) mazoNuevo(w http.ResponseWriter, r *http.Request) {
 		malo = "ponle nombre"
 	}
 	if malo != "" {
-		c.avisar(r, aviso{Texto: "No se ha creado: " + malo + ".", Malo: true, Borrador: texto, De: nombre})
+		c.avisar(r, aviso{Texto: "No se ha creado. " + frase(malo), Malo: true, Borrador: texto, De: nombre})
 		c.ir(w, r, "/bancos", "")
 		return
 	}
-	c.crearBanco(w, r, nombre, bancos.Tarjetas, ps, "Mazo creado, con "+cuantas(len(ps), true)+". El aparato se lo baja al sincronizar.")
+	c.crearBanco(w, r, nombre, bancos.Tarjetas, ps, "Mazo creado, con "+cuantas(len(ps), true)+". El dispositivo lo descargará al sincronizar.")
 }
 
 // mazoVarias añade tarjetas de golpe a un mazo que ya está.
@@ -373,7 +373,7 @@ func (c *Consola) mazoVarias(w http.ResponseWriter, r *http.Request) {
 		malo = "eso no es un mazo de tarjetas"
 	}
 	if malo != "" {
-		c.avisar(r, aviso{Texto: "No se han añadido: " + malo + ".", Malo: true, Borrador: texto})
+		c.avisar(r, aviso{Texto: "No se han añadido. " + frase(malo), Malo: true, Borrador: texto})
 		c.ir(w, r, atras, "")
 		return
 	}
