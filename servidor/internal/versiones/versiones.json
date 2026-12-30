@@ -1,4 +1,14 @@
 [
+  {"version": "0.9.39", "fecha": "2026-12-30",
+   "aparato": [
+     "Textos revisados en todas las pantallas, con un lenguaje más formal y uniforme.",
+     "Los mensajes de error indican qué ha ocurrido y cómo resolverlo.",
+     "Los títulos largos se muestran completos en el tema Windows 95."
+   ],
+   "panel": [
+     "Textos revisados en todas las páginas.",
+     "Corregidos los textos que se cortaban en el móvil y en el menú de algunos temas."
+   ]},
   {"version": "0.9.38", "fecha": "2026-12-28",
    "aparato": [
      "Test: el progreso se recupera del servidor al cambiar de tarjeta SD o de dispositivo.",

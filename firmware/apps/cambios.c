@@ -2,6 +2,8 @@
 #include "cambios.h"
 
 const n0_cambios_t n0_cambios[] = {
+    {"0.9.39", "30 dic 2026",
+     "· Textos revisados en todas las pantallas, con un lenguaje más formal y uniforme.\n· Los mensajes de error indican qué ha ocurrido y cómo resolverlo.\n· Los títulos largos se muestran completos en el tema Windows 95."},
     {"0.9.38", "28 dic 2026",
      "· Test: el progreso se recupera del servidor al cambiar de tarjeta SD o de dispositivo.\n· Corregido un error por el que algunas respuestas podían no llegar al servidor tras restablecer el dispositivo.\n· Mejoras de seguridad en la sincronización."},
     {"0.9.37", "28 dic 2026",
